@@ -17,7 +17,10 @@
 // This script GETs those comments and judges each routine's most recent
 // scheduled fire: no record after it (the 09-17 shape) or a `stopped` one (the
 // 09-30 shape) raises one alert, and a `done` record for every routine's latest
-// fire closes it. Only comments from the repository owner count, because the
+// fire closes it. A routine that runs in the cloud sandbox also appends
+// `sandbox=<state>`, copied from scripts/ci/sandbox-state.mjs; its latest two
+// records both naming a broken sandbox raise the same alert (#5600), because
+// such a run can still judge itself `done`. Only comments from the repository owner count, because the
 // repository is public and anyone can comment. Timestamps are the server's
 // `created_at`, never a date written in a comment.
 //
@@ -99,6 +102,18 @@ export const RUN_ALLOWANCE_MS = 4 * HOUR;
 
 export const RECORD_PATTERN =
   /^routine-run: v1 routine=([a-z-]+) outcome=(done|stopped)\b/;
+// The optional sandbox field on a record line, as sandbox-state.mjs prints it.
+export const SANDBOX_PATTERN =
+  /\ssandbox=(done|none|failed(?::[a-z][a-z-]*)?)(?=\s|$)/;
+// Sandbox states that count as up. `failed:dependencies` means the stack is up
+// and only node_modules was unusable, which the session repairs itself with
+// `npm ci` (AGENTS.md § Operating mindset); fresh containers land it routinely.
+export const SANDBOX_UP = new Set(["done", "failed:dependencies"]);
+// How many of a routine's latest sandbox values must all be down to alert: one
+// slow bringup passes, and a broken one still alerts within a week.
+export const SANDBOX_DOWN_RUNS = 2;
+export const BRINGUP_FAILS_DOC =
+  "docs/internal/environment/CLOUD_SANDBOX.md#when-bringup-fails--stop-and-report";
 // Markdown a model may wrap the record line in: a quote, a bullet, inline code
 // or bold. Stripped before matching, so a record isn't dropped for its markup.
 const LEADING_MARKUP = /^(?:[>*_`-]+\s*)+/;
@@ -147,6 +162,14 @@ export function dueFire(routine, now) {
 }
 
 /**
+ * The scheduled fire before `fire`: the sandbox check reads the records of
+ * the last two fires.
+ */
+export function previousFire(routine, fire) {
+  return lastScheduledFire(routine, fire - 1);
+}
+
+/**
  * The run records in a page of issue comments, oldest first. A comment counts
  * only when the repository owner wrote it and a line of it is a record; the
  * first non-empty line after the record (outside a code fence marker) is its
@@ -164,9 +187,10 @@ export function parseRecords(comments) {
       RECORD_PATTERN.test(line.replace(LEADING_MARKUP, "")),
     );
     if (at === -1) continue;
-    const [, routine, outcome] = lines[at]
-      .replace(LEADING_MARKUP, "")
-      .match(RECORD_PATTERN);
+    const line = lines[at].replace(LEADING_MARKUP, "");
+    const [, routine, outcome] = line.match(RECORD_PATTERN);
+    // Inline-code markup may close after the field, so drop a trailing run.
+    const sandbox = line.replace(/[*_`]+$/, "").match(SANDBOX_PATTERN)?.[1];
     // The reason is the next line of prose, before the attribution footer's rule.
     const rest = lines.slice(at + 1);
     const footer = rest.indexOf("---");
@@ -177,6 +201,7 @@ export function parseRecords(comments) {
     records.push({
       routine,
       outcome,
+      ...(sandbox ? { sandbox } : {}),
       reason: reason.slice(0, 300),
       createdAt,
       url: comment.html_url ?? "",
@@ -193,7 +218,11 @@ export function parseRecords(comments) {
  * - `missing`: no record since the fire's computed time.
  * - `stopped` / `done`: the newest record since then says so.
  *
- * `ok` is false when any routine is `missing` or `stopped`.
+ * A judged routine is also `sandboxDown` when its latest SANDBOX_DOWN_RUNS
+ * records carrying a sandbox field, since the fire before its due one, all
+ * name a sandbox that wasn't up. Records without the field are skipped.
+ *
+ * `ok` is false when any routine is `missing`, `stopped` or `sandboxDown`.
  */
 export function evaluateHeartbeat({ records, now, judgeFrom }) {
   const routines = ROUTINES.map((routine) => {
@@ -202,19 +231,28 @@ export function evaluateHeartbeat({ records, now, judgeFrom }) {
     if (fire < judgeFrom) return { ...base, status: "not-judged" };
     if (fire < (routine.since ?? -Infinity))
       return { ...base, status: "not-judged", beforeTask: true };
-    const latest = records
-      .filter((r) => r.routine === routine.slug && r.createdAt >= fire)
-      .at(-1);
-    if (!latest) return { ...base, status: "missing" };
+    const own = records.filter((r) => r.routine === routine.slug);
+    const sandboxes = own
+      .filter((r) => r.sandbox && r.createdAt >= previousFire(routine, fire))
+      .slice(-SANDBOX_DOWN_RUNS)
+      .map((r) => r.sandbox);
+    const sandbox =
+      sandboxes.length === SANDBOX_DOWN_RUNS &&
+      sandboxes.every((value) => !SANDBOX_UP.has(value))
+        ? { sandboxDown: true, sandboxes }
+        : {};
+    const latest = own.filter((r) => r.createdAt >= fire).at(-1);
+    if (!latest) return { ...base, ...sandbox, status: "missing" };
     return {
       ...base,
+      ...sandbox,
       status: latest.outcome,
       reason: latest.reason,
       url: latest.url,
     };
   });
   const failing = routines.filter(
-    (r) => r.status === "missing" || r.status === "stopped",
+    (r) => r.status === "missing" || r.status === "stopped" || r.sandboxDown,
   );
   return {
     ok: failing.length === 0,
@@ -233,6 +271,14 @@ function iso(ms) {
 }
 
 export function describeRoutine(r) {
+  if (!r.sandboxDown) return describeStatus(r);
+  const down = `the cloud sandbox was down on its last ${r.sandboxes.length} runs (${r.sandboxes.map((v) => `sandbox=${v}`).join(", ")})`;
+  return r.status === "done"
+    ? `${r.name}: ${down}`
+    : `${describeStatus(r)}; ${down}`;
+}
+
+function describeStatus(r) {
   if (r.status === "missing")
     return `${r.name}: no run record since its ${iso(r.fire)} run`;
   if (r.status === "stopped")
@@ -306,8 +352,11 @@ export async function readHeartbeat({
       `could not read ${WORKFLOW_FILE}'s runs on ${DEFAULT_BRANCH}, so the watch can't tell which runs to judge`,
     );
   }
-  // From the oldest due fire, which covers every routine's.
-  const since = Math.min(...ROUTINES.map((routine) => dueFire(routine, now)));
+  // From the oldest fire before a due one, which covers every routine's last
+  // two fires for the sandbox check.
+  const since = Math.min(
+    ...ROUTINES.map((routine) => previousFire(routine, dueFire(routine, now))),
+  );
   const comments = await readHeartbeatComments({
     token,
     repo,
@@ -337,6 +386,12 @@ export function buildAlertIssueBody({ verdict, repo, runUrl }) {
     "",
     `Each routine ends its run by commenting a run record on [the heartbeat issue](${heartbeat}) ([format](${routinesDoc})). No record usually means the session died at startup, which the scheduled task may still report as a failed or even a succeeded run; a \`stopped\` record says why in its next line.`,
     "",
+    ...(verdict.failing.some((r) => r.sandboxDown)
+      ? [
+          `A \`sandbox=\` value other than \`done\` is the run's cloud stack failing to come up, copied from \`scripts/ci/sandbox-state.mjs\`; \`failed:<class>\` names the class bringup gave it. That is the environment's settings, not the repo: match the class against [CLOUD_SANDBOX.md § When bringup fails](https://github.com/${repo}/blob/main/${BRINGUP_FAILS_DOC}) and change what it names in the scheduled session's Claude Code environment.`,
+          "",
+        ]
+      : []),
     `The routines are scheduled tasks bound to the Claude Code session *Frapp scheduled tasks* ([how they run](https://github.com/${repo}/blob/main/docs/ci-cd/routines.md)). Read that session's latest run, and the task's last run in \`list_triggers\`, and fix the cause. Running the routine again posts a fresh record, and the next heartbeat run closes this. Don't post a record by hand to clear it.`,
   ];
   if (runUrl) body.push("", `Run: ${runUrl}`);

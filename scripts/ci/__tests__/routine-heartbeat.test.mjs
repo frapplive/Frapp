@@ -12,6 +12,7 @@ import {
   ROUTINES,
   RUN_ALLOWANCE_MS,
   DST_SHIFT_MS,
+  SANDBOX_DOWN_RUNS,
   WORKFLOW_FILE,
   buildAlertIssueBody,
   describeRoutine,
@@ -19,6 +20,7 @@ import {
   evaluateHeartbeat,
   lastScheduledFire,
   parseRecords,
+  previousFire,
   readHeartbeat,
   readJudgeFrom,
   runWatchdog,
@@ -53,9 +55,11 @@ function record(
   slug,
   outcome,
   at,
-  { author = "OWNER", reason = "", fenced = false } = {},
+  { author = "OWNER", reason = "", fenced = false, sandbox = "" } = {},
 ) {
-  const lines = [`routine-run: v1 routine=${slug} outcome=${outcome}`];
+  const lines = [
+    `routine-run: v1 routine=${slug} outcome=${outcome}${sandbox ? ` sandbox=${sandbox}` : ""}`,
+  ];
   if (reason) lines.push(reason);
   const body = fenced
     ? ["```text", ...lines, "```"].join("\n")
@@ -414,6 +418,134 @@ describe("evaluateHeartbeat", () => {
   });
 });
 
+describe("the sandbox field", () => {
+  const upkeep = bySlug["weekly-upkeep"];
+  const due = dueFire(upkeep, NOW);
+  const before = previousFire(upkeep, due);
+  const evaluate = (comments) =>
+    evaluateHeartbeat({
+      records: parseRecords(comments),
+      now: NOW,
+      judgeFrom: LONG_AGO,
+    });
+  // Every other routine done; Weekly Upkeep's records given as [at, outcome, sandbox].
+  const withUpkeep = (...rows) => [
+    ...allDone().filter((c) => !c.body.includes("routine=weekly-upkeep")),
+    ...rows.map(([at, outcome, sandbox]) =>
+      record("weekly-upkeep", outcome, at, { sandbox }),
+    ),
+  ];
+
+  it("is parsed from the record line, inline code included", () => {
+    const [plain] = parseRecords([
+      record("weekly-upkeep", "done", NOW, { sandbox: "failed:policy" }),
+    ]);
+    assert.equal(plain.sandbox, "failed:policy");
+    const [coded] = parseRecords([
+      {
+        author_association: "OWNER",
+        created_at: new Date(NOW).toISOString(),
+        body: "`routine-run: v1 routine=weekly-upkeep outcome=done sandbox=none`\nhygiene-scan: ok",
+      },
+    ]);
+    assert.equal(coded.sandbox, "none");
+    assert.equal(coded.outcome, "done");
+    const [absent] = parseRecords([record("weekly-upkeep", "done", NOW)]);
+    assert.equal("sandbox" in absent, false);
+  });
+
+  it("ignores a value it doesn't know", () => {
+    const [odd] = parseRecords([
+      record("weekly-upkeep", "done", NOW, { sandbox: "probably-fine" }),
+    ]);
+    assert.equal("sandbox" in odd, false);
+  });
+
+  it("checks two runs, the number the issue settled on", () => {
+    assert.equal(SANDBOX_DOWN_RUNS, 2);
+  });
+
+  it("fails a done routine whose last two records both name a broken sandbox: the October hygiene-scan shape", () => {
+    const verdict = evaluate(
+      withUpkeep(
+        [before + HOUR, "done", "none"],
+        [due + HOUR, "done", "failed:ratelimit"],
+      ),
+    );
+    assert.equal(verdict.ok, false);
+    assert.deepEqual(
+      verdict.failing.map((r) => r.slug),
+      ["weekly-upkeep"],
+    );
+    assert.match(
+      verdict.reason,
+      /Weekly Upkeep: the cloud sandbox was down on its last 2 runs \(sandbox=none, sandbox=failed:ratelimit\)/,
+    );
+    const body = buildAlertIssueBody({ verdict, repo: "o/r", runUrl: "" });
+    assert.match(body, /sandbox=failed:ratelimit/);
+    assert.match(body, /CLOUD_SANDBOX\.md#when-bringup-fails--stop-and-report/);
+  });
+
+  it("names the stop too when the latest run also stopped", () => {
+    const verdict = evaluate(
+      withUpkeep(
+        [before + HOUR, "done", "failed"],
+        [due + HOUR, "stopped", "failed:policy"],
+      ),
+    );
+    assert.equal(verdict.ok, false);
+    assert.match(
+      verdict.reason,
+      /Weekly Upkeep: its 2026-11-12T03:07Z run stopped; the cloud sandbox was down on its last 2 runs/,
+    );
+  });
+
+  it("passes one slow bringup between healthy ones", () => {
+    const verdict = evaluate(
+      withUpkeep([before + HOUR, "done", "done"], [due + HOUR, "done", "none"]),
+    );
+    assert.equal(verdict.ok, true);
+  });
+
+  it("counts failed:dependencies as up, since the session repairs it itself", () => {
+    const verdict = evaluate(
+      withUpkeep(
+        [before + HOUR, "done", "failed:dependencies"],
+        [due + HOUR, "done", "failed:dependencies"],
+      ),
+    );
+    assert.equal(verdict.ok, true);
+  });
+
+  it("skips records without the field, so old records still parse", () => {
+    const verdict = evaluate(
+      withUpkeep([before + HOUR, "done", ""], [due + HOUR, "done", "none"]),
+    );
+    assert.equal(verdict.ok, true);
+  });
+
+  it("reads no further back than the fire before the due one", () => {
+    const verdict = evaluate(
+      withUpkeep([before - HOUR, "done", "none"], [due + HOUR, "done", "none"]),
+    );
+    assert.equal(verdict.ok, true);
+  });
+
+  it("judges nothing about a routine whose fire predates the watch", () => {
+    const verdict = evaluateHeartbeat({
+      records: parseRecords(
+        withUpkeep(
+          [before + HOUR, "done", "none"],
+          [due + HOUR, "done", "none"],
+        ),
+      ),
+      now: NOW,
+      judgeFrom: NOW,
+    });
+    assert.equal(verdict.ok, true);
+  });
+});
+
 describe("readJudgeFrom", () => {
   const runsRoute = (body, status = 200) => ({
     method: "GET",
@@ -519,7 +651,9 @@ describe("readHeartbeat", () => {
     const since = Date.parse(
       new URL(commentsCall.url).searchParams.get("since"),
     );
-    assert.equal(since, dueFire(bySlug["weekly-upkeep"], NOW));
+    // The fire before the due one, so the sandbox check sees two runs.
+    const upkeep = bySlug["weekly-upkeep"];
+    assert.equal(since, previousFire(upkeep, dueFire(upkeep, NOW)));
   });
 
   it("pages through a full page of comments", async () => {
@@ -831,6 +965,18 @@ describe("wiring", () => {
         `${routine.slug} skill`,
       );
     }
+  });
+
+  it("Weekly Upkeep, the routine in the cloud sandbox, copies its sandbox field from the reader", () => {
+    const skill = readFileSync(
+      join(REPO_ROOT, ".claude", "skills", "weekly-upkeep", "SKILL.md"),
+      "utf8",
+    );
+    assert.match(skill, /sandbox=<state>/);
+    assert.match(skill, /node scripts\/ci\/sandbox-state\.mjs/);
+    assert.ok(
+      existsSync(join(REPO_ROOT, "scripts", "ci", "sandbox-state.mjs")),
+    );
   });
 
   it("the docs name the heartbeat issue, the alert and the schedule slot", () => {

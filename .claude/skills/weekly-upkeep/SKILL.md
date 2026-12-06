@@ -76,6 +76,8 @@ messaging connector.
 The phase's own ending rules apply. Your last tracker write is the
 [run record](../../../docs/ci-cd/routines.md#run-record-all-routines), `routine=weekly-upkeep`,
 with the outcome the phase's skill would have given its own record (`stopped` when a push, the
-pre-push hook or the sandbox bringup ended it early). Its second line names the phase, as
+pre-push hook or the sandbox bringup ended it early). Append ` sandbox=<state>` to the record
+line, copied verbatim from what `node scripts/ci/sandbox-state.mjs` prints just before you post it,
+never written by hand, whatever the outcome ([rule 4](../../../docs/ci-cd/routines.md#run-record-all-routines)). Its second line names the phase, as
 `docs-upkeep:` or `hygiene-scan:`, then what happened. The final message is the phase's run
 report, under the first line above.
