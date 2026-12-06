@@ -8,7 +8,6 @@ import { Screen } from "../ui/screen";
 import { EmptyLine } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { SHELL_PATHS } from "./places";
-import { useShapeSwitch } from "./shape-sheet";
 import { useLeavePreview } from "./use-leave-preview";
 import { useShellNav } from "./use-shell-nav";
 
@@ -19,15 +18,14 @@ import { useShellNav } from "./use-shell-nav";
  * that is the shell's, Settings.
  *
  * Its "..." menu is the phone's form of web's menu at the foot of the
- * sidebar: What's new and Sign out. While the new Frapp is a preview it
- * also holds the two preview-only screens and the way back to the current
- * Frapp, which go with the preview switch at the flip.
+ * sidebar: What's new, Appearance and Sign out. While the new Frapp is a
+ * preview it also holds the two preview-only screens and the way back to
+ * the current Frapp, which go with the preview switch at the flip.
  */
 export function ProfileTab() {
   const open = useShellNav();
   const { signOut } = useAuthSession();
   const { leave, leaving } = useLeavePreview();
-  const shape = useShapeSwitch();
 
   const more: MenuEntry[] = [
     {
@@ -45,9 +43,13 @@ export function ProfileTab() {
       icon: "filter",
       onSelect: () => open(SHELL_PATHS.glassTest),
     },
-    // The member's own setting (#6720). Here until Settings has its
-    // Appearance page.
-    shape.entry,
+    // The member's own corners and spacing (#6720). A row here until your
+    // Settings are built and hold the page (#6456).
+    {
+      label: SHELL_WORDS.appearance,
+      icon: "edit",
+      onSelect: () => open(SHELL_PATHS.appearance),
+    },
     "separator",
     {
       label: PREVIEW_WORDS.leave,
@@ -63,22 +65,17 @@ export function ProfileTab() {
   ];
 
   return (
-    <>
-      <Screen header={<Header title={SHELL_WORDS.profile} more={more} />}>
-        <EmptyLine line={PLACEHOLDER_LINE} />
-        <Group>
-          <Row
-            size="base"
-            lead={<Symbol name="settings" tint={color.textMuted} />}
-            title={SHELL_WORDS.settings}
-            trailing={
-              <Symbol name="open" size="small" tint={color.textFaint} />
-            }
-            onOpen={() => open(SHELL_PATHS.settings)}
-          />
-        </Group>
-      </Screen>
-      {shape.sheet}
-    </>
+    <Screen header={<Header title={SHELL_WORDS.profile} more={more} />}>
+      <EmptyLine line={PLACEHOLDER_LINE} />
+      <Group>
+        <Row
+          size="base"
+          lead={<Symbol name="settings" tint={color.textMuted} />}
+          title={SHELL_WORDS.settings}
+          trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+          onOpen={() => open(SHELL_PATHS.settings)}
+        />
+      </Group>
+    </Screen>
   );
 }
