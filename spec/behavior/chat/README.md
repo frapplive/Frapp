@@ -2796,7 +2796,7 @@ A member fixes that by **linking the Discord account they used**, and from then 
 Rows marked _specified, not yet in `CHAT_MESSAGE_KINDS`_ are absent from the enum; rows marked _placeholder_ are in the enum but render `ComingSoonCard`.
 Everything else is built.
 
-**In the new look** (web, behind the preview, [`spec/ui/cutover.md`](../../ui/cutover.md); 2026-12-04, #6450) a conversation draws three kinds as cards, after the picked board R6Cards, in place of the message's words: `event`, `poll` and `task` (`readDrawnCard` in `@repo/chat-core/card-lines`, which also words their lines for the phone).
+**In the new look** (web and the phone, behind the preview, [`spec/ui/cutover.md`](../../ui/cutover.md); web 2026-12-04, #6450; the phone 2026-12-06, #6994) a conversation draws three kinds as cards, after the picked board R6Cards, in place of the message's words: `event`, `poll` and `task` (`readDrawnCard` in `@repo/chat-core/card-lines`). The phone's cards have web's lines, words and rules (`pollCardVoting` in `@repo/chat-core/polls`, `taskCardPresses` in `@repo/hooks`). On the phone, Open event and Open task open the dashboard's page in the in-app browser, as an event's or a task's pill in a message does, until Calendar and Activity have screens in the new look.
 Every other card kind, and one of these whose payload doesn't read, keep one muted line (`replyPreviewText`). A deleted card says "Deleted", as any deleted message does, never what it held.
 The pinned list, search, a reply's quote and the composer's reply target draw every card as that one line too: a pinned card sits in a raised row a card inside wouldn't stand apart from.
 A thread draws the cards as the conversation does, and a vote in it goes to its own row.

@@ -8,7 +8,8 @@ import {
   type AccessibilityActionEvent,
 } from "react-native";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
-import { visibleReactions, type BlockState } from "@repo/chat-core/blocks";
+import { readDrawnCard } from "@repo/chat-core/card-lines";
+import { visibleReactions } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
 import {
   canOpenMessageActions,
@@ -30,7 +31,9 @@ import { Emoji } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";
-import { FaceHat, NameFlair, type Flair } from "./flair";
+import { FaceHat, NameFlair } from "./flair";
+import { MessageCard } from "./message-card";
+import type { RowKit } from "./row-kit";
 import {
   MessageBody,
   linkActions,
@@ -38,61 +41,7 @@ import {
   runLinkAction,
 } from "./message-body";
 
-/** What every row of one conversation shares, made once by the screen. */
-export type RowKit = {
-  viewerId: string | null;
-  /**
-   * How the conversation draws its rows (`useChatDensity`): this phone's
-   * pick, or the channel's own, or Cozy in an Always-formal channel.
-   */
-  density: ChatDensity;
-  /**
-   * The sender's name, picture and initials' colour, and the colour of the
-   * role that marks their name (`roleColorFor`: their highest-ranked
-   * coloured role, already checked for contrast), or `null` for the plain
-   * text colour. `flair` is false for a post no member wrote.
-   */
-  authorOf: (message: ChatMessage) => {
-    name: string;
-    src: string | null;
-    tint: { fill: string; text: string } | null;
-    roleColor: string | null;
-    flair: boolean;
-  };
-  /** The Holiday season's flair, read once for the conversation. */
-  flair: Flair;
-  /**
-   * Whether the member can react here: not where they can't post (a
-   * read-only or archived channel, the audit log), as on web.
-   */
-  canReact: boolean;
-  /**
-   * The viewer's block list as the thread reads it (`useThreadBlockList`):
-   * a blocked member's reaction is never drawn, and while the list is
-   * loading only the viewer's own are (`visibleReactions`).
-   */
-  blockState: BlockState;
-  /** Adds the member's reaction with `emoji`, or takes theirs back. */
-  toggleReaction: (message: ChatMessage, emoji: string) => void;
-  retry: (message: ChatMessage) => void;
-  discard: (message: ChatMessage) => void;
-  /**
-   * Opens the message's press-and-hold sheet (`MessageSheet`, #6978), on a
-   * row that offers one (`canOpenMessageActions`). Left out where the screen
-   * hosts no sheet.
-   */
-  openActions?: (message: ChatMessage) => void;
-  /** The message whose sheet is open: it stays lit above the sheet. */
-  heldId?: string | null;
-  /** A person's name by id: the faces on a thread's summary. */
-  nameOf?: (userId: string) => string;
-  /**
-   * Opens a message's thread, pushed over the conversation (#6979). Absent
-   * where threads aren't offered (a direct conversation, the audit log) and
-   * inside a thread, where a reply holds no thread of its own.
-   */
-  openThread?: ((message: ChatMessage) => void) | null;
-};
+export type { RowKit } from "./row-kit";
 
 /**
  * One message in a conversation on the phone (#6851, the phone's half of
@@ -126,12 +75,19 @@ export type RowKit = {
  *
  * Press and hold opens the message's sheet (#6978): a tap you can feel, and
  * the row stays lit while its sheet is up. A screen reader finds the same
- * sheet as the row's "Message actions". Cards come in a later step (4f).
+ * sheet as the row's "Message actions".
  *
  * A message others replied to carries its thread's summary under it (web's
  * `ThreadSummary`, R6Chat): who answered, how many, and when last. A tap
  * pushes the thread (#6979); to a screen reader it is read in the row's
  * label and is one of the row's actions.
+ *
+ * An event, a poll or a task draws its card in place of its words, as on
+ * web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in a
+ * bubble). A card's options and buttons are each their own control, so a
+ * row with a card isn't one element to a screen reader: its name, time,
+ * card and reactions are read in turn, and the row still offers its sheet
+ * on press and hold and as an action.
  */
 export const MessageRow = memo(function MessageRow({
   message,
@@ -163,6 +119,7 @@ export const MessageRow = memo(function MessageRow({
       ? MESSAGE_WORDS.deleted
       : message.content;
   const quiet = tombstone || message.is_deleted;
+  const card = tombstone ? null : readDrawnCard(message);
   const edited = !quiet && showsEditedMarker(message);
   const chips = useMentionChips(message);
   const parsed = useMemo(
@@ -213,6 +170,27 @@ export const MessageRow = memo(function MessageRow({
   // Only Bubbles sides a message: the viewer's own sits right, on the accent.
   const own = bubbles && isOwnMessage(message, kit.viewerId);
   const ink = own ? { color: accent.onPrimary } : null;
+  // A card still sending is dimmed (Bubbles has no bubble to dim, so the
+  // card takes it) and says so to a screen reader, as web's row does: the
+  // row isn't one element here, so its label isn't read.
+  const cardNode = card ? (
+    <View
+      style={[
+        styles.card,
+        own && styles.cardOwn,
+        bubbles && sending && styles.bubbleSending,
+      ]}
+    >
+      <MessageCard message={message} card={card} kit={kit} />
+      {sending ? (
+        <View
+          accessible
+          accessibilityLabel={MESSAGE_WORDS.sending}
+          style={styles.spokenOnly}
+        />
+      ) : null}
+    </View>
+  ) : null;
   const editedMark = edited ? (
     <Text
       style={[styles.edited, ink]}
@@ -329,20 +307,23 @@ export const MessageRow = memo(function MessageRow({
           style={[styles.stack, own ? styles.stackOwn : styles.stackTheirs]}
         >
           {byline}
-          {drawn ? (
-            <View
-              testID={own ? "bubble-own" : "bubble-theirs"}
-              style={[
-                styles.bubble,
-                own ? { backgroundColor: accent.primary } : styles.bubbleTheirs,
-                tucked(own, startsRun, endsRun),
-                // A send in flight dims the bubble, not the row (§11).
-                sending && styles.bubbleSending,
-              ]}
-            >
-              {drawn}
-            </View>
-          ) : null}
+          {cardNode ??
+            (drawn ? (
+              <View
+                testID={own ? "bubble-own" : "bubble-theirs"}
+                style={[
+                  styles.bubble,
+                  own
+                    ? { backgroundColor: accent.primary }
+                    : styles.bubbleTheirs,
+                  tucked(own, startsRun, endsRun),
+                  // A send in flight dims the bubble, not the row (§11).
+                  sending && styles.bubbleSending,
+                ]}
+              >
+                {drawn}
+              </View>
+            ) : null)}
           {reactionRow}
           {summary}
           {failedLine}
@@ -357,7 +338,9 @@ export const MessageRow = memo(function MessageRow({
         )}
         <View style={styles.words}>
           {byline}
-          {drawn}
+          {/* Compact's lead rides the words' first line; a card has none. */}
+          {cardNode ? lead : null}
+          {cardNode ?? drawn}
           {reactionRow}
           {summary}
           {failedLine}
@@ -368,7 +351,11 @@ export const MessageRow = memo(function MessageRow({
 
   return (
     <Pressable
-      accessible
+      // A card's options and buttons are each their own control, so a row
+      // with a card isn't one element and carries no label or actions of
+      // its own: its name, card and reaction chips are read in turn. Press
+      // and hold still opens its sheet.
+      accessible={!card}
       // The row takes the touch now, so the list under it no longer closes
       // the keyboard on a tap: it does that itself, as it did before.
       onPress={dismissKeyboard}
@@ -380,24 +367,28 @@ export const MessageRow = memo(function MessageRow({
             }
           : undefined
       }
-      accessibilityLabel={[
-        author.name,
-        time,
-        // What is drawn, not what was typed: no marks, no task's address.
-        parsed ? parsed.spoken : words,
-        edited ? MESSAGE_WORDS.edited : null,
-        ...reactions.map(({ emoji, users }) =>
-          MESSAGE_WORDS.reactedWith(users.length, emoji),
-        ),
-        replies ? replies.spoken : null,
-        sending ? MESSAGE_WORDS.sending : null,
-        failed ? MESSAGE_WORDS.notSent : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      accessibilityActions={rowActions}
+      accessibilityLabel={
+        card
+          ? undefined
+          : [
+              author.name,
+              time,
+              // What is drawn, not what was typed: no marks, no task's address.
+              parsed ? parsed.spoken : words,
+              edited ? MESSAGE_WORDS.edited : null,
+              ...reactions.map(({ emoji, users }) =>
+                MESSAGE_WORDS.reactedWith(users.length, emoji),
+              ),
+              replies ? replies.spoken : null,
+              sending ? MESSAGE_WORDS.sending : null,
+              failed ? MESSAGE_WORDS.notSent : null,
+            ]
+              .filter(Boolean)
+              .join(", ")
+      }
+      accessibilityActions={card ? undefined : rowActions}
       onAccessibilityAction={
-        rowActions
+        rowActions && !card
           ? (event: AccessibilityActionEvent) => {
               const name = event.nativeEvent.actionName;
               if (name === MESSAGE_ACTIONS_ACTION.name) {
@@ -713,6 +704,14 @@ const styles = StyleSheet.create({
     paddingVertical: space[1.5],
   },
   bubbleSending: { opacity: opacity.inFlight },
+  card: { alignSelf: "stretch" },
+  cardOwn: { alignItems: "flex-end" },
+  // Heard, not seen: a point a screen reader can land on.
+  spokenOnly: {
+    position: "absolute",
+    width: StyleSheet.hairlineWidth,
+    height: StyleSheet.hairlineWidth,
+  },
   bubbleTheirs: {
     backgroundColor: color.raised,
     // Load-bearing: one step of the ladder alone is no edge (§11 § Surfaces).
