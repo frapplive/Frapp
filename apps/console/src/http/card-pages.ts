@@ -21,7 +21,7 @@ import { PRIORITY_WORD } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { releaseWords } from "../issue-now.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, icon, post, shell, status } from "./pages.js";
-import { accountAnchor, copyPrompt, TASKS_URL } from "./start-pages.js";
+import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 
 export const CARDS_PATH = "/needs-you";
 interface Drawn {

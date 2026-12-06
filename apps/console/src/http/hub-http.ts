@@ -26,7 +26,7 @@ import { asksClaude, channelExists, markAnswer, message, postMessage, readChanne
 import type { Session } from "../sessions.js";
 import { isLimited, NotStarted, promptCurrent, promptWords, type Account, type StartRow, type Starts } from "../starts.js";
 import { linkedMany } from "../work.js";
-import { accountAnchor } from "./start-pages.js";
+import { accountAnchor } from "./prompt-pages.js";
 import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
 
