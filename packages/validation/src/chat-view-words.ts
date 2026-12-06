@@ -79,6 +79,12 @@ export const MESSAGE_WORDS = {
   sending: "Sending",
   /** A photo, opened full size. */
   openPhoto: (name: string) => `Open ${name}`,
+  /** The photo viewer's place among a message's photos: "2 of 3". */
+  photoPlace: (place: number, total: number) => `${place} of ${total}`,
+  previousPhoto: "Previous photo",
+  nextPhoto: "Next photo",
+  /** A thumbnail under the photo viewer: "Photo 2 of 3". */
+  showPhoto: (place: number, total: number) => `Photo ${place} of ${total}`,
   /** A link in a message's words, as a screen reader's action on the phone. */
   openLink: (words: string) => `Open ${words}`,
   /** Files that didn't load beside their message. */

@@ -199,7 +199,15 @@ function PinnedMessage({
         <Words message={message} chips={chips} />
       </div>
       {message.attachment_count > 0 ? (
-        <MessageFiles message={message} confirmed />
+        <MessageFiles
+          message={message}
+          confirmed
+          sender={{
+            name: author,
+            src: resolveAuthorAvatar(message, avatarFor, undefined),
+            tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
+          }}
+        />
       ) : null}
       {pinnedDay ? (
         <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:pt-2 fr:text-small fr:text-text-faint">

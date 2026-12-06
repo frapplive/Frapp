@@ -1,6 +1,7 @@
 "use client";
 
 import { Paperclip } from "lucide-react";
+import { useCallback, useState } from "react";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatBytes } from "@repo/formatting";
@@ -9,6 +10,7 @@ import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
+import { PhotoViewer, type PhotoSender } from "./photo-viewer";
 
 /**
  * A message's photos and files (R6Chat): photos side by side as squares, a
@@ -16,22 +18,27 @@ import { FOCUS_CLASS } from "../ui/focus";
  * The links are signed per request and fetched for every message on screen
  * in one batch (`useMessageAttachments`), as today's chat does.
  *
- * A photo opens full size in a new tab for now; the photo viewer
- * (R15Messages) comes with a later slice of #6450.
+ * A photo opens large in the photo viewer (R15Messages), with Download
+ * beside its close.
  */
 export function MessageFiles({
   message,
   confirmed,
+  sender,
 }: {
   message: ChatMessage;
   /** The outbox has no id for a message it hasn't sent yet. */
   confirmed: boolean;
+  /** Who sent it, for the viewer's top bar. */
+  sender: PhotoSender;
 }) {
   const query = useMessageAttachments(
     message.channel_id,
     message.id,
     confirmed && message.attachment_count > 0,
   );
+  const [openId, setOpenId] = useState<string | null>(null);
+  const close = useCallback(() => setOpenId(null), []);
   if (!confirmed || query.isPending) {
     return (
       <div className="fr:mt-1.5 fr:flex fr:gap-1.5">
@@ -65,8 +72,21 @@ export function MessageFiles({
       {photos.length > 0 ? (
         <div className="fr:flex fr:flex-wrap fr:gap-1.5">
           {photos.map((photo) => (
-            <Photo key={photo.id} photo={photo} alone={photos.length === 1} />
+            <Photo
+              key={photo.id}
+              photo={photo}
+              alone={photos.length === 1}
+              onOpen={() => setOpenId(photo.id)}
+            />
           ))}
+          <PhotoViewer
+            photos={photos}
+            openId={openId}
+            onShow={setOpenId}
+            onClose={close}
+            sender={sender}
+            sentAt={message.created_at}
+          />
         </div>
       ) : null}
       {files.map((file) => (
@@ -99,7 +119,15 @@ export function MessageFiles({
   );
 }
 
-function Photo({ photo, alone }: { photo: MessageAttachment; alone: boolean }) {
+function Photo({
+  photo,
+  alone,
+  onOpen,
+}: {
+  photo: MessageAttachment;
+  alone: boolean;
+  onOpen: () => void;
+}) {
   const src = photo.preview_url || photo.download_url;
   // A lone photo keeps its shape inside the lone photo's box; one of several
   // is a square, as the board draws them.
@@ -108,13 +136,12 @@ function Photo({ photo, alone }: { photo: MessageAttachment; alone: boolean }) {
       ? fit(photo.width, photo.height, size.photoAlone)
       : null;
   return (
-    <a
-      href={photo.download_url}
-      target="_blank"
-      rel="noreferrer"
+    <button
+      type="button"
+      onClick={onOpen}
       aria-label={MESSAGE_WORDS.openPhoto(photo.filename)}
       className={cn(
-        "fr:block fr:overflow-hidden fr:rounded-tile fr:border fr:border-line fr:bg-fill-active",
+        "fr:block fr:cursor-pointer fr:overflow-hidden fr:p-0 fr:rounded-tile fr:border fr:border-line fr:bg-fill-active",
         box ? null : "fr:size-photo",
         FOCUS_CLASS,
       )}
@@ -127,7 +154,7 @@ function Photo({ photo, alone }: { photo: MessageAttachment; alone: boolean }) {
         loading="lazy"
         className="fr:block fr:size-full fr:object-cover"
       />
-    </a>
+    </button>
   );
 }
 

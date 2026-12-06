@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentPropsWithRef } from "react";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
@@ -86,6 +86,46 @@ export function IconButton({
       >
         {children}
       </button>
+    </HoverWord>
+  );
+}
+
+/**
+ * An icon button that is a link: the photo viewer's Download, whose signed
+ * URL the server sends as an attachment, so following it saves the file. It
+ * reads and behaves as an `IconButton`, with the same required `label`.
+ */
+export function IconLink({
+  label,
+  href,
+  download,
+  children,
+}: {
+  label: string;
+  href: string;
+  /** The name the saved file takes, where the browser honours it. */
+  download?: string;
+  children: ReactNode;
+}) {
+  return (
+    <HoverWord word={label}>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        download={download ?? true}
+        aria-label={label}
+        className={cn(
+          ICON_BUTTON_CLASS,
+          ICON_BUTTON_SIZE_CLASSES.base,
+          ICON_BUTTON_TONE_CLASSES.plain,
+          ICON_BUTTON_EDGE_CLASSES.none,
+          FOCUS_CLASS,
+          "fr:[&>svg]:size-icon",
+        )}
+      >
+        {children}
+      </a>
     </HoverWord>
   );
 }
