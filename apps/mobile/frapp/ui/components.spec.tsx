@@ -1471,7 +1471,7 @@ describe("the header", () => {
         // Handed over out of order on purpose: the header owns the order.
         more={[{ label: "Subscribe", icon: "link", onSelect: vi.fn() }]}
         action={
-          <Button variant="main" size="small" label="Save" onPress={vi.fn()} />
+          <Button variant="main" size="base" label="Save" onPress={vi.fn()} />
         }
         filter={<FilterButton>{null}</FilterButton>}
         search={<IconButton symbol="search" label="Search" onPress={vi.fn()} />}

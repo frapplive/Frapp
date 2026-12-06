@@ -14,7 +14,7 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
  * A task mentioned in a message (#6485, `spec/behavior/chat/README.md`
- * § Mentioning a task), drawn in the body where its token was, as Linear and
+ * § Mentioning a task, an event or a document), drawn in the body where its token was, as Linear and
  * GitHub draw an issue link: its title (struck once done), then quiet
  * caption-sized facts, who has it, its due and "Reminded 3 times" once it has
  * been. A tap opens the task's screen.

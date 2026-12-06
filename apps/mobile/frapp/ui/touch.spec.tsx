@@ -214,8 +214,8 @@ describe("touchReach", () => {
 });
 
 describe("a control drawn under 44 answers a touch across 44", () => {
-  it("a small button: drawn 36", async () => {
-    await draw(<Button size="small" label="Discard" onPress={vi.fn()} />);
+  it("a base button: drawn 36", async () => {
+    await draw(<Button size="base" label="Discard" onPress={vi.fn()} />);
     const button = pressable("Discard");
     expect(drawnHeight(button)).toBe(36);
     expect(answers(button)).toBeGreaterThanOrEqual(size.touch);
@@ -223,15 +223,15 @@ describe("a control drawn under 44 answers a touch across 44", () => {
     expect(reach(button)).toMatchObject({ left: 0, right: 0 });
   });
 
-  it("a base button is the touch size itself, with no reach", async () => {
+  it("a large button is the touch size itself, with no reach", async () => {
     await draw(<Button label="Save" onPress={vi.fn()} />);
     expect(drawnHeight(pressable("Save"))).toBe(44);
     expect(pressable("Save").props.hitSlop).toBeUndefined();
   });
 
-  it("a small icon button: drawn 36 by 36", async () => {
+  it("a base icon button: drawn 36 by 36", async () => {
     await draw(
-      <IconButton size="small" symbol="more" label="More" onPress={vi.fn()} />,
+      <IconButton size="base" symbol="more" label="More" onPress={vi.fn()} />,
     );
     const button = pressable("More");
     expect(drawnHeight(button)).toBe(36);
@@ -240,8 +240,8 @@ describe("a control drawn under 44 answers a touch across 44", () => {
   });
 
   it.each([
-    ["base", 32],
-    ["small", 26],
+    ["small", 32],
+    ["chip", 26],
   ] as const)("a picker's pill, %s: drawn %i", async (step, drawn) => {
     await draw(
       <PickerPill
