@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ScrollView, Text } from "react-native";
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  // The gallery's corners-and-spacing row reads the member's set (#6720).
+  useUserSettings: () => ({ data: { shape: "soft" } }),
+  useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));

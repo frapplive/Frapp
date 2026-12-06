@@ -497,13 +497,13 @@ export const radius = {
   sheet: 30,
   /**
    * A button (worded or a symbol), a picker, a segmented control, and a bar
-   * of buttons floating over a message. Round ends today; #6720 has Paul
-   * trying them with the corners of the rest instead.
+   * of buttons floating over a message. Round ends here; a member's tighter
+   * corners-and-spacing set gives them its `control` corner (`shapeSets`).
    */
   button: 9999,
   /**
    * A search field, the composer, and a door drawn as one (the phone's ask
-   * line). Round ends today (#6720). A text field in a form is not one: it
+   * line). Round ends here, as `button` is (`shapeSets`). A text field in a form is not one: it
    * takes `control`.
    */
   field: 9999,
@@ -513,22 +513,35 @@ export const radius = {
 export type RadiusToken = keyof typeof radius;
 
 /**
- * PREVIEW ONLY, and temporary (#6720). Sets of corner radii and margins Paul
- * tries on his own screens before the values above are settled: "Today" is
- * the tokens as they are, and each set after it is a step tighter, down to
- * near flat. Web and the desktop app write a set over the stylesheet's
- * variables; the phone's theme reads it when the app starts.
+ * Corners and spacing, a member's own setting (#6720; Paul, 2026-12-04: "let
+ * users just change their own settings as they choose"). Three sets, each a
+ * step tighter than the last: Soft is the tokens above as they are, the look
+ * every board is drawn in and what a member has until they pick another.
+ * The pick is kept on the member's account (`user_settings.shape`, served by
+ * `GET` and `PATCH /v1/settings`), so it follows them to every device.
  *
- * Nothing here is a token: no component reads a set. Once Paul picks, his
- * pick is written into `radius` and `size` above, and this, the switch and
- * `ShapeChoice` are deleted in the same PR.
+ * Nothing here is a token: no component reads a set. Web and the desktop app
+ * write the member's set over the stylesheet's variables; the phone's theme
+ * reads it when the app starts.
+ *
+ * A set carries the shape of buttons and fields too: Soft keeps their round
+ * ends, and the tighter sets give them the set's `control` corner.
  */
-export type ShapeSetName = "today" | "tighter" | "tightest" | "flat";
+export type ShapeSetName = "soft" | "balanced" | "crisp";
 
 export type ShapeSet = {
   readonly radius: {
     readonly [
-      K in "pane" | "group" | "control" | "tile" | "chip" | "mark" | "sheet"
+      K in
+        | "pane"
+        | "group"
+        | "control"
+        | "tile"
+        | "chip"
+        | "mark"
+        | "sheet"
+        | "button"
+        | "field"
     ]: number;
   };
   readonly size: {
@@ -539,7 +552,7 @@ export type ShapeSet = {
 };
 
 export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
-  today: {
+  soft: {
     radius: {
       pane: radius.pane,
       group: radius.group,
@@ -548,6 +561,8 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       chip: radius.chip,
       mark: radius.mark,
       sheet: radius.sheet,
+      button: radius.button,
+      field: radius.field,
     },
     size: {
       windowInset: size.windowInset,
@@ -556,7 +571,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       screenInset: size.screenInset,
     },
   },
-  tighter: {
+  balanced: {
     radius: {
       pane: 14,
       group: 10,
@@ -565,6 +580,8 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       chip: 6,
       mark: 4,
       sheet: 24,
+      button: 8,
+      field: 8,
     },
     size: {
       windowInset: 8,
@@ -573,7 +590,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       screenInset: 12,
     },
   },
-  tightest: {
+  crisp: {
     radius: {
       pane: 10,
       group: 8,
@@ -582,6 +599,8 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       chip: 4,
       mark: 3,
       sheet: 18,
+      button: 6,
+      field: 6,
     },
     size: {
       windowInset: 6,
@@ -590,75 +609,37 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       screenInset: 10,
     },
   },
-  flat: {
-    radius: {
-      pane: 6,
-      group: 6,
-      control: 4,
-      tile: 4,
-      chip: 4,
-      mark: 2,
-      sheet: 12,
-    },
-    size: {
-      windowInset: 4,
-      paneGap: 4,
-      panePad: 16,
-      screenInset: 8,
-    },
-  },
 };
 
-/** The sets in the order the switch lists them, today first. */
+/** The sets in the order they are listed, the softest first. */
 export const SHAPE_SET_ORDER: readonly ShapeSetName[] = [
-  "today",
-  "tighter",
-  "tightest",
-  "flat",
+  "soft",
+  "balanced",
+  "crisp",
 ];
 
-/**
- * What the preview switch holds: a set, and whether buttons and fields keep
- * their round ends or take the set's `control` corner.
- */
-export type ShapeChoice = { set: ShapeSetName; roundControls: boolean };
-
-export const TODAY_SHAPE: ShapeChoice = { set: "today", roundControls: true };
+/** What a member has until they pick: the tokens as they are. */
+export const DEFAULT_SHAPE: ShapeSetName = "soft";
 
 /**
- * The radii and sizes a choice changes, by token name: the set's values,
- * plus `button` and `field`, which keep round ends or take the set's
- * `control` corner. Web turns these into its stylesheet's variables; the
- * phone's theme spreads them over the tokens.
+ * The radii and sizes a set changes, by token name. Web turns these into
+ * its stylesheet's variables; the phone's theme spreads them over the
+ * tokens.
  */
-export function shapeOverrides(choice: ShapeChoice): {
-  radius: ShapeSet["radius"] & { button: number; field: number };
-  size: ShapeSet["size"];
-} {
-  const chosen = shapeSets[choice.set];
-  const controls = choice.roundControls ? radius.full : chosen.radius.control;
-  return {
-    radius: { ...chosen.radius, button: controls, field: controls },
-    size: chosen.size,
-  };
+export function shapeOverrides(set: ShapeSetName): ShapeSet {
+  return shapeSets[set];
 }
 
-/** A stored choice, read back; anything unreadable is today's. */
-export function parseShapeChoice(raw: string | null | undefined): ShapeChoice {
-  if (!raw) return TODAY_SHAPE;
-  try {
-    const value: unknown = JSON.parse(raw);
-    if (typeof value !== "object" || value === null) return TODAY_SHAPE;
-    const { set, roundControls } = value as Record<string, unknown>;
-    return {
-      set: SHAPE_SET_ORDER.includes(set as ShapeSetName)
-        ? (set as ShapeSetName)
-        : "today",
-      roundControls: typeof roundControls === "boolean" ? roundControls : true,
-    };
-  } catch {
-    return TODAY_SHAPE;
-  }
+/**
+ * A set's name as a device kept it or the API sent it, read back. Anything
+ * that isn't one of the sets is the default: nothing kept yet, a name from
+ * a newer build, or what the preview's switch kept before the pick moved to
+ * the account.
+ */
+export function parseShape(raw: unknown): ShapeSetName {
+  return SHAPE_SET_ORDER.includes(raw as ShapeSetName)
+    ? (raw as ShapeSetName)
+    : DEFAULT_SHAPE;
 }
 
 /* -------------------------------------------------------------------------- */

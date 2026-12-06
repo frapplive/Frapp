@@ -1,20 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 
-// The phone's theme with a stored corners-and-spacing pick (#6720): what
-// every component's styles are built from. Deleted with the switch.
-vi.mock("@/frapp/shape-preview", () => ({
-  SHAPE_IN_FORCE: { set: "flat", roundControls: false },
-}));
+// The phone's theme under a member's corners-and-spacing set (#6720): what
+// every component's styles are built from.
+vi.mock("@/frapp/shape", () => ({ SHAPE_IN_FORCE: "crisp" }));
 
-describe("the phone's theme under a stored pick", () => {
-  it("draws with the picked set's radii and insets", async () => {
+describe("the phone's theme under a member's set", () => {
+  it("draws with the set's radii and insets, buttons and fields with it", async () => {
     const { radius, size } = await import("./theme");
-    expect(radius.pane).toBe(6);
-    expect(radius.control).toBe(4);
-    expect(radius.button).toBe(4);
-    expect(radius.field).toBe(4);
-    expect(size.screenInset).toBe(8);
-    // What the switch never touches stays the token's.
+    expect(radius.pane).toBe(10);
+    expect(radius.control).toBe(6);
+    expect(radius.button).toBe(6);
+    expect(radius.field).toBe(6);
+    expect(size.screenInset).toBe(10);
+    // What a set never touches stays the token's.
     expect(radius.full).toBe(9999);
     expect(size.control).toBe(36);
   });

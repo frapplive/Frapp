@@ -14,7 +14,7 @@ import {
   type ShadowToken,
   type TypeRoleName,
 } from "@repo/theme/tokens";
-import { SHAPE_IN_FORCE } from "./shape-preview";
+import { SHAPE_IN_FORCE } from "./shape";
 
 /**
  * The new Frapp's tokens on the phone (UI cutover, #6440; `spec/ui/cutover.md`).
@@ -47,11 +47,10 @@ export {
 } from "@repo/theme/tokens";
 
 /**
- * The radii and sizes, with the preview's corners-and-spacing pick written
+ * The radii and sizes, with the member's corners-and-spacing set written
  * over them (#6720). Read once, here, before any component builds its
- * styles; today's tokens unless Paul has picked another set. When he has
- * picked for good, his set is the tokens and these go back to being plain
- * re-exports.
+ * styles; the tokens as they are (Soft) unless the member picked another
+ * set (`./shape`).
  */
 const shape = shapeOverrides(SHAPE_IN_FORCE);
 

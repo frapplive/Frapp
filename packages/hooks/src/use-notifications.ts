@@ -42,6 +42,16 @@ export const notificationKeys = {
 export const userSettingsKey = ["settings"] as const;
 
 /**
+ * The key of every `PATCH /v1/settings` save (`useUpdateUserSettings`), for
+ * a reader that must tell a value the server sent from one a save in flight
+ * only predicted (`useIsMutating({ mutationKey })`).
+ */
+export const updateUserSettingsMutationKey = [
+  "settings",
+  "update-user-settings",
+] as const;
+
+/**
  * What `GET` and `PATCH /v1/settings` answer: every field, always, including
  * for a member who has never saved (#2885).
  *
@@ -868,7 +878,7 @@ export function useUpdateUserSettings() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationKey: ["settings", "update-user-settings"],
+    mutationKey: updateUserSettingsMutationKey,
     mutationFn: async (body: UpdateUserSettingsBody) => {
       const { data, error } = await client.PATCH("/v1/settings", { body });
       if (error) throw error;

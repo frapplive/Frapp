@@ -8,13 +8,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Pressable, Text } from "react-native";
 
 const state = vi.hoisted(() => ({
-  kept: { set: "today", roundControls: true } as {
-    set: string;
-    roundControls: boolean;
-  },
-  inForce: { set: "today", roundControls: true },
-  outcome: "restarting" as "restarting" | "kept" | "notKept",
+  /** What the account holds; undefined until the settings read answers. */
+  account: "soft" as string | undefined,
+  /** This phone's copy, and the set this run was drawn with. */
+  kept: "soft",
+  inForce: "soft",
+  outcome: "restarting" as "restarting" | "saved" | "notSaved",
   choose: vi.fn(),
+  save: vi.fn<(body: object) => Promise<undefined>>(async () => undefined),
   toast: vi.fn(),
 }));
 
@@ -24,27 +25,34 @@ vi.mock("react-native", async () => {
   return { ...reactNativeStub, FlatList: RenderingFlatList };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useUserSettings: () => ({
+    data: state.account ? { shape: state.account } : undefined,
+  }),
+  useUpdateUserSettings: () => ({ mutateAsync: state.save }),
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
-vi.mock("@/frapp/shape-preview", () => ({
-  readShapeChoice: () => state.kept,
+vi.mock("@/frapp/shape", () => ({
+  readShape: () => state.kept,
   get SHAPE_IN_FORCE() {
     return state.inForce;
   },
-  chooseShape: async (choice: unknown) => {
-    state.choose(choice);
+  chooseShape: async (set: string, save: (set: string) => Promise<unknown>) => {
+    state.choose(set);
+    if (state.outcome !== "notSaved") await save(set);
     return state.outcome;
   },
 }));
 
-import { SHAPE_SWITCH_WORDS } from "@repo/validation";
+import { SHAPE_WORDS } from "@repo/validation";
 import { useShapeSwitch } from "@/frapp/shell/shape-sheet";
 import { FrappUi } from "@/frapp/ui/provider";
 
-// The phone's corners-and-spacing switch (#6720). Deleted with it.
+// Corners and spacing on the phone, a member's own setting (#6720).
 function Harness() {
   const { entry, sheet } = useShapeSwitch();
   if (entry === "separator") return null;
@@ -61,10 +69,12 @@ function Harness() {
 describe("the phone's corners-and-spacing sheet", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
-    state.kept = { set: "today", roundControls: true };
-    state.inForce = { set: "today", roundControls: true };
+    state.account = "soft";
+    state.kept = "soft";
+    state.inForce = "soft";
     state.outcome = "restarting";
     state.choose.mockClear();
+    state.save.mockClear();
     state.toast.mockClear();
   });
   afterEach(() => {
@@ -98,7 +108,17 @@ describe("the phone's corners-and-spacing sheet", () => {
       ),
     );
 
-  it("lists the four sets, then the two shapes for buttons and fields", async () => {
+  const checked = () =>
+    tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityRole === "radio" &&
+          node.props.accessibilityState?.checked === true,
+      )
+      .map((node) => node.props.accessibilityLabel);
+
+  it("lists the three sets, and nothing about buttons and fields", async () => {
     await draw();
     await open();
     const labels = tree!.root
@@ -109,81 +129,96 @@ describe("the phone's corners-and-spacing sheet", () => {
       )
       .map((node) => node.props.accessibilityLabel);
     expect(labels).toEqual([
-      "Today. Panes 20, controls 12",
-      "Tighter. Panes 14, controls 8",
-      "Tightest. Panes 10, controls 6",
-      "Flat. Panes 6, controls 4",
-      `${SHAPE_SWITCH_WORDS.round}. ${SHAPE_SWITCH_WORDS.controls}`,
-      `${SHAPE_SWITCH_WORDS.cornered}. ${SHAPE_SWITCH_WORDS.controls}`,
+      "Soft. Panes 20, controls 12",
+      "Balanced. Panes 14, controls 8",
+      "Crisp. Panes 10, controls 6",
     ]);
   });
 
-  it("keeps a picked set and starts the app again", async () => {
+  it("saves a picked set to the account and starts the app again", async () => {
     await draw();
     await open();
-    await press(option("Tighter"));
-    expect(state.choose).toHaveBeenCalledWith({
-      set: "tighter",
-      roundControls: true,
-    });
+    await press(option("Balanced"));
+    expect(state.choose).toHaveBeenCalledWith("balanced");
+    expect(state.save).toHaveBeenCalledWith({ shape: "balanced" });
     expect(state.toast).not.toHaveBeenCalled();
   });
 
-  it("does nothing for the pick already kept and drawn", async () => {
+  it("does nothing for the set already the account's and drawn", async () => {
     await draw();
     await open();
-    await press(option("Today"));
+    await press(option("Soft"));
     expect(state.choose).not.toHaveBeenCalled();
   });
 
-  it("after a pick it couldn't restart for, builds on it and can undo it", async () => {
-    state.outcome = "kept";
+  it("checks the account's set, not this phone's copy", async () => {
+    state.account = "crisp";
     await draw();
     await open();
-    await press(option(SHAPE_SWITCH_WORDS.cornered));
+    expect(checked()).toEqual(["Crisp. Panes 10, controls 6"]);
+  });
+
+  it("checks this phone's copy until the settings read answers", async () => {
+    state.account = undefined;
+    state.kept = "balanced";
+    await draw();
+    await open();
+    expect(checked()).toEqual(["Balanced. Panes 14, controls 8"]);
+  });
+
+  it("draws a set picked on another device when it is picked here too", async () => {
+    // The account has Crisp; this run was built in Soft.
+    state.account = "crisp";
+    await draw();
+    await open();
+    await press(option("Crisp"));
+    expect(state.choose).toHaveBeenCalledWith("crisp");
+  });
+
+  it("saves the set in force when the account holds another", async () => {
+    // Drawn in Soft; the account went to Crisp on another device. Picking
+    // Soft here is a real pick, not the one already made.
+    state.account = "crisp";
+    await draw();
+    await open();
+    await press(option("Soft"));
+    expect(state.choose).toHaveBeenCalledWith("soft");
+    expect(state.save).toHaveBeenCalledWith({ shape: "soft" });
+  });
+
+  it("saves a pick made before the settings read answers, even this phone's own set", async () => {
+    state.account = undefined;
+    await draw();
+    await open();
+    await press(option("Soft"));
+    expect(state.choose).toHaveBeenCalledWith("soft");
+  });
+
+  it("reads a set this build doesn't know as Soft", async () => {
+    state.account = "sharp";
+    await draw();
+    await open();
+    expect(checked()).toEqual(["Soft. Panes 20, controls 12"]);
+  });
+
+  it("says to reopen Frapp when it couldn't start itself again", async () => {
+    state.outcome = "saved";
+    await draw();
+    await open();
+    await press(option("Crisp"));
     expect(state.toast).toHaveBeenCalledWith({
-      line: SHAPE_SWITCH_WORDS.restartYourself,
-    });
-    // The next pick keeps the cornered controls just picked.
-    await open();
-    await press(option("Flat"));
-    expect(state.choose).toHaveBeenLastCalledWith({
-      set: "flat",
-      roundControls: false,
-    });
-    // Going back to today's set and shapes is written, not skipped.
-    await open();
-    await press(option("Today"));
-    await open();
-    await press(option(SHAPE_SWITCH_WORDS.round));
-    expect(state.choose).toHaveBeenLastCalledWith({
-      set: "today",
-      roundControls: true,
+      line: SHAPE_WORDS.restartYourself,
     });
   });
 
-  it("tries again for a pick kept but never drawn", async () => {
-    state.kept = { set: "flat", roundControls: true };
+  it("says when a pick didn't save, and leaves the account's checked", async () => {
+    state.outcome = "notSaved";
     await draw();
     await open();
-    await press(option("Flat"));
-    expect(state.choose).toHaveBeenCalledWith({
-      set: "flat",
-      roundControls: true,
-    });
-  });
-
-  it("says when a pick couldn't be kept, and leaves the kept one checked", async () => {
-    state.outcome = "notKept";
-    await draw();
+    await press(option("Crisp"));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledWith({ line: SHAPE_WORDS.notSaved });
     await open();
-    await press(option("Tightest"));
-    expect(state.toast).toHaveBeenCalledWith({
-      line: SHAPE_SWITCH_WORDS.notKept,
-    });
-    await open();
-    expect(option("Today").props.accessibilityState).toEqual({
-      checked: true,
-    });
+    expect(checked()).toEqual(["Soft. Panes 20, controls 12"]);
   });
 });
