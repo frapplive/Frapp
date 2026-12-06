@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { personFor, WAITING_ALONE, WAITING_FIRST, waitingOn } from "./home.js";
+import { PROMPT_VERSION } from "./starts.js";
+import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, start, testDatabase, textOf } from "./testing/harness.js";
 
@@ -51,6 +53,24 @@ async function agent(db: Db, who: { id: number; login: string }, id: string, sta
   await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, $2, 'tools/call', 'check_in', 'ok')", [at, id]);
 }
 
+
+/** A connected Claude account of `who`'s, with a start address when `version` is given (null: none reported yet). */
+async function account(db: Db, who: { id: number; login: string }, label: string, version?: number | null) {
+  await db.query("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client')", [who.id, who.login, label]);
+  if (version === undefined) return;
+  await db.query(
+    "insert into console.agent_start_addresses (github_id, github_login, label, url, token_sealed, set_at, prompt_version) values ($1, $2, $3, 'https://api.anthropic.com/v1/claude_code/routines/trig_abcdef/fire', '\\x00', $4, $5)",
+    [who.id, who.login, label, NOON, version],
+  );
+}
+
+/** The owner's current "Account A", out-of-date "Account B" and unset-up "Account C", and the other person's out-of-date "Account D". */
+async function accounts(db: Db) {
+  await account(db, OWNER, "Account A", PROMPT_VERSION);
+  await account(db, OWNER, "Account B", null);
+  await account(db, OWNER, "Account C");
+  await account(db, OTHER, "Account D", null);
+}
 
 /** What the copy holds about a pull request once its details are read: `clean` with every check passed is ready to merge. */
 const held = (db: Db, number: number, state = "clean", failed = 0) =>
@@ -157,6 +177,30 @@ describe("what waits on a person", () => {
   });
 });
 
+
+describe("an out-of-date saved prompt (#6986)", () => {
+  it("waits on the account's own person, one row for each account that can be started and runs an older prompt", async () => {
+    const db = await copied([]);
+    await accounts(db);
+    const mine = await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON);
+    // Account A runs the current prompt, and Account C has no start address: it cannot run any prompt.
+    expect(mine.prompt.rows.map((one) => one.label)).toEqual(["Account B"]);
+    expect(mine.total).toBe(1);
+    // Only an account's own person can edit its task, so the owner is not shown Account D.
+    const theirs = await waitingOn(db, personFor(PEOPLE, OTHER_IS), NOON);
+    expect(theirs.prompt.rows.map((one) => one.label)).toEqual(["Account D"]);
+  });
+
+  it("is gone for that account alone once a start reports the current version", async () => {
+    const db = await copied([]);
+    await accounts(db);
+    await account(db, OWNER, "Account E", null);
+    expect((await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).prompt.rows.map((one) => one.label)).toEqual(["Account B", "Account E"]);
+    await db.query("update console.agent_start_addresses set prompt_version = $1, prompt_seen_at = $2 where label = 'Account B'", [PROMPT_VERSION, NOON]);
+    expect((await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).prompt.rows.map((one) => one.label)).toEqual(["Account E"]);
+  });
+});
+
 describe("the old Hub landing (#6948)", () => {
   async function signedIn(items: Stored[], account = OWNER) {
     const db = await copied(items);
@@ -191,6 +235,7 @@ describe("the old Hub landing (#6948)", () => {
       agents: "/agents",
       gaps: "/needs-you#gaps",
       stalled: "/needs-you#stalled",
+      prompt: "/needs-you#prompt",
       errors: "/health",
       incidents: "/needs-you#incidents",
       by_hand: "/needs-you#by_hand",
@@ -218,6 +263,42 @@ describe("the old Hub landing (#6948)", () => {
     expect(needs.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
     // Needs you's own count takes in the sections it now draws.
     expect(needs.html).toMatch(/<span class="el">Needs you<\/span><span class="ct"[^>]*>[1-9]/);
+  });
+
+  it("draws an out-of-date prompt on Needs you as a row that does the job, counts it, and says it on Starting agents", async () => {
+    const { db, page } = await signedIn([]);
+    await accounts(db);
+    const needs = await page("/needs-you");
+    expect(needs.html).toContain('<section class="st" id="prompt">');
+    expect(needs.text).toContain("Out-of-date prompt 1");
+    expect(needs.text).toContain("Account B · Saved prompt is out of date");
+    expect(needs.text).toContain("has not reported a version");
+    for (const absent of ["Account A ·", "Account C ·", "Account D"]) expect(needs.text).not.toContain(absent);
+    // Its three actions: copy the prompt, open Claude's tasks, start a test that comes back here. No dismiss.
+    const row = needs.html.slice(needs.html.indexOf('id="prompt-'), needs.html.indexOf("</section>", needs.html.indexOf('id="prompt-')));
+    expect(needs.html).toContain('<div class="r t top ac" id="prompt-');
+    expect(row).toContain('<div class="ra">');
+    expect(row).toContain('aria-label="Copy the prompt"');
+    expect(row).toContain('href="https://claude.ai/code/routines"');
+    expect(row).toContain('action="/settings/accounts/test"');
+    expect(row).not.toMatch(/Dismiss/i);
+    expect(needs.html).toMatch(/<span class="el">Needs you<\/span><span class="ct" title="1">1<\/span>/);
+    // Starting agents shows every account, and says it with the row's one state symbol.
+    const settings = await page("/settings/accounts");
+    expect(settings.text).toContain("Saved prompt has not reported a version");
+    expect(settings.text).toContain("Runs the current prompt");
+    expect(settings.html.match(/title="Out of date"/g)?.length).toBe(2);
+    // Each out-of-date row carries the copy control too: the heading's, Account B's and Account D's.
+    expect(settings.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
+    // At its limit, the limit's symbol wins (one per row), and the prompt can still be copied from the row.
+    await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: new Date(NOON.getTime() + 3_600_000), by: OWNER.login, byAgent: false }, NOON);
+    const limited = await page("/settings/accounts");
+    const rowB = limited.html.slice(limited.html.indexOf('id="account-' + OWNER.id + '-Account-B"'));
+    expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).toContain('title="At its limit"');
+    expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).not.toContain('title="Out of date"');
+    expect(limited.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
+    // A test asked from the row lands on Starting agents, where the start shows as a row, refused or not.
+    expect(row).not.toContain('name="from"');
   });
 
   it("shows every one of a kind on Needs you, not only the first few", async () => {

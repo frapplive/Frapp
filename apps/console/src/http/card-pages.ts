@@ -2,7 +2,7 @@
  * "Needs you": every decision card that waits for an answer (src/cards.ts),
  * from every account, newest first, with the answered ones folded away
  * under a count. Under the cards: what agents could not reach, stalled
- * claims, and the open incidents, by-hand issues and unranked triage that
+ * claims, the reader's accounts whose saved prompt is out of date, and the open incidents, by-hand issues and unranked triage that
  * wait on the reader (home.ts), which were the old Hub landing's (#6948).
  *
  * A card leads with the one thing that matters, its question, then the
@@ -14,12 +14,14 @@ import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card } from "../c
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
+import { promptCurrent, promptWords, type PromptAccount } from "../starts.js";
 import type { Waiting } from "../home.js";
 import { hrefOf, type IssueRow } from "../work.js";
 import { PRIORITY_WORD } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { releaseWords } from "../issue-now.js";
-import { agoInline, count, emptyRow, escapeHtml, face, heading, post, shell, status } from "./pages.js";
+import { agoInline, count, emptyRow, escapeHtml, face, heading, icon, post, shell, status } from "./pages.js";
+import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 
 export const CARDS_PATH = "/needs-you";
 interface Drawn {
@@ -97,6 +99,8 @@ export interface NeedsYou {
   gaps?: readonly Gap[];
   /** The claims flagged as stalled (stalls.ts), every account's, longest quiet first. */
   stalls?: readonly Stall[];
+  /** The reader's own accounts whose task runs an older saved prompt (home.ts, starts.ts `promptCurrent`). */
+  prompts?: readonly PromptAccount[];
   /** The open incidents, by-hand issues and unranked triage that wait on the reader (home.ts), read at length. */
   waiting?: Pick<Waiting, "incidents" | "by_hand" | "triage">;
 }
@@ -195,6 +199,36 @@ function gapsSection(gaps: readonly Gap[], session: Session, person: Drawn["pers
   return `<section class="st" id="gaps"><div class="sec">Can't reach <span class="n">${count(gaps.length)}</span></div><div class="grp">${gaps.map((gap) => gapRow(gap, session, person, now)).join("")}</div></section>`;
 }
 
+/**
+ * One account whose task runs an older saved prompt: its name, what is
+ * wrong, and the versions smaller; then what does the job from the row
+ * (copy the prompt, open Claude's tasks, start a test). No dismiss: the row
+ * is gone once a start reports the current version.
+ */
+function promptRow(account: PromptAccount, session: Session): string {
+  // It lands on Starting agents, where the start shows as a row, refused or not.
+  const test = post(
+    session,
+    "/settings/accounts/test",
+    `<input type="hidden" name="label" value="${escapeHtml(account.label)}">` +
+      `<button class="btn gh sm" type="submit" aria-label="Start a test agent in ${escapeHtml(account.label)}">Start a test agent</button>`,
+    " data-once",
+  );
+  const tasks = `<a class="btn gh sm" href="${TASKS_URL}" target="_blank" rel="noreferrer">${icon("out")}<span>Claude tasks</span></a>`;
+  return (
+    `<div class="r t top ac" id="prompt-${escapeHtml(accountAnchor(account))}">${status("wt", "Out of date")}` +
+    `<div class="bx"><div class="tt">${escapeHtml(account.label)} · Saved prompt is out of date</div>` +
+    `<div class="mt">${promptWords(promptCurrent(account))}</div></div>` +
+    `<div class="ra">${copyPrompt()}${tasks}${test}</div></div>`
+  );
+}
+
+/** "Out-of-date prompt": the reader's accounts whose task needs the new prompt pasted. Nothing when none does. */
+function promptsSection(accounts: readonly PromptAccount[], session: Session): string {
+  if (!accounts.length) return "";
+  return `<section class="st" id="prompt"><div class="sec">Out-of-date prompt <span class="n">${count(accounts.length)}</span></div><div class="grp">${accounts.map((account) => promptRow(account, session)).join("")}</div></section>`;
+}
+
 export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn, "session" | "from">): string {
   const lead = `<div class="sec lead">Waiting for an answer${data.open.length ? ` <span class="n">${count(data.open.length)}</span>` : ""}</div>`;
   const waiting = data.open.length
@@ -207,7 +241,7 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
       `</details>`
     : "";
   const said = data.said ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.said)}</span></div></div>` : "";
-  const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now);
+  const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now) + promptsSection(data.prompts ?? [], session);
   const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<NeedsYou["waiting"]>)[kind], drawn.now)).join("") : "";
   return shell("/needs-you", session, "Needs you", heading("Needs you"), `${said}${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
 }
