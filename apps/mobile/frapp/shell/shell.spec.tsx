@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 
 const state = vi.hoisted(() => ({
+  /** The corners-and-spacing set the account holds (#6720). */
+  shape: "soft",
   chapterId: "c1" as string | null,
   signOut: vi.fn(async () => undefined),
   chapter: {
@@ -34,6 +36,13 @@ vi.mock("@repo/hooks", () => ({
     data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
   }),
   useOwnAvatarTint: () => null,
+  updateUserSettingsMutationKey: ["settings", "update-user-settings"],
+  useUserSettings: () => ({ data: { shape: state.shape } }),
+  useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
+}));
+vi.mock("@tanstack/react-query", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tanstack/react-query")>()),
+  useIsMutating: () => 0,
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
@@ -53,7 +62,10 @@ vi.mock("@/lib/quick-actions", async () => ({
 vi.mock("@/frapp/shell/use-leave-preview", () => ({
   useLeavePreview: () => ({ leave: state.leave, leaving: false }),
 }));
-vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+vi.mock("@/frapp/ui/toast", () => ({
+  toast: state.toast,
+  Toaster: () => null,
+}));
 // The channel list has its own spec (`frapp/chat/channel-list.spec.tsx`).
 vi.mock("@/frapp/chat/channel-list", () => ({ ChannelList: () => null }));
 
@@ -86,6 +98,7 @@ import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
 import { PlaceholderTab } from "@/frapp/shell/placeholder-tab";
 import { ProfileTab } from "@/frapp/shell/profile-tab";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
+import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -193,6 +206,34 @@ describe("the phone shell's table of where things open", () => {
   it("draws a symbol for every action the plus can hold", () => {
     expect(Object.keys(NEW_ACTION_SYMBOLS).sort()).toEqual(
       [...NEW_ACTION_ORDER].sort(),
+    );
+  });
+});
+
+// A pick made on another device reaches this phone because the shell
+// itself follows the account (#6720): no screen has to be open for it.
+describe("the phone's shell and the member's corners-and-spacing set", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    state.shape = "soft";
+  });
+
+  it("keeps a set picked on another device, without restarting", async () => {
+    const SecureStore = await import("expo-secure-store");
+    vi.mocked(SecureStore.setItemAsync).mockClear();
+    state.shape = "crisp";
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <FrappShell>{null}</FrappShell>
+        </FrappUi>,
+      );
+    });
+    expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
+      "frapp_shape",
+      "crisp",
     );
   });
 });
@@ -479,8 +520,8 @@ describe("the phone's shell", () => {
         "What's new",
         "Gallery",
         "Glass test",
-        // Preview only, until Paul picks a set (#6720).
-        "Corners and spacing. Today",
+        // The member's own setting (#6720).
+        "Corners and spacing. Soft",
         PREVIEW_WORDS.leave,
         "Sign out",
       ]);

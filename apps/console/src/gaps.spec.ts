@@ -276,6 +276,8 @@ describe("Granted", () => {
     const stranger = await signedIn(OWNER);
     const listed = await (await stranger.get("/needs-you")).text();
     expect(listed).toContain('action="/needs-you/gaps/1/granted"');
+    // A row's action: on a phone it drops under the words (#6945).
+    expect(listed).toMatch(/<div class="r t top ac" id="gap-1">[\s\S]*?<div class="ra"><form method="post" action="\/needs-you\/gaps\/1\/granted"/);
 
     const person = await signedIn(OTHER);
     const page = await (await person.get("/needs-you")).text();

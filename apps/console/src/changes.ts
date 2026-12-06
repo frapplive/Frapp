@@ -27,10 +27,23 @@ export interface Change {
 /** The live stream's topic for changes. */
 export const CHANGES_TOPIC = "changes";
 
+/** What in this process keeps something a change makes stale (the sidebar's few seconds, http/server.ts), by stream. */
+const watchers = new WeakMap<Live, Set<(change: Change) => void>>();
+
+/** Calls `heard` with each change announced on `live`, in this process, until the returned function is called. */
+export function onAnnounce(live: Live, heard: (change: Change) => void): () => void {
+  const set = watchers.get(live) ?? new Set();
+  watchers.set(live, set);
+  set.add(heard);
+  return () => void set.delete(heard);
+}
+
 /** Tells every open page that listens to any of `areas`. Never throws (live.ts). */
 export function announce(live: Live, areas: readonly Area[], issue?: number | null): void {
   if (areas.length === 0) return;
   const change: Change = issue ? { areas, issue } : { areas };
+  // What is kept is dropped before any page hears, so the page that fetches itself again reads it fresh.
+  for (const heard of watchers.get(live) ?? []) heard(change);
   live.publish<Change>(CHANGES_TOPIC, change);
 }
 

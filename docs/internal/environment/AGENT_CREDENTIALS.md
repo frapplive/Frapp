@@ -4,7 +4,7 @@ Canonical list of the environment variables an AI-agent / automation session may
 Two groups: **provider/research credentials** (read-only API access for gathering runtime
 truth) and **cloud-sandbox runtime vars** (make the local stack come up — see
 [`CLOUD_SANDBOX.md`](./CLOUD_SANDBOX.md)). Omit all of these on a normal laptop; use
-`npx infisical login` for local app secrets instead.
+`npm run infisical -- login` for local app secrets instead.
 
 **Never print secret values** — only names and presence/absence. On **Claude Code web** they
 are stored in the Claude web environment config and are **visible to anyone who can edit it**,

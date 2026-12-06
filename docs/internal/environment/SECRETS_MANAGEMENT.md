@@ -17,7 +17,7 @@ All secrets for the Frapp project are centrally managed in [Infisical](https://i
 
 3. **No environment suffixes.** There's no `API_HEALTHCHECK_URL_STAGING` — just `API_HEALTHCHECK_URL` with different values per environment. Infisical's environment scoping does the routing: each `infisical-secrets` call picks its environment with a literal `env-slug` ([§ GitHub Actions is not a sync](#github-actions-is-not-a-sync)). A job's GitHub `environment:` plays no part in it.
 
-4. **No `.env.local` files (primary path).** Default local run is **`npm run dev:stack`** from the repo root (API + web + landing + docs; secrets from Infisical `dev` via the CLI). Requires `npx infisical login` on the machine. Per-app `dev:*` and fallbacks: [`LOCAL_DEV.md`](./LOCAL_DEV.md).
+4. **No `.env.local` files (primary path).** Default local run is **`npm run dev:stack`** from the repo root (API + web + landing; secrets from Infisical `dev` via the CLI). Requires `npm run infisical -- login` on the machine. Per-app `dev:*` and fallbacks: [`LOCAL_DEV.md`](./LOCAL_DEV.md).
 
 ## Architecture
 
@@ -463,8 +463,8 @@ Note that while `Deploy API` had a `check-changes` path gate, a run was reported
 ### 8. Test Local Development
 
 ```bash
-npx infisical login
-npm run dev:stack   # Default: API + web + landing + docs from repo root
+npm run infisical -- login
+npm run dev:stack   # Default: API + web + landing from repo root
 ```
 
 Per-app commands and fallbacks: [`LOCAL_DEV.md`](./LOCAL_DEV.md).

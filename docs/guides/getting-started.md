@@ -99,7 +99,7 @@ You can open Supabase Studio at:
 
 **Recommended:** use **Infisical** so you do not maintain `.env.local` copies for every app.
 
-1. From the repo root, authenticate once: `npx infisical login`.
+1. From the repo root, authenticate once: `npm run infisical -- login`.
 2. Ensure the Infisical **`dev`** environment (“Development” in the UI) is populated (Supabase values from `npm run -s supabase -- status -o env`, plus keys per [`docs/internal/environment/ENV_REFERENCE.md`](../internal/environment/ENV_REFERENCE.md)). See [`docs/internal/environment/SECRETS_MANAGEMENT.md`](../internal/environment/SECRETS_MANAGEMENT.md) for project setup and syncs.
 
 When `supabase start` finishes, it prints the local project URL and keys (`API URL`, `anon key`, `service_role key`) — use those when filling Infisical `dev` or when building `.env.local` manually.

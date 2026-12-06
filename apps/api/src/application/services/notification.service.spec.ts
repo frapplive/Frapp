@@ -2229,6 +2229,7 @@ describe('NotificationService', () => {
       read_receipts: true,
       // GIFs play until the member turns Play GIFs automatically off.
       autoplay_gifs: true,
+      shape: 'soft',
       desktop_app_windows: false,
       desktop_app_mac: false,
     } as const;
@@ -2638,6 +2639,37 @@ describe('NotificationService', () => {
         expect(mockSettingsRepo.upsert.mock.calls[0][0]).not.toHaveProperty(
           'autoplay_gifs',
         );
+      });
+
+      it('writes the corners-and-spacing set only when it is sent, and nothing beside it (#6720)', async () => {
+        mockSettingsRepo.upsert.mockResolvedValue({
+          ...baseSettings,
+          shape: 'crisp',
+        });
+
+        const result = await service.updateSettings('u-1', { shape: 'crisp' });
+
+        // Quiet hours and the theme are not in the write, so they stay as
+        // stored.
+        expect(mockSettingsRepo.upsert).toHaveBeenCalledWith({
+          user_id: 'u-1',
+          shape: 'crisp',
+        });
+        expect(result.shape).toBe('crisp');
+
+        mockSettingsRepo.upsert.mockClear();
+        await service.updateSettings('u-1', { theme: 'dark' });
+        expect(mockSettingsRepo.upsert.mock.calls[0][0]).not.toHaveProperty(
+          'shape',
+        );
+      });
+
+      it('treats shape: null as not supplied, since the column is NOT NULL', async () => {
+        await service.updateSettings('u-1', { shape: null as never });
+
+        expect(mockSettingsRepo.upsert).toHaveBeenCalledWith({
+          user_id: 'u-1',
+        });
       });
 
       it('writes a desktop app flag only when it is sent', async () => {

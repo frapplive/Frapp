@@ -90,7 +90,7 @@ project's HTTP APIs, so nothing here needs Docker or a database connection strin
 | 3. Files | `seed-demo.mjs storage --namespace a9900000` | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` |
 | 4. Check | `seed-demo.mjs verify --namespace a9900000 --reviewer --api-url <api>` | `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `DEMO_EMAIL`, `DEMO_PASSWORD` |
 
-`npx infisical run --env=<slug> --path=/ -- node scripts/demo/seed-demo.mjs …`
+`npm run infisical -- run --env=<slug> --path=/ -- node scripts/demo/seed-demo.mjs …`
 supplies the three Supabase values for the environment named. The Infisical slug
 for production is `prod`.
 
@@ -130,7 +130,7 @@ steps below need production access that agent sessions do not have
 values first, keeping the password out of shell history, in a terminal you close
 when you are done: `setup-demo.sh` and the capture scripts read the same two
 variables, so a later local run in that shell would pick up the production login.
-From Git Bash on Windows, prefix each `npx infisical run` below with `MSYS_NO_PATHCONV=1`
+From Git Bash on Windows, prefix each `npm run infisical -- run` below with `MSYS_NO_PATHCONV=1`
 ([why](../internal/environment/LOCAL_DEV.md#git-bash-on-windows)).
 
 ```bash
@@ -138,7 +138,7 @@ export DEMO_EMAIL=<the App Review login's email>
 read -rs DEMO_PASSWORD && export DEMO_PASSWORD
 ```
 
-1. **Create the login.** `DEMO_ALLOW_PRODUCTION=true npx infisical run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs auth --namespace a9900000`.
+1. **Create the login.** `DEMO_ALLOW_PRODUCTION=true npm run infisical -- run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs auth --namespace a9900000`.
    Use this, not the Supabase dashboard: the seed links only a login this
    command created.
 2. **Seed.** `node scripts/demo/seed-demo.mjs sql --namespace a9900000 --reviewer > "${TMPDIR:-/tmp}/reviewer.sql"`,
@@ -147,8 +147,8 @@ read -rs DEMO_PASSWORD && export DEMO_PASSWORD
    Write it outside the repo and delete it afterwards: it carries the login's
    email, and nothing ignores a `.sql` file at the repo root.
    An agent can apply it through Supabase MCP `execute_sql` once you approve.
-3. **Upload the files.** `DEMO_ALLOW_PRODUCTION=true npx infisical run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs storage --namespace a9900000`.
-4. **Check it.** `npx infisical run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs verify --namespace a9900000 --reviewer --api-url https://api.frapp.live`.
+3. **Upload the files.** `DEMO_ALLOW_PRODUCTION=true npm run infisical -- run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs storage --namespace a9900000`.
+4. **Check it.** `npm run infisical -- run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs verify --namespace a9900000 --reviewer --api-url https://api.frapp.live`.
    Every line reads `OK`, ending `verify: every check passed`. It fails a stale
    chapter too: once the Chapter Meeting two days after the seed, its one event
    with a check-in zone, has started, it says to re-seed.
@@ -173,11 +173,11 @@ and go on with step 2 of the list above.
    applied the way step 2 above applies the seed. It prints the chapter and user
    deletes, and it is the step that can refuse (anything outside the demo chapter
    still referencing a seeded account), so stop there if it does.
-2. `DEMO_ALLOW_PRODUCTION=true npx infisical run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs storage --namespace a9900000 --remove`.
+2. `DEMO_ALLOW_PRODUCTION=true npm run infisical -- run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs storage --namespace a9900000 --remove`.
    It deletes every object under `chapters/<chapter id>/` in every bucket, which
    includes anything the reviewer uploaded, such as a chat photo. It cannot be
    undone, so it refuses while the chapter row still exists.
-3. Only to delete the login for good: `DEMO_ALLOW_PRODUCTION=true npx infisical run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs auth --namespace a9900000 --remove`.
+3. Only to delete the login for good: `DEMO_ALLOW_PRODUCTION=true npm run infisical -- run --env=prod --path=/ -- node scripts/demo/seed-demo.mjs auth --namespace a9900000 --remove`.
    It deletes only a login this script created.
 
 ## Capture screenshots

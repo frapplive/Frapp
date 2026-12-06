@@ -72,6 +72,14 @@ describe('SupabaseUserSettingsRepository.upsert', () => {
     expect(written()).toMatchObject({ user_id: 'u-1', autoplay_gifs: false });
   });
 
+  it('writes the corners-and-spacing set it is given (#6720)', async () => {
+    const { repo, written } = harness();
+
+    await repo.upsert({ user_id: 'u-1', shape: 'balanced' });
+
+    expect(written()).toMatchObject({ user_id: 'u-1', shape: 'balanced' });
+  });
+
   it('writes a desktop app flag it is given', async () => {
     const { repo, written } = harness();
 
@@ -97,6 +105,7 @@ describe('SupabaseUserSettingsRepository.upsert', () => {
       'custom_status_expires_at',
       'read_receipts',
       'autoplay_gifs',
+      'shape',
       'desktop_app_windows',
       'desktop_app_mac',
     ]) {

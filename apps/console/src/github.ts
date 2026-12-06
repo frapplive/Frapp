@@ -58,6 +58,8 @@ export interface Github {
   health(): Promise<Loaded<RepoHealth>>;
   /** Reads once, so the first person to open Health does not wait. Never rejects. */
   warm(): Promise<void>;
+  /** The answer kept now, however old, without asking GitHub: what a page shows when it will not wait (server.ts `healthSoon`). */
+  last?(): Loaded<RepoHealth>;
 }
 
 interface ApiIssue {
@@ -129,11 +131,12 @@ export function createGithub({
   }
 
   /** Keeps one answer, refreshes it when it is old, and never asks twice at once. */
-  function kept<T>(load: () => Promise<T>): () => Promise<Loaded<T>> {
+  function kept<T>(load: () => Promise<T>): { read: () => Promise<Loaded<T>>; last: () => Loaded<T> } {
     let state: Loaded<T> = { data: null, syncedAt: null, problem: null };
     let checkedAt: number | null = null;
     let running: Promise<Loaded<T>> | null = null;
-    return () => {
+    const last = () => state;
+    const read = () => {
       // A failure is tried again after a minute, not on every page load, so
       // reloading cannot spend the hour's allowance.
       const wait = state.problem ? RETRY_MS : FRESH_MS;
@@ -160,11 +163,13 @@ export function createGithub({
       const recent = shown.syncedAt !== null && now().getTime() - shown.syncedAt.getTime() < SHOWABLE_MS;
       return recent ? Promise.resolve(shown) : running;
     };
+    return { read, last };
   }
 
-  const health = kept(loadHealth);
+  const { read: health, last } = kept(loadHealth);
   return {
     health,
+    last,
     warm: async () => {
       await health();
     },

@@ -36,8 +36,10 @@ import {
 import {
   CUSTOM_STATUS_MAX_LENGTH,
   MEMBER_STATUSES,
+  SHAPES,
   THEMES,
   type MemberStatus,
+  type Shape,
   type Theme,
   type UserSettingsValues,
 } from '#domain/entities/notification.entity';
@@ -527,6 +529,15 @@ export class UpdateUserSettingsDto {
 
   @ApiPropertyOptional({
     description:
+      "The member's corners-and-spacing set in the new look (#6720): each is a step tighter than the last, and `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.",
+    enum: SHAPES,
+  })
+  @IsOptional()
+  @IsIn(SHAPES, { message: `shape must be one of: ${SHAPES.join(', ')}` })
+  shape?: Shape;
+
+  @ApiPropertyOptional({
+    description:
       'The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is.',
     type: Boolean,
   })
@@ -648,6 +659,13 @@ export class UserSettingsDto implements UserSettingsValues {
     type: Boolean,
   })
   autoplay_gifs: boolean;
+
+  @ApiProperty({
+    description:
+      "The member's corners-and-spacing set in the new look (#6720). `soft` until the member picks another.",
+    enum: SHAPES,
+  })
+  shape: Shape;
 
   @ApiProperty({
     description:

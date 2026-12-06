@@ -200,9 +200,9 @@ interface Browser {
 }
 
 export async function start(
-  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"] } = {},
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"]; sidebarKeptMs?: number; github?: AppOptions["github"] } = {},
 ): Promise<Running> {
-  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, ...configOverrides } = overrides;
+  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, sidebarKeptMs = 0, github, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders();
   const logs: string[] = [];
@@ -238,8 +238,12 @@ export async function start(
       ...(manager ? { manager } : {}),
       ...(sentry ? { sentry } : {}),
       ...(sentryBlocked ? { sentryBlocked } : {}),
+      ...(github ? { github } : {}),
       now,
       log: (line) => logs.push(line),
+      // Tests write the database behind the console's back, which no announcement follows; one about the sidebar's few seconds sets them.
+      sidebarKeptMs,
+      roundTripEveryMs: 0,
     }),
   );
 

@@ -35,6 +35,7 @@ import { agentsSeen } from "./agent-door.js";
 import { rowsOf, withWork, type WorkingAgent } from "./agent-talk.js";
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
+import { once } from "./timing.js";
 import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
 import { newTodayUnfiled, type SentryError } from "./sentry.js";
 import { stalledNow, stallWaitsOn, type Stall } from "./stalls.js";
@@ -108,7 +109,13 @@ export interface Waiting {
  * What waits on `person` now. Each kind holds its first rows and its count;
  * `alone` names one kind to read at length.
  */
-export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind, carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
+export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind, carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
+  // The sidebar and the Hub under it ask the same question; one page reads it once (timing.ts).
+  const key = `waitingOn:${person.githubId}:${person.owner}:${alone ?? ""}:${[...carded].sort((a, b) => a - b).join(",")}`;
+  return once(key, () => readWaitingOn(db, person, now, alone, carded));
+}
+
+async function readWaitingOn(db: Db, person: Person, now: Date, alone: WaitingKind | undefined, carded: ReadonlySet<number>): Promise<Waiting> {
   const [issues, pulls, agents, read, gaps, stalls, errors] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
