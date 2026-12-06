@@ -464,9 +464,11 @@ describe("a channel on the phone", () => {
     it("steps faint words up to muted over it, so they stay readable", async () => {
       state.background = { ch1: { paint: "holiday", photo_url: null } };
       state.held = 2;
+      state.chat = { ...state.chat, hasOlder: true, olderError: true };
       await draw();
       expect(colourOf(DAY)).toBe(color.textMuted);
       expect(colourOf(MESSAGE_WORDS.hiddenCount(2))).toBe(color.textMuted);
+      expect(colourOf(CHANNEL_VIEW_WORDS.olderFailed)).toBe(color.textMuted);
     });
   });
 

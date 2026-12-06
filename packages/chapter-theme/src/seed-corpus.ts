@@ -27,7 +27,7 @@ import { HOUSE_SEED } from "./accent-vars.js";
  * navies, greens and maroons. What survives is the light end alone — white,
  * silver, hot pink and the gold — which is the worst possible corpus for a
  * dark-appearance generator, since the black/white `on-primary` substitution
- * below is exercised precisely by seeds near the luminance crossover. The list
+ * (`engine.spec.ts`) is exercised precisely by seeds near the luminance crossover. The list
  * stays as it is: these are the stress seeds, and where they came from does not
  * change what the engine owes them.
  *

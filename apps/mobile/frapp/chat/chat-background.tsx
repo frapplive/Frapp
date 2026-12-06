@@ -27,8 +27,7 @@ import {
   type ChatBackgroundLayer,
 } from "@repo/chat-core/chat-backgrounds";
 import { useChatBackground, useCurrentChapter } from "@repo/hooks";
-import { orgHidingGreekLettersIn } from "@repo/org-archetypes";
-import { chapterInitials, chapterTextMark } from "@repo/validation";
+import { chapterMarkFor } from "@repo/hooks/chapter-identity";
 import { color } from "../theme";
 import { useUi } from "../ui/provider";
 
@@ -330,23 +329,15 @@ function Snowfall({ layer, id }: { layer: SnowLayer; id: string }) {
 const MS_IN_SECOND = 1000;
 
 /**
- * The chapter's letters for the Letters background: its text mark (its short
- * name, else its Greek letters unless it turned them off), else its
- * initials. An organization that never displays its letters keeps them out
- * whatever its stored switch says (#3421), as everywhere the mark is drawn.
+ * The chapter's letters for the Letters background: its mark as text
+ * (`chapterMarkFor`, the one rule every crest and legacy web's Letters
+ * tile read): its short name, else its Greek letters unless it or its
+ * organization keeps them off (#3421), else its initials. Nothing until
+ * the chapter has loaded.
  */
 function useChapterLetters(): string {
   const { data } = useCurrentChapter();
-  const name = data?.name;
-  const branding = data?.branding as Record<string, unknown> | undefined;
-  return useMemo(() => {
-    const mark = chapterTextMark(
-      orgHidingGreekLettersIn(name)
-        ? { ...branding, show_greek_letters: false }
-        : branding,
-    )?.text;
-    return mark ?? (name ? chapterInitials(name) : "");
-  }, [name, branding]);
+  return useMemo(() => (data ? chapterMarkFor(data).text : ""), [data]);
 }
 
 /** One full-bleed rect painted with the definition it wraps. */

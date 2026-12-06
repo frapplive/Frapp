@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from "react";
+import { memo, useContext, useMemo, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -26,6 +26,7 @@ import {
   parseMessageBody,
   runLinkAction,
 } from "./message-body";
+import { OverBackgroundContext } from "./over-background";
 
 /** What every row of one conversation shares, made once by the screen. */
 export type RowKit = {
@@ -35,15 +36,6 @@ export type RowKit = {
    * pick, or the channel's own, or Cozy in an Always-formal channel.
    */
   density: ChatDensity;
-  /**
-   * A background is drawn behind the messages (`./chat-background`). The
-   * faint text a row draws straight on the conversation (the time, the
-   * edited mark, a deleted message's line) then steps up to `textMuted`:
-   * `textFaint` measures 4.28:1 on Holiday's brightest pixel and 4.30:1 on
-   * Hanukkah's, under the 4.5:1 Paul's pick holds every background to
-   * (`chat-background-contrast.spec.ts` measures both colours).
-   */
-  overBackground: boolean;
   /**
    * The sender's name, picture and initials' colour, and the colour of the
    * role that marks their name (`roleColorFor`: their highest-ranked
@@ -133,7 +125,9 @@ export const MessageRow = memo(function MessageRow({
   // Only Bubbles sides a message: the viewer's own sits right, on the accent.
   const own = bubbles && isOwnMessage(message, kit.viewerId);
   const ink = own ? { color: accent.onPrimary } : null;
-  const faint = kit.overBackground ? styles.faintOverBackground : null;
+  const faint = useContext(OverBackgroundContext)
+    ? styles.faintOverBackground
+    : null;
   const editedMark = edited ? (
     <Text
       style={[styles.edited, faint, ink]}

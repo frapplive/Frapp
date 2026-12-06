@@ -37,6 +37,7 @@ import { color, font, italicFont, monoFont, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
 import { OnAccentContext } from "./on-accent";
+import { OverBackgroundContext } from "./over-background";
 import { openBodyLink } from "./open-link";
 import { TaskPill } from "./task-pill";
 
@@ -315,8 +316,15 @@ function Link({ link, children }: { link: BodyLink; children?: ReactNode }) {
 /** Code, on its own fill: an opaque one on the viewer's own bubble. */
 function Code({ children }: { children?: ReactNode }) {
   const onAccent = useContext(OnAccentContext);
+  const overBackground = useContext(OverBackgroundContext);
   return (
-    <Text style={[styles.code, onAccent && styles.codeOnAccent]}>
+    <Text
+      style={[
+        styles.code,
+        overBackground && styles.codeOpaque,
+        onAccent && styles.codeOnAccent,
+      ]}
+    >
       {children}
     </Text>
   );
@@ -433,6 +441,10 @@ const styles = StyleSheet.create({
     fontSize: text("meta").fontSize,
     backgroundColor: color.fillActive,
   },
+  // Over a chat background: an opaque fill, never a see-through one over a
+  // paint, where a link inside code measures under AA
+  // (`chat-background-contrast.spec.ts`).
+  codeOpaque: { backgroundColor: color.raised },
   // An opaque pair, never a see-through fill over the accent (§11 § Bubbles).
   codeOnAccent: { backgroundColor: color.raised, color: color.text },
 });

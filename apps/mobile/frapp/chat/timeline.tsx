@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
@@ -27,6 +34,7 @@ import {
 import { Button } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { MessageRow, type RowKit } from "./message-row";
+import { OverBackgroundContext } from "./over-background";
 
 type Item = DecoratedRow<ThreadRow>;
 
@@ -202,10 +210,7 @@ export function Timeline({
       return (
         <View>
           {item.startsDay ? (
-            <DayLine
-              label={dayDividerLabel(item.row.message.created_at)}
-              overBackground={kit.overBackground}
-            />
+            <DayLine label={dayDividerLabel(item.row.message.created_at)} />
           ) : null}
           {dividerKey === key ? <NewLine /> : null}
           <MessageRow
@@ -237,7 +242,8 @@ export function Timeline({
 
   // The top of the inverted list: older history's state, then what is
   // held back from blocked members.
-  const faint = [styles.faint, kit.overBackground && styles.overBackground];
+  const overBackground = useContext(OverBackgroundContext);
+  const faint = [styles.faint, overBackground && styles.overBackground];
   const top = (
     <View style={styles.top}>
       {olderError ? (
@@ -293,14 +299,8 @@ export function Timeline({
   );
 }
 
-function DayLine({
-  label,
-  overBackground,
-}: {
-  label: string;
-  /** `RowKit.overBackground`: faint words step up to muted. */
-  overBackground: boolean;
-}) {
+function DayLine({ label }: { label: string }) {
+  const overBackground = useContext(OverBackgroundContext);
   if (!label) return null;
   return (
     <View style={styles.line} accessibilityRole="header">
@@ -402,7 +402,7 @@ const styles = StyleSheet.create({
   },
   ruleStrong: { backgroundColor: color.lineStrong },
   lineWords: { ...text("small", "semibold"), color: color.textFaint },
-  /** Faint words over a chat background (`RowKit.overBackground`). */
+  /** Faint words over a chat background (`OverBackgroundContext`). */
   overBackground: { color: color.textMuted },
   lineNew: { color: color.text },
   pill: {

@@ -54,6 +54,7 @@ import { Wash } from "../ui/wash";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
 import type { RowKit } from "./message-row";
+import { OverBackgroundContext } from "./over-background";
 import { Timeline } from "./timeline";
 
 type ScreenChannel = {
@@ -213,15 +214,13 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
 
   // What sits behind the messages. Faint text over it steps up to muted
-  // (`RowKit.overBackground` says why).
+  // (`OverBackgroundContext` says why).
   const background = useConversationBackground(channel.id);
-  const overBackground = background !== null;
 
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
       density,
-      overBackground,
       authorOf: (message: ChatMessage) => ({
         name: resolveAuthorLabel(message, nameFor, null),
         src: resolveAuthorAvatar(message, avatarFor, undefined),
@@ -237,7 +236,6 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     [
       viewerId,
       density,
-      overBackground,
       nameFor,
       avatarFor,
       avatarTintFor,
@@ -351,7 +349,9 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
       <View style={styles.fill}>
         <ChatBackground background={background} />
-        {body}
+        <OverBackgroundContext.Provider value={background !== null}>
+          {body}
+        </OverBackgroundContext.Provider>
       </View>
       <View style={{ paddingBottom: insets.bottom }}>
         {refusal ? (

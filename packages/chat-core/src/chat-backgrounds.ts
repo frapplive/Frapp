@@ -78,6 +78,8 @@ export type ChatBackgroundLayer =
    * at each of `marks` (the text's start and baseline, in px), the first at
    * `alphas[0]` and the second at `alphas[1]`, `tracking` px between
    * letters, in {@link CHAT_BACKGROUND_LETTERS_FACE}.
+   * The new look's renderer reads `marks` and `tracking`; the two legacy
+   * renderers keep the same numbers written out, and go at the sweep.
    */
   | {
       kind: "letters";
@@ -338,11 +340,6 @@ export function chatBackgroundPaints(
 export const CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA = 0.88;
 export const CHAT_BACKGROUND_PHOTO_BLUR_PX = 24;
 
-/** `b` over `a` at `weightOfB`: what CSS composites. Shared with the AA guards. */
-function mix(a: string, b: string, weightOfB: number): string {
-  return mixHex(a, b, weightOfB);
-}
-
 /**
  * Every pixel colour a background can produce at its brightest, for the AA
  * guard. Glows are stacked at full strength over every colour under them
@@ -359,19 +356,27 @@ export function chatBackgroundPaintSamples(
         samples.push(...layer.stops.map((s) => s.color));
         break;
       case "radial":
-        samples.push(...samples.map((s) => mix(s, layer.color, layer.alpha)));
+        samples.push(
+          ...samples.map((s) => mixHex(s, layer.color, layer.alpha)),
+        );
         break;
       case "bands":
         samples.push(...layer.colors);
         break;
       case "rules":
-        samples.push(...samples.map((s) => mix(s, layer.color, layer.alpha)));
+        samples.push(
+          ...samples.map((s) => mixHex(s, layer.color, layer.alpha)),
+        );
         break;
       case "letters":
-        samples.push(mix(paint.base, layer.color, Math.max(...layer.alphas)));
+        samples.push(
+          mixHex(paint.base, layer.color, Math.max(...layer.alphas)),
+        );
         break;
       case "snow":
-        samples.push(...samples.map((s) => mix(s, layer.color, layer.alpha)));
+        samples.push(
+          ...samples.map((s) => mixHex(s, layer.color, layer.alpha)),
+        );
         break;
     }
   }
@@ -383,5 +388,5 @@ export function chatBackgroundPaintSamples(
  * `ground`, is over it.
  */
 export function chatBackgroundPhotoWorstPixelOn(ground: string): string {
-  return mix("#FFFFFF", ground, CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA);
+  return mixHex("#FFFFFF", ground, CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA);
 }
