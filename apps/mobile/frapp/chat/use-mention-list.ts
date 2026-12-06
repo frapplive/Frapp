@@ -125,6 +125,7 @@ export function useMentionList({
   mentions,
   draftPicks,
   onDraftPicksChange,
+  edit = null,
 }: {
   field: RefObject<TextInput | null>;
   text: string;
@@ -137,6 +138,13 @@ export function useMentionList({
    */
   draftPicks?: DraftPicks;
   onDraftPicksChange?: (change: (held: DraftPicks) => DraftPicks) => void;
+  /**
+   * An edit under way (#6990), as web's `scope` and `seed`: its picks are
+   * kept apart from the draft's, start from the records its words already
+   * link (`recordTokensAsLabels`), and end with it. The draft's wait
+   * untouched underneath.
+   */
+  edit?: { key: string; links: readonly RecordMentionPick[] } | null;
 }) {
   const linksOn = useRecordMentionsOn().any;
   const now = useNowDate();
@@ -147,13 +155,42 @@ export function useMentionList({
   if (typedText !== null && typedText !== text) setTypedText(null);
   const [focused, setFocused] = useState(false);
   const [held, setHeld] = useState<DraftPicks>(NO_DRAFT_PICKS);
+  // An edit's own picks, kept for the message being edited: a new edit
+  // starts from its seed, and the end of one lets them go.
+  const editKey = edit?.key ?? null;
+  const [editHeld, setEditHeld] = useState<{
+    key: string;
+    picks: DraftPicks;
+  } | null>(null);
+  if (edit && editHeld?.key !== edit.key) {
+    setEditHeld({
+      key: edit.key,
+      picks: { ...NO_DRAFT_PICKS, links: [...edit.links] },
+    });
+  } else if (!edit && editHeld) {
+    setEditHeld(null);
+  }
   const keeper =
-    draftPicks && onDraftPicksChange
-      ? { picks: draftPicks, change: onDraftPicksChange }
-      : {
-          picks: held,
-          change: (change: (was: DraftPicks) => DraftPicks) => setHeld(change),
-        };
+    editKey !== null
+      ? {
+          picks:
+            editHeld?.key === editKey
+              ? editHeld.picks
+              : { ...NO_DRAFT_PICKS, links: [...(edit?.links ?? [])] },
+          change: (change: (was: DraftPicks) => DraftPicks) =>
+            setEditHeld((was) =>
+              was && was.key === editKey
+                ? { key: editKey, picks: change(was.picks) }
+                : was,
+            ),
+        }
+      : draftPicks && onDraftPicksChange
+        ? { picks: draftPicks, change: onDraftPicksChange }
+        : {
+            picks: held,
+            change: (change: (was: DraftPicks) => DraftPicks) =>
+              setHeld(change),
+          };
   // Where the caret goes once a pick's text has reached the field. Set
   // straight away it would land in the old, shorter text.
   const pendingCaret = useRef<number | null>(null);
@@ -252,7 +289,11 @@ export function useMentionList({
      * channel's own send, which empties the draft with its picks.
      */
     clearPicks: () => {
-      if (!(draftPicks && onDraftPicksChange)) setHeld(NO_DRAFT_PICKS);
+      // Only this edit's: another opened since keeps its own.
+      if (editKey !== null) {
+        setEditHeld((was) => (was?.key === editKey ? null : was));
+      }
+      else if (!(draftPicks && onDraftPicksChange)) setHeld(NO_DRAFT_PICKS);
     },
     fieldProps: {
       onChangeText: (next: string) => {

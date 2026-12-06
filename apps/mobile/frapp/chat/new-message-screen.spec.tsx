@@ -95,6 +95,7 @@ vi.mock("@repo/hooks", async () => {
     useGetOrCreateDm: () => ({ mutateAsync: state.startDm }),
     useCreateGroupDm: () => ({ mutateAsync: state.startGroup }),
     // The composer's `@` and `+` list, closed here.
+    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useRecordMentionsOn: () => ({
       tasks: false,

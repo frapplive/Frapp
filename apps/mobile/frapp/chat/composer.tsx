@@ -7,14 +7,22 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {
+  editUnchanged,
+  type ComposerTarget,
+} from "@repo/chat-core/composer-target";
+import { useRecordMentionLabelFor } from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import {
   apiTextLength,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
+  recordTokensAsLabels,
   tooLongRefusal,
   type DraftPicks,
   type MentionPick,
+  type RecordMentionPick,
 } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
@@ -39,19 +47,6 @@ export type ComposerSend = {
   mentionPicks: MentionPick[];
   /** The words as typed, for the draft if the send can't be queued. */
   restoreText: string;
-};
-
-/**
- * What waits above the field, as web's `ComposerTarget`: a message picked
- * to forward here (#7028), named by who wrote it, where they can be named,
- * and its one line (`forwardTargetLine`). Reply and Edit join it with
- * #6990.
- */
-export type ComposerTarget = {
-  kind: "forward";
-  messageId: string;
-  name: string | null;
-  text: string;
 };
 
 /**
@@ -85,6 +80,14 @@ export type ComposerTarget = {
  * its way the field and the remove wait for the answer; one that fails
  * stays, with why under the strip.
  *
+ * A reply or an edit picked from a message's sheet (#6990) waits in the
+ * same strip, in web's words. A reply's Send carries it. An edit fills the
+ * field with the message's words, each `+` link shown as its label, while
+ * the draft waits underneath and comes back after; Send becomes Save. An
+ * unchanged Save just closes, an emptied one stays grey and says why, and
+ * one the server refuses stays open with why under the strip. The plus
+ * steps aside while editing, as it does for a forward.
+ *
  * A new message's composer (#6989) says what its send still `needs`
  * (someone to send it to) once Send is pressed without it, and waits
  * `busy`, dimmed with its words still in it, while the conversation starts:
@@ -108,6 +111,7 @@ export function Composer({
   target = null,
   onCancelTarget,
   onForward,
+  onSaveEdit,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -140,9 +144,9 @@ export function Composer({
   onTyping?: () => void;
   /** What the plus adds (`useComposerAttach`); without it, no plus. */
   attach?: ComposerAttach | null;
-  /** What waits above the field: a message to forward here. */
+  /** What waits above the field: a reply, an edit or a forward. */
   target?: ComposerTarget | null;
-  /** Its remove: nothing is forwarded. */
+  /** Its remove: nothing is replied to, changed or forwarded. */
   onCancelTarget?: () => void;
   /**
    * Forwards `target`'s message here with the note written under it, which
@@ -153,37 +157,82 @@ export function Composer({
     note: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
+  /**
+   * Saves the change to `target`'s message, with the people picked while
+   * editing. A rejection keeps the edit open, with why.
+   */
+  onSaveEdit?: (
+    messageId: string,
+    text: string,
+    mentionPicks: MentionPick[],
+  ) => Promise<void>;
 }) {
   const accent = useAccent();
   const field = useRef<TextInput>(null);
   const forwarding = target?.kind === "forward" ? target : null;
-  // Why a forward didn't go, said until the note changes or it is given
-  // up; kept with the message it is about, so the next one starts clean.
+  const editing = target?.kind === "edit" ? target : null;
+  // Why a forward didn't go or an edit didn't save, said until the words
+  // change or it is given up; kept with the message it is about, so the
+  // next one starts clean.
+  // Keyed by kind and message, as web keys its strip: a reply staged on the
+  // message a forward failed for doesn't inherit the forward's line.
+  const targetKey = target ? `${target.kind}:${target.messageId}` : null;
   const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
-  const heldLine =
-    held && held.of === forwarding?.messageId ? held.line : null;
-  // A forward on its way: the field and the remove wait for its answer, so
-  // a remove pressed then never looks like a cancel the request didn't
-  // hear, and words written meanwhile aren't emptied with the note.
-  const [saving, setSaving] = useState(false);
-  const forwardOut = saving && forwarding !== null;
-  // What waits now, for a forward's answer to read: another message can be
-  // picked for this conversation while one is on its way.
+  const heldLine = held && held.of === targetKey ? held.line : null;
+  // A forward or an edit on its way. While a forward is out the field and
+  // its remove wait for the answer, so a remove pressed then never looks
+  // like a cancel the request didn't hear, and words written meanwhile
+  // aren't emptied with the note. The field waits even if a reply or an
+  // edit takes the strip meanwhile: the words in it are the note.
+  const [sending, setSending] = useState<"forward" | "edit" | null>(null);
+  const forwardOut = sending === "forward";
+  // What waits now, for an answer to read: another message can be picked
+  // while one is on its way.
   const waitingId = useRef<string | null>(null);
-  const waitingNow = forwarding?.messageId ?? null;
+  const waitingNow = targetKey;
   useEffect(() => {
     waitingId.current = waitingNow;
   }, [waitingNow]);
+  // While editing, the field holds the message being changed, each `+`
+  // link shown as the label a pick writes (web's `recordTokensAsLabels`);
+  // the draft waits underneath. Filled as a new edit opens, set while
+  // rendering, as React's "adjusting state when a prop changes" does.
+  const linkLabelFor = useRecordMentionLabelFor();
+  const [edit, setEdit] = useState<{
+    of: string;
+    opened: string;
+    text: string;
+    links: readonly RecordMentionPick[];
+  } | null>(null);
+  const editingId = editing?.messageId ?? null;
+  if (editing && edit?.of !== editingId) {
+    const shown = recordTokensAsLabels(editing.text, linkLabelFor);
+    setEdit({
+      of: editing.messageId,
+      opened: shown.text,
+      text: shown.text,
+      links: shown.picks,
+    });
+  } else if (!editing && edit) {
+    setEdit(null);
+  }
+  const editNow = editing && edit?.of === editingId ? edit : null;
+  const text = editing ? (editNow?.text ?? "") : draft;
   const list = useMentionList({
     field,
-    text: draft,
+    text,
     write: (body) => {
       setHeld(null);
-      onDraft(body);
+      if (editing) {
+        setEdit((was) => (was ? { ...was, text: body } : was));
+      } else {
+        onDraft(body);
+      }
     },
     mentions,
     draftPicks,
     onDraftPicksChange,
+    edit: editNow ? { key: editNow.of, links: editNow.links } : null,
   });
   // Said over the box once Send was pressed without it, until it is met.
   const [needsSaid, setNeedsSaid] = useState(false);
@@ -194,11 +243,48 @@ export function Composer({
       setNeedsSaid(true);
       return;
     }
+    if (sending) return;
     // As web's: the words trimmed, then each `+` label as its token.
-    const shown = draft.trim();
+    const shown = text.trim();
+    if (editing) {
+      if (!onSaveEdit || !editNow) return;
+      const id = editing.messageId;
+      const of = `edit:${id}`;
+      if (!shown) {
+        setHeld({ of, line: COMPOSER_WORDS.nothingToSend });
+        return;
+      }
+      // Nothing changed: it closes without a request.
+      if (editUnchanged(editNow.opened, shown)) {
+        list.clearPicks();
+        onCancelTarget?.();
+        return;
+      }
+      const body = list.bodyFor(shown);
+      // Said here, in the API's own words, as a forward's note is.
+      if (apiTextLength(body) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld({
+          of,
+          line: tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        });
+        return;
+      }
+      setHeld(null);
+      setSending("edit");
+      void onSaveEdit(id, body, list.picksFor(shown))
+        .then(() => {
+          list.clearPicks();
+          if (waitingId.current === of) onCancelTarget?.();
+        })
+        // Still open, with why it didn't save.
+        .catch((error: unknown) => setHeld({ of, line: errorCopy(error) }))
+        .finally(() => setSending(null));
+      return;
+    }
     if (forwarding) {
-      if (!onForward || saving) return;
-      const of = forwarding.messageId;
+      if (!onForward) return;
+      const id = forwarding.messageId;
+      const of = `forward:${id}`;
       const note = list.bodyFor(shown);
       // Said here, in the API's own words for a field past its limit: its
       // refusal would read as the message itself being unforwardable.
@@ -210,8 +296,8 @@ export function Composer({
         return;
       }
       setHeld(null);
-      setSaving(true);
-      void onForward(of, note, list.picksFor(shown))
+      setSending("forward");
+      void onForward(id, note, list.picksFor(shown))
         .then(() => {
           // The note went with it. The strip goes only if it still holds
           // the message sent, never one picked while this was on its way.
@@ -223,7 +309,7 @@ export function Composer({
         .catch((error: unknown) =>
           setHeld({ of, line: forwardFailureBody(error) }),
         )
-        .finally(() => setSaving(false));
+        .finally(() => setSending(null));
       return;
     }
     onSend({
@@ -236,9 +322,10 @@ export function Composer({
   const plusButton = useRef<View>(null);
   const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
   const [pickingGif, setPickingGif] = useState(false);
-  // Photos and GIFs join a message only when one can be sent, and never a
-  // forward.
-  const takes = attach !== null && canSend && !hold && !busy && !forwarding;
+  // Photos and GIFs join a message only when one can be sent, and never an
+  // edit or a forward.
+  const wordsOnly = forwarding !== null || editing !== null;
+  const takes = attach !== null && canSend && !hold && !busy && !wordsOnly;
   const photos = takes ? attach.photos : [];
   const gif = takes ? attach.gif : null;
   // A picker that closed because GIFs went away doesn't come back on its
@@ -249,9 +336,15 @@ export function Composer({
   const uploading = photos.some((photo) => photo.status === "uploading");
   // A forward goes with or without a note.
   const empty =
-    !forwarding && draft.trim().length === 0 && photos.length === 0;
+    !forwarding && text.trim().length === 0 && photos.length === 0;
   const ready =
-    canSend && !empty && !hold && !needs && !uploading && !busy && !saving;
+    canSend &&
+    !empty &&
+    !hold &&
+    !needs &&
+    !uploading &&
+    !busy &&
+    sending === null;
   const reason =
     hold ??
     needs ??
@@ -260,8 +353,12 @@ export function Composer({
       : uploading
         ? COMPOSER_WORDS.stillUploading
         : undefined);
-  // A press on a grey Send says what it needs; any other grey Send is off.
-  const sendOff = !ready && !(needs && !hold && !busy);
+  // A press on a grey Send says what it needs, as does one on an emptied
+  // edit; any other grey Send is off.
+  const sendOff =
+    !ready &&
+    !(needs && !hold && !busy) &&
+    !(editing && empty && sending === null);
 
   const entries: MenuEntry[] = takes
     ? [
@@ -295,6 +392,8 @@ export function Composer({
       setPlusAt({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
     }
   };
+  // The strip's remove waits while its own forward is out.
+  const stripWaits = forwardOut && forwarding !== null;
   return (
     <View style={styles.wrap}>
       {error ? (
@@ -322,42 +421,54 @@ export function Composer({
           onRetry={attach.retryPhoto}
         />
       ) : null}
-      {forwarding ? (
+      {target ? (
         <View style={styles.target} testID="composer-target">
           <View style={styles.targetWords}>
             <Text numberOfLines={1} style={styles.targetTitle}>
-              {forwarding.name === null ? (
+              {target.kind === "edit" ? (
+                COMPOSER_WORDS.editing
+              ) : target.name === null ? (
                 COMPOSER_WORDS.forwarding
               ) : (
                 <>
-                  {COMPOSER_WORDS.forwardingFrom}{" "}
+                  {target.kind === "reply"
+                    ? COMPOSER_WORDS.replyingTo
+                    : COMPOSER_WORDS.forwardingFrom}{" "}
                   <Text style={styles.targetName}>
-                    {emojiText(forwarding.name, "meta")}
+                    {emojiText(target.name, "meta")}
                   </Text>
                 </>
               )}
             </Text>
-            <Text numberOfLines={1} style={styles.targetLine}>
-              {emojiText(forwarding.text, "meta")}
-            </Text>
+            {target.kind !== "edit" ? (
+              <Text numberOfLines={1} style={styles.targetLine}>
+                {emojiText(target.text, "meta")}
+              </Text>
+            ) : null}
           </View>
-          {/* While it is on its way the remove waits: dimmed, out of a
-              touch's and a screen reader's reach, and deaf to a press that
-              gets through anyway. */}
+          {/* While a forward is on its way its remove waits: dimmed, out of
+              a touch's and a screen reader's reach, and deaf to a press
+              that gets through anyway. */}
           <View
-            style={forwardOut && styles.waiting}
-            pointerEvents={forwardOut ? "none" : "auto"}
-            accessibilityElementsHidden={forwardOut}
+            style={stripWaits && styles.waiting}
+            pointerEvents={stripWaits ? "none" : "auto"}
+            accessibilityElementsHidden={stripWaits}
             importantForAccessibility={
-              forwardOut ? "no-hide-descendants" : "auto"
+              stripWaits ? "no-hide-descendants" : "auto"
             }
           >
             <IconButton
               symbol="close"
               size="base"
-              label={COMPOSER_WORDS.stopForwarding}
+              label={
+                target.kind === "reply"
+                  ? COMPOSER_WORDS.stopReplying
+                  : target.kind === "edit"
+                    ? COMPOSER_WORDS.stopEditing
+                    : COMPOSER_WORDS.stopForwarding
+              }
               onPress={() => {
-                if (forwardOut) return;
+                if (stripWaits) return;
                 setHeld(null);
                 onCancelTarget?.();
               }}
@@ -390,11 +501,11 @@ export function Composer({
         ) : null}
         <TextInput
           ref={field}
-          value={draft}
+          value={text}
           {...list.fieldProps}
           onChangeText={(body) => {
             list.fieldProps.onChangeText(body);
-            if (body) onTyping?.();
+            if (body && !editing) onTyping?.();
           }}
           placeholder={placeholder}
           placeholderTextColor={color.textFaint}
@@ -406,7 +517,9 @@ export function Composer({
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={COMPOSER_WORDS.send}
+          accessibilityLabel={
+            editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send
+          }
           accessibilityHint={reason}
           accessibilityState={{ disabled: !ready }}
           disabled={sendOff}
@@ -417,7 +530,7 @@ export function Composer({
           ]}
         >
           <Symbol
-            name="message"
+            name={editing ? "check" : "message"}
             size="small"
             tint={ready ? accent.onPrimary : color.textOff}
           />

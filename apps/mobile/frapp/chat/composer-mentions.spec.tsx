@@ -40,6 +40,7 @@ vi.mock("@repo/hooks", async () => {
     taskMentionFacts,
     recordMentionFact,
     useChapterAccent: () => null,
+    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
     useNowDate: () => state.now,
     useRecordMentionsOn: () => ({
       tasks: state.tasksOn,

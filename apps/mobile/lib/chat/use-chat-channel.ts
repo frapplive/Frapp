@@ -356,10 +356,11 @@ export interface UseChatChannelResult {
    * The + sheet's GIF picker (#4631): the GIF as its own message, through
    * the outbox like any message. It touches neither the draft nor the photo
    * tray. Never rejects; resolves `ok: false` with the reason it couldn't
-   * queue.
+   * queue. `replyToId` sends it as a reply, as web's does (#6990).
    */
   sendGif: (
     gif: OutgoingGif,
+    opts?: { replyToId?: string | null },
   ) => Promise<{ ok: true } | { ok: false; error: string }>;
   /**
    * The + sheet's New task form (#3865): chat-core's `postTask` into this
@@ -1343,6 +1344,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const sendGif = useCallback(
     async (
       gif: OutgoingGif,
+      opts?: { replyToId?: string | null },
     ): Promise<{ ok: true } | { ok: false; error: string }> => {
       if (!channelId || !ctx) return { ok: false, error: SIGNED_OUT_POST_COPY };
       try {
@@ -1350,6 +1352,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           channelId,
           content: "",
           gif,
+          replyToId: opts?.replyToId ?? null,
           keepDraft: true,
         });
         return { ok: true };

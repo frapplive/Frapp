@@ -81,6 +81,16 @@ export type MessageActionsInput = {
   forwardTo?:
     | ((target: ForwardTarget, destination: ForwardDestination) => void)
     | null;
+  /**
+   * Stages a reply to the message above the composer (#6990); `null` where
+   * the screen can't, and the sheet then has no Reply.
+   */
+  startReply?: ((message: ChatMessage) => void) | null;
+  /**
+   * Opens the viewer's own message for editing in the composer (#6990);
+   * `null` where the screen can't, and the sheet then has no Edit.
+   */
+  startEdit?: ((message: ChatMessage) => void) | null;
 };
 
 /**
@@ -91,8 +101,8 @@ export type MessageActionsInput = {
  * same hooks and chat-core actions web's menu calls, so the outbox and
  * realtime are untouched.
  *
- * Reply and Edit need the new composer to stage a reply or an edit, which
- * it doesn't yet; their rows come with it (#6990). Reply in a thread pushes
+ * Reply and Edit hand the message to the screen, which stages it above the
+ * new composer (#6990), as web's conversation does. Reply in a thread pushes
  * the thread screen (4c, #6979). Remind me (#7038) opens its times in a
  * sheet of their own, where web opens a submenu, and "Pick a day and time"
  * opens web's dialog as a sheet; only the viewer ever sees their reminders.
@@ -124,6 +134,8 @@ export function useMessageActions(input: MessageActionsInput): {
     markUnread,
     openThread,
     forwardTo,
+    startReply,
+    startEdit,
   } = input;
   const [actingId, setActingId] = useState<string | null>(null);
   const [pickingId, setPickingId] = useState<string | null>(null);
@@ -216,6 +228,8 @@ export function useMessageActions(input: MessageActionsInput): {
         () => toast({ line: MESSAGE_MENU_WORDS.copyFailed }),
       );
     const on: MessageSheetHandlers = {
+      reply: startReply ? () => startReply(acting) : undefined,
+      edit: startEdit ? () => startEdit(acting) : undefined,
       replyInThread: openThread ? () => openThread(acting) : undefined,
       copyText: copyText
         ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
@@ -259,6 +273,8 @@ export function useMessageActions(input: MessageActionsInput): {
     markUnread,
     openThread,
     forwardTo,
+    startReply,
+    startEdit,
     channelId,
   ]);
 
