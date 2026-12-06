@@ -243,9 +243,11 @@ describe("useScheduleSend", () => {
       reject(new Error("refused"));
       await pending.catch(() => {});
     });
+    // The words go back with the picks that were in them (#6844): emptying
+    // the draft spent them.
     expect(vi.mocked(props.setDraft).mock.calls).toEqual([
       [""],
-      ["@Jane chapter is at 8"],
+      ["@Jane chapter is at 8", { people: [], tasks: [] }],
     ]);
     expect(props.restoreDraftFor).not.toHaveBeenCalled();
   });
@@ -406,7 +408,7 @@ describe("useScheduleSend", () => {
       });
       expect(vi.mocked(props.setDraft).mock.calls).toEqual([
         [""],
-        ["@Jane chapter is at 8"],
+        ["@Jane chapter is at 8", { people: [], tasks: [] }],
       ]);
       expect(Alert.alert).not.toHaveBeenCalled();
     });

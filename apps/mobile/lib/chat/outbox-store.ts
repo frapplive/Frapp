@@ -56,10 +56,12 @@
  * for the boundary to hold. Deleting them would be the one thing §5 forbids —
  * they are composed-but-unsent messages, and on a *phone* (unlike a shared
  * browser) they were almost certainly written by the member still holding it.
- * So they are simply never read again. The `chat:v2:` prefixes below are
+ * So they are simply never read again. The versioned prefixes below
+ * (`chat:v2:outbox:`, and the draft's, `chat:v3:draft:` since #6844) are
  * deliberately chosen not to nest under the old `chat:outbox:` / `chat:draft:`
  * namespaces, so a future sweep that wants them can match the old prefixes
- * without any risk of matching a live key.
+ * without any risk of matching a live key. `chat:v2:draft:` is no longer
+ * live: it is read once per channel and moved (`draft-store.ts`).
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";

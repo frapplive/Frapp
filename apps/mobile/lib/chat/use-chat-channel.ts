@@ -429,7 +429,13 @@ export interface UseChatChannelResult {
   /** Start a failed photo's upload again. */
   retryPhoto: (key: string) => void;
   draft: string;
-  setDraft: (body: string) => void;
+  /**
+   * Sets the draft's words. Emptying it spends the picks in it too, whatever
+   * emptied it (a schedule, a question for Frapp, the member erasing it), so
+   * a pick never outlives its words into the next message. `picks` puts a
+   * draft back whole: the words and the picks that were in them.
+   */
+  setDraft: (body: string, picks?: DraftPicks) => void;
   /**
    * The `@` and `+` picks in this channel's draft (#6844): loaded, saved and
    * cleared with its words, in the one stored record, so a `+` label that
@@ -897,9 +903,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   );
 
   const setDraft = useCallback(
-    (body: string) => {
+    (body: string, picks?: DraftPicks) => {
       latestDraftRef.current = body;
       setDraftState(body);
+      const nextPicks = body ? picks : NO_DRAFT_PICKS;
+      if (nextPicks) {
+        latestDraftPicksRef.current = nextPicks;
+        setDraftPicksState(nextPicks);
+      }
       if (!channelId) return;
       scheduleDraftSave(channelId);
     },

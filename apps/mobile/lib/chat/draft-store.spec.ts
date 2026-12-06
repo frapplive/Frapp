@@ -234,6 +234,25 @@ describe("createAsyncStorageDraftStore picks (#6844)", () => {
     expect((await store.load("chan-1")).body).toBe("");
   });
 
+  it("still answers an older draft when the store refuses to move it", async () => {
+    // A full or unavailable store: the read worked, so the member gets
+    // their words, and the old key is tried again next time.
+    storage.values.set(wordsOnlyDraftKey(SCOPE, "chan-1"), "typed last week");
+    storage.setItem.mockRejectedValueOnce(new Error("quota exceeded"));
+    const store = createAsyncStorageDraftStore(SCOPE, storage);
+
+    expect((await store.load("chan-1")).body).toBe("typed last week");
+    expect((await store.load("chan-1")).body).toBe("typed last week");
+  });
+
+  it("still answers an older draft when only its removal fails", async () => {
+    storage.values.set(wordsOnlyDraftKey(SCOPE, "chan-1"), "typed last week");
+    storage.removeItem.mockRejectedValueOnce(new Error("storage unavailable"));
+    const store = createAsyncStorageDraftStore(SCOPE, storage);
+
+    expect((await store.load("chan-1")).body).toBe("typed last week");
+  });
+
   it("never reads an older draft over a newer one", async () => {
     storage.values.set(wordsOnlyDraftKey(SCOPE, "chan-1"), "old words");
     const store = createAsyncStorageDraftStore(SCOPE, storage);

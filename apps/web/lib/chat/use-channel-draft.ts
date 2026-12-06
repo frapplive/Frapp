@@ -329,6 +329,12 @@ export function useChannelDraft(channelId: string | null): ChannelDraft {
     (body: string) => {
       latest.current = body;
       setDraftState(body);
+      // No words, no picks: whatever emptied the draft spent them too, so a
+      // pick never outlives its words into the next message.
+      if (!body && latestPicks.current !== NO_DRAFT_PICKS) {
+        latestPicks.current = NO_DRAFT_PICKS;
+        setPicksState(NO_DRAFT_PICKS);
+      }
       if (!channelId) {
         // The composer shell, mid cold load. There is nothing to attribute the
         // text to yet and nothing to persist it under; the effect above claims

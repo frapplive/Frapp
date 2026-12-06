@@ -4,6 +4,9 @@ import {
   draftPicksIn,
   hasDraftPicks,
   NO_DRAFT_PICKS,
+  NO_STORED_DRAFT,
+  storedDraftFrom,
+  storedDraftRecord,
 } from "./draft-picks";
 import { withTaskPicksApplied } from "./task-mention";
 
@@ -112,5 +115,50 @@ describe("hasDraftPicks", () => {
     expect(hasDraftPicks(NO_DRAFT_PICKS)).toBe(false);
     expect(hasDraftPicks({ people: [RILEY], tasks: [] })).toBe(true);
     expect(hasDraftPicks({ people: [], tasks: [VENUE] })).toBe(true);
+  });
+});
+
+describe("a stored draft", () => {
+  it("is written as its words and only the picks they still hold", () => {
+    expect(
+      storedDraftRecord("+Book the venue", { people: [RILEY], tasks: [VENUE] }),
+    ).toEqual({ body: "+Book the venue", picks: { people: [], tasks: [VENUE] } });
+  });
+
+  it("is written without a picks field when nothing is picked", () => {
+    expect(storedDraftRecord("plain words", NO_DRAFT_PICKS)).toEqual({
+      body: "plain words",
+    });
+    expect(
+      storedDraftRecord("never mind", { people: [RILEY], tasks: [VENUE] }),
+    ).toEqual({ body: "never mind" });
+  });
+
+  it("round-trips through JSON", () => {
+    const record = storedDraftRecord("@Riley Park +Book the venue", {
+      people: [RILEY],
+      tasks: [VENUE],
+    });
+    expect(storedDraftFrom(JSON.parse(JSON.stringify(record)))).toEqual({
+      body: "@Riley Park +Book the venue",
+      picks: { people: [RILEY], tasks: [VENUE] },
+    });
+  });
+
+  it.each([undefined, null, "words", [], {}, { body: 7 }, { body: "" }])(
+    "reads %j as no draft",
+    (record) => {
+      expect(storedDraftFrom(record)).toBe(NO_STORED_DRAFT);
+    },
+  );
+
+  it("keeps the newest task picks of a record holding too many", () => {
+    const tasks = Array.from({ length: 60 }, (_, i) => ({
+      task_id: `task-${i}`,
+      label: `+Task ${i}`,
+    }));
+    const read = draftPicksFrom({ people: [], tasks }).tasks;
+    expect(read).toHaveLength(50);
+    expect(read.at(-1)).toEqual(tasks.at(-1));
   });
 });

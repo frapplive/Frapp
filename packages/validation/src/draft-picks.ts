@@ -10,9 +10,9 @@
  */
 
 import {
-  MAX_MENTION_PICKS,
   mentionPicksIn,
   readMentionPicks,
+  readPickEntries,
   type MentionPick,
 } from "./mentions";
 import { wholeLabelCount, type TaskMentionPick } from "./task-mention";
@@ -36,8 +36,12 @@ export function hasDraftPicks(picks: DraftPicks): boolean {
   return picks.people.length > 0 || picks.tasks.length > 0;
 }
 
-/** Most task picks a stored draft is read with. */
-const DRAFT_TASK_PICKS_MAX = MAX_MENTION_PICKS;
+/**
+ * Most task picks a stored draft is read with: far past what a message can
+ * mention, so it only bounds a damaged record. Past it the newest stay, as
+ * everywhere a label's picks are thinned (`withNewTaskPick`).
+ */
+const DRAFT_TASK_PICKS_MAX = 50;
 
 /**
  * A stored draft's picks, read leniently: anything that isn't the shape reads
@@ -47,17 +51,9 @@ const DRAFT_TASK_PICKS_MAX = MAX_MENTION_PICKS;
 export function draftPicksFrom(value: unknown): DraftPicks {
   if (!value || typeof value !== "object") return NO_DRAFT_PICKS;
   const { people, tasks } = value as Record<string, unknown>;
-  const readTasks: TaskMentionPick[] = [];
-  if (Array.isArray(tasks)) {
-    for (const entry of tasks as unknown[]) {
-      if (readTasks.length >= DRAFT_TASK_PICKS_MAX) break;
-      if (!entry || typeof entry !== "object") continue;
-      const { task_id: taskId, label } = entry as Record<string, unknown>;
-      if (typeof taskId !== "string" || typeof label !== "string") continue;
-      if (!taskId || !label) continue;
-      readTasks.push({ task_id: taskId, label });
-    }
-  }
+  const readTasks: TaskMentionPick[] = readPickEntries(tasks, "task_id")
+    .slice(-DRAFT_TASK_PICKS_MAX)
+    .map(({ id, label }) => ({ task_id: id, label }));
   const readPeople = readMentionPicks(people);
   if (readPeople.length === 0 && readTasks.length === 0) return NO_DRAFT_PICKS;
   return { people: readPeople, tasks: readTasks };
@@ -84,4 +80,41 @@ export function draftPicksIn(body: string, picks: DraftPicks): DraftPicks {
   const people = mentionPicksIn(body, picks.people);
   if (people.length === 0 && tasks.length === 0) return NO_DRAFT_PICKS;
   return { people, tasks };
+}
+
+/** A draft as a store answers it: its words and the picks in them. */
+export interface StoredDraft {
+  body: string;
+  picks: DraftPicks;
+}
+
+/** What a store answers where no draft is kept. */
+export const NO_STORED_DRAFT: StoredDraft = Object.freeze({
+  body: "",
+  picks: NO_DRAFT_PICKS,
+});
+
+/**
+ * What a store writes for a draft, on either app: the words, and with them
+ * only the picks they still hold ({@link draftPicksIn}), left out when there
+ * are none. The one rule for both stores, so neither can keep a pick its
+ * words don't.
+ */
+export function storedDraftRecord(
+  body: string,
+  picks: DraftPicks,
+): { body: string; picks?: DraftPicks } {
+  const held = draftPicksIn(body, picks);
+  return hasDraftPicks(held) ? { body, picks: held } : { body };
+}
+
+/**
+ * A stored draft read back, leniently: a record without words is no draft,
+ * and its picks are read by {@link draftPicksFrom}.
+ */
+export function storedDraftFrom(record: unknown): StoredDraft {
+  if (!record || typeof record !== "object") return NO_STORED_DRAFT;
+  const { body, picks } = record as Record<string, unknown>;
+  if (typeof body !== "string" || !body) return NO_STORED_DRAFT;
+  return { body, picks: draftPicksFrom(picks) };
 }

@@ -636,6 +636,19 @@ describe("useChannelDraft", () => {
       expect(clearDraft).not.toHaveBeenCalled();
     });
 
+    it("spends the picks when the draft is emptied, whatever emptied it", () => {
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+      act(() => result.current.setDraft("+Book the venue"));
+      act(() => result.current.setPicks(PICKS));
+
+      act(() => result.current.setDraft(""));
+      expect(result.current.picks).toBe(NO_DRAFT_PICKS);
+
+      // The same words typed by hand afterwards pick nothing.
+      act(() => result.current.setDraft("+Book the venue"));
+      expect(result.current.picks).toBe(NO_DRAFT_PICKS);
+    });
+
     it("shows no picks while there is no channel to own them", async () => {
       loadDraft.mockResolvedValue("+Book the venue");
       savedPicks.set("chan-1", PICKS);

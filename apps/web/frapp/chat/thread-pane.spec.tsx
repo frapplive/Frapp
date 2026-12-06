@@ -290,6 +290,24 @@ describe("the thread pane", () => {
     ).toHaveValue("half a thought");
   });
 
+  it("keeps the person picked in an unsent reply with its words (#6844)", async () => {
+    const first = pane({ rootId: "picked", tools: tools({ mentions: MAYA }) });
+    const box = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    await userEvent.type(box, "ask @ma");
+    await userEvent.click(screen.getByRole("option", { name: /Maya Kim/ }));
+    first.unmount();
+
+    pane({ rootId: "picked", tools: tools({ mentions: MAYA }) });
+    const again = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    expect(again).toHaveValue("ask @Maya Kim ");
+    await userEvent.type(again, "{Enter}");
+    expect(thread.current.send).toHaveBeenCalledWith(
+      "ask @Maya Kim",
+      undefined,
+      [{ user_id: "u9", label: "Maya Kim" }],
+    );
+  });
+
   it("edits a reply in the thread, and the first message in the channel", async () => {
     const edit = vi.fn(async () => undefined);
     pane({ tools: tools({ edit }) });

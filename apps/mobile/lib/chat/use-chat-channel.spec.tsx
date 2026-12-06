@@ -2350,6 +2350,48 @@ describe("the picks in a draft (#6844)", () => {
     expect(result.current.draftPicks).toEqual(PICKS);
   });
 
+  it("are spent when the draft is emptied another way than a send", async () => {
+    // A schedule, or a question for Frapp, empties the draft with
+    // `setDraft("")`. A pick left behind would link the same words typed by
+    // hand in the next message, and be stored beside them.
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => {
+      result.current.setDraft("+Book the venue");
+      result.current.setDraftPicks(() => PICKS);
+    });
+
+    act(() => result.current.setDraft(""));
+    expect(result.current.draftPicks).toBe(NO_DRAFT_PICKS);
+
+    act(() => result.current.setDraft("+Book the venue"));
+    expect(result.current.draftPicks).toBe(NO_DRAFT_PICKS);
+  });
+
+  it("go back in with the words a refused schedule puts back on screen", async () => {
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => result.current.setDraft(""));
+
+    act(() => result.current.setDraft("+Book the venue", PICKS));
+
+    expect(result.current.draft).toBe("+Book the venue");
+    expect(result.current.draftPicks).toEqual(PICKS);
+  });
+
+  it("stay as they are while the member types on", async () => {
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => {
+      result.current.setDraft("+Book the venue");
+      result.current.setDraftPicks(() => PICKS);
+    });
+
+    act(() => result.current.setDraft("+Book the venue by Friday"));
+
+    expect(result.current.draftPicks).toEqual(PICKS);
+  });
+
   it("puts a refused schedule's picks back with its words", async () => {
     const { result } = renderChannel();
     await waitFor(() => expect(result.current.canSend).toBe(true));

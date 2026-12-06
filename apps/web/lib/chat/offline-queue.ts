@@ -91,11 +91,12 @@ import type {
 // The tenant scope has one home, shared with the first-chunk read cache.
 import type { ChatDraftScope, ChatScope } from "./chat-scope";
 import {
-  draftPicksFrom,
-  draftPicksIn,
-  hasDraftPicks,
   NO_DRAFT_PICKS,
+  NO_STORED_DRAFT,
+  storedDraftFrom,
+  storedDraftRecord,
   type DraftPicks,
+  type StoredDraft,
 } from "@repo/validation";
 
 /** The IndexedDB database holding drafts and the outbox, and only those. */
@@ -111,12 +112,6 @@ interface DraftRow {
    */
   picks?: DraftPicks;
   updatedAt: number;
-}
-
-/** A channel's draft as stored: its words and the picks in them. */
-export interface StoredDraft {
-  body: string;
-  picks: DraftPicks;
 }
 
 /**
@@ -262,12 +257,10 @@ export async function saveDraft(
     await db.drafts.delete([scope.userId, channelId]);
     return;
   }
-  const held = draftPicksIn(body, picks);
   await db.drafts.put({
     userId: scope.userId,
     channelId,
-    body,
-    ...(hasDraftPicks(held) ? { picks: held } : {}),
+    ...storedDraftRecord(body, picks),
     updatedAt: Date.now(),
   });
 }
@@ -277,10 +270,8 @@ export async function loadDraft(
   channelId: string,
 ): Promise<StoredDraft> {
   const db = getChatDB();
-  if (!db) return { body: "", picks: NO_DRAFT_PICKS };
-  const row = await db.drafts.get([scope.userId, channelId]);
-  if (!row?.body) return { body: "", picks: NO_DRAFT_PICKS };
-  return { body: row.body, picks: draftPicksFrom(row.picks) };
+  if (!db) return NO_STORED_DRAFT;
+  return storedDraftFrom(await db.drafts.get([scope.userId, channelId]));
 }
 
 export async function clearDraft(

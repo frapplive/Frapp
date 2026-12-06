@@ -98,11 +98,15 @@ export function useScheduleSend({
    * tokens (#6485, `useComposerStaging`'s `bodyFor`). Absent, the text as typed.
    */
   bodyFor?: (text: string) => string;
-  /** Sets the draft of the channel on screen. */
-  setDraft: (body: string) => void;
   /**
-   * The `@` and `+` picks in the draft (#6844), which `restoreDraftFor` puts
-   * back with its words. On screen they stay beside the draft as they are.
+   * Sets the draft of the channel on screen; `picks` puts back the picks
+   * that were in its words (`useChatChannel`'s `setDraft`).
+   */
+  setDraft: (body: string, picks?: DraftPicks) => void;
+  /**
+   * The `@` and `+` picks in the draft (#6844). Scheduling empties the draft,
+   * picks and all; a refused schedule puts both back, on screen (`setDraft`)
+   * or into the channel it left (`restoreDraftFor`).
    */
   draftPicks?: DraftPicks;
   /**
@@ -228,7 +232,7 @@ export function useScheduleSend({
           } else if (moved) {
             restoreDraftFor?.(target.channelId, target.text, target.picks);
           } else if (!now.draft.trim()) {
-            setDraft(target.text);
+            setDraft(target.text, target.picks);
           }
         }
         throw error;

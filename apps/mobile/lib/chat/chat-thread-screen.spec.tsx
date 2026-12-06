@@ -2291,6 +2291,30 @@ describe("chat thread jump to latest", () => {
     act(() => tree.unmount());
   });
 
+  // The channel's draft record is where the screen's picks come from (#6844):
+  // a draft restored after a restart was picked in no hook on this screen.
+  it("sends the task's token for a pick the channel's draft record holds", () => {
+    const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+    const send = vi.fn(async () => true);
+    channel = channelState({
+      draft: "+Book the venue",
+      draftPicks: {
+        people: [],
+        tasks: [{ task_id: TASK, label: "+Book the venue" }],
+      },
+      send,
+    });
+    const tree = renderMeasured(vi.fn());
+
+    act(() => tree.root.findByType(ChatComposer).props.onSend());
+
+    expect(send).toHaveBeenCalledWith(
+      `https://app.frapp.live/activity?task=${TASK}`,
+      expect.objectContaining({ restoreText: "+Book the venue" }),
+    );
+    act(() => tree.unmount());
+  });
+
   // The composer greys Send out then; this is the belt to it.
   it("leaves the reader where they are when there is nothing to send", () => {
     const scrollToOffset = vi.fn();

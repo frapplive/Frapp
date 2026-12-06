@@ -47,25 +47,18 @@
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  draftPicksFrom,
-  draftPicksIn,
-  hasDraftPicks,
   NO_DRAFT_PICKS,
+  NO_STORED_DRAFT,
+  storedDraftFrom,
+  storedDraftRecord,
   type DraftPicks,
+  type StoredDraft,
 } from "@repo/validation";
 
 import type { ChatScope } from "./chat-scope";
 import { draftKey, wordsOnlyDraftKey } from "./outbox-store";
 
 type Storage = Pick<typeof AsyncStorage, "getItem" | "setItem" | "removeItem">;
-
-/** A channel's draft as stored: its words and the picks in them. */
-interface StoredDraft {
-  body: string;
-  picks: DraftPicks;
-}
-
-const NO_DRAFT: StoredDraft = { body: "", picks: NO_DRAFT_PICKS };
 
 export interface DraftStore {
   load(channelId: string): Promise<StoredDraft>;
@@ -77,13 +70,9 @@ export interface DraftStore {
 /** A stored record read back; anything else reads as no draft. */
 function readRecord(raw: string): StoredDraft {
   try {
-    const record = JSON.parse(raw) as unknown;
-    if (!record || typeof record !== "object") return NO_DRAFT;
-    const { body, picks } = record as Record<string, unknown>;
-    if (typeof body !== "string" || !body) return NO_DRAFT;
-    return { body, picks: draftPicksFrom(picks) };
+    return storedDraftFrom(JSON.parse(raw) as unknown);
   } catch {
-    return NO_DRAFT;
+    return NO_STORED_DRAFT;
   }
 }
 
@@ -97,7 +86,7 @@ export function createAsyncStorageDraftStore(
   return {
     async load(channelId) {
       const key = keyFor(channelId);
-      if (!key || !scope) return NO_DRAFT;
+      if (!key || !scope) return NO_STORED_DRAFT;
       try {
         const raw = await storage.getItem(key);
         if (raw !== null) return readRecord(raw);
@@ -105,12 +94,19 @@ export function createAsyncStorageDraftStore(
         // removed, so a draft sent or erased since can't come back from it.
         const oldKey = wordsOnlyDraftKey(scope, channelId);
         const words = await storage.getItem(oldKey);
-        if (!words) return NO_DRAFT;
-        await storage.setItem(key, JSON.stringify({ body: words }));
-        await storage.removeItem(oldKey);
+        if (!words) return NO_STORED_DRAFT;
+        try {
+          await storage.setItem(key, JSON.stringify({ body: words }));
+          await storage.removeItem(oldKey);
+        } catch {
+          // The move is housekeeping and the words are already read: a
+          // store that refuses the write (full, unavailable) must not cost
+          // the member the draft they came back to. Whichever key still
+          // holds it is read again next time.
+        }
         return { body: words, picks: NO_DRAFT_PICKS };
       } catch {
-        return NO_DRAFT;
+        return NO_STORED_DRAFT;
       }
     },
 
@@ -125,10 +121,9 @@ export function createAsyncStorageDraftStore(
           await storage.removeItem(key);
           return;
         }
-        const held = draftPicksIn(body, picks);
         await storage.setItem(
           key,
-          JSON.stringify(hasDraftPicks(held) ? { body, picks: held } : { body }),
+          JSON.stringify(storedDraftRecord(body, picks)),
         );
       } catch {
         // Storage full or unavailable — the draft simply does not persist.
@@ -163,7 +158,7 @@ const stores = new Map<string, DraftStore>();
 /** Inert rather than throwing: a draft that does not persist loses at most the
  * keystrokes since the last save, and the composer keeps its in-memory value. */
 const INERT_DRAFTS: DraftStore = {
-  load: () => Promise.resolve(NO_DRAFT),
+  load: () => Promise.resolve(NO_STORED_DRAFT),
   save: () => Promise.resolve(),
   clear: () => Promise.resolve(),
 };
