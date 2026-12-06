@@ -32,7 +32,7 @@ Asked for by Shawn (`shawnatomklein-eng`) on 2026-11-30 ([#6438](https://github.
 - **Off** stops adding. The album and every photo in it stay. Turning it on again picks the same album back up (renamed or not) and adds what was posted in between.
 - **Its readers are exactly the channel's readers** ([#6439](https://github.com/frapplive/Frapp/issues/6439) option A, Paul's go relayed by Shawn on 2026-12-01). The switch is offered on any channel a member reads by its lists or its members: an open one, one limited to some roles or groups, or a private one. Never a DM, a group DM or the audit log. For an open channel that is the whole chapter. For any other channel, the album shows only to those who read the channel, decided by chat's own rule on every request. Someone taken out of the channel, or out of a role that let them in, loses the album on their next request. Links to a photo they had already opened still work until they expire within the hour, as chat's photo links do. To everyone else it doesn't exist: it isn't on Photos, and opening its link says it wasn't found. Nobody can widen it, and there is no "add people" control. A channel that opens later opens its album with it, and one that closes narrows it. While on, the row's line adds "Only people in this channel see it." for a channel the whole chapter can't read.
 - **A private channel's photos stay in its own album.** Only the switch puts them there, and "From a channel" still lists open channels only. So a photo from a channel that isn't open never shows in any other album, even to someone who reads the channel.
-- **The switch is the channel's.** Only an officer who may manage the channel *and* reads it sees or flips the row. To anyone who can't read the channel, the switch reads as not found.
+- **The switch is the channel's.** Only an officer who may manage the channel _and_ reads it sees or flips the row. To anyone who can't read the channel, the switch reads as not found.
 - **It is an ordinary album otherwise:** it is listed on Photos with the rest for those who see it, any of them adds to it, and its creator or an officer who sees it renames it, changes its cover, removes photos or deletes it. A photo removed by hand stays out while the switch stays on; turning it off and on again adds the channel's photos again. Deleting a message in chat takes its photos out, as above. Deleting the album turns the switch off; turning it on again makes a new one. Deleting an open channel unlinks its album, which stays on Photos, and the channel's photos leave with their messages. Deleting a channel the whole chapter couldn't read hides its album from everyone, officers included. Nothing in it is deleted and nothing turns chapter-wide. What becomes of such an album (deleted with its files, or handed back to someone) is Paul's call ([#6508](https://github.com/frapplive/Frapp/issues/6508)), and until then it stays hidden.
 - **A full album stops taking photos.** At 500 the album takes no more photos from the channel. The message still sends.
 - After a burst of your own photos, chat offers an album: [§ The offer after a burst](#the-offer-after-a-burst).
@@ -52,12 +52,12 @@ Asked for by Shawn (`shawnatomklein-eng`) on 2026-11-30 ([#6462](https://github.
 
 `@repo/validation` (`photo-albums.ts`) owns them; the API enforces them. A channel's album fills in the database, which repeats the 500 as a literal in `20261201193755_channel_photo_albums.sql` and again in `20261201193846_private_channel_photo_albums.sql`, both pinned to `ALBUM_PHOTOS_MAX` by `photo-album.service.spec.ts`.
 
-| Limit | Value |
-| --- | --- |
-| Title | 1 to 80 characters |
-| Photos in one album | 500 |
-| Photos in one add | 50 |
-| A channel's photos per page in "From a channel" | 60 |
+| Limit                                           | Value              |
+| ----------------------------------------------- | ------------------ |
+| Title                                           | 1 to 80 characters |
+| Photos in one album                             | 500                |
+| Photos in one add                               | 50                 |
+| A channel's photos per page in "From a channel" | 60                 |
 
 ## Screens
 
@@ -74,20 +74,20 @@ The screens ship in the second step of #6263; the first step is the API and sche
 
 All under `/v1/albums`, chapter-scoped by `ChapterGuard`, each needing `members:view` (`PhotoAlbumController`). The service (`PhotoAlbumService`) decides the creator-or-`albums:manage` rule, because the creator is a row, not a permission.
 
-| Route | What |
-| --- | --- |
-| `GET /albums` | The chapter's albums, newest first, each with its photo count and signed cover |
-| `POST /albums` | Make an album (`title`) |
-| `GET /albums/:id` | One album with its photos, each signed, and `can_edit` |
-| `PATCH /albums/:id` | Rename (`title`) or set the cover (`cover_photo_id`, `null` for the first photo); creator or `albums:manage` |
-| `DELETE /albums/:id` | Delete it and its uploads; creator or `albums:manage` |
-| `POST /albums/upload-urls` | Signed upload URLs, each with one for a smaller copy when asked |
-| `POST /albums/:id/photos` | Add `uploads` (the paths the tickets gave) and `chat_attachment_ids`; any member |
-| `DELETE /albums/:id/photos/:photoId` | Remove a photo; creator or `albums:manage` |
-| `GET /albums/channels` | The channels photos can be pulled from |
-| `GET /albums/channels/:channelId/album` | A channel's album switch: `open` (whether the whole chapter reads it), `can_keep` (any channel but a DM, a group DM or the audit log), `following`, and its `album` (id and title) or `null`. 404 for a channel the caller can't read |
-| `PUT /albums/channels/:channelId/album` | Turn it on or off (`following`); `channels:manage`, and the caller must read the channel (404 otherwise). On is 403 for a DM, a group DM or the audit log |
-| `GET /albums/channels/:channelId/photos?before=` | A page of one such channel's photos, newest first, after the cursor the previous page returned (time and id, since one message's photos share a time); 403 for a channel not open to the whole chapter |
+| Route                                            | What                                                                                                                                                                                                                                  |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /albums`                                    | The chapter's albums, newest first, each with its photo count and signed cover                                                                                                                                                        |
+| `POST /albums`                                   | Make an album (`title`)                                                                                                                                                                                                               |
+| `GET /albums/:id`                                | One album with its photos, each signed, and `can_edit`                                                                                                                                                                                |
+| `PATCH /albums/:id`                              | Rename (`title`) or set the cover (`cover_photo_id`, `null` for the first photo); creator or `albums:manage`                                                                                                                          |
+| `DELETE /albums/:id`                             | Delete it and its uploads; creator or `albums:manage`                                                                                                                                                                                 |
+| `POST /albums/upload-urls`                       | Signed upload URLs, each with one for a smaller copy when asked                                                                                                                                                                       |
+| `POST /albums/:id/photos`                        | Add `uploads` (the paths the tickets gave) and `chat_attachment_ids`; any member                                                                                                                                                      |
+| `DELETE /albums/:id/photos/:photoId`             | Remove a photo; creator or `albums:manage`                                                                                                                                                                                            |
+| `GET /albums/channels`                           | The channels photos can be pulled from                                                                                                                                                                                                |
+| `GET /albums/channels/:channelId/album`          | A channel's album switch: `open` (whether the whole chapter reads it), `can_keep` (any channel but a DM, a group DM or the audit log), `following`, and its `album` (id and title) or `null`. 404 for a channel the caller can't read |
+| `PUT /albums/channels/:channelId/album`          | Turn it on or off (`following`); `channels:manage`, and the caller must read the channel (404 otherwise). On is 403 for a DM, a group DM or the audit log                                                                             |
+| `GET /albums/channels/:channelId/photos?before=` | A page of one such channel's photos, newest first, after the cursor the previous page returned (time and id, since one message's photos share a time); 403 for a channel not open to the whole chapter                                |
 
 - **Signed URLs, not public files.** Uploads live in the private `photos` bucket under `chapters/{chapter}/photos/{upload}/`, with the smaller copy at `preview/preview.jpg` beside each, as chat's photos keep theirs. Every read returns short-lived (one hour) signed URLs that force a download when opened directly, as chat's do; an image element draws them. The bucket accepts only the four image types and the 25 MB cap, which is what holds on the upload itself.
 - **An upload is checked before it is kept:** its path must have the exact shape this chapter's upload URLs mint (`photos/{upload}/{file}`, so another photo's preview copy can't be claimed as an original and later deleted with it), and the file must exist. A preview path is kept only when it is the one minted for that photo, and a thumbhash only when it decodes (#3879).
