@@ -193,9 +193,9 @@ function quietFor(since: Date, now: Date): string {
 
 /** The one control beside the line, where a person can act. */
 export type NowAction =
-  /** Answer the plan's card, at `href` (its card in Needs you). */
+  /** Answer the plan's card, at `href` (its card in Inbox). */
   | { kind: "card"; plan: number; card: number | null; href?: string }
-  /** Release the stalled claim, or start another agent (Needs you). */
+  /** Release the stalled claim, or start another agent (Inbox). */
   | { kind: "stall" }
   /** Start an agent (the Agents section's menu). */
   | { kind: "start" }

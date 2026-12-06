@@ -2,7 +2,7 @@
  * Decision cards: a question an agent has for a person, with two to four
  * answers to pick from, one of them recommended, and always the person's own
  * words as another answer ("Something else"). Every open card is in one
- * list, "Needs you" (http/card-pages.ts) and `list_cards`, so a person
+ * list, "Inbox" (http/card-pages.ts) and `list_cards`, so a person
  * answers in one press instead of opening each issue's page.
  *
  * A plan is posted with a card (starts.ts writes the two in one step). An
@@ -91,6 +91,129 @@ export function planCard(issue: number, ask: CardAsk = {}): PlanCard {
   return { question, options, reason };
 }
 
+// ── What a plan says will change (#7054) ─────────────────────────────────────
+
+/** The states a change's side is drawn with, each one of the console's status symbols (card-pages.ts). */
+export const CHANGE_STATES = ["conflict", "failing", "running", "green", "queued", "merged", "none"] as const;
+export type ChangeState = (typeof CHANGE_STATES)[number];
+export const OUTCOME_MOST = 100;
+export const CHANGES_MOST = 6;
+/** Each side of a change, and what it names: a short label, never a sentence. */
+export const SIDE_MOST = 40;
+export const SEE_MOST = 3;
+export const SEE_LINE_MOST = 60;
+export const WHERE = ["console", "members"] as const;
+
+export interface PlanChange {
+  what: string;
+  now: string;
+  after: string;
+  nowState: ChangeState | null;
+  afterState: ChangeState | null;
+}
+
+export interface PlanSize {
+  files: number | null;
+  lines: number | null;
+  migrations: number | null;
+  where: (typeof WHERE)[number] | null;
+}
+
+/** What a plan's card says will change, past its question and options. Every part is optional: a card without them keeps the layout it had. */
+export interface PlanFacts {
+  outcome: string | null;
+  changes: PlanChange[];
+  youWillSee: string[];
+  pull: number | null;
+  size: PlanSize | null;
+}
+
+/** The facts as an agent sends them, before they are checked. */
+interface FactsAsk {
+  outcome?: string | undefined;
+  changes?: readonly { what: string; now: string; after: string; now_state?: string | undefined; after_state?: string | undefined }[] | undefined;
+  you_will_see?: readonly string[] | undefined;
+  pull?: number | undefined;
+  size?: { files?: number | undefined; lines?: number | undefined; migrations?: number | undefined; where?: string | undefined } | undefined;
+}
+
+/** True when the facts say anything a card would draw. */
+const saysAnything = (facts: PlanFacts) => facts.outcome !== null || facts.changes.length > 0 || facts.youWillSee.length > 0 || facts.pull !== null || facts.size !== null;
+
+const stateOf = (sent: string | undefined, where: string): ChangeState | null => {
+  if (sent === undefined) return null;
+  const found = CHANGE_STATES.find((state) => state === sent);
+  if (!found) throw new NotValid(`${where} is not one of: ${CHANGE_STATES.join(", ")}.`);
+  return found;
+};
+
+/**
+ * What a plan's card says will change, checked: an outcome of one line, at
+ * most six before → after rows with short sides (a sentence is refused, so
+ * the card stays something to look at), at most three short "you will see"
+ * lines, the pull request, and a size. Each refusal says how to fix it.
+ */
+export function planFacts(ask: FactsAsk = {}): PlanFacts {
+  const outcome = clean(ask.outcome ?? "") || null;
+  if (outcome && outcome.length > OUTCOME_MOST) throw new NotValid(`"outcome" is too long: one line of what is true once it lands, ${OUTCOME_MOST} characters at most.`);
+  const sent = ask.changes ?? [];
+  if (sent.length > CHANGES_MOST) throw new NotValid(`"changes" has ${sent.length} rows; the most is ${CHANGES_MOST}. Keep the ones a person would check.`);
+  const changes = sent.map((change, index): PlanChange => {
+    const row = `"changes" ${index + 1}`;
+    const [what, now, after] = [clean(change.what), clean(change.now), clean(change.after)];
+    if (!what || !now || !after) throw new NotValid(`${row} needs "what", "now" and "after".`);
+    for (const [name, value] of [["what", what], ["now", now], ["after", after]] as const) {
+      if (value.length > SIDE_MOST) throw new NotValid(`${row} "${name}" is ${value.length} characters; the most is ${SIDE_MOST}. A short label, not a sentence: "Conflicts with main", not why.`);
+    }
+    return { what, now, after, nowState: stateOf(change.now_state, `${row} "now_state"`), afterState: stateOf(change.after_state, `${row} "after_state"`) };
+  });
+  const lines = (ask.you_will_see ?? []).map(clean).filter(Boolean);
+  if (lines.length > SEE_MOST) throw new NotValid(`"you_will_see" has ${lines.length} lines; the most is ${SEE_MOST}.`);
+  for (const [index, line] of lines.entries()) {
+    if (line.length > SEE_LINE_MOST) throw new NotValid(`"you_will_see" ${index + 1} is ${line.length} characters; the most is ${SEE_LINE_MOST}, about eight words.`);
+  }
+  let size: PlanSize | null = null;
+  if (ask.size) {
+    const where = ask.size.where === undefined ? null : (WHERE.find((one) => one === ask.size?.where) ?? null);
+    if (ask.size.where !== undefined && !where) throw new NotValid(`"size" "where" is not one of: ${WHERE.join(", ")}.`);
+    size = { files: ask.size.files ?? null, lines: ask.size.lines ?? null, migrations: ask.size.migrations ?? null, where };
+    if (Object.values(size).every((value) => value === null)) size = null;
+  }
+  const facts = { outcome, changes, youWillSee: lines, pull: ask.pull ?? null, size };
+  // The card draws them only around an outcome, its headline: without one they would be kept and never shown.
+  if (!outcome && saysAnything(facts)) throw new NotValid('"changes", "you_will_see", "pull" and "size" are drawn under an "outcome". Add one line of what is true once it lands.');
+  return facts;
+}
+
+/**
+ * Writes what a plan says will change onto the card it was posted with. Kept
+ * apart from the card's own insert (starts.ts `planPosted`), which writes
+ * the card and its plan in one step: if this fails, the card is still there
+ * with the layout every card had before.
+ */
+export async function describePlanCard(db: Db, plan: number, facts: PlanFacts): Promise<void> {
+  if (!saysAnything(facts)) return;
+  await db.query("update console.agent_cards set outcome = $2, changes = $3::jsonb, you_will_see = $4::jsonb, pull = $5, size = $6::jsonb where plan_id = $1", [
+    plan,
+    facts.outcome,
+    facts.changes.length ? JSON.stringify(facts.changes) : null,
+    facts.youWillSee.length ? JSON.stringify(facts.youWillSee) : null,
+    facts.pull,
+    facts.size ? JSON.stringify(facts.size) : null,
+  ]);
+}
+
+/** The pull request a card is about, as the console's copy of GitHub last read it. */
+export interface CardPull {
+  number: number;
+  state: string;
+  merged: boolean;
+  /** Null while its details have not been read. */
+  additions: number | null;
+  deletions: number | null;
+  files: number | null;
+}
+
 export interface Card {
   id: number;
   issue: number;
@@ -114,6 +237,10 @@ export interface Card {
   answeredBy: string | null;
   answeredAt: Date | null;
   askedAt: Date;
+  /** What its plan says will change (#7054); every part empty on a card posted without them. */
+  facts: PlanFacts;
+  /** The pull request it is about: the one its plan named, else the newest open one that closes its issue. */
+  pull: CardPull | null;
 }
 
 /** Who is answering: a person, whether they are the owner, and the session when it is an agent's. */
@@ -175,12 +302,31 @@ interface CardRecord {
   answered_by_login: string | null;
   answered_at: Stamp | null;
   created_at: Stamp;
+  outcome: string | null;
+  changes: PlanChange[] | string | null;
+  you_will_see: string[] | string | null;
+  pull: number | null;
+  size: PlanSize | string | null;
+  pr_number: number | null;
+  pr_state: string | null;
+  pr_merged: boolean | null;
+  pr_additions: number | null;
+  pr_deletions: number | null;
+  pr_files: number | null;
 }
 
 const CARD_SELECT =
   "select c.id, c.issue, i.title, c.by_github_id, c.by_login, c.by_label, c.by_session, c.plan_id, p.body as plan_body, c.question, c.options, c.reason, c.state, " +
-  "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at " +
-  "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id ";
+  "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
+  "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files " +
+  "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id " +
+  // The pull request: the one the plan named, else the newest open one whose body says it closes the issue.
+  "left join lateral (select q.number, q.state, q.merged_at is not null as merged, g.additions, g.deletions, g.changed_files from console.github_items q " +
+  "left join console.github_pulls g on g.number = q.number where q.is_pull and (q.number = c.pull or (c.pull is null and q.state = 'open' and q.closes @> jsonb_build_array(c.issue))) " +
+  "order by q.number desc limit 1) pr on true ";
+
+// One driver hands jsonb back read, another as its text.
+const jsonOf = <T>(value: T | string | null): T | null => (typeof value === "string" ? (JSON.parse(value) as T) : value);
 
 const toCard = (row: CardRecord): Card => ({
   id: Number(row.id),
@@ -193,8 +339,7 @@ const toCard = (row: CardRecord): Card => ({
   planId: row.plan_id === null ? null : Number(row.plan_id),
   planBody: row.plan_body,
   question: row.question,
-  // One driver hands jsonb back read, another as its text.
-  options: typeof row.options === "string" ? (JSON.parse(row.options) as CardOption[]) : row.options,
+  options: jsonOf(row.options) ?? [],
   reason: row.reason,
   state: row.state,
   answerOption: row.answer_option,
@@ -202,6 +347,11 @@ const toCard = (row: CardRecord): Card => ({
   answeredBy: row.answered_by_login,
   answeredAt: row.answered_at ? new Date(row.answered_at) : null,
   askedAt: new Date(row.created_at),
+  facts: { outcome: row.outcome, changes: jsonOf(row.changes) ?? [], youWillSee: jsonOf(row.you_will_see) ?? [], pull: row.pull, size: jsonOf(row.size) },
+  pull:
+    row.pr_number === null
+      ? null
+      : { number: row.pr_number, state: row.pr_state ?? "open", merged: row.pr_merged === true, additions: row.pr_additions, deletions: row.pr_deletions, files: row.pr_files },
 });
 
 export function createCards({ db, starts, now = () => new Date() }: { db: Db; starts: Pick<Starts, "start">; now?: () => Date }): Cards {

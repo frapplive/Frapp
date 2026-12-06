@@ -124,7 +124,7 @@ function timingOf(response: Response) {
 
 const PAGES = [
   "/hub/dev",
-  "/needs-you",
+  "/inbox",
   "/issues",
   "/issues/1",
   "/pulls",
@@ -140,8 +140,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // The Hub's channel (#6948), measured when it replaced the old landing. One more (#7024 part 2) for whether the
   // reader's next message would follow Claude's answer (hub.ts `followsAnswer`): one query on their newest message there.
   "/hub/dev": 29,
-  "/needs-you": 31,
-  // One more each (the Hub's too) for the sidebar's Needs you count, which reads the reader's stored start addresses
+  "/inbox": 31,
+  // One more each (the Hub's too) for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
   // And one more each for the sidebar's Hub row, which turns while the reader's own @Claude waits on its answer
   // (#7024, hub.ts `waitingAnswer`): one query that reads the last minutes' answer starts and joins each to its message by its key.

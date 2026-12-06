@@ -55,6 +55,7 @@ export const CHART_STYLES = `
 .va .mtr{margin-top:6px}
 .mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mtr svg{display:block;width:100%;height:6px;stroke:none}
+.mtr .pa{fill:var(--ok)}.mtr .pd{fill:var(--bad)}
 @media (max-width:420px){
 .ch .tk .t2{visibility:hidden}
 }
@@ -277,6 +278,21 @@ export function meter({ used, of, said }: { used: number; of: number; said: stri
   return (
     `<span class="mtr" role="img" aria-label="${escapeHtml(said)}"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">` +
     `<rect class="${share >= 1 ? "k4" : "k1"}" x="0" y="0" width="${(share * 100).toFixed(2)}" height="6"/></svg></span>`
+  );
+}
+
+/**
+ * A meter split in two, lines added and lines taken out (a plan's card,
+ * #7054), in the colours their numbers are written in. Its fact is said in
+ * words, as every chart's is.
+ */
+export function splitMeter({ added, removed, said }: { added: number; removed: number; said: string }): string {
+  const all = Math.max(0, added) + Math.max(0, removed);
+  const share = all > 0 ? (Math.max(0, added) / all) * 100 : 0;
+  return (
+    `<span class="mtr" role="img" aria-label="${escapeHtml(said)}"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">` +
+    (all > 0 ? `<rect class="pa" x="0" y="0" width="${share.toFixed(2)}" height="6"/><rect class="pd" x="${share.toFixed(2)}" y="0" width="${(100 - share).toFixed(2)}" height="6"/>` : "") +
+    `</svg></span>`
   );
 }
 
