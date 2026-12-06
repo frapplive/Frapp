@@ -21,8 +21,7 @@ import {
   FOLD_ALL_LABEL,
   HIDE_MUTED_LABEL,
   NO_MATCHING_CHANNELS,
-  SIDEBAR_SAVE_FAILED_BODY,
-  SIDEBAR_SAVE_FAILED_TITLE,
+  SIDEBAR_SAVE_FAILED_LINE,
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
   addressedCount,
@@ -68,10 +67,7 @@ import { Count, UnreadDot } from "./count";
  * and this says so, in today's words.
  */
 const SAVE_FAILED = {
-  onError: () =>
-    toast({
-      line: `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}`,
-    }),
+  onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
 };
 
 /** A channel, as far as the list reads it. */

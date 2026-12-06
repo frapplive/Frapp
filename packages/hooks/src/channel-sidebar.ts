@@ -578,3 +578,9 @@ export const SHOW_ALL_CHANNELS_LABEL = "Show all channels";
 export const SIDEBAR_SAVE_FAILED_TITLE = "Couldn't save your channel list";
 export const SIDEBAR_SAVE_FAILED_BODY =
   "Nothing changed. Check your connection and try again.";
+
+/**
+ * The two as one line, for a toast: what the new tree on web and on the
+ * phone shows when a fold or a filter didn't save (#6980).
+ */
+export const SIDEBAR_SAVE_FAILED_LINE = `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}`;
