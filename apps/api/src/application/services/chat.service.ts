@@ -1485,8 +1485,8 @@ export class ChatService {
 
     // No push is sent from here. The push worker handles every
     // `chat_messages` insert, this one included, and is the only chat push
-    // path (#2771): it applies the member's per-channel level, presence, burst
-    // bundling and the block and read filters. A second path here used to push
+    // path (#2771): it applies the member's per-channel level, presence, and
+    // the block and read filters. A second path here used to push
     // DMs and announcements again on top of it, and ignored a muted DM.
 
     // Funnel step 4 (#267): the chapter's first *human* message. Server-
