@@ -78,6 +78,62 @@ sub-issue's checkboxes are ticked in the issue and the issue is closed by its me
 when every sub-issue in it is closed and its gate line is true. Read the epic's sub-issues
 (`gh api repos/frapplive/Frapp/issues/6440/sub_issues`) to see where things stand before starting.
 
+## Pilot lessons
+
+Written 2026-12-06 from the Messages pilot ([#6450](https://github.com/frapplive/Frapp/issues/6450):
+web step 3, phone steps 4a to 4i-a in [#6851](https://github.com/frapplive/Frapp/issues/6851)).
+Later pilot lessons are added here, not to a new file. Each Stage 3 brief carries the ones that apply
+to it as a dated comment.
+
+**What the briefs got wrong.**
+- Steps were sized by board, not by diff. Most phone steps landed at 1,400 to 2,700 changed lines
+  and several split mid-build: 4b into 4b2 (#6998, #7085), 4d into 4d2 (#7044, #7061), 4e into 4e2
+  (#6992, #7067), 4g into 4g2 and 4g3 (#7040, #7093, #7090), 4i into 4i-a (#7063).
+- They assumed things that weren't true: web drawing density and backgrounds (4a became five steps),
+  Forward sending through the outbox (#7063), officers' edits that web doesn't have (#7061), and
+  helpers or options that didn't exist (#7067, #7085, #7016).
+- The phone briefs didn't name the web file each step mirrors. Design was corrected after builds had
+  started: the GIF sheet became web's Search | Favorites (#7040), Forward moved into the sheet's main
+  group (#7063), and a chevron after the title replaced the board's Members symbol (#7044). Comparable
+  apps were named before anyone checked Mobbin, then corrected.
+- "Keep web and `@repo` untouched" left copies behind as follow-ups (#7013, #7039, #7041, #7060,
+  #7062, #7065) instead of consolidating them as
+  [the tech debt protocol](../../../AGENTS.md#tech-debt-protocol) asks.
+
+**What the kit was missing (now on `main`).** On the phone: `Sheet`'s `height` (fit, short, tall),
+`MenuSheet`'s `title`, `Menu`'s `side`, `Switch`, `Header`'s `titleCue`, `message-card.tsx`, the
+composer's `target` strip above the field, and the `timing.sheetSettle` token. In `@repo/chat-core`:
+`composer-target`, `message-menu`, `forward`, `gif-layout`, `plus-menu`, `polls`, `poll-draft`,
+`first-message`. In `@repo/hooks`: `channel-sidebar`, `display-names`, `channel-notification-level`,
+`use-channel-member-groups`, `chapter-gates`, `task-card`, `create-drafts`. Check these before adding
+a primitive, and expect each family to add a few of its own.
+
+**Traps that cost a fix round.**
+- Legacy hooks and types can't cross the fence (`use-composer-staging`, `revealFor`, the
+  `@repo/theme` paints). Mirror web's new-tree code, or move the helper to `@repo/chat-core` or
+  `@repo/hooks` (`@repo/hooks` doesn't depend on chat-core, #7016).
+- A hook moved into `@repo/hooks` escapes specs that mock the barrel: mock it at its own path
+  (`@repo/hooks/use-chat`, #6992) and rerun mobile `lib/chat` too.
+- A fixture date can change day in Tokyo: use 12:00Z (`mobile-tests-tokyo`, #7070).
+  `@repo/chat-core` date specs run through its own `npm test`, which sets the time zone.
+- `packages/validation/src/index.ts` must stay sorted; run
+  `node --test scripts/ci/__tests__/package-barrels.test.mjs`.
+- Steps built in parallel on `composer.tsx` and `channel-screen.tsx` re-conflicted after every merge
+  (#6998, #7015, #7016). A stacked PR is retargeted to `main` by itself and runs no CI until its
+  session runs `npm run merge:main` ([`AGENTS.md` § Stacked pull requests](../../../AGENTS.md#stacked-pull-requests)).
+- "Fixes" on a step PR closes its epic: give every step its own issue, and the PR says "Part of" the
+  epic (#6961 closed #6851 by its "Fixes" line, and it had to be reopened).
+- No pilot PR ran on a device (Expo Go needs one), so each owes a walkthrough by Paul or Evan.
+
+**What to do differently in Stage 3.**
+- Name the web file each phone screen mirrors, and match its structure, words and order.
+- Size a step by its expected diff. Split before building when it passes about 1,000 lines.
+- Stack PRs that touch one screen instead of building them in parallel on `main`.
+- Do the Mobbin check before the plan, cite the screens, and put open design calls in the plan's
+  questions.
+- Give each step its own issue before it's built (phone Forward had none until #7028).
+- Consolidate a web and phone copy in the PR that makes it, when it's small.
+
 ## Cutover deletes what it replaces
 
 When the new tree takes over at the flip, everything legacy goes: a screen's route in the flip PR
