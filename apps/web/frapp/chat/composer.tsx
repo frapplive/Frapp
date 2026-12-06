@@ -29,7 +29,10 @@ import {
   editUnchanged,
   type ComposerTarget,
 } from "@repo/chat-core/composer-target";
-import { plusMenuModel, type PlusMenuContext } from "@repo/chat-core/plus-menu";
+import {
+  plusCreateRows,
+  type PlusCreateContext,
+} from "@repo/chat-core/plus-menu";
 import {
   gifToSend,
   useGifAvailability,
@@ -57,7 +60,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
-import type { CreateKind } from "./create-drafts";
+import type { CreateKind } from "@repo/hooks/create-drafts";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker, GifSymbol } from "./gif-picker";
 import {
@@ -127,10 +130,7 @@ const CREATE_ICONS: Record<CreateKind, ReactNode> = {
  * picking one does.
  */
 export type ComposerCreate = {
-  context: Omit<
-    PlusMenuContext,
-    "replying" | "attachmentNoun" | "attachmentsStaged" | "attachmentLimit"
-  >;
+  context: PlusCreateContext;
   drafts: ReadonlySet<CreateKind>;
   onOpen: (kind: CreateKind) => void;
 };
@@ -549,20 +549,10 @@ export function Composer({
   // waiting on a send, as Photo and GIF aren't.
   const createRows =
     create && !wordsOnly && !hold && !busy
-      ? plusMenuModel({
-          ...create.context,
+      ? plusCreateRows(create.context, {
           replying: target?.kind === "reply",
-          attachmentNoun: "photo",
-          attachmentsStaged: staged.files.length,
-          // Only the rows are read: Photo counts its own limit.
-          attachmentLimit: Number.MAX_SAFE_INTEGER,
-        }).rows.flatMap((row) =>
-          row.command === "poll" ||
-          row.command === "event" ||
-          row.command === "task"
-            ? [{ kind: row.command, label: row.label, why: row.disabledReason }]
-            : [],
-        )
+          photosStaged: staged.files.length,
+        })
       : [];
 
   const addEntries: MenuEntry[] = [

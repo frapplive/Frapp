@@ -129,6 +129,13 @@ vi.mock("@repo/hooks", async () => {
     useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useGifAvailability: () => ({ available: false, provider: "" }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    // The plus's Poll row (4g2) reads the chapter's modules.
+    useChapterModulesRead: () => ({
+      status: "ready",
+      isEnabled: () => true,
+      pollsEnabled: true,
+      retry: vi.fn(),
+    }),
     useBookmarkedMessageIds: () => state.saved,
     useBookmarkMessage: () => ({ mutateAsync: state.bookmark }),
     useUnbookmarkMessage: () => ({ mutateAsync: state.unbookmark }),
@@ -232,9 +239,9 @@ vi.mock("expo-clipboard", () => ({
   },
 }));
 vi.mock("@repo/hooks/use-message-reminders", async () => ({
-  ...(await vi.importActual<
-    typeof import("@repo/hooks/use-message-reminders")
-  >("@repo/hooks/use-message-reminders")),
+  ...(await vi.importActual<typeof import("@repo/hooks/use-message-reminders")>(
+    "@repo/hooks/use-message-reminders",
+  )),
   useSetMessageReminder: () => ({ mutate: state.setReminder }),
 }));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
@@ -373,6 +380,7 @@ import {
   channelPath,
   channelPinnedPath,
   channelSearchPath,
+  createPath,
 } from "@/frapp/shell/places";
 import {
   JUMP_MAX_OLDER_PAGES,
@@ -1405,7 +1413,10 @@ describe("a channel on the phone", () => {
     it("offers no Reply, Edit or Forward while a forward is on its way", async () => {
       let land = () => undefined as void;
       state.forwardSend = vi.fn(
-        () => new Promise<unknown>((resolve) => (land = () => resolve({ id: "f1" }))),
+        () =>
+          new Promise<unknown>(
+            (resolve) => (land = () => resolve({ id: "f1" })),
+          ),
       );
       await draw();
       await holdOn("Who's driving Friday?");
@@ -1926,7 +1937,9 @@ describe("a channel on the phone", () => {
     await draw();
     expect(
       pressables().filter(
-        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.detailsOf("# general"),
+        (node) =>
+          node.props.accessibilityLabel ===
+          SIDE_PANE_WORDS.detailsOf("# general"),
       ),
     ).toHaveLength(0);
   });
@@ -2229,6 +2242,22 @@ describe("a channel on the phone", () => {
       await press(CONVERSATION_MENU_WORDS.pinnedMessages);
       expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
         channelPinnedPath("ch1"),
+      );
+    });
+
+    it("pushes a new poll's form from the composer's plus (4g2)", async () => {
+      state.permissions = ["polls:create"];
+      await draw();
+      const plus = pressables().find(
+        (each) => each.props.accessibilityLabel === COMPOSER_WORDS.add,
+      );
+      expect(plus).toBeDefined();
+      await act(async () =>
+        plus!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+      await press("Poll");
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        createPath("ch1", "poll"),
       );
     });
 

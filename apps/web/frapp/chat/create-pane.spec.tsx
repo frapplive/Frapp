@@ -9,7 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CREATE_CARD_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { forgetCreateDrafts, keptCreateDraft } from "./create-drafts";
+import { forgetCreateDrafts, keptCreateDraft } from "@repo/hooks/create-drafts";
 import { CreatePane, type CreatePosts } from "./create-pane";
 
 /**

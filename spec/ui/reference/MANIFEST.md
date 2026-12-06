@@ -788,6 +788,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 *Changed 2026-12-06 in #7038 (plan 109, Paul's yes): that screen is titled with the channel and opens on its details (web's details pane, R15Messages: what it is for, Notifications, Pinned to the top of your list, then the channel's own facts), with Members as the section under them. A channel's More gets no Details row, since the title already opens them. The details are read-only, as on web; an officer's edits come with the channel's settings (#6450).*
 
+*Changed 2026-12-06 in #7037 (plan 125, Paul's yes): the plus's Poll, Event and Task forms are pushed screens over the conversation, since a form with several sections to fill in is not a sheet (`frapp-ui.md` § Sheet). Each mirrors web's form, its words and rows in web's order, with its commit ("Create poll") in the floating action bar, greyed with its reason as web's header button is. The X asks before discarding; a swipe back or Android's back keeps the draft, and the plus row then reads "Draft". As on web, the plus draws no footer lines. A thread's reply has a plus that opens the GIF picker itself, as web's does. Poll is built; Event and Task follow (4g3).*
+
 **Paul's words and picks** (canvas note `s-r6-fb`)
 
 > Paul, November 29, 7:51 PM, on the phone's press and hold sheet
