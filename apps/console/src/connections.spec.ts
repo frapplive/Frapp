@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { checkInput, connectionKey, createConnections, NotConnected, sentrySecretsFrom, testCall, type ConnectionInput } from "./connections.js";
+import { checkInput, connectionKey, createConnections, NotConnected, sentryLookup, testCall, type ConnectionInput } from "./connections.js";
 import type { Db } from "./db.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
@@ -81,7 +81,7 @@ describe("a provider key", () => {
     const redirected = (async () => {
       throw new TypeError("fetch failed: redirect mode is set to error");
     }) as unknown as typeof fetch;
-    expect(await testCall("sentry", sentryInput(), redirected)).toEqual({ ok: false, reason: expect.stringMatching(/tried to send the key elsewhere/) });
+    expect(await testCall("sentry", sentryInput(), redirected)).toEqual({ ok: false, reason: expect.stringMatching(/could not be reached \(TypeError\): .*a redirect the console refused to follow/) });
   });
 
   it("is kept sealed only after a passing test, opens again, and does not open on the other provider's row", async () => {
@@ -89,21 +89,21 @@ describe("a provider key", () => {
     const { fetchImpl } = providers();
     const connections = createConnections({ db, key: () => KEY, fetchImpl, now: () => NOON });
     expect(await connections.connect(OWNER_ACTOR, "sentry", sentryInput(`${"0".repeat(63)}1`))).toMatchObject({ ok: false });
-    expect((await db.query("select * from console.connections")).rows).toEqual([]);
+    expect((await db.query("select * from console.provider_keys")).rows).toEqual([]);
 
     expect(await connections.connect(OWNER_ACTOR, "sentry", sentryInput(SENTRY_KEY, SENTRY_SECRET))).toMatchObject({ ok: true });
-    const [row] = (await db.query<{ key_sealed: Uint8Array; hint: string; set_by_login: string }>("select key_sealed, hint, set_by_login from console.connections")).rows;
+    const [row] = (await db.query<{ key_sealed: Uint8Array; hint: string; set_by_login: string }>("select key_sealed, hint, set_by_login from console.provider_keys")).rows;
     expect(row?.hint).toBe(SENTRY_KEY.slice(-4));
     expect(Buffer.from(row?.key_sealed ?? []).toString("latin1")).not.toContain(SENTRY_KEY);
     expect(await connections.read("sentry")).toEqual({ key: SENTRY_KEY, extra: SENTRY_SECRET, host: null });
     expect((await connections.status()).get("sentry")).toMatchObject({ hint: SENTRY_KEY.slice(-4), setBy: OWNER.login, readable: true, extra: true });
 
     // Moved to the other provider's row, it does not open.
-    await db.query("update console.connections set provider = 'posthog', host = 'us.posthog.com' where provider = 'sentry'");
+    await db.query("update console.provider_keys set provider = 'posthog', host = 'us.posthog.com' where provider = 'sentry'");
     expect(await connections.read("posthog")).toBeNull();
     expect((await connections.status()).get("posthog")).toMatchObject({ readable: false });
     // Nor with another App key.
-    await db.query("update console.connections set provider = 'sentry', host = null");
+    await db.query("update console.provider_keys set provider = 'sentry', host = null");
     const other = createConnections({ db, key: () => connectionKey("another private key"), fetchImpl });
     expect(await other.read("sentry")).toBeNull();
     expect(await other.retest("sentry")).toEqual({ ok: false, reason: expect.stringMatching(/can no longer be read/) });
@@ -119,26 +119,52 @@ describe("a provider key", () => {
   it("is what the Sentry reader runs on before Infisical's, which stays the fallback", async () => {
     const db = await database();
     const connections = createConnections({ db, key: () => KEY, fetchImpl: providers().fetchImpl, now: () => NOON });
-    const infisical = { apiToken: "from-infisical", clientSecret: null };
-    let asked = 0;
-    const fallback = async () => {
-      asked += 1;
-      return infisical;
+    const infisical = { apiToken: "from-infisical", clientSecret: "infisical-secret" };
+    const fallback = async () => infisical;
+    const down = async (): Promise<never> => {
+      throw new Error("Secret Manager answered HTTP 403 for SENTRY_API_TOKEN in console-test.");
     };
-    expect(await sentrySecretsFrom(connections, fallback)).toEqual({ found: infisical, source: "infisical" });
-    expect(await sentrySecretsFrom(connections, async () => null)).toEqual({ found: null, source: null });
+    expect(await sentryLookup(connections, fallback, null)).toEqual({ use: infisical, source: "infisical" });
+    expect(await sentryLookup(connections, async () => null, "infisical")).toEqual({ stop: true, blocked: null });
+
+    // A kept key comes first. Without a client secret of its own, Infisical's keeps an existing webhook accepted.
     await connections.connect(OWNER_ACTOR, "sentry", sentryInput());
-    asked = 0;
-    expect(await sentrySecretsFrom(connections, fallback)).toEqual({ found: { apiToken: SENTRY_KEY, clientSecret: null }, source: "console" });
-    expect(asked).toBe(0);
+    expect(await sentryLookup(connections, fallback, "infisical")).toEqual({ use: { apiToken: SENTRY_KEY, clientSecret: "infisical-secret" }, source: "console" });
+    expect(await sentryLookup(connections, down, "console")).toEqual({ use: { apiToken: SENTRY_KEY, clientSecret: null }, source: "console" });
+    await connections.connect(OWNER_ACTOR, "sentry", sentryInput(SENTRY_KEY, SENTRY_SECRET));
+    expect(await sentryLookup(connections, fallback, "console")).toEqual({ use: { apiToken: SENTRY_KEY, clientSecret: SENTRY_SECRET }, source: "console" });
+
+    // Disconnected: Infisical's again, and when Infisical can't be read, the reader on the removed key stops.
     await connections.remove("sentry");
-    expect(await sentrySecretsFrom(connections, fallback)).toEqual({ found: infisical, source: "infisical" });
+    expect(await sentryLookup(connections, fallback, "console")).toEqual({ use: infisical, source: "infisical" });
+    expect(await sentryLookup(connections, down, "console")).toEqual({ stop: true, blocked: expect.stringMatching(/HTTP 403/) });
+    // A reader already on Infisical's token keeps it through a failed read.
+    expect(await sentryLookup(connections, down, "infisical")).toEqual({ keep: true, blocked: expect.stringMatching(/HTTP 403/) });
+  });
+
+  it("reads as waiting, not unreadable, while the console holds no key to open it with", async () => {
+    const db = await database();
+    let key: Buffer | null = KEY;
+    const connections = createConnections({ db, key: () => key, fetchImpl: providers().fetchImpl, now: () => NOON });
+    await connections.connect(OWNER_ACTOR, "sentry", sentryInput());
+    key = null;
+    expect((await connections.status()).get("sentry")).toMatchObject({ readable: null });
+    key = KEY;
+    expect((await connections.status()).get("sentry")).toMatchObject({ readable: true });
+  });
+
+  it("keeps the stored key when a replacement fails its test", async () => {
+    const db = await database();
+    const connections = createConnections({ db, key: () => KEY, fetchImpl: providers().fetchImpl, now: () => NOON });
+    await connections.connect(OWNER_ACTOR, "sentry", sentryInput());
+    expect(await connections.connect(OWNER_ACTOR, "sentry", sentryInput(`${"0".repeat(63)}1`))).toMatchObject({ ok: false });
+    expect(await connections.read("sentry")).toEqual({ key: SENTRY_KEY, extra: null, host: null });
   });
 });
 
 const OWNER_ACTOR = { githubId: OWNER.id, login: OWNER.login };
 
-async function console_(options: { key?: Buffer | null } = {}) {
+async function console_(options: { key?: Buffer | null; source?: "console" | "infisical" } = {}) {
   const db = await database();
   const fake = providers();
   let changed = 0;
@@ -149,6 +175,7 @@ async function console_(options: { key?: Buffer | null } = {}) {
     connectionKey: () => (options.key === undefined ? KEY : options.key),
     connectionsChanged: () => (changed += 1),
     fetchFor: fake.answer,
+    ...(options.source ? { sentrySource: () => options.source ?? null } : {}),
   });
   const as = async (account: { id: number; login: string }) => {
     const browser = running!.browser();
@@ -204,7 +231,7 @@ describe("connecting from Health", () => {
     expect(refused.status).toBe(400);
     expect(refused.text).toMatch(/Sentry did not take the key \(HTTP 401\)/);
     expect(refused.html).not.toContain(wrong);
-    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+    expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
     expect(changed()).toBe(0);
 
     const kept = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY, extra: SENTRY_SECRET });
@@ -250,11 +277,19 @@ describe("connecting from Health", () => {
 
     const asked = await owner.page("/health/disconnect?provider=posthog");
     expect(asked.text).toMatch(/Disconnect PostHog/);
+    expect((await owner.page("/health/disconnect?provider=sentry")).location).toBe("/health");
     const gone = await owner.post("/health/disconnect", { provider: "posthog" });
     expect(gone.location).toMatch(/^\/health\?done=provider_disconnected/);
-    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+    expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
     expect(changed()).toBe(2);
     expect((await db.query<{ action: string }>("select action from console.audit_log where action like 'connection_%' order by id")).rows.map((row) => row.action)).toEqual(["connection_set", "connection_removed"]);
+  });
+
+  it("says when Sentry is read with Infisical's token, and offers to connect a key here", async () => {
+    const { as } = await console_({ source: "infisical" });
+    const health = await (await as(OWNER)).page("/health");
+    expect(health.text).toMatch(/Sentry key From Infisical Connect here/);
+    expect(health.text).toMatch(/PostHog Not connected Connect/);
   });
 
   it("refuses anyone but the owner, and keeps nothing", async () => {
@@ -264,7 +299,7 @@ describe("connecting from Health", () => {
     expect(refused.status).toBe(403);
     expect(refused.text).toMatch(/Only the owner connects/);
     expect(fake.calls).toHaveLength(0);
-    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+    expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
   });
 
   it("runs one form once: the same form sent twice makes one call", async () => {
@@ -288,6 +323,6 @@ describe("connecting from Health", () => {
     expect(paste.text).toMatch(/can't be kept until the console is connected to GitHub/);
     const refused = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY });
     expect(refused.status).toBe(400);
-    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+    expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
   });
 });

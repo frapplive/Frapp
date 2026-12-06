@@ -44,7 +44,7 @@ const SCHEMA = "console";
  * src/github-pulls.ts):
  * all of it is read from GitHub again by a restored console, and it would be
  * most of every backup. Of the agent door's tables (src/agent-door.ts) only
- * the connections are copied: a token is not something a copy should hold,
+ * the connections (`agent_connections`) are copied: a token is not something a copy should hold,
  * a restored connection gets new ones when its person connects again, and
  * the call log and its sessions are too large to build in memory (keeping
  * them longer, and outside the database, is #6820). Of starting agents'
@@ -90,7 +90,7 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   // Up to 31 days of uptime checks, about 140,000 rows (uptime.ts): a restored console starts its strips again.
   "uptime_checks",
   // Provider keys connected from the console (connections.ts), sealed like start addresses: a restored console asks for them again.
-  "connections",
+  "provider_keys",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

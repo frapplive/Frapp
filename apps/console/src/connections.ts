@@ -9,8 +9,9 @@
  * GitHub App's private key, which the database never holds, and bound to its
  * provider, so a sealed value moved to the other row does not open. Only the
  * console's own process reads it back (`read`): no page shows it, no agent
- * tool returns it, the audit row holds its last four characters, and it is
- * sent to its provider's host alone, never following a redirect.
+ * tool returns it, and the audit row holds its last four characters. The
+ * test call sends it to its provider's host alone and follows no redirect;
+ * Sentry's reader (sentry.ts) then uses it as it uses Infisical's token.
  *
  * Env vars and Secret Manager (secrets.ts `loadSentrySecrets`) stay the
  * fallback: a key connected here is read first (main.ts `keepSentry`).
@@ -19,7 +20,7 @@
 import type { Actor } from "./audit.js";
 import type { Db } from "./db.js";
 import { deriveKey, seal, unseal } from "./seal.js";
-import { SENTRY_ORG, SENTRY_PROJECTS, type SentrySecrets } from "./sentry.js";
+import { SENTRY_API, SENTRY_ORG, SENTRY_PROJECTS, type SentrySecrets } from "./sentry.js";
 
 export const PROVIDERS = ["sentry", "posthog"] as const;
 export type Provider = (typeof PROVIDERS)[number];
@@ -50,8 +51,8 @@ export interface ConnectionInput {
   host: PosthogHost | null;
 }
 
-/** How a test call went: what it found, or the provider's answer in a few words. Never the key. */
-export type Tested = { ok: true; found: string } | { ok: false; reason: string };
+/** How a test call went: what it found (and, once kept, the key's last four characters), or the provider's answer in a few words. Never the key. */
+export type Tested = { ok: true; found: string; hint?: string } | { ok: false; reason: string };
 
 /** What a page shows of a stored connection. Never the key. */
 export interface ConnectionStatus {
@@ -64,8 +65,8 @@ export interface ConnectionStatus {
   testedAt: Date;
   /** Whether Sentry's client secret was given. */
   extra: boolean;
-  /** False when the key can no longer be opened (the App's key changed, or the console holds none now). */
-  readable: boolean;
+  /** False when the key can no longer be opened (the App's private key changed); null while the console holds no key to open it with yet. */
+  readable: boolean | null;
 }
 
 /** A refusal said to the person: a key of the wrong shape, or no key to seal with. */
@@ -99,7 +100,7 @@ function refusedWords(provider: Provider, status: number): string {
 
 /** One real read call with the key. Only the provider's own host is called, and a redirect is refused. */
 export async function testCall(provider: Provider, input: ConnectionInput, fetchImpl: typeof fetch): Promise<Tested> {
-  const url = provider === "sentry" ? `https://sentry.io/api/0/organizations/${SENTRY_ORG}/projects/` : `https://${input.host}/api/projects/`;
+  const url = provider === "sentry" ? `${SENTRY_API}/organizations/${SENTRY_ORG}/projects/` : `https://${input.host}/api/projects/`;
   let response: Response;
   try {
     response = await fetchImpl(url, {
@@ -107,8 +108,11 @@ export async function testCall(provider: Provider, input: ConnectionInput, fetch
       headers: { Authorization: `Bearer ${input.key}`, Accept: "application/json" },
       signal: AbortSignal.timeout(10_000),
     });
-  } catch {
-    return { ok: false, reason: `${PROVIDER_NAME[provider]} did not answer within 10 seconds, or tried to send the key elsewhere.` };
+  } catch (error) {
+    // The cause's code says which (a timeout, a refused redirect, a name or proxy failure), never anything of the key.
+    const cause = error instanceof Error ? ((error.cause as { code?: unknown } | undefined)?.code ?? error.name) : null;
+    const code = typeof cause === "string" && /^[A-Za-z_]{1,40}$/.test(cause) ? ` (${cause})` : "";
+    return { ok: false, reason: `${PROVIDER_NAME[provider]} could not be reached${code}: no answer within 10 seconds, a redirect the console refused to follow, or a network failure.` };
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
@@ -154,7 +158,7 @@ interface Row {
 
 export function createConnections({ db, key, fetchImpl = fetch, now = () => new Date() }: { db: Db; key: () => Buffer | null; fetchImpl?: typeof fetch; now?: () => Date }): Connections {
   const rows = async (provider?: Provider) =>
-    (await db.query<Row>(`select provider, key_sealed, extra_sealed, host, hint, set_by_login, set_at, tested_at from console.connections${provider ? " where provider = $1" : ""}`, provider ? [provider] : [])).rows;
+    (await db.query<Row>(`select provider, key_sealed, extra_sealed, host, hint, set_by_login, set_at, tested_at from console.provider_keys${provider ? " where provider = $1" : ""}`, provider ? [provider] : [])).rows;
 
   const opened = (row: Row): ConnectionInput | null => {
     const sealing = key();
@@ -177,6 +181,7 @@ export function createConnections({ db, key, fetchImpl = fetch, now = () => new 
     async status() {
       const found = new Map<Provider, ConnectionStatus>();
       for (const row of await rows()) {
+        const sealing = key();
         found.set(row.provider, {
           provider: row.provider,
           hint: row.hint,
@@ -185,7 +190,7 @@ export function createConnections({ db, key, fetchImpl = fetch, now = () => new 
           setAt: new Date(row.set_at),
           testedAt: new Date(row.tested_at),
           extra: row.extra_sealed !== null,
-          readable: opened(row) !== null,
+          readable: sealing ? opened(row) !== null : null,
         });
       }
       return found;
@@ -199,36 +204,62 @@ export function createConnections({ db, key, fetchImpl = fetch, now = () => new 
       if (!tested.ok) return tested;
       const at = now();
       await db.query(
-        "insert into console.connections (provider, key_sealed, extra_sealed, host, hint, set_by_login, set_at, tested_at) values ($1, $2, $3, $4, $5, $6, $7, $7) " +
+        "insert into console.provider_keys (provider, key_sealed, extra_sealed, host, hint, set_by_login, set_at, tested_at) values ($1, $2, $3, $4, $5, $6, $7, $7) " +
           "on conflict (provider) do update set key_sealed = excluded.key_sealed, extra_sealed = excluded.extra_sealed, host = excluded.host, hint = excluded.hint, set_by_login = excluded.set_by_login, set_at = excluded.set_at, tested_at = excluded.tested_at",
         [provider, seal(sealing, boundTo(provider), input.key), input.extra ? seal(sealing, extraBound(provider), input.extra) : null, input.host, input.key.slice(-4), who.login, at],
       );
-      return tested;
+      return { ...tested, hint: input.key.slice(-4) };
     },
     async retest(provider) {
       const stored = await read(provider);
       if (!stored) return { ok: false, reason: `The stored ${PROVIDER_NAME[provider]} key can no longer be read. Store it again.` };
       const tested = await testCall(provider, stored, fetchImpl);
-      if (tested.ok) await db.query("update console.connections set tested_at = $2 where provider = $1", [provider, now()]);
+      if (tested.ok) await db.query("update console.provider_keys set tested_at = $2 where provider = $1", [provider, now()]);
       return tested;
     },
     async remove(provider) {
-      return (await db.query("delete from console.connections where provider = $1 returning 1", [provider])).rows.length > 0;
+      return (await db.query("delete from console.provider_keys where provider = $1 returning 1", [provider])).rows.length > 0;
     },
   };
 }
 
+/** Where Sentry's reader got its token: kept on Health, Infisical's fallback, or nowhere. */
+export type SentrySource = "console" | "infisical" | null;
+
+/** What `keepSentry` (main.ts) does after a lookup: run on these values, keep the reader it has, or stop reading. */
+export type SentryLookup =
+  | { use: SentrySecrets; source: "console" | "infisical" }
+  | { keep: true; blocked: string }
+  | { stop: true; blocked: string | null };
+
 /**
- * What the Sentry reader runs on (main.ts `keepSentry`): the key connected on
- * Health first, then Infisical's (env or Secret Manager), and which it was.
- * Infisical is not asked while a key is kept here.
+ * What the Sentry reader runs on (main.ts `keepSentry`): the key kept on
+ * Health first, then Infisical's (env or Secret Manager).
+ *
+ * - A kept key without a client secret takes Infisical's, when it can be
+ *   read, so a webhook already set up keeps being accepted.
+ * - With no kept key, Infisical's values. When reading Infisical fails, the
+ *   reader keeps running only if it was already running on Infisical's
+ *   token; one running on a key that is no longer kept stops, so a
+ *   Disconnect is never undone by Secret Manager being down.
  */
-export async function sentrySecretsFrom(
+export async function sentryLookup(
   connections: Pick<Connections, "read">,
   fallback: () => Promise<SentrySecrets | null>,
-): Promise<{ found: SentrySecrets | null; source: "console" | "infisical" | null }> {
+  previous: SentrySource,
+): Promise<SentryLookup> {
   const kept = await connections.read("sentry");
-  if (kept) return { found: { apiToken: kept.key, clientSecret: kept.extra }, source: "console" };
-  const found = await fallback();
-  return { found, source: found ? "infisical" : null };
+  if (kept) {
+    const clientSecret = kept.extra ?? (await fallback().catch(() => null))?.clientSecret ?? null;
+    return { use: { apiToken: kept.key, clientSecret }, source: "console" };
+  }
+  let found: SentrySecrets | null;
+  try {
+    found = await fallback();
+  } catch (error) {
+    // The reasons name a secret and what was wrong with it, never a value.
+    const blocked = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+    return previous === "infisical" ? { keep: true, blocked } : { stop: true, blocked };
+  }
+  return found ? { use: found, source: "infisical" } : { stop: true, blocked: null };
 }

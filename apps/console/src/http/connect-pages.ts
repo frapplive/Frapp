@@ -5,10 +5,11 @@
  * paste it, test it. A pasted key never comes back in a page.
  */
 
-import { NO_SEAL_KEY, POSTHOG_HOSTS, PROVIDER_NAME, type ConnectionStatus, type Provider } from "../connections.js";
+import { NO_SEAL_KEY, POSTHOG_HOSTS, PROVIDER_NAME, type ConnectionStatus, type Provider, type SentrySource } from "../connections.js";
 import { SENTRY_ORG, SENTRY_PROJECTS } from "../sentry.js";
 import type { Session } from "../sessions.js";
-import { agoInline, escapeHtml, icon, post, status } from "./pages.js";
+import { agoInline, escapeHtml, post, status } from "./pages.js";
+import { refusal, smallDialog, stepList } from "./start-pages.js";
 
 export const CONNECT_PATH = "/health/connect";
 export const TEST_PATH = "/health/connect/test";
@@ -38,17 +39,8 @@ const MAKE: Record<Provider, { where: string; href: string; press: string; scope
   },
 };
 
-const refusal = (problem: string | undefined) => (problem ? `<p class="say" role="alert">${status("bad", "Not done")}<span>${escapeHtml(problem)}</span></p>` : "");
 const KEPT = `<span class="fx sm fa">Kept sealed, sent only to the provider, never shown again</span>`;
-
-/** A small dialog over Health, closed by going back to it. */
-const dialog = (id: string, title: string, inner: string) =>
-  `<div class="scrim" aria-hidden="true"></div>` +
-  `<div class="dlg new su" role="dialog" aria-modal="true" aria-labelledby="${id}">` +
-  `<div class="hd"><h2 id="${id}" class="fx">${escapeHtml(title)}</h2>` +
-  `<a class="ib" href="/health" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
-  inner +
-  `</div>`;
+const dialog = (id: string, title: string, inner: string) => smallDialog(id, title, inner, "/health");
 
 export interface ConnectData {
   provider: Provider;
@@ -69,15 +61,8 @@ export function connectDialog(session: Session, data: ConnectData): string {
   const name = PROVIDER_NAME[provider];
   const make = MAKE[provider];
   const link = (at: ConnectStep) => escapeHtml(connectHref(provider, at));
-  const done = (at: ConnectStep) => (stored ? stored.readable || at < 3 : at < step);
-  const progress =
-    `<ol class="stp" aria-label="Steps">` +
-    STEPS.map((words, index) => {
-      const at = (index + 1) as ConnectStep;
-      const mark = done(at) && at !== step ? status("ok", "Done") : `<span class="n" aria-hidden="true">${at}</span>`;
-      return `<li><a class="${at === step ? "on" : done(at) ? "dn" : ""}" href="${link(at)}"${at === step ? ' aria-current="step"' : ""}>${mark}<span class="el">${words}</span></a></li>`;
-    }).join("") +
-    `</ol>`;
+  const done = (at: ConnectStep) => (stored ? stored.readable === true || at < 3 : at < step);
+  const progress = stepList(STEPS, step, (at) => done(at as ConnectStep), (at) => link(at as ConnectStep));
   const back = step > 1 ? `<a class="btn gh" href="${link((step - 1) as ConnectStep)}">Back</a>` : "";
   const fact = (label: string, value: string, more = "") => `<dt>${label}</dt><dd><span>${value}</span>${more ? `<span class="fa">${more}</span>` : ""}</dd>`;
   const hidden = `<input type="hidden" name="provider" value="${provider}">`;
@@ -119,9 +104,11 @@ export function connectDialog(session: Session, data: ConnectData): string {
   } else {
     const result = data.problem
       ? refusal(data.problem)
-      : stored && stored.readable
+      : stored?.readable
         ? `<div class="grp"><div class="r d">${status("ok", "Passed")}<span class="lb">${escapeHtml(name)}</span><span class="mu sm va">${escapeHtml(data.found ?? `Key …${stored.hint}`)}, tested ${escapeHtml(agoInline(stored.testedAt, data.now))}</span></div></div>`
-        : stored
+        : stored?.readable === null
+          ? `<p class="say">${status("wt", "Waiting")}<span>A key is kept, and is opened once the console is connected to GitHub.</span></p>`
+          : stored
           ? `<p class="say" role="alert">${status("bad", "Unreadable")}<span>The stored key can no longer be read. Paste it again in step 2.</span></p>`
           : `<p class="say">${status("idle", "Not connected")}<span>No key is kept yet. Paste one in step 2.</span></p>`;
     const again = stored?.readable ? post(session, TEST_PATH, `${hidden}<button class="btn gh" type="submit">Test again</button>`, " data-once") : "";
@@ -134,13 +121,12 @@ export function connectDialog(session: Session, data: ConnectData): string {
 }
 
 /** Removing a kept key: says what stops, and one press. */
-export function disconnectDialog(session: Session, provider: Provider, stored: ConnectionStatus, fallback: boolean): string {
+export function disconnectDialog(session: Session, provider: Provider, stored: ConnectionStatus): string {
   const name = PROVIDER_NAME[provider];
+  // Infisical is not read while a key is kept here, so whether it holds a token is not known until this one is gone.
   const after =
     provider === "sentry"
-      ? fallback
-        ? "The console goes back to the token stored in Infisical within a minute."
-        : "The console stops reading new errors from Sentry within a minute."
+      ? "Within a minute the console reads Sentry with the token stored in Infisical, if there is one, and otherwise stops reading new errors."
       : "Nothing in the console reads PostHog yet, so nothing else stops.";
   return dialog(
     "disconnect",
@@ -159,9 +145,6 @@ export function disconnectDialog(session: Session, provider: Provider, stored: C
 const line = (symbol: string, label: string, value: string, actions: string) =>
   `<div class="r d">${symbol}<span class="lb">${label}</span><span class="mu sm va">${value}</span>${actions ? `<span class="ra">${actions}</span>` : ""}</div>`;
 
-/** Where Sentry's key comes from now: kept in the console, Infisical's fallback, or nowhere. */
-export type SentrySource = "console" | "infisical" | null;
-
 /**
  * Health's lines for the keys (#7072): Sentry's key and PostHog. The owner
  * gets Connect, or Replace and Disconnect; everyone else reads the status.
@@ -173,9 +156,12 @@ export function connectionLines(stored: ReadonlyMap<Provider, ConnectionStatus>,
     if (kept) {
       const facts = `Key …${escapeHtml(kept.hint)}, by ${escapeHtml(kept.setBy)}, tested ${escapeHtml(agoInline(kept.testedAt, now))}`;
       const actions = button(connectHref(provider, 2), "Replace") + button(disconnectHref(provider), "Disconnect");
+      if (kept.readable === null) return line(status("wt", "Waiting"), label, `Kept (key …${escapeHtml(kept.hint)}), opened once the console is connected to GitHub`, "");
+      // An unreadable key leaves Sentry's reader on Infisical's token when there is one: said, so the line does not read as reading nothing.
+      const meanwhile = provider === "sentry" && sentrySource === "infisical" ? " Reading Sentry with the token in Infisical meanwhile." : "";
       return kept.readable
         ? line(status("ok", "Connected"), label, `Connected in the console: ${facts}`, actions)
-        : line(status("bad", "Unreadable"), label, "The kept key can no longer be read. Store it again.", actions);
+        : line(status("bad", "Unreadable"), label, `The kept key can no longer be read. Store it again.${meanwhile}`, actions);
     }
     if (fallback) return line(status("ok", "Connected"), label, fallback, button(connectHref(provider), "Connect here"));
     return line(status("idle", "Not connected"), label, "Not connected", button(connectHref(provider), "Connect"));

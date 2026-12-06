@@ -224,13 +224,13 @@ const addressFields = (replacing: boolean, typedUrl?: string) =>
 
 const SEALED = `<span class="fx sm fa">Kept sealed, sent only to Anthropic, never shown again</span>`;
 
-/** A small dialog over Starting agents, closed by going back to it. */
-const smallDialog = (id: string, title: string, inner: string) =>
+/** A small dialog over a page (Starting agents, unless `close` names another), closed by going back to it. Shared with connect-pages.ts. */
+export const smallDialog = (id: string, title: string, inner: string, close: string = ACCOUNTS_PATH) =>
   `<div class="scrim" aria-hidden="true"></div>` +
   `<div class="dlg new su" role="dialog" aria-modal="true" aria-labelledby="${id}">` +
   // The title names the account, so it wraps where it does not fit; it is never cut short.
   `<div class="hd"><h2 id="${id}" class="fx">${escapeHtml(title)}</h2>` +
-  `<a class="ib" href="${ACCOUNTS_PATH}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
+  `<a class="ib" href="${escapeHtml(close)}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
   inner +
   `</div>`;
 
@@ -247,7 +247,7 @@ export interface AddressDialog {
   problem?: string;
 }
 
-const refusal = (problem: string | undefined) => (problem ? `<p class="say" role="alert">${status("bad", "Not done")}<span>${escapeHtml(problem)}</span></p>` : "");
+export const refusal = (problem: string | undefined) => (problem ? `<p class="say" role="alert">${status("bad", "Not done")}<span>${escapeHtml(problem)}</span></p>` : "");
 
 /**
  * Replacing a stored start address (#6880): one form and one press, with
@@ -301,6 +301,24 @@ export function removeDialog(session: Session, data: AddressDialog): string {
   );
 }
 
+/**
+ * A setup's numbered steps, each a link to its screen: the one shown is marked current, and one done shows a tick.
+ * `href` answers an address already written for a page. Shared with connect-pages.ts.
+ */
+export function stepList(names: readonly string[], step: number, done: (at: number) => boolean, href: (at: number) => string): string {
+  return (
+    `<ol class="stp" aria-label="Steps">` +
+    names
+      .map((name, index) => {
+        const at = index + 1;
+        const mark = done(at) && at !== step ? status("ok", "Done") : `<span class="n" aria-hidden="true">${at}</span>`;
+        return `<li><a class="${at === step ? "on" : done(at) ? "dn" : ""}" href="${href(at)}"${at === step ? ' aria-current="step"' : ""}>${mark}<span class="el">${name}</span></a></li>`;
+      })
+      .join("") +
+    `</ol>`
+  );
+}
+
 export interface SetupData {
   /** The account being set up: one of this person's own connections, by name. */
   label: string;
@@ -330,14 +348,7 @@ export function setupDialog(session: Session, data: SetupData): string {
   const tested = data.lastTest?.outcome === "started";
   // A step on Claude counts as done once the setup has moved past it; the two the console can see, when it sees them.
   const done = (at: SetupStep) => (at === 4 ? tested : at === 3 ? data.ready : data.ready || at < step);
-  const progress =
-    `<ol class="stp" aria-label="Steps">` +
-    SETUP_STEPS.map((name, index) => {
-      const at = (index + 1) as SetupStep;
-      const mark = done(at) && at !== step ? status("ok", "Done") : `<span class="n" aria-hidden="true">${at}</span>`;
-      return `<li><a class="${at === step ? "on" : done(at) ? "dn" : ""}" href="${setupLink(label, at)}"${at === step ? ' aria-current="step"' : ""}>${mark}<span class="el">${name}</span></a></li>`;
-    }).join("") +
-    `</ol>`;
+  const progress = stepList(SETUP_STEPS, step, (at) => done(at as SetupStep), (at) => setupLink(label, at as SetupStep));
   const back = step > 1 ? `<a class="btn gh" href="${setupLink(label, (step - 1) as SetupStep)}">Back</a>` : "";
   const next = `<a class="btn" href="${setupLink(label, (step + 1) as SetupStep)}">Next</a>`;
   const problem = refusal(data.problem);

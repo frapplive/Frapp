@@ -68,8 +68,8 @@ import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
-import { createConnections } from "../connections.js";
-import { connectionLines, type SentrySource } from "./connect-pages.js";
+import { createConnections, type SentrySource } from "../connections.js";
+import { connectionLines } from "./connect-pages.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
@@ -114,7 +114,7 @@ export interface AppOptions {
   sentry?: () => Sentry | null;
   /** Why Sentry's secrets could not be read although something may be stored; else null. */
   sentryBlocked?: () => string | null;
-  /** Where the Sentry reader's token came from (connect-pages.ts `SentrySource`). Asked on each use. */
+  /** Where the Sentry reader's token came from (connections.ts `SentrySource`). Asked on each use. */
   sentrySource?: () => SentrySource;
   /** The key provider keys are sealed with (connections.ts), or null while the console holds no secret to make it from. */
   connectionKey?: () => Buffer | null;
@@ -1021,7 +1021,6 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
-    fallback: () => options.sentrySource?.() === "infisical",
     changed: () => options.connectionsChanged?.(),
     showHealth: (response, session, status, over) => showSection(response, session, new URL("/health", config.publicUrl), "/health", status, over),
   });

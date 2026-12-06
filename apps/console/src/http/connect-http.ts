@@ -24,8 +24,6 @@ export interface ConnectHost {
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
   /** Whether this GitHub account is the owner, who alone connects a provider. */
   isOwner(githubId: number): boolean;
-  /** Whether Sentry's token is also stored in Infisical, which the console falls back to. */
-  fallback(): boolean;
   /** Told when a key is kept or removed. */
   changed(): void;
   /** Health with a dialog over it. */
@@ -72,7 +70,7 @@ export function createConnectRoutes(host: ConnectHost) {
             redirect(response, "/health");
             return true;
           }
-          await host.showHealth(response, session, 200, disconnectDialog(session, provider, stored, provider === "sentry" && host.fallback()));
+          await host.showHealth(response, session, 200, disconnectDialog(session, provider, stored));
           return true;
         }
         if (path !== CONNECT_PATH) return false;
@@ -85,6 +83,7 @@ export function createConnectRoutes(host: ConnectHost) {
 
       if (path === CONNECT_PATH) {
         const region = form.get("host") ?? "";
+        let hint: string | null = null;
         try {
           const tested = await connections.connect(session, provider, {
             key: form.get("key") ?? "",
@@ -96,13 +95,13 @@ export function createConnectRoutes(host: ConnectHost) {
             await showDialog(response, session, 400, provider, 2, { problem: tested.reason });
             return true;
           }
+          hint = tested.hint ?? null;
         } catch (error) {
           if (!(error instanceof NotConnected)) throw error;
           await showDialog(response, session, 400, provider, 2, { problem: error.message });
           return true;
         }
-        const kept = (await connections.status()).get(provider);
-        await audit(db, "connection_set", session, { provider, hint: kept?.hint ?? null });
+        await audit(db, "connection_set", session, { provider, hint });
         host.changed();
         redirect(response, done(connectHref(provider, 3), "provider_connected"));
         return true;

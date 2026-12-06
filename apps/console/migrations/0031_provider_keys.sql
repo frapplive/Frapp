@@ -7,7 +7,7 @@
 -- moved to the other row does not open. Nothing reads this table but the
 -- console's own process: no agent tool returns it. Left out of the nightly
 -- backup, like start addresses: a restored console asks for the key again.
-create table console.connections (
+create table console.provider_keys (
   provider text primary key check (provider in ('sentry', 'posthog')),
   key_sealed bytea not null,
   -- Sentry's client secret, which checks its webhook deliveries; null when none was given.
@@ -21,5 +21,5 @@ create table console.connections (
   -- When a call with the key last passed.
   tested_at timestamptz not null
 );
-alter table console.connections enable row level security;
-revoke all on console.connections from public;
+alter table console.provider_keys enable row level security;
+revoke all on console.provider_keys from public;

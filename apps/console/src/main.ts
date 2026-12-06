@@ -24,8 +24,7 @@ import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets } from "./secrets.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, sealKey, sweepStarts } from "./starts.js";
-import { connectionKey, createConnections, sentrySecretsFrom } from "./connections.js";
-import type { SentrySource } from "./http/connect-pages.js";
+import { connectionKey, createConnections, sentryLookup, type SentrySource } from "./connections.js";
 import { sweepSessions } from "./sessions.js";
 import { sweepStalls } from "./stalls.js";
 import { probePass, pruneUptime } from "./uptime.js";
@@ -82,6 +81,8 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       acts = createActs({ db, app, log: (line) => console.error(line) });
       startKey = sealKey(found.privateKey);
       providerKey = connectionKey(found.privateKey);
+      // A Sentry key kept on Health could not be opened before this: look for it again at the next tick.
+      sentryLookedAt = -Infinity;
       return { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app, changed }), app };
     },
     log: (line) => (line.includes("blocked") ? console.error(line) : console.log(line)),
@@ -284,24 +285,36 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     if (Date.now() - sentryLookedAt >= 300_000) {
       sentryLookedAt = Date.now();
       try {
-        // The key connected on Health first; Infisical's (env or Secret Manager) is the fallback.
-        const { found, source } = await sentrySecretsFrom(providerKeys, () => loadSentrySecrets({ projectId: config.gcpProjectId, env }));
-        sentryBlocked = null;
-        sentrySource = source;
-        const same = found && sentrySecrets && found.apiToken === sentrySecrets.apiToken && found.clientSecret === sentrySecrets.clientSecret;
-        if (found && !same) {
-          sentrySecrets = found;
-          sentry = createSentry({ db, secrets: found, changed: () => announce(live, ["errors", "health"]), log: (line) => console.error(line) });
-          console.log(JSON.stringify({ event: "sentry_configured", webhook: found.clientSecret !== null, source: sentrySource }));
-        } else if (!found && sentry) {
-          // Disconnected on Health with nothing in Infisical to fall back to: stop reading.
-          sentrySecrets = null;
-          sentry = null;
-          console.log(JSON.stringify({ event: "sentry_removed" }));
-          announce(live, ["errors", "health"]);
+        // The key connected on Health first; Infisical's (env or Secret Manager) is the fallback (connections.ts `sentryLookup`).
+        const next = await sentryLookup(providerKeys, () => loadSentrySecrets({ projectId: config.gcpProjectId, env }), sentrySource);
+        if ("use" in next) {
+          sentryBlocked = null;
+          sentrySource = next.source;
+          const found = next.use;
+          const same = sentrySecrets && found.apiToken === sentrySecrets.apiToken && found.clientSecret === sentrySecrets.clientSecret;
+          if (!same) {
+            sentrySecrets = found;
+            sentry = createSentry({ db, secrets: found, changed: () => announce(live, ["errors", "health"]), log: (line) => console.error(line) });
+            console.log(JSON.stringify({ event: "sentry_configured", webhook: found.clientSecret !== null, source: sentrySource }));
+          }
+        } else if ("keep" in next) {
+          // Infisical could not be read; the reader already on Infisical's token keeps it.
+          sentryBlocked = next.blocked;
+          console.error(JSON.stringify({ event: "sentry_blocked", reason: sentryBlocked }));
+        } else {
+          // Nothing kept and nothing (readable) in Infisical: stop, so a Disconnect is never undone by a failed read.
+          sentryBlocked = next.blocked;
+          sentrySource = null;
+          if (next.blocked) console.error(JSON.stringify({ event: "sentry_blocked", reason: next.blocked }));
+          if (sentry) {
+            sentrySecrets = null;
+            sentry = null;
+            console.log(JSON.stringify({ event: "sentry_removed" }));
+            announce(live, ["errors", "health"]);
+          }
         }
       } catch (error) {
-        // The reasons name a secret and what was wrong with it, never a value.
+        // Reading the kept key failed (the database); the reader keeps what it had. The reason never holds a value.
         sentryBlocked = reason(error).slice(0, 300);
         console.error(JSON.stringify({ event: "sentry_blocked", reason: sentryBlocked }));
       }
