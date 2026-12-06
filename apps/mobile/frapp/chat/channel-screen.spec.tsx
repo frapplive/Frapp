@@ -55,6 +55,10 @@ vi.mock("@repo/hooks", async () => {
   const hide = await vi.importActual<
     typeof import("@repo/hooks/hide-conversation")
   >("@repo/hooks/hide-conversation");
+  const words =
+    await vi.importActual<typeof import("@repo/validation")>(
+      "@repo/validation",
+    );
   return {
     ...names,
     ...hide,
@@ -62,10 +66,10 @@ vi.mock("@repo/hooks", async () => {
     useNotificationLevel: () => ({
       known: true,
       picked: "all",
-      nowLabel: "Every message",
+      nowLabel: words.CHANNEL_DEFAULT_LEVEL_LABELS.all,
       levels: [
-        { value: "all", label: "Every message" },
-        { value: "off", label: "Nothing" },
+        { value: "all", label: words.CHANNEL_DEFAULT_LEVEL_LABELS.all },
+        { value: "off", label: words.CHANNEL_DEFAULT_LEVEL_LABELS.off },
       ],
       pick: state.pickLevel,
     }),
@@ -147,6 +151,8 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 
 import {
   backLabel,
+  CHANNEL_DEFAULT_LEVEL_LABELS,
+  CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -158,9 +164,15 @@ import {
 } from "@repo/validation";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
+  HIDE_CONVERSATION_FAILED_TITLE,
   HIDE_CONVERSATION_LABEL,
   hideConversationConfirmTitle,
 } from "@repo/hooks/hide-conversation";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  NavigationContext,
+  NavigationRouteContext,
+} from "expo-router/react-navigation";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -684,6 +696,7 @@ describe("a channel on the phone", () => {
         node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
       );
     };
+    const NOTIFY_ROW = `${SIDE_PANE_WORDS.notifications}. ${CHANNEL_DEFAULT_LEVEL_LABELS.all}`;
     const menuRows = () =>
       tree!.root
         .findAll(
@@ -718,7 +731,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis");
       expect(menuRows()).toEqual([
-        `${SIDE_PANE_WORDS.notifications}. Every message`,
+        NOTIFY_ROW,
         CONVERSATION_MENU_WORDS.pinToTop,
         HIDE_CONVERSATION_LABEL,
       ]);
@@ -730,7 +743,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis, Ava Stone");
       expect(menuRows()).toEqual([
-        `${SIDE_PANE_WORDS.notifications}. Every message`,
+        NOTIFY_ROW,
         CONVERSATION_MENU_WORDS.unpinFromTop,
         CONVERSATION_MENU_WORDS.leave,
       ]);
@@ -763,9 +776,118 @@ describe("a channel on the phone", () => {
       state.channels = [oneToOne];
       await draw();
       await openMore("Jordan Ellis");
-      await press(`${SIDE_PANE_WORDS.notifications}. Every message`);
-      await press("Nothing");
+      await press(NOTIFY_ROW);
+      await press(CHANNEL_DEFAULT_LEVEL_LABELS.off);
       expect(state.pickLevel).toHaveBeenCalledWith("off");
+    });
+
+    it("asks before leaving a group, in red, then leaves", async () => {
+      state.channels = [group];
+      await draw();
+      await openMore("Jordan Ellis, Ava Stone");
+      const leaveSymbol = tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === CONVERSATION_MENU_WORDS.leave,
+      );
+      expect(
+        leaveSymbol.findAll((node) => node.props.name === "leave")[0]!.props
+          .tint,
+      ).toBe(color.bad);
+      await press(CONVERSATION_MENU_WORDS.leave);
+      expect(state.leave).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(CONVERSATION_MENU_WORDS.leaveTitle);
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            node.props.label === CONVERSATION_MENU_WORDS.leave &&
+            node.props.variant === "danger",
+        ),
+      ).not.toHaveLength(0);
+      await press(CONVERSATION_MENU_WORDS.leave);
+      expect(state.leave).toHaveBeenCalledWith("ch1", expect.anything());
+    });
+
+    it("doesn't offer to hide a one-to-one that is already hidden", async () => {
+      state.channels = [{ ...oneToOne, hidden: true }];
+      await draw();
+      await openMore("Jordan Ellis");
+      expect(menuRows()).not.toContain(HIDE_CONVERSATION_LABEL);
+    });
+
+    it("says in its own words when a one-to-one couldn't be hidden or a group left", async () => {
+      const down = new Error("down");
+      state.leave.mockImplementation(
+        (_id: string, options: { onError: (error: unknown) => void }) =>
+          options.onError(down),
+      );
+      state.channels = [oneToOne];
+      await draw();
+      await openMore("Jordan Ellis");
+      await press(HIDE_CONVERSATION_LABEL);
+      await press(HIDE_CONVERSATION_CONFIRM_ACTION);
+      expect(state.toasts).toEqual([HIDE_CONVERSATION_FAILED_TITLE]);
+      act(() => tree?.unmount());
+
+      state.toasts = [];
+      state.channels = [group];
+      await draw();
+      await openMore("Jordan Ellis, Ava Stone");
+      await press(CONVERSATION_MENU_WORDS.leave);
+      await press(CONVERSATION_MENU_WORDS.leave);
+      expect(state.toasts).toEqual([
+        errorCopy(down, CONVERSATION_MENU_WORDS.leaveFailed),
+      ]);
+    });
+
+    it("names the conversation's messages by its title, not its stored name", async () => {
+      state.channels = [oneToOne];
+      await draw();
+      const timeline = tree!.root.find(
+        (node) => node.props.kit !== undefined && "heldCount" in node.props,
+      );
+      expect(timeline.props.name).toBe("Jordan Ellis");
+    });
+
+    it("names the tab really under it, after a link replaced the conversation", async () => {
+      state.channels = [oneToOne];
+      const stack = (tab: string) => ({
+        getState: () => ({
+          type: "stack",
+          routes: [
+            {
+              key: "tabs",
+              name: "(tabs)",
+              state: { index: 0, routes: [{ name: tab }] },
+            },
+            { key: "here", name: "channel" },
+          ],
+        }),
+      });
+      for (const [tab, to] of [
+        ["chat", CHANNEL_LIST_WORDS.list],
+        ["messages", MESSAGES_PAGE_WORDS.title],
+      ] as const) {
+        await act(async () => {
+          tree = create(
+            <NavigationContext.Provider value={stack(tab) as never}>
+              <NavigationRouteContext.Provider
+                value={{ key: "here", name: "channel" } as never}
+              >
+                <FrappUi>
+                  <ChannelScreen channelId="ch1" />
+                </FrappUi>
+              </NavigationRouteContext.Provider>
+            </NavigationContext.Provider>,
+          );
+        });
+        expect(
+          pressables().some(
+            (node) => node.props.accessibilityLabel === backLabel(to),
+          ),
+        ).toBe(true);
+        act(() => tree?.unmount());
+      }
     });
   });
 });

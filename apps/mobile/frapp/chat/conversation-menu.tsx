@@ -28,7 +28,7 @@ import { toast } from "../ui/toast";
 import { TABS } from "../shell/places";
 
 /** What a direct conversation's three dots may offer, and what each row does. */
-export type ConversationMenuInput = {
+type ConversationMenuInput = {
   /** A group is left; a one-to-one is hidden. */
   group: boolean;
   /** Already hidden from the member's list: Hide isn't offered again. */
@@ -59,7 +59,7 @@ export type ConversationMenuInput = {
  * then: a row that opens nothing is never shown. Notifications opens a
  * sheet of its levels, where web opens a submenu.
  */
-export function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
+function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
   const { group, notify, on } = input;
   const rows: MenuEntry[] = [
     {

@@ -1,12 +1,17 @@
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
 } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
+import {
+  NavigationContext,
+  NavigationRouteContext,
+} from "expo-router/react-navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
@@ -46,10 +51,12 @@ import {
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
+import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
+import type { TabKey } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -115,6 +122,7 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
   const { byId } = useMemberDisplayNames();
   const direct = channel !== null && isDirectChannel(channel);
   // A direct conversation goes by the name Messages shows it by.
+  const backTo = useBackTo(direct);
   const name = channel
     ? direct
       ? conversationTitle(channel, viewerId, byId)
@@ -129,11 +137,11 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
     <ConversationFrame
       header={
         channel && direct ? (
-          <DirectHeader channel={channel} title={name} />
+          <DirectHeader channel={channel} title={name} backTo={backTo} />
         ) : (
           <Header
             lead="back"
-            backTo={CHANNEL_LIST_WORDS.list}
+            backTo={backTo}
             title={name}
             thing={name || undefined}
           />
@@ -168,22 +176,48 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
 }
 
 /**
+ * What the way back names: the tab under this screen, read off the stack,
+ * since a link tapped in a message replaces the conversation in front and
+ * can open a direct one over Chat or a channel over Messages. Chat's list is
+ * "Channels" and Messages' is "Messages"; any other screen under it is
+ * plain "Back". With no stack to read (a spec), the tab its kind opens
+ * from.
+ */
+function useBackTo(direct: boolean): string | undefined {
+  const navigation = useContext(NavigationContext);
+  const route = useContext(NavigationRouteContext);
+  const fromKind = direct ? MESSAGES_PAGE_WORDS.title : CHANNEL_LIST_WORDS.list;
+  if (!navigation || !route) return fromKind;
+  const state = navigation.getState() as
+    { type?: string; routes: readonly StackRoute[] } | undefined;
+  if (!state || state.type !== "stack") return fromKind;
+  const below = screenBelowName(state.routes, route.key);
+  // The tabs' route names are their keys in `places.ts`.
+  const tab = below as TabKey | null;
+  if (tab === "messages") return MESSAGES_PAGE_WORDS.title;
+  if (tab === "chat") return CHANNEL_LIST_WORDS.list;
+  return undefined;
+}
+
+/**
  * A direct conversation's header: the name Messages shows it by, the way
  * back to Messages, and its menu, whose sheet and question draw beside it.
  */
 function DirectHeader({
   channel,
   title,
+  backTo,
 }: {
   channel: ScreenChannel;
   title: string;
+  backTo: string | undefined;
 }) {
   const menu = useConversationMenu({ ...channel, title });
   return (
     <>
       <Header
         lead="back"
-        backTo={MESSAGES_PAGE_WORDS.title}
+        backTo={backTo}
         title={title}
         thing={title || undefined}
         more={menu.entries}

@@ -48,22 +48,22 @@ vi.mock("@repo/hooks", async () => {
   const hide = await vi.importActual<
     typeof import("@repo/hooks/hide-conversation")
   >("@repo/hooks/hide-conversation");
-  const search = await vi.importActual<typeof import("@repo/hooks/dm-search")>(
-    "@repo/hooks/dm-search",
-  );
+  const reopen = await vi.importActual<
+    typeof import("@repo/hooks/use-reopen-conversation")
+  >("@repo/hooks/use-reopen-conversation");
   return {
     ...sidebar,
     ...badge,
     ...names,
     ...hide,
-    dmChannelIdOf: search.dmChannelIdOf,
     useChapterAccent: () => null,
     useViewerUserId: () => "me",
     useChannels: () => ({
       data: state.channels,
       isError: state.channelsError,
       isFetching: false,
-      error: new Error("down"),
+      // A server answer worth trying again (`canTryAgain`).
+      error: Object.assign(new Error("down"), { status: 503 }),
       refetch: state.refetch,
     }),
     useMemberDisplayNames: () => ({
@@ -76,9 +76,14 @@ vi.mock("@repo/hooks", async () => {
     useChannelLatestMessages: () => ({ data: state.latest }),
     useChannelUnreadCounts: () => ({ data: state.unread, isError: false }),
     useSidebarPreferences: () => ({ pinnedIds: state.pinnedIds }),
-    useGetOrCreateDm: () => ({ mutateAsync: state.reopen, isPending: false }),
+    useReopenConversation: reopen.useReopenConversation,
   };
 });
+// `useReopenConversation` reads it inside `@repo/hooks`, so it is mocked
+// where it imports it from.
+vi.mock("@repo/hooks/use-chat", () => ({
+  useGetOrCreateDm: () => ({ mutateAsync: state.reopen, isPending: false }),
+}));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
     "@/frapp/ui/toast",
@@ -87,8 +92,13 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 
 import { CONVERSATION_READ_STATUS_LABEL } from "@repo/chat-core/channel-preview";
+import { unreadAnnouncement } from "@repo/hooks/channel-badge";
 import { HIDDEN_CONVERSATIONS_LABEL } from "@repo/hooks/hide-conversation";
-import { CONVERSATION_MENU_WORDS, MESSAGES_PAGE_WORDS } from "@repo/validation";
+import {
+  CONVERSATION_MENU_WORDS,
+  ERROR_CARD_WORDS,
+  MESSAGES_PAGE_WORDS,
+} from "@repo/validation";
 import { MessagesList } from "@/frapp/chat/messages-list";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -212,7 +222,7 @@ describe("the phone's Messages", () => {
     await draw();
     expect(tree!.root.findAllByProps({ testID: "unread-dot" })).toHaveLength(1);
     expect(rows().find((label) => label.startsWith("Ava Stone"))).toContain(
-      "2 unread direct messages",
+      unreadAnnouncement({ unreadCount: 2, mentionCount: 0 }, true),
     );
   });
 
@@ -251,11 +261,45 @@ describe("the phone's Messages", () => {
     expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.none);
   });
 
-  it("says when the conversations didn't load, with a retry", async () => {
+  it("says when the conversations didn't load, and tries again", async () => {
     state.channels = undefined;
     state.channelsError = true;
     await draw();
     expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.failed);
+    await press(ERROR_CARD_WORDS.retry);
+    expect(state.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("says what is loading while the conversations are read", async () => {
+    state.channels = undefined;
+    await draw();
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === MESSAGES_PAGE_WORDS.loading,
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("shows only a hidden conversation's name: no last line, check or dot", async () => {
+    state.channels = [dm("gone", "u1", { hidden: true })];
+    state.latest = [
+      {
+        channel_id: "gone",
+        created_at: "2026-12-01T10:00:00Z",
+        sender_id: "me",
+        content: "See you there",
+        read_status: "read",
+      },
+    ];
+    state.unread = [{ channel_id: "gone", unread_count: 3, mention_count: 0 }];
+    await draw();
+    await press(HIDDEN_CONVERSATIONS_LABEL);
+    expect(screenText(tree!)).toContain("Jordan Ellis");
+    expect(screenText(tree!)).not.toContain("See you there");
+    expect(
+      tree!.root.findAllByProps({ testID: "read-check-read" }),
+    ).toHaveLength(0);
+    expect(tree!.root.findAllByProps({ testID: "unread-dot" })).toHaveLength(0);
   });
 
   it("says when a search matches nothing", async () => {

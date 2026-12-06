@@ -422,3 +422,20 @@ export function conversationTitle(
     names,
   );
 }
+
+/**
+ * How a conversation's last line names people, bound to the chapter's
+ * names: the shape `channelPreviewLine` (`@repo/chat-core/channel-preview`)
+ * takes, so Messages on the web and the phone read one line the same way.
+ * A resolved name (`resolveAuthorName`), else what the thread prints for
+ * someone it can't name (`resolveAuthorLabel` with no viewer).
+ */
+export function previewNames(nameFor: NameResolver): {
+  nameOf: (author: MessageAuthor) => string | null;
+  fallbackLabel: (author: MessageAuthor) => string;
+} {
+  return {
+    nameOf: (author) => resolveAuthorName(author, nameFor),
+    fallbackLabel: (author) => resolveAuthorLabel(author, nameFor, null),
+  };
+}

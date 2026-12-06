@@ -11,7 +11,6 @@ import {
 } from "@repo/chat-core/channel-preview";
 import {
   conversationTitle,
-  dmChannelIdOf,
   HIDDEN_CONVERSATIONS_LABEL,
   landingChannelId,
   lastChannelLandingId,
@@ -19,15 +18,14 @@ import {
   NEW_MESSAGE_TITLE,
   orderConversations,
   otherMemberId,
-  resolveAuthorLabel,
-  resolveAuthorName,
+  previewNames,
   sidebarUnreadCounts,
   useActiveChapterId,
   useChannelLatestMessages,
   useChannels,
   useChannelUnreadCounts,
-  useGetOrCreateDm,
   useMemberDisplayNames,
+  useReopenConversation,
   useSidebarPreferences,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
@@ -215,9 +213,7 @@ export function MessagesPage() {
       ? channelPreviewLine(row, {
           isOneToOne: channel.type === "DM",
           viewerId,
-          nameOf: (author) => resolveAuthorName(author, names.nameFor),
-          fallbackLabel: (author) =>
-            resolveAuthorLabel(author, names.nameFor, null),
+          ...previewNames(names.nameFor),
         })
       : NO_MESSAGES_PREVIEW;
   };
@@ -233,18 +229,10 @@ export function MessagesPage() {
     />
   );
   // Opening a hidden conversation is what brings it back to the list.
-  const { mutateAsync: reopenDm, isPending: reopening } = useGetOrCreateDm({
-    awaitRefetch: false,
+  const reopen = useReopenConversation(viewerId, {
+    onOpen: (channelId) => router.push(chatAddress(channelId, "direct")),
+    onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
   });
-  const reopen = (channel: ChatChannel) => {
-    const other = otherMemberId(channel, viewerId);
-    if (!other || reopening) return;
-    void reopenDm({ member_id: other }).then(
-      (dm) =>
-        router.push(chatAddress(dmChannelIdOf(dm) ?? channel.id, "direct")),
-      () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
-    );
-  };
   const row = (channel: ChatChannel, onOpen: () => void, folded = false) => {
     // A hidden conversation's last line isn't read: only its name.
     const kept = folded || channel.hidden === true;

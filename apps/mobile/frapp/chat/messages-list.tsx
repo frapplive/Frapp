@@ -9,19 +9,17 @@ import {
 } from "@repo/chat-core/channel-preview";
 import {
   conversationTitle,
-  dmChannelIdOf,
   HIDDEN_CONVERSATIONS_LABEL,
   orderConversations,
   otherMemberId,
-  resolveAuthorLabel,
-  resolveAuthorName,
+  previewNames,
   sidebarUnreadCounts,
   unreadAnnouncement,
   useChannelLatestMessages,
   useChannels,
   useChannelUnreadCounts,
-  useGetOrCreateDm,
   useMemberDisplayNames,
+  useReopenConversation,
   useSidebarPreferences,
   useViewerUserId,
 } from "@repo/hooks";
@@ -144,17 +142,10 @@ export function MessagesList({
   });
 
   // Opening a hidden conversation is what brings it back to the list.
-  const { mutateAsync: reopenDm, isPending: reopening } = useGetOrCreateDm({
-    awaitRefetch: false,
+  const reopen = useReopenConversation(viewerId, {
+    onOpen,
+    onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
   });
-  const reopen = (channel: ListedConversation) => {
-    const other = otherMemberId(channel, viewerId);
-    if (!other || reopening) return;
-    void reopenDm({ member_id: other }).then(
-      (dm) => onOpen(dmChannelIdOf(dm) ?? channel.id),
-      () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
-    );
-  };
 
   const previewOf = (channel: ListedConversation) => {
     const row = latestById.get(channel.id);
@@ -162,9 +153,7 @@ export function MessagesList({
       ? channelPreviewLine(row, {
           isOneToOne: channel.type === "DM",
           viewerId,
-          nameOf: (author) => resolveAuthorName(author, names.nameFor),
-          fallbackLabel: (author) =>
-            resolveAuthorLabel(author, names.nameFor, null),
+          ...previewNames(names.nameFor),
         })
       : NO_MESSAGES_PREVIEW;
   };
