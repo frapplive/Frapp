@@ -8,6 +8,7 @@ import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } f
 import { MARK_PNG_SIZE } from "../mark-raster.js";
 import { meter } from "./charts.js";
 import { markOf } from "./marks.js";
+import type { InvestigateView } from "../investigations.js";
 import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
@@ -420,6 +421,8 @@ interface HealthView {
   copyBlocked: string | null;
   /** The open incidents the copy holds, which have a page in the console; any other opens on GitHub. */
   incidentsCopied: ReadonlySet<number>;
+  /** What each copied incident's row draws for "Investigate" (#7059, investigations.ts); left out, no row draws one. */
+  investigations?: ReadonlyMap<number, NonNullable<InvestigateView>>;
   /** What GitHub granted the console's App; null when it is not connected or GitHub has not said. */
   granted: Granted | null;
   /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
@@ -543,14 +546,42 @@ function grantedLine(granted: Granted | null): string {
     : line(status("wt", "Read only"), "GitHub App", "Reads the repository. Not allowed to write issues");
 }
 
-const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
-  `<a class="r t" ${copied ? `href="/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
-  `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
+/**
+ * "Investigate" on an incident (#7059, investigations.ts `investigateView`): the row's one state symbol and its
+ * trailing part. The press while none is under way; "Investigating" with the running symbol until the finding
+ * posts; then "Finding ready", a link to its card (`findingHref`); or who else is on it.
+ */
+export function investigateParts(view: NonNullable<InvestigateView>, session: Pick<Session, "csrfToken">, number: number, back: string, findingHref: string): { symbol: string; action: string } {
+  const incident = status("bad", "Open incident");
+  if (view.kind === "investigating") return { symbol: status("run", "Investigating"), action: `<span class="fa sm">Investigating</span>` };
+  if (view.kind === "finding") return { symbol: incident, action: `<a class="btn gh sm" href="${escapeHtml(findingHref)}">Finding ready</a>` };
+  if (view.kind === "on") return { symbol: incident, action: `<span class="fa sm el">${escapeHtml(view.words)}</span>` };
+  const press = post(
+    session,
+    `/issues/${number}/investigate`,
+    `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit" aria-label="Investigate #${number}">Investigate</button>`,
+    " data-once",
+  );
+  return { symbol: incident, action: press };
+}
+
+/** Where a finding's card is: its card on the Inbox, or the Inbox when the card is gone. */
+export const findingHref = (view: { card: number | null }) => (view.card !== null ? `/inbox#card-${view.card}` : "/inbox");
+
+function incidentRow(incident: Incident, now: Date, copied: boolean, session: Pick<Session, "csrfToken"> | null, view: NonNullable<InvestigateView> | null): string {
+  const href = copied ? `href="/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`;
+  const title = escapeHtml(incident.title);
+  const meta = `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div>`;
+  if (!view || !session || !copied) return `<a class="r t" ${href}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${title}</div>${meta}</div></a>`;
+  // A row with an action can't be one link: the title is the link, and the press drops under the words on a phone (styles.ts `.ac`, `.ra`).
+  const parts = investigateParts(view, session, incident.number, "/health", view.kind === "finding" ? findingHref(view) : "/inbox");
+  return `<div class="r t ac">${parts.symbol}<div class="bx"><div class="tt el"><a ${href}>${title}</a></div>${meta}</div><div class="ra">${parts.action}</div></div>`;
+}
 
 /** How the checks on main are drawn on Health. */
 const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
 
-function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
+function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, session: Pick<Session, "csrfToken"> | null = null): string {
   const repo = loaded.data;
   const consoleRows =
     line(status("ok", "Running"), "Release", `<span class="mono">${escapeHtml(shortSha(health.release))}</span>`) +
@@ -574,7 +605,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
 
   const incidents = repo
     ? repo.incidents.length
-      ? repo.incidents.map((incident) => incidentRow(incident, now, health.incidentsCopied.has(incident.number))).join("")
+      ? repo.incidents.map((incident) => incidentRow(incident, now, health.incidentsCopied.has(incident.number), session, health.investigations?.get(incident.number) ?? null)).join("")
       : `<div class="r">${status("ok", "None open")}<span class="mu">No open incidents.</span></div>`
     : emptyRow("Not loaded.");
 
@@ -673,7 +704,7 @@ const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
 /** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Metrics in `metrics-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
-  if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
+  if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now, session));
   const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner) : "";
   return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0, stalls));
 }

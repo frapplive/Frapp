@@ -28,6 +28,7 @@ import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
+import { investigateViews } from "../investigations.js";
 import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
@@ -698,6 +699,8 @@ export function createApp(options: AppOptions) {
       ]);
       data.repo = repo;
       data.health.incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
+      // Every open incident the copy holds can be investigated from its row (#7059).
+      data.health.investigations = await investigateViews(db, [...data.health.incidentsCopied].map((number) => ({ number, incident: true, open: true })), now());
       data.health.lastBackup = lastBackup;
       data.health.copy = copied;
       data.health.granted = granted;
