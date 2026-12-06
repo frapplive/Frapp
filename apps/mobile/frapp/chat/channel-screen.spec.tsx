@@ -14,6 +14,13 @@ const state = vi.hoisted(() => ({
   cursorActive: [] as boolean[],
   flairOn: false,
   roleColors: {} as Record<string, string>,
+  toasts: [] as string[],
+  blockState: {
+    status: "ready" as const,
+    ids: new Set<string>(),
+    unblocked: new Set<string>(),
+    cleared: new Set<string>(),
+  },
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
 }));
@@ -92,6 +99,12 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
 vi.mock("@/lib/chat/use-chat-channel", () => ({
   useChatChannel: () => state.chat,
 }));
@@ -103,6 +116,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
         .map((message) => ({ message, visibility: "visible" })),
       heldCount: state.held,
     },
+    blockState: state.blockState,
   }),
 }));
 
@@ -183,6 +197,7 @@ describe("a channel on the phone", () => {
     state.cursorActive = [];
     state.flairOn = false;
     state.roleColors = {};
+    state.toasts = [];
     state.background = {};
     state.chat = {
       messages: [
@@ -207,6 +222,10 @@ describe("a channel on the phone", () => {
       connection: "live",
       retry: vi.fn(async () => undefined),
       discard: vi.fn(async () => undefined),
+      react: vi.fn(async () => undefined),
+      unreact: vi.fn(async () => undefined),
+      reactionError: null,
+      clearReactionError: vi.fn(),
     };
   });
   afterEach(() => {
@@ -383,6 +402,45 @@ describe("a channel on the phone", () => {
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
     expect(screenText(tree!)).toContain("read-only");
+  });
+
+  it("adds a reaction on someone else's chip and takes back the member's own", async () => {
+    const reacted = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+      reactions: { "reaction:👍": ["u1"], "reaction:🎉": ["u2"] },
+    } as Partial<ChatMessage>);
+    state.chat = { ...state.chat, messages: [reacted] };
+    await draw();
+    await press(MESSAGE_WORDS.reactedWith(1, "👍"));
+    expect(state.chat.react).toHaveBeenCalledWith(reacted.id, "👍");
+    await press(MESSAGE_WORDS.reactedWith(1, "🎉"));
+    expect(state.chat.unreact).toHaveBeenCalledWith(reacted.id, "🎉");
+  });
+
+  it("holds the reactions still in a channel the member can't post in", async () => {
+    state.channels = [
+      { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
+    ];
+    state.chat = {
+      ...state.chat,
+      messages: [
+        message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+          reactions: { "reaction:👍": ["u1"] },
+        } as Partial<ChatMessage>),
+      ],
+    };
+    await draw();
+    const chip = pressables().find(
+      (node) =>
+        node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
+    );
+    expect(chip?.props.disabled).toBe(true);
+  });
+
+  it("says when a reaction didn't go through, once", async () => {
+    state.chat = { ...state.chat, reactionError: "Couldn't react" };
+    await draw();
+    expect(state.toasts).toEqual(["Couldn't react"]);
+    expect(state.chat.clearReactionError).toHaveBeenCalled();
   });
 
   it("says when a channel has nothing in it yet", async () => {

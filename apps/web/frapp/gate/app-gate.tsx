@@ -12,7 +12,7 @@ import {
   useMyPermissions,
   type AppGateVerdict,
 } from "@repo/hooks";
-import { isTenantKind } from "@repo/validation";
+import { APP_GATE_WORDS, isTenantKind } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { useRolePreviewStore } from "@/lib/stores/role-preview-store";
@@ -30,11 +30,6 @@ import { ErrorCard } from "../ui/states";
 import { ChooseChapterPage } from "./choose-chapter-page";
 import { GateFrame } from "./gate-frame";
 import { TermsPage } from "./terms-page";
-
-export const APP_GATE_WORDS = {
-  failedLabel: "Frapp",
-  failedTitle: "Frapp didn't load",
-} as const;
 
 /**
  * Where the current app takes an account the new tree will not show a page

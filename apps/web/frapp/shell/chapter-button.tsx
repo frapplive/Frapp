@@ -10,6 +10,7 @@ import {
 import {
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
+  SWITCH_CHAPTER_FAILED,
   hasShellPlace,
   isTenantKind,
 } from "@repo/validation";
@@ -21,9 +22,6 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { CHAT_PATH } from "./pages";
-
-export const SWITCH_CHAPTER_FAILED =
-  "That chapter didn't open. Check your connection, then try again.";
 
 const CHAPTER_NAME_CLASS = "fr:truncate fr:text-body-large fr:font-semibold";
 

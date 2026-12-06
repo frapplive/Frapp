@@ -28,6 +28,11 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
+import type { BlockState } from "@repo/chat-core/blocks";
+import {
+  SEE_WHO_REACTED_A11Y_LABEL,
+  SeeReactionsContext,
+} from "@/lib/chat/see-reactions";
 import {
   MESSAGE_WORDS,
   TASK_MENTION_HIDDEN_LABEL,
@@ -53,6 +58,12 @@ import { MessageRow, type RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 
 const ROLE_COLOR = "role-colour";
+const READY_NO_BLOCKS: BlockState = {
+  status: "ready",
+  ids: new Set(),
+  unblocked: new Set(),
+  cleared: new Set(),
+};
 const TASK_ID = "3f0e6c1a-8b7d-4e2f-9a1c-5d6e7f8a9b0c";
 
 function message(
@@ -88,6 +99,9 @@ function kit(over: Partial<RowKit> = {}): RowKit {
       flair: true,
     }),
     flair: { on: false, candles: null },
+    canReact: true,
+    blockState: READY_NO_BLOCKS,
+    toggleReaction: vi.fn(),
     retry: vi.fn(),
     discard: vi.fn(),
     ...over,
@@ -714,6 +728,200 @@ describe("a message on the phone, in the new look", () => {
       while (box && box.props.testID !== "row-face") box = box.parent;
       expect(box).toBeTruthy();
       expect(box!.findAllByType(Face)).toHaveLength(1);
+    });
+  });
+  /** #6735 step e1: the reactions under a message, in Noto. */
+  describe("its reactions", () => {
+    const chipsOf = (drawn: ReactTestRenderer) =>
+      drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.testID === "reaction-chip",
+      );
+    const reacted = {
+      "reaction:👍": ["u1", "u3"],
+      "reaction:🎉": ["u2"],
+      "reaction:🔥": [],
+    };
+
+    it("draws a chip only for an emoji someone holds, each in Noto with its count", () => {
+      const drawn = draw(message("Dues are in", { reactions: reacted }));
+      const chips = chipsOf(drawn);
+      expect(chips.map((chip) => chip.props.accessibilityLabel)).toEqual([
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      const images = drawn.root
+        .findByProps({ testID: "reaction-chips" })
+        .findAllByType("ExpoImage" as never);
+      expect(images.map((image) => image.props.source)).toEqual(
+        ["👍", "🎉"].map(emojiImageUrl),
+      );
+      expect(screenText(drawn)).toContain(" 2");
+    });
+
+    it("marks the member's own reaction and hands every tap to the screen's toggle", () => {
+      const toggleReaction = vi.fn();
+      const row = message("Dues are in", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const [theirs, mine] = chipsOf(drawn);
+      expect(theirs!.props.accessibilityState.selected).toBe(false);
+      expect(mine!.props.accessibilityState.selected).toBe(true);
+      act(() => theirs!.props.onPress());
+      act(() => mine!.props.onPress());
+      expect(toggleReaction.mock.calls).toEqual([
+        [row, "👍"],
+        [row, "🎉"],
+      ]);
+    });
+
+    it("reads the reactions in the row's label, and offers each as an action on it", () => {
+      const toggleReaction = vi.fn();
+      const row = message("Dues are in", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const whole = drawn.root.findAllByProps({ accessible: true })[0]!;
+      expect(whole.props.accessibilityLabel).toContain(
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+      );
+      const names = (
+        whole.props.accessibilityActions as { name: string; label: string }[]
+      ).map((action) => action.label);
+      expect(names).toEqual([
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      act(() =>
+        whole.props.onAccessibilityAction({
+          nativeEvent: { actionName: "reaction:1" },
+        }),
+      );
+      expect(toggleReaction).toHaveBeenCalledWith(row, "🎉");
+    });
+
+    it("holds the chips still where the member can't react, or the message isn't sent yet", () => {
+      const refused = draw(message("Dues", { reactions: reacted }), {
+        canReact: false,
+      });
+      expect(chipsOf(refused).every((chip) => chip.props.disabled)).toBe(true);
+      expect(
+        refused.root.findAllByProps({ accessible: true })[0]!.props
+          .accessibilityActions,
+      ).toBeUndefined();
+      const pending = draw(
+        message("Dues", { reactions: reacted, _status: "pending" }),
+      );
+      expect(chipsOf(pending).every((chip) => chip.props.disabled)).toBe(true);
+    });
+
+    it("draws none on a deleted message", () => {
+      const drawn = draw(
+        message("gone", { reactions: reacted, is_deleted: true }),
+      );
+      expect(chipsOf(drawn)).toHaveLength(0);
+    });
+
+    it("never draws a blocked member's reaction, and only the viewer's own while the list loads", () => {
+      const blocked = draw(message("Dues", { reactions: reacted }), {
+        blockState: { ...READY_NO_BLOCKS, ids: new Set(["u3"]) },
+      });
+      expect(
+        chipsOf(blocked).map((chip) => chip.props.accessibilityLabel),
+      ).toEqual([
+        MESSAGE_WORDS.reactedWith(1, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      const loading = draw(message("Dues", { reactions: reacted }), {
+        blockState: { ...READY_NO_BLOCKS, status: "loading" },
+      });
+      expect(
+        chipsOf(loading).map((chip) => chip.props.accessibilityLabel),
+      ).toEqual([MESSAGE_WORDS.reactedWith(1, "🎉")]);
+    });
+
+    it("shows who reacted on a long-press, and as an action on the row, where the screen hosts the sheet", () => {
+      const seeReactions = vi.fn();
+      act(() => {
+        tree = create(
+          <SeeReactionsContext.Provider value={seeReactions}>
+            <MessageRow
+              message={message("Dues", { reactions: reacted })}
+              startsRun
+              endsRun
+              tombstone={false}
+              kit={kit()}
+            />
+          </SeeReactionsContext.Provider>,
+        );
+      });
+      const [first, second] = chipsOf(tree!);
+      act(() => second!.props.onLongPress());
+      expect(seeReactions).toHaveBeenLastCalledWith("m1", "reaction:🎉");
+      const whole = tree!.root.findAllByProps({ accessible: true })[0]!;
+      const labels = (
+        whole.props.accessibilityActions as { name: string; label: string }[]
+      ).map((action) => action.label);
+      expect(labels).toContain(SEE_WHO_REACTED_A11Y_LABEL);
+      act(() =>
+        whole.props.onAccessibilityAction({
+          nativeEvent: { actionName: "see-reactions" },
+        }),
+      );
+      expect(seeReactions).toHaveBeenLastCalledWith("m1", "reaction:👍");
+      expect(first!.props.onLongPress).toBeTypeOf("function");
+    });
+
+    it("has no long-press, and no who-reacted action, where no screen hosts the sheet", () => {
+      const drawn = draw(message("Dues", { reactions: reacted }));
+      expect(chipsOf(drawn)[0]!.props.onLongPress).toBeUndefined();
+      const labels = (
+        drawn.root.findAllByProps({ accessible: true })[0]!.props
+          .accessibilityActions as { label: string }[]
+      ).map((action) => action.label);
+      expect(labels).not.toContain(SEE_WHO_REACTED_A11Y_LABEL);
+    });
+
+    it("toggles a reaction from the row's actions on a message that also has a link", () => {
+      const toggleReaction = vi.fn();
+      const row = message("see https://frapp.live", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const whole = drawn.root.findAllByProps({ accessible: true })[0]!;
+      act(() =>
+        whole.props.onAccessibilityAction({
+          nativeEvent: { actionName: "reaction:0" },
+        }),
+      );
+      expect(toggleReaction).toHaveBeenCalledWith(row, "👍");
+      expect(state.opened).toEqual([]);
+    });
+
+    it("lines a wrapped row of chips up on the speaker's side under the viewer's own bubble", () => {
+      const style = (drawn: ReactTestRenderer) =>
+        Object.assign(
+          {},
+          ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
+            .flat()
+            .filter(Boolean),
+        ) as Record<string, unknown>;
+      const mine = draw(
+        message("Dues", { reactions: reacted, sender_id: "u2" }),
+        { density: "bubbles" },
+      );
+      expect(style(mine).justifyContent).toBe("flex-end");
+      const theirs = draw(message("Dues", { reactions: reacted }), {
+        density: "bubbles",
+      });
+      expect(style(theirs).justifyContent).toBeUndefined();
+    });
+
+    it("sits under the bubble in Bubbles", () => {
+      const drawn = draw(message("Dues", { reactions: reacted }), {
+        density: "bubbles",
+      });
+      const bubble = drawn.root.findByProps({ testID: "bubble-theirs" });
+      expect(bubble.findAllByProps({ testID: "reaction-chips" })).toHaveLength(
+        0,
+      );
+      expect(chipsOf(drawn)).toHaveLength(2);
     });
   });
 });
