@@ -60,6 +60,8 @@ import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 import type { GithubState } from "../github-link.js";
+import { claimOnce, Replayed, StillWorking } from "../once.js";
+import { again, done, failed, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 
 export interface AppOptions {
@@ -298,12 +300,19 @@ export function createApp(options: AppOptions) {
     const meter = currentMeter();
     // Read back by `handle` for Health's table: headers given to `writeHead` cannot be read with `getHeader`.
     if (meter) meter.page = type.startsWith("text/html");
+    const location = headers.Location;
+    if (typeof location === "string") sentLocation.set(response, location);
     response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...(meter ? { "Server-Timing": serverTiming(meter) } : {}), ...headers });
     // Only a page that was asked for by address fetches itself again when something changes (script.ts): one
     // that answers a form would be asked for again with a GET its address may not answer, or answer differently.
     const fetchable = response.req.method === "GET" || typeof body !== "string" ? body : body.replace(LIVE_ATTRIBUTE, "");
     response.end(response.req.method === "HEAD" ? undefined : fetchable);
   }
+
+  /** Where an answer sent the person, for the form's one-time value (once.ts): headers given to `writeHead` cannot be read back. */
+  const sentLocation = new WeakMap<ServerResponse, string>();
+  /** Each request's response, so the form check can tie a one-time value to how its request was answered. */
+  const responseOf = new WeakMap<IncomingMessage, ServerResponse>();
 
   const redirect = (response: ServerResponse, location: string, cookies: string[] = []) =>
     send(response, 303, "", { Location: location, ...(cookies.length ? { "Set-Cookie": cookies } : {}) });
@@ -372,12 +381,26 @@ export function createApp(options: AppOptions) {
     ]);
   }
 
-  /** A write is accepted only from the console's own pages: its origin, and the session's token in the form. */
+  /**
+   * A write is accepted only from the console's own pages: its origin, and the session's token in the form. Then the
+   * form's one-time value is claimed (once.ts): the same form received again throws `Replayed` or `StillWorking`, which
+   * `handle` answers, and nothing runs twice. How this request is answered decides what the value keeps: a redirect
+   * or a created answer keeps where it sent the person; anything else frees the value for the form to be sent again.
+   */
   async function requireCsrf(request: IncomingMessage, session: Session, limit = MAX_FORM_BYTES): Promise<URLSearchParams> {
     if (request.headers.origin !== config.publicUrl) throw new HttpError(403, "That request did not come from the console.");
     const form = await readForm(request, limit);
     if (!sameToken(form.get("csrf") ?? "", session.csrfToken)) {
       throw new HttpError(403, "That request did not come from the console.");
+    }
+    const response = responseOf.get(request);
+    const claimed = response ? await claimOnce(db, session.githubId, form.get("once"), now) : null;
+    if (claimed && response) {
+      response.once("close", () => {
+        const kept = response.headersSent && [201, 202, 303].includes(response.statusCode) ? (sentLocation.get(response) ?? null) : null;
+        // After the answer: a failure here leaves the row pending, and a second post waits, then is told to reload.
+        void detached(() => claimed.finish(kept)).catch((error: unknown) => log(JSON.stringify({ event: "once_failed", reason: (error as Error).message })));
+      });
     }
     return form;
   }
@@ -511,7 +534,9 @@ export function createApp(options: AppOptions) {
     try {
       const { number, filed } = await fileError(db, actsOf(connected.app), asker, sentryId);
       log(JSON.stringify({ event: filed ? "sentry_error_filed" : "sentry_error_linked", number }));
-      return redirect(response, hrefOf({ isPull: false, number }));
+      // One already holding it was linked, not filed again: the line says so.
+      const to = done(hrefOf({ isPull: false, number }), "error_filed", { n: number });
+      return redirect(response, filed ? to : again(to));
     } catch (error) {
       if (error instanceof NoSuchError) throw new HttpError(404, error.message);
       if (error instanceof NotValid) throw new HttpError(422, error.message);
@@ -587,7 +612,9 @@ export function createApp(options: AppOptions) {
     // read for it (marks.ts). A stream is in this so that the call log, reconnecting after a restart, draws the right ones.
     const drawsNoMarks = path === "/" || path === "/auth/logout" || path.endsWith(".json");
     const [read] = await Promise.all([drawsNoSidebar ? undefined : sidebar(found.session), drawsNoMarks ? undefined : accountNames(db).then(setAccountMarks)]);
-    const session: Viewer = read ? { ...found.session, sidebar: read } : found.session;
+    // How the last write ended, when the address says (notice.ts): drawn by the frame of the page it landed on.
+    const notice = reading && url.searchParams.has("done") && !drawsNoSidebar ? await noticeOf(db, url.searchParams) : null;
+    const session: Viewer = { ...found.session, ...(read ? { sidebar: read } : {}), ...(notice ? { notice } : {}) };
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
     if (method === "POST" && path !== "/auth/logout") {
@@ -687,9 +714,9 @@ export function createApp(options: AppOptions) {
         startable: await starts.readyCount(),
         stalls: { settings: await stallSettings(db), owner: person.owner, problem: error.message },
       };
-      return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", session, config, data));
+      return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", { ...session, notice: failed(error.message) }, config, data));
     }
-    return redirect(response, "/settings#stalls");
+    return redirect(response, done("/settings#stalls", "settings_saved"));
   }
 
   /**
@@ -899,7 +926,9 @@ export function createApp(options: AppOptions) {
     return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
   };
 
-  const showItem = async (response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
+  /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
+  const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
+    const session: Viewer = problem ? { ...viewer, notice: failed(problem) } : viewer;
     // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws.
     const [talk, comments, write, stall] = await Promise.all([
       itemTalk(db, found, now()),
@@ -992,7 +1021,7 @@ export function createApp(options: AppOptions) {
       };
       try {
         // Everything typed is checked where the issue is made, so the console's buttons and anything else that files one answer to the same rules.
-        const { number } = await acts.createIssue(asker, {
+        const { number, already } = await acts.createIssue(asker, {
           title: typed.title,
           text: typed.text,
           priority: typed.priority || null,
@@ -1002,7 +1031,8 @@ export function createApp(options: AppOptions) {
           // Not a number reads as no such epic.
           epic: typed.epic ? Number(typed.epic) : null,
         });
-        return redirect(response, hrefOf({ isPull: false, number }));
+        const to = done(hrefOf({ isPull: false, number }), "filed", { n: number });
+        return redirect(response, already ? again(to) : to);
       } catch (error) {
         if (error instanceof NotValid) return newIssue(response, session, 422, typed, error.message);
         log(JSON.stringify({ event: "write_failed", what: "issue_created", reason: (error as Error).message }));
@@ -1032,7 +1062,8 @@ export function createApp(options: AppOptions) {
       } else {
         await acts.reopen(asker, number);
       }
-      return redirect(response, hrefOf(found) + (what === "comment" ? "#comments" : ""));
+      const code = ({ comment: "commented", priority: "priority_set", backlog: "to_backlog", close: "closed", reopen: "reopened" } as const)[what];
+      return redirect(response, done(hrefOf(found) + (what === "comment" ? "#comments" : ""), code, { n: number }));
     } catch (error) {
       const draft = what === "comment" ? { draft: field("text") } : {};
       if (error instanceof NotValid) return showItem(response, session, 422, found, { problem: error.message, ...draft });
@@ -1091,11 +1122,21 @@ export function createApp(options: AppOptions) {
 
   async function handle(request: IncomingMessage, response: ServerResponse, meter: Meter) {
     const started = Date.now();
+    responseOf.set(request, response);
     try {
       await route(request, response);
     } catch (error) {
       if (response.headersSent) {
         response.destroy();
+      } else if (error instanceof Replayed) {
+        // The same form again: where the first one went, saying it was already done. The Hub's composer asks for JSON.
+        if ((request.headers.accept ?? "").includes("application/json")) {
+          const id = /#m(\d{1,12})$/.exec(error.location)?.[1];
+          send(response, 200, JSON.stringify({ again: true, href: error.location, ...(id ? { id: Number(id) } : {}) }), {}, "application/json");
+        } else redirect(response, again(error.location));
+      } else if (error instanceof StillWorking) {
+        if ((request.headers.accept ?? "").includes("application/json")) send(response, 409, JSON.stringify({ problem: error.message }), {}, "application/json");
+        else send(response, 409, messagePage("Already sent", error.message));
       } else if (error instanceof HttpError) {
         send(response, error.status, messagePage(error.status === 404 ? "Not found" : "Not allowed", error.message));
       } else {

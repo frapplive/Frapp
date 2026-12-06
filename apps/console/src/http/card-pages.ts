@@ -91,8 +91,6 @@ const answeredRow = (card: Card, now: Date) =>
   `<div class="mt">${card.answeredBy ? `${escapeHtml(card.answeredBy)} · ` : ""}${escapeHtml(card.byLabel)} asked · ${issueLink(card)}${card.answeredAt ? ` · ${escapeHtml(agoInline(card.answeredAt, now))}` : ""}</div></div></div>`;
 
 export interface NeedsYou {
-  /** What a press did not do, when the card it was about is no longer one of the open ones. */
-  said?: string | undefined;
   open: readonly Card[];
   answered: { total: number; cards: readonly Card[] };
   /** What agents reported they could not reach (gaps.ts), every account's, newest report first. */
@@ -240,8 +238,7 @@ export function needsYouPage(session: Session, data: NeedsYou, drawn: Omit<Drawn
       (data.answered.total > data.answered.cards.length ? `<p class="note">The newest ${count(data.answered.cards.length)}.</p>` : "") +
       `</details>`
     : "";
-  const said = data.said ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.said)}</span></div></div>` : "";
   const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now) + promptsSection(data.prompts ?? [], session);
   const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<NeedsYou["waiting"]>)[kind], drawn.now)).join("") : "";
-  return shell("/needs-you", session, "Needs you", heading("Needs you"), `${said}${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
+  return shell("/needs-you", session, "Needs you", heading("Needs you"), `${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
 }

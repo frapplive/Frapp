@@ -10,7 +10,8 @@ import type { Db } from "../db.js";
 import { NotValid } from "../github-act.js";
 import { addLesson, editLesson, findLessons, graduateLesson, lesson as readLesson, retireLesson, shelves, SHELVES, verdicts, type Lesson, type LessonText, type Shelf } from "../playbook.js";
 import type { Session } from "../sessions.js";
-import { messagePage } from "./pages.js";
+import { messagePage, type Viewer } from "./pages.js";
+import { done, failed, type NoticeCode } from "./notice.js";
 import { EMPTY_LESSON, formOf, lessonDialog, lessonPage, playbookPage, type FromIssue, type LessonForm, type PlaybookView } from "./playbook-pages.js";
 
 /** What the playbook needs of the server it sits in. */
@@ -61,7 +62,9 @@ export function createPlaybook(host: PlaybookHost) {
     return playbookPage(session, { view, lessons, counts: shelved.counts, areas: shelved.areas, tools: shelved.tools, now: now() }, over);
   }
 
-  async function one(session: Session, lesson: Lesson, said: { moving?: boolean; problem?: string } = {}, over = "") {
+  /** One lesson's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
+  async function one(viewer: Session, lesson: Lesson, { problem, ...said }: { moving?: boolean; problem?: string } = {}, over = "") {
+    const session: Viewer = problem ? { ...viewer, notice: failed(problem) } : viewer;
     const from =
       lesson.issue === null
         ? null
@@ -92,7 +95,7 @@ export function createPlaybook(host: PlaybookHost) {
           const { id, already } = await addLesson(db, session, textOf(typed), now());
           // Nothing was added, so what was typed stays on the page with where the same advice already is.
           if (already) throw new NotValid(`Lesson ${id} already says this under "Next time", so nothing was added. Open it from the list, or word this one's "Next time" differently.`);
-          host.redirect(response, `/playbook/${id}`);
+          host.redirect(response, done(`/playbook/${id}`, "lesson_added"));
         } catch (error) {
           if (!(error instanceof NotValid)) throw error;
           send(response, 422, await list(session, { shelf: "in_use" }, lessonDialog(session, "/playbook/new", "/playbook", "New lesson", "Add lesson", typed, wordsOf(error))));
@@ -125,7 +128,7 @@ export function createPlaybook(host: PlaybookHost) {
         else if (what === "bring-back") await retireLesson(db, session, lesson.id, false, now());
         else if (what === "moved") await graduateLesson(db, session, lesson.id, form.get("where") ?? "", now());
         else await graduateLesson(db, session, lesson.id, null, now());
-        host.redirect(response, page);
+        host.redirect(response, done(page, LESSON_DONE[what] ?? "lesson_saved"));
       } catch (error) {
         if (!(error instanceof NotValid)) throw error;
         // What was typed comes back with the one line saying why it was not taken.
@@ -136,6 +139,9 @@ export function createPlaybook(host: PlaybookHost) {
     },
   };
 }
+
+/** What each change to a lesson says it did (notice.ts). */
+const LESSON_DONE: Record<string, NoticeCode> = { edit: "lesson_saved", retire: "lesson_retired", "bring-back": "lesson_back", moved: "lesson_moved", "not-moved": "lesson_not_moved" };
 
 /** A refusal as a page says it: the same words a tool gives, with a field's name as the form labels it. */
 const FIELD_WORD: Record<string, string> = { '"do_next"': "Next time", '"what_happened"': "What happened", '"area"': "Area", '"tool"': "Tool or command", '"where"': "Where it is in the repo" };

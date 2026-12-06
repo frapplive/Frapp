@@ -12,6 +12,8 @@ import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
 import type { Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
+import { done, failed } from "./notice.js";
+import type { Viewer } from "./pages.js";
 
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
@@ -90,7 +92,9 @@ export function createStartRoutes(host: StartHost) {
             ...(setup.problem ? { problem: setup.problem } : {}),
           })
         : "";
-    send(response, status, accountsPage(session, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, ...(problem ? { problem } : {}) }, over));
+    // What was refused outside a dialog is said in the frame's notice line; a dialog says its own.
+    const viewer: Viewer = problem ? { ...session, notice: failed(problem) } : session;
+    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage }, over));
   };
 
   return {
@@ -168,7 +172,7 @@ export function createStartRoutes(host: StartHost) {
         }
         await audit(db, "agent_start_address_set", session, { account: label });
         // Saved from the setup, which goes on to its last step: the test. A replacement is done, and its row says when.
-        redirect(response, replacing ? ACCOUNTS_PATH : setupHref(label, 4));
+        redirect(response, done(replacing ? ACCOUNTS_PATH : setupHref(label, 4), "address_stored"));
         return true;
       }
       if (path === REMOVE_PATH && posting) {
@@ -180,8 +184,9 @@ export function createStartRoutes(host: StartHost) {
           await showAccounts(response, session, 400, { address: { label, doing: "remove", problem: `Type ${label} exactly to remove its start address.` } });
           return true;
         }
+        // Already gone (removed in another tab) ends the same way: no address.
         if (await starts.removeAddress(session, label)) await audit(db, "agent_start_address_removed", session, { account: label });
-        redirect(response, ACCOUNTS_PATH);
+        redirect(response, done(ACCOUNTS_PATH, "address_removed"));
         return true;
       }
       if ((path === LIMIT_PATH || path === LIMIT_CLEAR_PATH) && posting) {
@@ -204,7 +209,7 @@ export function createStartRoutes(host: StartHost) {
           await markLimit(db, own, { until: new Date(now().getTime() + hours * 3_600_000), by: session.login, byAgent: false }, now());
           await audit(db, "account_limit_marked", session, { account: label, hours });
         }
-        redirect(response, ACCOUNTS_PATH);
+        redirect(response, done(ACCOUNTS_PATH, path === LIMIT_CLEAR_PATH ? "limit_cleared" : "limit_marked"));
         return true;
       }
       if (path === `${ACCOUNTS_PATH}/test` && posting) {
@@ -212,9 +217,11 @@ export function createStartRoutes(host: StartHost) {
         const label = form.get("label") ?? "";
         // Asked from the setup's last step, the answer is shown there.
         const fromSetup = form.get("from") === "setup";
+        const back = fromSetup ? setupHref(label, 4) : ACCOUNTS_PATH;
         try {
           const started = await starts.start({ kind: "test", issue: null, account: { githubId: session.githubId, label }, by: session });
           await audit(db, "agent_started", session, { start: started.id, kind: "test", account: started.account });
+          redirect(response, done(back, "test_started", { start: started.id }));
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           // A start that Anthropic refused is on the page as a row. One the console refused has no row, so the page says why.
@@ -222,8 +229,10 @@ export function createStartRoutes(host: StartHost) {
             await showAccounts(response, session, 409, fromSetup ? { setup: { label, step: 4, problem: error.message } } : { problem: error.message });
             return true;
           }
+          // Its row is this person's newest test in that account.
+          const row = await starts.lastTest(session, label);
+          redirect(response, done(back, "test_failed", row ? { start: row.id } : {}));
         }
-        redirect(response, fromSetup ? setupHref(label, 4) : ACCOUNTS_PATH);
         return true;
       }
 
@@ -254,12 +263,11 @@ export function createStartRoutes(host: StartHost) {
         }
         const started = await starts.start({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
         await audit(db, "agent_started", session, { start: started.id, kind, issue: found.number, account: started.account });
+        redirect(response, done(`/issues/${found.number}`, "started", { start: started.id }));
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
         await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
-        return true;
       }
-      redirect(response, `/issues/${found.number}`);
       return true;
     },
   };

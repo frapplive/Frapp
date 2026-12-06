@@ -11,6 +11,8 @@ import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 import type { Timings } from "../timing.js";
+import { newOnce } from "../once.js";
+import type { Notice } from "./notice.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -21,9 +23,13 @@ export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (characte
 /** A number as a page writes it: 6,694. */
 export const count = (value: number) => value.toLocaleString("en-US");
 
-/** A form that changes something: the session's token rides in it, and the server takes it from nowhere else. */
+/**
+ * A form that changes something: the session's token rides in it, and the server takes it from nowhere else. A
+ * one-time value made as the form is drawn rides with it, so the same press received twice does its work once (once.ts).
+ */
 export const post = (session: Pick<Session, "csrfToken">, action: string, inner: string, attributes = "") =>
-  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">${inner}</form>`;
+  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">` +
+  `<input type="hidden" name="once" value="${newOnce()}">${inner}</form>`;
 
 /** "December 4, 2026 at 1:30 PM Eastern": dates are written out, in the owner's time zone. */
 export function writtenDate(date: Date): string {
@@ -152,8 +158,11 @@ export interface Sidebar {
   moreAgents: number;
 }
 
-/** A signed-in person's session, with the sidebar the server read for this page. A page made without it draws the sidebar without its counts or agents. */
-export type Viewer = Session & { sidebar?: Sidebar };
+/**
+ * A signed-in person's session, with the sidebar the server read for this page. A page made without it draws the sidebar
+ * without its counts or agents. `notice` is how the last write ended (notice.ts), drawn once by the frame.
+ */
+export type Viewer = Session & { sidebar?: Sidebar; notice?: Notice | null };
 
 /**
  * The same face colour for the same name, every time. A circle is a person,
@@ -322,6 +331,27 @@ function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
 }
 
 /**
+ * How the last write ended (notice.ts): one line with its symbol, what was done, and the thing it was done to as a link.
+ * It floats over the bottom of the pane, outside what the pane swaps when it fetches itself again, so a live refresh
+ * keeps it. A done line leaves by itself; a refused one stays until it is closed (script.ts).
+ */
+export function noticeLine(notice: Notice | null | undefined): string {
+  if (!notice) return "";
+  let words = escapeHtml(notice.words);
+  if (notice.link) {
+    const shown = escapeHtml(notice.link.text);
+    const at = words.indexOf(shown);
+    const anchor = `<a href="${escapeHtml(notice.link.href)}">${shown}</a>`;
+    words = at === -1 ? `${words} ${anchor}` : words.slice(0, at) + anchor + words.slice(at + shown.length);
+  }
+  const bad = notice.kind === "bad";
+  return (
+    `<div class="ntc${bad ? " bad" : ""}" role="status" data-notice="${bad ? "stay" : "go"}">${status(bad ? "bad" : "ok", bad ? "Not done" : "Done")}` +
+    `<span class="fx">${words}</span><button class="ib" type="button" data-notice-close aria-label="Close" title="Close">${icon("close")}</button></div>`
+  );
+}
+
+/**
  * The signed-in window: the sidebar, and one pane. `header` is what sits in
  * the pane's top row, starting with its `h1`. `over` is a dialog drawn over
  * the window, for a page that is one.
@@ -347,6 +377,7 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
       menu("Your menu", icon("more", "dots"), mine, { up: true }) +
       `</div></nav>` +
       `<main class="pane"${behind}${live}><div class="hd">${header}${live ? LIVE_STATE : ""}</div><div class="col">${body}</div></main>` +
+      noticeLine(session.notice) +
       over +
       FIND_DIALOG,
     { script: true },

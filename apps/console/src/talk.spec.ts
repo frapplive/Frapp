@@ -400,7 +400,7 @@ describe("the pages", () => {
     expect(back).toContain(`use ghp_${"a".repeat(36)}</textarea>`);
 
     const sent = await browser.post(`/agents/${a.id}/message`, { csrf, text: "Hold until #12 merges." });
-    expect([sent.status, sent.headers.get("location")]).toEqual([303, `/agents/${a.id}#talk`]);
+    expect([sent.status, sent.headers.get("location")]).toEqual([303, `/agents/${a.id}?done=message_sent#talk`]);
     const waiting = await (await browser.get(`/agents/${a.id}`)).text();
     expect(textOf(waiting)).toContain("octo-owner To this agent");
     expect(waiting).toContain('aria-label="Waits for its next call"');
