@@ -5,6 +5,8 @@ import type { ChatMessage } from "@repo/chat-core/types";
 const state = vi.hoisted(() => ({
   opened: [] as string[],
   task: undefined as Record<string, unknown> | null | undefined,
+  /** What `/frapp-links/resolve` answered, by record id. */
+  resolved: {} as Record<string, Record<string, unknown> | null | undefined>,
 }));
 
 vi.mock("react-native", async () => {
@@ -19,7 +21,14 @@ vi.mock("@repo/hooks", async () => {
   const tasks = await vi.importActual<
     typeof import("@repo/hooks/task-mentions")
   >("@repo/hooks/task-mentions");
+  const records = await vi.importActual<
+    typeof import("@repo/hooks/record-mentions")
+  >("@repo/hooks/record-mentions");
   return {
+    recordMentionShown: records.recordMentionShown,
+    useRecordMention: ({ id }: { id: string }) => ({
+      data: state.resolved[id],
+    }),
     taskMentionShown: tasks.taskMentionShown,
     useChapterAccent: () => null,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
@@ -28,9 +37,15 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
+import type { BlockState } from "@repo/chat-core/blocks";
+import {
+  SEE_WHO_REACTED_A11Y_LABEL,
+  SeeReactionsContext,
+} from "@/lib/chat/see-reactions";
 import {
   MESSAGE_WORDS,
   TASK_MENTION_HIDDEN_LABEL,
+  recordMentionToken,
   taskMentionToken,
 } from "@repo/validation";
 import { CHAT_DENSITY_OPTIONS } from "@repo/chat-core/density";
@@ -50,8 +65,15 @@ import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
+import { OverBackgroundContext } from "./over-background";
 
 const ROLE_COLOR = "role-colour";
+const READY_NO_BLOCKS: BlockState = {
+  status: "ready",
+  ids: new Set(),
+  unblocked: new Set(),
+  cleared: new Set(),
+};
 const TASK_ID = "3f0e6c1a-8b7d-4e2f-9a1c-5d6e7f8a9b0c";
 
 function message(
@@ -87,6 +109,9 @@ function kit(over: Partial<RowKit> = {}): RowKit {
       flair: true,
     }),
     flair: { on: false, candles: null },
+    canReact: true,
+    blockState: READY_NO_BLOCKS,
+    toggleReaction: vi.fn(),
     retry: vi.fn(),
     discard: vi.fn(),
     ...over,
@@ -115,6 +140,8 @@ function styleOf(tree: ReactTestRenderer, words: string) {
  */
 describe("a message on the phone, in the new look", () => {
   let tree: ReactTestRenderer | undefined;
+  /** Whether the conversation draws a chat background behind the row. */
+  let overBackground = false;
   const draw = (
     row: ChatMessage,
     over: Partial<RowKit> = {},
@@ -123,17 +150,19 @@ describe("a message on the phone, in the new look", () => {
   ) => {
     act(() => {
       tree = create(
-        <MentionChipTargetsContext.Provider
-          value={{ members: [], roleNames: ["Treasurer"] }}
-        >
-          <MessageRow
-            message={row}
-            startsRun={startsRun}
-            endsRun={endsRun}
-            tombstone={false}
-            kit={kit(over)}
-          />
-        </MentionChipTargetsContext.Provider>,
+        <OverBackgroundContext.Provider value={overBackground}>
+          <MentionChipTargetsContext.Provider
+            value={{ members: [], roleNames: ["Treasurer"] }}
+          >
+            <MessageRow
+              message={row}
+              startsRun={startsRun}
+              endsRun={endsRun}
+              tombstone={false}
+              kit={kit(over)}
+            />
+          </MentionChipTargetsContext.Provider>
+        </OverBackgroundContext.Provider>,
       );
     });
     return tree!;
@@ -141,6 +170,7 @@ describe("a message on the phone, in the new look", () => {
   beforeEach(() => {
     state.opened = [];
     state.task = undefined;
+    state.resolved = {};
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -315,6 +345,73 @@ describe("a message on the phone, in the new look", () => {
     );
   });
 
+  it("draws a linked event and document as their names, and a neutral word to a reader who can't open them (#6843)", () => {
+    const EVENT_ID = "33333333-3333-4333-8333-333333333333";
+    const DOC_ID = "44444444-4444-4444-8444-444444444444";
+    const words = `be at ${recordMentionToken("event", EVENT_ID)} and read ${recordMentionToken("document", DOC_ID)}`;
+    state.resolved = {
+      [EVENT_ID]: {
+        key: `event:${EVENT_ID}`,
+        state: "ok",
+        title: "Risk committee meeting",
+        date: "2026-12-08T19:00:00",
+      },
+      [DOC_ID]: {
+        key: `document:${DOC_ID}`,
+        state: "ok",
+        title: "Risk management policy",
+        date: null,
+      },
+    };
+    const shown = draw(message(words));
+    expect(shown.root.findAllByProps({ testID: "event-pill" })).not.toEqual([]);
+    expect(shown.root.findAllByProps({ testID: "document-pill" })).not.toEqual(
+      [],
+    );
+    const read = screenText(shown);
+    // Each nested `Text` is listed on its own line.
+    expect(read).toContain(
+      "Risk committee meeting\n\u00a0· Tuesday,\u00a0December\u00a08",
+    );
+    expect(read).toContain("Risk management policy\n\u00a0· Document");
+    expect(read).not.toContain("http");
+    // A pill opens where its address did as a plain link, by tap and as the
+    // row's action, named by the kind's word since the body holds no name.
+    const pills = shown.root.findAllByProps({ accessibilityRole: "link" });
+    expect(pills.map((pill) => pill.props.testID)).toEqual([
+      "event-pill",
+      "document-pill",
+    ]);
+    state.opened = [];
+    act(() => pills[0]!.props.onPress());
+    const row = shown.root.findAllByProps({ accessible: true })[0]!;
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "openLink:0", label: MESSAGE_WORDS.openLink("an event") },
+      { name: "openLink:1", label: MESSAGE_WORDS.openLink("a document") },
+    ]);
+    act(() =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "openLink:1" },
+      }),
+    );
+    expect(state.opened).toEqual([
+      recordMentionToken("event", EVENT_ID),
+      recordMentionToken("document", DOC_ID),
+    ]);
+    act(() => tree?.unmount());
+
+    state.resolved = { [EVENT_ID]: { key: "", state: "hidden" }, [DOC_ID]: null };
+    const hiddenDrawn = draw(message(words));
+    const hidden = screenText(hiddenDrawn);
+    expect(hidden).toContain("an\u00a0event");
+    expect(hidden).toContain("Removed\u00a0document");
+    expect(hidden).not.toContain("http");
+    // A record the reader can't open, or one that is gone, is no link to tap.
+    expect(
+      hiddenDrawn.root.findAllByProps({ accessibilityRole: "link" }),
+    ).toEqual([]);
+  });
+
   it("puts Edited after the words, and leaves no line for words that draw nothing", () => {
     const edited = draw(
       message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
@@ -341,6 +438,83 @@ describe("a message on the phone, in the new look", () => {
     const body = mark!.parent!;
     const at = body.children.indexOf(mark!);
     expect(body.children[at - 1]).toBe("\n");
+  });
+
+  describe("over a chat background", () => {
+    const at = formatClockShort("2026-12-04T18:00:00Z");
+    const over = (row: ChatMessage, kitOver: Partial<RowKit> = {}) => {
+      overBackground = true;
+      try {
+        return draw(row, kitOver);
+      } finally {
+        overBackground = false;
+      }
+    };
+
+    it("keeps its faint words faint on plain", () => {
+      const plain = draw(message("**gone**", { is_deleted: true }));
+      expect(styleOf(plain, at).color).toBe(color.textFaint);
+      expect(styleOf(plain, MESSAGE_WORDS.deleted).color).toBe(color.textFaint);
+    });
+
+    it("draws the time, a deleted message's words and the edited mark in muted", () => {
+      const deleted = over(message("**gone**", { is_deleted: true }));
+      expect(styleOf(deleted, at).color).toBe(color.textMuted);
+      expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
+        color.textMuted,
+      );
+      const edited = over(
+        message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
+      );
+      expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
+        color.textMuted,
+      );
+    });
+
+    it("draws Compact's leading time in muted too", () => {
+      const compact = over(message("Count me in"), { density: "compact" });
+      // The time and the space after it are two children of one Text.
+      const [lead] = compact.root.findAll(
+        (node) => (node.type as unknown) === "Text" && node.children[0] === at,
+      );
+      expect(
+        Object.assign({}, ...[lead!.props.style].flat(Infinity).filter(Boolean))
+          .color,
+      ).toBe(color.textMuted);
+    });
+
+    it("gives a task's pill an opaque fill, and keeps its see-through one on plain", () => {
+      state.task = {
+        id: TASK_ID,
+        state: "ok",
+        title: "Book the bus",
+        done: false,
+        assignee_name: null,
+        due_date: null,
+        reminder_count: 0,
+      };
+      const fillOf = (drawn: ReactTestRenderer) =>
+        Object.assign(
+          {},
+          ...[
+            drawn.root.findAllByProps({ testID: "task-pill" })[0]!.props.style,
+          ]
+            .flat(Infinity)
+            .filter(Boolean),
+        ).backgroundColor;
+      const token = `please ${taskMentionToken(TASK_ID)}`;
+      expect(fillOf(draw(message(token)))).toBe(color.fillActive);
+      expect(fillOf(over(message(token)))).toBe(color.raised);
+    });
+
+    it("gives code an opaque fill, and keeps its see-through one on plain", () => {
+      const fillOf = (tree: ReactTestRenderer) =>
+        styleOf(tree, "npm ci").backgroundColor;
+      expect(fillOf(draw(message("run `npm ci` first")))).toBe(
+        color.fillActive,
+      );
+      expect(fillOf(over(message("run `npm ci` first")))).toBe(color.raised);
+    });
   });
 
   it("keeps a deleted message's place as plain quiet words", () => {
@@ -517,7 +691,12 @@ describe("a message on the phone, in the new look", () => {
       expect(rowStyle(last).paddingVertical).toBe(0);
 
       // The first of a longer stack: name above, no face yet, bottom tucked.
-      const first = draw(message("Count me in"), { density: "bubbles" }, true, false);
+      const first = draw(
+        message("Count me in"),
+        { density: "bubbles" },
+        true,
+        false,
+      );
       expect(first.root.findAllByType(Face)).toHaveLength(0);
       const firstCorners = styleOfNode(bubble(first, "bubble-theirs")[0]!);
       expect(firstCorners.borderTopLeftRadius).toBe(radius.bubble);
@@ -613,7 +792,9 @@ describe("a message on the phone, in the new look", () => {
         }),
       });
       expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
-      expect(drawn.root.findAllByProps({ testID: "flair-holly" })).not.toHaveLength(0);
+      expect(
+        drawn.root.findAllByProps({ testID: "flair-holly" }),
+      ).not.toHaveLength(0);
       // The hat rides the face's own box, which sits at the gutter's foot,
       // so it stays on the face rather than at the gutter's top.
       const [hat] = drawn.root.findAll(
@@ -625,6 +806,200 @@ describe("a message on the phone, in the new look", () => {
       while (box && box.props.testID !== "row-face") box = box.parent;
       expect(box).toBeTruthy();
       expect(box!.findAllByType(Face)).toHaveLength(1);
+    });
+  });
+  /** #6735 step e1: the reactions under a message, in Noto. */
+  describe("its reactions", () => {
+    const chipsOf = (drawn: ReactTestRenderer) =>
+      drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.testID === "reaction-chip",
+      );
+    const reacted = {
+      "reaction:👍": ["u1", "u3"],
+      "reaction:🎉": ["u2"],
+      "reaction:🔥": [],
+    };
+
+    it("draws a chip only for an emoji someone holds, each in Noto with its count", () => {
+      const drawn = draw(message("Dues are in", { reactions: reacted }));
+      const chips = chipsOf(drawn);
+      expect(chips.map((chip) => chip.props.accessibilityLabel)).toEqual([
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      const images = drawn.root
+        .findByProps({ testID: "reaction-chips" })
+        .findAllByType("ExpoImage" as never);
+      expect(images.map((image) => image.props.source)).toEqual(
+        ["👍", "🎉"].map(emojiImageUrl),
+      );
+      expect(screenText(drawn)).toContain(" 2");
+    });
+
+    it("marks the member's own reaction and hands every tap to the screen's toggle", () => {
+      const toggleReaction = vi.fn();
+      const row = message("Dues are in", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const [theirs, mine] = chipsOf(drawn);
+      expect(theirs!.props.accessibilityState.selected).toBe(false);
+      expect(mine!.props.accessibilityState.selected).toBe(true);
+      act(() => theirs!.props.onPress());
+      act(() => mine!.props.onPress());
+      expect(toggleReaction.mock.calls).toEqual([
+        [row, "👍"],
+        [row, "🎉"],
+      ]);
+    });
+
+    it("reads the reactions in the row's label, and offers each as an action on it", () => {
+      const toggleReaction = vi.fn();
+      const row = message("Dues are in", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const whole = drawn.root.findAllByProps({ accessible: true })[0]!;
+      expect(whole.props.accessibilityLabel).toContain(
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+      );
+      const names = (
+        whole.props.accessibilityActions as { name: string; label: string }[]
+      ).map((action) => action.label);
+      expect(names).toEqual([
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      act(() =>
+        whole.props.onAccessibilityAction({
+          nativeEvent: { actionName: "reaction:1" },
+        }),
+      );
+      expect(toggleReaction).toHaveBeenCalledWith(row, "🎉");
+    });
+
+    it("holds the chips still where the member can't react, or the message isn't sent yet", () => {
+      const refused = draw(message("Dues", { reactions: reacted }), {
+        canReact: false,
+      });
+      expect(chipsOf(refused).every((chip) => chip.props.disabled)).toBe(true);
+      expect(
+        refused.root.findAllByProps({ accessible: true })[0]!.props
+          .accessibilityActions,
+      ).toBeUndefined();
+      const pending = draw(
+        message("Dues", { reactions: reacted, _status: "pending" }),
+      );
+      expect(chipsOf(pending).every((chip) => chip.props.disabled)).toBe(true);
+    });
+
+    it("draws none on a deleted message", () => {
+      const drawn = draw(
+        message("gone", { reactions: reacted, is_deleted: true }),
+      );
+      expect(chipsOf(drawn)).toHaveLength(0);
+    });
+
+    it("never draws a blocked member's reaction, and only the viewer's own while the list loads", () => {
+      const blocked = draw(message("Dues", { reactions: reacted }), {
+        blockState: { ...READY_NO_BLOCKS, ids: new Set(["u3"]) },
+      });
+      expect(
+        chipsOf(blocked).map((chip) => chip.props.accessibilityLabel),
+      ).toEqual([
+        MESSAGE_WORDS.reactedWith(1, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      const loading = draw(message("Dues", { reactions: reacted }), {
+        blockState: { ...READY_NO_BLOCKS, status: "loading" },
+      });
+      expect(
+        chipsOf(loading).map((chip) => chip.props.accessibilityLabel),
+      ).toEqual([MESSAGE_WORDS.reactedWith(1, "🎉")]);
+    });
+
+    it("shows who reacted on a long-press, and as an action on the row, where the screen hosts the sheet", () => {
+      const seeReactions = vi.fn();
+      act(() => {
+        tree = create(
+          <SeeReactionsContext.Provider value={seeReactions}>
+            <MessageRow
+              message={message("Dues", { reactions: reacted })}
+              startsRun
+              endsRun
+              tombstone={false}
+              kit={kit()}
+            />
+          </SeeReactionsContext.Provider>,
+        );
+      });
+      const [first, second] = chipsOf(tree!);
+      act(() => second!.props.onLongPress());
+      expect(seeReactions).toHaveBeenLastCalledWith("m1", "reaction:🎉");
+      const whole = tree!.root.findAllByProps({ accessible: true })[0]!;
+      const labels = (
+        whole.props.accessibilityActions as { name: string; label: string }[]
+      ).map((action) => action.label);
+      expect(labels).toContain(SEE_WHO_REACTED_A11Y_LABEL);
+      act(() =>
+        whole.props.onAccessibilityAction({
+          nativeEvent: { actionName: "see-reactions" },
+        }),
+      );
+      expect(seeReactions).toHaveBeenLastCalledWith("m1", "reaction:👍");
+      expect(first!.props.onLongPress).toBeTypeOf("function");
+    });
+
+    it("has no long-press, and no who-reacted action, where no screen hosts the sheet", () => {
+      const drawn = draw(message("Dues", { reactions: reacted }));
+      expect(chipsOf(drawn)[0]!.props.onLongPress).toBeUndefined();
+      const labels = (
+        drawn.root.findAllByProps({ accessible: true })[0]!.props
+          .accessibilityActions as { label: string }[]
+      ).map((action) => action.label);
+      expect(labels).not.toContain(SEE_WHO_REACTED_A11Y_LABEL);
+    });
+
+    it("toggles a reaction from the row's actions on a message that also has a link", () => {
+      const toggleReaction = vi.fn();
+      const row = message("see https://frapp.live", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const whole = drawn.root.findAllByProps({ accessible: true })[0]!;
+      act(() =>
+        whole.props.onAccessibilityAction({
+          nativeEvent: { actionName: "reaction:0" },
+        }),
+      );
+      expect(toggleReaction).toHaveBeenCalledWith(row, "👍");
+      expect(state.opened).toEqual([]);
+    });
+
+    it("lines a wrapped row of chips up on the speaker's side under the viewer's own bubble", () => {
+      const style = (drawn: ReactTestRenderer) =>
+        Object.assign(
+          {},
+          ...[drawn.root.findByProps({ testID: "reaction-chips" }).props.style]
+            .flat()
+            .filter(Boolean),
+        ) as Record<string, unknown>;
+      const mine = draw(
+        message("Dues", { reactions: reacted, sender_id: "u2" }),
+        { density: "bubbles" },
+      );
+      expect(style(mine).justifyContent).toBe("flex-end");
+      const theirs = draw(message("Dues", { reactions: reacted }), {
+        density: "bubbles",
+      });
+      expect(style(theirs).justifyContent).toBeUndefined();
+    });
+
+    it("sits under the bubble in Bubbles", () => {
+      const drawn = draw(message("Dues", { reactions: reacted }), {
+        density: "bubbles",
+      });
+      const bubble = drawn.root.findByProps({ testID: "bubble-theirs" });
+      expect(bubble.findAllByProps({ testID: "reaction-chips" })).toHaveLength(
+        0,
+      );
+      expect(chipsOf(drawn)).toHaveLength(2);
     });
   });
 });

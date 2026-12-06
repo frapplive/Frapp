@@ -514,4 +514,4 @@ export const INSTRUCTIONS =
   "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "A plan reaches a person as a card with a few options (list_cards); answer_card passes on the answer a person gave, and is never your own yes. " +
   "New errors from Sentry are list_errors, so nobody needs to paste one. " +
-  "Merging, production and secrets are not tools here: those stay with a person.";
+  "Merging, production and secrets are not tools here: those stay with a person. The one exception is outside the console: a build queues its own green pull request as AGENTS.md says.";

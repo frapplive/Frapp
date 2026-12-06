@@ -73,6 +73,7 @@ const ICONS = {
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",
   out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
+  send: "M12 19V5M6 11l6-6 6 6",
   copy: "M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15H4.5A1.5 1.5 0 013 13.5V5a1 1 0 011-1h9a1 1 0 011 1v1",
   github:
     "M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
@@ -139,7 +140,7 @@ export interface SidebarAgent {
 export interface Sidebar {
   /** Decision cards that wait on this person. */
   needsYou: number;
-  /** What else waits on this person: the Hub's "For you". */
+  /** What else waits on this person (home.ts). Until #6948's unread count, the Hub's number. */
   hub: number;
   /** Open pull requests ready to merge. */
   pulls: number;
@@ -501,8 +502,8 @@ const incidentRow = (incident: Incident, now: Date, copied: boolean) =>
   `<a class="r t" ${copied ? `href="/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${escapeHtml(incident.title)}</div>` +
   `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div></div></a>`;
 
-/** How the checks on main are drawn, on Health and on Home. */
-export const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
+/** How the checks on main are drawn on Health. */
+const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
 
 function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): string {
   const repo = loaded.data;
@@ -627,7 +628,7 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** Health and Settings, which are one page each. The Hub is in `home-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
+/** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
   const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner, data.stalls.problem ?? "") : "";

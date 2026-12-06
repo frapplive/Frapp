@@ -15,33 +15,46 @@ import {
   readPickEntries,
   type MentionPick,
 } from "./mentions";
-import { wholeLabelCount, type TaskMentionPick } from "./task-mention";
+import {
+  RECORD_MENTION_KINDS,
+  wholeLabelCount,
+  type RecordMentionKind,
+  type RecordMentionPick,
+} from "./record-mention";
 
-/** What a draft picked: members from the `@` list, tasks from the `+` list. */
+/**
+ * What a draft picked: members from the `@` list, and from the `+` list the
+ * records it links (a task, and in the new chat an event or a document).
+ * One shape for both apps' stores; the phone's composer, which links tasks
+ * alone, reads and writes its `TaskMentionPick`s as the `task` links.
+ */
 export interface DraftPicks {
   /** Newest first, one per label (`withMentionPick`). */
   readonly people: readonly MentionPick[];
-  /** One per pick, in the order made (`withNewTaskPick`). */
-  readonly tasks: readonly TaskMentionPick[];
+  /** One per pick, in the order made (`withNewRecordPick`). */
+  readonly links: readonly RecordMentionPick[];
 }
 
 /** A draft with nothing picked. */
 export const NO_DRAFT_PICKS: DraftPicks = Object.freeze({
   people: Object.freeze([]),
-  tasks: Object.freeze([]),
+  links: Object.freeze([]),
 });
 
 /** Whether anything is picked. */
 export function hasDraftPicks(picks: DraftPicks): boolean {
-  return picks.people.length > 0 || picks.tasks.length > 0;
+  return picks.people.length > 0 || picks.links.length > 0;
 }
 
 /**
- * Most task picks a stored draft is read with: far past what a message can
+ * Most `+` picks a stored draft is read with: far past what a message can
  * mention, so it only bounds a damaged record. Past it the newest stay, as
- * everywhere a label's picks are thinned (`withNewTaskPick`).
+ * everywhere a label's picks are thinned (`withNewRecordPick`).
  */
-const DRAFT_TASK_PICKS_MAX = 50;
+const DRAFT_LINK_PICKS_MAX = 50;
+
+const isRecordKind = (kind: unknown): kind is RecordMentionKind =>
+  (RECORD_MENTION_KINDS as readonly unknown[]).includes(kind);
 
 /**
  * A stored draft's picks, read leniently: anything that isn't the shape reads
@@ -50,36 +63,46 @@ const DRAFT_TASK_PICKS_MAX = 50;
  */
 export function draftPicksFrom(value: unknown): DraftPicks {
   if (!value || typeof value !== "object") return NO_DRAFT_PICKS;
-  const { people, tasks } = value as Record<string, unknown>;
-  const readTasks: TaskMentionPick[] = readPickEntries(tasks, "task_id")
-    .slice(-DRAFT_TASK_PICKS_MAX)
-    .map(({ id, label }) => ({ task_id: id, label }));
+  const { people, links } = value as Record<string, unknown>;
+  // A link of a kind this build doesn't know is left out, as any entry that
+  // isn't a pick is: its label then sends as the words written.
+  const readLinks: RecordMentionPick[] = (
+    Array.isArray(links) ? (links as unknown[]) : []
+  )
+    .flatMap((entry) => {
+      const [read] = readPickEntries([entry], "id");
+      const kind = (entry as { kind?: unknown } | null)?.kind;
+      return read && isRecordKind(kind)
+        ? [{ kind, id: read.id, label: read.label }]
+        : [];
+    })
+    .slice(-DRAFT_LINK_PICKS_MAX);
   const readPeople = readMentionPicks(people);
-  if (readPeople.length === 0 && readTasks.length === 0) return NO_DRAFT_PICKS;
-  return { people: readPeople, tasks: readTasks };
+  if (readPeople.length === 0 && readLinks.length === 0) return NO_DRAFT_PICKS;
+  return { people: readPeople, links: readLinks };
 }
 
 /**
  * The picks `body` still holds, which is what a stored draft keeps: a member
- * whose label is still read as an `@` there (`mentionPicksIn`), and a task
+ * whose label is still read as an `@` there (`mentionPicksIn`), and a link
  * whose label still stands whole (`wholeLabelCount`). Where a label stands
  * fewer times than it was picked, the newest picks of it stay, in the order
- * made, as `withNewTaskPick` keeps them.
+ * made, as `withNewRecordPick` keeps them.
  */
 export function draftPicksIn(body: string, picks: DraftPicks): DraftPicks {
   if (!hasDraftPicks(picks)) return NO_DRAFT_PICKS;
   const room = new Map<string, number>();
-  const tasks: TaskMentionPick[] = [];
-  for (let i = picks.tasks.length - 1; i >= 0; i--) {
-    const pick = picks.tasks[i]!;
+  const links: RecordMentionPick[] = [];
+  for (let i = picks.links.length - 1; i >= 0; i--) {
+    const pick = picks.links[i]!;
     const left = room.get(pick.label) ?? wholeLabelCount(body, pick.label);
     if (left === 0) continue;
     room.set(pick.label, left - 1);
-    tasks.unshift({ task_id: pick.task_id, label: pick.label });
+    links.unshift({ kind: pick.kind, id: pick.id, label: pick.label });
   }
   const people = mentionPicksIn(body, picks.people);
-  if (people.length === 0 && tasks.length === 0) return NO_DRAFT_PICKS;
-  return { people, tasks };
+  if (people.length === 0 && links.length === 0) return NO_DRAFT_PICKS;
+  return { people, links };
 }
 
 /** A draft as a store answers it: its words and the picks in them. */
@@ -117,4 +140,34 @@ export function storedDraftFrom(record: unknown): StoredDraft {
   const { body, picks } = record as Record<string, unknown>;
   if (typeof body !== "string" || !body) return NO_STORED_DRAFT;
   return { body, picks: draftPicksFrom(picks) };
+}
+
+/** The task links in a draft's picks, as the phone's composer keeps them. */
+export function taskPicksOf(
+  picks: DraftPicks,
+): { task_id: string; label: string }[] {
+  return picks.links
+    .filter((pick) => pick.kind === "task")
+    .map((pick) => ({ task_id: pick.id, label: pick.label }));
+}
+
+/**
+ * `picks` with its task links replaced by `tasks`, for a composer that links
+ * tasks alone. Links of another kind are kept, ahead of the tasks.
+ */
+export function withTaskPicks(
+  picks: DraftPicks,
+  tasks: readonly { task_id: string; label: string }[],
+): DraftPicks {
+  return {
+    people: picks.people,
+    links: [
+      ...picks.links.filter((pick) => pick.kind !== "task"),
+      ...tasks.map((pick) => ({
+        kind: "task" as const,
+        id: pick.task_id,
+        label: pick.label,
+      })),
+    ],
+  };
 }

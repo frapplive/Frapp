@@ -14,6 +14,15 @@ const state = vi.hoisted(() => ({
   cursorActive: [] as boolean[],
   flairOn: false,
   roleColors: {} as Record<string, string>,
+  toasts: [] as string[],
+  blockState: {
+    status: "ready" as const,
+    ids: new Set<string>(),
+    unblocked: new Set<string>(),
+    cleared: new Set<string>(),
+  },
+  /** What `useChatBackground` resolved for the channel, by channel id. */
+  background: {} as Record<string, { paint: string; photo_url: null }>,
 }));
 
 vi.mock("react-native", async () => {
@@ -44,6 +53,10 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
+    useChatBackground: (channelId: string | null) => ({
+      data: channelId ? state.background[channelId] : undefined,
+    }),
+    useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -63,6 +76,13 @@ vi.mock("@repo/hooks", async () => {
     useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
+    useRecordMention: () => ({ data: undefined }),
+    recordMentionShown: () => ({
+      title: "Event",
+      fact: null,
+      muted: true,
+      opens: false,
+    }),
     taskMentionShown: () => ({
       title: "Task",
       facts: [],
@@ -86,6 +106,12 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
 vi.mock("@/lib/chat/use-chat-channel", () => ({
   useChatChannel: () => state.chat,
 }));
@@ -97,6 +123,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
         .map((message) => ({ message, visibility: "visible" })),
       heldCount: state.held,
     },
+    blockState: state.blockState,
   }),
 }));
 
@@ -113,13 +140,14 @@ import {
 } from "@repo/chat-core/join-denied";
 import { NEW_MESSAGES_DIVIDER_LABEL } from "@repo/hooks/new-messages";
 import { resetLockedChannelsForTests } from "@repo/chat-core/density";
+import { dayDividerLabel } from "@repo/chat-core/grouping";
 import {
   resetChatDensityForTests,
   setChannelDensity,
   setChatDensity,
 } from "@/lib/chat/chat-density";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
-import { radius } from "@/frapp/theme";
+import { color, radius } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -176,6 +204,8 @@ describe("a channel on the phone", () => {
     state.cursorActive = [];
     state.flairOn = false;
     state.roleColors = {};
+    state.toasts = [];
+    state.background = {};
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -199,6 +229,10 @@ describe("a channel on the phone", () => {
       connection: "live",
       retry: vi.fn(async () => undefined),
       discard: vi.fn(async () => undefined),
+      react: vi.fn(async () => undefined),
+      unreact: vi.fn(async () => undefined),
+      reactionError: null,
+      clearReactionError: vi.fn(),
     };
   });
   afterEach(() => {
@@ -377,6 +411,45 @@ describe("a channel on the phone", () => {
     expect(screenText(tree!)).toContain("read-only");
   });
 
+  it("adds a reaction on someone else's chip and takes back the member's own", async () => {
+    const reacted = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+      reactions: { "reaction:👍": ["u1"], "reaction:🎉": ["u2"] },
+    } as Partial<ChatMessage>);
+    state.chat = { ...state.chat, messages: [reacted] };
+    await draw();
+    await press(MESSAGE_WORDS.reactedWith(1, "👍"));
+    expect(state.chat.react).toHaveBeenCalledWith(reacted.id, "👍");
+    await press(MESSAGE_WORDS.reactedWith(1, "🎉"));
+    expect(state.chat.unreact).toHaveBeenCalledWith(reacted.id, "🎉");
+  });
+
+  it("holds the reactions still in a channel the member can't post in", async () => {
+    state.channels = [
+      { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
+    ];
+    state.chat = {
+      ...state.chat,
+      messages: [
+        message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+          reactions: { "reaction:👍": ["u1"] },
+        } as Partial<ChatMessage>),
+      ],
+    };
+    await draw();
+    const chip = pressables().find(
+      (node) =>
+        node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
+    );
+    expect(chip?.props.disabled).toBe(true);
+  });
+
+  it("says when a reaction didn't go through, once", async () => {
+    state.chat = { ...state.chat, reactionError: "Couldn't react" };
+    await draw();
+    expect(state.toasts).toEqual(["Couldn't react"]);
+    expect(state.chat.clearReactionError).toHaveBeenCalled();
+  });
+
   it("says when a channel has nothing in it yet", async () => {
     state.chat = { ...state.chat, messages: [] };
     await draw();
@@ -402,6 +475,66 @@ describe("a channel on the phone", () => {
     // The viewer (u2) sent "Count me in": their own bubble, on the right.
     expect(byTestID("bubble-own")).toHaveLength(1);
     expect(byTestID("bubble-theirs")).toHaveLength(2);
+  });
+
+  describe("the channel's background", () => {
+    const behind = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      );
+    const colourOf = (words: string) => {
+      const [node] = tree!.root.findAll(
+        (each) =>
+          (each.type as unknown) === "Text" &&
+          each.children.length === 1 &&
+          each.children[0] === words,
+      );
+      if (!node) throw new Error(`nothing draws "${words}"`);
+      return (
+        Object.assign(
+          {},
+          ...[node.props.style].flat(Infinity).filter(Boolean),
+        ) as { color?: string }
+      ).color;
+    };
+    const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
+
+    it("draws none on plain, and the day's line stays faint", async () => {
+      await draw();
+      expect(behind("chat-background-midnight")).toHaveLength(0);
+      expect(colourOf(DAY)).toBe(color.textFaint);
+    });
+
+    it("sits behind the messages only: under the list, not the composer", async () => {
+      state.background = { ch1: { paint: "midnight", photo_url: null } };
+      await draw();
+      const [drawn] = behind("chat-background-midnight");
+      expect(drawn).toBeDefined();
+      // The view that holds it holds the messages and nothing else: the
+      // composer is that view's sibling, so the background can't reach
+      // under it.
+      let holder = drawn!.parent;
+      while (holder && (holder.type as unknown) !== "View") {
+        holder = holder.parent;
+      }
+      expect(screenText({ root: holder } as never)).toContain("Count me in");
+      expect(
+        holder!.findAll((each) => (each.type as unknown) === "TextInput"),
+      ).toHaveLength(0);
+      expect(
+        tree!.root.findAll((each) => (each.type as unknown) === "TextInput"),
+      ).toHaveLength(1);
+    });
+
+    it("steps faint words up to muted over it, so they stay readable", async () => {
+      state.background = { ch1: { paint: "holiday", photo_url: null } };
+      state.held = 2;
+      state.chat = { ...state.chat, hasOlder: true, olderError: true };
+      await draw();
+      expect(colourOf(DAY)).toBe(color.textMuted);
+      expect(colourOf(MESSAGE_WORDS.hiddenCount(2))).toBe(color.textMuted);
+      expect(colourOf(CHANNEL_VIEW_WORDS.olderFailed)).toBe(color.textMuted);
+    });
   });
 
   it("ends a Bubbles stack above the New line: the face beside it, its corner round", async () => {

@@ -981,8 +981,9 @@ describe("useComposerStaging — editing a message that mentions a task (#6509)"
 describe("useComposerStaging — picks kept with the channel's draft (#6844)", () => {
   const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
   const VENUE = { task_id: TASK, label: "+Book the venue" };
+  const VENUE_LINK = { kind: "task" as const, id: TASK, label: VENUE.label };
   const JANE = { user_id: "u-jane", label: "Jane Doe" };
-  const NONE: DraftPicks = { people: [], tasks: [] };
+  const NONE: DraftPicks = { people: [], links: [] };
 
   /** The hook over each channel's record of picks, as the channel hook keeps them. */
   function kept(overrides: Partial<ComposerStagingInput> = {}) {
@@ -1011,7 +1012,7 @@ describe("useComposerStaging — picks kept with the channel's draft (#6844)", (
     // A fresh screen after a restart: nothing was picked in this hook.
     const { result, input } = kept({
       draft: "@Jane Doe +Book the venue please",
-      draftPicks: { people: [JANE], tasks: [VENUE] },
+      draftPicks: { people: [JANE], links: [VENUE_LINK] },
     });
 
     act(() => result.current.submit());
@@ -1036,7 +1037,7 @@ describe("useComposerStaging — picks kept with the channel's draft (#6844)", (
       result.current.addMentionPick(JANE);
     });
 
-    expect(picks()).toEqual({ people: [JANE], tasks: [VENUE] });
+    expect(picks()).toEqual({ people: [JANE], links: [VENUE_LINK] });
   });
 
   it("carries no pick from one channel into the next", () => {
@@ -1044,7 +1045,7 @@ describe("useComposerStaging — picks kept with the channel's draft (#6844)", (
       draft: "+Book the venue",
     });
     act(() => result.current.addTaskPick(VENUE));
-    expect(picks().tasks).toEqual([VENUE]);
+    expect(picks().links).toEqual([VENUE_LINK]);
 
     // The screen is handed #dues in place, whose record holds nothing; the
     // same words typed there by hand mention no task.

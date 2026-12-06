@@ -12,6 +12,7 @@ import {
   chatDeepLink,
   type ChatView,
 } from "@/lib/chat/chat-links";
+import { CHAT_PATH, PLACE_PATHS } from "./pages";
 
 /**
  * Which conversation is on screen, for the shell's sidebar.
@@ -51,8 +52,8 @@ export const CHANNEL_PARAM = CHAT_CHANNEL_PARAM;
 
 /** Where each kind of conversation is read: channels in chat, the rest in Messages. */
 export const CONVERSATION_PATHS: Record<ChatView, string> = {
-  channels: "/chat",
-  direct: "/messages",
+  channels: CHAT_PATH,
+  direct: PLACE_PATHS.messages,
 };
 
 /**

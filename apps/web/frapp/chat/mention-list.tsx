@@ -5,15 +5,18 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
   type RefObject,
 } from "react";
-import { CircleCheck, Users } from "lucide-react";
+import { Calendar, CircleCheck, FileText, Users } from "lucide-react";
 import {
+  recordMentionFact,
   taskMentionFacts,
   useNowDate,
-  useTaskMentionOptions,
-  useTaskMentionsOn,
+  useRecordMentionOptions,
+  useRecordMentionsOn,
   type MemberAvatarTint,
+  type RecordMentionOption,
   type TaskMentionOption,
 } from "@repo/hooks";
 import {
@@ -27,16 +30,16 @@ import {
   mentionRoleHint,
   NO_DRAFT_PICKS,
   peopleCountLabel,
+  recordPickLabel,
   reservedMentionName,
-  taskPickLabel,
   withMentionPick,
-  withNewTaskPick,
-  withTaskPicksApplied,
+  withNewRecordPick,
+  withRecordPicksApplied,
   type DraftPicks,
   type MentionCandidate,
   type MentionPick,
   type MentionPickerRow,
-  type TaskMentionPick,
+  type RecordMentionPick,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -66,12 +69,13 @@ import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "../ui/popover";
  * new chat until it can ask (`COMPOSER_WORDS.notHereYet`).
  *
  * The same hook runs the `+` list (R6Composer, "Linking an event, task or
- * document"; #6450 step 3e), with the same keys: typing `+` lists the tasks
- * the member can see (`useTaskMentionOptions`), where the chapter has Tasks
- * on, and only while no `@` query is open, so the two never stand together.
- * A pick writes `+` and the title, as the phone's does (`draftWithTaskPick`),
- * and the send writes the task's token where the draft still holds that
- * label whole (`withTaskPicksApplied`), so the message draws it as a pill.
+ * document"; #6450 step 3e, #6843), with the same keys: typing `+` lists the
+ * events, tasks and documents the member can see, in that order
+ * (`useRecordMentionOptions`), each kind while the chapter has it on, and
+ * only while no `@` query is open, so the two never stand together. A pick
+ * writes `+` and the name (`draftWithTaskPick`), and the send writes the
+ * record's token where the draft still holds that label whole
+ * (`withRecordPicksApplied`), so the message draws it as a pill.
  */
 
 /** A role as the list offers it: a subset of `MentionRoleDto`. */
@@ -102,13 +106,24 @@ export interface ComposerMentions {
   avatarTintFor: (userId: string) => MemberAvatarTint;
 }
 
-/** A task the `+` list offers. */
-interface TaskRow {
-  kind: "task";
-  task: TaskMentionOption;
-}
+type Row =
+  MentionPickerRow<MentionMember, MentionRoleRow> | RecordMentionOption;
 
-type Row = MentionPickerRow<MentionMember, MentionRoleRow> | TaskRow;
+/** A row of the `+` list: an event, a task or a document. */
+const isRecordRow = (row: Row): row is RecordMentionOption =>
+  row.kind === "task" || row.kind === "event" || row.kind === "document";
+
+/** What a `+` row picks: the record, and the name its label is written from. */
+function recordOf(row: RecordMentionOption): { id: string; name: string } {
+  switch (row.kind) {
+    case "task":
+      return { id: row.task.id, name: row.task.title };
+    case "event":
+      return { id: row.event.id, name: row.event.name };
+    case "document":
+      return { id: row.document.id, name: row.document.title };
+  }
+}
 
 /** A row's key, and its option's id for the field's active descendant. */
 const rowKey = (row: Row) =>
@@ -116,8 +131,8 @@ const rowKey = (row: Row) =>
     ? `member-${row.member.user_id}`
     : row.kind === "role"
       ? `role-${row.role.role_id}`
-      : row.kind === "task"
-        ? `task-${row.task.id}`
+      : isRecordRow(row)
+        ? `${row.kind}-${recordOf(row).id}`
         : "ask";
 
 /**
@@ -159,11 +174,11 @@ export function useMentionList({
    */
   scope: string;
   /**
-   * The task picks an edit starts with: the tokens its words already hold,
-   * shown as their labels (`taskTokensAsLabels`), so an unchanged mention
+   * The `+` picks an edit starts with: the tokens its words already hold,
+   * shown as their labels (`recordTokensAsLabels`), so an unchanged mention
    * saves as the same token. Taken once each time it changes.
    */
-  seed?: { scope: string; tasks: TaskMentionPick[] } | null;
+  seed?: { scope: string; tasks: RecordMentionPick[] } | null;
   /**
    * The new message's picks, where its words are kept beyond this composer
    * (a channel's draft, a thread's): whatever keeps the words keeps the picks
@@ -174,7 +189,8 @@ export function useMentionList({
   draftPicks?: DraftPicks;
   onDraftPicksChange?: (picks: DraftPicks) => void;
 }) {
-  const tasksOn = useTaskMentionsOn();
+  const linksOn = useRecordMentionsOn().any;
+  const now = useNowDate();
   const [caret, setCaret] = useState<number | null>(null);
   // The last text the member typed. Any other change (a send clearing the
   // box, an edit loading, a pick) forgets it, so the list stays shut.
@@ -185,14 +201,14 @@ export function useMentionList({
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [highlight, setHighlight] = useState(0);
   const [picks, setPicks] = useState<Held<MentionPick>>({});
-  const [taskPicks, setTaskPicks] = useState<Held<TaskMentionPick>>({});
+  const [taskPicks, setTaskPicks] = useState<Held<RecordMentionPick>>({});
   // The draft's picks are the keeper's when there is one.
   const kept =
     scope === DRAFT_SCOPE && draftPicks && onDraftPicksChange
       ? { picks: draftPicks, change: onDraftPicksChange }
       : null;
   const scopePeople = kept ? kept.picks.people : (picks[scope] ?? []);
-  const scopeTasks = kept ? kept.picks.tasks : (taskPicks[scope] ?? []);
+  const scopeTasks = kept ? kept.picks.links : (taskPicks[scope] ?? []);
   // An edit's picks end with it, saved or not: a later edit of the same
   // message starts with none but its seed. The draft's wait for it.
   const [scopeWas, setScopeWas] = useState(scope);
@@ -229,7 +245,7 @@ export function useMentionList({
       : null;
   // A `+` list only while no `@` one is open, so the two never both open.
   const taskActive =
-    typing && tasksOn && !active
+    typing && linksOn && !active
       ? activeTaskMentionQuery(
           text,
           at,
@@ -239,8 +255,9 @@ export function useMentionList({
   const opened = active ?? taskActive;
   if (dismissed !== null && opened?.start !== dismissed) setDismissed(null);
   const shown = opened !== null && opened.start !== dismissed;
-  const taskOptions = useTaskMentionOptions(
+  const linkOptions = useRecordMentionOptions(
     shown && taskActive ? taskActive.query : null,
+    now,
   ).options;
   const rows: Row[] = !shown
     ? []
@@ -248,7 +265,7 @@ export function useMentionList({
       ? mentionPickerRows(mentions.members, mentions.roles, active.query, {
           ask: false,
         })
-      : taskOptions.map((task) => ({ kind: "task", task }));
+      : linkOptions;
   const open = rows.length > 0;
   // A new query starts at the first row.
   const query = opened
@@ -263,26 +280,28 @@ export function useMentionList({
 
   const pick = (row: Row) => {
     let next: { text: string; caret: number };
-    if (row.kind === "task") {
+    if (isRecordRow(row)) {
       if (!taskActive) return;
+      const record = recordOf(row);
       // The label a pick writes, the same on the phone.
-      const taskPick = {
-        task_id: row.task.id,
-        label: taskPickLabel(row.task.title),
+      const linkPick: RecordMentionPick = {
+        kind: row.kind,
+        id: record.id,
+        label: recordPickLabel(record.name, row.kind),
       };
-      next = draftWithTaskPick(text, taskActive, taskPick);
-      // One per pick, in the order made (`withTaskPicksApplied`); a label
-      // erased since leaves its pick behind (`withNewTaskPick`), as the
+      next = draftWithTaskPick(text, taskActive, linkPick);
+      // One per pick, in the order made (`withRecordPicksApplied`); a label
+      // erased since leaves its pick behind (`withNewRecordPick`), as the
       // phone's does.
       if (kept) {
         kept.change({
           ...kept.picks,
-          tasks: withNewTaskPick(kept.picks.tasks, text, taskPick),
+          links: withNewRecordPick(kept.picks.links, text, linkPick),
         });
       } else {
         setTaskPicks((held) => ({
           ...held,
-          [scope]: withNewTaskPick(held[scope] ?? [], text, taskPick),
+          [scope]: withNewRecordPick(held[scope] ?? [], text, linkPick),
         }));
       }
     } else {
@@ -333,10 +352,10 @@ export function useMentionList({
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
     picksFor: (content: string) => mentionPicksIn(content, scopePeople),
     /**
-     * The body `content` sends: each task label picked here, where it still
-     * stands whole, as its task's token (`withTaskPicksApplied`).
+     * The body `content` sends: each `+` label picked here, where it still
+     * stands whole, as its record's token (`withRecordPicksApplied`).
      */
-    bodyFor: (content: string) => withTaskPicksApplied(content, scopeTasks),
+    bodyFor: (content: string) => withRecordPicksApplied(content, scopeTasks),
     /** After a send or a save: this scope's picks are spent. */
     clearPicks: () => {
       if (kept) {
@@ -409,17 +428,22 @@ export function MentionList({
   id: string;
   rows: readonly Row[];
   current: number;
-  /** Who `@` offers; a composer without them lists only tasks. */
+  /** Who `@` offers; a composer without them lists only what `+` links. */
   mentions: ComposerMentions | null | undefined;
   onPick: (row: Row) => void;
 }) {
+  // The `+` list is named for the kinds the chapter has on.
+  const on = useRecordMentionsOn();
+  const linkKinds = (["event", "task", "document"] as const).filter(
+    (kind) => on[`${kind}s`],
+  );
   return (
     <ul
       id={id}
       role="listbox"
       aria-label={
-        rows[0]?.kind === "task"
-          ? COMPOSER_WORDS.linkList
+        rows[0] && isRecordRow(rows[0])
+          ? COMPOSER_WORDS.linkList(linkKinds)
           : COMPOSER_WORDS.mentionList
       }
       className={cn(
@@ -466,6 +490,26 @@ function MentionRowBody({
 }) {
   if (row.kind === "task") {
     return <TaskRowBody task={row.task} />;
+  }
+  if (row.kind === "event") {
+    return (
+      <RecordRowBody
+        symbol={<Calendar />}
+        name={row.event.name}
+        when={row.event.start_time}
+        kind="event"
+      />
+    );
+  }
+  if (row.kind === "document") {
+    return (
+      <RecordRowBody
+        symbol={<FileText />}
+        name={row.document.title}
+        when={null}
+        kind="document"
+      />
+    );
   }
   if (!mentions) return null;
   if (row.kind === "member") {
@@ -547,6 +591,36 @@ function TaskRowBody({ task }: { task: TaskMentionOption }) {
           ))}
         </span>
       ) : null}
+    </>
+  );
+}
+
+/**
+ * An event or a document the `+` list offers (R6Composer): the kind's
+ * symbol, the name, then the event's day or "Document", the pill's own quiet
+ * word (`recordMentionFact`).
+ */
+function RecordRowBody({
+  symbol,
+  name,
+  when,
+  kind,
+}: {
+  symbol: ReactNode;
+  name: string;
+  when: string | null;
+  kind: "event" | "document";
+}) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="fr:grid fr:size-face-small fr:shrink-0 fr:place-items-center fr:text-text-muted fr:[&>svg]:size-icon-small"
+      >
+        {symbol}
+      </span>
+      <span className="fr:min-w-0 fr:flex-1 fr:truncate">{name}</span>
+      <Trailing words={recordMentionFact(kind, when, useNowDate())} />
     </>
   );
 }

@@ -44,9 +44,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => hooks.gifs,
   // The `+` list's reads (#6450 step 3e), which need a query client.
-  useTaskMentionsOn: () => false,
-  useTaskMentionOptions: () => ({ options: [], isLoading: false }),
-  useTaskMentionLabelFor: () => taskLabelForStub,
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
@@ -318,6 +323,26 @@ describe("photos waiting above the field", () => {
       await screen.findByRole("img", { name: "beach.png" }),
     ).toBeInTheDocument();
     expect(send()).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("keeps Send, and its focus, when the upload it waits for lands (#6830)", async () => {
+    let land: () => void = () => undefined;
+    hooks.put.mockImplementation(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    render(<Harness />);
+    fireEvent.change(fileInput(), { target: { files: [photo()] } });
+    await screen.findByRole("img", {
+      name: COMPOSER_WORDS.uploading("beach.png"),
+    });
+    const waiting = send();
+    waiting.focus();
+    expect(waiting).toHaveAccessibleDescription(COMPOSER_WORDS.stillUploading);
+    await act(async () => land());
+    await screen.findByRole("img", { name: "beach.png" });
+    expect(send()).toBe(waiting);
+    expect(document.activeElement).toBe(waiting);
+    expect(waiting).toHaveAttribute("aria-disabled", "false");
   });
 
   it("sends the photos with the words, then empties the row", async () => {

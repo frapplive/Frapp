@@ -16,11 +16,13 @@ import {
  * a reaction on a cold start would wipe every earlier recent. Here a use waits
  * for the read, then lands on top of what was stored. Best-effort both ways:
  * a storage error reads as no recents, and a failed write keeps the list until
- * the app restarts.
+ * the app restarts. When the read failed, a use counts for this run but isn't
+ * written, so it can't overwrite a stored list the phone couldn't see.
  */
 const EMPTY: readonly string[] = [];
 let recent: readonly string[] = EMPTY;
 let hydration: Promise<void> | null = null;
+let readFailed = false;
 const listeners = new Set<() => void>();
 
 function notify() {
@@ -38,7 +40,8 @@ function hydrate(): Promise<void> {
         }
       })
       .catch(() => {
-        /* No recents; the picker opens on Smileys. */
+        // No recents this run; the picker opens on Smileys.
+        readFailed = true;
       });
   }
   return hydration;
@@ -64,6 +67,7 @@ export function recordRecentEmoji(emoji: string): void {
   void hydrate().then(() => {
     recent = withRecentEmoji(recent, emoji);
     notify();
+    if (readFailed) return;
     AsyncStorage.setItem(
       RECENT_EMOJI_STORAGE_KEY,
       serializeRecentEmoji(recent),
@@ -77,5 +81,6 @@ export function recordRecentEmoji(emoji: string): void {
 export function resetRecentEmojiForTests(): void {
   recent = EMPTY;
   hydration = null;
+  readFailed = false;
   listeners.clear();
 }

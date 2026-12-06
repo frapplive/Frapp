@@ -335,7 +335,7 @@ describe("dexieOutboxStore", () => {
     it("keeps a draft's picks in the row with its words (#6844)", async () => {
       const picks = {
         people: [{ user_id: "u-riley", label: "Riley Park" }],
-        tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+        links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
       };
       await saveDraft(ALICE, "chan-1", "@Riley Park +Book the venue", picks);
       expect(await loadDraft(ALICE, "chan-1")).toEqual({
@@ -347,18 +347,18 @@ describe("dexieOutboxStore", () => {
       await clearDraft(ALICE, "chan-1");
       expect(await loadDraft(ALICE, "chan-1")).toEqual({
         body: "",
-        picks: { people: [], tasks: [] },
+        picks: { people: [], links: [] },
       });
     });
 
     it("stores only the picks the words still hold", async () => {
       await saveDraft(ALICE, "chan-1", "Book the venue", {
         people: [{ user_id: "u-riley", label: "Riley Park" }],
-        tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+        links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
       });
       expect(await loadDraft(ALICE, "chan-1")).toEqual({
         body: "Book the venue",
-        picks: { people: [], tasks: [] },
+        picks: { people: [], links: [] },
       });
     });
 
@@ -366,7 +366,7 @@ describe("dexieOutboxStore", () => {
       await saveDraft(ALICE, "chan-1", "half-written");
       expect((await loadDraft(ALICE, "chan-1")).picks).toEqual({
         people: [],
-        tasks: [],
+        links: [],
       });
     });
 

@@ -1,7 +1,6 @@
 /**
  * New errors from Sentry (src/sentry.ts) as pages draw them: the "New
- * errors" group and the "Sentry" line on Health, and the row "For you"
- * shows the owner. A row's title opens the error in Sentry; its button
+ * errors" group and the "Sentry" line on Health. A row's title opens the error in Sentry; its button
  * files it as a GitHub issue, or its link opens the one that holds it.
  */
 
@@ -26,7 +25,7 @@ const people = (n: number) => `${count(n)} ${n === 1 ? "person" : "people"}`;
 const events = (n: number) => `${count(n)} ${n === 1 ? "event" : "events"}`;
 
 /** "FRAPP-API-1A · frapp-api · staging · 3 events · 1 person · new 2h ago": the facts under a row's title. */
-export function errorFacts(error: SentryError, now: Date): string {
+function errorFacts(error: SentryError, now: Date): string {
   const back = error.seenNewAt.getTime() > error.firstSeen.getTime() + 60_000;
   return [
     `<span class="mono">${escapeHtml(error.shortId)}</span>`,

@@ -273,9 +273,20 @@ export const COMPOSER_WORDS = {
   mentionList: "People and roles to mention",
   /**
    * The list `+` opens over the field (R6Composer, "Linking an event, task
-   * or document"; #6450 step 3e): what already exists, to link.
+   * or document"; #6450 step 3e, #6843): what already exists, to link,
+   * naming only the kinds the chapter has on: "Events, tasks and documents
+   * to link", "Tasks to link".
    */
-  linkList: "Tasks to link",
+  linkList: (kinds: readonly ("event" | "task" | "document")[]) => {
+    const names = (["event", "task", "document"] as const)
+      .filter((kind) => kinds.includes(kind))
+      .map((kind) => `${kind}s`);
+    const listed =
+      names.length > 1
+        ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+        : (names[0] ?? "records");
+    return `${listed.charAt(0).toUpperCase()}${listed.slice(1)} to link`;
+  },
 } as const;
 
 /**

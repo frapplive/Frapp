@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -245,6 +246,20 @@ describe("the screens someone sees without the console around them", () => {
   });
 });
 
+describe("a full-height screen on a phone", () => {
+  // A phone browser's `100vh` is the screen with its bars hidden, so a page
+  // sized by it is taller than what shows and scrolls (the sign-in page did).
+  // `100dvh` is the part that shows; `100vh` stays first for older browsers.
+  it("sizes by the part of the screen that shows, wherever it sizes by the screen", () => {
+    const declarations = STYLES.match(/(?:min|max)-height:[^;}]*100vh[^;}]*/g) ?? [];
+    expect(declarations.length).toBeGreaterThan(0);
+    for (const declaration of declarations) {
+      expect(STYLES).toContain(`${declaration};${declaration.replace("100vh", "100dvh")}`);
+    }
+    expect(/(?:^|\n)\.door\{([^}]*)\}/.exec(STYLES)?.[1]).toContain("min-height:100dvh");
+  });
+});
+
 describe("how long ago", () => {
   it("is said the way a person would, in the owner's time zone", () => {
     const at = (iso: string) => ago(new Date(iso), NOON);
@@ -269,14 +284,12 @@ describe("a row with actions on a phone (#6945)", () => {
     expect(/(?:^|\n)\.ra\{([^}]*)\}/.exec(STYLES)?.[1]).toContain("flex:none");
   });
 
-  it("wraps on a phone: the words keep the first line, the actions take the next one from the words' left edge; a Hub composer's Send goes under its hint", () => {
+  it("wraps on a phone: the words keep the first line, the actions take the next one from the words' left edge", () => {
     expect(rule(".ac")).toContain("flex-wrap:wrap");
     expect(rule(".ac .bx")).toContain("flex:1 1 calc(100% - 40px)");
     expect(rule(".ac>.ra")).toContain("flex:1 1 100%");
     expect(rule(".ac>.ra")).toContain("flex-wrap:wrap");
     expect(rule(".ac>.ra")).toContain("margin-left:28px");
-    expect(rule(".cmb")).toContain("flex-wrap:wrap");
-    expect(rule(".cmb .fx")).toContain("flex:1 1 100%");
   });
 });
 
@@ -291,5 +304,16 @@ describe("when a stalled claim releases itself", () => {
     expect(releaseWords(at(0), NOON)).toBe("Due for release");
     expect(releaseWords(at(-3), NOON)).toBe("Due for release");
     expect(releaseWords(at(130), NOON)).toBe("Releases itself in 5 days");
+  });
+});
+
+describe("the boxes that send on Ctrl+Enter or Cmd+Enter (#6948)", () => {
+  it("are marked for the script: a message to an agent, an issue comment, a card's own answer and a lesson", () => {
+    for (const file of ["agent-view-pages.ts", "work-pages.ts", "card-pages.ts", "playbook-pages.ts"]) {
+      const source = readFileSync(new URL(`./http/${file}`, import.meta.url), "utf8");
+      expect(source, file).toMatch(/<textarea[^>]*data-send-keys/);
+    }
+    // The issue's description is long-form: no send key.
+    expect(readFileSync(new URL("./http/work-pages.ts", import.meta.url), "utf8")).toMatch(/<textarea class="ta" name="text" rows="7"(?![^>]*data-send-keys)/);
   });
 });

@@ -10,6 +10,7 @@ import { challengeFor } from "../auth/pkce.js";
 import type { GithubApp } from "../github-app.js";
 import { createApp, type AppOptions } from "../http/server.js";
 import { migrate, readMigrations } from "../migrate.js";
+import { behindSettled } from "../drain.js";
 
 /** What a test's App is beyond its reads, when the test is not about writing: granted read alone, and refusing every write. */
 export const READ_ONLY: Pick<GithubApp, "send" | "allowed" | "login"> = {
@@ -300,6 +301,8 @@ export async function start(
       // A stream a failed test left open would hold the server's close for ever.
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      // An @Claude's start runs after its post is answered (drain.ts `afterAnswer`): it finishes before the database closes, as on a deploy.
+      await behindSettled();
       if (!givenDb) await db.close();
     },
   };

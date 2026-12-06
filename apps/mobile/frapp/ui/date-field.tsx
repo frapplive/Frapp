@@ -73,7 +73,7 @@ export function DateField({
   placeholder,
   min,
   max,
-  size: step = "base",
+  size: step = "small",
   disabled = false,
   now,
 }: DateFieldProps) {
@@ -161,7 +161,7 @@ export function TimeField({
   label,
   placeholder,
   anchor = "19:00",
-  size: step = "base",
+  size: step = "small",
   disabled = false,
 }: TimeFieldProps) {
   const [open, setOpen] = useState(false);

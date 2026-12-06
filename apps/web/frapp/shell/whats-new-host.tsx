@@ -16,9 +16,10 @@ import { realPathFor } from "../preview.js";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "../ui/focus";
+import { PAGE_PATHS } from "./pages";
 
 /** The notes themselves: never opened over. */
-const SUPPRESSED_PREFIXES = ["/whats-new"] as const;
+const SUPPRESSED_PREFIXES = [PAGE_PATHS.whatsNew] as const;
 
 const SEE_ALL_CLASS =
   "fr:self-start fr:rounded-control fr:text-label fr:font-semibold fr:text-accent-text";
@@ -85,7 +86,7 @@ export function WhatsNewHost() {
           </section>
         ))}
         <Link
-          href="/whats-new"
+          href={PAGE_PATHS.whatsNew}
           onClick={close}
           className={cn(SEE_ALL_CLASS, FOCUS_CLASS)}
         >

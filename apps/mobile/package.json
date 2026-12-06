@@ -87,6 +87,7 @@
     "thumbhash": "0.1.1"
   },
   "devDependencies": {
+    "@repo/chapter-theme": "*",
     "@repo/eslint-config": "*",
     "@testing-library/react": "^16.3.3",
     "@types/react": "~19.2.0",

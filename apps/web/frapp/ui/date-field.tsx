@@ -59,7 +59,7 @@ export function DateField({
   placeholder,
   min,
   max,
-  size = "base",
+  size = "small",
   disabled = false,
   now,
   className,

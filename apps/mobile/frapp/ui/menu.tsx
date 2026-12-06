@@ -27,6 +27,7 @@ import {
   text,
 } from "../theme";
 import { IconButton } from "./button";
+import type { ControlSize } from "./control-size";
 import { Layer } from "./layer";
 import { Sheet } from "./sheet";
 import { Symbol, type SymbolName } from "./symbol";
@@ -279,7 +280,7 @@ type MoreMenuProps = {
   entries: readonly MenuEntry[];
   /** `glass` in a header, over content; `plain` on a row or a pane. */
   surface?: "glass" | "plain";
-  size?: "base" | "small";
+  size?: Extract<ControlSize, "base" | "large">;
 };
 
 /**
@@ -291,7 +292,7 @@ export function MoreMenu({
   label,
   entries,
   surface = "plain",
-  size: step = "base",
+  size: step = "large",
 }: MoreMenuProps) {
   const menu = useMenu();
   if (entries.length === 0) return null;

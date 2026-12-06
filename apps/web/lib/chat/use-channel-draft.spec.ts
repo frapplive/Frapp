@@ -32,7 +32,7 @@ vi.mock("./offline-queue", () => ({
   // the words on `loadDraft` and the picks in `savedPicks`.
   loadDraft: async (draftScope: { userId: string }, channelId: string) => ({
     body: await loadDraft(draftScope, channelId),
-    picks: savedPicks.get(channelId) ?? { people: [], tasks: [] },
+    picks: savedPicks.get(channelId) ?? { people: [], links: [] },
   }),
 }));
 vi.mock("./chat-scope", () => ({ useChatDraftScope: scope }));
@@ -511,7 +511,7 @@ describe("useChannelDraft", () => {
   describe("the picks ride with the words (#6844)", () => {
     const PICKS: DraftPicks = {
       people: [{ user_id: "u-riley", label: "Riley Park" }],
-      tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+      links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
     };
 
     it("starts with nothing picked", () => {
@@ -580,7 +580,7 @@ describe("useChannelDraft", () => {
       rerender({ id: "chan-2" });
 
       await waitFor(() => expect(result.current.draft).toBe("plain words"));
-      expect(result.current.picks).toEqual({ people: [], tasks: [] });
+      expect(result.current.picks).toEqual({ people: [], links: [] });
     });
 
     it("keeps a saved draft's picks through the shell settle", async () => {

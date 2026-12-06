@@ -13,7 +13,7 @@ import {
   chatAddress,
   useOpenChannel,
 } from "./open-channel";
-import { CHAT_PATH, shellPageFor } from "./pages";
+import { CHAT_PATH, PAGE_PATHS, shellPageFor } from "./pages";
 import { ShellLive } from "./shell-live";
 import { Sidebar } from "./sidebar";
 import { useWindowForm } from "./use-window-form";
@@ -78,7 +78,7 @@ function ShellBody({ children }: { children: ReactNode }) {
       <Sidebar
         form={form === "rail" ? "rail" : "full"}
         currentRow={page?.row ?? null}
-        newOpen={page?.path === "/ask"}
+        newOpen={page?.path === PAGE_PATHS.ask}
         openChannelId={onChat ? openChannel.channelId : null}
         onOpenChannel={(channelId) => router.push(chatAddress(channelId))}
         onNavigate={(path) => router.push(path)}

@@ -56,7 +56,7 @@ type HeaderProps = {
    */
   search?: ReactNode;
   filter?: ReactNode;
-  /** The one worded action: a small main button ("Save", "Done"). */
+  /** The one worded action: a base (36) main button ("Save", "Done"). */
   action?: ReactNode;
   /** The page's menu: the same entries a long press on the thing opens. */
   more?: readonly MenuEntry[];

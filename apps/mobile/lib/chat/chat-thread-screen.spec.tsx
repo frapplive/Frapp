@@ -382,7 +382,7 @@ function channelState(
     retryPhoto: vi.fn(),
     draft: "",
     setDraft: vi.fn(),
-    draftPicks: { people: [], tasks: [] },
+    draftPicks: { people: [], links: [] },
     setDraftPicks: vi.fn(),
     restoreDraftFor: vi.fn(),
     sendError: null,
@@ -2300,7 +2300,7 @@ describe("chat thread jump to latest", () => {
       draft: "+Book the venue",
       draftPicks: {
         people: [],
-        tasks: [{ task_id: TASK, label: "+Book the venue" }],
+        links: [{ kind: "task", id: TASK, label: "+Book the venue" }],
       },
       send,
     });

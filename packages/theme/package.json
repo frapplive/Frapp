@@ -25,6 +25,7 @@
     "tokens:write": "UPDATE_FRAPP_CSS=1 vitest run src/tokens.spec.ts"
   },
   "dependencies": {
+    "@repo/chat-core": "*",
     "@repo/color": "*"
   },
   "devDependencies": {

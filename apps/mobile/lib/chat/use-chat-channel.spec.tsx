@@ -2262,7 +2262,7 @@ describe("the draft held by the debounce (#6641)", () => {
 describe("the picks in a draft (#6844)", () => {
   const PICKS: DraftPicks = {
     people: [{ user_id: "u-riley", label: "Riley Park" }],
-    tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+    links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
   };
 
   it("come back with the draft's words when the channel opens", async () => {

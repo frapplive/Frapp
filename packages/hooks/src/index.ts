@@ -67,6 +67,8 @@ export * from "./profile-stats";
 export * from "./put-signed-upload";
 export * from "./read-cursor";
 export * from "./read-receipts";
+// Mentioning an event or a document in chat with `+` (#6843).
+export * from "./record-mentions";
 export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";

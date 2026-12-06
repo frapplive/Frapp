@@ -84,7 +84,7 @@ const page = vi.hoisted(() => ({
   threadTools: null as unknown,
   edit: vi.fn(async () => undefined),
   /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
-  draftPicks: { people: [], tasks: [] } as unknown,
+  draftPicks: { people: [], links: [] } as unknown,
   setDraftPicks: (() => undefined) as (picks: unknown) => void,
   /** What `useComposerMentions` answers: who `@` offers here. */
   mentions: { members: [], roles: [] } as unknown,

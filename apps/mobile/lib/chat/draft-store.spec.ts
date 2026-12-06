@@ -89,7 +89,7 @@ describe("createAsyncStorageDraftStore", () => {
 
     await expect(store.load("chan-1")).resolves.toEqual({
       body: "",
-      picks: { people: [], tasks: [] },
+      picks: { people: [], links: [] },
     });
   });
 
@@ -179,9 +179,9 @@ describe("createAsyncStorageDraftStore tenant scoping (#2228)", () => {
 describe("createAsyncStorageDraftStore picks (#6844)", () => {
   const PICKS = {
     people: [{ user_id: "u-riley", label: "Riley Park" }],
-    tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+    links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
   };
-  const NONE = { people: [], tasks: [] };
+  const NONE = { people: [], links: [] };
 
   it("round-trips a draft's picks with its words, through a new store", async () => {
     await createAsyncStorageDraftStore(SCOPE, storage).save(
@@ -283,7 +283,7 @@ describe("createAsyncStorageDraftStore picks (#6844)", () => {
   it("keeps the words of a record whose picks are damaged", async () => {
     storage.values.set(
       draftKey(SCOPE, "chan-1"),
-      JSON.stringify({ body: "+Book the venue", picks: { tasks: "x" } }),
+      JSON.stringify({ body: "+Book the venue", picks: { links: "x" } }),
     );
     const store = createAsyncStorageDraftStore(SCOPE, storage);
 

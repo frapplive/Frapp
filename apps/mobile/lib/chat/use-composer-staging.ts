@@ -64,8 +64,10 @@ import {
   withMentionPick,
   mentionPicksIn,
   NO_DRAFT_PICKS,
+  taskPicksOf,
   taskTokensAsLabels,
   withNewTaskPick,
+  withTaskPicks,
   withTaskPicksApplied,
   type DraftPicks,
   type MentionPick,
@@ -327,11 +329,11 @@ export function useComposerStaging({
   // Never one per label: two copies of a group task share a title, and each
   // pick sends its own token (`withTaskPicksApplied`).
   const bodyFor = useCallback(
-    (text: string) => withTaskPicksApplied(text, draftPicks.tasks),
+    (text: string) => withTaskPicksApplied(text, taskPicksOf(draftPicks)),
     [draftPicks],
   );
   const taskPickLabels = useMemo(
-    () => [...new Set(draftPicks.tasks.map((pick) => pick.label))],
+    () => [...new Set(taskPicksOf(draftPicks).map((pick) => pick.label))],
     [draftPicks],
   );
 
@@ -361,10 +363,9 @@ export function useComposerStaging({
         );
         return;
       }
-      setDraftPicks((held) => ({
-        ...held,
-        tasks: withNewTaskPick(held.tasks, draft, pick),
-      }));
+      setDraftPicks((held) =>
+        withTaskPicks(held, withNewTaskPick(taskPicksOf(held), draft, pick)),
+      );
     },
     [activeEdit, draft, setDraftPicks],
   );

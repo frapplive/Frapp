@@ -19,7 +19,7 @@ import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
@@ -51,8 +51,10 @@ import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
+import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
 import type { RowKit } from "./message-row";
+import { OverBackgroundContext } from "./over-background";
 import { Timeline } from "./timeline";
 
 type ScreenChannel = {
@@ -81,6 +83,10 @@ type ScreenChannel = {
  * it is the screen in front (realtime-resilience rule 5). A channel the
  * member can no longer read says so in place of its messages and composer
  * (rule 8, as today's thread does).
+ *
+ * The channel's background, or the chapter's, sits behind the messages
+ * only, never the header or the composer (`ChatBackground`; Paul's pick of
+ * 2026-12-03 on #6450 keeps today's backgrounds in the new look).
  */
 export function ChannelScreen({ channelId }: { channelId: string }) {
   const channels = useChannels();
@@ -175,7 +181,16 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     roleColorFor,
     isPending: namesPending,
   } = useMemberDisplayNames();
-  const { retry, discard } = chat;
+  const { retry, discard, react, unreact, reactionError, clearReactionError } =
+    chat;
+
+  // A reaction the server refused is already rolled back by chat-core; say
+  // so once, then clear it so the next refusal is heard too.
+  useEffect(() => {
+    if (!reactionError) return;
+    toast({ line: reactionError });
+    clearReactionError();
+  }, [reactionError, clearReactionError]);
 
   // The app-wide pill says how this conversation's link is, while it is
   // the screen in front: a screen pushed over it reports its own.
@@ -192,7 +207,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   );
   const mark = useConversationOpenMark(channel.id, stamped);
 
-  const { thread } = useThreadBlockList(chat.messages, viewerId);
+  const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
 
   // The Holiday season's flair (#6149), read once here for every row. Not
@@ -207,6 +222,17 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const picked = useChatDensity(channel.id);
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
 
+  const capability = selectPostCapability(channel);
+  const refusal = capability.isAuditLog
+    ? AUDIT_LOG_COMPOSER_NOTE
+    : postRefusalHint(capability);
+  // As on web: where the member can't post they can't react either.
+  const canReact = !refusal;
+
+  // What sits behind the messages. Faint text over it steps up to muted
+  // (`OverBackgroundContext` says why).
+  const background = useConversationBackground(channel.id);
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -220,6 +246,16 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
         flair: message.sender_id !== SYSTEM_SENDER_ID,
       }),
       flair: { on: flairOn, candles },
+      canReact,
+      blockState,
+      // As web's: a chip joins or leaves a reaction already there, and isn't
+      // counted toward the member's frequent emoji (only a pick from the
+      // quick row or the picker is, `frapp-ui.md` § Emoji picker).
+      toggleReaction: (message, emoji) => {
+        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
+        const mine = !!viewerId && reactors.includes(viewerId);
+        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
+      },
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
     }),
@@ -232,6 +268,10 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       roleColorFor,
       flairOn,
       candles,
+      canReact,
+      blockState,
+      react,
+      unreact,
       retry,
       discard,
     ],
@@ -251,10 +291,6 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     [mentionRoster, mentionRoles],
   );
 
-  const capability = selectPostCapability(channel);
-  const refusal = capability.isAuditLog
-    ? AUDIT_LOG_COMPOSER_NOTE
-    : postRefusalHint(capability);
   const { loadOlder: pageOlder } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
 
@@ -337,7 +373,12 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
 
   return (
     <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-      <View style={styles.fill}>{body}</View>
+      <View style={styles.fill}>
+        <ChatBackground background={background} />
+        <OverBackgroundContext.Provider value={background !== null}>
+          {body}
+        </OverBackgroundContext.Provider>
+      </View>
       <View style={{ paddingBottom: insets.bottom }}>
         {refusal ? (
           <Text style={styles.refusal}>{refusal}</Text>
