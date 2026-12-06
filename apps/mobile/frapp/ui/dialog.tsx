@@ -11,7 +11,7 @@ type DialogProps = {
   title: string;
   /** One muted line that says something the title doesn't (P1.5). */
   line?: string;
-  /** The answers: small buttons, the safe one first, at the trailing edge. */
+  /** The answers: base (36) buttons, the safe one first, at the trailing edge. */
   actions: ReactNode;
   /** What a tap outside, Android's back and a screen reader's escape do: the safe answer. */
   onClose: () => void;

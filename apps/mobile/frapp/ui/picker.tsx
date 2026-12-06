@@ -4,19 +4,21 @@ import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
+import type { ControlSize } from "./control-size";
 import { SearchField } from "./field";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
 
-export type PickerSize = "base" | "small";
+/** A picker pill is `small` (32), or `chip` (26) in a dense row. */
+export type PickerSize = Extract<ControlSize, "chip" | "small">;
 
 /** The pill is drawn 32 or 26; a touch answers across 44 at either size. */
 const PILL_REACH = {
-  base: touchReach(size.controlSmall, { sideways: space[1.5] }),
-  small: touchReach(size.chip, { sideways: space[1.5] }),
-} as const;
+  small: touchReach(size.controlSmall, { sideways: space[1.5] }),
+  chip: touchReach(size.chip, { sideways: space[1.5] }),
+} as const satisfies Record<PickerSize, unknown>;
 
 type PickerPillProps = {
   /** The current value's own label, or `null` when nothing is picked. */
@@ -25,7 +27,7 @@ type PickerPillProps = {
   placeholder?: string;
   /** What is being picked, for a screen reader: "Sort by". */
   label?: string;
-  /** `base` is 32 tall, `small` 26. Either way the touch area is 44. */
+  /** `small` is 32 tall, `chip` 26. Either way the touch area is 44. */
   size?: PickerSize;
   /** A dot, a small face, a symbol before the value. */
   lead?: ReactNode;
@@ -45,7 +47,7 @@ export function PickerPill({
   shown,
   placeholder,
   label,
-  size: step = "base",
+  size: step = "small",
   lead,
   held = false,
   disabled = false,
@@ -63,7 +65,7 @@ export function PickerPill({
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
-        step === "small" && styles.pillSmall,
+        step === "chip" && styles.pillChip,
         empty && styles.pillEmpty,
         (pressed || held) && styles.pillHeld,
         disabled && styles.disabled,
@@ -73,7 +75,7 @@ export function PickerPill({
       <Text
         numberOfLines={1}
         style={[
-          step === "small" ? styles.valueSmall : styles.value,
+          step === "chip" ? styles.valueChip : styles.value,
           empty && styles.placeholder,
         ]}
       >
@@ -137,7 +139,7 @@ export function Picker<T extends string>({
   options,
   placeholder,
   label,
-  size: step = "base",
+  size: step = "small",
   disabled = false,
 }: PickerProps<T>) {
   const [open, setOpen] = useState(false);
@@ -188,7 +190,7 @@ export function PickerList<T extends string>({
     <>
       {searches ? (
         <View style={styles.search}>
-          <SearchField value={query} onChange={setQuery} size="small" />
+          <SearchField value={query} onChange={setQuery} size="base" />
         </View>
       ) : null}
       {/* With a search line the list keeps one height, so the sheet holds
@@ -265,7 +267,7 @@ const styles = StyleSheet.create({
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
   },
-  pillSmall: {
+  pillChip: {
     height: size.chip,
     paddingLeft: space[2.5],
     paddingRight: space[2],
@@ -274,7 +276,7 @@ const styles = StyleSheet.create({
   pillHeld: { backgroundColor: color.fillActive },
   disabled: { opacity: opacity.disabled },
   value: { flexShrink: 1, ...text("label", "semibold"), color: color.text },
-  valueSmall: {
+  valueChip: {
     flexShrink: 1,
     ...text("meta", "semibold"),
     color: color.text,

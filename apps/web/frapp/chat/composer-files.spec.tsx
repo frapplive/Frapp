@@ -19,6 +19,7 @@ import {
 } from "@repo/validation";
 import { Composer, type ComposerCreate, type ComposerTarget } from "./composer";
 import { resetStagedFilesForTests } from "./staged-files";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The composer's plus, step 3b of #6450 (R6Composer): Photo and GIF, the
@@ -44,9 +45,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => hooks.gifs,
   // The `+` list's reads (#6450 step 3e), which need a query client.
-  useTaskMentionsOn: () => false,
-  useTaskMentionOptions: () => ({ options: [], isLoading: false }),
-  useTaskMentionLabelFor: () => taskLabelForStub,
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: hooks.mint }),
   useUploadSignedUrl: () => ({ mutateAsync: hooks.put }),
@@ -601,5 +607,18 @@ describe("the plus's Poll, Event and Task (R6Composer, #6450 step 3c)", () => {
     expect(
       screen.getByRole("menuitem", { name: /Poll/ }).textContent,
     ).toContain("Not while replying");
+  });
+});
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws the name in the reply line as Noto's, keeping the characters", () => {
+    render(
+      <Harness
+        target={{ kind: "reply", messageId: "m1", name: "Sam 🏈", text: "hi" }}
+      />,
+    );
+    const name = screen.getByText(/^Sam/, { selector: "span" });
+    expect(name).toHaveTextContent("Sam 🏈");
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
 });

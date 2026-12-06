@@ -53,12 +53,12 @@ export function useUnsavedGuard({
       actions={
         <>
           <Button
-            size="small"
+            size="base"
             label={UNSAVED_CHANGES_WORDS.keep}
             onPress={keep}
           />
           <Button
-            size="small"
+            size="base"
             variant="quietDanger"
             label={UNSAVED_CHANGES_WORDS.discard}
             onPress={() => {

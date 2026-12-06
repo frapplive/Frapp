@@ -14,6 +14,7 @@ import {
   takeFirstMessage,
 } from "./first-message";
 import { NewMessagePane } from "./new-message-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * A new message (R15Messages, #6450): who it is to, what a name finds, and
@@ -47,9 +48,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: false, provider: "" }),
   // The `+` list's reads (#6450 step 3e), which need a query client.
-  useTaskMentionsOn: () => false,
-  useTaskMentionOptions: () => ({ options: [], isLoading: false }),
-  useTaskMentionLabelFor: () => taskLabelForStub,
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
@@ -208,6 +214,26 @@ describe("who a new message is to", () => {
         name: NEW_MESSAGE_WORDS.remove("Ravi Shah"),
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it("draws emoji in a picked person's chip as Noto's, keeping the name (#6796)", async () => {
+    const before = NAMES.ravi!;
+    NAMES.ravi = "Ravi 🏈";
+    page.roster.data = Object.entries(NAMES).map(([user_id, display_name]) => ({
+      user_id,
+      display_name,
+    }));
+    try {
+      open([]);
+      await userEvent.type(to(), "ra{Enter}");
+      const chip = screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Ravi 🏈"),
+      }).parentElement!;
+      expect(chip).toHaveTextContent("Ravi 🏈");
+      expect(emojiSources(chip)).toContain(notoPath("🏈"));
+    } finally {
+      NAMES.ravi = before;
+    }
   });
 
   it("says nobody matches in one line", async () => {

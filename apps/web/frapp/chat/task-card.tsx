@@ -27,6 +27,7 @@ import { can, CHAT_CARD_WORDS, isModuleEnabled } from "@repo/validation";
 import { tasksTaskLink } from "@/lib/tasks/task-links";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
+import { EmojiText } from "../ui/emoji";
 import { toast } from "../ui/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import {
@@ -151,14 +152,16 @@ export function TaskCard({
       <CardTitle text={payload.title} />
       <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">
         <CardLine className="fr:min-w-0 fr:flex-1">
-          {CHAT_CARD_WORDS.assignedTo(
-            assigneeNow
-              ? null
-              : live?.assignee_id &&
-                  live.assignee_id !== payload.assignee_user_id
-                ? kit.nameOf(live.assignee_id)
-                : payload.assignee_name,
-          )}
+          <EmojiText
+            text={CHAT_CARD_WORDS.assignedTo(
+              assigneeNow
+                ? null
+                : live?.assignee_id &&
+                    live.assignee_id !== payload.assignee_user_id
+                  ? kit.nameOf(live.assignee_id)
+                  : payload.assignee_name,
+            )}
+          />
           {due ? (
             <>
               {" · "}

@@ -9,12 +9,14 @@ type Row = {
   body?: string | null;
   read_at?: string | null;
   created_at: string;
+  data?: Record<string, unknown>;
 };
 const state = vi.hoisted(() => ({
   rows: undefined as Row[] | undefined,
   isError: false,
   markOne: vi.fn(),
   markAll: vi.fn(),
+  names: {} as Record<string, string>,
 }));
 
 vi.mock("@repo/hooks", () => ({
@@ -28,13 +30,14 @@ vi.mock("@repo/hooks", () => ({
   useMarkNotificationRead: () => ({ mutate: state.markOne }),
   useMarkNotificationsRead: () => ({ mutate: state.markAll, isPending: false }),
   useMemberDisplayNames: () => ({
-    nameFor: () => null,
+    nameFor: (id: string) => state.names[id] ?? null,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
 }));
 
 import { Bell, entryAddress } from "./bell";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 const now = new Date().toISOString();
 const row = (id: string, readAt: string | null): Row => ({
@@ -62,6 +65,7 @@ describe("the bell", () => {
     state.isError = false;
     state.markOne.mockReset();
     state.markAll.mockReset();
+    state.names = {};
   });
 
   it("says how many are unread in its name, and nothing when none are", () => {
@@ -116,6 +120,50 @@ describe("the bell", () => {
     expect(entry.querySelector("img")?.getAttribute("src")).toBe(
       "/emoji/16.0.0/1f389.png",
     );
+  });
+
+  it("draws emoji in the name in a row's title as Noto's, keeping the words (#6796)", async () => {
+    state.names = { sam: "Sam 🏈" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Sam 🏈 in #Social",
+        body: null,
+        data: { target: { screen: "chat" }, senderId: "sam" },
+      },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const name = within(panel).getByText(/^Sam/, { selector: "b" });
+    expect(name).toHaveTextContent("Sam 🏈");
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
+  });
+
+  it("draws emoji in a title with no name in it as Noto's (#6796)", async () => {
+    state.rows = [
+      { ...row("1", null), title: "Social 🎉 has a new event", body: null },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const entry = within(panel).getByRole("button", { name: /Social/ });
+    expect(entry).toHaveTextContent("Social 🎉 has a new event");
+    expect(emojiSources(entry)).toEqual([notoPath("🎉")]);
+  });
+
+  it("draws emoji around the name in a row's title as Noto's (#6796)", async () => {
+    state.names = { sam: "Sam" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Sam in #Social 🎉",
+        body: null,
+        data: { target: { screen: "chat" }, senderId: "sam" },
+      },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const entry = within(panel).getByRole("button", { name: /Social/ });
+    expect(
+      within(entry).getByText("Sam", { selector: "b" }),
+    ).toBeInTheDocument();
+    expect(emojiSources(entry)).toEqual([notoPath("🎉")]);
   });
 
   it("filters to unread, and offers the way back when nothing is", async () => {

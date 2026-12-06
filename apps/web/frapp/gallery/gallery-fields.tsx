@@ -63,9 +63,9 @@ function Fields() {
             />
           </Field>
         </Sample>
-        <Sample stack label="small, as in a dialog">
+        <Sample stack label="base, as in a dialog">
           <Field label="Folder name">
-            <TextField size="small" defaultValue="Minutes" />
+            <TextField size="base" defaultValue="Minutes" />
           </Field>
         </Sample>
         <Sample stack label="disabled">
@@ -123,10 +123,10 @@ function Pickers() {
           placeholder="Add a role"
         />
       </Sample>
-      <Sample label="Picker, small and disabled">
+      <Sample label="Picker, chip and disabled">
         <Picker
           label="Ends"
-          size="small"
+          size="chip"
           value="never"
           onChange={() => {}}
           options={[{ value: "never", label: "Never" }]}

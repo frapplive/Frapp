@@ -30,7 +30,7 @@ import {
   gifToSend,
   useGifAvailability,
   useRefreshTaskMentionsAfterSend,
-  useTaskMentionLabelFor,
+  useRecordMentionLabelFor,
   type GifToSend,
 } from "@repo/hooks";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
@@ -40,10 +40,10 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
-  taskTokensAsLabels,
+  recordTokensAsLabels,
   tooLongRefusal,
   type MentionPick,
-  type TaskMentionPick,
+  type RecordMentionPick,
 } from "@repo/validation";
 import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
@@ -275,18 +275,19 @@ export function Composer({
   // while rendering, as React's "adjusting state when a prop changes" does.
   const editingId = editing?.messageId ?? null;
   const [filledFor, setFilledFor] = useState<string | null>(null);
-  // The tasks an edit's words already mention, read as the labels a `+`
-  // pick writes (#6509), as an `@` name reads as the name: the member edits
-  // words, not addresses, and an unchanged mention saves as the same token.
-  const taskLabelFor = useTaskMentionLabelFor();
+  // The events, tasks and documents an edit's words already mention, read as
+  // the labels a `+` pick writes (#6509, #6843), as an `@` name reads as the
+  // name: the member edits words, not addresses, and an unchanged mention
+  // saves as the same token.
+  const linkLabelFor = useRecordMentionLabelFor();
   const [editSeed, setEditSeed] = useState<{
     scope: string;
-    tasks: TaskMentionPick[];
+    tasks: RecordMentionPick[];
   } | null>(null);
   if (editingId !== filledFor) {
     setFilledFor(editingId);
     if (editing) {
-      const shown = taskTokensAsLabels(editing.text, taskLabelFor);
+      const shown = recordTokensAsLabels(editing.text, linkLabelFor);
       setEditText(shown.text);
       setEditSeed({ scope: editScope(editing.messageId), tasks: shown.picks });
     }
@@ -767,7 +768,7 @@ export function Composer({
                     ? COMPOSER_WORDS.replyingTo
                     : COMPOSER_WORDS.forwardingFrom}{" "}
                   <span className="fr:font-semibold fr:text-text">
-                    {target.name}
+                    <EmojiText text={target.name} />
                   </span>
                 </>
               )}

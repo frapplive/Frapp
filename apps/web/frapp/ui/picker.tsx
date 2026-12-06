@@ -12,6 +12,7 @@ import {
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import { CONTROL_WORDS, nothingMatchesLine } from "@repo/validation";
 import { cn } from "./cn";
+import type { ControlSize } from "./control-size";
 import { useFieldControl } from "./field";
 import { FOCUS_CLASS } from "./focus";
 import { Popover } from "./popover";
@@ -31,12 +32,13 @@ const PILL_CLASS =
   "fr:inline-flex fr:max-w-full fr:shrink-0 fr:cursor-pointer fr:items-center fr:gap-1 fr:rounded-button fr:border fr:font-sans fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:hover:bg-fill-hover fr:active:bg-fill-active fr:disabled:cursor-default fr:disabled:opacity-disabled fr:disabled:hover:bg-fill-field fr:data-[state=open]:bg-fill-active fr:aria-invalid:border-bad-edge";
 
 const PILL_SIZE_CLASSES = {
-  base: "fr:h-control-small fr:pr-2.5 fr:pl-control-inset fr:text-label",
+  small: "fr:h-control-small fr:pr-2.5 fr:pl-control-inset fr:text-label",
   /** In a dense row: a popover's own controls. */
-  small: "fr:h-chip fr:pr-2 fr:pl-2.5 fr:text-meta",
-} as const;
+  chip: "fr:h-chip fr:pr-2 fr:pl-2.5 fr:text-meta",
+} as const satisfies Record<PickerSize, string>;
 
-export type PickerSize = keyof typeof PILL_SIZE_CLASSES;
+/** A picker pill is `small` (32), or `chip` (26) in a dense row. */
+export type PickerSize = Extract<ControlSize, "chip" | "small">;
 
 export type PickerPillProps = Omit<ComponentPropsWithRef<"button">, "value"> & {
   /** What is picked, in words; `null` when nothing is. */
@@ -53,7 +55,7 @@ export function PickerPill({
   shown,
   placeholder,
   label,
-  size = "base",
+  size = "small",
   lead,
   className,
   id,
@@ -155,7 +157,7 @@ export function Picker<T extends string>({
   options,
   placeholder,
   label,
-  size = "base",
+  size = "small",
   disabled = false,
   align = "start",
   says,

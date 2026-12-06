@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { taskMentionToken } from "@repo/validation";
-import { MESSAGE_RENDER_ELEMENTS, remarkTaskMentions } from "./markdown";
+import { recordMentionToken, taskMentionToken } from "@repo/validation";
+import {
+  MESSAGE_RENDER_ELEMENTS,
+  remarkRecordMentions,
+  remarkTaskMentions,
+} from "./markdown";
 
 interface Node {
   type: string;
@@ -14,12 +18,31 @@ const ID = "0b8c7a52-1f0e-4c4a-9d55-1d2b3c4d5e6f";
 const TOKEN = taskMentionToken(ID);
 const text = (value: string): Node => ({ type: "text", value });
 const chip = {
-  type: "taskMention",
+  type: "recordMention",
   children: [text("a task")],
   data: {
     hName: "data",
-    hProperties: { value: ID, "data-task-mention": ID },
+    hProperties: {
+      value: ID,
+      "data-record-mention": "task",
+      "data-task-mention": ID,
+    },
   },
+};
+const pill = (kind: "event" | "document", words: string) => ({
+  type: "recordMention",
+  children: [text(words)],
+  data: {
+    hName: "data",
+    hProperties: { value: ID, "data-record-mention": kind },
+  },
+});
+const EVENT = recordMentionToken("event", ID);
+const DOCUMENT = recordMentionToken("document", ID);
+const runAll = (children: Node[]): Node[] => {
+  const paragraph: Node = { type: "paragraph", children };
+  remarkRecordMentions()({ type: "root", children: [paragraph] } as never);
+  return paragraph.children!;
 };
 const run = (children: Node[]): Node[] => {
   const paragraph: Node = { type: "paragraph", children };
@@ -74,5 +97,49 @@ describe("remarkTaskMentions", () => {
 
   it("is allowed through the render allowlist", () => {
     expect(MESSAGE_RENDER_ELEMENTS).toContain("data");
+  });
+});
+
+describe("remarkRecordMentions", () => {
+  it("lifts a task, an event and a document, each with its kind and hidden word", () => {
+    expect(
+      runAll([text(`see ${EVENT} and ${TOKEN} with ${DOCUMENT}.`)]),
+    ).toEqual([
+      text("see "),
+      pill("event", "an event"),
+      text(" and "),
+      chip,
+      text(" with "),
+      pill("document", "a document"),
+      text("."),
+    ]);
+  });
+
+  it("reads an autolink of exactly an event's token as the same mention", () => {
+    expect(
+      runAll([{ type: "link", url: EVENT, children: [text(EVENT)] }]),
+    ).toEqual([pill("event", "an event")]);
+  });
+
+  it("leaves a labelled link and an address with more parameters as they are", () => {
+    const labelled = {
+      type: "link",
+      url: DOCUMENT,
+      children: [text("the policy")],
+    };
+    expect(runAll([labelled])).toEqual([labelled]);
+    expect(runAll([text(`${EVENT}&edit=1`)])).toEqual([
+      text(`${EVENT}&edit=1`),
+    ]);
+  });
+});
+
+describe("remarkTaskMentions, for the legacy renderers", () => {
+  it("leaves an event's and a document's address as written", () => {
+    expect(run([text(`${EVENT} ${TOKEN} ${DOCUMENT}`)])).toEqual([
+      text(`${EVENT} `),
+      chip,
+      text(` ${DOCUMENT}`),
+    ]);
   });
 });

@@ -174,7 +174,7 @@ function GifPanel({
                 onChange={setQuery}
                 label={GIF_PICKER_WORDS.field(provider)}
                 placeholder={GIF_PICKER_WORDS.field(provider)}
-                size="small"
+                size="base"
                 autoFocus
               />
               <GifScroller
