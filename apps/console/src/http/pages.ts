@@ -439,19 +439,25 @@ type Speed = ReturnType<Timings["read"]>;
 const ms = (value: number) => `${value < 10 ? value.toFixed(1) : Math.round(value)} ms`;
 
 /**
- * "Speed": the database round trip first and large, since every query a page
- * makes pays it; then the slowest pages, each with its median, worst and
- * queries per load, and how many loads were an open tab fetching itself again.
+ * "Speed": one database round trip first and large, since every wave of
+ * queries a page makes pays it; then the slowest pages, each with its median,
+ * worst and queries per load, and how many loads were an open tab fetching
+ * itself again. Round trips in a row, database wall time, what was left and
+ * the event loop's delay ride along as data (#7074) for #7071's bars to draw.
  */
 function speedSection(speed: Speed): string {
-  const trip = speed.roundTrip
-    ? `<div class="r d"><span class="lb">Database round trip</span><span class="va"><span class="big num">${ms(speed.roundTrip.median)}</span> <span class="mu sm num">now ${ms(speed.roundTrip.latest)} · ${speed.roundTrip.samples} samples</span></span></div>`
-    : emptyRow("No round trip sampled yet.");
+  // On the first row whatever it is, so the loop's delay is there before a round trip is sampled too.
+  const loop = speed.loop ? ` data-loop-p99-ms="${speed.loop.p99Ms}" data-loop-max-ms="${speed.loop.maxMs}"` : "";
+  const trip = (
+    speed.roundTrip
+      ? `<div class="r d"><span class="lb">One database round trip</span><span class="va"><span class="big num">${ms(speed.roundTrip.median)}</span> <span class="mu sm num">now ${ms(speed.roundTrip.latest)} · ${speed.roundTrip.samples} samples</span></span></div>`
+      : emptyRow("No round trip sampled yet.")
+  ).replace(/^<div class="r( d)?"/, (opening) => opening + loop);
   const pages = speed.slowest.length
     ? speed.slowest
         .map(
           (row) =>
-            `<div class="r d"><span class="lb mono el">${escapeHtml(row.path)}</span><span class="mu sm va num">${ms(row.medianMs)} median · ${ms(row.worstMs)} worst · ${row.queries} queries · ${row.loads} loads</span></div>`,
+            `<div class="r d" data-waves="${row.waves}" data-db-wall-ms="${row.dbWallMs}" data-other-ms="${row.otherMs}"><span class="lb mono el">${escapeHtml(row.path)}</span><span class="mu sm va num">${ms(row.medianMs)} median · ${ms(row.worstMs)} worst · ${row.queries} queries · ${row.loads} loads</span></div>`,
         )
         .join("")
     : emptyRow("No pages timed yet.");
