@@ -12,18 +12,36 @@ import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
 import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
-import { failureWords, isLimited, isSilent, NEVER_PICKED_UP, PROMPT_VERSION, silentWords, promptCurrent, promptWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
+import {
+  accountFlag,
+  ACCOUNTS_PATH,
+  failureWords,
+  isLimited,
+  isSilent,
+  NEVER_PICKED_UP,
+  PROMPT_VERSION,
+  REPLACE_PATH,
+  SETUP_PATH,
+  setupHref as setupAt,
+  silentWords,
+  promptCurrent,
+  promptWords,
+  STARTS_AN_HOUR,
+  TASK_PROMPT,
+  TASKS_URL,
+  type Account,
+  type Plan,
+  type StartRow,
+} from "../starts.js";
 import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
-import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
+import { accountAnchor, copyPrompt, flagStatus } from "./prompt-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
 import { usageOf, type AccountUsage } from "../usage.js";
 import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, startLead, status, type Symbol } from "./pages.js";
 
-export const ACCOUNTS_PATH = "/settings/accounts";
+export { ACCOUNTS_PATH, REPLACE_PATH, SETUP_PATH };
 export const ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
-export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
-export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
 export const REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
 const labelLink = (path: string, label: string) => escapeHtml(`${path}?${new URLSearchParams({ label }).toString()}`);
 
@@ -31,7 +49,7 @@ const labelLink = (path: string, label: string) => escapeHtml(`${path}?${new URL
 const SETUP_STEPS = ["Task", "Trigger", "Start address", "Test"] as const;
 export type SetupStep = 1 | 2 | 3 | 4;
 export const isSetupStep = (value: number): value is SetupStep => Number.isInteger(value) && value >= 1 && value <= SETUP_STEPS.length;
-export const setupHref = (label: string, step?: SetupStep) => `${SETUP_PATH}?${new URLSearchParams({ label, ...(step ? { step: String(step) } : {}) }).toString()}`;
+export const setupHref = (label: string, step?: SetupStep) => setupAt(label, step);
 /** The same address, as it is written into a page. */
 const setupLink = (label: string, step?: SetupStep) => escapeHtml(setupHref(label, step));
 
@@ -162,8 +180,10 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       const own = account.githubId === session.githubId;
       const usage = data.usage ? usageOf(data.usage, account, data.now) : null;
       const limited = isLimited(account, data.now);
-      // An old prompt needs pasting whatever else is true; its symbol shows only when no address and the limit, which win, do not (one symbol per row).
+      // An old prompt needs pasting whatever else is true; its symbol shows only when nothing before it in `accountFlag`, nor the limit, does (one symbol per row).
       const stale = account.ready && !promptCurrent(account).current;
+      // What the account needs of its person: the same rule as the Inbox's Accounts rows (#6879), so the two cannot disagree.
+      const flag = accountFlag(account);
       // Whether it can be started is the symbol; the words are what the symbol cannot say.
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
@@ -190,11 +210,15 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
         `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>` +
         // Not picking up starts (#7087): the console chooses it for nothing until something from it checks in; a test still goes.
         (account.ready && isSilent(account) ? `<div class="mt">${escapeHtml(silentWords(account))} Nothing is started in it until a session of it checks in; a test still goes.</div>` : "") +
+        // Signed out and a refused token have no words elsewhere on the row, so each gets its own line. A refused token's fix is the
+        // row's own Replace button; signing in again is on the MCP gateway.
+        (flag?.kind === "signed_out" ? `<div class="mt">${escapeHtml(flag.words)} on the <a href="${escapeHtml(flag.fix.href)}">${escapeHtml(flag.fix.label)}</a>.</div>` : "") +
+        (flag?.kind === "token_refused" ? `<div class="mt">${escapeHtml(flag.words)}.</div>` : "") +
         `${account.ready ? promptLine(account) : ""}${reachLines(account, data)}` +
         // Its usage, and for its own person the control that marks it at its limit (a person marks no one else's).
         `${usage ? usageLines(usage, data.now) : ""}${usage && own ? limitControl(session, account.label, usage, data.now) : ""}</div>` +
         (usage ? usageBars(usage) : "") +
-        (limited ? status("wt", "At its limit") : account.ready && isSilent(account) ? status("wt", "Not picking up starts") : stale ? status("wt", "Out of date") : status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address")) +
+        (limited ? status("wt", "At its limit") : flag ? flagStatus(flag) : status("ok", "Can be started")) +
         onRow +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
         `</div>`

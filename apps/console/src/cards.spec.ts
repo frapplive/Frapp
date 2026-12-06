@@ -8,7 +8,7 @@ import { storeItems } from "./github-copy.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
-import { csrfOf, listen, MIGRATIONS, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, listen, MIGRATIONS, OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -53,7 +53,9 @@ async function connection(db: Db, account: { id: number; login: string }, label:
     "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values ($1, $2, $3, 'frapp-console', 'Claude', $4) returning id",
     [account.id, account.login, label, NOON],
   );
-  return Number(rows[0]?.id);
+  const id = Number(rows[0]?.id);
+  await signedIn(db, id);
+  return id;
 }
 
 const ITEMS = [issue(1), issue(2), issue(3, { state: "closed", state_reason: "completed" })];
@@ -670,18 +672,20 @@ describe("the Inbox page", () => {
     expect(textOf(others)).toContain("Waiting on others 1");
     expect(others).toContain('id="card-1"');
     expect(html.slice(0, html.indexOf('id="others"'))).not.toContain('id="card-1"');
-    expect(html).toContain('<span class="el">Inbox</span></a>');
+    // The card is not counted; the one row counted is their own account, which has no start address (#6879).
+    expect(html).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
+    expect(textOf(html)).toContain("Accounts 1 Set up starting Teammate");
     expect(html).toContain('<div class="opt off rec">');
     expect(html).not.toContain('name="option"');
     expect(textOf(html)).toContain(`${OWNER.login}, whose account asked, or the owner answers this.`);
     const pressed = await teammate?.post("/inbox/1/answer", { csrf: (await teammate?.csrf()) ?? "", option: "1" });
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
-    // The sidebar counts only what the reader can answer.
+    // The sidebar counts only what the reader can answer: their own account's row, not the owner's card.
     const hub = (await (await teammate?.get("/hub/dev"))?.text()) ?? "";
     expect(textOf(hub.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Inbox");
     expect(hub).toContain('<a class="rw" href="/inbox"><svg');
-    expect(hub).toContain('<span class="el">Inbox</span></a>');
+    expect(hub).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
   });
 
   it("answers a card in the Inbox, also from a page drawn while Home still had cards, and counts the reader's cards in the sidebar", async () => {

@@ -9,9 +9,9 @@ import { storeItems } from "./github-copy.js";
 import { returnedNote } from "./http/card-pages.js";
 import { setupDialog, startState } from "./http/start-pages.js";
 import { checkIn } from "./agent-door.js";
-import { ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { accountFlag, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -54,7 +54,9 @@ async function connection(db: Db, account: { id: number; login: string }, label:
     "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values ($1, $2, $3, 'frapp-console', 'Claude', $4) returning id",
     [account.id, account.login, label, NOON],
   );
-  return Number(rows[0]?.id);
+  const id = Number(rows[0]?.id);
+  await signedIn(db, id);
+  return id;
 }
 
 /** An agent's session on a connection, checked in on an issue. */
@@ -1228,5 +1230,40 @@ describe("the pages for starting agents", () => {
     expect(inSetupHtml).toContain('role="dialog"');
     expect(textOf(inSetupHtml)).toContain("which is the most for one account.");
     expect(fired).toHaveLength(STARTS_AN_HOUR);
+  });
+});
+
+describe("what an account needs of its person (#6879, `accountFlag`)", () => {
+  const healthy = { label: "Account A", ready: true, signedIn: true, tokenRefused: false, silentSince: null, promptVersion: PROMPT_VERSION };
+
+  it("is nothing for a healthy account", () => {
+    expect(accountFlag(healthy)).toBeNull();
+  });
+
+  it("is one flag for each case, with the one place that puts it right", () => {
+    expect(accountFlag({ ...healthy, ready: false })).toEqual({ kind: "no_address", words: "Set up starting", fix: { label: "Set up", href: "/settings/accounts/setup?label=Account+A", outside: false } });
+    expect(accountFlag({ ...healthy, signedIn: false })).toEqual({ kind: "signed_out", words: "Sign this account in to the console again", fix: { label: "MCP gateway", href: "/settings/gateway", outside: false } });
+    expect(accountFlag({ ...healthy, tokenRefused: true })).toMatchObject({ kind: "token_refused", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A" } });
+    expect(accountFlag({ ...healthy, silentSince: NOON })).toMatchObject({ kind: "silent", fix: { label: "Claude tasks", href: "https://claude.ai/code/routines", outside: true } });
+    expect(accountFlag({ ...healthy, silentSince: NOON })?.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
+    expect(accountFlag({ ...healthy, promptVersion: null })).toMatchObject({ kind: "prompt", words: "Saved prompt is out of date" });
+    expect(accountFlag({ ...healthy, promptVersion: PROMPT_VERSION - 1 })?.kind).toBe("prompt");
+  });
+
+  it("is the earliest step of setting one up when several apply, since fixing it may clear the rest", () => {
+    const everything = { label: "Account A", ready: true, signedIn: false, tokenRefused: true, silentSince: NOON, promptVersion: null };
+    expect(accountFlag({ ...everything, ready: false })?.kind).toBe("no_address");
+    expect(accountFlag(everything)?.kind).toBe("signed_out");
+    expect(accountFlag({ ...everything, signedIn: true })?.kind).toBe("token_refused");
+    expect(accountFlag({ ...everything, signedIn: true, tokenRefused: false })?.kind).toBe("silent");
+    expect(accountFlag({ ...everything, signedIn: true, tokenRefused: false, silentSince: null })?.kind).toBe("prompt");
+  });
+
+  it("names no token or address in what it says", () => {
+    const label = "Account A";
+    for (const over of [{ ready: false }, { signedIn: false }, { tokenRefused: true }, { silentSince: NOON }, { promptVersion: null }]) {
+      const flag = accountFlag({ ...healthy, label, ...over });
+      expect(JSON.stringify(flag)).not.toMatch(/trig_|sk-ant|Bearer|api\.anthropic\.com/);
+    }
   });
 });
