@@ -946,13 +946,27 @@ export class ChatAttachmentService {
    * leaves every file its rows still name. One check per chapter, under the
    * same guards and the same best effort: nothing thrown, unanswerable reads
    * keep. `reason` only labels the log lines.
+   *
+   * A row a send held when it was read (`lease_until` still ahead) keeps its
+   * files: the send may be posting it right now, and its message's attachment
+   * rows, which the checks would see, aren't written yet. A file left over
+   * beats a posted photo that won't load; the author's own delete refuses
+   * such a row for the same reason.
    */
   async discardCascadedUploads(
     rows: readonly ChatScheduledUploads[],
     reason: string,
+    now = Date.now(),
   ): Promise<void> {
     const byChapter = new Map<string, ChatScheduledAttachment[]>();
     for (const row of rows) {
+      if (row.lease_until && Date.parse(row.lease_until) > now) {
+        this.logger.log('Kept the uploads of a scheduled message being sent', {
+          reason,
+          scheduledMessageId: row.id,
+        });
+        continue;
+      }
       const attachments = byChapter.get(row.chapter_id) ?? [];
       attachments.push(...row.attachments);
       byChapter.set(row.chapter_id, attachments);

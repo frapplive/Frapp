@@ -790,6 +790,14 @@ export class MemberService {
       throw new ForbiddenException('Member not in current chapter');
     }
     await this.assertRemovable(member, actorUserId);
+    // The row delete below cascades to their scheduled messages (#5017):
+    // read their uploads now, before anything changes, so a failed read
+    // refuses the removal with nothing done; they are discarded once the rows
+    // are gone.
+    const scheduled = await this.chatAttachments.scheduledUploadsIn({
+      chapterId,
+      memberId,
+    });
     // #711: purge this chapter's profile-photo folder before the row goes.
     // No independent sweep reaps orphaned profile photos (unlike generated
     // report exports, which the 24h retention sweep covers regardless), so a
@@ -849,13 +857,6 @@ export class MemberService {
     for (const channelId of prunedChannelIds) {
       this.channelCache.invalidate(channelId);
     }
-    // The row delete cascades to their scheduled messages here (#5017): read
-    // their uploads now, discard them once the rows are gone. A failed read
-    // blocks the removal for the reason above.
-    const scheduled = await this.chatAttachments.scheduledUploadsIn({
-      chapterId,
-      memberId,
-    });
     try {
       await this.memberRepo.delete(memberId);
     } catch (error) {

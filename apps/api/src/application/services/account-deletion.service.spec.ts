@@ -209,7 +209,12 @@ describe('AccountDeletionService', () => {
   it("discards the uploads of the user's scheduled messages, read before the scrub", async () => {
     mockUserRepo.findById.mockResolvedValue(liveUser);
     const scheduled = [
-      { id: 'sched-1', chapter_id: 'chapter-a', attachments: [] },
+      {
+        id: 'sched-1',
+        chapter_id: 'chapter-a',
+        attachments: [],
+        lease_until: null,
+      },
     ];
     mockChatAttachments.scheduledUploadsIn.mockImplementation(async () => {
       callOrder.push('readScheduledUploads');

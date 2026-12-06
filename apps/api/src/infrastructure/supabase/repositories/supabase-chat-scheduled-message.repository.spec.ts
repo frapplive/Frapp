@@ -350,6 +350,22 @@ describe('SupabaseChatScheduledMessageRepository — tenant scope', () => {
     ).resolves.toEqual([]);
   });
 
+  it('findWithUploads reads every page past the server cap', async () => {
+    const capped = createTenantHarness({
+      tables: seed(),
+      collisionExempt: {
+        chat_scheduled_messages: ['channel_id', 'member_id'],
+      },
+      maxRows: 1,
+    });
+    const rows = await new SupabaseChatScheduledMessageRepository(
+      capped.client,
+    ).findWithUploads({ userId: USER_A });
+    expect(rows.map((r) => r.id).sort()).toEqual(
+      [ROW_A_OTHERS, ROW_B_OTHERS].sort(),
+    );
+  });
+
   it('findDue reads due, unheld pending rows from every chapter, never a failed one', async () => {
     const rows = await repo.findDue(NOW, 10);
     expect(rows.map((r) => r.id).sort()).toEqual(

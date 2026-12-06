@@ -33,7 +33,7 @@ export type ChatScheduledUploadScope =
 /** A scheduled row's uploads, read before a cascade deletes the row (#5017). */
 export type ChatScheduledUploads = Pick<
   ChatScheduledMessage,
-  'id' | 'chapter_id' | 'attachments'
+  'id' | 'chapter_id' | 'attachments' | 'lease_until'
 >;
 
 export interface ChatScheduledMessagePatch {

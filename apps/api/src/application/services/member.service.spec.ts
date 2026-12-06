@@ -1691,7 +1691,12 @@ describe('MemberService', () => {
     // #5017: the row delete cascades to the member's scheduled messages.
     it('discards the uploads of the scheduled messages the removal takes, after the row goes', async () => {
       const scheduled = [
-        { id: 'sched-1', chapter_id: 'chapter-1', attachments: [] },
+        {
+          id: 'sched-1',
+          chapter_id: 'chapter-1',
+          attachments: [],
+          lease_until: null,
+        },
       ];
       mockRepo.findById.mockResolvedValue(existingMember);
       mockRepo.delete.mockResolvedValue(undefined);
@@ -1736,6 +1741,12 @@ describe('MemberService', () => {
       await expect(
         service.remove('member-1', 'chapter-1', 'actor-1'),
       ).rejects.toThrow('down');
+      // Read before anything changes: no photo purge, no prune, no delete.
+      expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
+      expect(
+        mockChannelRepo.removeUserFromPrivateChannels,
+      ).not.toHaveBeenCalled();
       expect(mockRepo.delete).not.toHaveBeenCalled();
     });
 

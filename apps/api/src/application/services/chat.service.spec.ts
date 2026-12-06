@@ -2213,6 +2213,7 @@ describe('ChatService', () => {
         {
           id: 'sched-1',
           chapter_id: 'ch-1',
+          lease_until: null,
           attachments: [
             {
               storage_path: photo,
@@ -2259,6 +2260,7 @@ describe('ChatService', () => {
         {
           id: 'sched-1',
           chapter_id: 'ch-1',
+          lease_until: null,
           attachments: [
             {
               storage_path: 'chapters/ch-1/chat/ch-chan-1/b/dues.pdf',

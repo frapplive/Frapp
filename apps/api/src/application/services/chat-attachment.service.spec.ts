@@ -1622,8 +1622,18 @@ describe('ChatAttachmentService', () => {
       it('deletes the uploads of rows a cascade took, checking each chapter once', async () => {
         await attachments.discardCascadedUploads(
           [
-            { id: 's-1', chapter_id: 'ch-1', attachments: [photo] },
-            { id: 's-2', chapter_id: 'ch-2', attachments: [otherChapterPdf] },
+            {
+              id: 's-1',
+              chapter_id: 'ch-1',
+              attachments: [photo],
+              lease_until: null,
+            },
+            {
+              id: 's-2',
+              chapter_id: 'ch-2',
+              attachments: [otherChapterPdf],
+              lease_until: null,
+            },
           ],
           'account-deleted',
         );
@@ -1657,7 +1667,14 @@ describe('ChatAttachmentService', () => {
         ]);
 
         await attachments.discardCascadedUploads(
-          [{ id: 's-1', chapter_id: 'ch-1', attachments: [photo] }],
+          [
+            {
+              id: 's-1',
+              chapter_id: 'ch-1',
+              attachments: [photo],
+              lease_until: null,
+            },
+          ],
           'member-removed',
         );
 
@@ -1674,11 +1691,46 @@ describe('ChatAttachmentService', () => {
 
         await expect(
           attachments.discardCascadedUploads(
-            [{ id: 's-1', chapter_id: 'ch-1', attachments: [photo] }],
+            [
+              {
+                id: 's-1',
+                chapter_id: 'ch-1',
+                attachments: [photo],
+                lease_until: null,
+              },
+            ],
             'channel-deleted',
           ),
         ).resolves.toBeUndefined();
         expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
+      });
+
+      it('keeps the uploads of a row a send held when it was read', async () => {
+        const now = Date.parse('2026-12-06T23:00:00.000Z');
+        await attachments.discardCascadedUploads(
+          [
+            {
+              id: 's-1',
+              chapter_id: 'ch-1',
+              attachments: [photo],
+              lease_until: '2026-12-06T23:01:00.000Z',
+            },
+            {
+              id: 's-2',
+              chapter_id: 'ch-2',
+              attachments: [otherChapterPdf],
+              lease_until: '2026-12-06T22:59:00.000Z',
+            },
+          ],
+          'member-removed',
+          now,
+        );
+
+        // The held photo is kept; the expired lease's file goes.
+        expect(mockStorageProvider.deleteFiles).toHaveBeenCalledTimes(1);
+        expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith('chat', [
+          otherChapterPdf.storage_path,
+        ]);
       });
 
       it('does nothing for no rows', async () => {

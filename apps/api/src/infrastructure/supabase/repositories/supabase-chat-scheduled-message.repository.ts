@@ -17,11 +17,12 @@ import type {
   ChatScheduledMessageFailure,
 } from '#domain/entities/chat-scheduled-message.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllById } from '../supabase.utils';
 
 const TABLE = 'chat_scheduled_messages';
 /** The tail `chatPreviewPathFor` gives every photo's preview copy. */
 const PREVIEW_SUFFIX = '/preview/preview.jpg';
-/** PostgREST's `max_rows`: a longer read is cut there without an error. */
+/** Rows asked for per page; a request size, not the server's cap. */
 const PAGE_SIZE = 1000;
 
 /**
@@ -149,11 +150,12 @@ export class SupabaseChatScheduledMessageRepository implements IChatScheduledMes
   async findWithUploads(
     scope: ChatScheduledUploadScope,
   ): Promise<ChatScheduledUploads[]> {
-    const rows: ChatScheduledUploads[] = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
+    // Keyset paging by id: only an empty page ends the read, whatever the
+    // server's row cap, so no row's uploads are missed (`fetchAllById`).
+    return fetchAllById((after) => {
       let query = this.supabase
         .from(TABLE)
-        .select('id, chapter_id, attachments')
+        .select('id, chapter_id, attachments, lease_until')
         .filter('attachments', 'neq', '[]');
       if ('userId' in scope) {
         // Every chapter on purpose: account deletion takes all of them.
@@ -165,14 +167,9 @@ export class SupabaseChatScheduledMessageRepository implements IChatScheduledMes
             ? query.eq('channel_id', scope.channelId)
             : query.eq('member_id', scope.memberId);
       }
-      const { data, error } = await query
-        .order('id', { ascending: true })
-        .range(from, from + PAGE_SIZE - 1);
-      if (error) throw new SupabaseQueryError(error);
-      const page = (data ?? []) as ChatScheduledUploads[];
-      rows.push(...page);
-      if (page.length < PAGE_SIZE) return rows;
-    }
+      if (after !== null) query = query.gt('id', after);
+      return query.order('id', { ascending: true }).limit(PAGE_SIZE);
+    });
   }
 
   async findPathsInUse(
