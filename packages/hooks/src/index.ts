@@ -67,6 +67,8 @@ export * from "./profile-stats";
 export * from "./put-signed-upload";
 export * from "./read-cursor";
 export * from "./read-receipts";
+// Mentioning an event or a document in chat with `+` (#6843).
+export * from "./record-mentions";
 export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";
@@ -86,8 +88,7 @@ export * from "./similar-tasks";
 export * from "./standings";
 export * from "./task-card";
 export * from "./task-link-choices";
-// Mentioning a task, an event or a document in chat with `+` (#6485, #6843).
-export * from "./record-mentions";
+// Mentioning a task in chat with `+` (#6485).
 export * from "./task-mentions";
 export * from "./task-review";
 export * from "./task-views";

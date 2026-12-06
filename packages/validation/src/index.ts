@@ -267,6 +267,8 @@ export * from "./point-history";
 export * from "./profile-copy";
 export * from "./profile-correction";
 export * from "./push-action-categories";
+// Mentioning a record in chat with `+`: every kind's token and picks (#6843).
+export * from "./record-mention";
 // Event recurrence: the repeat-rule format the DTOs validate against, the
 // stepper the series generator materializes from, and the words both apps
 // describe a series with. One source so the generated series and what the
@@ -344,8 +346,7 @@ export * from "./task-due";
 // Asking for more time on a task (#6096).
 export * from "./task-extension";
 export * from "./task-follower";
-// Mentioning a task, an event or a document in chat with `+` (#6485, #6843).
-export * from "./record-mention";
+// Mentioning a task in chat with `+` (#6485).
 export * from "./task-mention";
 // A task's proof kind, its refusal codes and sign-off rules (#4565, #4635).
 export * from "./task-proof";
