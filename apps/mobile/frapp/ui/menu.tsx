@@ -66,22 +66,29 @@ type MenuAction = Exclude<MenuEntry, "separator">;
 /** Where a menu opens: the point of the press, in window coordinates. */
 export type MenuPoint = { x: number; y: number };
 
+/** Whether the menu hangs from its point or stands on it. */
+export type MenuSide = "below" | "above";
+
 /**
  * Where the menu's top left corner goes: at the press, pulled back inside
- * the window's insets so no row is cut off.
+ * the window's insets so no row is cut off. `above` stands it on the point
+ * instead, for a control at the foot of the screen (the composer's plus),
+ * so the menu opens upward over it and never under the keyboard.
  */
 export function menuPosition(
   at: MenuPoint,
   menu: { width: number; height: number },
   frame: { width: number; height: number },
   inset: { top: number; bottom: number; side: number },
+  side: MenuSide = "below",
 ): { left: number; top: number } {
   const left = Math.min(
     Math.max(at.x, inset.side),
     Math.max(inset.side, frame.width - inset.side - menu.width),
   );
+  const y = side === "above" ? at.y - menu.height : at.y;
   const top = Math.min(
-    Math.max(at.y, inset.top),
+    Math.max(y, inset.top),
     Math.max(inset.top, frame.height - inset.bottom - menu.height),
   );
   return { left, top };
@@ -168,6 +175,10 @@ type MenuProps = {
   at: MenuPoint | null;
   entries: readonly MenuEntry[];
   onClose: () => void;
+  /** `above` opens it upward from `at` (`menuPosition`). */
+  side?: MenuSide;
+  /** What the menu is, for a screen reader: "Add to the message". */
+  label?: string;
 };
 
 /**
@@ -177,7 +188,13 @@ type MenuProps = {
  * rows; the phone never shows the system's action sheet (rulebook § 9). It
  * is web's right-click menu, solid as drawn (Paul, 2026-12-01).
  */
-export function Menu({ at, entries, onClose }: MenuProps) {
+export function Menu({
+  at,
+  entries,
+  onClose,
+  side = "below",
+  label,
+}: MenuProps) {
   const frame = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [box, setBox] = useState<{ width: number; height: number }>({
@@ -185,11 +202,17 @@ export function Menu({ at, entries, onClose }: MenuProps) {
     height: 0,
   });
   if (!at) return null;
-  const place = menuPosition(at, box, frame, {
-    top: insets.top + space[2],
-    bottom: insets.bottom + space[2],
-    side: size.screenInset,
-  });
+  const place = menuPosition(
+    at,
+    box,
+    frame,
+    {
+      top: insets.top + space[2],
+      bottom: insets.bottom + space[2],
+      side: size.screenInset,
+    },
+    side,
+  );
   // As wide as its longest row needs, from the boards' width up to the
   // screen's, so a real label ("Pin for the chapter") is never cut short.
   const widest = frame.width - size.screenInset - size.screenInset;
@@ -206,6 +229,7 @@ export function Menu({ at, entries, onClose }: MenuProps) {
         exiting={FadeOut.duration(motion.micro.duration)}
         style={[styles.surface, styles.menu, { maxWidth: widest }, place]}
         accessibilityRole="menu"
+        accessibilityLabel={label}
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
         onLayout={(event: LayoutChangeEvent) => {

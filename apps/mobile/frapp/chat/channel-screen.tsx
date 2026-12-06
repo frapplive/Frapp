@@ -53,6 +53,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer, type ComposerSend } from "./composer";
+import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { useConversationMenu } from "./conversation-menu";
 import { useMessageActions } from "./message-actions";
@@ -379,6 +380,9 @@ function Conversation({
     [send],
   );
   const composerMentions = useComposerMentions(channel.id);
+  // A GIF from the plus goes to the newest too.
+  const followSend = useCallback(() => setFollow((count) => count + 1), []);
+  const attach = useComposerAttach(chat, channel.id, followSend);
 
   if (chat.unavailable) {
     return (
@@ -461,6 +465,7 @@ function Conversation({
             mentions={composerMentions}
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
+            attach={attach}
           />
         )}
       </View>
