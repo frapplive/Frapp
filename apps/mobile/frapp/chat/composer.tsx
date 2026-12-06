@@ -7,12 +7,18 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { forwardFailureBody } from "@repo/hooks/forward-destinations";
 import {
+  apiTextLength,
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
+  tooLongRefusal,
   type DraftPicks,
   type MentionPick,
 } from "@repo/validation";
-import { color, radius, size, space, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "../theme";
+import { IconButton } from "../ui/button";
+import { emojiText } from "../ui/emoji";
 import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
@@ -36,6 +42,19 @@ export type ComposerSend = {
 };
 
 /**
+ * What waits above the field, as web's `ComposerTarget`: a message picked
+ * to forward here (#7028), named by who wrote it, where they can be named,
+ * and its one line (`forwardTargetLine`). Reply and Edit join it with
+ * #6990.
+ */
+export type ComposerTarget = {
+  kind: "forward";
+  messageId: string;
+  name: string | null;
+  text: string;
+};
+
+/**
  * The one-row composer on the phone (#6851, the phone's half of
  * R6Composer): the field, growing to a few lines, and Send, greyed while
  * there is nothing to send. The draft is the channel's own
@@ -56,6 +75,15 @@ export type ComposerSend = {
  * `@` mentions a person or a role and `+` links an event, task or document
  * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
  * picks live in the channel's draft with its words (#6844).
+ *
+ * A message picked to forward here (#7028, web's #6524) waits in a strip
+ * above the field, with its own remove. The note is written in the field
+ * with everything it has (`@`, `+`), a draft already there becomes it, and
+ * Send forwards the two together; it can go with no note at all. A forward
+ * carries no photos or GIF, so the plus steps aside while one waits, and
+ * photos already waiting are kept and drawn again after. While it is on
+ * its way the field and the remove wait for the answer; one that fails
+ * stays, with why under the strip.
  */
 export function Composer({
   placeholder,
@@ -70,6 +98,9 @@ export function Composer({
   hold = null,
   onTyping,
   attach = null,
+  target = null,
+  onCancelTarget,
+  onForward,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
@@ -92,13 +123,40 @@ export function Composer({
   onTyping?: () => void;
   /** What the plus adds (`useComposerAttach`); without it, no plus. */
   attach?: ComposerAttach | null;
+  /** What waits above the field: a message to forward here. */
+  target?: ComposerTarget | null;
+  /** Its remove: nothing is forwarded. */
+  onCancelTarget?: () => void;
+  /**
+   * Forwards `target`'s message here with the note written under it, which
+   * may be empty. A rejection keeps both waiting, with why.
+   */
+  onForward?: (
+    messageId: string,
+    note: string,
+    mentionPicks: MentionPick[],
+  ) => Promise<void>;
 }) {
   const accent = useAccent();
   const field = useRef<TextInput>(null);
+  const forwarding = target?.kind === "forward" ? target : null;
+  // Why a forward didn't go, said until the note changes or it is given
+  // up; kept with the message it is about, so the next one starts clean.
+  const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
+  const heldLine =
+    held && held.of === forwarding?.messageId ? held.line : null;
+  // A forward on its way: the field and the remove wait for its answer, so
+  // a remove pressed then never looks like a cancel the request didn't
+  // hear, and words written meanwhile aren't emptied with the note.
+  const [saving, setSaving] = useState(false);
+  const forwardOut = saving && forwarding !== null;
   const list = useMentionList({
     field,
     text: draft,
-    write: onDraft,
+    write: (body) => {
+      setHeld(null);
+      onDraft(body);
+    },
     mentions,
     draftPicks,
     onDraftPicksChange,
@@ -106,6 +164,34 @@ export function Composer({
   const send = () => {
     // As web's: the words trimmed, then each `+` label as its token.
     const shown = draft.trim();
+    if (forwarding) {
+      if (!onForward || saving) return;
+      const of = forwarding.messageId;
+      const note = list.bodyFor(shown);
+      // Said here, in the API's own words for a field past its limit: its
+      // refusal would read as the message itself being unforwardable.
+      if (apiTextLength(note) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld({
+          of,
+          line: tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        });
+        return;
+      }
+      setHeld(null);
+      setSaving(true);
+      void onForward(of, note, list.picksFor(shown))
+        .then(() => {
+          onDraft("");
+          list.clearPicks();
+          onCancelTarget?.();
+        })
+        // Still waiting, with why it didn't go, in the picker's own words.
+        .catch((error: unknown) =>
+          setHeld({ of, line: forwardFailureBody(error) }),
+        )
+        .finally(() => setSaving(false));
+      return;
+    }
     onSend({
       body: list.bodyFor(shown),
       mentionPicks: list.picksFor(shown),
@@ -116,8 +202,9 @@ export function Composer({
   const plusButton = useRef<View>(null);
   const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
   const [pickingGif, setPickingGif] = useState(false);
-  // Photos and GIFs join a message only when one can be sent.
-  const takes = attach !== null && canSend && !hold;
+  // Photos and GIFs join a message only when one can be sent, and never a
+  // forward.
+  const takes = attach !== null && canSend && !hold && !forwarding;
   const photos = takes ? attach.photos : [];
   const gif = takes ? attach.gif : null;
   // A picker that closed because GIFs went away doesn't come back on its
@@ -126,8 +213,10 @@ export function Composer({
   // Nor does a menu whose plus went away (the send became held).
   if (!takes && plusAt) setPlusAt(null);
   const uploading = photos.some((photo) => photo.status === "uploading");
-  const empty = draft.trim().length === 0 && photos.length === 0;
-  const ready = canSend && !empty && !hold && !uploading;
+  // A forward goes with or without a note.
+  const empty =
+    !forwarding && draft.trim().length === 0 && photos.length === 0;
+  const ready = canSend && !empty && !hold && !uploading && !saving;
   const reason = empty
     ? COMPOSER_WORDS.nothingToSend
     : uploading
@@ -188,6 +277,47 @@ export function Composer({
           onRetry={attach.retryPhoto}
         />
       ) : null}
+      {forwarding ? (
+        <View style={styles.target} testID="composer-target">
+          <View style={styles.targetWords}>
+            <Text numberOfLines={1} style={styles.targetTitle}>
+              {forwarding.name === null ? (
+                COMPOSER_WORDS.forwarding
+              ) : (
+                <>
+                  {COMPOSER_WORDS.forwardingFrom}{" "}
+                  <Text style={styles.targetName}>
+                    {emojiText(forwarding.name, "meta")}
+                  </Text>
+                </>
+              )}
+            </Text>
+            <Text numberOfLines={1} style={styles.targetLine}>
+              {emojiText(forwarding.text, "meta")}
+            </Text>
+          </View>
+          <View
+            style={forwardOut && styles.waiting}
+            pointerEvents={forwardOut ? "none" : "auto"}
+            accessibilityState={{ disabled: forwardOut }}
+          >
+            <IconButton
+              symbol="close"
+              size="base"
+              label={COMPOSER_WORDS.stopForwarding}
+              onPress={() => {
+                setHeld(null);
+                onCancelTarget?.();
+              }}
+            />
+          </View>
+        </View>
+      ) : null}
+      {heldLine ? (
+        <Text accessibilityRole="alert" style={styles.hold}>
+          {heldLine}
+        </Text>
+      ) : null}
       <View style={[styles.bar, takes && styles.barWithPlus]}>
         {takes ? (
           <View ref={plusButton} collapsable={false}>
@@ -217,6 +347,8 @@ export function Composer({
           placeholder={placeholder}
           placeholderTextColor={color.textFaint}
           accessibilityLabel={placeholder}
+          accessibilityState={{ busy: forwardOut }}
+          editable={!forwardOut}
           multiline
           style={styles.field}
         />
@@ -267,6 +399,23 @@ const styles = StyleSheet.create({
   },
   error: { ...text("small"), color: color.bad },
   hold: { ...text("small"), color: color.textMuted },
+  // The waiting message: a line down its side, as a quote (web's strip).
+  target: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingLeft: space[1.5],
+  },
+  targetWords: {
+    flex: 1,
+    borderLeftWidth: 2,
+    borderLeftColor: color.lineStrong,
+    paddingLeft: space[2],
+  },
+  targetTitle: { ...text("meta"), color: color.textMuted },
+  targetName: { ...text("meta", "semibold"), color: color.text },
+  targetLine: { ...text("meta"), color: color.textFaint },
+  waiting: { opacity: opacity.disabled },
   bar: {
     flexDirection: "row",
     alignItems: "flex-end",

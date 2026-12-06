@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
 import * as Clipboard from "expo-clipboard";
 import { withForwardedMasked, type BlockState } from "@repo/chat-core/blocks";
+import { forwardTargetOf, type ForwardTarget } from "@repo/chat-core/forward";
 import {
   DELETE_MESSAGE_CONFIRM_BODY,
   DELETE_MESSAGE_CONFIRM_LABEL,
@@ -20,6 +21,7 @@ import {
   useUnbookmarkMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import type { ForwardDestination } from "@repo/hooks/forward-destinations";
 import {
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
@@ -32,6 +34,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { toast, toastLine } from "../ui/toast";
 import { EmojiPicker } from "./emoji-picker";
+import { ForwardPicker } from "./forward-picker";
 import {
   MessageSheet,
   messageSheetEntries,
@@ -65,6 +68,14 @@ export type MessageActionsInput = {
    * offered (`channelAllowsThreads`): the sheet's "Reply in a thread".
    */
   openThread?: ((message: ChatMessage) => void) | null;
+  /**
+   * Takes a message to the conversation picked for it (#7028), where it
+   * waits above the composer; `null` where the screen can't stage one, and
+   * the sheet then has no Forward.
+   */
+  forwardTo?:
+    | ((target: ForwardTarget, destination: ForwardDestination) => void)
+    | null;
 };
 
 /**
@@ -77,8 +88,10 @@ export type MessageActionsInput = {
  *
  * Reply and Edit need the new composer to stage a reply or an edit, which
  * it doesn't yet; their rows come with it (#6990). Reply in a thread pushes
- * the thread screen (4c, #6979). Remind me waits for 4d, Forward for 4i,
- * and Close poll for the poll card and its plus (4f, 4g).
+ * the thread screen (4c, #6979). Forward asks only where
+ * (`forward-picker.tsx`, #7028) and hands the message and the conversation
+ * picked to the screen. Remind me waits for 4d, and Close poll for the poll
+ * card and its plus (4f, 4g).
  */
 export function useMessageActions(input: MessageActionsInput): {
   openActions: (message: ChatMessage) => void;
@@ -101,11 +114,14 @@ export function useMessageActions(input: MessageActionsInput): {
     remove,
     markUnread,
     openThread,
+    forwardTo,
   } = input;
   const [actingId, setActingId] = useState<string | null>(null);
   const [pickingId, setPickingId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  // The message Forward was picked on, while its picker asks where.
+  const [forwarding, setForwarding] = useState<ForwardTarget | null>(null);
   const saved = useBookmarkedMessageIds();
   const bookmark = useBookmarkMessage().mutateAsync;
   const unbookmark = useUnbookmarkMessage().mutateAsync;
@@ -158,6 +174,8 @@ export function useMessageActions(input: MessageActionsInput): {
       canRemind: false,
       canClosePoll: false,
       canForward: actions.canForward,
+      // The phone's place for it: after Reply in thread (R6Phones).
+      forwardIn: "main",
     });
     const id = acting.id;
     const failed = (title: string) => (error: unknown) =>
@@ -180,6 +198,12 @@ export function useMessageActions(input: MessageActionsInput): {
       unpin: () =>
         void setPinned(id, false).catch(failed(MESSAGE_ACTION_FAILED.unpin)),
       markUnread: () => markUnread(id),
+      forward: forwardTo
+        ? () =>
+            setForwarding(
+              forwardTargetOf(acting, true, blockState, viewerId) ?? null,
+            )
+        : undefined,
       copyLink: () =>
         copy(
           messageLinkUrl(webAppOrigin(), { channelId, messageId: id }),
@@ -203,6 +227,7 @@ export function useMessageActions(input: MessageActionsInput): {
     setPinned,
     markUnread,
     openThread,
+    forwardTo,
     channelId,
   ]);
 
@@ -235,6 +260,14 @@ export function useMessageActions(input: MessageActionsInput): {
       <ReportSheet
         messageId={reportingId}
         onClose={() => setReportingId(null)}
+      />
+      <ForwardPicker
+        open={forwarding !== null}
+        viewerId={viewerId}
+        onPick={(destination) => {
+          if (forwarding) forwardTo?.(forwarding, destination);
+        }}
+        onClose={() => setForwarding(null)}
       />
       <Dialog
         open={deleting !== null}

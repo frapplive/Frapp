@@ -82,7 +82,14 @@ vi.mock("@/frapp/ui/toast", async () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 
-import { COMPOSER_WORDS, GIF_PICKER_WORDS } from "@repo/validation";
+import {
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  COMPOSER_WORDS,
+  GIF_PICKER_WORDS,
+  tooLongRefusal,
+} from "@repo/validation";
+import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
+import { screenText } from "@/test/screen-text";
 import { opacity } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
@@ -393,5 +400,186 @@ describe("what the plus adds (useComposerAttach)", () => {
     await act(async () => attach.gif!.send({ id: "g1" } as never));
     expect(chat.sendGif).toHaveBeenCalledWith({ id: "g1", provider: "KLIPY" });
     expect(state.toasts).toEqual(["No room."]);
+  });
+});
+
+/**
+ * A message waiting to be forwarded (#7028), as web's Forward cases
+ * (`conversation.spec`, #6524): it waits in a strip above the field with a
+ * remove, the note is the field's own words, and Send forwards the two.
+ */
+describe("a message waiting to be forwarded on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const TARGET = {
+    kind: "forward" as const,
+    messageId: "m1",
+    name: "Maya Kim",
+    text: "Rides leave at six",
+  };
+  const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) => {
+    const ui = (
+      <FrappUi>
+        <Composer
+          placeholder="Message # Brothers"
+          draft=""
+          onDraft={vi.fn()}
+          onSend={vi.fn()}
+          canSend
+          error={null}
+          mentions={null}
+          target={TARGET}
+          onCancelTarget={vi.fn()}
+          onForward={vi.fn(async () => undefined)}
+          {...props}
+        />
+      </FrappUi>
+    );
+    await act(async () => {
+      if (tree) tree.update(ui);
+      else tree = create(ui);
+    });
+  };
+  const byLabel = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props.accessibilityLabel === label,
+    );
+  const press = async (label: string) => {
+    const [node] = byLabel(label);
+    expect(node, label).toBeDefined();
+    await act(async () => node!.props.onPress?.({ nativeEvent: {} }));
+  };
+  const sendButton = () => byLabel(COMPOSER_WORDS.send)[0]!;
+  const field = () => byLabel("Message # Brothers")[0]!;
+  const said = () => screenText(tree!);
+
+  it("names who wrote it and its one line, in the shared words", async () => {
+    await draw();
+    expect(said()).toContain(COMPOSER_WORDS.forwardingFrom);
+    expect(said()).toContain("Maya Kim");
+    expect(said()).toContain("Rides leave at six");
+    // Where its author can't be named, the strip doesn't try.
+    await draw({ target: { ...TARGET, name: null } });
+    expect(said()).toContain(COMPOSER_WORDS.forwarding);
+    expect(said()).not.toContain(COMPOSER_WORDS.forwardingFrom);
+  });
+
+  it("draws no strip with nothing waiting", async () => {
+    await draw({ target: null });
+    expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(0);
+    expect(sendButton().props.disabled).toBe(true);
+  });
+
+  it("is removed by its own button, and nothing is forwarded", async () => {
+    const onCancelTarget = vi.fn();
+    const onForward = vi.fn(async () => undefined);
+    await draw({ onCancelTarget, onForward });
+    await press(COMPOSER_WORDS.stopForwarding);
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    expect(onForward).not.toHaveBeenCalled();
+  });
+
+  it("goes with no note at all", async () => {
+    const onForward = vi.fn(async () => undefined);
+    const onSend = vi.fn();
+    const onCancelTarget = vi.fn();
+    await draw({ onForward, onSend, onCancelTarget });
+    expect(sendButton().props.disabled).toBe(false);
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledWith("m1", "", []);
+    // Never as a message of its own.
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("sends the draft as its note, then empties it", async () => {
+    const onForward = vi.fn(async () => undefined);
+    const onDraft = vi.fn();
+    await draw({ draft: "  For Friday  ", onForward, onDraft });
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledWith("m1", "For Friday", []);
+    expect(onDraft).toHaveBeenCalledWith("");
+  });
+
+  it("steps the plus aside, and keeps waiting photos out of the forward", async () => {
+    const attach = attachOf({ photos: [photo("a", "uploading")] });
+    await draw({ attach });
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)))).toHaveLength(
+      0,
+    );
+    // A photo still going up doesn't hold a forward, which carries none.
+    expect(sendButton().props.disabled).toBe(false);
+    // Drawn again once nothing waits.
+    await draw({ attach, target: null });
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+  });
+
+  it("stays waiting with its note when it fails, and says why in the picker's words", async () => {
+    const onCancelTarget = vi.fn();
+    const onDraft = vi.fn();
+    const onForward = vi.fn(async () => {
+      throw Object.assign(new Error("gone"), { status: 404 });
+    });
+    await draw({ draft: "For Friday", onForward, onCancelTarget, onDraft });
+    await press(COMPOSER_WORDS.send);
+    expect(said()).toContain(FORWARD_UNAVAILABLE_BODY);
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(1);
+    // Send again tries again.
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledTimes(2);
+    // The line goes once the note changes.
+    await act(async () => field().props.onChangeText("For Saturday"));
+    expect(said()).not.toContain(FORWARD_UNAVAILABLE_BODY);
+  });
+
+  it("holds the field and the remove while it is on its way", async () => {
+    let land = () => undefined as void;
+    const onForward = vi.fn(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    await draw({ onForward, onCancelTarget });
+    await press(COMPOSER_WORDS.send);
+    expect(field().props.editable).toBe(false);
+    expect(sendButton().props.disabled).toBe(true);
+    const [remove] = byLabel(COMPOSER_WORDS.stopForwarding);
+    let holder = remove!.parent;
+    while (holder && holder.props.pointerEvents === undefined) {
+      holder = holder.parent;
+    }
+    expect(holder?.props.pointerEvents).toBe("none");
+    await act(async () => land());
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    expect(field().props.editable).toBe(true);
+  });
+
+  it("holds a note past a message's limit with the API's own line, before anything is sent", async () => {
+    const onForward = vi.fn(async () => undefined);
+    await draw({
+      draft: "a".repeat(CHAT_MESSAGE_CONTENT_MAX_LENGTH + 1),
+      onForward,
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).not.toHaveBeenCalled();
+    expect(said()).toContain(
+      tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+    );
+  });
+
+  it("waits offline with the line that says a forward has no outbox", async () => {
+    const onForward = vi.fn(async () => undefined);
+    await draw({ onForward, hold: COMPOSER_WORDS.forwardOffline });
+    expect(said()).toContain(COMPOSER_WORDS.forwardOffline);
+    expect(sendButton().props.disabled).toBe(true);
+    // The strip and its remove stay.
+    expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(1);
   });
 });

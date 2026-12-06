@@ -97,7 +97,13 @@ export type MessageMenuInput = {
  */
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { on } = input;
-  const rows = messageMenuRows({ ...input, canCopyText: !!input.copyText });
+  const rows = messageMenuRows({
+    ...input,
+    canCopyText: !!input.copyText,
+    // Web keeps Forward leading More's sharing rows (the phone's sheet has
+    // it in the main group, #7028).
+    forwardIn: "rare",
+  });
   const entry = (id: MessageMenuRowId): MenuEntry => {
     const label = MESSAGE_MENU_ROW_LABELS[id];
     switch (id) {

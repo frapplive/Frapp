@@ -23,10 +23,12 @@ const rows = messageMenuRows({
   canRemind: true,
   canClosePoll: false,
   canForward: true,
+  // The phone's place for Forward: the main group (#7028).
+  forwardIn: "main",
 });
 
 describe("the phone's message sheet rows", () => {
-  it("keeps web's order and words, with a line only before Report", () => {
+  it("keeps web's order and words, Forward after Reply in thread, with a line only before Report", () => {
     const all = () => undefined;
     const entries = messageSheetEntries(rows, {
       reply: all,
@@ -46,12 +48,12 @@ describe("the phone's message sheet rows", () => {
     ).toEqual([
       MESSAGE_MENU_WORDS.reply,
       MESSAGE_MENU_WORDS.replyInThread,
+      MESSAGE_MENU_WORDS.forward,
       MESSAGE_MENU_WORDS.copyText,
       MESSAGE_MENU_WORDS.save,
       MESSAGE_MENU_WORDS.unpin,
       MESSAGE_MENU_WORDS.remindMe,
       MESSAGE_MENU_WORDS.markUnread,
-      MESSAGE_MENU_WORDS.forward,
       MESSAGE_MENU_WORDS.copyLink,
       "—",
       MESSAGE_MENU_WORDS.report,

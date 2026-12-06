@@ -1039,6 +1039,12 @@ WhatsApp marks the copy "Forwarded".
     A note over a message's limit is held with the API's own too-long line before anything is sent.
     A forward that fails stays waiting with its note, with why under the field in the picker's own words (`forwardFailureBody`); Send again reuses its idempotency key until the note changes. Offline it is held with a line saying so, since a forward has no outbox.
     The phone's new chat gets the same from the same shared modules with its press-and-hold sheet (cutover step 4, #6851): #6895.
+  - Changed in #7028 by shawnatomklein-eng, 2026-12-06 (asked by Paul; closes #6895 too): the phone's new chat is built the same way, behind the preview switch.
+    Forward sits in the press-and-hold sheet's main group, right after Reply in a thread (the design review's placement on #6978, from R6Phones), where web keeps it leading More's sharing rows; one shared rule places both (`messageMenuRows`' `forwardIn`).
+    Forward to is a sheet with the same search, destinations and words, and no note field. A pick for another conversation pushes it over the one the message is in, and going back from it forwards nothing.
+    The strip, the note, the plus stepping aside, the wait while it is on its way, the too-long line, the failure line, the reused key and the offline line are web's, from the same shared modules.
+    The phone doesn't raise the keyboard when the strip appears, since a forward may go with no note.
+    A thread on the phone has no press-and-hold sheet yet (#7033), so Forward isn't offered there.
 - **What is sent.**
   `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content` and the comment's `mention_picks` creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.
