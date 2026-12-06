@@ -2,8 +2,8 @@ import { TOKEN } from "./hub-pages.js";
 /**
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
- * keys, closing an open menu on a click elsewhere, sending a form that
- * writes only once, a copy button, a button held off until a name is typed, the related issues under a new issue's title, the
+ * keys, closing an open menu on a click elsewhere, every press showing it
+ * is working until the next page draws and sending a form only once, a copy button, a button held off until a name is typed, the related issues under a new issue's title, the
  * call log's rows that open and arrive as calls are made, and every other
  * page fetching itself again when what it shows changes. Every
  * page works without it (Find is also a page, `/find`, menus are `details`,
@@ -362,29 +362,128 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     const box = event.target instanceof HTMLTextAreaElement && event.target.hasAttribute("data-send-keys") ? event.target : null;
     if (!box || !box.form || event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
     event.preventDefault();
-    if (typeof box.form.requestSubmit === "function") box.form.requestSubmit();
-    else box.form.submit();
+    sendForm(box.form);
   });
 
 `;
 
 export const SCRIPT = `(() => {
   "use strict";
-${CHAT}  // A form that writes is sent once: a second press while GitHub answers would file a second issue.
+${CHAT}  // ── Every press shows it is working, and is sent once (#7022). ──
+  // From the press until the next page draws, the pressed control is greyed and marked busy (press-styles.ts), and a thin
+  // line moves at the top of the pane once the wait passes LINE_AFTER, so a fast page does not flash it.
+  const LINE_AFTER = 120;
+  const SLOW_AFTER = 8000;
+  const GIVE_BACK_AFTER = 30000;
+  const BUSY = "bsy";
+  let lineWait = 0;
+  let slowWait = 0;
+  let giveWait = 0;
+  // A form's controls a press sends it with.
+  function submitters(form) {
+    return [...form.querySelectorAll("button[type=submit], button:not([type]), input[type=submit]")];
+  }
+  // A press opening another tab or window leaves this page as it is.
+  function elsewhere(target) {
+    return !!target && target.toLowerCase() !== "_self";
+  }
+  function bar() {
+    let line = document.querySelector("body > .ld");
+    if (!line) {
+      line = document.createElement("div");
+      line.className = "ld";
+      line.setAttribute("aria-hidden", "true");
+      line.appendChild(document.createElement("i"));
+      document.body.appendChild(line);
+    }
+    return line;
+  }
+  // Everything given back: on a page come back to with Back (pageshow), and after GIVE_BACK_AFTER with no answer.
+  function idle() {
+    window.clearTimeout(lineWait);
+    window.clearTimeout(slowWait);
+    window.clearTimeout(giveWait);
+    const line = document.querySelector("body > .ld");
+    if (line) line.classList.remove("on");
+    for (const node of document.querySelectorAll("." + BUSY)) {
+      node.classList.remove(BUSY);
+      node.removeAttribute("aria-busy");
+      if (node.hasAttribute("data-was-title")) {
+        const was = node.getAttribute("data-was-title");
+        if (was) node.setAttribute("title", was);
+        else node.removeAttribute("title");
+        node.removeAttribute("data-was-title");
+      }
+    }
+    for (const form of document.querySelectorAll("form[data-sent]")) delete form.dataset.sent;
+  }
+  // The pressed control, and every other control of its form, until the next page draws.
+  function going(control, form) {
+    for (const said of document.querySelectorAll(".nans")) said.remove();
+    const marked = new Set([control, ...(form ? submitters(form) : [])].filter(Boolean));
+    for (const node of marked) {
+      node.classList.add(BUSY);
+      node.setAttribute("aria-busy", "true");
+    }
+    window.clearTimeout(lineWait);
+    window.clearTimeout(slowWait);
+    window.clearTimeout(giveWait);
+    lineWait = window.setTimeout(() => bar().classList.add("on"), LINE_AFTER);
+    slowWait = window.setTimeout(() => {
+      if (!control || !control.classList.contains(BUSY) || control.hasAttribute("data-was-title")) return;
+      control.setAttribute("data-was-title", control.getAttribute("title") || "");
+      control.setAttribute("title", "Still working");
+    }, SLOW_AFTER);
+    giveWait = window.setTimeout(() => {
+      idle();
+      if (!control || !control.isConnected) return;
+      const said = document.createElement("span");
+      said.className = "nans";
+      said.setAttribute("role", "status");
+      said.textContent = "No answer. Try again.";
+      control.after(said);
+    }, GIVE_BACK_AFTER);
+  }
+  // A form the script sends itself goes the way a press does, so it is marked and sent once too.
+  function sendForm(form) {
+    if (typeof form.requestSubmit === "function") return form.requestSubmit();
+    if (form.dataset.sent) return;
+    form.dataset.sent = "1";
+    going(submitters(form)[0], form);
+    form.submit();
+  }
+  // A form already sent takes no second send: caught first, before any other handler, so two taps in one frame send once.
   document.addEventListener("submit", (event) => {
-    const form = event.target instanceof HTMLFormElement && event.target.hasAttribute("data-once") ? event.target : null;
-    if (!form) return;
-    if (form.dataset.sent) return event.preventDefault();
+    const form = event.target instanceof HTMLFormElement ? event.target : null;
+    if (!form || !form.dataset.sent) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  // Every form, once nothing else has taken its send over (the Hub's composer sends by itself and draws its own message).
+  document.addEventListener("submit", (event) => {
+    const form = event.target instanceof HTMLFormElement ? event.target : null;
+    if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target"))) return;
     form.dataset.sent = "1";
     // What is being sent no longer needs keeping; a refusal comes back from the server with it.
-    if (form.querySelector("input[data-related]")) {
+    if (form.hasAttribute("data-once") && form.querySelector("input[data-related]")) {
       try {
         window.sessionStorage.removeItem("new-issue");
       } catch (error) {
         // Nothing was kept.
       }
     }
-    for (const button of form.querySelectorAll("button[type=submit]")) button.classList.add("off");
+    going(event.submitter || submitters(form)[0], form);
+  });
+  // A link already pressed takes no second press, so a link that writes through a confirm step is not followed twice.
+  document.addEventListener("click", (event) => {
+    const link = event.target instanceof Element ? event.target.closest("a[href]." + BUSY) : null;
+    if (!link) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  // Come back with Back: the page is shown as it was left, so nothing stays greyed.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) idle();
   });
   // A copy button puts its text on the clipboard and says so for a moment, in its own title.
   document.addEventListener("click", (event) => {
@@ -654,9 +753,10 @@ ${CHAT}  // A form that writes is sent once: a second press while GitHub answers
     let held = null;
     // The page could not be fetched as itself (signed out, or gone) while the person was busy: it loads whole once they are not.
     let gone = false;
-    // Something the person is in the middle of: a menu or dialog open, a field in the pane in use or typed in, or a form sent and not yet answered.
+    // Something the person is in the middle of: a menu or dialog open, a field in the pane in use or typed in, a form sent and not yet
+    // answered, or a press still on its way to the next page.
     const busy = () => {
-      if (document.querySelector("dialog[open], details.menu[open]") || pane.querySelector("form[data-sent]")) return true;
+      if (document.querySelector("dialog[open], details.menu[open], [aria-busy=true]") || pane.querySelector("form[data-sent]")) return true;
       const at = document.activeElement;
       if (at && pane.contains(at) && !inComposer(at) && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) && at.type !== "submit") return true;
       for (const field of pane.querySelectorAll("textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit])")) {
@@ -825,6 +925,21 @@ ${CHAT}  // A form that writes is sent once: a second press while GitHub answers
     document.addEventListener("visibilitychange", wake);
     window.addEventListener("online", wake);
   }
+
+  // A link that leaves the page (#7022): marked working until the next page draws. A press another listener already took over is left
+  // alone, and so is the Find menu's opener (its listener comes after this one). A new tab, a download, another site and a place on
+  // this same page leave this page as it is.
+  document.addEventListener("click", (event) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+    if (!link || link.hasAttribute("download") || link.hasAttribute("data-find") || elsewhere(link.getAttribute("target"))) return;
+    const href = link.getAttribute("href") || "";
+    if (href.startsWith("#")) return;
+    const to = new URL(link.href, document.baseURI);
+    const here = new URL(document.URL);
+    if (to.origin !== here.origin || (to.hash && to.pathname === here.pathname && to.search === here.search)) return;
+    going(link, null);
+  });
 
   const dialog = document.getElementById("find");
   if (!dialog || typeof dialog.showModal !== "function") return;
