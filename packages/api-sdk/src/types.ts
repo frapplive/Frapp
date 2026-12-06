@@ -10430,6 +10430,10 @@ export interface components {
             created_at: string;
             /** @description Whether checking in now needs the officer's rotating code, so a client says to scan rather than offering a Check in the server would refuse. False when it cannot be worked out; the check-in route stays the authority. */
             check_in_needs_code: boolean;
+            /** @description Whether the viewer takes this event's attendance (Take attendance's marks): an officer who can edit events, or its creator while it carries no points, or whatever it carries when nobody in the chapter can edit events. False on an event that takes no attendance. The marks routes stay the authority. */
+            can_take_attendance: boolean;
+            /** @description Whether the viewer decides this event's excuses: an officer who can edit events, or its creator (never their own excuse). The excuse routes stay the authority. */
+            can_decide_excuses: boolean;
         };
         CreateEventDto: {
             name: string;

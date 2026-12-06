@@ -85,6 +85,7 @@ export {
   TIME_OF_DAY,
   timeSpanMinutes,
 } from "./date-entry";
+export { datedEventDays, eventDayKeys, eventsByDay } from "./event-days";
 export { nextUpLine } from "./next-up";
 export {
   datedDaysThisYear,

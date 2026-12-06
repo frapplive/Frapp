@@ -26,6 +26,86 @@ describe('EventService', () => {
     } = await createEventServiceFixture());
   });
 
+  // #7000: the event read says who takes attendance and decides excuses,
+  // from the rule the routes refuse by, so no client copies it.
+  describe('organizerPowers', () => {
+    const member = { user_id: 'creator-1', role_ids: [] };
+    const asCreator = { ...baseEvent, created_by: 'creator-1' };
+
+    it('lets an officer who can edit events do both', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      await expect(
+        service.organizerPowers(baseEvent, 'ch-1', 'officer-1'),
+      ).resolves.toEqual({
+        can_take_attendance: true,
+        can_decide_excuses: true,
+      });
+    });
+
+    it('lets the creator take a no-points event, without reading the holders', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await expect(
+        service.organizerPowers(
+          { ...asCreator, point_value: 0 },
+          'ch-1',
+          'creator-1',
+        ),
+      ).resolves.toEqual({
+        can_take_attendance: true,
+        can_decide_excuses: true,
+      });
+      expect(mockRbacService.findUserIdsWithPermissions).not.toHaveBeenCalled();
+    });
+
+    it('keeps the creator off a points event while an officer can take it', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      await expect(
+        service.organizerPowers(asCreator, 'ch-1', 'creator-1'),
+      ).resolves.toEqual({
+        can_take_attendance: false,
+        can_decide_excuses: true,
+      });
+    });
+
+    it('lets the creator take a points event when nobody can edit events (Paul, 2026-12-02)', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+      mockRbacService.findUserIdsWithPermissions.mockResolvedValue([]);
+      await expect(
+        service.organizerPowers(asCreator, 'ch-1', 'creator-1'),
+      ).resolves.toEqual({
+        can_take_attendance: true,
+        can_decide_excuses: true,
+      });
+    });
+
+    it('gives anyone else neither', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue({
+        user_id: 'member-1',
+        role_ids: [],
+      });
+      await expect(
+        service.organizerPowers(asCreator, 'ch-1', 'member-1'),
+      ).resolves.toEqual({
+        can_take_attendance: false,
+        can_decide_excuses: false,
+      });
+    });
+
+    it('takes no attendance on a calendar-only event, even for an officer', async () => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+      await expect(
+        service.organizerPowers(
+          { ...baseEvent, calendar_only: true },
+          'ch-1',
+          'officer-1',
+        ),
+      ).resolves.toEqual({
+        can_take_attendance: false,
+        can_decide_excuses: true,
+      });
+    });
+  });
+
   // #4808: the reads tell web when a check-in without the code is refused.
   describe('checkInNeedsCode', () => {
     // baseEvent: 18:00–19:00 UTC, check-in opens 10 minutes before.

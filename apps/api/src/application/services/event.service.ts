@@ -29,9 +29,11 @@ import {
 } from './event-announcement.service';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
+  eventOrganizerRole,
   filterVisibleEvents,
   isEventVisibleTo,
   isEventVisibleWith,
+  organizerTakesAttendance,
   type EventViewer,
 } from './event-role-targeting';
 import {
@@ -232,6 +234,33 @@ export class EventService {
       });
       return false;
     }
+  }
+
+  /**
+   * What the viewer may do as the event's organizer, for the event read
+   * (#7000): `can_take_attendance` when Take attendance would let them in
+   * (`organizerTakesAttendance`, on an event that takes attendance at all),
+   * and `can_decide_excuses` when they decide its excuses (any organizer;
+   * `EventExcuseService.canDecide`, which still keeps a creator off their
+   * own). The client reads these rather than copying the rule, whose last
+   * part (nobody in the chapter holds `events:update`) it cannot know. The
+   * routes stay the authority.
+   */
+  async organizerPowers(
+    event: Event,
+    chapterId: string,
+    viewerId: string,
+  ): Promise<{ can_take_attendance: boolean; can_decide_excuses: boolean }> {
+    const role = await eventOrganizerRole(event, chapterId, viewerId, {
+      rbac: this.rbac,
+      memberRepo: this.memberRepo,
+    });
+    return {
+      can_take_attendance:
+        eventTakesAttendance(event) &&
+        (await organizerTakesAttendance(event, role, chapterId, this.rbac)),
+      can_decide_excuses: role !== null,
+    };
   }
 
   /**
