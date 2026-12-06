@@ -194,7 +194,7 @@ describe("a search inside a conversation on the phone", () => {
     search.answer = answer([hit("m1", "c1", "u2", "Dues are due Friday")]);
     const jumped: string[] = [];
     function Listener() {
-      useJumpRequests("c1", (id) => jumped.push(id));
+      useJumpRequests("c1", (id) => jumped.push(id), true);
       return null;
     }
     await draw();
@@ -239,10 +239,71 @@ describe("a search inside a conversation on the phone", () => {
     expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.searchFailed);
   });
 
-  it("puts the From pick on the pill in web's words", async () => {
+  it("puts the From pick on the pill in web's words, and asks for that sender", async () => {
     await draw();
-    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.from);
-    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.date);
+    const from = tree!.root.find(
+      (node) =>
+        node.props.label === SIDE_PANE_WORDS.from &&
+        typeof node.props.onChange === "function" &&
+        Array.isArray(node.props.options),
+    );
+    await act(async () => from.props.onChange("u2"));
+    expect(screenText(tree!)).toContain(
+      SIDE_PANE_WORDS.fromPicked("Ravi Shah"),
+    );
+    await type("dues");
+    expect(last()?.filters).toEqual({ channelId: "c1", fromUserId: "u2" });
+  });
+
+  it("says the Date filter by its name until a range is picked", async () => {
+    await draw();
+    expect(
+      pressables().some(
+        (node) =>
+          node.props.accessibilityLabel ===
+          `${SIDE_PANE_WORDS.date}, ${SIDE_PANE_WORDS.date}`,
+      ),
+    ).toBe(true);
+  });
+
+  it("lights the searched words in a result", async () => {
+    search.answer = answer([hit("m1", "c1", "u2", "Dues are due Friday")]);
+    await draw();
+    await type("due");
+    const marks = tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          (() => {
+            const style = Object.assign(
+              {},
+              ...[node.props.style].flat(Infinity).filter(Boolean),
+            ) as Record<string, unknown>;
+            return "backgroundColor" in style && "borderRadius" in style;
+          })(),
+      )
+      .map((node) => node.props.children);
+    expect(marks).toEqual(["Due", "due"]);
+  });
+
+  it("tries a failed search again from its card", async () => {
+    const refetch = vi.fn();
+    search.answer = {
+      isFetching: false,
+      isError: true,
+      error: { status: 503 },
+      refetch,
+    };
+    await draw();
+    await type("dues");
+    const retry = pressables().find((node) =>
+      screenText({ root: node } as unknown as ReactTestRenderer).includes(
+        "Try again",
+      ),
+    );
+    expect(retry).toBeDefined();
+    await act(async () => retry!.props.onPress());
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });
 

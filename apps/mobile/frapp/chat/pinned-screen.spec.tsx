@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   >,
   setPinned: vi.fn(async () => undefined),
   invalidate: vi.fn(),
+  toasts: [] as string[],
 }));
 
 vi.mock("react-native", async () => {
@@ -63,6 +64,12 @@ vi.mock("@repo/hooks", async () => {
     }),
   };
 });
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
 vi.mock("@repo/hooks/mention-chips", () => ({
   useMentionChips: () => () => false,
 }));
@@ -78,6 +85,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
 }));
 
 import { useRouter } from "expo-router";
+import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
   MESSAGE_MENU_WORDS,
   moreLabel,
@@ -110,6 +118,7 @@ describe("a conversation's pinned messages on the phone", () => {
     state.isError = false;
     state.permissions = [];
     state.channel = { id: "c1", name: "general", type: "TEXT" };
+    state.toasts = [];
     resetJumpRequests();
   });
   afterEach(() => {
@@ -158,7 +167,7 @@ describe("a conversation's pinned messages on the phone", () => {
     state.pins = [pin("a")];
     const jumped: string[] = [];
     function Listener() {
-      useJumpRequests("c1", (id) => jumped.push(id));
+      useJumpRequests("c1", (id) => jumped.push(id), true);
       return null;
     }
     await draw();
@@ -192,13 +201,28 @@ describe("a conversation's pinned messages on the phone", () => {
     });
   });
 
-  it("offers no Unpin in the audit log", async () => {
+  it("offers Unpin in the audit log too, as the shared rule and the server allow", async () => {
     state.pins = [pin("a")];
     state.permissions = ["channels:manage"];
     state.channel = { ...state.channel, is_audit_log: true };
     await draw();
     await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
-    expect(menuRows()).toEqual([SIDE_PANE_WORDS.goToMessage]);
+    expect(menuRows()).toEqual([
+      SIDE_PANE_WORDS.goToMessage,
+      MESSAGE_MENU_WORDS.unpin,
+    ]);
+  });
+
+  it("says the server's reason when an unpin is refused", async () => {
+    state.pins = [pin("a")];
+    state.permissions = ["channels:manage"];
+    state.setPinned.mockImplementationOnce(async () => {
+      throw new MemberFacingError("You can't unpin in this channel.");
+    });
+    await draw();
+    await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
+    await press(MESSAGE_MENU_WORDS.unpin);
+    expect(state.toasts).toEqual(["You can't unpin in this channel."]);
   });
 
   it("leaves out a blocked member's pin and a deleted one, and counts only the first", async () => {

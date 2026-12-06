@@ -382,7 +382,7 @@ function Conversation({
     loadNewer,
     consumeNamed,
   });
-  useJumpRequests(channel.id, jumping.jumpTo);
+  useJumpRequests(channel.id, jumping.jumpTo, focused);
 
   // A loaded window whose every message was deleted draws no rows, so no
   // list is there to reach its end and ask for older ones: ask here, page by

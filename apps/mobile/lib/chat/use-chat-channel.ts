@@ -48,8 +48,8 @@
  *    the comment on that effect has the ordering it protects.
  * 7. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
  *    for s05; web keeps the channel's tail on disk for its first paint. Both
- *    have `loadNewer` for jump-to-message, but mobile's re-reads the newest
- *    page where web's reads forward from its newest row.
+ *    have `loadNewer` for jump-to-message; web's also settles heavy-command
+ *    notices (`mergePersistedNotices`), which mobile has none of.
  *
  * Imports stay subpath-only for the same reason the runtime's do.
  */
@@ -93,14 +93,22 @@ import {
   type ChatErrorFn,
 } from "@repo/chat-core/chat-client";
 import {
+  cacheFromPage,
   emptyCache,
+  mergeUnheldRows,
+  newestConfirmed,
+  reconcileNewestPage,
   removeMessage,
   selectMessages,
+  trimOlderThan,
 } from "@repo/chat-core/cache";
 import {
   createHistoryPageFetcher,
   createHistoryPager,
+  OLDER_PAGE_LIMIT,
   olderHistoryView,
+  SinceCursorNotFoundError,
+  type HistoryPage,
   type LoadOlderResult,
 } from "@repo/chat-core/history";
 import {
@@ -273,10 +281,9 @@ export interface UseChatChannelResult {
   /**
    * Reads what arrived after the newest loaded message, for a jump to one
    * message (#6993, `frapp/chat/message-jump.ts`): a target may be newer than
-   * the cache as easily as older. The phone reads the newest page again,
-   * folded into the cache (`readNewestPage`), where web reads forward from
-   * its newest row; older pages it didn't re-read go, and paging back brings
-   * them again. Resolves `null` when the read failed, as web's does.
+   * the cache as easily as older. Web's read: forward from the newest
+   * confirmed row, merged, so the older pages loaded stay. Resolves how many
+   * rows it added, or `null` when the read failed.
    */
   loadNewer: () => Promise<number | null>;
   /** `null` until the viewer's app user resolves; own-message styling keys off it. */
@@ -523,13 +530,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   // pager, which also keeps where each channel's history starts and each
   // channel's older-page status — per channel, because this screen stays
   // mounted across channel switches. Web's hook reads through the same one.
+  const fetchPage = useMemo(
+    () => createHistoryPageFetcher(apiClient, supabase),
+    [apiClient, supabase],
+  );
   const pager = useMemo(
-    () =>
-      createHistoryPager(
-        queryClient,
-        createHistoryPageFetcher(apiClient, supabase),
-      ),
-    [queryClient, apiClient, supabase],
+    () => createHistoryPager(queryClient, fetchPage),
+    [queryClient, fetchPage],
   );
   const pagerState = useSyncExternalStore(pager.subscribe, pager.getSnapshot);
 
@@ -582,11 +589,55 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [channelId, pager],
   );
 
+  // What arrived after the newest loaded row, for a jump to one message
+  // (#6993): its target may be newer than the cache as easily as older. Web's
+  // read (`apps/web/lib/chat/use-chat-channel.ts`, `loadNewer`), for the same
+  // reasons: it reads forward from the newest confirmed row and merges, so
+  // the older pages already loaded stay and paging back goes on from them. A
+  // full page may sit past a hole (#2807), so it is folded in as the newest
+  // page (`reconcileNewestPage`) and paging back runs through the hole. A
+  // `since` row the server no longer holds means the cache can't vouch for
+  // its confirmed rows up to that instant: those go, and the newest page is
+  // read instead. Its own read, never the channel query's refetch, so a
+  // failure is the jump's to report ("error"), never the channel's load
+  // error. Resolves how many rows it added, or `null` when it failed.
   const loadNewer = useCallback(async (): Promise<number | null> => {
     if (!channelId) return 0;
-    const result = await refetch();
-    return result.isError ? null : 0;
-  }, [channelId, refetch]);
+    const key = chatMessagesKey(channelId);
+    const newest = newestConfirmed(queryClient.getQueryData<ChannelCache>(key));
+    if (!newest) return 0;
+    try {
+      let goneAt: number | null = null;
+      let page: HistoryPage;
+      try {
+        page = await fetchPage(channelId, {
+          limit: OLDER_PAGE_LIMIT,
+          since: newest.id,
+        });
+      } catch (error) {
+        if (!(error instanceof SinceCursorNotFoundError)) throw error;
+        goneAt = Date.parse(newest.created_at);
+        page = await fetchPage(channelId, { limit: OLDER_PAGE_LIMIT });
+      }
+      const { rows, actions, actionsIncomplete } = page;
+      // Merged once, like an older page, so partial tallies would stay.
+      if (actionsIncomplete) return null;
+      const full = rows.length >= OLDER_PAGE_LIMIT;
+      let added = 0;
+      queryClient.setQueryData<ChannelCache>(key, (current) => {
+        if (!current) return current;
+        const held =
+          goneAt === null ? current : trimOlderThan(current, goneAt + 1);
+        added = rows.filter((row) => !current.byId[row.id]).length;
+        return full
+          ? reconcileNewestPage(held, cacheFromPage(rows, actions))
+          : mergeUnheldRows(held, rows, actions).cache;
+      });
+      return added;
+    } catch {
+      return null;
+    }
+  }, [channelId, fetchPage, queryClient]);
 
   // Ref-counted realtime attach. `useChatRuntime` configures the manager but
   // deliberately does not subscribe — the screen owns its own pair, and the

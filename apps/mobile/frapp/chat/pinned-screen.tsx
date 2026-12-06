@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { setMessagePinned } from "@repo/chat-core/chat-client";
+import { canChangeMessagePin } from "@repo/chat-core/message-actions";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay } from "@repo/formatting";
 import {
@@ -12,6 +13,7 @@ import {
   useMyPermissions,
   usePinnedMessages,
 } from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
   can,
@@ -40,8 +42,10 @@ import { useScreenChannel } from "./screen-channel";
  * web's `PinnedPane`, R15Messages), pushed over it from its More: each pin
  * as the whole message, newest pin first. A press goes back to the
  * conversation and to the message (`jump-request.ts`), as does Go to
- * message in the pin's own More; Unpin is there only for people who can
- * pin (`channels:manage`, not in the audit log), as on web.
+ * message in the pin's own More; Unpin is there for people who can pin, by
+ * the shared rule the press-and-hold sheet and the server use
+ * (`canChangeMessagePin`: `channels:manage`, and in the audit log a pin
+ * from before it was read-only can still come off).
  *
  * It lists every pin the conversation has (`GET /v1/channels/{id}/pins`),
  * not only those already loaded. A pin from a member the viewer blocked is
@@ -55,8 +59,8 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
   const pins = usePinnedMessages(channelId);
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
-  const canUnpin =
-    can("channels:manage", permissions) && channel?.is_audit_log !== true;
+  const canManage = can("channels:manage", permissions);
+  const isAuditLog = channel?.is_audit_log === true;
   const unpin = useUnpin(channelId);
 
   const { shown, hidden } = useMemo(() => {
@@ -104,7 +108,7 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
           <PinnedMessage
             key={message.id}
             message={message}
-            canUnpin={canUnpin}
+            canUnpin={canChangeMessagePin(message, canManage, isAuditLog)}
             onGo={go}
             onUnpin={unpin}
           />
@@ -136,7 +140,9 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
 
 /**
  * Unpins one message: the same write the press-and-hold sheet's Unpin
- * makes, then the list is read again. A refusal is said, in web's words.
+ * makes, then the list is read again. A refusal says the server's reason
+ * where chat-core has one (`withFailureMessage`), else web's pinned list's
+ * words.
  */
 function useUnpin(channelId: string) {
   const ctx = useChatActionContext().ctx;
@@ -149,7 +155,9 @@ function useUnpin(channelId: string) {
         { channelId, messageId, pinned: false },
       );
     }, SIDE_PANE_WORDS.unpinFailed)
-      .catch(() => toast({ line: SIDE_PANE_WORDS.unpinFailed }))
+      .catch((error: unknown) =>
+        toast({ line: errorCopy(error, SIDE_PANE_WORDS.unpinFailed) }),
+      )
       .finally(
         () =>
           void queryClient.invalidateQueries({

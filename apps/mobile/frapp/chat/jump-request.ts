@@ -9,7 +9,11 @@ import { useEffect, useRef } from "react";
  *
  * One ask at a time: a newer one replaces any the conversation hasn't taken.
  * An ask for another conversation waits for that one; nothing takes it from
- * this one.
+ * this one. Only the conversation in front takes it, so it waits for the
+ * back to land: the stack can hold the same conversation twice (a search
+ * hit in another conversation, then one back in the first), and the copy
+ * under the other screens must never take an ask meant for the one the
+ * member is going back to.
  */
 type JumpAsk = { channelId: string; messageId: string };
 
@@ -31,18 +35,20 @@ function takeJump(channelId: string): string | null {
 }
 
 /**
- * Hands each ask for `channelId` to `jumpTo`, once: one left before the
- * conversation listened, and each one after.
+ * Hands each ask for `channelId` to `jumpTo`, once, while `focused`: one left
+ * before the conversation came to the front, and each one after.
  */
 export function useJumpRequests(
   channelId: string,
   jumpTo: (messageId: string) => void,
+  focused: boolean,
 ): void {
   const jumpRef = useRef(jumpTo);
   useEffect(() => {
     jumpRef.current = jumpTo;
   }, [jumpTo]);
   useEffect(() => {
+    if (!focused) return;
     const take = () => {
       const messageId = takeJump(channelId);
       if (messageId) jumpRef.current(messageId);
@@ -52,7 +58,7 @@ export function useJumpRequests(
     return () => {
       listeners.delete(take);
     };
-  }, [channelId]);
+  }, [channelId, focused]);
 }
 
 /** For specs: forget any ask left waiting. */
