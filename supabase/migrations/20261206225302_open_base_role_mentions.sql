@@ -15,13 +15,26 @@
 --   follows it. So a member who is not an officer typing `@Brothers` was
 --   silently pinging nobody.
 --
--- No chapter chose either state: every staging chapter still had both off
--- when this was written. So every one is turned on. The seeds
--- (`DEFAULT_SYSTEM_ROLES`, the council profiles) start them on from now.
--- Only the two switches change; no other column or row is written.
+-- Those defaults were the code's, not a chapter's, so each is turned on,
+-- except where an officer chose it: a role whose latest audited `@` change
+-- (`role_updated` in `chapter_audit_log`, `diff.mentionable`) switched it
+-- off keeps it off. That also keeps a council that closed its Delegate role
+-- (keyed MEMBER, seeded on) closed. No staging role had such a change when
+-- this was written. The seeds (`DEFAULT_SYSTEM_ROLES`, the council profiles)
+-- start both on from now.
+-- Only the switch changes; no other column or row is written.
 -- Idempotent: a second run matches no row.
 
-update public.roles
+update public.roles r
    set mentionable = true
- where system_key in ('EVERYONE', 'MEMBER')
-   and mentionable = false;
+ where r.system_key in ('EVERYONE', 'MEMBER')
+   and r.mentionable = false
+   and coalesce((
+         select (a.diff -> 'mentionable' ->> 'to')::boolean
+           from public.chapter_audit_log a
+          where a.action = 'role_updated'
+            and a.target_id::text = r.id::text
+            and a.diff ? 'mentionable'
+          order by a.created_at desc
+          limit 1
+       ), true);

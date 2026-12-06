@@ -705,9 +705,9 @@ function nameIsFree(name: string): boolean {
  *
  * A tier holding the Everyone role, or since #5802 the Actives role (the old
  * Everyone row), reaches nearly the whole chapter, so it is `@everyone` under
- * another name: it also follows that role's switch (#4191, officers only by
- * default), or `@Members` would let any member ping everyone past the rule
- * `@everyone` keeps.
+ * another name: it also follows that role's switch (#4191; on by default since
+ * #7107), or `@Members` would let any member ping everyone after a chapter
+ * closed `@everyone`.
  */
 function mentionTierViews(
   tiers: readonly RoleTier[],
