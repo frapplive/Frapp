@@ -5,7 +5,7 @@
 **Schema (`frapp-chat` IndexedDB):**
 
 ```text
-drafts([userId+channelId] PK, body, updatedAt)
+drafts([userId+channelId] PK, body, picks?, updatedAt)
 outbox([userId+chapterId+clientId] PK, channelId, body, kind?, payload?, replyToId?, attempts, queuedAt, status: "queued"|"failed", lastError?)
 ```
 

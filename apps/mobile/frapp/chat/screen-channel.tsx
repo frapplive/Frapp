@@ -27,6 +27,10 @@ export type ScreenChannel = {
   archived_at?: string | null;
   /** Always formal (#3787): everyone sees it in Cozy. */
   display_locked?: boolean | null;
+  /** A direct conversation's people, which name it. */
+  member_ids?: string[] | null;
+  /** A direct conversation the member hid from Messages. */
+  hidden?: boolean;
 };
 
 /**

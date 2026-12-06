@@ -56,10 +56,12 @@
  * for the boundary to hold. Deleting them would be the one thing §5 forbids —
  * they are composed-but-unsent messages, and on a *phone* (unlike a shared
  * browser) they were almost certainly written by the member still holding it.
- * So they are simply never read again. The `chat:v2:` prefixes below are
+ * So they are simply never read again. The versioned prefixes below
+ * (`chat:v2:outbox:`, and the draft's, `chat:v3:draft:` since #6844) are
  * deliberately chosen not to nest under the old `chat:outbox:` / `chat:draft:`
  * namespaces, so a future sweep that wants them can match the old prefixes
- * without any risk of matching a live key.
+ * without any risk of matching a live key. `chat:v2:draft:` is no longer
+ * live: it is read once per channel and moved (`draft-store.ts`).
  */
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -80,7 +82,17 @@ import type { ChatScope } from "./chat-scope";
  * by the old prefix — delete every live row instead.
  */
 const OUTBOX_PREFIX = "chat:v2:outbox:";
-const DRAFT_PREFIX = "chat:v2:draft:";
+/**
+ * `v3` since #6844: a draft is a JSON record of its words and the `@` and `+`
+ * picks in them, where `chat:v2:draft:` held the words as a bare string. A
+ * new prefix rather than JSON under the old one, because a bare string and a
+ * record can't be told apart for certain (a member may type `{"body":…}`),
+ * and a build from before the change (an update rolled back) would show the
+ * record as the member's draft. `draft-store.ts` reads a `v2` draft once, as
+ * words with nothing picked, and removes it.
+ */
+const DRAFT_PREFIX = "chat:v3:draft:";
+const WORDS_ONLY_DRAFT_PREFIX = "chat:v2:draft:";
 
 type Storage = Pick<typeof AsyncStorage, "getItem" | "setItem" | "removeItem">;
 
@@ -99,6 +111,14 @@ export function outboxKey(scope: ChatScope): string {
  */
 export function draftKey(scope: ChatScope, channelId: string): string {
   return `${DRAFT_PREFIX}${scope.userId}:${channelId}`;
+}
+
+/**
+ * Where the same draft lived as words alone, before #6844. Read once by
+ * `draft-store.ts` and removed; nothing writes it.
+ */
+export function wordsOnlyDraftKey(scope: ChatScope, channelId: string): string {
+  return `${WORDS_ONLY_DRAFT_PREFIX}${scope.userId}:${channelId}`;
 }
 
 /**

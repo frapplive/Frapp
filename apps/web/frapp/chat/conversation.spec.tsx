@@ -86,6 +86,9 @@ const page = vi.hoisted(() => ({
   kit: null as unknown,
   threadTools: null as unknown,
   edit: vi.fn(async () => undefined),
+  /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
+  draftPicks: { people: [], links: [] } as unknown,
+  setDraftPicks: (() => undefined) as (picks: unknown) => void,
   /** What `useComposerMentions` answers: who `@` offers here. */
   mentions: { members: [], roles: [] } as unknown,
   act: vi.fn(async () => undefined),
@@ -118,6 +121,19 @@ vi.mock("@tanstack/react-query", () => ({
     setQueryData: page.setQueryData,
   }),
 }));
+// `useNotificationLevel` reads these inside `@repo/hooks`, so they are
+// mocked where it imports them from.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useChannelNotificationPreferences: () => ({
+    data: ["c1", "d1", "g1"].map((channel_id) => ({
+      channel_id,
+      level: "all",
+      source: "member_default",
+    })),
+  }),
+  useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useBookmarkedMessageIds: () => new Set<string>(),
@@ -140,14 +156,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: false,
     refetch: vi.fn(),
   }),
-  useChannelNotificationPreferences: () => ({
-    data: ["c1", "d1", "g1"].map((channel_id) => ({
-      channel_id,
-      level: "all",
-      source: "member_default",
-    })),
-  }),
-  useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
   useSidebarPreferences: () => ({ pinnedIds: page.pinnedIds }),
   useSidebarPinsKnown: () => true,
   useSetChannelPinned: () => ({ mutate: page.pinToTop }),
@@ -232,6 +240,8 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     connection: "connected",
     draft: "",
     setDraft: vi.fn(),
+    draftPicks: page.draftPicks,
+    setDraftPicks: page.setDraftPicks,
     typingUsers: page.typingUsers,
     emitTyping: vi.fn(),
     send: page.send,
@@ -823,6 +833,12 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       attachments: [photo],
       mentionPicks: [pick],
     });
+  });
+
+  it("gives the composer the channel draft's picks to keep, so they are stored with its words (#6844)", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer!.draftPicks).toBe(page.draftPicks);
+    expect(page.composer!.onDraftPicksChange).toBe(page.setDraftPicks);
   });
 
   it("gives its @ list to the composer and to a thread's reply, and an edit's picks to the save (#6450 step 3d)", () => {

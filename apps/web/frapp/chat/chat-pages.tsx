@@ -10,23 +10,22 @@ import {
   type ChannelLatestMessage,
 } from "@repo/chat-core/channel-preview";
 import {
-  compareLatestFirst,
-  dmChannelIdOf,
+  conversationTitle,
   HIDDEN_CONVERSATIONS_LABEL,
   landingChannelId,
   lastChannelLandingId,
   MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
+  orderConversations,
   otherMemberId,
-  resolveAuthorLabel,
-  resolveAuthorName,
+  previewNames,
   sidebarUnreadCounts,
   useActiveChapterId,
   useChannelLatestMessages,
   useChannels,
   useChannelUnreadCounts,
-  useGetOrCreateDm,
   useMemberDisplayNames,
+  useReopenConversation,
   useSidebarPreferences,
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
@@ -68,7 +67,6 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Conversation } from "./conversation";
-import { conversationTitle } from "./conversation-title";
 import { hasNewMessageDraft, subscribeNewMessageDrafts } from "./first-message";
 import { NewMessagePane } from "./new-message-pane";
 import { withMessage, withThread } from "./side-pane";
@@ -215,9 +213,7 @@ export function MessagesPage() {
       ? channelPreviewLine(row, {
           isOneToOne: channel.type === "DM",
           viewerId,
-          nameOf: (author) => resolveAuthorName(author, names.nameFor),
-          fallbackLabel: (author) =>
-            resolveAuthorLabel(author, names.nameFor, null),
+          ...previewNames(names.nameFor),
         })
       : NO_MESSAGES_PREVIEW;
   };
@@ -233,18 +229,10 @@ export function MessagesPage() {
     />
   );
   // Opening a hidden conversation is what brings it back to the list.
-  const { mutateAsync: reopenDm, isPending: reopening } = useGetOrCreateDm({
-    awaitRefetch: false,
+  const reopen = useReopenConversation(viewerId, {
+    onOpen: (channelId) => router.push(chatAddress(channelId, "direct")),
+    onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
   });
-  const reopen = (channel: ChatChannel) => {
-    const other = otherMemberId(channel, viewerId);
-    if (!other || reopening) return;
-    void reopenDm({ member_id: other }).then(
-      (dm) =>
-        router.push(chatAddress(dmChannelIdOf(dm) ?? channel.id, "direct")),
-      () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
-    );
-  };
   const row = (channel: ChatChannel, onOpen: () => void, folded = false) => {
     // A hidden conversation's last line isn't read: only its name.
     const kept = folded || channel.hidden === true;
@@ -453,23 +441,6 @@ function useChapterChannels() {
     [query.data],
   );
   return { channels, query };
-}
-
-/**
- * Direct conversations as Messages lists them: newest first, and those the
- * member pinned ahead of the rest (the sort is stable).
- */
-export function orderConversations<T extends { id: string }>(
-  conversations: readonly T[],
-  by: {
-    latestAt: (conversation: T) => string | undefined;
-    title: (conversation: T) => string;
-    pinned: (conversation: T) => boolean;
-  },
-): T[] {
-  return [...conversations]
-    .sort(compareLatestFirst<T>(by.latestAt, by.title))
-    .sort((a, b) => Number(!by.pinned(a)) - Number(!by.pinned(b)));
 }
 
 /** What a chat page shows for its address. */
