@@ -201,17 +201,18 @@ const ROUND_TRIP_EVERY_MS = 30_000;
 /** How long one person's sidebar is kept, unless a change it shows is announced first. */
 const SIDEBAR_KEPT_MS = 5_000;
 
-/** Where each kind the old Hub landing listed lives now (#6948): its "Show all" links, kept working. */
+/** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076): its "Show all" links, kept working. */
 const SHOWN_AT: Record<WaitingKind, string> = {
-  merge: "/pulls",
-  agents: "/agents",
+  merge: "/inbox#merge",
+  agents: "/inbox#agents",
   gaps: "/inbox#gaps",
-  stalled: "/inbox#stalled",
+  // A stalled claim is a chip on its Issues row, and its own page releases it.
+  stalled: "/issues",
   prompt: "/inbox#prompt",
   errors: "/health",
-  incidents: "/inbox#incidents",
-  by_hand: "/inbox#by_hand",
-  triage: "/inbox#triage",
+  incidents: "/health",
+  by_hand: "/issues?show=by_hand",
+  triage: "/issues?show=triage",
 };
 const shownAt = (show: string | null) => {
   const kind = WAITING_KINDS.find((one) => one === show);
@@ -991,6 +992,7 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
+    isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     showRoadmap: (response, session, status, back, problem) => showRoadmap(response, session, status, parseRoadmapView(new URL(back, "http://console").searchParams), problem),
   });
 
@@ -1004,6 +1006,10 @@ export function createApp(options: AppOptions) {
     people: () => config.allowlist.map((account) => account.login),
     // "agents" too: the sidebar's Hub row turns while the person's own answer start is on its way (#7024), and every page's sidebar listens for agents.
     changed: () => announce(live, ["talk", "agents"]),
+    readMoved: (githubId) => {
+      sidebarsKept.delete(`${githubId}:true`);
+      sidebarsKept.delete(`${githubId}:false`);
+    },
     log,
   });
 
@@ -1020,6 +1026,7 @@ export function createApp(options: AppOptions) {
     send,
     redirect,
     requireCsrf,
+    showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
   });
 
   /**

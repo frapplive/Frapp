@@ -430,7 +430,7 @@ describe("the same press received twice", () => {
     const [released] = await twice("/inbox/stalls/1/release", {});
     expect(codeOf(released?.location ?? null)).toBe("released");
     // Two pages, two values: the second release finds it no longer held, and says so.
-    expect((await post("/inbox/stalls/1/release", {})).location).toBe("/inbox?done=released&n=1&again=1");
+    expect((await post("/inbox/stalls/1/release", {})).location).toBe("/issues/1?done=released&n=1&again=1");
 
     const audits = async () => (await db.query<{ n: number }>("select count(*)::int as n from console.audit_log where action like 'agent_start_address_%'")).rows[0]?.n;
     const before = await audits();

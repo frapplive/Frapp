@@ -145,17 +145,20 @@ const PAGES = [
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // The Hub's channel (#6948), measured when it replaced the old landing. One more (#7024 part 2) for whether the
   // reader's next message would follow Claude's answer (hub.ts `followsAnswer`): one query on their newest message there.
-  "/hub/dev": 29,
+  // One more each (#7076) for the sidebar's Hub number, the unread messages meant for the reader (hub.ts `unreadForYou`),
+  // measured 24 → 25 for the sidebar alone; and one more for the Hub's own page, which writes the reader's read mark
+  // (hub.ts `markRead`), and reads the number again only once the mark moves.
+  "/hub/dev": 31,
   "/inbox": 31,
   // One more each (the Hub's too) for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
   // And one more each for the sidebar's Hub row, which turns while the reader's own @Claude waits on its answer
   // (#7024, hub.ts `waitingAnswer`): one query that reads the last minutes' answer starts and joins each to its message by its key.
-  "/issues": 32,
-  "/issues/1": 44,
-  "/pulls": 26,
-  "/agents": 33,
-  "/health": 31,
+  "/issues": 33,
+  "/issues/1": 45,
+  "/pulls": 27,
+  "/agents": 34,
+  "/health": 32,
 };
 
 describe("the meter", () => {

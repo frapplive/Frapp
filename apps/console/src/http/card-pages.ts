@@ -1,9 +1,13 @@
 /**
- * "Inbox": every decision card that waits for an answer (src/cards.ts),
- * from every account, newest first, with the answered ones folded away
- * under a count. Under the cards: what agents could not reach, stalled
- * claims, the reader's accounts whose saved prompt is out of date, and the open incidents, by-hand issues and unranked triage that
- * wait on the reader (home.ts), which were the old Hub landing's (#6948).
+ * "Inbox": only what waits on the reader alone, each row cleared by one
+ * press (#7076, Paul picked "Split as drawn"). First the decision cards
+ * they may answer (src/cards.ts: the owner every account's, anyone else
+ * their own), newest first; then, for the owner, the pull requests ready to
+ * merge; the agents waiting on them; what their accounts could not reach;
+ * and their accounts whose saved prompt is out of date (home.ts
+ * `INBOX_KINDS`). The sidebar's number counts exactly these rows. Answered
+ * cards fold away under a count. By hand and triage are on Issues,
+ * incidents on Health, and stalled claims on their issue's page.
  *
  * A card leads with the one thing that matters, its question, then the
  * answers as buttons: one press answers it. Who asked, on which issue, and
@@ -21,20 +25,18 @@
 import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
-import type { Stall } from "../stalls.js";
 import { promptCurrent, promptWords, type PromptAccount } from "../starts.js";
-import type { Waiting } from "../home.js";
-import { hrefOf, type IssueRow } from "../work.js";
-import { PRIORITY_WORD } from "./work-pages.js";
+import type { InboxKind, Waiting } from "../home.js";
+import { hrefOf, type PullRow } from "../work.js";
+import { githubUrl } from "../github.js";
+import { agentRow } from "./agent-view-pages.js";
 import { markdown } from "./markdown.js";
-import { releaseWords } from "../issue-now.js";
-import { agoInline, count, emptyRow, escapeHtml, face, findingHref, heading, icon, investigateParts, post, shell, status } from "./pages.js";
-import type { InvestigateView } from "../investigate-view.js";
+import { agoInline, CARDS_PATH, count, emptyRow, escapeHtml, face, heading, icon, post, shell, STALLS_PATH, status } from "./pages.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 import { splitMeter } from "./charts.js";
 import type { Symbol } from "./pages.js";
 
-export const CARDS_PATH = "/inbox";
+export { CARDS_PATH, STALLS_PATH };
 interface Drawn {
   session: Session;
   person: Pick<Answerer, "githubId" | "owner">;
@@ -218,93 +220,15 @@ const answeredRow = (card: Card, now: Date) =>
   `<div class="mt">${card.answeredBy ? `${escapeHtml(card.answeredBy)} · ` : ""}${escapeHtml(card.byLabel)} asked · ${issueLink(card)}${card.answeredAt ? ` · ${escapeHtml(agoInline(card.answeredAt, now))}` : ""}</div></div></div>`;
 
 export interface InboxData {
+  /** The cards the reader may answer, newest first. */
   open: readonly Card[];
+  /** For anyone but the owner: other people's open cards, folded away and not counted, to read without buttons. */
+  others?: readonly Card[];
   answered: { total: number; cards: readonly Card[] };
-  /** What agents reported they could not reach (gaps.ts), every account's, newest report first. */
-  gaps?: readonly Gap[];
-  /** The claims flagged as stalled (stalls.ts), every account's, longest quiet first. */
-  stalls?: readonly Stall[];
-  /** The reader's own accounts whose task runs an older saved prompt (home.ts, starts.ts `promptCurrent`). */
-  prompts?: readonly PromptAccount[];
-  /** The open incidents, by-hand issues and unranked triage that wait on the reader (home.ts), read at length. */
-  waiting?: Pick<Waiting, "incidents" | "by_hand" | "triage">;
-  /** What each incident's row draws for "Investigate" (#7059, investigations.ts); left out, no row draws one. */
-  investigations?: ReadonlyMap<number, NonNullable<InvestigateView>>;
+  /** What else waits on the reader alone, read at length (home.ts `INBOX_KINDS`). */
+  waiting: Pick<Waiting, InboxKind>;
 }
 
-/** "No activity for 4 hours, last was Account A": what a stalled row says. */
-const stallWords = (stall: Pick<Stall, "lastActivityAt" | "lastBy">, now: Date) =>
-  `No activity for ${count(Math.max(0, Math.floor((now.getTime() - stall.lastActivityAt.getTime()) / 3_600_000)))} hours${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}`;
-
-/** The three kinds of issue that wait on the reader, each a section of its own at the foot of the page. */
-export const ISSUE_KINDS = ["incidents", "by_hand", "triage"] as const;
-type IssueKind = (typeof ISSUE_KINDS)[number];
-
-const ISSUE_KIND: Record<IssueKind, { title: string; symbol: string }> = {
-  incidents: { title: "Incidents", symbol: status("bad", "Open incident") },
-  by_hand: { title: "By hand", symbol: status("wt", "Done by hand") },
-  triage: { title: "Triage, no priority", symbol: status("dr", "Triage, no priority") },
-};
-
-function issueRow(kind: IssueKind, issue: IssueRow, now: Date, session: Session | null = null, view: NonNullable<InvestigateView> | null = null): string {
-  const href = hrefOf({ isPull: false, number: issue.number });
-  const title = escapeHtml(issue.title);
-  const chip = issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "";
-  const meta = `<div class="mt el">Issue <span class="mono">#${issue.number}</span>${issue.areas[0] ? ` · ${escapeHtml(issue.areas[0])}` : ""} · Asked by ${escapeHtml(issue.askedBy)}</div>`;
-  const when = `<span class="fa sm">${escapeHtml(agoInline(issue.changedAt, now))}</span>`;
-  if (!view || !session) return `<a class="r t" href="${href}">${ISSUE_KIND[kind].symbol}<div class="bx"><div class="ttl"><span class="tt el">${title}</span>${chip}</div>${meta}</div>${when}</a>`;
-  // An incident with "Investigate" (#7059): the title is the link and the press sits beside it, under the words on a phone (styles.ts `.ac`, `.ra`).
-  const parts = investigateParts(view, session, issue.number, CARDS_PATH, view.kind === "finding" ? findingHref(view) : CARDS_PATH);
-  return (
-    `<div class="r t ac" id="incident-${issue.number}">${parts.symbol}<div class="bx"><div class="ttl"><a class="tt el" href="${href}">${title}</a>${chip}</div>${meta}</div>` +
-    `<div class="ra">${parts.action}${when}</div></div>`
-  );
-}
-
-/** One kind of issue that waits on the reader. Nothing when none does. */
-function issueSection(kind: IssueKind, group: Waiting[IssueKind], now: Date, session: Session | null = null, views: ReadonlyMap<number, NonNullable<InvestigateView>> = new Map()): string {
-  if (!group.total) return "";
-  const more = group.total > group.rows.length ? `<p class="note">The first ${count(group.rows.length)} of ${count(group.total)}.</p>` : "";
-  return (
-    `<section class="st" id="${kind}"><div class="sec">${ISSUE_KIND[kind].title} <span class="n">${count(group.total)}</span></div>` +
-    `<div class="grp">${group.rows.map((issue) => issueRow(kind, issue, now, session, kind === "incidents" ? (views.get(issue.number) ?? null) : null)).join("")}</div>${more}</section>`
-  );
-}
-
-export const STALLS_PATH = `${CARDS_PATH}/stalls`;
-
-/**
- * One stalled claim: which issue, how long it has been quiet and whose it
- * was, then the two things to do about it. Anyone signed in may release it
- * now, or start another agent on it (a plan first, as every start is).
- */
-function stallRow(stall: Stall, session: Session, now: Date): string {
-  const where = [stall.branch ? `Branch <span class="mono">${escapeHtml(stall.branch)}</span>` : "", stall.pull !== null ? `<a href="${hrefOf({ isPull: true, number: stall.pull })}">Pull request <span class="mono">#${stall.pull}</span></a>` : ""]
-    .filter(Boolean)
-    .join(" · ");
-  const release = post(session, `${STALLS_PATH}/${stall.number}/release`, `<button class="btn gh sm" type="submit" aria-label="Release #${stall.number}">Release it</button>`, " data-once");
-  const another = post(
-    session,
-    `/issues/${stall.number}/start`,
-    `<input type="hidden" name="kind" value="plan"><input type="hidden" name="account" value=""><button class="btn gh sm" type="submit" aria-label="Start another agent on #${stall.number}">Start another agent on it</button>`,
-    " data-once",
-  );
-  return (
-    // A row with actions: on a phone its words keep the width and the buttons drop under them (styles.ts `.ac`, `.ra`).
-    `<div class="r t top ac" id="stall-${stall.number}">${status("wt", "Stalled")}` +
-    `<div class="bx"><div class="tt"><a href="${hrefOf({ isPull: false, number: stall.number })}">Issue <span class="mono">#${stall.number}</span></a>${stall.title ? ` · ${escapeHtml(stall.title)}` : ""}</div>` +
-    `<div class="mt">Stalled: ${stallWords(stall, now)}</div>` +
-    (where ? `<div class="mt">${where}</div>` : "") +
-    `<div class="mt">${releaseWords(stall, now)}</div></div>` +
-    `<div class="ra">${release}${another}</div></div>`
-  );
-}
-
-/** "Stalled": the flagged claims under the gaps. Nothing when there are none. */
-function stallsSection(stalls: readonly Stall[], session: Session, now: Date): string {
-  if (!stalls.length) return "";
-  return `<section class="st" id="stalled"><div class="sec">Stalled <span class="n">${count(stalls.length)}</span></div><div class="grp">${stalls.map((stall) => stallRow(stall, session, now)).join("")}</div></section>`;
-}
 
 export const GAPS_PATH = `${CARDS_PATH}/gaps`;
 
@@ -330,10 +254,7 @@ function gapRow(gap: Gap, session: Session, person: Drawn["person"], now: Date):
 }
 
 /** "Can't reach": the open gaps under the cards. Nothing when there are none. */
-function gapsSection(gaps: readonly Gap[], session: Session, person: Drawn["person"], now: Date): string {
-  if (!gaps.length) return "";
-  return `<section class="st" id="gaps"><div class="sec">Can't reach <span class="n">${count(gaps.length)}</span></div><div class="grp">${gaps.map((gap) => gapRow(gap, session, person, now)).join("")}</div></section>`;
-}
+const gapsSection = (gaps: Waiting["gaps"], session: Session, person: Drawn["person"], now: Date) => rowsSection("gaps", "Can't reach", gaps, (gap) => gapRow(gap, session, person, now));
 
 /**
  * One account whose task runs an older saved prompt: its name, what is
@@ -360,9 +281,25 @@ function promptRow(account: PromptAccount, session: Session): string {
 }
 
 /** "Out-of-date prompt": the reader's accounts whose task needs the new prompt pasted. Nothing when none does. */
-function promptsSection(accounts: readonly PromptAccount[], session: Session): string {
-  if (!accounts.length) return "";
-  return `<section class="st" id="prompt"><div class="sec">Out-of-date prompt <span class="n">${count(accounts.length)}</span></div><div class="grp">${accounts.map((account) => promptRow(account, session)).join("")}</div></section>`;
+const promptsSection = (accounts: Waiting["prompt"], session: Session) => rowsSection("prompt", "Out-of-date prompt", accounts, (account) => promptRow(account, session));
+
+/**
+ * One pull request ready to merge: its title opens it in the console, and the one press, merging or queueing it, is
+ * on GitHub, which the button beside it opens. The console never merges (developer-console.md).
+ */
+function mergeRow(pull: PullRow, now: Date): string {
+  return (
+    `<div class="r t ac" id="merge-${pull.number}">${status("ok", "Ready to merge")}` +
+    `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: true, number: pull.number })}">${escapeHtml(pull.title)}</a><div class="mt el">Pull request <span class="mono">#${pull.number}</span> · ${escapeHtml(pull.author)} · ${escapeHtml(agoInline(pull.changedAt, now))}</div></div>` +
+    `<div class="ra"><a class="btn gh sm" href="${githubUrl(pull.number, true)}" target="_blank" rel="noreferrer" aria-label="Merge #${pull.number} on GitHub">${icon("out")}<span>Merge on GitHub</span></a></div></div>`
+  );
+}
+
+/** A section of rows under its title and count, the first rows when there are more. Nothing when it is empty. */
+function rowsSection<Row>(id: string, title: string, group: { total: number; rows: readonly Row[] }, row: (one: Row) => string): string {
+  if (!group.total) return "";
+  const more = group.total > group.rows.length ? `<p class="note">The first ${count(group.rows.length)} of ${count(group.total)}.</p>` : "";
+  return `<section class="st" id="${id}"><div class="sec">${title} <span class="n">${count(group.total)}</span></div><div class="grp">${group.rows.map(row).join("")}</div>${more}</section>`;
 }
 
 export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, "session" | "from">): string {
@@ -376,7 +313,13 @@ export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, 
       (data.answered.total > data.answered.cards.length ? `<p class="note">The newest ${count(data.answered.cards.length)}.</p>` : "") +
       `</details>`
     : "";
-  const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now) + promptsSection(data.prompts ?? [], session);
-  const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<InboxData["waiting"]>)[kind], drawn.now, session, data.investigations)).join("") : "";
-  return shell("/inbox", session, "Inbox", heading("Inbox"), `${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
+  const others = data.others?.length
+    ? `<details class="cdn st" id="others"><summary class="sec">Waiting on others <span class="n">${count(data.others.length)}</span></summary>${openCards(data.others, { ...drawn, session })}</details>`
+    : "";
+  const rest =
+    rowsSection("merge", "Pull requests to merge", data.waiting.merge, (pull) => mergeRow(pull, drawn.now)) +
+    rowsSection("agents", "Agents waiting on you", data.waiting.agents, (agent) => agentRow(agent, drawn.now)) +
+    gapsSection(data.waiting.gaps, session, drawn.person, drawn.now) +
+    promptsSection(data.waiting.prompt, session);
+  return shell("/inbox", session, "Inbox", heading("Inbox"), `${lead}<div class="stack">${waiting}${rest}${others}${folded}</div>`);
 }
