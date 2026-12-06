@@ -39,7 +39,6 @@ import {
 } from "../work.js";
 import { checksWords as checksSaid, openPullState } from "../agent-state.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
-import { CARDS_PATH } from "./card-pages.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
@@ -772,7 +771,7 @@ function nowRow(item: Item, acts: ItemActs, toBacklog: string): string {
   const control = !action
     ? ""
     : action.kind === "card"
-      ? `<a class="btn sm" href="${escapeHtml(action.card ? `${CARDS_PATH}#card-${action.card}` : CARDS_PATH)}">Answer plan ${action.plan}</a>`
+      ? `<a class="btn sm" href="${escapeHtml(action.href ?? "/needs-you")}">Answer plan ${action.plan}</a>`
       : action.kind === "stall"
         ? `<a class="btn gh sm" href="/needs-you#stall-${item.number}">Release or start another</a>`
         : action.kind === "start"

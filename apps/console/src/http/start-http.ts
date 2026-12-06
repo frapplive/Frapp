@@ -21,6 +21,7 @@ import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
+import { CARDS_PATH } from "./card-pages.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
@@ -128,7 +129,9 @@ export function createStartRoutes(host: StartHost) {
         },
         at,
       );
-      return { html, now: line };
+      // The card is answered in Needs you; the page that draws the line does not import that page (no import cycle).
+      const drawn = line.action?.kind === "card" ? { ...line, action: { ...line.action, href: line.action.card ? `${CARDS_PATH}#card-${line.action.card}` : CARDS_PATH } } : line;
+      return { html, now: drawn };
     },
 
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
