@@ -24,6 +24,7 @@ import {
 } from "@repo/validation";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import type { ComposerMentions } from "./mention-list";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The thread beside a conversation (#6450's second slice, R6Thread). The
@@ -737,5 +738,23 @@ describe("a GIF in a thread's reply (#6450 step 3b)", () => {
     expect(
       screen.queryByRole("button", { name: COMPOSER_WORDS.sendGif }),
     ).not.toBeInTheDocument();
+  });
+});
+  it("draws who is typing in the thread in Noto, keeping the characters", () => {
+    thread.current = { ...thread.current, typingUsers: ["🏈"] };
+    pane();
+    // The mocked name is "Person <id>", so this typist reads "Person 🏈".
+    const line = screen.getByText(/is typing/);
+    expect(line).toHaveTextContent("Person 🏈 is typing…");
+    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+  });
+
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws the person a direct thread is with, under its title, in Noto", () => {
+    pane({ name: "Sam 🏈", direct: true });
+    const line = screen.getByText(/^Sam/, { selector: "p" });
+    expect(line).toHaveTextContent("Sam 🏈");
+    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
   });
 });
