@@ -13,6 +13,7 @@ import {
 } from "react";
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
+import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
 
 /**
@@ -113,16 +114,17 @@ const FIELD_CLASS =
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
- * so a small field's words sit under a base field's.
+ * so a base field's words sit under a large field's.
  */
 const FIELD_SIZE_CLASSES = {
   /** On a pane. */
-  base: "fr:h-control-large fr:px-control-inset fr:text-body",
+  large: "fr:h-control-large fr:px-control-inset fr:text-body",
   /** In a dialog or a popover. */
-  small: "fr:h-control fr:px-control-inset fr:text-label",
-} as const;
+  base: "fr:h-control fr:px-control-inset fr:text-label",
+} as const satisfies Record<FieldSize, string>;
 
-export type FieldSize = keyof typeof FIELD_SIZE_CLASSES;
+/** A field is `large` (44) on a pane and `base` (36) in a dialog or a popover. */
+export type FieldSize = Extract<ControlSize, "base" | "large">;
 
 export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
   size?: FieldSize;
@@ -130,7 +132,7 @@ export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {
 
 /** One line of text. */
 export function TextField({
-  size = "base",
+  size = "large",
   type,
   className,
   ...props
@@ -173,9 +175,9 @@ export function TextArea({
 }
 
 const SEARCH_SIZE_CLASSES = {
-  base: "fr:h-control-large fr:pl-control-inset fr:text-body",
-  small: "fr:h-control fr:pl-control-inset fr:text-label",
-} as const;
+  large: "fr:h-control-large fr:pl-control-inset fr:text-body",
+  base: "fr:h-control fr:pl-control-inset fr:text-label",
+} as const satisfies Record<FieldSize, string>;
 
 /**
  * The search field: a pill with the search symbol, and an X once it holds
@@ -188,7 +190,7 @@ export function SearchField({
   onChange,
   placeholder,
   label = CONTROL_WORDS.search,
-  size = "base",
+  size = "large",
   autoFocus,
   disabled,
   onLeave,
@@ -289,7 +291,7 @@ export function SearchField({
           onClick={clear}
           className={cn(
             "fr:grid fr:shrink-0 fr:cursor-pointer fr:place-items-center fr:rounded-button fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-muted fr:transition-colors fr:hover:bg-fill-hover fr:hover:text-text fr:active:bg-fill-active",
-            size === "small" ? "fr:size-7" : "fr:size-control-small",
+            size === "base" ? "fr:size-7" : "fr:size-control-small",
             FOCUS_CLASS,
           )}
         >

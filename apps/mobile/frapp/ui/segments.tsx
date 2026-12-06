@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "../theme";
+import type { ControlSize } from "./control-size";
 import { touchReach } from "./touch";
 
 /**
@@ -18,7 +19,8 @@ import { touchReach } from "./touch";
  *   row (Proof: None, Photo, Link; attendance: Here, Late, Excused).
  */
 type SegmentTone = "plain" | "ok" | "warn";
-export type SegmentSize = "base" | "small";
+/** A switch's track is a button's height: `large` (44), or `base` (36). */
+export type SegmentSize = Extract<ControlSize, "base" | "large">;
 
 export type SegmentOption<T extends string> = {
   value: T;
@@ -39,9 +41,9 @@ const segmentHeight = (track: number) => track - 2 * (TRACK_EDGE + TRACK_PAD);
  * answers across 44, up and down only, so it never takes its neighbour's.
  */
 const SEGMENT_REACH = {
-  base: touchReach(segmentHeight(size.controlLarge)),
-  small: touchReach(segmentHeight(size.control)),
-} as const;
+  large: touchReach(segmentHeight(size.controlLarge)),
+  base: touchReach(segmentHeight(size.control)),
+} as const satisfies Record<SegmentSize, unknown>;
 
 const HELD_INK: Record<SegmentTone, string> = {
   plain: color.text,
@@ -73,7 +75,7 @@ function Segments<T extends string>({
       accessibilityLabel={label}
       style={[
         styles.track,
-        step === "small" && styles.trackSmall,
+        step === "base" && styles.trackBase,
         !stretch && styles.trackHug,
       ]}
     >
@@ -108,7 +110,7 @@ function Segments<T extends string>({
             }}
             style={({ pressed }) => [
               styles.segment,
-              step === "small" && styles.segmentSmall,
+              step === "base" && styles.segmentBase,
               stretch && styles.segmentStretch,
               held && styles.held,
               held && tone === "ok" && styles.heldOk,
@@ -119,7 +121,7 @@ function Segments<T extends string>({
             <Text
               numberOfLines={1}
               style={[
-                step === "small" ? styles.labelSmall : styles.label,
+                step === "base" ? styles.labelBase : styles.label,
                 { color: ink },
               ]}
             >
@@ -128,7 +130,7 @@ function Segments<T extends string>({
             {option.count === undefined ? null : (
               <Text
                 style={[
-                  step === "small" ? styles.labelSmall : styles.label,
+                  step === "base" ? styles.labelBase : styles.label,
                   styles.count,
                   { color: ink },
                 ]}
@@ -169,7 +171,7 @@ export function ViewSwitch<T extends string>({
       value={value}
       onChange={onChange}
       label={label}
-      size="base"
+      size="large"
       stretch
     />
   );
@@ -181,7 +183,7 @@ export function Choice<T extends string>({
   value,
   onChange,
   label,
-  size: step = "small",
+  size: step = "base",
 }: {
   options: readonly SegmentOption<T>[];
   /** `null` while nothing is answered: no segment is held. */
@@ -230,7 +232,7 @@ export function Tabs<T extends string>({
           value={value}
           onChange={onChange}
           label={label}
-          size="base"
+          size="large"
           stretch
         />
       </View>
@@ -253,7 +255,7 @@ const styles = StyleSheet.create({
     borderColor: color.line,
     backgroundColor: color.fillHover,
   },
-  trackSmall: { height: size.control },
+  trackBase: { height: size.control },
   trackHug: { alignSelf: "flex-start" },
   segment: {
     flexDirection: "row",
@@ -263,14 +265,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3.5],
     borderRadius: radius.button,
   },
-  segmentSmall: { paddingHorizontal: space[3] },
+  segmentBase: { paddingHorizontal: space[3] },
   segmentStretch: { flex: 1, paddingHorizontal: space[1] },
   held: { backgroundColor: color.held },
   heldOk: { backgroundColor: color.okWash },
   heldWarn: { backgroundColor: color.warnWash },
   pressed: { backgroundColor: color.fillHover },
   label: { ...text("label", "semibold") },
-  labelSmall: { ...text("meta", "semibold") },
+  labelBase: { ...text("meta", "semibold") },
   count: { fontVariant: ["tabular-nums"] },
   tabs: { gap: space[4] },
   tabsTrack: { paddingHorizontal: size.screenInset },

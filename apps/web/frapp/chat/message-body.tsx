@@ -13,13 +13,14 @@ import {
   remarkDepthCap,
   remarkMentionChips,
   remarkMessageTitles,
-  remarkTaskMentions,
+  remarkRecordMentions,
   rehypeEmojiImages,
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
+import { RecordPill } from "./record-pill";
 import { TaskPill } from "./task-pill";
 
 /**
@@ -30,7 +31,8 @@ import { TaskPill } from "./task-pill";
  * and the phone read too, so a message reads the same everywhere.
  *
  * A task a message mentions (#6485) draws as a pill that opens it
- * (`TaskPill`, #6450 step 3e).
+ * (`TaskPill`, #6450 step 3e), and so do an event and a document
+ * (`RecordPill`, #6843).
  */
 
 const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
@@ -86,7 +88,7 @@ export const MessageBody = memo(function MessageBody({
       remarkPlugins={[
         [remarkDepthCap, { content, flatten }],
         [remarkMessageTitles, { content }],
-        remarkTaskMentions,
+        remarkRecordMentions,
         [remarkBareUrls, { content }],
         remarkBreaks,
         [
@@ -102,13 +104,17 @@ export const MessageBody = memo(function MessageBody({
       unwrapDisallowed
       components={{
         p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
-        // Only `remarkTaskMentions` makes a `data`: a task's pill.
-        data: ({ value, children }) =>
-          typeof value === "string" && value ? (
-            <TaskPill taskId={value} />
-          ) : (
-            <>{children}</>
-          ),
+        // Only `remarkRecordMentions` makes a `data`: a mentioned record's
+        // pill, its kind in `data-record-mention`.
+        data: ({ value, children, ...rest }) => {
+          const kind = (rest as Record<string, unknown>)["data-record-mention"];
+          if (typeof value !== "string" || !value) return <>{children}</>;
+          if (kind === "task") return <TaskPill taskId={value} />;
+          if (kind === "event" || kind === "document") {
+            return <RecordPill kind={kind} id={value} />;
+          }
+          return <>{children}</>;
+        },
         h1: ({ children }) => (
           <h1 className={cn(TITLE_CLASS, "fr:text-heading")}>{children}</h1>
         ),

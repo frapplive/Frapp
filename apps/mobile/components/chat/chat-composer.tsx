@@ -117,7 +117,7 @@ import {
  * as web's does.
  *
  * **`+` opens a task picker** in the same place (#6485,
- * `spec/behavior/chat/README.md` § Mentioning a task): a `+` at the start or
+ * `spec/behavior/chat/README.md` § Mentioning a task, an event or a document): a `+` at the start or
  * after a space, then nothing yet or a letter (`activeTaskMentionQuery`), so
  * `+1`, `2 + 2` and `C++` type as they always did. Picking a task writes `+`
  * and its title into the draft and hands the pick up (`onPickTask`); the send

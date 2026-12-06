@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
 import { MembersPane } from "./members-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The members beside a channel (#6450's second slice, R6Chat). The grouping
@@ -18,6 +19,7 @@ type Member = {
   tier_rank: number | null;
 };
 const members = vi.hoisted(() => ({ data: [] as Member[] | undefined }));
+const names = vi.hoisted(() => ({ override: {} as Record<string, string> }));
 const presence = vi.hoisted(() => ({
   isReady: true,
   away: new Set<string>(),
@@ -33,7 +35,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useMemberDisplayNames: () => ({
     byId: Object.fromEntries(
-      (members.data ?? []).map((m) => [m.user_id, `Name ${m.user_id}`]),
+      (members.data ?? []).map((m) => [
+        m.user_id,
+        names.override[m.user_id] ?? `Name ${m.user_id}`,
+      ]),
     ),
     avatarFor: () => null,
     avatarTintFor: () => null,
@@ -50,6 +55,7 @@ afterEach(() => {
   cleanup();
   presence.isReady = true;
   presence.away.clear();
+  names.override = {};
 });
 
 function member(id: string, officer: boolean): Member {
@@ -125,5 +131,17 @@ describe("the members pane", () => {
     expect(
       screen.getByLabelText(SIDE_PANE_WORDS.membersLoading),
     ).toBeInTheDocument();
+  });
+});
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws a member's name in Noto, keeping the characters", () => {
+    const sam = `Sam ${String.fromCodePoint(0x1f3c8)}`;
+    members.data = [member("a", false)];
+    names.override = { a: sam };
+    render(<MembersPane channelId="c1" onClose={vi.fn()} />);
+    const name = screen.getByText(/^Sam/, { selector: "p" });
+    expect(name).toHaveTextContent(sam);
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
 });

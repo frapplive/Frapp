@@ -1,13 +1,19 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "./button";
+import type { ControlSize } from "./control-size";
+import { DateField } from "./date-field";
 import { Field, SearchField, TextArea, TextField } from "./field";
+import { IconButton } from "./icon-button";
+import { MoreMenu, type MenuEntry } from "./menu";
 import { Picker } from "./picker";
 import { Row } from "./row";
 import { SectionHeader } from "./section-header";
 import { Choice, Tabs, ViewSwitch } from "./segments";
 import { EmptyLine } from "./states";
+import { TimeField } from "./time-field";
 
 /**
  * One left edge, one inset inside a box, and one height per size (Paul,
@@ -41,7 +47,7 @@ describe("one inset inside a box", () => {
           <TextField />
         </Field>
         <Field label="Folder">
-          <TextField size="small" />
+          <TextField size="base" />
         </Field>
         <Field label="Bio">
           <TextArea />
@@ -63,7 +69,7 @@ describe("one inset inside a box", () => {
           label="Find a role"
           value=""
           onChange={() => {}}
-          size="small"
+          size="base"
         />
       </>,
     );
@@ -82,9 +88,9 @@ describe("one inset inside a box", () => {
         options={[{ value: "name", label: "Name" }]}
       />,
     );
-    expect(classes(screen.getByRole("button", { name: "Sort by, Name" }))).toContain(
-      "fr:pl-control-inset",
-    );
+    expect(
+      classes(screen.getByRole("button", { name: "Sort by, Name" })),
+    ).toContain("fr:pl-control-inset");
   });
 
   it("a row's words start at it, and so does the line that stands in for rows", () => {
@@ -118,9 +124,9 @@ describe("one height per size", () => {
     );
     expect(classes(screen.getByRole("tablist"))).toContain("fr:h-control");
     for (const tab of screen.getAllByRole("tab")) {
-      expect(classes(tab).filter((name) => name.startsWith("fr:h-"))).toEqual(
-        ["fr:h-full"],
-      );
+      expect(classes(tab).filter((name) => name.startsWith("fr:h-"))).toEqual([
+        "fr:h-full",
+      ]);
     }
   });
 
@@ -180,5 +186,258 @@ describe("one height per size", () => {
         classes(segment).filter((name) => name.startsWith("fr:h-")),
       ).toEqual(["fr:h-full"]);
     }
+  });
+});
+
+/**
+ * One size vocabulary (#6825): the same word is the same height in every
+ * component that takes it, and each component's default is the height it
+ * drew before the words were made one. The table is `frapp-ui.md` § Edges
+ * and heights; the phone's `alignment.spec.tsx` pins the same one.
+ */
+const HEIGHT_TOKEN: Record<ControlSize, string> = {
+  chip: "chip",
+  small: "control-small",
+  base: "control",
+  large: "control-large",
+};
+
+/** The height token an element is drawn at, from its `h-*` or `size-*` class. */
+const heightToken = (element: Element) =>
+  classes(element)
+    .map((name) => /^fr:(?:h|size)-((?:control|chip)[a-z-]*)$/.exec(name)?.[1])
+    .filter(Boolean);
+
+const OPTIONS = [{ value: "name", label: "Name" }];
+const ENTRIES: MenuEntry[] = [
+  { label: "Rename", icon: null, onSelect: () => {} },
+];
+
+/** Every sized control at one word, each found by its own name. */
+function AtSize({ size }: { size: ControlSize }) {
+  switch (size) {
+    case "chip":
+      return (
+        <>
+          <Picker
+            label="Picker"
+            value="name"
+            onChange={() => {}}
+            options={OPTIONS}
+            size="chip"
+          />
+          <DateField
+            label="Date"
+            value={null}
+            onChange={() => {}}
+            size="chip"
+          />
+          <TimeField
+            label="Time"
+            value={null}
+            onChange={() => {}}
+            size="chip"
+          />
+        </>
+      );
+    case "small":
+      return (
+        <>
+          <Button size="small">Button</Button>
+          <IconButton label="Icon" size="small" />
+          <MoreMenu label="More" entries={ENTRIES} size="small" />
+          <ViewSwitch
+            label="Views"
+            views={ANSWERS}
+            value="here"
+            onChange={() => {}}
+            size="small"
+          />
+          <Choice
+            label="Choice"
+            options={ANSWERS}
+            value="here"
+            onChange={() => {}}
+            size="small"
+          />
+          <Picker
+            label="Picker"
+            value="name"
+            onChange={() => {}}
+            options={OPTIONS}
+            size="small"
+          />
+          <DateField
+            label="Date"
+            value={null}
+            onChange={() => {}}
+            size="small"
+          />
+          <TimeField
+            label="Time"
+            value={null}
+            onChange={() => {}}
+            size="small"
+          />
+        </>
+      );
+    case "base":
+      return (
+        <>
+          <Button size="base">Button</Button>
+          <IconButton label="Icon" size="base" />
+          <MoreMenu label="More" entries={ENTRIES} size="base" />
+          <Choice
+            label="Choice"
+            options={ANSWERS}
+            value="here"
+            onChange={() => {}}
+            size="base"
+          />
+          <ViewSwitch
+            label="Views"
+            views={ANSWERS}
+            value="here"
+            onChange={() => {}}
+            size="base"
+          />
+          <TextField aria-label="Text" size="base" />
+          <SearchField
+            label="Search"
+            value=""
+            onChange={() => {}}
+            size="base"
+          />
+        </>
+      );
+    case "large":
+      return (
+        <>
+          <TextField aria-label="Text" size="large" />
+          <SearchField
+            label="Search"
+            value=""
+            onChange={() => {}}
+            size="large"
+          />
+        </>
+      );
+  }
+}
+
+/** The element each control draws its height on, wherever it was rendered. */
+function drawn() {
+  const found: Element[] = [];
+  const add = (element: Element | null) => {
+    if (element) found.push(element);
+  };
+  add(screen.queryByRole("button", { name: "Button" }));
+  add(screen.queryByRole("button", { name: "Icon" }));
+  add(screen.queryByRole("button", { name: "More" }));
+  add(screen.queryByRole("radiogroup", { name: "Choice" }));
+  add(screen.queryByRole("tablist", { name: "Views" }));
+  add(screen.queryByRole("button", { name: "Picker, Name" }));
+  add(screen.queryByRole("button", { name: /^Date,/ }));
+  add(screen.queryByRole("button", { name: /^Time,/ }));
+  add(screen.queryByRole("textbox", { name: "Text" }));
+  add(screen.queryByLabelText("Search")?.parentElement ?? null);
+  return found;
+}
+
+describe("one size vocabulary", () => {
+  it.each(["chip", "small", "base", "large"] as const)(
+    "`%s` is one height in every component that takes it",
+    (size) => {
+      render(<AtSize size={size} />);
+      const controls = drawn();
+      expect(controls).toHaveLength(
+        { chip: 3, small: 8, base: 7, large: 2 }[size],
+      );
+      for (const control of controls) {
+        expect(heightToken(control)).toEqual([HEIGHT_TOKEN[size]]);
+      }
+    },
+  );
+
+  it("each component's default is the height it drew before the words were one", () => {
+    render(
+      <>
+        <Button>Button</Button>
+        <IconButton label="Icon" />
+        <MoreMenu label="More" entries={ENTRIES} />
+        <Choice
+          label="Choice"
+          options={ANSWERS}
+          value="here"
+          onChange={() => {}}
+        />
+        <ViewSwitch
+          label="Views"
+          views={ANSWERS}
+          value="here"
+          onChange={() => {}}
+        />
+        <Picker
+          label="Picker"
+          value="name"
+          onChange={() => {}}
+          options={OPTIONS}
+        />
+        <DateField label="Date" value={null} onChange={() => {}} />
+        <TimeField label="Time" value={null} onChange={() => {}} />
+        <TextField aria-label="Text" />
+        <SearchField label="Search" value="" onChange={() => {}} />
+      </>,
+    );
+    const at = (element: Element | null) => heightToken(element!);
+    expect(at(screen.getByRole("button", { name: "Button" }))).toEqual([
+      "control",
+    ]);
+    expect(at(screen.getByRole("button", { name: "Icon" }))).toEqual([
+      "control",
+    ]);
+    expect(at(screen.getByRole("button", { name: "More" }))).toEqual([
+      "control",
+    ]);
+    expect(at(screen.getByRole("radiogroup", { name: "Choice" }))).toEqual([
+      "control-small",
+    ]);
+    expect(at(screen.getByRole("tablist", { name: "Views" }))).toEqual([
+      "control",
+    ]);
+    expect(at(screen.getByRole("button", { name: "Picker, Name" }))).toEqual([
+      "control-small",
+    ]);
+    expect(at(screen.getByRole("button", { name: /^Date,/ }))).toEqual([
+      "control-small",
+    ]);
+    expect(at(screen.getByRole("button", { name: /^Time,/ }))).toEqual([
+      "control-small",
+    ]);
+    expect(at(screen.getByRole("textbox", { name: "Text" }))).toEqual([
+      "control-large",
+    ]);
+    expect(at(screen.getByLabelText("Search").parentElement)).toEqual([
+      "control-large",
+    ]);
+  });
+
+  it("a search box's clear button is drawn by the box's word", () => {
+    render(
+      <>
+        <SearchField
+          label="Dialog"
+          value="maya"
+          onChange={() => {}}
+          size="base"
+        />
+        <SearchField label="Pane" value="maya" onChange={() => {}} />
+      </>,
+    );
+    const [inDialog, onPane] = screen.getAllByRole("button", {
+      name: CONTROL_WORDS.clearSearch,
+    });
+    expect(classes(inDialog!)).toContain("fr:size-7");
+    expect(classes(onPane!)).toContain("fr:size-control-small");
   });
 });

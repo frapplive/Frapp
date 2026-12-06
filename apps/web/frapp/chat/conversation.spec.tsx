@@ -6,6 +6,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -49,6 +50,7 @@ import { Conversation } from "./conversation";
 import { stageFirstMessage } from "./first-message";
 import type { RowKit } from "./message-row";
 import type { ThreadTools } from "./thread-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The conversation's own wiring (#6450): which symbols its header draws and
@@ -62,6 +64,7 @@ const presence = vi.hoisted(() => ({
   status: "online" as "online" | "idle" | "offline",
 }));
 const page = vi.hoisted(() => ({
+  typingUsers: [] as string[],
   params: new URLSearchParams(),
   push: vi.fn(),
   replace: vi.fn(),
@@ -234,7 +237,7 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     connection: "connected",
     draft: "",
     setDraft: vi.fn(),
-    typingUsers: [],
+    typingUsers: page.typingUsers,
     emitTyping: vi.fn(),
     send: page.send,
     sendGif: page.sendGif,
@@ -296,10 +299,15 @@ vi.mock("./composer", () => ({
   ComposerClosed: () => null,
 }));
 vi.mock("./timeline", () => ({
-  Timeline: (props: { kit: unknown; landing: unknown; jumping: boolean }) => {
+  Timeline: (props: {
+    kit: unknown;
+    landing: unknown;
+    jumping: boolean;
+    footer?: ReactNode;
+  }) => {
     page.kit = props.kit;
     page.timeline = { landing: props.landing, jumping: props.jumping };
-    return <div data-testid="timeline" />;
+    return <div data-testid="timeline">{props.footer}</div>;
   },
 }));
 vi.mock("./members-pane", () => ({
@@ -385,6 +393,7 @@ const press = (name: string) =>
   userEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
+  page.typingUsers = [];
   page.album = undefined;
   page.albumAsked = [];
   page.keepAlbum = vi.fn();
@@ -1410,5 +1419,16 @@ describe("the album offer after a burst of your own photos (#6462)", () => {
     expect(said.action.label).toBe(ALBUM_OFFER_WORDS.openAlbum);
     said.action.onAction();
     expect(page.push).toHaveBeenCalledWith("/photos?album=a%201");
+  });
+});
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws who is typing in Noto, keeping the characters", () => {
+    // The mocked name is "Person <id>", so this typist reads "Person 🏈".
+    page.typingUsers = ["🏈"];
+    render(<Conversation channel={CHANNEL} />);
+    const line = screen.getByText(/is typing/);
+    expect(line).toHaveTextContent("Person 🏈 is typing…");
+    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
   });
 });

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SEARCH_MIN_QUERY_LENGTH, type SearchFilters } from "@repo/hooks";
 import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
 import { lit, matchWords, SearchPane } from "./search-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * Search inside a conversation (#6450's third slice, R15Messages). The
@@ -35,9 +36,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     ],
   }),
   useMemberDisplayNames: () => ({
-    byId: { u1: "Elias Brandt", u2: "Ravi Shah" },
+    byId: { u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" },
     nameFor: (id: string) =>
-      ({ u1: "Elias Brandt", u2: "Ravi Shah" })[id] ?? null,
+      ({ u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" })[id] ?? null,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -234,6 +235,20 @@ describe("the search pane", () => {
   });
 });
 
+describe("emoji in people's names (#6796)", () => {
+  it("draws a hit's author in Noto, keeping the characters", async () => {
+    search.answer = answer([hit("m3", "c1", "u3", "formal venue")]);
+    pane();
+    await userEvent.type(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.searchPlaceholder),
+      "formal",
+    );
+    const author = screen.getByText(/^Sam/, { selector: "span" });
+    expect(author).toHaveTextContent("Sam 🏈");
+    expect(emojiSources(author)).toEqual([notoPath("🏈")]);
+  });
+});
+
 describe("lighting the match", () => {
   it("lights every place a searched word appears, whatever its case", () => {
     render(<p>{lit("Formal deposit for the formal", matchWords("formal"))}</p>);
@@ -257,15 +272,13 @@ describe("lighting the match", () => {
 
   it("draws each emoji as Noto's, lit or not, keeping the words (#6735)", () => {
     render(<p>{lit("Formal 🎉 at 7 👍🏽", matchWords("formal 👍🏽"))}</p>);
-    const sources = (root: ParentNode) =>
-      [...root.querySelectorAll("img")].map((img) => img.getAttribute("src"));
-    expect(sources(document)).toEqual([
+    expect(emojiSources(document)).toEqual([
       "/emoji/16.0.0/1f389.png",
       "/emoji/16.0.0/1f44d-1f3fd.png",
     ]);
     const marks = [...document.querySelectorAll("mark")];
     expect(marks.map((mark) => mark.textContent)).toEqual(["Formal", "👍🏽"]);
-    expect(sources(marks[1]!)).toEqual(["/emoji/16.0.0/1f44d-1f3fd.png"]);
+    expect(emojiSources(marks[1]!)).toEqual(["/emoji/16.0.0/1f44d-1f3fd.png"]);
     expect(document.querySelector("p")?.textContent).toBe("Formal 🎉 at 7 👍🏽");
   });
 

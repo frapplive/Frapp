@@ -3,6 +3,7 @@
 import * as RadixTabs from "@radix-ui/react-tabs";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "./cn";
+import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
 import { usePaneHeaderNarrow } from "./narrow";
 import { Picker } from "./picker";
@@ -30,7 +31,7 @@ const TRACK_CLASS =
 const TRACK_SIZE_CLASSES = {
   base: "fr:h-control",
   small: "fr:h-control-small",
-} as const;
+} as const satisfies Record<SegmentSize, string>;
 
 const SEGMENT_CLASS =
   "fr:inline-flex fr:cursor-pointer fr:items-center fr:justify-center fr:gap-1.5 fr:rounded-button fr:border-0 fr:font-semibold fr:whitespace-nowrap fr:transition-colors fr:select-none fr:disabled:cursor-default fr:disabled:text-text-off";
@@ -52,7 +53,8 @@ const SEGMENT_HELD_CLASSES = {
 } as const;
 
 type SegmentTone = keyof typeof SEGMENT_HELD_CLASSES;
-export type SegmentSize = keyof typeof TRACK_SIZE_CLASSES;
+/** A switch's track is a button's height: `base` (36), or `small` (32). */
+export type SegmentSize = Extract<ControlSize, "base" | "small">;
 
 export type SegmentOption<T extends string> = {
   value: T;

@@ -405,7 +405,7 @@ function PollForm({
           {draft.options.map((option, index) => (
             <li key={option.key} className="fr:flex fr:items-center fr:gap-1.5">
               <TextField
-                size="small"
+                size="base"
                 value={option.text}
                 maxLength={POLL_OPTION_MAX_LENGTH}
                 aria-label={CREATE_CARD_WORDS.option(index + 1)}

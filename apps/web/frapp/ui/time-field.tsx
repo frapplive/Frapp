@@ -92,7 +92,7 @@ export function TimeField({
   label,
   placeholder,
   anchor,
-  size = "base",
+  size = "small",
   disabled = false,
   className,
 }: {

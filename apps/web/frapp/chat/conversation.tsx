@@ -105,6 +105,7 @@ import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { chatAddress, CONVERSATION_PATHS } from "../shell/open-channel";
 import { useWindowForm } from "../shell/use-window-form";
+import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { IconButton } from "../ui/icon-button";
 import { MoreButton, MoreMenu } from "../ui/menu";
@@ -1130,7 +1131,7 @@ export function Conversation({
                 aria-live="polite"
                 className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
               >
-                {typing ?? ""}
+                {typing ? <EmojiText text={typing} /> : null}
               </p>
             }
           />
