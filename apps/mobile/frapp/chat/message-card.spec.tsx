@@ -1,0 +1,756 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessage } from "@repo/chat-core/types";
+
+/**
+ * The event, poll and task cards in a conversation on the phone (R6Cards,
+ * step 4f of #6851), drawn by the message row in place of the card's one
+ * line. Case for case web's `apps/web/frapp/chat/message-card.spec.tsx`,
+ * with the words read from the same shared constants.
+ */
+const data = vi.hoisted(() => ({
+  now: 0,
+  required: false,
+  permissions: [] as string[],
+  event: { data: undefined as unknown, error: null as unknown },
+  eventTypes: [] as unknown[],
+  roster: undefined as unknown,
+  chapter: undefined as unknown,
+  chapterFetch: "idle" as "idle" | "fetching",
+  chapterPending: false,
+  refetchChapter: vi.fn(),
+  task: undefined as unknown,
+  offline: false,
+  attendanceIds: [] as string[],
+  taskIds: [] as string[],
+  updateStatus: vi.fn(),
+  confirmTask: vi.fn(),
+  toast: vi.fn(),
+  opened: [] as string[],
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("./open-link", () => ({
+  openBodyLink: (href: string) => data.opened.push(href),
+}));
+vi.mock("../ui/toast", () => ({ toast: data.toast }));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: data.offline }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useNow: () => data.now,
+  useEvent: () => data.event,
+  useEventTypes: () => ({ data: data.eventTypes }),
+  useRequiredOfViewer: () => () => data.required,
+  useMemberDisplayNames: () => ({
+    avatarFor: (id: string) => (id === "a" ? "https://x.test/a.png" : null),
+    avatarTintFor: () => ({ fill: "rgb(1, 2, 3)", text: "rgb(4, 5, 6)" }),
+  }),
+  useMyPermissions: () => ({ data: { permissions: data.permissions } }),
+  useAttendance: (id: string) => {
+    data.attendanceIds.push(id);
+    return { data: id ? data.roster : undefined };
+  },
+  useCurrentChapter: () => ({
+    data: data.chapter,
+    isError: false,
+    isPending: data.chapterPending,
+    fetchStatus: data.chapterFetch,
+    refetch: data.refetchChapter,
+  }),
+  useTask: (id: string) => {
+    data.taskIds.push(id);
+    return { data: id ? data.task : undefined };
+  },
+  useUpdateTaskStatus: () => ({ mutate: data.updateStatus, isPending: false }),
+  useConfirmTask: () => ({ mutate: data.confirmTask, isPending: false }),
+}));
+
+import type { BlockState } from "@repo/chat-core/blocks";
+import { TASK_ACTION_LABELS } from "@repo/hooks";
+import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
+import { color, eventTypeColor } from "@/frapp/theme";
+import { Face } from "@/frapp/ui/face";
+import { screenText } from "@/test/screen-text";
+import { MessageRow, type RowKit } from "./message-row";
+
+const VIEWER = "viewer-1";
+const NOW = new Date(2026, 11, 1, 12, 0);
+const READY_NO_BLOCKS: BlockState = {
+  status: "ready",
+  ids: new Set(),
+  unblocked: new Set(),
+  cleared: new Set(),
+};
+
+let tree: ReactTestRenderer | null = null;
+
+beforeEach(() => {
+  data.now = NOW.getTime();
+  data.permissions = [];
+  data.event = { data: undefined, error: null };
+  data.eventTypes = [];
+  data.roster = undefined;
+  data.chapter = {
+    enabled_modules: {},
+    subscription_status: "active",
+    past_due_since: null,
+  };
+  data.chapterFetch = "idle";
+  data.chapterPending = false;
+  data.required = false;
+  data.refetchChapter.mockReset();
+  data.toast.mockReset();
+  data.task = undefined;
+  data.offline = false;
+  data.attendanceIds = [];
+  data.taskIds = [];
+  data.opened = [];
+  data.updateStatus.mockReset();
+  data.confirmTask.mockReset();
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = null;
+});
+
+function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: "m1",
+    channel_id: "brothers",
+    sender_id: "member-2",
+    content: "the card's line",
+    kind: "text",
+    payload: null,
+    reply_to_id: null,
+    edited_at: null,
+    is_deleted: false,
+    created_at: "2026-11-29T16:02:00Z",
+    client_message_id: "client-m1",
+    mentions: [],
+    reactions: {},
+    actions: [],
+    _status: "confirmed",
+    ...overrides,
+  } as unknown as ChatMessage;
+}
+
+function draw(entry: ChatMessage, over: Partial<RowKit> = {}) {
+  const answer = vi.fn();
+  const kit: RowKit = {
+    viewerId: VIEWER,
+    density: "cozy",
+    authorOf: () => ({
+      name: "Elias Brandt",
+      src: null,
+      tint: null,
+      roleColor: null,
+      flair: true,
+    }),
+    flair: { on: false, candles: null },
+    canReact: true,
+    blockState: READY_NO_BLOCKS,
+    toggleReaction: vi.fn(),
+    retry: vi.fn(),
+    discard: vi.fn(),
+    nameOf: (id) => `Person ${id}`,
+    act: answer,
+    memberCount: 47,
+    ...over,
+  };
+  act(() => {
+    tree?.unmount();
+    tree = create(
+      <MessageRow
+        message={entry}
+        startsRun
+        endsRun
+        tombstone={false}
+        kit={kit}
+      />,
+    );
+  });
+  return { act: answer, tree: tree! };
+}
+
+const text = () => screenText(tree!);
+
+/** The host controls with this role whose label is `label`, or matches it. */
+function controls(role: string, label: string | RegExp) {
+  return tree!.root.findAll(
+    (node) =>
+      typeof node.type === "string" &&
+      node.props.accessibilityRole === role &&
+      typeof node.props.accessibilityLabel === "string" &&
+      (typeof label === "string"
+        ? node.props.accessibilityLabel === label
+        : label.test(node.props.accessibilityLabel)),
+  );
+}
+
+const press = (node: { props: { onPress?: () => void } }) =>
+  act(() => node.props.onPress?.());
+
+const EVENT_PAYLOAD = {
+  event_id: "e1",
+  name: "Power Point Night",
+  start_time: new Date(2026, 11, 4, 20, 0).toISOString(),
+  end_time: new Date(2026, 11, 4, 22, 0).toISOString(),
+  location: "Chapter house",
+  point_value: 5,
+  is_mandatory: false,
+  created_at: "2026-11-29T16:02:00Z",
+};
+
+describe("the event card", () => {
+  it("says an event is tentative, and that it requires you", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e1", is_tentative: true },
+      error: null,
+    };
+    data.required = true;
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(text()).toContain("Event · Tentative · Required");
+  });
+
+  it("draws its type, name, when, where and points, and opens the event", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
+      error: null,
+    };
+    data.eventTypes = [
+      { id: "type-1", name: "Brotherhood", color_key: "coral" },
+    ];
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(text()).toContain("Event · Brotherhood");
+    expect(text()).toContain("Power Point Night");
+    expect(text()).toMatch(/· Chapter house · 5 points\n/);
+    expect(text()).not.toContain("the card's line");
+    const [open] = controls("link", CHAT_CARD_WORDS.openEvent);
+    press(open!);
+    expect(data.opened).toEqual([recordMentionToken("event", "e1")]);
+  });
+
+  it("draws from its snapshot until the event is read", () => {
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(text().split("\n")).toContain("Event");
+    expect(text()).toContain("Power Point Night");
+  });
+
+  it("counts who checked in for an officer, and reads no roster for a member", () => {
+    data.roster = [
+      { user_id: "a", status: "PRESENT" },
+      { user_id: "b", status: "LATE" },
+      { user_id: "c", status: "ABSENT" },
+    ];
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(text()).not.toMatch(/checked in/);
+    expect(data.attendanceIds.every((id) => id === "")).toBe(true);
+
+    data.permissions = ["events:view_attendance"];
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(text()).toContain(CHAT_CARD_WORDS.checkedIn(2));
+    // The sender's face, then one for each of the two who checked in.
+    expect(tree!.root.findAllByType(Face)).toHaveLength(3);
+  });
+
+  it("says an event it can't read isn't available, with nothing to open", () => {
+    data.event = { data: undefined, error: { status: 404 } };
+    draw(message({ kind: "event", payload: EVENT_PAYLOAD }));
+    expect(text()).toContain(CHAT_CARD_WORDS.eventUnavailable);
+    expect(controls("link", CHAT_CARD_WORDS.openEvent)).toHaveLength(0);
+  });
+
+  it("never calls a role-hidden event deleted", () => {
+    data.event = { data: undefined, error: { status: 404 } };
+    draw(
+      message({
+        kind: "event",
+        payload: { ...EVENT_PAYLOAD, required_role_ids: ["officers"] },
+      }),
+    );
+    expect(text()).not.toMatch(/deleted/i);
+    expect(text()).toContain(CHAT_CARD_WORDS.eventUnavailable);
+    expect(text()).toContain("Power Point Night");
+  });
+
+  it("draws its stripe in the type's colour, or plain without one", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e1", event_type_id: "type-1" },
+      error: null,
+    };
+    data.eventTypes = [
+      { id: "type-1", name: "Brotherhood", color_key: "coral" },
+    ];
+    const { tree: coral } = draw(
+      message({ kind: "event", payload: EVENT_PAYLOAD }),
+    );
+    const stripe = coral.root.findByProps({ testID: "card-stripe-coral" });
+    expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.coral);
+
+    data.event = { data: { ...EVENT_PAYLOAD, id: "e1" }, error: null };
+    const { tree: plain } = draw(
+      message({ kind: "event", payload: EVENT_PAYLOAD }),
+    );
+    const flat = plain.root.findByProps({ testID: "card-stripe-plain" });
+    expect(JSON.stringify(flat.props.style)).toContain(color.lineStrong);
+  });
+});
+
+const POLL_PAYLOAD = {
+  question: "formal date",
+  options: [
+    { id: "a", label: "april 11" },
+    { id: "b", label: "april 18" },
+    { id: "c", label: "april 25" },
+  ],
+  closes_at: new Date(2026, 11, 7, 21, 0).toISOString(),
+};
+
+function vote(userId: string, optionId: string) {
+  return {
+    id: `vote-${userId}`,
+    message_id: "m1",
+    user_id: userId,
+    action_type: "vote",
+    payload: { option_id: optionId },
+    created_at: "2026-11-29T17:00:00Z",
+  };
+}
+
+function option(label: string) {
+  const [node] = controls("button", new RegExp(`^${label}, `));
+  if (!node) throw new Error(`no option ${label}`);
+  return node;
+}
+
+describe("the poll card", () => {
+  const POLL_VOTES = [vote(VIEWER, "a"), vote("u2", "a"), vote("u3", "b")];
+
+  it("draws the question, each option's count, and who voted of the members", () => {
+    draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(text().split("\n")).toContain("Poll");
+    expect(text()).toContain("formal date");
+    expect(option("april 11").props.accessibilityLabel).toBe(
+      CHAT_CARD_WORDS.option("april 11", 2),
+    );
+    expect(option("april 25").props.accessibilityLabel).toBe(
+      CHAT_CARD_WORDS.option("april 25", 0),
+    );
+    expect(text()).toMatch(/\n3 of 47 voted · Closes /);
+  });
+
+  it("names each option's poll for a screen reader", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    expect(controls("button", /, \d+ votes?$/)).toHaveLength(3);
+    expect(option("april 11").props.accessibilityHint).toBe("formal date");
+  });
+
+  it("builds two quick taps on a multi-choice poll on each other", () => {
+    const { act: answer } = draw(
+      message({
+        kind: "poll",
+        payload: { ...POLL_PAYLOAD, choice_mode: "multi" },
+      } as Partial<ChatMessage>),
+    );
+    press(option("april 11"));
+    press(option("april 18"));
+    expect(answer).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: ["a"] },
+    );
+    expect(answer).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: ["a", "b"] },
+    );
+  });
+
+  it("says when the Polls check failed, and Try again reads it again", () => {
+    data.chapter = undefined;
+    data.chapterFetch = "idle";
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    expect(text()).toMatch(/Couldn't check whether polls are on/);
+    expect(option("april 11").props.disabled).toBe(true);
+    const [retry] = controls("link", CHAT_CARD_WORDS.retry);
+    press(retry!);
+    expect(data.refetchChapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks your vote, and a tap votes for an option", () => {
+    const { act: answer } = draw(
+      message({
+        kind: "poll",
+        payload: POLL_PAYLOAD,
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(option("april 11").props.accessibilityState.selected).toBe(true);
+    expect(option("april 18").props.accessibilityState.selected).toBe(false);
+    press(option("april 18"));
+    expect(answer).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "m1" }),
+      "vote",
+      { option_id: "b" },
+    );
+  });
+
+  it("takes no vote once closed", () => {
+    draw(
+      message({
+        kind: "poll",
+        payload: { ...POLL_PAYLOAD, closed_at: "2026-11-30T10:00:00Z" },
+        actions: POLL_VOTES,
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).toMatch(/· Closed(\n|$)/);
+    expect(option("april 18").props.disabled).toBe(true);
+  });
+
+  it("takes no vote while Polls is off, and says why", () => {
+    data.chapter = { enabled_modules: { polls: false } };
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    expect(text()).toMatch(/Polls are turned off/);
+    expect(option("april 11").props.disabled).toBe(true);
+  });
+
+  it("takes no vote on a message still sending", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD, _status: "pending" }));
+    expect(option("april 11").props.disabled).toBe(true);
+  });
+
+  it("takes no vote where nothing may be answered", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }), { act: null });
+    expect(option("april 11").props.disabled).toBe(true);
+  });
+});
+
+const TASK_PAYLOAD = {
+  task_id: "t1",
+  title: "Wash the kitchen rags",
+  assigner_user_id: "member-2",
+  assigner_name: "Ben Castillo",
+  assignee_user_id: VIEWER,
+  assignee_name: "Devin Okafor",
+  due_date: null,
+  status: "TODO",
+  point_reward: 5,
+  created_at: "2026-11-29T16:02:00Z",
+};
+
+function liveTask(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "t1",
+    status: "TODO",
+    stored_status: "TODO",
+    points_awarded: false,
+    assignee_id: VIEWER,
+    due_date: null,
+    point_reward: 5,
+    proof_kind: "photo",
+    ...overrides,
+  };
+}
+
+const button = (label: string) => controls("button", label);
+
+describe("the task card", () => {
+  it("draws its title, whose it is, what done needs and its points", () => {
+    data.task = liveTask();
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(text()).toContain("Task · To do");
+    expect(text()).toContain("Wash the kitchen rags");
+    expect(text()).toContain("For you · A photo when done · 5 points");
+  });
+
+  it("says how far through its subtasks, and drops what done needs once done", () => {
+    data.task = liveTask({
+      subtasks: [
+        { id: "s1", title: "a", done_at: "2026-11-29T17:00:00Z" },
+        { id: "s2", title: "b", done_at: null },
+      ],
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(text()).toContain(
+      "For you · 1 of 2 subtasks · A photo when done · 5 points",
+    );
+
+    data.task = liveTask({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: "2026-11-29T18:00:00Z",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(text()).toContain("For you · 5 points");
+  });
+
+  it("names whom it is for now, and its points now, after an officer's edit", () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({ assignee_id: "b", point_reward: 10 });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(text()).toContain("For Person b · A photo when done · 10 points");
+  });
+
+  it("sends your task that needs a photo to its page to mark it done", () => {
+    data.task = liveTask({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(button(TASK_ACTION_LABELS.complete)).toHaveLength(0);
+    const [open] = controls("link", CHAT_CARD_WORDS.openTask);
+    press(open!);
+    expect(data.opened).toEqual([recordMentionToken("task", "t1")]);
+    expect(data.opened[0]).toContain("task=t1");
+  });
+
+  it("sends a task that was sent back to its page, where the reason is", () => {
+    data.task = liveTask({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+      proof_kind: "none",
+      sent_back_at: "2026-11-30T12:00:00Z",
+      sent_back_reason: "the rags are still dirty",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(button(TASK_ACTION_LABELS.complete)).toHaveLength(0);
+    expect(controls("link", CHAT_CARD_WORDS.openTask)).toHaveLength(1);
+  });
+
+  it("lets an officer reach someone else's task until its points are paid", () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({ assignee_id: "someone" });
+    const theirs = { ...TASK_PAYLOAD, assignee_user_id: "someone" };
+    draw(message({ kind: "task", payload: theirs }));
+    for (const label of Object.values(TASK_ACTION_LABELS)) {
+      expect(button(label)).toHaveLength(0);
+    }
+    expect(controls("link", CHAT_CARD_WORDS.openTask)).toHaveLength(1);
+
+    data.task = liveTask({ assignee_id: "someone", points_awarded: true });
+    draw(message({ kind: "task", payload: theirs }));
+    expect(controls("link", CHAT_CARD_WORDS.openTask)).toHaveLength(0);
+  });
+
+  it("starts your task with a tap", () => {
+    data.task = liveTask();
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    press(button(TASK_ACTION_LABELS.start)[0]!);
+    expect(data.updateStatus).toHaveBeenCalledWith(
+      { id: "t1", body: { status: "IN_PROGRESS" } },
+      expect.anything(),
+    );
+  });
+
+  it("offers nothing on someone else's task, and doesn't read it", () => {
+    data.task = liveTask({ assignee_id: "someone" });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    expect(text().split("\n")).toContain("Task");
+    expect(text()).toMatch(/\nFor Devin Okafor · 5 points(\n|$)/);
+    expect(button(TASK_ACTION_LABELS.start)).toHaveLength(0);
+    expect(data.taskIds.every((id) => id === "")).toBe(true);
+  });
+
+  it("offers nothing on a task already done", () => {
+    data.task = liveTask({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      points_awarded: true,
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(text()).toContain("Task · Confirmed");
+    for (const label of Object.values(TASK_ACTION_LABELS)) {
+      expect(button(label)).toHaveLength(0);
+    }
+  });
+
+  it("offers nothing until the task is read, or while Tasks is off", () => {
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(button(TASK_ACTION_LABELS.start)).toHaveLength(0);
+
+    data.task = liveTask();
+    data.chapter = { enabled_modules: { tasks: false } };
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    expect(button(TASK_ACTION_LABELS.start)).toHaveLength(0);
+  });
+
+  it("holds Start back while offline, and says why", () => {
+    data.task = liveTask();
+    data.offline = true;
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    const [start] = button(TASK_ACTION_LABELS.start);
+    expect(start!.props.accessibilityState.disabled).toBe(true);
+    expect(start!.props.accessibilityHint).toBe(CHAT_CARD_WORDS.offline);
+    press(start!);
+    expect(data.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("marks a task that needs no proof done with a tap", () => {
+    data.task = liveTask({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+      proof_kind: "none",
+    });
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    press(button(TASK_ACTION_LABELS.complete)[0]!);
+    expect(data.updateStatus).toHaveBeenCalledWith(
+      { id: "t1", body: { status: "COMPLETED" } },
+      expect.anything(),
+    );
+  });
+
+  it("says why a refused tap failed, in the card's words when the server says nothing better", () => {
+    data.task = liveTask();
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    press(button(TASK_ACTION_LABELS.start)[0]!);
+    const [, options] = data.updateStatus.mock.calls[0] as [
+      unknown,
+      { onError: (error: unknown) => void },
+    ];
+    options.onError(new Error("boom"));
+    expect(data.toast).toHaveBeenCalledWith({
+      line: CHAT_CARD_WORDS.startFailed,
+    });
+  });
+
+  it("holds the buttons while the chapter loads", () => {
+    data.task = liveTask();
+    data.chapter = undefined;
+    data.chapterPending = true;
+    data.chapterFetch = "fetching";
+    draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+    const [start] = button(TASK_ACTION_LABELS.start);
+    expect(start!.props.accessibilityState.busy).toBe(true);
+    press(start!);
+    expect(data.updateStatus).not.toHaveBeenCalled();
+  });
+
+  it("holds Start back on a chapter whose subscription lapsed", () => {
+    data.task = liveTask();
+    for (const chapter of [
+      {
+        enabled_modules: {},
+        subscription_status: "past_due",
+        past_due_since: "2026-01-01T00:00:00Z",
+      },
+      { enabled_modules: {}, subscription_status: "canceled" },
+    ]) {
+      data.chapter = chapter;
+      draw(message({ kind: "task", payload: TASK_PAYLOAD }));
+      const [start] = button(TASK_ACTION_LABELS.start);
+      expect(start!.props.accessibilityState.disabled).toBe(true);
+      press(start!);
+      expect(data.updateStatus).not.toHaveBeenCalled();
+    }
+  });
+
+  it("confirms someone else's task that needed no proof with a tap", () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({
+      assignee_id: "someone",
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      proof_kind: "none",
+    });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    press(button(TASK_ACTION_LABELS.confirm)[0]!);
+    expect(data.confirmTask).toHaveBeenCalledWith("t1", expect.anything());
+    const [, options] = data.confirmTask.mock.calls[0] as [
+      unknown,
+      { onError: (error: unknown) => void },
+    ];
+    options.onError(new Error("boom"));
+    expect(data.toast).toHaveBeenCalledWith({
+      line: CHAT_CARD_WORDS.confirmFailed,
+    });
+  });
+
+  it("sends an officer to the task's page to look at a photo before confirming", () => {
+    data.permissions = ["tasks:manage"];
+    data.task = liveTask({
+      assignee_id: "someone",
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+    });
+    draw(
+      message({
+        kind: "task",
+        payload: { ...TASK_PAYLOAD, assignee_user_id: "someone" },
+      }),
+    );
+    expect(button(TASK_ACTION_LABELS.confirm)).toHaveLength(0);
+    expect(controls("link", CHAT_CARD_WORDS.openTask)).toHaveLength(1);
+  });
+});
+
+describe("every other card", () => {
+  it("keeps its one line", () => {
+    draw(
+      message({
+        kind: "signup",
+        content: "Sign up for the car wash",
+        payload: { slots: [] },
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).toContain("Sign up for the car wash");
+    expect(tree!.root.findAllByProps({ testID: "message-card" })).toHaveLength(
+      0,
+    );
+  });
+
+  it("keeps its one line when its payload doesn't read", () => {
+    draw(
+      message({
+        kind: "poll",
+        content: "formal date",
+        payload: { question: "formal date", options: [] },
+      } as Partial<ChatMessage>),
+    );
+    expect(text()).toContain("formal date");
+    expect(controls("button", /, \d+ votes?$/)).toHaveLength(0);
+  });
+});
+
+describe("a card in the row", () => {
+  it("leaves the row's controls each reachable, not one element", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
+    const [row] = tree!.root.findAllByType("View" as never);
+    expect(row!.props.accessible).toBe(false);
+    expect(controls("button", /, \d+ votes?$/)).toHaveLength(3);
+  });
+
+  it("sits on the speaker's side in Bubbles, not in a bubble", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }), {
+      density: "bubbles",
+    });
+    expect(tree!.root.findAllByProps({ testID: "message-card" })).not.toEqual(
+      [],
+    );
+    expect(tree!.root.findAllByProps({ testID: "bubble-theirs" })).toEqual([]);
+  });
+});

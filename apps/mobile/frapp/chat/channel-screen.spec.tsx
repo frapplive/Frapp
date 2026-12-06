@@ -73,6 +73,7 @@ vi.mock("@repo/hooks", async () => {
     useHolidayFlair: () => state.flairOn,
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
+    useChannelMembers: () => ({ data: undefined }),
     useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),

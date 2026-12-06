@@ -119,6 +119,7 @@ export * from "./use-chapter-accent";
 export * from "./use-chapter-directory";
 export * from "./use-chapter-role-colors";
 export * from "./use-chapters";
+export * from "./chapter-gates";
 export * from "./use-chat";
 export * from "./use-chat-background";
 export * from "./use-chat-catch-up";

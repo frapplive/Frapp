@@ -23,6 +23,7 @@ import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
+  useChannelMembers,
   useChannels,
   useChapterRoster,
   useConversationOpenMark,
@@ -181,8 +182,18 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     roleColorFor,
     isPending: namesPending,
   } = useMemberDisplayNames();
-  const { retry, discard, react, unreact, reactionError, clearReactionError } =
-    chat;
+  const {
+    retry,
+    discard,
+    react,
+    unreact,
+    act: answer,
+    reactionError,
+    clearReactionError,
+  } = chat;
+  // Who can read the channel, for a poll's "24 of 47 voted".
+  const members = useChannelMembers(channel.id);
+  const memberCount = members.data ? (members.data as unknown[]).length : null;
 
   // A reaction the server refused is already rolled back by chat-core; say
   // so once, then clear it so the next refusal is heard too.
@@ -258,6 +269,14 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       },
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
+      nameOf: (userId) =>
+        resolveAuthorLabel({ sender_id: userId }, nameFor, null),
+      // Nothing in the audit log is answered (the server refuses it too).
+      act: capability.isAuditLog
+        ? null
+        : (message, actionType, payload) =>
+            void answer(message.id, actionType, payload),
+      memberCount,
     }),
     [
       viewerId,
@@ -274,6 +293,9 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       unreact,
       retry,
       discard,
+      capability.isAuditLog,
+      answer,
+      memberCount,
     ],
   );
 
