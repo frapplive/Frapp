@@ -24,9 +24,9 @@ import { afterAnswer } from "../drain.js";
 import { NotValid } from "../github-act.js";
 import { asksClaude, channelExists, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
 import type { Session } from "../sessions.js";
-import { isLimited, NotStarted, type Account, type StartRow, type Starts } from "../starts.js";
+import { isLimited, NotStarted, promptCurrent, promptWords, type Account, type StartRow, type Starts } from "../starts.js";
 import { linkedMany } from "../work.js";
-import { accountAnchor } from "./start-pages.js";
+import { accountAnchor } from "./prompt-pages.js";
 import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
 
@@ -81,7 +81,8 @@ export function cannotAnswer(accounts: readonly Account[], who: { githubId: numb
   const account = answeringAccount(accounts, who, now);
   if (!account) return { words: "@Claude can't answer you yet: you have no Claude account the console can start.", href: ACCOUNTS_PATH, link: "Set one up" };
   const fix = `${ACCOUNTS_PATH}#${accountAnchor(account)}`;
-  if (account.promptSeenAt === null) return { words: `@Claude can't answer you: ${account.label}'s task runs an older prompt.`, href: fix, link: "Update it" };
+  // The gate is whether its task calls get_start (`answeringAccount`); the words say which version it has, by the one rule for it (#6986).
+  if (account.promptSeenAt === null) return { words: `@Claude can't answer you: ${account.label}'s task runs an older prompt, which ${promptWords(promptCurrent(account))}.`, href: fix, link: "Update it" };
   if (isLimited(account, now) && account.limitUntil)
     return { words: `@Claude can't answer you until ${lifts(account.limitUntil, now)}: ${account.label} is at its usage limit.`, href: fix, link: "See the account" };
   if (account.room <= 0) return { words: `@Claude can't answer you this hour: ${account.label} has made its most starts for the hour.`, href: fix, link: "See the account" };

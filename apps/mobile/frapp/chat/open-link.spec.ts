@@ -12,7 +12,7 @@ import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
 } from "@repo/validation";
-import { SHELL_PATHS } from "../shell/places";
+import { SHELL_PATHS, threadPath } from "../shell/places";
 import { channelLinkPath, openBodyLink } from "./open-link";
 
 const CHANNEL = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=c1`;
@@ -39,20 +39,31 @@ describe("a link in a message, on the phone's new chat", () => {
     );
   });
 
-  it("opens a thread's link on the message the thread hangs from", () => {
-    expect(
-      channelLinkPath(
-        "https://app.frapp.live/chat?channel=c1&thread=m1&message=r9",
-      ),
-    ).toBe(AT_MESSAGE);
+  it("opens a thread's link on the thread's own screen, pushed over the conversation (#6979)", () => {
+    const href = "https://app.frapp.live/chat?channel=c1&thread=m1&message=r9";
+    expect(channelLinkPath(href)).toBe(threadPath("c1", "m1"));
+    route.pathname = SHELL_PATHS.channel;
+    openBodyLink(href);
+    expect(router.push).toHaveBeenCalledWith(threadPath("c1", "m1"));
+    expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("leaves a direct conversation's link to the browser: the channel screen is a channel's", () => {
-    const href = "https://app.frapp.live/messages?channel=d1";
+  it("reads a direct conversation's link as the same new screen (#6981)", () => {
+    expect(channelLinkPath("https://app.frapp.live/messages?channel=c1")).toBe(
+      CHANNEL,
+    );
+    expect(
+      channelLinkPath("https://app.frapp.live/messages?channel=c1&message=m1"),
+    ).toBe(AT_MESSAGE);
+    route.pathname = "/x/messages";
+    openBodyLink("https://app.frapp.live/messages?channel=c1");
+    expect(router.push).toHaveBeenCalledWith(CHANNEL);
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it("leaves the Messages page itself to the browser: it names no conversation", () => {
+    const href = "https://app.frapp.live/messages";
     expect(channelLinkPath(href)).toBeNull();
-    openBodyLink(href);
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(href);
-    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("is no chat link for another page, another site, or a link with no channel", () => {

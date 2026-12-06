@@ -81,6 +81,10 @@ export const SHELL_PATHS = {
   search: "/x/search",
   /** One channel, pushed over Chat (#6851): `channelPath` names which. */
   channel: "/x/channel",
+  /** A thread, pushed over its channel (#6979): `threadPath` names which. */
+  thread: "/x/thread",
+  /** A channel's members, pushed over it (#6979): `membersPath`. */
+  members: "/x/members",
   notifications: "/x/notifications",
   ask: "/x/ask",
   settings: "/x/settings",
@@ -103,6 +107,23 @@ export const SHELL_PATHS = {
  */
 export function channelPath(channelId: string): string {
   return `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The address's name for a thread's first message, beside `channel`. */
+export const CHAT_THREAD_PARAM = "thread";
+
+/**
+ * The path of one thread, `/x/thread?channel=<id>&thread=<first message>`,
+ * pushed over its channel (#6979): the phone has no room beside the
+ * conversation for web's pane, so the thread is its own screen.
+ */
+export function threadPath(channelId: string, rootId: string): string {
+  return `${SHELL_PATHS.thread}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CHAT_THREAD_PARAM}=${encodeURIComponent(rootId)}`;
+}
+
+/** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
+export function membersPath(channelId: string): string {
+  return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
 /** Where a notification leads, by the place the shared rule names. */

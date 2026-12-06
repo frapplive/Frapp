@@ -6,7 +6,7 @@ import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { readDrawnCard } from "@repo/chat-core/card-lines";
 import {
   isCardMessage,
-  messageCanStartThread,
+  opensThread,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
@@ -527,18 +527,6 @@ function Reactions({
         />
       ) : null}
     </div>
-  );
-}
-
-/**
- * Whether a message opens a thread: one that already has replies, or one
- * that can start one (`messageCanStartThread`: not a reply inside a thread,
- * not deleted, not imported). The menu and the toolbar offer the same.
- */
-export function opensThread(message: ChatMessage): boolean {
-  if (message._status !== "confirmed" || message.thread_root_id) return false;
-  return (
-    (message.thread?.reply_count ?? 0) > 0 || messageCanStartThread(message)
   );
 }
 

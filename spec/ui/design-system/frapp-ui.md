@@ -159,7 +159,7 @@ Every page that creates something uses it, so no two pages word or draw creating
 
 The one Filter control for a list.
 It shows how many filters are on and opens its filters in a `Popover`.
-The channel list in the sidebar is the one exception (#6670, 2026-12-05): its filters are two toggles and Fold all, which are also the list's right-click menu, so they open from a filter symbol at the right end of the line over the list as a `Menu` of the same entries.
+The channel list is the one exception (#6670, 2026-12-05; the phone's Chat tab, #6980, 2026-12-06): its filters are two toggles and Fold all, which on web are also the list's right-click menu, so on both apps they open from a filter symbol at the right end of the line over the list as a `Menu` of the same entries (`channelListFilterMenu` in `@repo/hooks`).
 The symbol wears the chapter's colour while a filter is on and says so in its name ("Filter channels, filters on"); it shows no count, because the list under it already shows the filter that is on (Unread only's strip, or channels missing).
 
 ### HoverWord

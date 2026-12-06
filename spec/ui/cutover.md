@@ -496,15 +496,20 @@ stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x
 new Frapp opens, then Calendar, Messages and Profile, on the glass tab bar with the plus. What each
 holds, and who sees it, is the same section of `surfaces.md`. The shell's own pushed screens are
 the chapter's page, Search and Notifications, and the pilot adds a channel's conversation
-(`/x/channel`, #6851) and #6720 adds Appearance (`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
+(`/x/channel`, #6851), with a thread (`/x/thread`) and the channel's members (`/x/members`) pushed
+over it, since the phone has no room for web's pane beside the conversation (#6979: a message's
+thread summary opens the thread, the channel's title opens its members), and #6720 adds Appearance
+(`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
 back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
-header, and the Messages tab is a placeholder the pilot replaces. Where each thing opens is one table, `apps/mobile/frapp/shell/places.ts`.
-A link to a channel tapped in a message's words there opens `/x/channel` on that channel (the
-message it names is carried in the path, and the jump to it is step 4d of #6851). Every other link
-leaves the app as it does today, a web page to the in-app browser and a `mailto:` to the mail app,
-a dashboard page and a direct conversation's link included, until what it names has a screen in
-the new look (`frapp/chat/open-link.ts`, #6851 step 4a2).
+header, and the Messages tab the member's direct conversations, as web's Messages lists them
+(`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`
+screen, with the way back to Messages and its own three dots. Where each thing opens is one table,
+`apps/mobile/frapp/shell/places.ts`. A link to a channel or a direct conversation tapped in a
+message's words there opens `/x/channel` on it (the message it names is carried in the path, and
+the jump to it is step 4d of #6851). Every other link leaves the app as it does today, a web page
+to the in-app browser and a `mailto:` to the mail app, a dashboard page included, until what it
+names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 and 4e).
 
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose

@@ -175,6 +175,36 @@ const NOT_SEEN = "Store the new prompt and run a test start";
  */
 export const PROMPT_VERSION = 1;
 
+/** Whether an account's task runs the current saved prompt, and the two versions that say so. */
+export interface PromptState {
+  current: boolean;
+  /** The version its newest start reported, or null when none has. */
+  has: number | null;
+  /** PROMPT_VERSION. */
+  now: number;
+}
+
+/**
+ * The one rule for an out-of-date saved prompt (#6986), read by Needs you,
+ * Starting agents, list_accounts and the Hub's "why Claude did not answer"
+ * line, so they cannot disagree: current once a start made since the address
+ * was stored reported this version or a higher one.
+ */
+export const promptCurrent = (account: Pick<Account, "promptVersion">, version = PROMPT_VERSION): PromptState => ({
+  current: account.promptVersion !== null && account.promptVersion >= version,
+  has: account.promptVersion,
+  now: version,
+});
+
+/** Whether its task runs the current saved prompt, and the two versions, as every tool (list_accounts, waiting_on) says it. */
+export const promptFields = (account: Pick<Account, "promptVersion">) => {
+  const prompt = promptCurrent(account);
+  return { prompt_current: prompt.current, prompt_version: prompt.has, current_prompt_version: prompt.now };
+};
+
+/** "has version 1, current is 2", or "has not reported a version": what an out-of-date row says under its name. */
+export const promptWords = (state: PromptState) => (state.has === null ? "has not reported a version" : `has version ${state.has}, current is ${state.now}`);
+
 /**
  * The steps for every kind, as get_start answers them; the saved prompt names
  * no kind. Fixed text from code: never from the database, and never from
@@ -472,61 +502,85 @@ export const TASK_PROMPT = [
   "If the console's tools are missing, the payload names no kind, or get_start has no such start, say so in one line and stop.",
 ].join("\n");
 
+/** What counts against an account's hour: a start that reached Anthropic, or may have. One Anthropic turned away, or that never left, does not. */
+const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
+
+/**
+ * Every Claude account the console can start, as starting sees it: one row
+ * for each person and name among the open connections. The one query for it,
+ * read by `Starts.accounts`.
+ */
+export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
+  const { rows } = await from.query<{
+    github_id: string | number;
+    github_login: string;
+    label: string;
+    set_at: Stamp | null;
+    prompt_seen_at: Stamp | null;
+    prompt_version: number | null;
+    started: string | number;
+    last_start: Stamp | null;
+    working: (number | null)[] | null;
+    limit_until: Stamp | null;
+  }>(
+    // One row for each person and name among the open connections; a name connected twice is still one account.
+    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, " +
+      `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
+      "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
+      "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
+      "where k.github_id = c.github_id and k.label = c.label and k.revoked_at is null and g.checked_in_at >= $2 and g.state in ('starting', 'working') and g.working_on is not null " +
+      // Work that is over is not work (agent-state.ts `isFinished`): its issue closed, or a pull request made from its branch or closing it merged or closed.
+      `and ${WORK_NOT_OVER}) as working ` +
+      "from (select distinct github_id, github_login, label from console.agent_connections where revoked_at is null) c " +
+      "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
+      "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
+      "order by c.github_login, c.label",
+    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000)],
+  );
+  return rows.map((row) => {
+    const started = Number(row.started);
+    return {
+      githubId: Number(row.github_id),
+      login: row.github_login,
+      label: row.label,
+      ready: row.set_at !== null,
+      setAt: row.set_at ? date(row.set_at) : null,
+      startedLastHour: started,
+      room: Math.max(0, STARTS_AN_HOUR - started),
+      lastStartAt: row.last_start ? date(row.last_start) : null,
+      working: (row.working ?? []).filter((number): number is number => number !== null).sort((a, b) => a - b),
+      limitUntil: row.limit_until ? date(row.limit_until) : null,
+      promptSeenAt: row.prompt_seen_at ? date(row.prompt_seen_at) : null,
+      promptVersion: row.prompt_version ?? null,
+    };
+  });
+}
+/** An account as an out-of-date prompt's row needs it. */
+export type PromptAccount = Pick<Account, "githubId" | "label" | "promptVersion">;
+
+/**
+ * One person's accounts that can be started (an open connection and a stored
+ * start address) whose task has not reported the current saved prompt
+ * (`promptCurrent`). Read for the sidebar on every page, so it reads only the
+ * address table, not `readAccounts`'s counts.
+ */
+export async function stalePrompts(from: Db, githubId: number): Promise<PromptAccount[]> {
+  const { rows } = await from.query<{ github_id: string | number; label: string; prompt_version: number | null }>(
+    "select a.github_id, a.label, a.prompt_version from console.agent_start_addresses a where a.github_id = $1 " +
+      "and exists (select 1 from console.agent_connections c where c.github_id = a.github_id and c.label = a.label and c.revoked_at is null) order by a.label",
+    [githubId],
+  );
+  return rows
+    .map((row) => ({ githubId: Number(row.github_id), label: row.label, promptVersion: row.prompt_version ?? null }))
+    .filter((account) => !promptCurrent(account).current);
+}
+
 /** The few words a started session is handed. It names the work; it carries no instruction and nothing secret. */
 export const startText = (start: { id: number; kind: string; issue: number | null; plan: number | null; account: string; by: string }) =>
   JSON.stringify({ from: "frapp-console", start: start.id, kind: start.kind, issue: start.issue, plan: start.plan, account: start.account, started_by: start.by });
 
 export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db; fire: Fire; key: () => Buffer | null; now?: () => Date }): Starts {
-  const hourAgo = () => new Date(now().getTime() - 3_600_000);
-
-  /** What counts against an account's hour: a start that reached Anthropic, or may have. One Anthropic turned away, or that never left, does not. */
-  const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
-
-  async function accounts(from: Db = db): Promise<Account[]> {
-    const { rows } = await from.query<{
-      github_id: string | number;
-      github_login: string;
-      label: string;
-      set_at: Stamp | null;
-      prompt_seen_at: Stamp | null;
-      prompt_version: number | null;
-      started: string | number;
-      last_start: Stamp | null;
-      working: (number | null)[] | null;
-      limit_until: Stamp | null;
-    }>(
-      // One row for each person and name among the open connections; a name connected twice is still one account.
-      "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, " +
-        `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
-        "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
-        "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
-        "where k.github_id = c.github_id and k.label = c.label and k.revoked_at is null and g.checked_in_at >= $2 and g.state in ('starting', 'working') and g.working_on is not null " +
-        // Work that is over is not work (agent-state.ts `isFinished`): its issue closed, or a pull request made from its branch or closing it merged or closed.
-        `and ${WORK_NOT_OVER}) as working ` +
-        "from (select distinct github_id, github_login, label from console.agent_connections where revoked_at is null) c " +
-        "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
-        "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
-        "order by c.github_login, c.label",
-      [hourAgo(), new Date(now().getTime() - WORKING_MINUTES * 60_000)],
-    );
-    return rows.map((row) => {
-      const started = Number(row.started);
-      return {
-        githubId: Number(row.github_id),
-        login: row.github_login,
-        label: row.label,
-        ready: row.set_at !== null,
-        setAt: row.set_at ? date(row.set_at) : null,
-        startedLastHour: started,
-        room: Math.max(0, STARTS_AN_HOUR - started),
-        lastStartAt: row.last_start ? date(row.last_start) : null,
-        working: (row.working ?? []).filter((number): number is number => number !== null).sort((a, b) => a - b),
-        limitUntil: row.limit_until ? date(row.limit_until) : null,
-        promptSeenAt: row.prompt_seen_at ? date(row.prompt_seen_at) : null,
-        promptVersion: row.prompt_version ?? null,
-      };
-    });
-  }
+  const accounts = (from: Db = db) => readAccounts(from, now());
 
   const planFor = async (issue: number, from: Db = db): Promise<Plan | null> => {
     const { rows } = await from.query<PlanRecord>(`${PLAN_SELECT}where p.issue = $1 and p.state = 'waiting' order by p.posted_at desc limit 1`, [issue]);

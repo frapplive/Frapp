@@ -34,6 +34,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: page.push, replace: page.replace }),
   useSearchParams: () => page.params,
 }));
+// `useReopenConversation` reads it inside `@repo/hooks`, so it is mocked
+// where it imports it from.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useGetOrCreateDm: () => ({ mutateAsync: page.reopen, isPending: false }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChannels: () => ({
@@ -53,7 +59,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
-  useGetOrCreateDm: () => ({ mutateAsync: page.reopen, isPending: false }),
 }));
 vi.mock("@/lib/chat/viewer-id", () => ({ useChatViewerId: () => "me" }));
 vi.mock("@/lib/chat/last-channel", () => ({

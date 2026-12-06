@@ -69,8 +69,7 @@ import {
   FILTER_CHANNELS_ON_LABEL,
   FOLD_ALL_LABEL,
   HIDE_MUTED_LABEL,
-  SIDEBAR_SAVE_FAILED_BODY,
-  SIDEBAR_SAVE_FAILED_TITLE,
+  SIDEBAR_SAVE_FAILED_LINE,
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
@@ -357,7 +356,7 @@ describe("the channel list", () => {
     for (const onError of onErrors) onError();
     expect(toast).toHaveBeenCalledTimes(onErrors.length);
     expect(toast).toHaveBeenLastCalledWith({
-      line: `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}`,
+      line: SIDEBAR_SAVE_FAILED_LINE,
     });
   });
 });

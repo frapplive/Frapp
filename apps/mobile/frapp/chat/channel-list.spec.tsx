@@ -28,6 +28,8 @@ const state = vi.hoisted(() => ({
   filters: { unreadOnly: false, hideMuted: false },
   setFilter: vi.fn(),
   setCollapsed: vi.fn(),
+  writeErrors: [] as { hook: "filter" | "fold"; onError: () => void }[],
+  toasts: [] as string[],
   refetch: vi.fn(),
 }));
 
@@ -68,13 +70,37 @@ vi.mock("@repo/hooks", async () => {
       collapsed: state.collapsed,
       filters: state.filters,
     }),
-    useSetSidebarFilter: () => ({ mutate: state.setFilter }),
-    useSetSidebarSectionCollapsed: () => ({ mutate: state.setCollapsed }),
+    useSetSidebarFilter: (options?: { onError?: () => void }) => {
+      if (options?.onError)
+        state.writeErrors.push({ hook: "filter", onError: options.onError });
+      return { mutate: state.setFilter };
+    },
+    useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
+      if (options?.onError)
+        state.writeErrors.push({ hook: "fold", onError: options.onError });
+      return { mutate: state.setCollapsed };
+    },
   };
 });
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
 
+import {
+  FILTER_CHANNELS_LABEL,
+  FILTER_CHANNELS_ON_LABEL,
+  FOLD_ALL_LABEL,
+  HIDE_MUTED_LABEL,
+  SIDEBAR_SAVE_FAILED_LINE,
+  UNFOLD_ALL_LABEL,
+  UNREAD_ONLY_LABEL,
+} from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
 import { ChannelList } from "@/frapp/chat/channel-list";
+import { IconButton } from "@/frapp/ui/button";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -113,6 +139,8 @@ describe("the phone's channel list", () => {
     state.levels = [];
     state.collapsed = new Set();
     state.filters = { unreadOnly: false, hideMuted: false };
+    state.writeErrors = [];
+    state.toasts = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -147,7 +175,12 @@ describe("the phone's channel list", () => {
   it("draws a chapter on day one: two channels under one heading", async () => {
     await draw();
     expect(screenText(tree!)).toContain(CHANNEL_LIST_WORDS.channels);
-    expect(labels()).toEqual([CHANNEL_LIST_WORDS.channels, "general", "rides"]);
+    expect(labels()).toEqual([
+      FILTER_CHANNELS_LABEL,
+      CHANNEL_LIST_WORDS.channels,
+      "general",
+      "rides",
+    ]);
     await press("rides");
     expect(onOpen).toHaveBeenCalledWith("b");
   });
@@ -169,7 +202,7 @@ describe("the phone's channel list", () => {
     expect(
       labels().filter((label) => label.startsWith("channel-")),
     ).toHaveLength(9);
-    expect(labels().slice(0, 1)).toEqual(["Chapter"]);
+    expect(labels().slice(0, 2)).toEqual([FILTER_CHANNELS_LABEL, "Chapter"]);
     act(() => tree?.unmount());
 
     state.channels = chapter(61);
@@ -216,7 +249,12 @@ describe("the phone's channel list", () => {
   it("draws no unread mark when the counts couldn't be read", async () => {
     state.unread = undefined as never;
     await draw();
-    expect(labels()).toEqual([CHANNEL_LIST_WORDS.channels, "general", "rides"]);
+    expect(labels()).toEqual([
+      FILTER_CHANNELS_LABEL,
+      CHANNEL_LIST_WORDS.channels,
+      "general",
+      "rides",
+    ]);
     expect(marksOf("general")).toEqual({ dots: 0, count: null });
     expect(marksOf("rides")).toEqual({ dots: 0, count: null });
   });
@@ -270,6 +308,154 @@ describe("the phone's channel list", () => {
       { ...channel("h", "old"), hidden: true },
     ];
     await draw();
-    expect(labels()).toEqual([CHANNEL_LIST_WORDS.channels, "general"]);
+    expect(labels()).toEqual([
+      FILTER_CHANNELS_LABEL,
+      CHANNEL_LIST_WORDS.channels,
+      "general",
+    ]);
+  });
+  /** Opens the filter symbol's menu and reads its rows and lines in order. */
+  const openFilters = async (label = FILTER_CHANNELS_LABEL) => {
+    const button = pressables().find(
+      (each) => each.props.accessibilityLabel === label,
+    );
+    if (!button) throw new Error(`No "${label}" in ${labels().join(", ")}`);
+    await act(async () =>
+      button.props.onPress({ nativeEvent: { pageX: 380, pageY: 120 } }),
+    );
+    const menu = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "menu",
+    );
+    // A row is a menu item; the line between groups is an empty view.
+    return menu
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" ||
+          ((node.type as unknown) === "View" && node.children.length === 0),
+      )
+      .map((node) =>
+        (node.type as unknown) === "Pressable"
+          ? (node.props.accessibilityLabel as string)
+          : "separator",
+      );
+  };
+  const menuItem = (label: string) =>
+    tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityRole === "menuitem" &&
+        node.props.accessibilityLabel === label,
+    );
+
+  const filterButton = () =>
+    tree!.root
+      .findAllByType(IconButton)
+      .find((button) => button.props.symbol === "filter")!;
+
+  it("keeps web's three filters under the filter symbol, in web's order and words", async () => {
+    state.channels = chapter(9);
+    await draw();
+    expect(filterButton().props.tone).toBe("plain");
+    expect(await openFilters()).toEqual([
+      UNREAD_ONLY_LABEL,
+      HIDE_MUTED_LABEL,
+      "separator",
+      FOLD_ALL_LABEL,
+    ]);
+    expect(menuItem(UNREAD_ONLY_LABEL).props.accessibilityState.checked).toBe(
+      false,
+    );
+  });
+
+  it("turns each filter on and off through the account's saved preferences", async () => {
+    state.channels = chapter(9);
+    await draw();
+    await openFilters();
+    await act(async () => menuItem(UNREAD_ONLY_LABEL).props.onPress());
+    expect(state.setFilter).toHaveBeenLastCalledWith({ unread_only: true });
+    await openFilters();
+    await act(async () => menuItem(HIDE_MUTED_LABEL).props.onPress());
+    expect(state.setFilter).toHaveBeenLastCalledWith({ hide_muted: true });
+  });
+
+  it("wears the chapter's colour and says so while a filter is on, and checks it", async () => {
+    state.channels = chapter(9);
+    state.filters = { unreadOnly: false, hideMuted: true };
+    await draw();
+    expect(labels()).not.toContain(FILTER_CHANNELS_LABEL);
+    expect(filterButton().props.tone).toBe("on");
+    await openFilters(FILTER_CHANNELS_ON_LABEL);
+    expect(menuItem(HIDE_MUTED_LABEL).props.accessibilityState.checked).toBe(
+      true,
+    );
+    await act(async () => menuItem(HIDE_MUTED_LABEL).props.onPress());
+    expect(state.setFilter).toHaveBeenLastCalledWith({ hide_muted: false });
+  });
+
+  it("folds every category from Fold all, and unfolds them once all are folded", async () => {
+    state.channels = chapter(9);
+    await draw();
+    await openFilters();
+    await act(async () => menuItem(FOLD_ALL_LABEL).props.onPress());
+    expect(state.setCollapsed.mock.calls.map(([call]) => call)).toEqual([
+      { sectionKey: "category:k1", collapsed: true },
+      { sectionKey: "category:k2", collapsed: true },
+      { sectionKey: "category:k3", collapsed: true },
+    ]);
+    act(() => tree?.unmount());
+
+    state.setCollapsed.mockClear();
+    state.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
+    await draw();
+    expect((await openFilters()).at(-1)).toBe(UNFOLD_ALL_LABEL);
+    await act(async () => menuItem(UNFOLD_ALL_LABEL).props.onPress());
+    expect(state.setCollapsed).toHaveBeenCalledTimes(3);
+    expect(state.setCollapsed).toHaveBeenCalledWith({
+      sectionKey: "category:k1",
+      collapsed: false,
+    });
+  });
+
+  it("unfolds a folded category Hide muted keeps out of sight", async () => {
+    // Exec (k3) is folded and all its channels are muted, so Hide muted
+    // draws no heading for it; Unfold all still opens it.
+    state.channels = chapter(9);
+    state.levels = ["ch2", "ch5", "ch8"].map((channel_id) => ({
+      channel_id,
+      level: "off",
+    }));
+    state.filters = { unreadOnly: false, hideMuted: true };
+    state.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
+    await draw();
+    expect(labels()).not.toContain("Exec");
+    expect((await openFilters(FILTER_CHANNELS_ON_LABEL)).at(-1)).toBe(
+      UNFOLD_ALL_LABEL,
+    );
+    await act(async () => menuItem(UNFOLD_ALL_LABEL).props.onPress());
+    expect(state.setCollapsed).toHaveBeenCalledWith({
+      sectionKey: "category:k3",
+      collapsed: false,
+    });
+  });
+
+  it("offers no Fold all with only one heading to fold", async () => {
+    await draw();
+    expect(await openFilters()).toEqual([UNREAD_ONLY_LABEL, HIDE_MUTED_LABEL]);
+  });
+
+  it("says so in the shared toast when a fold or a filter didn't save", async () => {
+    await draw();
+    // Both writes carry it: a filter's and a fold's (a heading's own too).
+    for (const hook of ["filter", "fold"] as const) {
+      const onError = state.writeErrors.find(
+        (write) => write.hook === hook,
+      )?.onError;
+      expect(onError, `${hook} write has no onError`).toBeTypeOf("function");
+      state.toasts = [];
+      onError!();
+      expect(state.toasts).toEqual([SIDEBAR_SAVE_FAILED_LINE]);
+    }
   });
 });

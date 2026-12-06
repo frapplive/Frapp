@@ -382,6 +382,8 @@ function channelState(
     retryPhoto: vi.fn(),
     draft: "",
     setDraft: vi.fn(),
+    draftPicks: { people: [], links: [] },
+    setDraftPicks: vi.fn(),
     restoreDraftFor: vi.fn(),
     sendError: null,
     reactionError: null,
@@ -2286,6 +2288,30 @@ describe("chat thread jump to latest", () => {
       await Promise.resolve();
     });
     expect(scrollToOffset).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+  });
+
+  // The channel's draft record is where the screen's picks come from (#6844):
+  // a draft restored after a restart was picked in no hook on this screen.
+  it("sends the task's token for a pick the channel's draft record holds", () => {
+    const TASK = "4b6f1c2e-8a1d-4f3b-9c2a-1e2d3c4b5a69";
+    const send = vi.fn(async () => true);
+    channel = channelState({
+      draft: "+Book the venue",
+      draftPicks: {
+        people: [],
+        links: [{ kind: "task" as const, id: TASK, label: "+Book the venue" }],
+      },
+      send,
+    });
+    const tree = renderMeasured(vi.fn());
+
+    act(() => tree.root.findByType(ChatComposer).props.onSend());
+
+    expect(send).toHaveBeenCalledWith(
+      `https://app.frapp.live/activity?task=${TASK}`,
+      expect.objectContaining({ restoreText: "+Book the venue" }),
+    );
     act(() => tree.unmount());
   });
 

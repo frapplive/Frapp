@@ -9,6 +9,7 @@ import {
   copyableText,
   isOwnMessage,
   messageActionsFor,
+  opensThread,
 } from "@repo/chat-core/message-actions";
 import { messageMenuRows } from "@repo/chat-core/message-menu";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
@@ -59,6 +60,11 @@ export type MessageActionsInput = {
   remove: (messageId: string) => Promise<void>;
   /** The read cursor's Mark unread (`useConversationReadCursor`). */
   markUnread: (messageId: string) => void;
+  /**
+   * Pushes a message's thread (#6979), or `null` where threads aren't
+   * offered (`channelAllowsThreads`): the sheet's "Reply in a thread".
+   */
+  openThread?: ((message: ChatMessage) => void) | null;
 };
 
 /**
@@ -70,9 +76,9 @@ export type MessageActionsInput = {
  * realtime are untouched.
  *
  * Reply and Edit need the new composer to stage a reply or an edit, which
- * it doesn't yet; their rows come with it (#6990). Reply in a thread waits
- * for 4c, Remind me for 4d, Forward for 4i, and Close poll for the poll
- * card and its plus (4f, 4g).
+ * it doesn't yet; their rows come with it (#6990). Reply in a thread pushes
+ * the thread screen (4c, #6979). Remind me waits for 4d, Forward for 4i,
+ * and Close poll for the poll card and its plus (4f, 4g).
  */
 export function useMessageActions(input: MessageActionsInput): {
   openActions: (message: ChatMessage) => void;
@@ -94,6 +100,7 @@ export function useMessageActions(input: MessageActionsInput): {
     setPinned,
     remove,
     markUnread,
+    openThread,
   } = input;
   const [actingId, setActingId] = useState<string | null>(null);
   const [pickingId, setPickingId] = useState<string | null>(null);
@@ -146,7 +153,8 @@ export function useMessageActions(input: MessageActionsInput): {
       // a blocked member's, so moving the cursor there would change nothing.
       canMarkUnread: actions.canReport && acting.kind !== "imported",
       canCopyLink: !acting.thread_root_id,
-      canThread: false,
+      // Web's condition (`conversation.tsx`): where threads are offered.
+      canThread: !!openThread && opensThread(acting),
       canRemind: false,
       canClosePoll: false,
       canForward: actions.canForward,
@@ -160,6 +168,7 @@ export function useMessageActions(input: MessageActionsInput): {
         () => toast({ line: MESSAGE_MENU_WORDS.copyFailed }),
       );
     const on: MessageSheetHandlers = {
+      replyInThread: openThread ? () => openThread(acting) : undefined,
       copyText: copyText
         ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
         : undefined,
@@ -193,6 +202,7 @@ export function useMessageActions(input: MessageActionsInput): {
     unbookmark,
     setPinned,
     markUnread,
+    openThread,
     channelId,
   ]);
 
