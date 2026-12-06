@@ -113,9 +113,12 @@ export async function createEventServiceFixture() {
   const mockRbacService: {
     memberHasAnyPermission: jest.Mock;
     getAlumniRoleId: jest.Mock;
+    findUserIdsWithPermissions: jest.Mock;
   } = {
     memberHasAnyPermission: jest.fn().mockResolvedValue(false),
     getAlumniRoleId: jest.fn().mockResolvedValue(null),
+    // Someone in the chapter can edit events, as in nearly every chapter.
+    findUserIdsWithPermissions: jest.fn().mockResolvedValue(['officer-1']),
   };
 
   // Every type id a test sends is one of the chapter's unless it says not.

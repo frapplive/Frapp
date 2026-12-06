@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventDayKeys, eventsByDay } from "./event-days";
+import { datedEventDays, eventDayKeys, eventsByDay } from "./event-days";
 
 /** A timed event at a local wall-clock time, so the spec reads in any zone. */
 const timed = (id: string, day: number, hour: number) => ({
@@ -99,5 +99,30 @@ describe("an event running past midnight (#5879)", () => {
         .get("2026-11-21")
         ?.map((e) => e.id),
     ).toEqual(["overnight"]);
+  });
+});
+
+describe("datedEventDays: a loosely typed row's dated days (#6098, #7000)", () => {
+  it("answers a dated row's own days", () => {
+    expect(datedEventDays(formal)).toEqual([
+      "2026-11-20",
+      "2026-11-21",
+      "2026-11-22",
+    ]);
+  });
+
+  it("answers null, never an empty list, for a timed row", () => {
+    expect(datedEventDays(timed("a", 9, 19))).toBeNull();
+  });
+
+  it("answers null for anything that isn't a row", () => {
+    expect(datedEventDays(null)).toBeNull();
+    expect(datedEventDays("2026-11-20")).toBeNull();
+  });
+
+  it("drops malformed fields rather than reading them", () => {
+    expect(
+      datedEventDays({ timing: "all_day", start_date: 20261120 }),
+    ).toBeNull();
   });
 });
