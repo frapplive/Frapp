@@ -16,7 +16,7 @@ import { NotValid } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import { underEpic, type Item } from "../work.js";
 import { agentHref, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
-import { done, failed } from "./notice.js";
+import { done, refusedFor } from "./notice.js";
 import type { Viewer } from "./pages.js";
 
 /** What these pages need of the server they sit in. */
@@ -71,7 +71,7 @@ export function createAgentViews(host: ViewHost) {
     ]);
     const { problem, ...typed } = said;
     // What was not sent is said in the frame's notice line (notice.ts); what was typed stays in the box.
-    const viewer: Viewer = problem ? { ...session, notice: failed(problem) } : session;
+    const viewer: Viewer = refusedFor(session, problem);
     send(response, status, agentViewPage(viewer, { agent, notes: written, messages, calls: called, earlier, now: now(), ...typed }));
     return true;
   }

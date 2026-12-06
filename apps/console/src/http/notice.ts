@@ -1,7 +1,8 @@
 /**
  * The one line that says how a write ended (#7027): "Released #6720",
  * "Comment added", or a refusal with its reason. Every form a person sends
- * ends in it.
+ * from a console page ends in it, except signing out (which lands on the
+ * sign-in page) and the connect page's answer (which goes back to Claude).
  *
  * A write that worked redirects with a short code (`?done=released`) and at
  * most a few numbers (`&n=6720`, `&start=14`); the page frame draws the line
@@ -116,6 +117,9 @@ const numberOf = (value: string | null) => (value !== null && /^\d{1,12}$/.test(
 
 /** A refusal's line, for a page drawn again after a write was refused. */
 export const failed = (words: string): Notice => ({ kind: "bad", words });
+
+/** The viewer a page is drawn for, carrying what was not done, if anything, as the frame's notice line. */
+export const refusedFor = <V extends object>(viewer: V, problem: string | null | undefined): V & { notice?: Notice } => (problem ? { ...viewer, notice: failed(problem) } : viewer);
 
 /**
  * The line an address asks for, or null. Numbers are looked up in the

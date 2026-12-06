@@ -8,9 +8,11 @@ import { again, done, noticeOf, NOTICES, type NoticeCode } from "./http/notice.j
 import { noticeLine } from "./http/pages.js";
 import { ADDRESS_PATH, REMOVE_PATH } from "./http/start-pages.js";
 import { LIMIT_CLEAR_PATH, LIMIT_PATH } from "./http/usage-pages.js";
-import { claimOnce, newOnce, ONCE_KEPT_MS, Replayed, StillWorking } from "./once.js";
+import { claimOnce, newOnce, ONCE_KEPT_MS, OutcomeUnknown, outcomeOf, Replayed, StillWorking } from "./once.js";
+import { PENDING_GIVEN_UP_MS } from "./tool-keys.js";
 import { addLesson } from "./playbook.js";
-import { createStarts, sealKey, type Fire } from "./starts.js";
+import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
+import { markAnswer, postMessage } from "./hub.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
@@ -91,14 +93,36 @@ describe("a form's one-time value", () => {
     expect(first).not.toBeNull();
     // Still running: the second waits, then is told so.
     await expect(claimOnce(db, OWNER.id, value, () => NOON, 0)).rejects.toBeInstanceOf(StillWorking);
-    await first?.finish("/issues/1?done=commented&n=1");
+    await first?.finish({ kept: "/issues/1?done=commented&n=1" });
     await expect(claimOnce(db, OWNER.id, value, () => NOON)).rejects.toEqual(new Replayed("/issues/1?done=commented&n=1"));
     // Another person's value of the same text is theirs.
     expect(await claimOnce(db, OWNER.id + 1, value, () => NOON)).not.toBeNull();
 
     const refused = newOnce();
-    await (await claimOnce(db, OWNER.id, refused, () => NOON))?.finish(null);
+    await (await claimOnce(db, OWNER.id, refused, () => NOON))?.finish("refused");
     expect(await claimOnce(db, OWNER.id, refused, () => NOON)).not.toBeNull();
+  });
+
+  it("never runs a value again whose first post failed partway, or never came back, and says to look first", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const failedPartway = newOnce();
+    await (await claimOnce(db, OWNER.id, failedPartway, () => NOON))?.finish("unknown");
+    await expect(claimOnce(db, OWNER.id, failedPartway, () => NOON)).rejects.toBeInstanceOf(OutcomeUnknown);
+    // A post whose process stopped stays pending; past two minutes a repeat is told to look, not made to wait.
+    const stopped = newOnce();
+    await claimOnce(db, OWNER.id, stopped, () => NOON);
+    await expect(claimOnce(db, OWNER.id, stopped, () => new Date(NOON.getTime() + PENDING_GIVEN_UP_MS + 1))).rejects.toBeInstanceOf(OutcomeUnknown);
+  });
+
+  it("is settled by how the post was answered: kept, refused, or unknown", () => {
+    expect(outcomeOf({ headersSent: true, status: 303, location: "/issues/1?done=commented&n=1" })).toEqual({ kept: "/issues/1?done=commented&n=1" });
+    expect(outcomeOf({ headersSent: true, status: 201, location: "/hub/dev#m4" })).toEqual({ kept: "/hub/dev#m4" });
+    expect(outcomeOf({ headersSent: true, status: 422, location: null })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 303, location: "https://claude.ai/back" })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 201, location: null })).toBe("unknown");
+    expect(outcomeOf({ headersSent: true, status: 502, location: null })).toBe("unknown");
+    expect(outcomeOf({ headersSent: false, status: 200, location: null })).toBe("unknown");
   });
 
   it("waits for a first post still running, and goes where it went", async () => {
@@ -107,7 +131,7 @@ describe("a form's one-time value", () => {
     const value = newOnce();
     const first = await claimOnce(db, OWNER.id, value, () => NOON);
     const second = claimOnce(db, OWNER.id, value, () => NOON);
-    await first?.finish("/needs-you?done=answered");
+    await first?.finish({ kept: "/needs-you?done=answered" });
     await expect(second).rejects.toEqual(new Replayed("/needs-you?done=answered"));
   });
 
@@ -117,7 +141,7 @@ describe("a form's one-time value", () => {
     expect(await claimOnce(db, OWNER.id, null, () => NOON)).toBeNull();
     expect(await claimOnce(db, OWNER.id, "short", () => NOON)).toBeNull();
     const value = newOnce();
-    await (await claimOnce(db, OWNER.id, value, () => NOON))?.finish("/");
+    await (await claimOnce(db, OWNER.id, value, () => NOON))?.finish({ kept: "/" });
     expect(await claimOnce(db, OWNER.id, value, () => new Date(NOON.getTime() + ONCE_KEPT_MS + 1))).not.toBeNull();
   });
 });
@@ -148,6 +172,11 @@ async function desk() {
   };
   const starts = createStarts({ db, fire, key: () => KEY, now: () => NOON });
   await starts.setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", URL_A, TOKEN_A);
+  // Its task is proven to call get_start, so an @Claude can be asked again in it.
+  const tested = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: { githubId: OWNER.id, login: OWNER.login } });
+  await starts.steps(tested.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
+  const asked = await postMessage(db, { githubId: OWNER.id, login: OWNER.login }, { channel: "dev", text: "@Claude asked while the prompt was old" }, NOON);
+  await markAnswer(db, asked.id, { problem: "Account A's task runs an older prompt." });
   createCards({ db, starts, now: () => NOON });
   const card = { question: "Build the plan for #4?", options: [{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }], reason: "" };
   await starts.planPosted(4, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" }, card);
@@ -167,7 +196,7 @@ async function desk() {
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
-  return { db, github, browser, post, fired, gap: gap.id, lesson, connection };
+  return { db, github, browser, post, fired, gap: gap.id, lesson, connection, asked: asked.id, csrf };
 }
 
 /** The code a location carries, and whether the frame knows it. */
@@ -179,7 +208,7 @@ describe("every POST route a person presses", () => {
    * Each route, in an order that leaves the next one something to do, with the
    * code its redirect carries. Sign out is left out: it lands on the sign-in page.
    */
-  const ROUTES = (ids: { gap: number; lesson: number; connection: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
+  const ROUTES = (ids: { gap: number; lesson: number; connection: number; asked: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
     { name: "file an issue", path: "/issues/new", form: { title: "A new one", text: "", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" }, code: "filed" },
     { name: "comment", path: "/issues/1/comment", form: { text: "Seen." }, code: "commented" },
     { name: "set the priority", path: "/issues/1/priority", form: { priority: "P1" }, code: "priority_set" },
@@ -187,6 +216,7 @@ describe("every POST route a person presses", () => {
     { name: "close", path: "/issues/2/close", form: { reason: "completed" }, code: "closed" },
     { name: "reopen", path: "/issues/2/reopen", form: {}, code: "reopened" },
     { name: "file a new error", path: "/errors/4242/file", form: {}, code: "error_filed" },
+    { name: "ask @Claude again", path: `/hub/dev/${ids.asked}/ask`, form: {}, code: "asked_again" },
     { name: "save the stall settings", path: "/settings/stalls", form: { flag_hours: "6", release_hours: "24" }, code: "settings_saved" },
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },
     { name: "start a test agent", path: "/settings/accounts/test", form: { label: "Account A" }, code: "test_started" },
@@ -196,6 +226,8 @@ describe("every POST route a person presses", () => {
     { name: "mark an account at its limit", path: LIMIT_PATH, form: { label: "Account A", hours: "1" }, code: "limit_marked" },
     { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
     { name: "write in the Hub", path: "/hub/dev", form: { text: "Hello" }, code: "message_sent" },
+    // No claim is stalled here, so it was already given back: still a line, saying so.
+    { name: "release a stalled claim", path: "/needs-you/stalls/1/release", form: {}, code: "released" },
     { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
     { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
     { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },
@@ -233,7 +265,7 @@ describe("every POST route a person presses", () => {
     const { post } = await desk();
     const refused = await post("/issues/1/priority", { priority: "P9" });
     expect(refused.status).toBe(422);
-    expect(refused.html).toContain('<div class="ntc bad" role="status" data-notice="stay">');
+    expect(refused.html).toContain('<div class="ntc bad" role="alert" data-notice="stay">');
     expect(refused.text).toContain("That priority is not one the tracker has.");
     const unsent = await post(`/agents/${AGENT}/message`, { text: "" });
     expect(unsent.html).toContain('class="ntc bad"');
@@ -266,7 +298,8 @@ describe("the same press received twice", () => {
     const testing = newOnce();
     await post("/settings/accounts/test", { label: "Account A" }, testing);
     await post("/settings/accounts/test", { label: "Account A" }, testing);
-    expect((await db.query("select kind from console.agent_starts order by id")).rows).toEqual([{ kind: "plan" }, { kind: "test" }]);
+    // After the desk's own proven test: one plan and one test, each sent twice.
+    expect((await db.query("select kind from console.agent_starts order by id offset 1")).rows).toEqual([{ kind: "plan" }, { kind: "test" }]);
 
     // A card answered twice, even from two pages (two values): one answer, one start, and the second says so.
     const firstAnswer = await post("/needs-you/1/answer", { option: "1" });
@@ -290,7 +323,8 @@ describe("the same press received twice", () => {
       expect(second.status, path).toBe(303);
       expect(second.location, path).toContain("again=1");
     }
-    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 1 }]);
+    // The desk's own @Claude, and the one sent twice.
+    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 2 }]);
     expect((await db.query("select count(*)::int as n from console.agent_messages")).rows).toEqual([{ n: 1 }]);
     expect((await db.query("select count(*)::int as n from console.lessons")).rows).toEqual([{ n: 2 }]);
   });
@@ -306,7 +340,8 @@ describe("the same press received twice", () => {
     const second = await send();
     expect(second.status).toBe(200);
     expect(await second.json()).toEqual({ again: true, href: `/hub/dev#m${id}`, id });
-    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 1 }]);
+    // The desk's own @Claude, and the one sent twice.
+    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 2 }]);
   });
 
   it("ends in the same state for close, reopen, priority, backlog, the limit, the gap and the stall settings", async () => {
@@ -332,6 +367,53 @@ describe("the same press received twice", () => {
     await twice(`/needs-you/gaps/${gap}/granted`, {});
     await twice("/settings/stalls", { flag_hours: "6", release_hours: "24" });
     expect((await db.query("select count(*)::int as n from console.access_gaps where cleared_at is not null")).rows).toEqual([{ n: 1 }]);
+  });
+
+  it("runs a press once though the browser gave up on the first post while its work went on", async () => {
+    const { github, csrf, browser } = await desk();
+    const value = newOnce();
+    let release = () => {};
+    github.state.hold = new Promise<void>((resolve) => (release = resolve));
+    // A comment, which nothing but the one-time value keeps from being made twice.
+    const form = new URLSearchParams({ csrf, once: value, text: "Held by GitHub." }).toString();
+    const headers = { Cookie: [...browser.cookies].map(([name, cookie]) => `${name}=${cookie}`).join("; "), "Content-Type": "application/x-www-form-urlencoded", Origin: running?.origin ?? "" };
+    // The first tap's request is dropped by the browser for the second, while GitHub is still taking the comment.
+    const leaving = new AbortController();
+    const first = fetch(`${running?.origin}/issues/1/comment`, { method: "POST", redirect: "manual", headers, body: form, signal: leaving.signal }).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    leaving.abort();
+    await first;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const second = fetch(`${running?.origin}/issues/1/comment`, { method: "POST", redirect: "manual", headers, body: form });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    const answered = await second;
+    expect(answered.status).toBe(303);
+    expect(answered.headers.get("location")).toContain("again=1");
+    expect(github.sent.filter((call) => call.method === "POST" && call.path.endsWith("/comments"))).toHaveLength(1);
+  });
+
+  it("releases a claim once, and stores or removes an address to the same end", async () => {
+    const { post, db } = await desk();
+    const twice = async (path: string, form: Record<string, string>) => {
+      const value = newOnce();
+      const first = await post(path, form, value);
+      const second = await post(path, form, value);
+      expect([first.status, second.status], path).toEqual([303, 303]);
+      expect(second.location, path).toContain("again=1");
+      return [first, second];
+    };
+    const [released] = await twice("/needs-you/stalls/1/release", {});
+    expect(codeOf(released?.location ?? null)).toBe("released");
+    // Two pages, two values: the second release finds it no longer held, and says so.
+    expect((await post("/needs-you/stalls/1/release", {})).location).toBe("/needs-you?done=released&n=1&again=1");
+
+    const audits = async () => (await db.query<{ n: number }>("select count(*)::int as n from console.audit_log where action like 'agent_start_address_%'")).rows[0]?.n;
+    const before = await audits();
+    await twice(ADDRESS_PATH, { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" });
+    await twice(REMOVE_PATH, { label: "Account A", typed: "Account A" });
+    expect((await audits()) ?? 0).toBe((before ?? 0) + 2);
+    expect((await db.query("select count(*)::int as n from console.agent_start_addresses")).rows).toEqual([{ n: 0 }]);
   });
 
   it("frees a refused press, so sending the same form again really sends", async () => {

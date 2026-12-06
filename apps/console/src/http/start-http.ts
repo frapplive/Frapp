@@ -12,7 +12,7 @@ import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
 import type { Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
-import { done, failed } from "./notice.js";
+import { done, refusedFor } from "./notice.js";
 import type { Viewer } from "./pages.js";
 
 import { audit } from "../audit.js";
@@ -93,7 +93,7 @@ export function createStartRoutes(host: StartHost) {
           })
         : "";
     // What was refused outside a dialog is said in the frame's notice line; a dialog says its own.
-    const viewer: Viewer = problem ? { ...session, notice: failed(problem) } : session;
+    const viewer: Viewer = refusedFor(session, problem);
     send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage }, over));
   };
 

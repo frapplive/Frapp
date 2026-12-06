@@ -312,15 +312,10 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
         grow();
       }
     };
-    // Each message carries its own one-time value (once.ts): the composer's form is never drawn again between messages, and
-    // Retry sends the same value, so a message whose first send did arrive is not kept twice.
-    const freshOnce = () => {
-      const bytes = new Uint8Array(18);
-      window.crypto.getRandomValues(bytes);
-      return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    };
+    // Each message carries its own one-time value (once.ts, freshValue below): the composer's form is never drawn again
+    // between messages, and Retry sends the same value, so a message whose first send did arrive is not kept twice.
     const send = async (text, once) => {
-      const value = once || freshOnce();
+      const value = once || freshValue();
       const cid = "c" + ++turn;
       const item = document.createElement("div");
       item.className = "hg pend";
@@ -583,8 +578,17 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
     }
   }
   // Come back with Back: the page is shown as it was left, so nothing stays greyed.
+  // Its forms' one-time values (once.ts) were spent, if they were sent, so each takes a fresh one: a new press from the
+  // page come back to is a new write, not a repeat of the one already made.
+  function freshValue() {
+    const bytes = new Uint8Array(18);
+    window.crypto.getRandomValues(bytes);
+    return btoa(String.fromCharCode(...bytes)).replace(/[+]/g, "-").replace(/[/]/g, "_").replace(/=+$/, "");
+  }
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) idle();
+    if (!event.persisted) return;
+    idle();
+    for (const field of document.querySelectorAll("form input[name=once]")) field.value = freshValue();
   });
   // A copy button puts its text on the clipboard and says so for a moment, in its own title.
   document.addEventListener("click", (event) => {

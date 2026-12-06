@@ -308,7 +308,6 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .lk{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc);cursor:pointer}
 .inl{display:inline}
 .hb-why{margin:0 0 6px;padding:0 4px;font-size:12.5px}
-.hb-no{display:flex;gap:8px;align-items:center;margin:0 0 6px;padding:0 4px;font-size:13px}
 .cmp{flex:none;position:relative}
 .cmp-box{position:relative;display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 12px;border:1px solid var(--line2);border-radius:14px;background:var(--card)}
 .cmp-box:focus-within{border-color:var(--acc-bd)}

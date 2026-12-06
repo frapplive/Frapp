@@ -17,7 +17,7 @@ import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
 import { releaseOne, stalledNow } from "../stalls.js";
 import { CARDS_PATH, ISSUE_KINDS, needsYouPage } from "./card-pages.js";
-import { again, done, failed } from "./notice.js";
+import { again, done, refusedFor } from "./notice.js";
 import type { Viewer } from "./pages.js";
 
 export interface CardHost {
@@ -44,7 +44,7 @@ export function createCardRoutes(host: CardHost) {
     const person = personFor(config, session);
     const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), [...ISSUE_KINDS, "prompt"])]);
     // What was not done outside one card is the frame's notice line (notice.ts); a card's own refusal is said on the card.
-    const viewer: Viewer = said ? { ...session, notice: failed(said) } : session;
+    const viewer: Viewer = refusedFor(session, said);
     send(response, status, needsYouPage(viewer, { open, answered, gaps, stalls, prompts: waiting.prompt.rows, waiting }, { person, now: now(), problem }));
   };
 

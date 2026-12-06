@@ -29,7 +29,7 @@ import { linkedMany } from "../work.js";
 import { accountAnchor } from "./prompt-pages.js";
 import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
-import { done, failed } from "./notice.js";
+import { done, refusedFor } from "./notice.js";
 
 export interface HubHost {
   db: Db;
@@ -95,7 +95,7 @@ export function createHubRoutes(host: HubHost) {
 
   /** A channel's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   async function show(response: ServerResponse, viewer: Viewer, channel: string, status = 200, { problem, ...said }: { problem?: string; draft?: string } = {}) {
-    const session: Viewer = problem ? { ...viewer, notice: failed(problem) } : viewer;
+    const session: Viewer = refusedFor(viewer, problem);
     const threads = await readChannel(db, channel);
     // Every part a reference can be written in: the text, and an answer's Needs you and Details (#7024).
     const numbers = threads.flatMap((thread) => [thread, ...thread.replies].flatMap((one) => [one.text, ...(one.needsYou ?? []), one.details ?? ""].flatMap(numbersIn)));

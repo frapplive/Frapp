@@ -29,7 +29,7 @@ export const count = (value: number) => value.toLocaleString("en-US");
  */
 export const post = (session: Pick<Session, "csrfToken">, action: string, inner: string, attributes = "") =>
   `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">` +
-  `<input type="hidden" name="once" value="${newOnce()}">${inner}</form>`;
+  `<input type="hidden" name="once" value="${newOnce()}" autocomplete="off">${inner}</form>`;
 
 /** "December 4, 2026 at 1:30 PM Eastern": dates are written out, in the owner's time zone. */
 export function writtenDate(date: Date): string {
@@ -346,7 +346,8 @@ export function noticeLine(notice: Notice | null | undefined): string {
   }
   const bad = notice.kind === "bad";
   return (
-    `<div class="ntc${bad ? " bad" : ""}" role="status" data-notice="${bad ? "stay" : "go"}">${status(bad ? "bad" : "ok", bad ? "Not done" : "Done")}` +
+    // A refusal is said at once, as the inline lines it replaced were; a done line waits its turn.
+    `<div class="ntc${bad ? " bad" : ""}" role="${bad ? "alert" : "status"}" data-notice="${bad ? "stay" : "go"}">${status(bad ? "bad" : "ok", bad ? "Not done" : "Done")}` +
     `<span class="fx">${words}</span><button class="ib" type="button" data-notice-close aria-label="Close" title="Close">${icon("close")}</button></div>`
   );
 }
@@ -607,17 +608,15 @@ export const STALL_SETTINGS_PATH = "/settings/stalls";
 
 /**
  * "Stalled claims": the two times of the rule (stalls.ts), which the owner
- * sets here and everyone else reads. A refusal is said above the fields.
+ * sets here and everyone else reads. A refusal is the frame's notice line (notice.ts).
  */
-function stallSettingsSection(session: Session, settings: StallSettings | undefined, owner: boolean, problem: string): string {
+function stallSettingsSection(session: Session, settings: StallSettings | undefined, owner: boolean): string {
   if (!settings) return "";
   const field = (name: string, label: string, value: number, note: string) =>
     `<div class="fd"><label class="lbl" for="${name}">${label}</label>` +
     `<span class="fld"><input id="${name}" name="${name}" type="number" inputmode="numeric" min="${HOURS_LEAST}" max="${HOURS_MOST}" step="1" required value="${value}"${owner ? "" : " disabled"}></span>` +
     `<p class="note">${note}</p></div>`;
-  const said = problem ? `<p class="say" role="alert">${status("bad", "Not saved")}<span>${escapeHtml(problem)}</span></p>` : "";
   const fields =
-    said +
     field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is flagged on Needs you. The Agents page calls a session stuck after the same time.") +
     field("release_hours", "Release after, in hours", settings.releaseHours, "Still quiet this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted.");
   const inner = owner
@@ -667,7 +666,7 @@ export interface PageData {
   /** How many Claude accounts are connected, for Settings. */
   connections?: number;
   /** The stalled-claim rule's two times, for Settings, whether the reader may change them, and why a change was refused. */
-  stalls?: { settings: StallSettings; owner: boolean; problem?: string };
+  stalls?: { settings: StallSettings; owner: boolean };
 }
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
@@ -675,6 +674,6 @@ const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 /** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
-  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner, data.stalls.problem ?? "") : "";
+  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner) : "";
   return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0, stalls));
 }

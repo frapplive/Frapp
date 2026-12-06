@@ -11,7 +11,7 @@ import { NotValid } from "../github-act.js";
 import { addLesson, editLesson, findLessons, graduateLesson, lesson as readLesson, retireLesson, shelves, SHELVES, verdicts, type Lesson, type LessonText, type Shelf } from "../playbook.js";
 import type { Session } from "../sessions.js";
 import { messagePage, type Viewer } from "./pages.js";
-import { done, failed, type NoticeCode } from "./notice.js";
+import { done, refusedFor, type NoticeCode } from "./notice.js";
 import { EMPTY_LESSON, formOf, lessonDialog, lessonPage, playbookPage, type FromIssue, type LessonForm, type PlaybookView } from "./playbook-pages.js";
 
 /** What the playbook needs of the server it sits in. */
@@ -64,7 +64,7 @@ export function createPlaybook(host: PlaybookHost) {
 
   /** One lesson's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   async function one(viewer: Session, lesson: Lesson, { problem, ...said }: { moving?: boolean; problem?: string } = {}, over = "") {
-    const session: Viewer = problem ? { ...viewer, notice: failed(problem) } : viewer;
+    const session: Viewer = refusedFor(viewer, problem);
     const from =
       lesson.issue === null
         ? null
