@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   reported: [] as unknown[],
   /** Whether the read cursor was told the conversation is in front. */
   cursorActive: [] as boolean[],
+  flairOn: false,
+  roleColors: {} as Record<string, string>,
 }));
 
 vi.mock("react-native", async () => {
@@ -53,6 +55,20 @@ vi.mock("@repo/hooks", async () => {
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
       avatarTintFor: () => null,
+      roleColorFor: (id: string) => state.roleColors[id] ?? null,
+    }),
+    useHolidayFlair: () => state.flairOn,
+    useHanukkahCandles: () => null,
+    useChapterRoster: () => ({ data: [] }),
+    useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
+    useNowDate: () => new Date("2026-12-05T12:00:00Z"),
+    useTaskMention: () => ({ data: undefined }),
+    taskMentionShown: () => ({
+      title: "Task",
+      facts: [],
+      muted: true,
+      done: false,
+      opens: false,
     }),
     useConversationReadCursor: (
       _channelId: string,
@@ -88,6 +104,7 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   MESSAGE_WORDS,
+  SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import * as expoRouter from "expo-router";
 import {
@@ -147,6 +164,8 @@ describe("a channel on the phone", () => {
     state.mark = null;
     state.reported = [];
     state.cursorActive = [];
+    state.flairOn = false;
+    state.roleColors = {};
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -208,6 +227,49 @@ describe("a channel on the phone", () => {
     expect(text).toContain("I can take four");
     expect(count("Jordan Ellis")).toBe(1);
     expect(count("Sam Rivera")).toBe(1);
+  });
+
+  it("marks each name with its sender's role colour and chips a role the message pinged", async () => {
+    state.roleColors = { u1: "role-colour" };
+    (state.chat.messages as ChatMessage[]).push(
+      message("u2", "@Treasurer **dues** are in", "2026-12-04T18:06:00Z", {
+        mentions: ["role:Treasurer"],
+      } as Partial<ChatMessage>),
+    );
+    await draw();
+    const drawn = (words: string) =>
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          node.children.length === 1 &&
+          node.children[0] === words,
+      );
+    const flat = (words: string) =>
+      Object.assign(
+        {},
+        ...[drawn(words)[0]!.props.style].flat(Infinity).filter(Boolean),
+      ) as Record<string, unknown>;
+    expect(flat("Jordan Ellis").color).toBe("role-colour");
+    expect(flat("Sam Rivera").color).not.toBe("role-colour");
+    // The role's name is known to the conversation, so its `@` word is a chip.
+    expect(drawn("@Treasurer")).toHaveLength(1);
+    expect(drawn("dues")).toHaveLength(1);
+  });
+
+  it("dresses each run's first face for the Holiday season, but never the system's posts", async () => {
+    state.flairOn = true;
+    (state.chat.messages as ChatMessage[]).push(
+      message(SYSTEM_SENDER_ID, "Sam joined", "2026-12-04T18:07:00Z"),
+    );
+    await draw();
+    // Two runs by members, one post by the system.
+    const glyphs = (testID: string) =>
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "View" && node.props.testID === testID,
+      );
+    expect(glyphs("flair-hat")).toHaveLength(2);
+    expect(glyphs("flair-holly")).toHaveLength(2);
   });
 
   it("is the viewed channel, and reports its connection, only while in front", async () => {

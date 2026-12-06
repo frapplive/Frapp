@@ -613,6 +613,12 @@ vi.mock("@expo-google-fonts/figtree/600SemiBold", () => ({
 vi.mock("@expo-google-fonts/figtree/700Bold", () => ({
   Figtree_700Bold: "Figtree_700Bold",
 }));
+vi.mock("@expo-google-fonts/figtree/400Regular_Italic", () => ({
+  Figtree_400Regular_Italic: "Figtree_400Regular_Italic",
+}));
+vi.mock("@expo-google-fonts/figtree/700Bold_Italic", () => ({
+  Figtree_700Bold_Italic: "Figtree_700Bold_Italic",
+}));
 
 vi.mock("expo-splash-screen", () => ({
   preventAutoHideAsync: vi.fn().mockResolvedValue(true),

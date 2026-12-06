@@ -9,6 +9,7 @@ import {
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
 import { IconButton } from "./button";
+import { emojiText } from "./emoji";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol } from "./symbol";
 import { SMALL_SYMBOL_REACH } from "./touch";
@@ -96,10 +97,16 @@ export function Header({
       : backTo
         ? backLabel(backTo)
         : CONTROL_WORDS.back;
-  const titleStyle = [
-    lead === "back" && styles.titleLed,
-    lead === "close" && styles.titleForm,
-  ];
+  // The role the title is set in: large on a tab's own screen, a step down
+  // beside a back arrow, another on a form. An emoji in it is sized by the
+  // same role (a channel's name).
+  const titleRole =
+    lead === "back"
+      ? "display"
+      : lead === "close"
+        ? "displaySmall"
+        : "displayLarge";
+  const titleStyle = text(titleRole);
   const trails = search || filter || (more && more.length > 0) || action;
   return (
     <View>
@@ -130,10 +137,11 @@ export function Header({
             >
               <Text
                 accessibilityRole="header"
+                accessibilityLabel={title}
                 numberOfLines={1}
                 style={[styles.doorTitle, titleStyle]}
               >
-                {title}
+                {emojiText(title, titleRole)}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -148,10 +156,11 @@ export function Header({
         ) : title ? (
           <Text
             accessibilityRole="header"
+            accessibilityLabel={title}
             numberOfLines={1}
             style={[styles.title, titleStyle]}
           >
-            {title}
+            {emojiText(title, titleRole)}
           </Text>
         ) : (
           <View style={styles.fill} />
@@ -187,7 +196,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.screenInset,
   },
   fill: { flex: 1 },
-  title: { flex: 1, ...text("displayLarge"), color: color.text },
+  title: { flex: 1, color: color.text },
   // A title that opens something is as wide as its words, so the press
   // lands on the name and its chevron, not on the empty row beside them.
   door: {
@@ -199,9 +208,7 @@ const styles = StyleSheet.create({
     minHeight: size.touch,
   },
   doorPressed: { opacity: opacity.pressed },
-  doorTitle: { flexShrink: 1, ...text("displayLarge"), color: color.text },
-  titleLed: { ...text("display") },
-  titleForm: { ...text("displaySmall") },
+  doorTitle: { flexShrink: 1, color: color.text },
   actions: { flexDirection: "row", alignItems: "center", gap: space[2] },
   views: { paddingHorizontal: size.screenInset, paddingTop: space[3] },
 });
