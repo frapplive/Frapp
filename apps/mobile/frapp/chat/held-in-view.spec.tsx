@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { Keyboard } from "react-native";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +12,7 @@ import {
   HELD_CLEARANCE,
   HELD_SETTLE_MS,
   heldLift,
+  heldPlacement,
   heldRoom,
   useHeldInView,
 } from "./held-in-view";
@@ -40,6 +42,29 @@ describe("how far a held message moves (#6990)", () => {
     expect(heldLift(LIST, row, SHEET_TOP)).toBe(
       Math.round(800 - (SHEET_TOP - HELD_CLEARANCE)),
     );
+    // Its top hidden past the list's, its bottom already clear of the
+    // sheet: it stays by its bottom edge rather than coming down to its top.
+    const clear = { top: 0, height: 500 };
+    expect(heldLift(LIST, clear, SHEET_TOP)).toBe(
+      Math.round(500 - (SHEET_TOP - HELD_CLEARANCE)),
+    );
+    expect(heldLift(LIST, clear, SHEET_TOP)).toBeLessThan(0);
+  });
+
+  it("places a lifted row's bottom just above the sheet, and a hidden top at the top", () => {
+    expect(heldPlacement(LIST, { top: 640, height: 60 }, SHEET_TOP)).toEqual({
+      viewPosition: 0,
+      viewOffset: Math.round(750 - (SHEET_TOP - HELD_CLEARANCE)),
+    });
+    expect(heldPlacement(LIST, { top: 80, height: 60 }, SHEET_TOP)).toEqual({
+      viewPosition: 1,
+    });
+    expect(heldPlacement(LIST, { top: 300, height: 60 }, SHEET_TOP)).toBeNull();
+    // Too tall, top hidden: still by its bottom edge.
+    expect(heldPlacement(LIST, { top: 0, height: 500 }, SHEET_TOP)).toEqual({
+      viewPosition: 0,
+      viewOffset: Math.round(750 - (SHEET_TOP - HELD_CLEARANCE)),
+    });
   });
 
   it("makes room the height of what the sheet covers of the list", () => {
@@ -50,13 +75,12 @@ describe("how far a held message moves (#6990)", () => {
 
 describe("the timeline keeping a held message in view (#6990)", () => {
   let tree: ReactTestRenderer | undefined;
-  const scrollToOffset = vi.fn();
-  const listRef = { current: { scrollToOffset } };
+  const reveal = vi.fn();
   let rowTop = 640;
   let seen: ReturnType<typeof useHeldInView> | null = null;
 
   function Harness({ heldId }: { heldId: string | null }) {
-    const held = useHeldInView(heldId, listRef);
+    const held = useHeldInView(heldId, reveal);
     seen = held;
     return createElement(
       "View",
@@ -81,10 +105,19 @@ describe("the timeline keeping a held message in view (#6990)", () => {
         });
     });
   };
+  const settle = async () => {
+    await act(async () => {
+      vi.advanceTimersByTime(HELD_SETTLE_MS);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(32);
+    });
+  };
 
   beforeEach(() => {
     vi.useFakeTimers();
-    scrollToOffset.mockReset();
+    reveal.mockReset();
+    vi.mocked(Keyboard.dismiss).mockClear();
     rowTop = 640;
   });
   afterEach(() => {
@@ -93,41 +126,47 @@ describe("the timeline keeping a held message in view (#6990)", () => {
     vi.useRealTimers();
   });
 
-  it("makes room at the foot, then lifts a row near it once the sheet settles", async () => {
+  it("closes the keyboard, then makes room and lifts a row near the foot once the sheet settles", async () => {
     await draw("m1");
+    expect(Keyboard.dismiss).toHaveBeenCalled();
+    // Nothing is measured or moved before the sheet has come to rest.
+    expect(seen!.room).toBe(0);
+    expect(reveal).not.toHaveBeenCalled();
+    await settle();
     expect(seen!.room).toBe(heldRoom(LIST, SHEET_TOP));
-    // Nothing moves before the sheet has come to rest.
-    expect(scrollToOffset).not.toHaveBeenCalled();
-    // Read back as the list scrolled: it stands at 500.
-    act(() =>
-      seen!.onScroll({ nativeEvent: { contentOffset: { y: 500 } } } as never),
-    );
-    await act(async () => {
-      vi.advanceTimersByTime(HELD_SETTLE_MS);
+    expect(reveal).toHaveBeenCalledWith("m1", {
+      viewPosition: 0,
+      viewOffset: Math.round(750 - (SHEET_TOP - HELD_CLEARANCE)),
     });
-    const lift = heldLift(LIST, { top: 640, height: 60 }, SHEET_TOP);
-    expect(scrollToOffset).toHaveBeenCalledWith({
-      offset: 500 - lift,
-      animated: true,
-    });
+  });
+
+  it("brings a row hidden past the top down to it", async () => {
+    rowTop = 80;
+    await draw("m1");
+    await settle();
+    expect(reveal).toHaveBeenCalledWith("m1", { viewPosition: 1 });
   });
 
   it("leaves a row already in view where it is", async () => {
     rowTop = 300;
     await draw("m1");
-    await act(async () => {
-      vi.advanceTimersByTime(HELD_SETTLE_MS);
-    });
-    expect(scrollToOffset).not.toHaveBeenCalled();
+    await settle();
+    expect(reveal).not.toHaveBeenCalled();
   });
 
   it("gives the room back, and moves nothing, once the sheet closes first", async () => {
     await draw("m1");
     await draw(null);
+    await settle();
     expect(seen!.room).toBe(0);
-    await act(async () => {
-      vi.advanceTimersByTime(HELD_SETTLE_MS);
-    });
-    expect(scrollToOffset).not.toHaveBeenCalled();
+    expect(reveal).not.toHaveBeenCalled();
+  });
+
+  it("gives the room back when the sheet closes after it settled", async () => {
+    await draw("m1");
+    await settle();
+    expect(seen!.room).toBeGreaterThan(0);
+    await draw(null);
+    expect(seen!.room).toBe(0);
   });
 });

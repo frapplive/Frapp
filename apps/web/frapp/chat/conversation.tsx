@@ -23,6 +23,7 @@ import {
   copyableText,
   messageActionsFor,
   opensThread,
+  replyTargetId,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
@@ -509,7 +510,8 @@ export function Conversation({
     (message: ChatMessage) =>
       setTarget({
         kind: "reply",
-        messageId: message.id,
+        // A reply to a reply references its thread's root (#6990).
+        messageId: replyTargetId(message),
         name: authorName(message),
         text: replyPreviewText(message),
       }),

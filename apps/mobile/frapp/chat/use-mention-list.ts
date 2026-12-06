@@ -289,7 +289,10 @@ export function useMentionList({
      * channel's own send, which empties the draft with its picks.
      */
     clearPicks: () => {
-      if (editKey !== null) setEditHeld(null);
+      // Only this edit's: another opened since keeps its own.
+      if (editKey !== null) {
+        setEditHeld((was) => (was?.key === editKey ? null : was));
+      }
       else if (!(draftPicks && onDraftPicksChange)) setHeld(NO_DRAFT_PICKS);
     },
     fieldProps: {

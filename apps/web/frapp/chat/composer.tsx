@@ -25,7 +25,10 @@ import {
 } from "lucide-react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
-import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import {
+  editUnchanged,
+  type ComposerTarget,
+} from "@repo/chat-core/composer-target";
 import { plusMenuModel, type PlusMenuContext } from "@repo/chat-core/plus-menu";
 import {
   gifToSend,
@@ -271,6 +274,8 @@ export function Composer({
   // while rendering, as React's "adjusting state when a prop changes" does.
   const editingId = editing?.messageId ?? null;
   const [filledFor, setFilledFor] = useState<string | null>(null);
+  // The words as the edit opened, so an unchanged Save just closes.
+  const [editOpened, setEditOpened] = useState("");
   // The events, tasks and documents an edit's words already mention, read as
   // the labels a `+` pick writes (#6509, #6843), as an `@` name reads as the
   // name: the member edits words, not addresses, and an unchanged mention
@@ -285,6 +290,7 @@ export function Composer({
     if (editing) {
       const shown = recordTokensAsLabels(editing.text, linkLabelFor);
       setEditText(shown.text);
+      setEditOpened(shown.text);
       setEditSeed({ scope: editScope(editing.messageId), tasks: shown.picks });
     }
   }
@@ -383,6 +389,12 @@ export function Composer({
     }
     if (saving) return;
     if (editing) {
+      // Nothing changed: it closes without a request, as the phone's does.
+      if (editUnchanged(editOpened, editText)) {
+        mention.clearPicks();
+        onCancelTarget();
+        return;
+      }
       setSaving(true);
       const shown = editText.trim();
       const saved = mention.bodyFor(shown);

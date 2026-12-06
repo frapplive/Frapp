@@ -381,6 +381,7 @@ import {
 } from "@repo/chat-core/jump";
 import { color, radius } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
+import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
@@ -1382,6 +1383,85 @@ describe("a channel on the phone", () => {
       // The draft comes back once the edit has saved.
       expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
       expect(field().props.value).toBe("On my way");
+    });
+
+    it("gives up a waiting forward when an edit is started, and a forward arriving replaces the edit", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.edit);
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.editing);
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("On my way");
+    });
+
+    it("offers no Reply, Edit or Forward while a forward is on its way", async () => {
+      let land = () => undefined as void;
+      state.forwardSend = vi.fn(
+        () => new Promise<unknown>((resolve) => (land = () => resolve({ id: "f1" }))),
+      );
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      await press(COMPOSER_WORDS.send);
+      await holdOn("I can take four");
+      const offered = pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+      expect(offered).not.toContain(MESSAGE_MENU_WORDS.reply);
+      expect(offered).not.toContain(MESSAGE_MENU_WORDS.forward);
+      expect(offered).toContain(MESSAGE_MENU_WORDS.copyText);
+      await act(async () => land());
+    });
+
+    it("keeps a message held near the foot above its sheet", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await act(async () => {
+          tree = create(
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>,
+            {
+              // The list fills the screen above the composer; every row is
+              // drawn low, where the sheet will stand.
+              createNodeMock: (element) => ({
+                scrollToIndex: vi.fn(),
+                measureInWindow: (
+                  done: (x: number, y: number, w: number, h: number) => void,
+                ) =>
+                  (element.props as { testID?: string }).testID === "timeline"
+                    ? done(0, 100, 402, 650)
+                    : done(0, 690, 402, 50),
+              }),
+            },
+          );
+        });
+        state.scrolledTo = [];
+        await holdOn("Count me in");
+        await act(async () => {
+          vi.advanceTimersByTime(timing.sheetSettle);
+        });
+        await act(async () => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(
+          tree!.root.findAll((node) => node.props.testID === "held-room")
+            .length,
+        ).toBeGreaterThan(0);
+        const own = (state.chat.messages as ChatMessage[])[2]!;
+        expect(state.scrolledTo).toEqual([own.id]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("closes the strip when its message is deleted underneath it", async () => {

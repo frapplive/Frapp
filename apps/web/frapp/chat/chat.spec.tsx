@@ -549,6 +549,25 @@ describe("the composer", () => {
     await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
   });
 
+  it("closes an unchanged edit without saving, so it isn't marked edited (#6990)", async () => {
+    const user = userEvent.setup();
+    const onSaveEdit = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+        onSaveEdit={onSaveEdit}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await user.type(screen.getByRole("textbox"), " ");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.saveEdit }),
+    );
+    expect(onSaveEdit).not.toHaveBeenCalled();
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
   it("holds a command or a question for Frapp with a line, never posting it as words", async () => {
     const user = userEvent.setup();
     const onSend = vi.fn();

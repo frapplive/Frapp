@@ -153,7 +153,8 @@ export const reactNativeStub = {
 /**
  * A `FlatList` that draws its rows, for a spec that has to see them where the
  * screen puts them: inside a context provider the screen wraps the list in,
- * say. It renders every item (no windowing) and then `ListFooterComponent`,
+ * say. It renders `ListHeaderComponent`, every item (no windowing), then
+ * `ListFooterComponent`,
  * inside a host `FlatList` node that carries the list's props, so a spec can
  * still read `inverted`, `onEndReached` and the rest off it.
  *
@@ -173,9 +174,16 @@ export function RenderingFlatList<T>(props: {
   data?: readonly T[] | null;
   renderItem?: (info: { item: T; index: number }) => React.ReactNode;
   keyExtractor?: (item: T, index: number) => string;
+  ListHeaderComponent?: React.ComponentType | React.ReactElement | null;
   ListFooterComponent?: React.ComponentType | React.ReactElement | null;
 }) {
-  const { data, renderItem, keyExtractor, ListFooterComponent: Footer } = props;
+  const {
+    data,
+    renderItem,
+    keyExtractor,
+    ListHeaderComponent: Header,
+    ListFooterComponent: Footer,
+  } = props;
   const rows = (data ?? []).map((item, index) =>
     React.createElement(
       React.Fragment,
@@ -183,12 +191,21 @@ export function RenderingFlatList<T>(props: {
       renderItem ? renderItem({ item, index }) : null,
     ),
   );
-  const footer = !Footer
-    ? null
-    : React.isValidElement(Footer)
-      ? Footer
-      : React.createElement(Footer as React.ComponentType);
-  return React.createElement("FlatList", props, ...rows, footer);
+  const drawn = (
+    part: React.ComponentType | React.ReactElement | null | undefined,
+  ) =>
+    !part
+      ? null
+      : React.isValidElement(part)
+        ? part
+        : React.createElement(part as React.ComponentType);
+  return React.createElement(
+    "FlatList",
+    props,
+    drawn(Header),
+    ...rows,
+    drawn(Footer),
+  );
 }
 
 /**

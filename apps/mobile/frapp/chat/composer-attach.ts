@@ -60,7 +60,8 @@ export type ComposerAttach = {
  * away) is said in a toast, as a GIF that couldn't queue is. `onSent` runs
  * as a GIF goes, so the screen can take the list to the newest, as a
  * typed send does. `takeReply` hands over the reply staged above the
- * field, if any, so the GIF goes as that reply, as web's does (#6990).
+ * field, if any, so the GIF goes as that reply, as web's does (#6990), and
+ * gives it back if the GIF couldn't queue.
  */
 export function useComposerAttach(
   chat: Pick<
@@ -69,7 +70,7 @@ export function useComposerAttach(
   >,
   channelId: string,
   onSent?: () => void,
-  takeReply?: () => string | null,
+  takeReply?: () => { replyToId: string; giveBack: () => void } | null,
 ): ComposerAttach {
   const { isOffline } = useConnection();
   const requestUploadUrl = useRequestChatUploadUrl();
@@ -109,9 +110,13 @@ export function useComposerAttach(
   const sendPicked = useCallback(
     (gif: GifResult) => {
       onSent?.();
-      const replyToId = takeReply?.() ?? null;
-      void sendGif(gifToSend(gif, provider), { replyToId }).then((result) => {
-        if (!result.ok) toast({ line: result.error });
+      const reply = takeReply?.() ?? null;
+      void sendGif(gifToSend(gif, provider), {
+        replyToId: reply?.replyToId ?? null,
+      }).then((result) => {
+        if (result.ok) return;
+        reply?.giveBack();
+        toast({ line: result.error });
       });
     },
     [sendGif, provider, onSent, takeReply],

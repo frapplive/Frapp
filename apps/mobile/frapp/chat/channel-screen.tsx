@@ -422,10 +422,34 @@ function Conversation({
     );
     return message ? replyTargetId(message) : waiting.messageId;
   }, []);
+  // A GIF goes as the staged reply; one that couldn't queue gives it back.
   const takeGifReply = useCallback(() => {
     const waiting = takeReply();
-    return waiting ? replyIdOf(waiting) : null;
+    return waiting
+      ? {
+          replyToId: replyIdOf(waiting),
+          giveBack: () => setStaged((now) => now ?? waiting),
+        }
+      : null;
   }, [takeReply, replyIdOf]);
+  // While a forward or an edit is on its way, its strip waits for the
+  // answer: nothing else can be staged over it, so a remove never looks
+  // like a cancel the request didn't hear, and its answer lands on its own
+  // strip.
+  const [out, setOut] = useState(0);
+  const whileOut = useCallback(
+    <T,>(work: Promise<T>) => {
+      setOut((count) => count + 1);
+      return work.finally(() => setOut((count) => count - 1));
+    },
+    [],
+  );
+  const { send: forwardSend } = forward;
+  const sendForward = useCallback(
+    (messageId: string, note: string, mentionPicks: MentionPick[]) =>
+      whileOut(forwardSend(messageId, note, mentionPicks)),
+    [whileOut, forwardSend],
+  );
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -444,9 +468,9 @@ function Conversation({
     remove: chat.remove,
     markUnread,
     openThread: threads ? openThread : null,
-    forwardTo: forward.forwardTo,
-    startReply,
-    startEdit,
+    forwardTo: out > 0 ? null : forward.forwardTo,
+    startReply: out > 0 ? null : startReply,
+    startEdit: out > 0 ? null : startEdit,
   });
   const { openActions, heldId } = messageActions;
 
@@ -569,8 +593,8 @@ function Conversation({
   );
   const saveEdit = useCallback(
     (messageId: string, text: string, mentionPicks: MentionPick[]) =>
-      edit(messageId, text, mentionPicks),
-    [edit],
+      whileOut(edit(messageId, text, mentionPicks)),
+    [edit, whileOut],
   );
   const cancelTarget = useCallback(() => {
     if (forward.target) forward.cancel();
@@ -693,7 +717,7 @@ function Conversation({
             attach={attach}
             target={target}
             onCancelTarget={cancelTarget}
-            onForward={forward.send}
+            onForward={sendForward}
             onSaveEdit={saveEdit}
             hold={forward.hold}
           />

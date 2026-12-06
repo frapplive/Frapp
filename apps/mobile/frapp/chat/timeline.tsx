@@ -67,8 +67,8 @@ const MAINTAIN_POSITION = {
  *
  * A message held for its sheet (`kit.heldId`) is kept in view above it
  * (#6990): the list's foot makes room the sheet's height while it is open,
- * and once the sheet settles the row is measured and the list scrolled
- * just far enough to clear it (`held-in-view.ts`).
+ * and once the sheet settles the row is measured and, if the sheet hides
+ * it, scrolled just clear of it (`held-in-view.ts`).
  */
 export function Timeline({
   channelId,
@@ -233,7 +233,7 @@ export function Timeline({
 
   // The held message, kept above its sheet (#6990).
   const heldId = kit.heldId ?? null;
-  const { wrap, heldRow, onScroll, room } = useHeldInView(heldId, listRef);
+  const { wrap, heldRow, room } = useHeldInView(heldId, jumpToMessage);
 
   const dividerKey = unread.dividerKey;
   const renderItem = useCallback(
@@ -305,7 +305,7 @@ export function Timeline({
   );
 
   return (
-    <View ref={wrap} collapsable={false} style={styles.fill}>
+    <View ref={wrap} collapsable={false} style={styles.fill} testID="timeline">
       <FlatList
         key={channelId}
         ref={listRef}
@@ -320,8 +320,6 @@ export function Timeline({
         ListHeaderComponent={
           room > 0 ? <View style={{ height: room }} testID="held-room" /> : null
         }
-        onScroll={onScroll}
-        scrollEventThrottle={16}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         onScrollBeginDrag={unread.userScrolled}

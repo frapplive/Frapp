@@ -348,8 +348,17 @@ describe("what the plus adds (useComposerAttach)", () => {
   type Chat = Parameters<typeof useComposerAttach>[0];
   let seen: ComposerAttach | null = null;
   let tree: ReactTestRenderer | undefined;
-  function Probe({ chat, onSent }: { chat: Chat; onSent?: () => void }) {
-    seen = useComposerAttach(chat, "ch1", onSent);
+  type TakeReply = Parameters<typeof useComposerAttach>[3];
+  function Probe({
+    chat,
+    onSent,
+    takeReply,
+  }: {
+    chat: Chat;
+    onSent?: () => void;
+    takeReply?: TakeReply;
+  }) {
+    seen = useComposerAttach(chat, "ch1", onSent, takeReply);
     return null;
   }
   const chatOf = (over: Partial<Chat> = {}): Chat => ({
@@ -420,6 +429,39 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(attach.gif!.off).toBe("Reconnect first");
     await act(async () => attach.pickPhotos());
     expect(state.picks).toEqual([]);
+  });
+
+  it("sends a GIF as the reply staged above the field (#6990)", async () => {
+    const giveBack = vi.fn();
+    const takeReply = vi.fn(() => ({ replyToId: "root1", giveBack }));
+    const chat = chatOf();
+    await act(async () => {
+      tree = create(<Probe chat={chat} takeReply={takeReply} />);
+    });
+    await act(async () => seen!.gif!.send({ id: "g1" } as never));
+    expect(chat.sendGif).toHaveBeenCalledWith(
+      { id: "g1", provider: "KLIPY" },
+      { replyToId: "root1" },
+    );
+    expect(giveBack).not.toHaveBeenCalled();
+  });
+
+  it("gives the reply back when its GIF couldn't queue (#6990)", async () => {
+    const giveBack = vi.fn();
+    const chat = chatOf({
+      sendGif: vi.fn(async () => ({ ok: false as const, error: "No room." })),
+    });
+    await act(async () => {
+      tree = create(
+        <Probe
+          chat={chat}
+          takeReply={() => ({ replyToId: "root1", giveBack })}
+        />,
+      );
+    });
+    await act(async () => seen!.gif!.send({ id: "g1" } as never));
+    expect(giveBack).toHaveBeenCalledOnce();
+    expect(state.toasts).toEqual(["No room."]);
   });
 
   it("tells the screen as a GIF goes, so the list goes to the newest", async () => {

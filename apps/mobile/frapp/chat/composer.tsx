@@ -174,8 +174,11 @@ export function Composer({
   // Why a forward didn't go or an edit didn't save, said until the words
   // change or it is given up; kept with the message it is about, so the
   // next one starts clean.
+  // Keyed by kind and message, as web keys its strip: a reply staged on the
+  // message a forward failed for doesn't inherit the forward's line.
+  const targetKey = target ? `${target.kind}:${target.messageId}` : null;
   const [held, setHeld] = useState<{ of: string; line: string } | null>(null);
-  const heldLine = held && held.of === target?.messageId ? held.line : null;
+  const heldLine = held && held.of === targetKey ? held.line : null;
   // A forward or an edit on its way. While a forward is out the field and
   // its remove wait for the answer, so a remove pressed then never looks
   // like a cancel the request didn't hear, and words written meanwhile
@@ -186,7 +189,7 @@ export function Composer({
   // What waits now, for an answer to read: another message can be picked
   // while one is on its way.
   const waitingId = useRef<string | null>(null);
-  const waitingNow = target?.messageId ?? null;
+  const waitingNow = targetKey;
   useEffect(() => {
     waitingId.current = waitingNow;
   }, [waitingNow]);
@@ -245,7 +248,8 @@ export function Composer({
     const shown = text.trim();
     if (editing) {
       if (!onSaveEdit || !editNow) return;
-      const of = editing.messageId;
+      const id = editing.messageId;
+      const of = `edit:${id}`;
       if (!shown) {
         setHeld({ of, line: COMPOSER_WORDS.nothingToSend });
         return;
@@ -256,9 +260,18 @@ export function Composer({
         onCancelTarget?.();
         return;
       }
+      const body = list.bodyFor(shown);
+      // Said here, in the API's own words, as a forward's note is.
+      if (apiTextLength(body) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
+        setHeld({
+          of,
+          line: tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+        });
+        return;
+      }
       setHeld(null);
       setSending("edit");
-      void onSaveEdit(of, list.bodyFor(shown), list.picksFor(shown))
+      void onSaveEdit(id, body, list.picksFor(shown))
         .then(() => {
           list.clearPicks();
           if (waitingId.current === of) onCancelTarget?.();
@@ -270,7 +283,8 @@ export function Composer({
     }
     if (forwarding) {
       if (!onForward) return;
-      const of = forwarding.messageId;
+      const id = forwarding.messageId;
+      const of = `forward:${id}`;
       const note = list.bodyFor(shown);
       // Said here, in the API's own words for a field past its limit: its
       // refusal would read as the message itself being unforwardable.
@@ -283,7 +297,7 @@ export function Composer({
       }
       setHeld(null);
       setSending("forward");
-      void onForward(of, note, list.picksFor(shown))
+      void onForward(id, note, list.picksFor(shown))
         .then(() => {
           // The note went with it. The strip goes only if it still holds
           // the message sent, never one picked while this was on its way.

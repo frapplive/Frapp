@@ -374,8 +374,9 @@ describe("the composer's @ list (R6Composer)", () => {
       />,
     );
     await user.click(field());
-    await user.keyboard("{End}{Enter}");
-    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman", []);
+    // A change, so the save goes out (an unchanged one just closes).
+    await user.keyboard("{End}?{Enter}");
+    expect(onSaveEdit).toHaveBeenLastCalledWith("m2", "ask @Cole Hartman?", []);
   });
 
   it("keeps a draft's picks when an edit is saved in between", async () => {
