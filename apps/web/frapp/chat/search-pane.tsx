@@ -172,7 +172,7 @@ export function SearchPane({
             {SIDE_PANE_WORDS.searchIn(name, direct)}
           </Chip>
           <Picker
-            size="small"
+            size="chip"
             label={SIDE_PANE_WORDS.from}
             value={from}
             onChange={setFrom}
@@ -184,7 +184,7 @@ export function SearchPane({
             }
           />
           <Picker<SearchDatePreset>
-            size="small"
+            size="chip"
             label={SIDE_PANE_WORDS.date}
             value={date.preset}
             onChange={(preset) =>
@@ -199,7 +199,7 @@ export function SearchPane({
         {date.preset === "custom" ? (
           <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
             <DateField
-              size="small"
+              size="chip"
               label={SIDE_PANE_WORDS.dateFrom}
               placeholder={SIDE_PANE_WORDS.dateFrom}
               value={date.from ?? null}
@@ -208,7 +208,7 @@ export function SearchPane({
               }
             />
             <DateField
-              size="small"
+              size="chip"
               label={SIDE_PANE_WORDS.dateTo}
               placeholder={SIDE_PANE_WORDS.dateTo}
               value={date.to ?? null}

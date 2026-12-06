@@ -111,22 +111,22 @@ export function Controls({
             onPress={() => say("Following")}
           />
         </Line>
-        <Note>Small, in a header, a dialog or a row</Note>
+        <Note>Base (36), in a header, a dialog or a row</Note>
         <Line>
           <Button
             variant="main"
-            size="small"
+            size="base"
             label="Save"
             onPress={() => say("Save")}
           />
           <Button
-            size="small"
+            size="base"
             symbol="edit"
             label="Edit"
             onPress={() => say("Edit")}
           />
           <NewButton
-            size="small"
+            size="base"
             thing="event"
             onPress={() => say("New event")}
           />
@@ -135,13 +135,13 @@ export function Controls({
         <Line>
           <Button
             variant="main"
-            size="small"
+            size="base"
             label="Saving"
             pending
             onPress={() => undefined}
           />
           <Button
-            size="small"
+            size="base"
             label="Sending back"
             pending
             onPress={() => undefined}
@@ -156,7 +156,7 @@ export function Controls({
             onPress={() => say("Mark done")}
           />
           <Button
-            size="small"
+            size="base"
             label={linked ? "Remove the link" : "Add the link"}
             onPress={() => onLinked(!linked)}
           />
@@ -196,7 +196,7 @@ export function Controls({
             onPress={() => say("More")}
           />
           <IconButton
-            size="small"
+            size="base"
             symbol="copy"
             label="Copy link"
             onPress={() => say("Copy link")}
@@ -634,7 +634,7 @@ export function Forms({ say }: { say: Say }) {
             <TextField value="(518) 555-0117" disabled />
           </Field>
           <Field label="In a dialog">
-            <TextField size="small" placeholder="Folder name" />
+            <TextField size="base" placeholder="Folder name" />
           </Field>
           <Field label="Bio">
             <TextArea
@@ -648,7 +648,7 @@ export function Forms({ say }: { say: Say }) {
         <Note>Clear the major and leave the field for its error</Note>
         <Line>
           <Button
-            size="small"
+            size="base"
             label="Cancel"
             onPress={() =>
               guard.attempt(() => {
@@ -659,7 +659,7 @@ export function Forms({ say }: { say: Say }) {
           />
           <Button
             variant="main"
-            size="small"
+            size="base"
             label="Save"
             unmet={major.trim() === "" ? "Add your major first" : null}
             onPress={() => say("Saved")}
@@ -675,11 +675,7 @@ export function Forms({ say }: { say: Say }) {
             onChange={setQuery}
             placeholder="Find a name"
           />
-          <SearchField
-            value="chapter"
-            onChange={() => undefined}
-            size="small"
-          />
+          <SearchField value="chapter" onChange={() => undefined} size="base" />
         </Stack>
       </Section>
 
@@ -705,7 +701,7 @@ export function Forms({ say }: { say: Say }) {
             options={ROLES.map((each) => ({ value: each, label: each }))}
           />
           <Picker
-            size="small"
+            size="chip"
             label="Clear after"
             value="today"
             onChange={() => undefined}
@@ -964,7 +960,7 @@ export function Layers({ say }: { say: Say }) {
             action={
               <Button
                 variant="main"
-                size="small"
+                size="base"
                 label="Save"
                 onPress={() => say("Save")}
               />
@@ -1015,7 +1011,7 @@ export function Layers({ say }: { say: Say }) {
               <Text style={styles.rowMeta}>Press and hold for the menu</Text>
             </View>
             <MoreMenu
-              size="small"
+              size="base"
               label={moreLabel("this message")}
               entries={messageMenu}
             />
@@ -1083,12 +1079,12 @@ export function Layers({ say }: { say: Say }) {
         actions={
           <>
             <Button
-              size="small"
+              size="base"
               label="Keep them"
               onPress={() => setAsking(false)}
             />
             <Button
-              size="small"
+              size="base"
               variant="danger"
               label="Remove"
               onPress={() => {

@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
+import type { ControlSize } from "./control-size";
 import { IconButton } from "./icon-button";
 import { useLayerHost } from "./layer-host";
 import { FLOAT_ENTER_CLASS, FLOAT_SURFACE_CLASS } from "./popover";
@@ -308,7 +309,8 @@ export function MoreMenu({
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  size?: "base" | "small";
+  /** As tall as an icon button: `base` (36), or `small` (32). */
+  size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
   onOpenChange?: (open: boolean) => void;
 }) {
