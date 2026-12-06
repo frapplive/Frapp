@@ -507,14 +507,67 @@ describe("the sandbox field", () => {
     assert.equal(verdict.ok, true);
   });
 
-  it("counts failed:dependencies as up, since the session repairs it itself", () => {
+  it("fails failed:dependencies, which the reader prints only when the session couldn't repair it", () => {
     const verdict = evaluate(
       withUpkeep(
         [before + HOUR, "done", "failed:dependencies"],
         [due + HOUR, "done", "failed:dependencies"],
       ),
     );
+    assert.equal(verdict.ok, false);
+  });
+
+  it("counts off, a run outside the cloud sandbox, as not down", () => {
+    const verdict = evaluate(
+      withUpkeep([before + HOUR, "done", "off"], [due + HOUR, "done", "none"]),
+    );
     assert.equal(verdict.ok, true);
+  });
+
+  it("judges the latest two values, so a rerun after the fix clears it", () => {
+    const verdict = evaluate(
+      withUpkeep(
+        [before + HOUR, "done", "none"],
+        [due + HOUR, "done", "failed:policy"],
+        [due + 3 * HOUR, "done", "done"],
+      ),
+    );
+    assert.equal(verdict.ok, true);
+  });
+
+  it("reads the field through trailing punctuation", () => {
+    for (const tail of [".", ",", ";", ")"]) {
+      const [parsed] = parseRecords([
+        {
+          author_association: "OWNER",
+          created_at: new Date(NOW).toISOString(),
+          body: `routine-run: v1 routine=weekly-upkeep outcome=done sandbox=failed:policy${tail}`,
+        },
+      ]);
+      assert.equal(parsed.sandbox, "failed:policy", tail);
+    }
+  });
+
+  it("leads the alert with the sandbox, not a missed or stopped run, when that is all that failed", () => {
+    const verdict = evaluate(
+      withUpkeep([before + HOUR, "done", "none"], [due + HOUR, "done", "none"]),
+    );
+    const body = buildAlertIssueBody({ verdict, repo: "o/r", runUrl: "" });
+    const [lead] = body.split("\n");
+    assert.match(lead, /ran twice in a row without its cloud sandbox/);
+    assert.doesNotMatch(lead, /no run record/);
+  });
+
+  it("leaves the sandbox paragraph out of an alert the sandbox didn't cause", () => {
+    const comments = allDone().filter(
+      (c) => !c.body.includes("routine=beta-watch"),
+    );
+    const verdict = evaluate(comments);
+    assert.equal(verdict.ok, false);
+    const body = buildAlertIssueBody({ verdict, repo: "o/r", runUrl: "" });
+    assert.doesNotMatch(body, /sandbox=|CLOUD_SANDBOX/);
+    assert.match(body.split("\n")[0], /left no run record/);
+    assert.doesNotMatch(body.split("\n")[0], /cloud sandbox/);
   });
 
   it("skips records without the field, so old records still parse", () => {

@@ -44,12 +44,45 @@ describe("readSandboxState", () => {
     assert.equal(readSandboxState(root), "failed:policy");
   });
 
-  it("reads the dependencies class from bringup's toolchain check", () => {
+  const depsSentinel = {
+    [FAILED_SENTINEL]:
+      "2026-12-06T23:00:00Z — node_modules/.bin/turbo does not run (dependencies) — run npm ci (see the log)\n",
+  };
+
+  it("reads failed:dependencies when turbo still doesn't run", () => {
+    const root = checkout(depsSentinel);
+    assert.equal(
+      readSandboxState(root, { turbo: () => false }),
+      "failed:dependencies",
+    );
+    // With no node_modules at all, the real check says so too.
+    assert.equal(readSandboxState(root), "failed:dependencies");
+  });
+
+  it("reads done when the session's npm ci repaired a dependencies bringup", () => {
+    const root = checkout(depsSentinel);
+    let asked = "";
+    const state = readSandboxState(root, {
+      turbo: (at) => {
+        asked = at;
+        return true;
+      },
+    });
+    assert.equal(state, "done");
+    assert.equal(asked, root);
+  });
+
+  it("asks turbo only about a dependencies failure", () => {
     const root = checkout({
       [FAILED_SENTINEL]:
-        "2026-12-06T23:00:00Z — node_modules/.bin/turbo does not run (dependencies) — run npm ci (see the log)\n",
+        "2026-12-06T23:00:00Z — 'supabase start' failed (policy)\n",
     });
-    assert.equal(readSandboxState(root), "failed:dependencies");
+    assert.equal(
+      readSandboxState(root, {
+        turbo: () => assert.fail("turbo checked for a policy failure"),
+      }),
+      "failed:policy",
+    );
   });
 
   it("reads plain failed when the sentinel names no class", () => {
@@ -68,8 +101,17 @@ describe("readSandboxState", () => {
     assert.equal(readSandboxState(root), "failed");
   });
 
-  it("reads none with no sentinel", () => {
-    assert.equal(readSandboxState(checkout()), "none");
+  it("reads none with no sentinel in a cloud sandbox", () => {
+    assert.equal(readSandboxState(checkout(), { cloud: () => true }), "none");
+  });
+
+  it("reads off with no sentinel outside one, where bringup never runs", () => {
+    assert.equal(readSandboxState(checkout(), { cloud: () => false }), "off");
+  });
+
+  it("reads a sentinel even outside a cloud sandbox", () => {
+    const root = checkout({ [DONE_SENTINEL]: "2026-12-06T23:00:00Z\n" });
+    assert.equal(readSandboxState(root, { cloud: () => false }), "done");
   });
 
   it("reports the failure when both sentinels exist", () => {
@@ -85,7 +127,7 @@ describe("readSandboxState", () => {
     const run = spawnSync(process.execPath, [SCRIPT], { encoding: "utf8" });
     assert.equal(run.status, 0, run.stderr);
     const value = run.stdout.trim();
-    assert.match(value, /^(done|none|failed(:[a-z][a-z-]*)?)$/);
+    assert.match(value, /^(done|none|off|failed(:[a-z][a-z-]*)?)$/);
     assert.match(` sandbox=${value}`, SANDBOX_PATTERN);
   });
 });

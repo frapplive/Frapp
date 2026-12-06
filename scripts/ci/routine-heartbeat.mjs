@@ -104,11 +104,13 @@ export const RECORD_PATTERN =
   /^routine-run: v1 routine=([a-z-]+) outcome=(done|stopped)\b/;
 // The optional sandbox field on a record line, as sandbox-state.mjs prints it.
 export const SANDBOX_PATTERN =
-  /\ssandbox=(done|none|failed(?::[a-z][a-z-]*)?)(?=\s|$)/;
-// Sandbox states that count as up. `failed:dependencies` means the stack is up
-// and only node_modules was unusable, which the session repairs itself with
-// `npm ci` (AGENTS.md § Operating mindset); fresh containers land it routinely.
-export const SANDBOX_UP = new Set(["done", "failed:dependencies"]);
+  /\ssandbox=(done|none|off|failed(?::[a-z][a-z-]*)?)(?=[\s.,;)]|$)/;
+// Sandbox states that don't count as down. A `(dependencies)` bringup the
+// session repaired already reads `done` (sandbox-state.mjs checks turbo runs),
+// so `failed:dependencies` is one it couldn't repair. `off` is a run outside
+// the cloud sandbox, such as a manual run from a laptop, where bringup never
+// runs.
+export const SANDBOX_UP = new Set(["done", "off"]);
 // How many of a routine's latest sandbox values must all be down to alert: one
 // slow bringup passes, and a broken one still alerts within a week.
 export const SANDBOX_DOWN_RUNS = 2;
@@ -365,7 +367,7 @@ export async function readHeartbeat({
   });
   if (comments === null) {
     return unreadable(
-      `could not read every run record on #${HEARTBEAT_ISSUE} (a page failed, or more than ${MAX_COMMENT_PAGES * 100} comments since the oldest due fire)`,
+      `could not read every run record on #${HEARTBEAT_ISSUE} (a page failed, or more than ${MAX_COMMENT_PAGES * 100} comments since the fire before the oldest due one)`,
     );
   }
   return evaluateHeartbeat({ records: parseRecords(comments), now, judgeFrom });
@@ -379,16 +381,30 @@ export function buildAlertIssueBody({ verdict, repo, runUrl }) {
         (r) => `- ${describeRoutine(r)}${r.url ? ` ([record](${r.url}))` : ""}`,
       )
     : [`- ${verdict.reason}`];
+  const sandboxDown = verdict.failing.some((r) => r.sandboxDown);
+  const missedOrStopped =
+    !verdict.readable ||
+    verdict.failing.some(
+      (r) => r.status === "missing" || r.status === "stopped",
+    );
+  const lead = [
+    missedOrStopped &&
+      "left no run record, or left one saying it stopped before doing its job",
+    sandboxDown &&
+      "ran twice in a row without its cloud sandbox, whatever outcome it recorded",
+  ]
+    .filter(Boolean)
+    .join("; or ");
   const body = [
-    "At least one scheduled routine's latest run left no run record, or left one saying it stopped before doing its job.",
+    `At least one scheduled routine's latest run ${lead}.`,
     "",
     ...lines,
     "",
     `Each routine ends its run by commenting a run record on [the heartbeat issue](${heartbeat}) ([format](${routinesDoc})). No record usually means the session died at startup, which the scheduled task may still report as a failed or even a succeeded run; a \`stopped\` record says why in its next line.`,
     "",
-    ...(verdict.failing.some((r) => r.sandboxDown)
+    ...(sandboxDown
       ? [
-          `A \`sandbox=\` value other than \`done\` is the run's cloud stack failing to come up, copied from \`scripts/ci/sandbox-state.mjs\`; \`failed:<class>\` names the class bringup gave it. That is the environment's settings, not the repo: match the class against [CLOUD_SANDBOX.md § When bringup fails](https://github.com/${repo}/blob/main/${BRINGUP_FAILS_DOC}) and change what it names in the scheduled session's Claude Code environment.`,
+          `A \`sandbox=\` value other than \`done\` or \`off\` is the run's cloud stack failing to come up, copied from \`scripts/ci/sandbox-state.mjs\`; \`failed:<class>\` names the class bringup gave it. That is the environment's settings, not the repo: match the class against [CLOUD_SANDBOX.md § When bringup fails](https://github.com/${repo}/blob/main/${BRINGUP_FAILS_DOC}) and change what it names in the scheduled session's Claude Code environment.`,
           "",
         ]
       : []),
@@ -425,7 +441,7 @@ export async function runWatchdog({
     fetchImpl,
     alert: ALERT,
     buildRecoveryBody: () =>
-      `Every judged routine's latest scheduled run left a done record.${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
+      `Every judged routine's latest scheduled run left a done record, and no routine's last two runs were both without their cloud sandbox.${runUrl ? `\n\nRun: ${runUrl}` : ""}`,
   });
   // As the other daily watchdogs: a clean run that can't read its alert is red,
   // because a lasting read failure means the next real failure can't raise one
@@ -463,7 +479,7 @@ async function main() {
   const watchdog = await runWatchdog({ verdict, token, repo, runUrl });
   if (!verdict.ok && watchdog.alert?.action === "failed") {
     console.error(
-      "::error::a routine missed or stopped its run and the alert issue could not be written",
+      "::error::a routine missed or stopped its run, or ran twice without its cloud sandbox, and the alert issue could not be written",
     );
   }
   if (verdict.ok && watchdog.lookupOk === false) {

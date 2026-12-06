@@ -350,8 +350,7 @@ nothing left can move without the human. A missing GitHub MCP doesn't stop the s
 run at Phase 4 with the branch pushed. A single check you can't run is recorded as not run, not a
 reason to stop. A summary announcing the next step, an offer to continue, or a list of
 non-blocking decisions is not an ending. This phase posts no run record of its own; the
-[`weekly-upkeep`](../weekly-upkeep/SKILL.md) record, after the ledger comment, carries the
-sandbox state from `node scripts/ci/sandbox-state.mjs`, never your own reading of it, and the outcome:
+[`weekly-upkeep`](../weekly-upkeep/SKILL.md) record, after the ledger comment, carries the outcome:
 `stopped` when a protected resource ended the run early (a failed sandbox bringup among them),
 `done` otherwise, including a run that decided on no PR. The final message is the run report.
 
