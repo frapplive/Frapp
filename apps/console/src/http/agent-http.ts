@@ -16,6 +16,8 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
+import { done } from "./notice.js";
+
 import {
   accountNames,
   approve,
@@ -372,7 +374,7 @@ export function createDoor(host: DoorHost) {
         const id = Number(ending[1]);
         // A connection is ended by the person it acts for. Anyone else's stops when its person leaves the allowlist.
         if (await endConnection(db, id, session.githubId, now())) await audit(db, "agent_connection_ended", session, { connection: id });
-        host.redirect(response, "/settings/gateway");
+        host.redirect(response, done("/settings/gateway", "connection_ended"));
         return true;
       }
       if (path === CONNECTED_PATH && !posting) {

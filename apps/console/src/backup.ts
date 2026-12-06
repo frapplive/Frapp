@@ -82,6 +82,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "sentry_errors",
   "sentry_sync",
   "tool_keys",
+  // Ten minutes of one-time values for forms (once.ts): nothing to bring back.
+  "form_once",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

@@ -677,7 +677,7 @@ describe("the pages for starting agents", () => {
 
     // Saved, the setup goes on to its last step.
     const saved = await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: TOKEN_A });
-    expect([saved.status, saved.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4"]);
+    expect([saved.status, saved.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4&done=address_stored"]);
     const last = await read("/settings/accounts/setup?label=Account+A");
     expect(last.text).toContain("Start a test agent");
     expect(last.text).toContain("None started yet.");
@@ -699,7 +699,7 @@ describe("the pages for starting agents", () => {
 
     // Started from the setup's last step, the test's answer is shown there, with the way out.
     const tested = await post("/settings/accounts/test", { label: "Account A", from: "setup" });
-    expect([tested.status, tested.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4"]);
+    expect([tested.status, tested.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4&done=test_started&start=1"]);
     expect(fired).toHaveLength(1);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "test", issue: null, account: "Account A", started_by: OWNER.login });
     const finished = await read("/settings/accounts/setup?label=Account+A");
@@ -763,7 +763,7 @@ describe("the pages for starting agents", () => {
     expect(fired).toHaveLength(0);
 
     const planned = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
-    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/issues/1"]);
+    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/issues/1?done=started&start=1"]);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, account: "Account A" });
     expect((await read("/issues/1")).text).toContain("Plan start 1 · Account A · by octo-owner");
 
@@ -846,7 +846,7 @@ describe("the pages for starting agents", () => {
     // "Start another" sends the form the page drew: its hidden fields, again included, and nothing typed by hand.
     const askedHtml = await (await post("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` })).text();
     const form = /<form[^>]*action="\/issues\/5\/start"[^>]*>((?:(?!<\/form>).)*Start another(?:(?!<\/form>).)*)<\/form>/s.exec(askedHtml)?.[1] ?? "";
-    const fields = Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((match) => [match[1], match[2]]).filter(([name]) => name !== "csrf"));
+    const fields = Object.fromEntries([...form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)">/g)].map((match) => [match[1], match[2]]).filter(([name]) => name !== "csrf" && name !== "once"));
     expect(fields).toEqual({ kind: "plan", account: `${OWNER.id}:Account A`, again: "1" });
     const again = await post("/issues/5/start", fields as Record<string, string>);
     expect(again.status).toBe(303);
@@ -921,7 +921,7 @@ describe("the pages for starting agents", () => {
     // An account with no address has none to replace or remove: both dialogs lead back to the page.
     expect((await app_.browser().get("/settings/accounts/replace?label=Burner+Account")).status).toBe(303);
     const none = await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner Account" });
-    expect([none.status, none.headers.get("location")]).toEqual([303, "/settings/accounts"]);
+    expect([none.status, none.headers.get("location")]).toEqual([303, "/settings/accounts?done=address_removed"]);
     expect((await post("/settings/accounts/address", { label: "Burner Account", url: URL_A, token: TOKEN_A })).status).toBe(303);
 
     // Replace: one small form over the page, the same two fields, and no confirm.
@@ -935,7 +935,7 @@ describe("the pages for starting agents", () => {
     expect((await read("/settings/accounts/replace?label=Laptop")).html).not.toContain('role="dialog"');
     clock = new Date(NOON.getTime() + 2 * 3_600_000);
     const replaced = await post("/settings/accounts/address", { label: "Burner Account", url: URL_B, token: TOKEN_B, from: "replace" });
-    expect([replaced.status, replaced.headers.get("location")]).toEqual([303, "/settings/accounts"]);
+    expect([replaced.status, replaced.headers.get("location")]).toEqual([303, "/settings/accounts?done=address_stored"]);
     const { rows } = await db.query<{ url: string }>("select url from console.agent_start_addresses where label = 'Burner Account'");
     expect(rows).toEqual([{ url: URL_B }]);
     clock = new Date(NOON.getTime() + 4 * 3_600_000);
@@ -972,7 +972,7 @@ describe("the pages for starting agents", () => {
     // Nor does the right name without the form's token.
     expect((await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner Account", csrf: "guessed" })).status).toBe(403);
     const removed = await post("/settings/accounts/remove", { label: "Burner Account", typed: " Burner Account " });
-    expect([removed.status, removed.headers.get("location")]).toEqual([303, "/settings/accounts"]);
+    expect([removed.status, removed.headers.get("location")]).toEqual([303, "/settings/accounts?done=address_removed"]);
     expect((await read("/settings/accounts")).text).toContain("Burner Account octo-owner · No start address");
     expect(await audited()).toEqual(["agent_start_address_set", "agent_start_address_set", "agent_start_address_set", "agent_start_address_removed"]);
   });
@@ -991,7 +991,7 @@ describe("the pages for starting agents", () => {
 
     // Asked from the setup, the same answer is on its last step, which is not done: the test is still the main button.
     const fromSetup = await post("/settings/accounts/test", { label: "Account A", from: "setup" });
-    expect([fromSetup.status, fromSetup.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4"]);
+    expect([fromSetup.status, fromSetup.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4&done=test_failed&start=3"]);
     const last = await read("/settings/accounts/setup?label=Account+A");
     expect(last.html).toContain('<div class="grp"><div class="r t sr"><span class="s bad" role="img" aria-label="Not started"');
     expect(last.html).toContain('aria-current="step"><span class="n" aria-hidden="true">4</span>');

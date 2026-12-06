@@ -12,14 +12,20 @@ import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 import type { Timings } from "../timing.js";
+import { newOnce } from "../once.js";
+import type { Notice } from "./notice.js";
 
 import { count, escapeHtml } from "./text.js";
 
 export { count, escapeHtml };
 
-/** A form that changes something: the session's token rides in it, and the server takes it from nowhere else. */
+/**
+ * A form that changes something: the session's token rides in it, and the server takes it from nowhere else. A
+ * one-time value made as the form is drawn rides with it, so the same press received twice does its work once (once.ts).
+ */
 export const post = (session: Pick<Session, "csrfToken">, action: string, inner: string, attributes = "") =>
-  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">${inner}</form>`;
+  `<form method="post" action="${action}"${attributes}><input type="hidden" name="csrf" value="${escapeHtml(session.csrfToken)}">` +
+  `<input type="hidden" name="once" value="${newOnce()}" autocomplete="off">${inner}</form>`;
 
 /** "December 4, 2026 at 1:30 PM Eastern": dates are written out, in the owner's time zone. */
 export function writtenDate(date: Date): string {
@@ -150,8 +156,11 @@ export interface Sidebar {
   moreAgents: number;
 }
 
-/** A signed-in person's session, with the sidebar the server read for this page. A page made without it draws the sidebar without its counts or agents. */
-export type Viewer = Session & { sidebar?: Sidebar };
+/**
+ * A signed-in person's session, with the sidebar the server read for this page. A page made without it draws the sidebar
+ * without its counts or agents. `notice` is how the last write ended (notice.ts), drawn once by the frame.
+ */
+export type Viewer = Session & { sidebar?: Sidebar; notice?: Notice | null };
 
 /**
  * The same face colour for the same name, every time. A circle is a person,
@@ -320,6 +329,28 @@ function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
 }
 
 /**
+ * How the last write ended (notice.ts): one line with its symbol, what was done, and the thing it was done to as a link.
+ * It floats over the bottom of the pane, outside what the pane swaps when it fetches itself again, so a live refresh
+ * keeps it. A done line leaves by itself; a refused one stays until it is closed (script.ts).
+ */
+export function noticeLine(notice: Notice | null | undefined): string {
+  if (!notice) return "";
+  let words = escapeHtml(notice.words);
+  if (notice.link) {
+    const shown = escapeHtml(notice.link.text);
+    const at = words.indexOf(shown);
+    const anchor = `<a href="${escapeHtml(notice.link.href)}">${shown}</a>`;
+    words = at === -1 ? `${words} ${anchor}` : words.slice(0, at) + anchor + words.slice(at + shown.length);
+  }
+  const bad = notice.kind === "bad";
+  return (
+    // A refusal is said at once, as the inline lines it replaced were; a done line waits its turn.
+    `<div class="ntc${bad ? " bad" : ""}" role="${bad ? "alert" : "status"}" data-notice="${bad ? "stay" : "go"}">${status(bad ? "bad" : "ok", bad ? "Not done" : "Done")}` +
+    `<span class="fx">${words}</span><button class="ib" type="button" data-notice-close aria-label="Close" title="Close">${icon("close")}</button></div>`
+  );
+}
+
+/**
  * The signed-in window: the sidebar, and one pane. `header` is what sits in
  * the pane's top row, starting with its `h1`. `over` is a dialog drawn over
  * the window, for a page that is one.
@@ -345,6 +376,7 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
       menu("Your menu", icon("more", "dots"), mine, { up: true }) +
       `</div></nav>` +
       `<main class="pane"${behind}${live}><div class="hd">${header}${live ? LIVE_STATE : ""}</div><div class="col">${body}</div></main>` +
+      noticeLine(session.notice) +
       over +
       FIND_DIALOG,
     { script: true },
@@ -576,17 +608,15 @@ export const STALL_SETTINGS_PATH = "/settings/stalls";
 
 /**
  * "Stalled claims": the two times of the rule (stalls.ts), which the owner
- * sets here and everyone else reads. A refusal is said above the fields.
+ * sets here and everyone else reads. A refusal is the frame's notice line (notice.ts).
  */
-function stallSettingsSection(session: Session, settings: StallSettings | undefined, owner: boolean, problem: string): string {
+function stallSettingsSection(session: Session, settings: StallSettings | undefined, owner: boolean): string {
   if (!settings) return "";
   const field = (name: string, label: string, value: number, note: string) =>
     `<div class="fd"><label class="lbl" for="${name}">${label}</label>` +
     `<span class="fld"><input id="${name}" name="${name}" type="number" inputmode="numeric" min="${HOURS_LEAST}" max="${HOURS_MOST}" step="1" required value="${value}"${owner ? "" : " disabled"}></span>` +
     `<p class="note">${note}</p></div>`;
-  const said = problem ? `<p class="say" role="alert">${status("bad", "Not saved")}<span>${escapeHtml(problem)}</span></p>` : "";
   const fields =
-    said +
     field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is flagged on Needs you. The Agents page calls a session stuck after the same time.") +
     field("release_hours", "Release after, in hours", settings.releaseHours, "Still quiet this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted.");
   const inner = owner
@@ -636,7 +666,7 @@ export interface PageData {
   /** How many Claude accounts are connected, for Settings. */
   connections?: number;
   /** The stalled-claim rule's two times, for Settings, whether the reader may change them, and why a change was refused. */
-  stalls?: { settings: StallSettings; owner: boolean; problem?: string };
+  stalls?: { settings: StallSettings; owner: boolean };
 }
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
@@ -644,6 +674,6 @@ const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 /** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Metrics in `metrics-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
-  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner, data.stalls.problem ?? "") : "";
+  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner) : "";
   return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0, stalls));
 }

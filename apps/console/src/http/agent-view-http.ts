@@ -16,6 +16,8 @@ import { NotValid } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import { underEpic, type Item } from "../work.js";
 import { agentHref, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
+import { done, refusedFor } from "./notice.js";
+import type { Viewer } from "./pages.js";
 
 /** What these pages need of the server they sit in. */
 interface ViewHost {
@@ -67,7 +69,10 @@ export function createAgentViews(host: ViewHost) {
       calls(db, { session: agent.id }, { limit: CALLS_SHOWN }),
       sameWork(db, agent, now()),
     ]);
-    send(response, status, agentViewPage(session, { agent, notes: written, messages, calls: called, earlier, now: now(), ...said }));
+    const { problem, ...typed } = said;
+    // What was not sent is said in the frame's notice line (notice.ts); what was typed stays in the box.
+    const viewer: Viewer = refusedFor(session, problem);
+    send(response, status, agentViewPage(viewer, { agent, notes: written, messages, calls: called, earlier, now: now(), ...typed }));
     return true;
   }
 
@@ -100,7 +105,7 @@ export function createAgentViews(host: ViewHost) {
       }
       // Who wrote to which agent, about which issue: never what was written.
       await audit(db, "agent_message_sent", session, { to: agent.label, ...(agent.workingOn === null ? {} : { issue: agent.workingOn }) });
-      host.redirect(response, `${agentHref(agent)}#talk`);
+      host.redirect(response, done(`${agentHref(agent)}#talk`, "message_sent"));
       return true;
     },
   };

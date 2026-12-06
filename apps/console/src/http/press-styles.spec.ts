@@ -37,9 +37,34 @@ describe("the pressed state", () => {
   });
 
   it("keeps the working state's size too", () => {
-    const working = rules.filter((rule) => rule.selectors.some((selector) => selector.includes(".bsy")));
+    // The moving symbol is a box of its own, laid over the button (below), so its size is not the button's.
+    const working = rules.filter((rule) => rule.selectors.some((selector) => selector.includes(".bsy") && !selector.endsWith("::after")));
     expect(working.length).toBeGreaterThan(0);
     for (const rule of working) expect(rule.body).not.toMatch(SIZE);
+  });
+
+  describe("the moving symbol inside a pressed button (#7027)", () => {
+    const BUTTONS = [".btn", ".ib", ".chip", "button.opt", ".cmp-go"];
+    const overlay = rules.filter((rule) => rule.selectors.some((selector) => /\.bsy::after$/.test(selector)) && rule.body.includes("content:"));
+
+    it.each(BUTTONS)("%s draws it as an absolutely placed ::after inside a relatively placed box", (button) => {
+      const own = overlay.find((rule) => rule.selectors.includes(`${button}.bsy::after`));
+      expect(own?.body).toMatch(/position:absolute/);
+      expect(own?.body).toMatch(/top:50%;left:50%/);
+      const host = rules.find((rule) => rule.selectors.includes(`${button}.bsy`) && /position:relative/.test(rule.body));
+      expect(host).toBeDefined();
+    });
+
+    it("turns the way .s.run does, and stands still under reduced motion", () => {
+      expect(overlay[0]?.body).toMatch(/animation:s-run /);
+      expect(STYLES).toMatch(/@media \(prefers-reduced-motion:reduce\)\{[^{}]*\.btn\.bsy::after[^{}]*\{animation:none\}/);
+    });
+
+    it("sets no size on the button itself: only position, colour and the pressed tone", () => {
+      const host = rules.filter((rule) => rule.selectors.every((selector) => /\.bsy$/.test(selector)) && /position:relative/.test(rule.body));
+      expect(host.length).toBe(1);
+      expect(host[0]?.body).toBe("position:relative");
+    });
   });
 
   it("gives the line a reduced-motion pulse instead of a slide, in the accent and no new colour", () => {

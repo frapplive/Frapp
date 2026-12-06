@@ -110,8 +110,6 @@ interface AccountsData {
   /** What agents reported they could not reach, and what each account last said it can (gaps.ts). */
   gaps?: readonly Gap[];
   reach?: readonly Reach[];
-  /** Why a start asked for from this page was not made. */
-  problem?: string;
   /** What each account has done today and in the last 7 days, and its usage limit (usage.ts). */
   usage?: ReadonlyMap<string, AccountUsage>;
 }
@@ -183,10 +181,9 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     .join("");
   const blocked = data.canStore ? "" : `<div class="grp"><div class="r" role="alert">${status("wt", "Waiting")}<span class="fx">${NO_KEY}</span></div></div>`;
   const prompt = promptSection("The task's prompt", (code) => `<div class="grp pad md"><pre class="wr">${code}</pre></div>`);
-  const refused = data.problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(data.problem)}</span></div></div>` : "";
+  // Why a start or a mark asked for from this page was not made is the frame's notice line (notice.ts).
   const body =
     blocked +
-    refused +
     `<div class="g21"><div class="stack">` +
     section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: data.accounts.length, link: `<a href="/settings/gateway">MCP gateway</a>` }) +
     section("Started", data.starts.map((start) => startRow(session, start, data.now)).join("") || emptyRow("Nothing has been started."), data.starts.length ? { count: data.starts.length } : {}) +

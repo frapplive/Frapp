@@ -465,13 +465,13 @@ describe("File and plan it", () => {
     await read.refresh();
     const first = await post("/errors/7000000001/file");
     expect(first.status).toBe(303);
-    expect(first.location).toBe("/issues/2");
+    expect(first.location).toBe("/issues/2?done=error_filed&n=2");
     const filed = github.issues.get(2);
     expect(filed?.title).toBe("Sentry FRAPP-API-1A: Error [number]");
     expect(labelsOf(filed)).toEqual(["area:api", "bug", "triage"]);
     expect(filed?.body).toContain("fp=beta-watch/sentry/FRAPP-API-1A");
     const second = await post("/errors/7000000001/file");
-    expect(second.location).toBe("/issues/2");
+    expect(second.location).toBe("/issues/2?done=error_filed&n=2&again=1");
     expect(github.sent.filter((sent) => sent.method === "POST" && sent.path === "/issues")).toHaveLength(1);
     expect((await db.query<{ github_issue: number }>("select github_issue from console.sentry_errors")).rows[0]?.github_issue).toBe(2);
   });
@@ -485,7 +485,7 @@ describe("File and plan it", () => {
     const both = Promise.all([post("/errors/7000000001/file"), post("/errors/7000000001/file")]);
     await new Promise((resolve) => setTimeout(resolve, 200));
     release();
-    expect((await both).map((answer) => answer.location)).toEqual(["/issues/2", "/issues/2"]);
+    expect((await both).map((answer) => answer.location)).toEqual(["/issues/2?done=error_filed&n=2", "/issues/2?done=error_filed&n=2&again=1"]);
     expect(github.sent.filter((sent) => sent.method === "POST" && sent.path === "/issues")).toHaveLength(1);
   });
 
@@ -493,7 +493,7 @@ describe("File and plan it", () => {
     const { post, sentry, read, github, page } = await console([issue(5, { title: "[beta] Things do not load", body: "`agent-suggestion: v1 fp=beta-watch/sentry/FRAPP-API-1A`" }), issue(6, { title: "Not FRAPP-API-1AB" })]);
     sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A" }));
     await read.refresh();
-    expect((await post("/errors/7000000001/file")).location).toBe("/issues/5");
+    expect((await post("/errors/7000000001/file")).location).toBe("/issues/5?done=error_filed&n=5&again=1");
     expect(github.sent.filter((sent) => sent.path === "/issues")).toHaveLength(0);
     expect((await page("/health")).text).toContain("Issue #5");
   });

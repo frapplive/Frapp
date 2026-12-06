@@ -43,7 +43,7 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
   const compares = new Map<string, { status: string; ahead_by: number; behind_by: number }>();
   /**
    * `refuse` answers every write with that status; `refuseCompare` every compare;
-   * `hold` keeps New issue waiting until it is called, the way a slow GitHub would.
+   * `hold` keeps New issue, and a new comment, waiting until it is called, the way a slow GitHub would.
    */
   const state: { refuse: number | null; refuseCompare: number | null; hold: Promise<void> | null } = { refuse: null, refuseCompare: null, hold: null };
   const stamp = "2026-12-04T17:00:01Z";
@@ -73,7 +73,7 @@ export function fakeGithub(items: Stored[], granted: Granted | null = { issues: 
     async send<T>(method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown): Promise<T> {
       if (state.refuse) throw new GithubRefused(state.refuse, `${method} ${path}`);
       sent.push({ method, path, body });
-      if (state.hold && path === "/issues") await state.hold;
+      if (state.hold && method === "POST" && (path === "/issues" || path.endsWith("/comments"))) await state.hold;
       const given = (body ?? {}) as { title?: string; body?: string; labels?: string[]; state?: string; state_reason?: string; sub_issue_id?: number };
       if (method === "POST" && path === "/issues") {
         const number = Math.max(0, ...issues.keys()) + 1;

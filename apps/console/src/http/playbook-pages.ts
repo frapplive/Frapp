@@ -142,7 +142,6 @@ export interface LessonView {
   now: Date;
   /** True when the form that marks it as moved is asked for by the address. */
   moving?: boolean;
-  problem?: string;
 }
 
 function lessonBody(session: Session, view: LessonView): string {
@@ -171,8 +170,7 @@ function lessonBody(session: Session, view: LessonView): string {
           `/playbook/${lesson.id}/moved`,
           `<label class="lb" for="where">Where it is in the repo</label>` +
             `<div class="mid gap"><span class="fld fx"><input id="where" name="where" required maxlength="${WHERE_MOST}" autocomplete="off"${view.moving ? " autofocus" : ""}></span>` +
-            `<button class="btn gh sm" type="submit">Mark as moved</button></div>` +
-            (view.problem ? `<p class="say" role="alert">${status("bad", "Not done")}<span>${escapeHtml(view.problem)}</span></p>` : ""),
+            `<button class="btn gh sm" type="submit">Mark as moved</button></div>`,
           ' class="mv" data-once',
         )
       : "";

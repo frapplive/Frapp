@@ -5,20 +5,12 @@
  * when it doesn't notice.
  */
 
-import {
-  color,
-  webRadius as radius,
-  webSize as size,
-  webSpace as space,
-  webType as type,
-} from "@repo/theme/tokens";
+import { color, radius, size, space, type } from "@repo/theme/tokens";
 
 /**
  * The window's ground, from the new Frapp's tokens (`@repo/theme/tokens`,
  * #6447): the frame reads its colours, sizes and type there and nowhere
  * else, so the strip, this page and the web app under them are one black.
- * Its sizes and type are web's (`webSize`, `webType`, #7025), so it is drawn
- * at the web app's scale.
  */
 export const WINDOW_BACKGROUND = color.ground;
 

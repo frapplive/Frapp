@@ -533,7 +533,7 @@ describe("the Hub as a chat (#6948)", () => {
     expect(page).not.toContain("can't answer you");
     const before = fake.fired.length;
     const again = await browser.post(`/hub/dev/${kept.id}/ask`, { csrf });
-    expect([again.status, again.headers.get("location")]).toEqual([303, `/hub/dev#m${kept.id}`]);
+    expect([again.status, again.headers.get("location")]).toEqual([303, `/hub/dev?done=asked_again#m${kept.id}`]);
     await behindSettled();
     expect(fake.fired.length).toBe(before + 1);
     expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Answering · Account A");
