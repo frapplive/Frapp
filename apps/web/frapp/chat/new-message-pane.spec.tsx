@@ -12,7 +12,7 @@ import {
   keepNewMessageDraft,
   readNewMessageDraft,
   takeFirstMessage,
-} from "./first-message";
+} from "@repo/chat-core/first-message";
 import { NewMessagePane } from "./new-message-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";
 

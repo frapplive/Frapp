@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { syncLockedChannels } from "@repo/chat-core/density";
@@ -63,12 +63,34 @@ export function useScreenChannel(channelId: string) {
   return { channel, channels };
 }
 
-/** Where the channel would be: the list loading, failing, or without it. */
+/**
+ * Where the channel would be: the list loading, failing, or without it.
+ *
+ * A list that lacks the channel may only be older than it (a conversation
+ * New message just started, #6989; a channel the member was just added to),
+ * so the list is read again once before anything is called gone, as web's
+ * `conversationState` does ("checking"). Until that read answers, this
+ * waits.
+ */
 export function ChannelMissing({
   channels,
 }: {
   channels: ReturnType<typeof useChannels>;
 }) {
+  const loaded = channels.data !== undefined;
+  const { refetch } = channels;
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    if (!loaded || checked) return;
+    let live = true;
+    void Promise.resolve(refetch()).finally(() => {
+      if (live) setChecked(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [loaded, checked, refetch]);
+  if (loaded && !checked) return <Waiting />;
   return channels.data === undefined ? (
     channels.isError ? (
       <View style={styles.inset}>

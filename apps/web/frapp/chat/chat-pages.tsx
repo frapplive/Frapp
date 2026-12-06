@@ -67,7 +67,10 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Conversation } from "./conversation";
-import { hasNewMessageDraft, subscribeNewMessageDrafts } from "./first-message";
+import {
+  hasNewMessageDraft,
+  subscribeNewMessageDrafts,
+} from "@repo/chat-core/first-message";
 import { NewMessagePane } from "./new-message-pane";
 import { withMessage, withThread } from "./side-pane";
 import { ReadCheck } from "./read-check";

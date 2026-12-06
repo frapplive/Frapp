@@ -131,9 +131,7 @@ describe("the composer's plus on the phone", () => {
     tree = undefined;
   });
 
-  const draw = async (
-    props: Partial<Parameters<typeof Composer>[0]> = {},
-  ) => {
+  const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) => {
     const ui = (
       <FrappUi>
         <Composer
@@ -164,7 +162,8 @@ describe("the composer's plus on the phone", () => {
   const byLabel = (label: string) =>
     tree!.root.findAll(
       (node) =>
-        typeof node.type === "string" && node.props.accessibilityLabel === label,
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === label,
     );
   const press = async (label: string) => {
     const [node] = byLabel(label);
@@ -256,6 +255,48 @@ describe("the composer's plus on the phone", () => {
 
   it("offers no plus while the send is held (a thread's reply offline)", async () => {
     await draw({ attach: attachOf(), hold: "You're offline." });
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
+  });
+
+  it("greys Send while the send needs something, and says what on a press (#6989)", async () => {
+    const onSend = vi.fn();
+    const said = () =>
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          node.props.accessibilityRole === "alert",
+      );
+    await draw({ draft: "Rides at six?", needs: "Add someone first", onSend });
+    expect(sendButton().props.accessibilityState.disabled).toBe(true);
+    expect(sendButton().props.accessibilityHint).toBe("Add someone first");
+    // Grey, but still takes the press that says why.
+    expect(sendButton().props.disabled).toBe(false);
+    expect(said()).toHaveLength(0);
+    await press(COMPOSER_WORDS.send);
+    expect(onSend).not.toHaveBeenCalled();
+    expect(said()).toHaveLength(1);
+    // Met: the line goes and Send sends.
+    await draw({ draft: "Rides at six?", needs: null, onSend });
+    expect(said()).toHaveLength(0);
+    expect(sendButton().props.disabled).toBe(false);
+    await press(COMPOSER_WORDS.send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits with its words in the box while the send is on its way (#6989)", async () => {
+    const onSend = vi.fn();
+    await draw({
+      draft: "Rides at six?",
+      busy: true,
+      onSend,
+      attach: attachOf(),
+    });
+    const [field] = tree!.root.findAll(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    expect(field!.props.value).toBe("Rides at six?");
+    expect(field!.props.editable).toBe(false);
+    expect(sendButton().props.disabled).toBe(true);
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 
