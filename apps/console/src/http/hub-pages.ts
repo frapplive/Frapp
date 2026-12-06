@@ -66,8 +66,7 @@ export interface ChannelData {
   /** Why the reader's `@Claude` would not be answered now; null when it would. */
   cannot: CannotAnswer | null;
   now: Date;
-  /** What went wrong with the message just written, and what was typed. */
-  problem?: string;
+  /** What was typed in a message that was refused; why is the frame's notice line (notice.ts). */
   draft?: string;
 }
 
@@ -324,8 +323,7 @@ export function channelPage(session: Viewer, data: ChannelData): string {
   const composer = post(
     session,
     hubChannelPath(data.channel),
-    (data.problem ? `<p class="hb-no" role="alert">${status("bad", "Not sent")}<span>${escapeHtml(data.problem)}</span></p>` : "") +
-      `<div class="cmp-box"><textarea class="cmp-in" name="text" rows="1" required maxlength="${TEXT_MOST}" placeholder="Message ${escapeHtml(name)}" aria-label="Message ${escapeHtml(name)}" enterkeyhint="send" autocomplete="off">${escapeHtml(data.draft ?? "")}</textarea>` +
+    `<div class="cmp-box"><textarea class="cmp-in" name="text" rows="1" required maxlength="${TEXT_MOST}" placeholder="Message ${escapeHtml(name)}" aria-label="Message ${escapeHtml(name)}" enterkeyhint="send" autocomplete="off">${escapeHtml(data.draft ?? "")}</textarea>` +
       `<button class="cmp-go" type="submit" aria-label="Send" title="Send">${icon("send")}</button></div>` +
       `<div class="cmp-menu" role="listbox" aria-label="Suggestions" hidden></div>`,
     ` class="cmp" data-chat-composer data-people="${escapeHtml([...data.people].join(" "))}"`,

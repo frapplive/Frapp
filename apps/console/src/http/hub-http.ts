@@ -29,6 +29,7 @@ import { linkedMany } from "../work.js";
 import { accountAnchor } from "./prompt-pages.js";
 import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
+import { done, refusedFor } from "./notice.js";
 
 export interface HubHost {
   db: Db;
@@ -92,7 +93,9 @@ export function cannotAnswer(accounts: readonly Account[], who: { githubId: numb
 export function createHubRoutes(host: HubHost) {
   const { db, starts, now, send, redirect } = host;
 
-  async function show(response: ServerResponse, session: Viewer, channel: string, status = 200, said: { problem?: string; draft?: string } = {}) {
+  /** A channel's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
+  async function show(response: ServerResponse, viewer: Viewer, channel: string, status = 200, { problem, ...said }: { problem?: string; draft?: string } = {}) {
+    const session: Viewer = refusedFor(viewer, problem);
     const threads = await readChannel(db, channel);
     // Every part a reference can be written in: the text, and an answer's Needs you and Details (#7024).
     const numbers = threads.flatMap((thread) => [thread, ...thread.replies].flatMap((one) => [one.text, ...(one.needsYou ?? []), one.details ?? ""].flatMap(numbersIn)));
@@ -147,7 +150,9 @@ export function createHubRoutes(host: HubHost) {
   };
 
   const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
-  const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
+  /** `location` is where the message is: said on a created answer, and kept with the form's one-time value (once.ts). */
+  const json = (response: ServerResponse, status: number, body: unknown, location?: string) =>
+    send(response, status, JSON.stringify(body), location ? { Location: location } : {}, "application/json");
 
   async function write(request: IncomingMessage, response: ServerResponse, session: Viewer, channel: string) {
     const form = await host.requireCsrf(request, session, MAX_MESSAGE_BYTES);
@@ -161,8 +166,9 @@ export function createHubRoutes(host: HubHost) {
       return show(response, session, channel, 422, { problem: error.message, draft: typed.slice(0, TEXT_MOST) });
     }
     // Answered first; the start, which can take seconds, is made after (afterAnswer runs it on a later tick), and whether or not the browser is still there.
-    if (wantsJson(request)) json(response, 201, { id, href: `${hubChannelPath(channel)}#m${id}` });
-    else redirect(response, `${hubChannelPath(channel)}#m${id}`);
+    const href = `${hubChannelPath(channel)}#m${id}`;
+    if (wantsJson(request)) json(response, 201, { id, href }, href);
+    else redirect(response, done(href, "message_sent"));
     if (asksClaude(typed)) void askAfter(session, id);
   }
 
@@ -180,8 +186,8 @@ export function createHubRoutes(host: HubHost) {
     if (why) return refuse(why.words);
     const [start] = found.answer?.startId != null ? (await starts.forMessages([id])).values() : [undefined];
     if (asking.has(id) || stillCounts(start, now())) return refuse("It is already asked, and its answer is on its way.");
-    if (wantsJson(request)) json(response, 202, { id });
-    else redirect(response, back);
+    if (wantsJson(request)) json(response, 202, { id }, back);
+    else redirect(response, done(back, "asked_again"));
     void askAfter(session, id);
   }
 

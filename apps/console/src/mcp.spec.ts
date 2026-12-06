@@ -469,7 +469,7 @@ describe("letting a Claude account in", () => {
     // The address a Claude account is given can be copied whole, scheme and all.
     expect(page).toMatch(/<button class="ib cp" type="button" data-copy="https?:\/\/[^"]+\/agent\/mcp"/);
     const ended = await browser.post("/settings/connections/1/end", { csrf: csrfOf(page) });
-    expect([ended.status, ended.headers.get("location")]).toEqual([303, "/settings/gateway"]);
+    expect([ended.status, ended.headers.get("location")]).toEqual([303, "/settings/gateway?done=connection_ended"]);
     const refused = await ping(bearer);
     expect(refused.status).toBe(401);
     expect(refused.headers.get("www-authenticate")).toContain('error="invalid_token"');

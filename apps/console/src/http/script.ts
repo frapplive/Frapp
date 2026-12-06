@@ -1,5 +1,6 @@
 import { ASKS_CLAUDE } from "../hub.js";
 import { TOKEN } from "./hub-pages.js";
+import { NOTICE_PARAMS } from "./notice.js";
 /**
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
@@ -274,7 +275,7 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     let turn = 0;
     const me = document.querySelector("nav.sd .me .tt");
     const myFace = document.querySelector("nav.sd .me .av");
-    const failed = (item, words, text) => {
+    const failed = (item, words, text, once) => {
       const asking = item.querySelector("[data-asking]");
       if (asking) asking.remove();
       item.classList.remove("pend");
@@ -295,7 +296,7 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
       retry.addEventListener("click", () => {
         if (field.value === text) field.value = "";
         item.remove();
-        send(text);
+        send(text, once);
         grow();
       });
       const drop = document.createElement("button");
@@ -311,7 +312,10 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
         grow();
       }
     };
-    const send = async (text) => {
+    // Each message carries its own one-time value (once.ts, freshValue below): the composer's form is never drawn again
+    // between messages, and Retry sends the same value, so a message whose first send did arrive is not kept twice.
+    const send = async (text, once) => {
+      const value = once || freshValue();
       const cid = "c" + ++turn;
       const item = document.createElement("div");
       item.className = "hg pend";
@@ -340,16 +344,17 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
       chatToBottom();
       const form = new URLSearchParams(new FormData(composer));
       form.set("text", text);
+      form.set("once", value);
       try {
         const response = await fetch(composer.action, { method: "POST", body: form, headers: { Accept: "application/json" }, credentials: "same-origin" });
         // Signed out: the words stay, with Retry, so nothing typed is lost to a reload.
-        if (response.status === 401 || response.redirected) return failed(item, "You are signed out. Sign in again in another tab, then press Retry.", text);
+        if (response.status === 401 || response.redirected) return failed(item, "You are signed out. Sign in again in another tab, then press Retry.", text, value);
         const answer = await response.json().catch(() => ({}));
-        if (!response.ok) return failed(item, answer.problem || "The console could not keep it. Try again.", text);
+        if (!response.ok) return failed(item, answer.problem || "The console could not keep it. Try again.", text, value);
         item.classList.remove("pend");
         item.dataset.id = String(answer.id);
       } catch (error) {
-        failed(item, "No connection. Check the network and try again.", text);
+        failed(item, "No connection. Check the network and try again.", text, value);
       }
     };
     const submit = () => {
@@ -539,9 +544,51 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
+  // How the last write ended (notice.ts): the line the server drew. Its code leaves the address at once, so a reload or a
+  // shared link does not say it again. A done line leaves by itself after a few seconds, later while it is pointed at or
+  // focused; a refused one stays until it is closed.
+  const NOTICE_GOES_AFTER = 6000;
+  const notice = document.querySelector(".ntc[data-notice]");
+  if (notice) {
+    try {
+      const url = new URL(window.location.href);
+      let changed = false;
+      for (const name of ${JSON.stringify(NOTICE_PARAMS)}) {
+        if (url.searchParams.has(name)) {
+          url.searchParams.delete(name);
+          changed = true;
+        }
+      }
+      if (changed) window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    } catch (error) {
+      // The address stays as it is.
+    }
+    const away = () => {
+      notice.classList.add("gone");
+      window.setTimeout(() => notice.remove(), 220);
+    };
+    const close = notice.querySelector("[data-notice-close]");
+    if (close) close.addEventListener("click", () => notice.remove());
+    if (notice.getAttribute("data-notice") === "go") {
+      const later = () => {
+        if (notice.matches(":hover") || notice.contains(document.activeElement)) window.setTimeout(later, 2000);
+        else away();
+      };
+      window.setTimeout(later, NOTICE_GOES_AFTER);
+    }
+  }
   // Come back with Back: the page is shown as it was left, so nothing stays greyed.
+  // Its forms' one-time values (once.ts) were spent, if they were sent, so each takes a fresh one: a new press from the
+  // page come back to is a new write, not a repeat of the one already made.
+  function freshValue() {
+    const bytes = new Uint8Array(18);
+    window.crypto.getRandomValues(bytes);
+    return btoa(String.fromCharCode(...bytes)).replace(/[+]/g, "-").replace(/[/]/g, "_").replace(/=+$/, "");
+  }
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted) idle();
+    if (!event.persisted) return;
+    idle();
+    for (const field of document.querySelectorAll("form input[name=once]")) field.value = freshValue();
   });
   // A copy button puts its text on the clipboard and says so for a moment, in its own title.
   document.addEventListener("click", (event) => {

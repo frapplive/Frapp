@@ -446,7 +446,7 @@ describe("the Needs you page", () => {
 
     // One press on a build option starts the build and folds the card.
     const pressed = await browser.post("/needs-you/1/answer", { csrf: csrfOf(html), from: "list", option: "1" });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/needs-you"]);
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/needs-you?done=answered"]);
     expect(fired).toHaveLength(1);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, started_by: OWNER.login });
     const after = await (await browser.get("/needs-you")).text();
@@ -527,7 +527,7 @@ describe("the Needs you page", () => {
     expect(html).toMatch(/<span class="el">Needs you<\/span><span class="ct"[^>]*>3<\/span>/);
     // The Hub is the channel now (#6948): an answer sent from a page Home drew before lands on Needs you.
     const pressed = await browser.post("/needs-you/2/answer", { csrf: csrfOf(html), from: "home", option: "1" });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/needs-you"]);
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/needs-you?done=answered"]);
     expect(fired).toHaveLength(1);
     const wrong = await browser.post("/needs-you/1/answer", { csrf: csrfOf(html), from: "home", option: "9" });
     expect(wrong.status).toBe(409);

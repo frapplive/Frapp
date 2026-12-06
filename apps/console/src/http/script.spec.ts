@@ -242,7 +242,7 @@ describe("the Hub's channel (#6948)", () => {
   const channel = (log: string) =>
     page(
       `<div class="chat" data-chat><div class="chat-log" data-chat-log>${log}</div><div data-chat-why></div>` +
-        `<form method="post" action="/hub/dev" class="cmp" data-chat-composer data-people="octo-owner octo-other"><input type="hidden" name="csrf" value="t">` +
+        `<form method="post" action="/hub/dev" class="cmp" data-chat-composer data-people="octo-owner octo-other"><input type="hidden" name="csrf" value="t"><input type="hidden" name="once" value="the-page-drew-this-one">` +
         `<div class="cmp-box"><textarea class="cmp-in" name="text"></textarea><button class="cmp-go" type="submit">Send</button></div><div class="cmp-menu" hidden></div></form></div>`,
       "#dev",
     );
@@ -322,6 +322,11 @@ describe("the Hub's channel (#6948)", () => {
     expect(posted.map((one) => new URLSearchParams(one.body).get("text"))).toEqual(["hello there", "my key", "my key"]);
     expect(field().value).toBe("");
     expect(doc.querySelectorAll(".fail")).toHaveLength(0);
+    // Each message has its own one-time value, never the one the page drew, and Retry sends the failed message's again (#7027).
+    const values = posted.map((one) => new URLSearchParams(one.body).get("once"));
+    expect(values.every((value) => /^[A-Za-z0-9_-]{24}$/.test(value ?? ""))).toBe(true);
+    expect(values[0]).not.toBe(values[1]);
+    expect(values[2]).toBe(values[1]);
   });
 
   it("says at once that Claude is being asked under a message that asks it, with a clock that counts, and nothing under one that does not (#7024)", async () => {
@@ -630,5 +635,48 @@ describe("every press shows it is working, and is sent once (#7022)", () => {
     // The one `.submit()` left is the helper's own, for a browser without requestSubmit.
     expect(SCRIPT.match(/\.submit\(\)/g)).toHaveLength(1);
     expect(SCRIPT).toMatch(/function sendForm\(form\) \{[^}]*requestSubmit[^]*?form\.submit\(\);\n {2}\}/);
+  });
+});
+
+describe("the line that says how a write ended (#7027)", () => {
+  const notice = (kind: "go" | "stay") =>
+    page("<p>Body</p>") +
+    `<div class="ntc${kind === "stay" ? " bad" : ""}" role="status" data-notice="${kind}"><span class="fx">Comment added</span><button type="button" data-notice-close>x</button></div>`;
+  const replaced = vi.fn();
+  beforeEach(() => {
+    replaced.mockReset();
+    Object.defineProperty(win, "location", { configurable: true, value: { href: "http://console.test/issues/6?done=commented&n=6&again=1#comments", reload } });
+    vi.spyOn(win.history, "replaceState").mockImplementation(replaced);
+  });
+
+  it("takes its code and numbers off the address at once, keeping the rest", () => {
+    run(notice("go"));
+    expect(replaced).toHaveBeenCalledWith(win.history.state, "", "/issues/6#comments");
+  });
+
+  it("lets a done line go by itself after about six seconds", async () => {
+    run(notice("go"));
+    await vi.advanceTimersByTimeAsync(5_900);
+    expect(doc.querySelector(".ntc")).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(doc.querySelector(".ntc")).toBeNull();
+  });
+
+  it("keeps a refused line until it is closed", async () => {
+    run(notice("stay"));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(doc.querySelector(".ntc")).not.toBeNull();
+    (doc.querySelector("[data-notice-close]") as HTMLButtonElement).click();
+    expect(doc.querySelector(".ntc")).toBeNull();
+  });
+});
+
+describe("a page come back to with Back (#7027)", () => {
+  it("gives its forms fresh one-time values, so a new press is a new write", () => {
+    run(page(`<form method="post" action="/issues/6/comment"><input type="hidden" name="once" value="spent-value-spent-value"><button>Comment</button></form>`));
+    const field = doc.querySelector("input[name=once]") as HTMLInputElement;
+    win.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    expect(field.value).not.toBe("spent-value-spent-value");
+    expect(field.value).toMatch(/^[A-Za-z0-9_-]{24}$/);
   });
 });

@@ -520,11 +520,10 @@ export type Comments = { comments: Comment[]; more: boolean } | { problem: strin
 const linkedRow = (linked: Linked) =>
   `<a class="r d" href="${hrefOf(linked)}">${stateSymbol(linked)}<span class="fx el">${escapeHtml(linked.title)}</span><span class="mono mu">#${linked.number}</span></a>`;
 
-/** What the item page is told about writing: who may, what went wrong last, and a comment typed but not posted. */
+/** What the item page is told about writing: who may, and a comment typed but not posted. What went wrong last is the frame's notice line (notice.ts). */
 interface ItemActs {
   session: Session;
   write: Writing;
-  problem?: string;
   draft?: string;
   /** The issue's one Agents section, already drawn (start-pages.ts `issueAgents`). */
   agents?: string;
@@ -747,7 +746,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
     confirmRow(item, acts) +
     nowRow(item, acts, toBacklog) +
     // An epic is its issues first; what was written about it comes after.
-    `<div class="g21"><div class="stack">${problemRow(acts.problem ?? "")}${pullStrip(item, now, acts)}${byline}${children}${description}${acts.notes ?? ""}${commentsSection(item, comments, now, acts)}</div>` +
+    `<div class="g21"><div class="stack">${pullStrip(item, now, acts)}${byline}${children}${description}${acts.notes ?? ""}${commentsSection(item, comments, now, acts)}</div>` +
     `<div class="stack">${section("State", state)}${merge}${acts.agents ?? ""}${linked}` +
     `<section class="st"><div class="sec">Details</div><div class="grp pad"><dl class="kv">${facts}</dl></div></section></div></div>`
   );
@@ -816,7 +815,7 @@ export function itemPage(
   comments: Comments | null,
   now: Date,
   write: Writing,
-  said: { problem?: string; draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null } = {},
+  said: { draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null } = {},
 ): string {
   const acts: ItemActs = { session, write, ...said };
   const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: "/issues", label: "Back to issues" };

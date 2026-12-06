@@ -17,6 +17,8 @@ import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
 import { releaseOne, stalledNow } from "../stalls.js";
 import { CARDS_PATH, ISSUE_KINDS, needsYouPage } from "./card-pages.js";
+import { again, done, refusedFor } from "./notice.js";
+import type { Viewer } from "./pages.js";
 
 export interface CardHost {
   config: Pick<ConsoleConfig, "allowlist">;
@@ -41,7 +43,9 @@ export function createCardRoutes(host: CardHost) {
   const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
     const person = personFor(config, session);
     const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), [...ISSUE_KINDS, "prompt"])]);
-    send(response, status, needsYouPage(session, { open, answered, said, gaps, stalls, prompts: waiting.prompt.rows, waiting }, { person, now: now(), problem }));
+    // What was not done outside one card is the frame's notice line (notice.ts); a card's own refusal is said on the card.
+    const viewer: Viewer = refusedFor(session, said);
+    send(response, status, needsYouPage(viewer, { open, answered, gaps, stalls, prompts: waiting.prompt.rows, waiting }, { person, now: now(), problem }));
   };
 
   return {
@@ -68,7 +72,7 @@ export function createCardRoutes(host: CardHost) {
         }
         // Already granted, or seen granted by a check-in: either way it has gone from the list.
         await grantGap(db, found.id, { login: person.login }, now());
-        redirect(response, CARDS_PATH);
+        redirect(response, done(CARDS_PATH, "granted"));
         return true;
       }
       // "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now.
@@ -81,15 +85,18 @@ export function createCardRoutes(host: CardHost) {
           return true;
         }
         const asker: Asker = { githubId: session.githubId, login: session.login, name: await host.askerName(session) };
+        const number = Number(releasing[1]);
+        let released: boolean;
         try {
           // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it has gone from the list.
-          await releaseOne(db, acts, asker, Number(releasing[1]), now());
+          released = await releaseOne(db, acts, asker, number, now());
         } catch (error) {
           if (error instanceof NotAllowed || error instanceof NotValid) await showList(response, session, 409, undefined, error.message);
           else await showList(response, session, 502, undefined, refusalWords(error));
           return true;
         }
-        redirect(response, CARDS_PATH);
+        const to = done(CARDS_PATH, "released", { n: number });
+        redirect(response, released ? to : again(to));
         return true;
       }
       const answering = /^\/needs-you\/(\d{1,12})\/answer$/.exec(path);
@@ -115,8 +122,9 @@ export function createCardRoutes(host: CardHost) {
         await showList(response, session, 409, undefined, `A newer plan was posted on #${answered.card.issue}, so nothing was started. Its card is the one to answer.`);
         return true;
       }
-      // Answered, or already answered by an earlier press: either way the card has folded away.
-      redirect(response, CARDS_PATH);
+      // Answered, or already answered by an earlier press: either way the card has folded away, and the line says which.
+      const to = done(CARDS_PATH, "answered");
+      redirect(response, answered.done ? to : again(to));
       return true;
     },
   };
