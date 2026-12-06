@@ -9,7 +9,11 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Text } from "react-native";
 import { useGlobalSearchParams, usePathname, useRouter } from "expo-router";
-import { CONNECTION_DISMISS_HINT, CONTROL_WORDS } from "@repo/validation";
+import {
+  CONNECTION_DISMISS_HINT,
+  CONTROL_WORDS,
+  RESTART_TO_UPDATE_WORDS,
+} from "@repo/validation";
 import type { RecorderState } from "@/lib/minutes/recorder/machine";
 import { INDICATOR_REAPPEAR_AFTER_MS } from "@/lib/connection/use-indicator-dismissal";
 
@@ -22,6 +26,15 @@ vi.mock("@/lib/minutes/recorder/session", () => ({
 const connection = vi.hoisted(() => ({ state: "ONLINE" }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ state: connection.state }),
+}));
+// The rule is `update-ready.spec.ts`'s; here only whether it is drawn.
+const update = vi.hoisted(() => ({
+  shown: false,
+  restart: vi.fn(),
+  dismiss: vi.fn(),
+}));
+vi.mock("@/lib/updates/update-ready", () => ({
+  useRestartToUpdate: () => update,
 }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
@@ -54,6 +67,7 @@ describe("the new Frapp's status pills", () => {
     vi.clearAllMocks();
     session.state = { phase: "idle", refusal: null };
     connection.state = "ONLINE";
+    update.shown = false;
     vi.mocked(usePathname).mockReturnValue("/x/chat");
     vi.mocked(useGlobalSearchParams).mockReturnValue({});
   });
@@ -167,6 +181,34 @@ describe("the new Frapp's status pills", () => {
     connection.state = "DEGRADED";
     act(() => tree!.update(<StatusPills />));
     expect(screenText(tree!)).toBe("Slow connection");
+  });
+
+  it("offers Restart to update once one has downloaded, in the desktop app's words", () => {
+    update.shown = true;
+    draw();
+    expect(screenText(tree!)).toBe(RESTART_TO_UPDATE_WORDS.restart);
+    const [pill] = pills();
+    expect(pill!.props.accessibilityHint).toBe(
+      RESTART_TO_UPDATE_WORDS.restartHint,
+    );
+    act(() => pill!.props.onPress());
+    expect(update.restart).toHaveBeenCalledTimes(1);
+    const [dismiss] = dismissButtons();
+    expect(dismiss!.props.accessibilityHint).toBe(
+      RESTART_TO_UPDATE_WORDS.dismissHint,
+    );
+    act(() => dismiss!.props.onPress());
+    expect(update.dismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws Restart to update after the connection and the recording", () => {
+    update.shown = true;
+    session.state = RECORDING;
+    connection.state = "OFFLINE";
+    draw();
+    const labels = pills().map((pill) => pill.props.accessibilityLabel);
+    expect(labels).toHaveLength(3);
+    expect(labels[2]).toBe(RESTART_TO_UPDATE_WORDS.restart);
   });
 
   it("gives the recording pill no dismiss: it shows for as long as it records", () => {

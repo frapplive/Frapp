@@ -523,8 +523,10 @@ names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 a
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
 whole sentence a press opens; and the recording, on today's rule (`recordingBarView`), for as long
-as the phone records a meeting. Both stay over an open sheet, menu or dialog, and the connection
-pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's two pills step aside under `/x`. A press on the recording
+as the phone records a meeting. Restart to update joins them once an over-the-air update has
+downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), its symbol in
+the chapter's colour like the desktop sidebar's. All stay over an open sheet, menu or dialog, and the connection
+pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3: the one
 screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words

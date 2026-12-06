@@ -103,6 +103,8 @@ const GLYPH = {
   report: "flag",
   delete: "trash-2",
   retry: "refresh-cw",
+  /** Restart into a downloaded update; web's Restart to update draws Lucide's `RotateCw`. */
+  restart: "rotate-cw",
 
   done: "check-circle",
   waiting: "clock",

@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "./photo-preview";
+import { trackUpload } from "@/lib/uploads-in-flight";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
@@ -808,7 +809,8 @@ async function putFile(
   // PUTs a DOM `File`, which React Native has no equivalent of for a
   // `file://` URI. `uploadAsync` with BINARY_CONTENT is the same request
   // — raw bytes, one Content-Type header — made from a URI instead.
-  const response = await FileSystem.uploadAsync(signedUrl, uri, {
+  // Counted while it runs, so Restart to update waits for it (#7103).
+  const response = await trackUpload(() => FileSystem.uploadAsync(signedUrl, uri, {
     httpMethod: "PUT",
     uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
     headers: { "Content-Type": contentType },
@@ -820,7 +822,7 @@ async function putFile(
     // reports a failure the member can retry (s12's pending row does). With
     // photos shrunk first (`PHOTO_MAX_EDGE`) a PUT is a second or two.
     sessionType: FileSystem.FileSystemSessionType.FOREGROUND,
-  });
+  }));
   return response.status >= 200 && response.status < 300;
 }
 

@@ -770,6 +770,17 @@ mounted in `AppRuntime`):
 So a fix reaches most members within a day: the first return after the publish downloads it, the
 next return after ten minutes away runs it.
 
+**Restart to update** (#7103). Once an update has downloaded, a small pill at the top of the
+window offers to run it now, in the words the desktop app's sidebar uses
+([`lib/updates/update-ready.ts`](../../../apps/mobile/lib/updates/update-ready.ts); today's app
+draws it in `components/update-ready-pill.tsx`, the new Frapp beside its other status pills). A
+press reloads behind the same launch screen; Dismiss hides it until a newer update downloads, and
+the update still runs by the two rules above. It is never offered while a meeting recording is
+starting, running, saving or uploading, while a file is uploading (every signed-URL PUT counts
+itself, `lib/uploads-in-flight.ts`), or while the keyboard is up, and never where the rules above
+do nothing. A build too old for the API is the minimum-version gate's (#2526), which covers the
+pill with the store prompt.
+
 #### Watching an update spread
 
 - **Sentry** tags every mobile event with `expo.updates.update_id`, `expo.updates.channel` and

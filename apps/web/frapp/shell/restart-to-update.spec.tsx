@@ -11,7 +11,7 @@ vi.mock("@repo/hooks", () => ({
   useDesktopDownloads: () => ({ data: downloads.data }),
 }));
 
-import { RESTART_TO_UPDATE_WORDS } from "@/lib/desktop/update-ready";
+import { RESTART_TO_UPDATE_WORDS } from "@repo/validation";
 import { DOWNLOAD_THE_UPDATE_WORD, RestartToUpdate } from "./restart-to-update";
 
 afterEach(() => {
