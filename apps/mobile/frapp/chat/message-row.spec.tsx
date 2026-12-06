@@ -291,6 +291,50 @@ describe("a message on the phone, in the new look", () => {
     expect(state.opened).toEqual(["https://example.com/b"]);
   });
 
+  it("carries its thread's summary, which opens the thread by a tap or a screen reader's action", () => {
+    const openThread = vi.fn();
+    const asked = message("Who has the keys?", {
+      thread: {
+        reply_count: 3,
+        last_reply_at: "2026-12-04T19:00:00Z",
+        recent_sender_ids: ["u1", "u2"],
+      },
+    } as Partial<ChatMessage>);
+    const drawn = draw(asked, { openThread, nameOf: (id) => `Name ${id}` });
+    expect(screenText(drawn)).toContain(MESSAGE_WORDS.replies(3));
+    const summary = drawn.root.find(
+      (node) => node.props.testID === "thread-summary",
+    );
+    act(() => summary.props.onPress());
+    expect(openThread).toHaveBeenCalledWith(asked);
+    const row = drawn.root.findAllByProps({ accessible: true })[0]!;
+    expect(row.props.accessibilityLabel).toContain(MESSAGE_WORDS.replies(3));
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "open-thread", label: MESSAGE_WORDS.replies(3) },
+    ]);
+    act(() =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "open-thread" },
+      }),
+    );
+    expect(openThread).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws no summary with no replies, or where threads aren't offered", () => {
+    const thread = {
+      thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+    } as Partial<ChatMessage>;
+    const none = (drawn: ReactTestRenderer) =>
+      drawn.root.findAll((node) => node.props.testID === "thread-summary");
+    expect(none(draw(message("Alone"), { openThread: vi.fn() }))).toHaveLength(
+      0,
+    );
+    expect(none(draw(message("Here", thread)))).toHaveLength(0);
+    expect(
+      none(draw(message("Here", thread), { openThread: null })),
+    ).toHaveLength(0);
+  });
+
   it("marks an `@` word only when it really pinged someone", () => {
     const pinged = draw(
       message("@Treasurer dues are in", { mentions: ["role:Treasurer"] }),

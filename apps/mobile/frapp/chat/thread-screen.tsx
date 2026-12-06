@@ -1,0 +1,456 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useIsFocused } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { visibleTypingUsers } from "@repo/chat-core/blocks";
+import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
+import { decorateThread } from "@repo/chat-core/grouping";
+import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
+import { typingLabel } from "@repo/chat-core/typing-label";
+import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
+import {
+  useChapterRoster,
+  useMentionRoles,
+  useViewerUserId,
+} from "@repo/hooks";
+import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
+import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
+import {
+  COMPOSER_WORDS,
+  MESSAGE_WORDS,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
+import { useChatDensity } from "@/lib/chat/chat-density";
+import {
+  useHeldChannelMessage,
+  useMessageThread,
+} from "@/lib/chat/use-message-thread";
+import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
+import { useThreadRowWrites } from "@/lib/chat/use-thread-row-writes";
+import { useConnection } from "@/lib/connection/use-connection";
+import { KeyboardAvoidingArea } from "@/lib/keyboard";
+import { color, size, space, text } from "../theme";
+import { Button } from "../ui/button";
+import { Header } from "../ui/header";
+import type { MenuEntry } from "../ui/menu";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { toast } from "../ui/toast";
+import {
+  ChannelMissing,
+  ConversationFrame,
+  useScreenChannel,
+  type ScreenChannel,
+} from "./screen-channel";
+import { Composer } from "./composer";
+import { MessageRow, type RowKit } from "./message-row";
+import { useRowPeople } from "./row-people";
+
+/**
+ * Unsent replies, by thread, for the app's life: going back to the channel
+ * and opening the thread again keeps what was being typed, as web's pane
+ * does. Cleared when sent.
+ */
+const threadDrafts = new Map<string, string>();
+
+/** Within this of the foot, a new reply keeps the list at its end. */
+const AT_END_WITHIN = 80;
+
+/**
+ * A thread on the phone (#6979, the phone's half of R6Thread), pushed over
+ * its channel: the phone has no room beside the conversation for web's
+ * pane, so it is its own screen, with the back arrow and the swipe to the
+ * channel, which stays mounted under it and so keeps its place. The words
+ * and the order are web's `ThreadPane`'s: the first message, a line with how
+ * many replied, "Load earlier replies", the replies, who is typing, and a
+ * composer that replies in it. Its More holds Follow or Stop following.
+ *
+ * Today's thread underneath, not a copy of it: `useMessageThread` (its own
+ * cache of replies fed by the open channel's realtime, the read cursor it
+ * moves, the follow, who is typing) and `useThreadRowWrites`. Neither
+ * subscribes or re-keys the channel's topic (realtime-resilience rules 1
+ * and 2): the thread's listener goes when the screen does. Its connection
+ * is the app-wide pill's only while it is in front (rule 5). A reply has no
+ * outbox, so offline the composer holds and says why; a reply that failed
+ * stays as a row with Retry (rule 6).
+ */
+export function ThreadScreen({
+  channelId,
+  rootId,
+}: {
+  channelId: string;
+  rootId: string;
+}) {
+  const { channel, channels } = useScreenChannel(channelId);
+  if (!channel) {
+    return (
+      <ConversationFrame
+        header={<Header lead="back" title={SIDE_PANE_WORDS.thread} />}
+      >
+        <ChannelMissing channels={channels} />
+      </ConversationFrame>
+    );
+  }
+  return <Thread key={rootId} channel={channel} rootId={rootId} />;
+}
+
+function Thread({
+  channel,
+  rootId,
+}: {
+  channel: ScreenChannel;
+  rootId: string;
+}) {
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const channelId = channel.id;
+  const viewerId = useViewerUserId();
+  const thread = useMessageThread(channelId, rootId, viewerId);
+  // The first message as the channel under this screen holds it, live
+  // through the channel's realtime; the thread's own read while it doesn't.
+  const heldRoot = useHeldChannelMessage(channelId, rootId);
+  const root = heldRoot ?? thread.root;
+  const writes = useThreadRowWrites({
+    channelId,
+    rootId,
+    parentHeld: !!heldRoot,
+    refreshRoot: thread.refreshRoot,
+  });
+  const { thread: blocked, blockState } = useThreadBlockList(
+    thread.messages,
+    viewerId,
+  );
+  const rows = useMemo(() => decorateThread(blocked.rows), [blocked.rows]);
+
+  // The app-wide pill says how this thread's link is while it is in front.
+  useReportOpenChatTransport(focused ? thread.connection : null);
+
+  // A reaction the server refused is already rolled back; say so once.
+  const { reactionError, clearReactionError } = writes;
+  useEffect(() => {
+    if (!reactionError) return;
+    toast({ line: reactionError });
+    clearReactionError();
+  }, [reactionError, clearReactionError]);
+
+  const canReply =
+    channel.is_audit_log !== true &&
+    channelAllowsThreadReplies({
+      can_post: channel.can_post,
+      is_read_only: channel.is_read_only,
+    });
+  const { isOffline } = useConnection();
+
+  const draftKey = `${channelId}:${rootId}`;
+  const [draft, setDraftState] = useState(
+    () => threadDrafts.get(draftKey) ?? "",
+  );
+  const setDraft = useCallback(
+    (body: string) => {
+      setDraftState(body);
+      if (body) threadDrafts.set(draftKey, body);
+      else threadDrafts.delete(draftKey);
+    },
+    [draftKey],
+  );
+
+  // A reply that didn't send stays as a row with Retry; the toast says why.
+  const notSent = useCallback((error: string | null) => {
+    if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
+  }, []);
+
+  const people = useRowPeople();
+  const picked = useChatDensity(channelId);
+  const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
+  const { react, unreact } = writes;
+  const { retry, discard } = thread;
+  const kit = useMemo<RowKit>(
+    () => ({
+      viewerId,
+      density,
+      ...people,
+      // A reply holds no thread of its own.
+      openThread: null,
+      // As web's: where the member can't reply they can't react either.
+      canReact: canReply,
+      blockState,
+      toggleReaction: (message: ChatMessage, emoji: string) => {
+        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
+        const mine = !!viewerId && reactors.includes(viewerId);
+        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
+      },
+      retry: (message: ChatMessage) =>
+        void retry(message.client_message_id).then(({ error }) =>
+          notSent(error),
+        ),
+      discard: (message: ChatMessage) => discard(message.client_message_id),
+    }),
+    [
+      viewerId,
+      density,
+      people,
+      canReply,
+      blockState,
+      react,
+      unreact,
+      retry,
+      discard,
+      notSent,
+    ],
+  );
+
+  // Who a row's `@` words could have addressed, chapter-wide, as the
+  // channel's rows read them.
+  const mentionRoster = useChapterRoster().data;
+  const mentionRoles = useMentionRoles().data;
+  const mentionTargets = useMemo(
+    () => ({
+      members: mentionRoster,
+      roleNames: mentionRoles?.map((role) => role.name),
+    }),
+    [mentionRoster, mentionRoles],
+  );
+
+  // A new reply keeps the list at its end while the member is there; the
+  // first replies to load put it there.
+  const list = useRef<ScrollView>(null);
+  const atEnd = useRef(true);
+  const [olderFailed, setOlderFailed] = useState(false);
+
+  // The line under the first message: the thread's own count while older
+  // replies aren't loaded yet, else the replies held. Unsent ones never
+  // count, as web's reads it.
+  const shown = Math.max(
+    thread.messages.filter((m) => m._status === "confirmed").length,
+    root?.thread?.reply_count ?? 0,
+  );
+  const following = thread.followState === "following";
+  const typing = typingLabel(
+    visibleTypingUsers(thread.typingUsers, blockState, viewerId),
+    (id) => people.nameOf?.(id) ?? "",
+  );
+
+  const { setFollow } = thread;
+  const more: MenuEntry[] = [
+    {
+      label: following ? SIDE_PANE_WORDS.unfollow : SIDE_PANE_WORDS.follow,
+      icon: "notifications",
+      checked: following,
+      onSelect: () =>
+        void setFollow(following ? "none" : "following").catch(() =>
+          toast({ line: SIDE_PANE_WORDS.followFailed }),
+        ),
+    },
+  ];
+
+  const { send } = thread;
+  const sendDraft = useCallback(() => {
+    // Refused before it becomes a row (signed out): the words stay.
+    if (!viewerId) return;
+    const body = draft;
+    setDraft("");
+    atEnd.current = true;
+    void send(body).then(({ error }) => notSent(error));
+  }, [viewerId, draft, setDraft, send, notSent]);
+
+  let body;
+  if (!root && thread.metaError) {
+    body = (
+      <View style={styles.center}>
+        <ErrorCard
+          title={SIDE_PANE_WORDS.threadFailed}
+          error={thread.metaError}
+          onRetry={thread.retryLoad}
+        />
+      </View>
+    );
+  } else if (!root) {
+    body = (
+      <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+        <SkeletonRow />
+        <SkeletonRow width="short" />
+      </Skeleton>
+    );
+  } else {
+    body = (
+      <MentionChipTargetsContext.Provider value={mentionTargets}>
+        <ScrollView
+          ref={list}
+          accessibilityLabel={SIDE_PANE_WORDS.thread}
+          style={styles.fill}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          scrollEventThrottle={64}
+          onScroll={({ nativeEvent }) => {
+            const { contentOffset, contentSize, layoutMeasurement } =
+              nativeEvent;
+            atEnd.current =
+              contentSize.height - contentOffset.y - layoutMeasurement.height <
+              AT_END_WITHIN;
+          }}
+          onContentSizeChange={() => {
+            if (atEnd.current) list.current?.scrollToEnd({ animated: false });
+          }}
+        >
+          <MessageRow
+            message={root}
+            startsRun
+            endsRun
+            tombstone={false}
+            kit={kit}
+          />
+          <ReplyLine count={shown} />
+          {thread.hasOlder ? (
+            <View style={styles.earlier}>
+              <Button
+                size="small"
+                variant="quiet"
+                label={SIDE_PANE_WORDS.earlierReplies}
+                pending={thread.isLoadingOlder}
+                onPress={() => {
+                  atEnd.current = false;
+                  void thread
+                    .loadOlder()
+                    .then(({ error }) => setOlderFailed(Boolean(error)));
+                }}
+              />
+              {olderFailed ? (
+                <Text style={styles.earlierFailed}>
+                  {SIDE_PANE_WORDS.earlierFailed}
+                </Text>
+              ) : null}
+            </View>
+          ) : null}
+          {thread.repliesError && rows.length === 0 ? (
+            <View style={styles.inset}>
+              <ErrorCard
+                title={SIDE_PANE_WORDS.threadFailed}
+                error={thread.repliesError}
+                onRetry={thread.retryLoad}
+              />
+            </View>
+          ) : thread.isLoading && rows.length === 0 ? (
+            <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+              <SkeletonRow />
+            </Skeleton>
+          ) : rows.length === 0 && blocked.heldCount === 0 ? (
+            <EmptyLine line={SIDE_PANE_WORDS.noReplies} />
+          ) : null}
+          {blocked.heldCount > 0 ? (
+            <Text style={styles.held}>
+              {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
+            </Text>
+          ) : null}
+          {rows.map(({ row, startsRun, endsRun }) => (
+            <MessageRow
+              key={row.message.client_message_id}
+              message={row.message}
+              startsRun={startsRun}
+              endsRun={endsRun}
+              tombstone={row.visibility === "tombstone"}
+              kit={kit}
+            />
+          ))}
+          <Text
+            accessibilityLiveRegion="polite"
+            numberOfLines={1}
+            style={styles.typing}
+          >
+            {typing ?? ""}
+          </Text>
+        </ScrollView>
+      </MentionChipTargetsContext.Provider>
+    );
+  }
+
+  return (
+    <ConversationFrame
+      header={
+        <Header
+          lead="back"
+          backTo={`# ${channel.name}`}
+          title={SIDE_PANE_WORDS.thread}
+          more={more}
+        />
+      }
+    >
+      <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
+        <View style={styles.fill}>{body}</View>
+        <View style={{ paddingBottom: insets.bottom }}>
+          {canReply ? (
+            <Composer
+              placeholder={SIDE_PANE_WORDS.threadPlaceholder}
+              draft={draft}
+              onDraft={setDraft}
+              onSend={sendDraft}
+              canSend={!!viewerId}
+              error={null}
+              hold={isOffline ? SIDE_PANE_WORDS.offline : null}
+              onTyping={thread.emitTyping}
+            />
+          ) : (
+            <Text style={styles.refusal}>
+              {COMPOSER_WORDS.readOnly(channel.name)}
+            </Text>
+          )}
+        </View>
+      </KeyboardAvoidingArea>
+    </ConversationFrame>
+  );
+}
+
+/** Under the first message: how many replied, between two rules (R6Thread). */
+function ReplyLine({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <View style={styles.replyLine}>
+      <View style={styles.rule} />
+      <Text style={styles.replyCount}>{MESSAGE_WORDS.replies(count)}</Text>
+      <View style={styles.rule} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  list: { paddingTop: space[1.5], paddingBottom: space[2] },
+  center: {
+    flex: 1,
+    justifyContent: "center",
+    paddingHorizontal: size.screenInset,
+  },
+  inset: { paddingHorizontal: size.screenInset },
+  replyLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3.5],
+    marginVertical: space[3],
+    paddingHorizontal: size.screenInset,
+  },
+  rule: {
+    flex: 1,
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: color.line,
+  },
+  replyCount: { ...text("small", "semibold"), color: color.textFaint },
+  earlier: { alignItems: "center", gap: space[1], paddingVertical: space[1] },
+  earlierFailed: { ...text("meta"), color: color.bad },
+  held: {
+    ...text("meta"),
+    color: color.textFaint,
+    textAlign: "center",
+    paddingVertical: space[2],
+  },
+  typing: {
+    ...text("small"),
+    color: color.textFaint,
+    paddingHorizontal: size.screenInset,
+    minHeight: space[5],
+  },
+  refusal: {
+    ...text("meta"),
+    color: color.textMuted,
+    textAlign: "center",
+    paddingHorizontal: size.screenInset,
+    paddingVertical: space[3],
+  },
+});

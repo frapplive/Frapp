@@ -124,6 +124,7 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   MESSAGE_WORDS,
+  SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import * as expoRouter from "expo-router";
@@ -619,5 +620,54 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
+  });
+
+  it("opens the channel's members from its title, and a direct conversation's title opens nothing", async () => {
+    await draw();
+    await press(SIDE_PANE_WORDS.members);
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      "/x/members?channel=ch1",
+    );
+    act(() => tree!.unmount());
+    state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
+    await draw();
+    expect(
+      pressables().filter(
+        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.members,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("pushes a message's thread from its summary, and keeps the channel under it", async () => {
+    const asked = message("u1", "Who has the keys?", "2026-12-04T18:10:00Z", {
+      thread: {
+        reply_count: 3,
+        last_reply_at: "2026-12-04T19:00:00Z",
+        recent_sender_ids: ["u2"],
+      },
+    } as Partial<ChatMessage>);
+    (state.chat.messages as ChatMessage[]).push(asked);
+    await draw();
+    const summary = tree!.root.find(
+      (node) => node.props.testID === "thread-summary",
+    );
+    expect(screenText(tree!)).toContain(MESSAGE_WORDS.replies(3));
+    await act(async () => summary.props.onPress());
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      `/x/thread?channel=ch1&thread=${asked.id}`,
+    );
+  });
+
+  it("offers no thread in a direct conversation, as web", async () => {
+    state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
+    (state.chat.messages as ChatMessage[]).push(
+      message("u1", "Who has the keys?", "2026-12-04T18:10:00Z", {
+        thread: { reply_count: 3, last_reply_at: null, recent_sender_ids: [] },
+      } as Partial<ChatMessage>),
+    );
+    await draw();
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+    ).toHaveLength(0);
   });
 });

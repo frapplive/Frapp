@@ -1,0 +1,367 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ChatMessage } from "@repo/chat-core/types";
+
+const state = vi.hoisted(() => ({
+  channels: [] as Record<string, unknown>[],
+  thread: {} as Record<string, unknown>,
+  held: null as unknown,
+  offline: false,
+  reported: [] as unknown[],
+  toasts: [] as string[],
+  writes: {} as Record<string, unknown>,
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async () => {
+  const names = await vi.importActual<
+    typeof import("@repo/hooks/display-names")
+  >("@repo/hooks/display-names");
+  return {
+    ...names,
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: undefined }),
+    useChannels: () => ({
+      data: state.channels,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }),
+    useViewerUserId: () => "u2",
+    useMemberDisplayNames: () => ({
+      nameFor: (id: string) =>
+        ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+      roleColorFor: () => null,
+    }),
+    useHolidayFlair: () => false,
+    useHanukkahCandles: () => null,
+    useChapterRoster: () => ({ data: [] }),
+    useMentionRoles: () => ({ data: [] }),
+  };
+});
+vi.mock("@repo/hooks/open-chat-transport", () => ({
+  useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
+}));
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
+vi.mock("@/lib/chat/use-message-thread", () => ({
+  useMessageThread: () => state.thread,
+  useHeldChannelMessage: () => state.held,
+}));
+vi.mock("@/lib/chat/use-thread-row-writes", () => ({
+  useThreadRowWrites: () => state.writes,
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
+}));
+vi.mock("@/lib/chat/use-thread-block-list", () => ({
+  useThreadBlockList: (messages: ChatMessage[]) => ({
+    thread: {
+      rows: messages.map((message) => ({ message, visibility: "visible" })),
+      heldCount: 0,
+    },
+    blockState: {
+      status: "ready",
+      ids: new Set<string>(),
+      unblocked: new Set<string>(),
+      cleared: new Set<string>(),
+    },
+  }),
+}));
+
+import {
+  COMPOSER_WORDS,
+  MESSAGE_WORDS,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
+import * as expoRouter from "expo-router";
+import { ThreadScreen } from "@/frapp/chat/thread-screen";
+import { Header } from "@/frapp/ui/header";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
+  __blur: () => void;
+  __refocus: () => void;
+};
+
+let sequence = 0;
+function message(
+  sender: string,
+  content: string,
+  extra: Partial<ChatMessage> = {},
+): ChatMessage {
+  sequence += 1;
+  const at = `2026-12-04T18:0${sequence}:00Z`;
+  return {
+    id: `m${sequence}`,
+    client_message_id: `c${sequence}`,
+    channel_id: "ch1",
+    sender_id: sender,
+    content,
+    created_at: at,
+    updated_at: at,
+    edited_at: null,
+    is_deleted: false,
+    reactions: {},
+    _status: "confirmed",
+    ...extra,
+  } as unknown as ChatMessage;
+}
+
+/**
+ * A thread on the phone (#6979), pushed over its channel: web's
+ * `ThreadPane` (`apps/web/frapp/chat/thread-pane.spec.tsx`) as a screen.
+ * Today's thread hooks are stood in for; what is checked is what the screen
+ * does with them, in web's words.
+ */
+describe("a thread on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sequence = 0;
+    state.channels = [
+      { id: "ch1", name: "general", type: "TEXT", can_post: true },
+    ];
+    state.held = null;
+    state.offline = false;
+    state.reported = [];
+    state.toasts = [];
+    state.writes = {
+      react: vi.fn(async () => undefined),
+      unreact: vi.fn(async () => undefined),
+      reactionError: null,
+      clearReactionError: vi.fn(),
+    };
+    state.thread = {
+      connection: "live",
+      root: message("u1", "Who's driving Friday?", {
+        thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+      } as Partial<ChatMessage>),
+      followState: null,
+      metaError: null,
+      isLoading: false,
+      repliesError: null,
+      retryLoad: vi.fn(),
+      refreshRoot: vi.fn(),
+      messages: [
+        message("u2", "I can take four"),
+        message("u1", "Count me in"),
+      ],
+      hasOlder: false,
+      isLoadingOlder: false,
+      loadOlder: vi.fn(async () => ({ error: null })),
+      typingUsers: [],
+      setFollow: vi.fn(async () => undefined),
+      send: vi.fn(async () => ({ error: null })),
+      sendGif: vi.fn(),
+      retry: vi.fn(async () => ({ error: null })),
+      discard: vi.fn(),
+      emitTyping: vi.fn(),
+    };
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (rootId = "m1") => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ThreadScreen channelId="ch1" rootId={rootId} />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const labelled = (label: string) =>
+    tree!.root.findAll((node) => node.props.accessibilityLabel === label);
+  const press = async (label: string) => {
+    const node = tree!.root
+      .findAll((each) => (each.type as unknown) === "Pressable")
+      .find((each) => each.props.accessibilityLabel === label);
+    if (!node) throw new Error(`No button "${label}"`);
+    await act(async () => node.props.onPress());
+  };
+  const field = () =>
+    tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.placeholder === SIDE_PANE_WORDS.threadPlaceholder,
+    );
+  const type = async (words: string) =>
+    act(async () => field().props.onChangeText(words));
+  const sendButton = () =>
+    tree!.root
+      .findAll((node) => (node.type as unknown) === "Pressable")
+      .find((node) => node.props.accessibilityLabel === COMPOSER_WORDS.send)!;
+  const more = () => tree!.root.findByType(Header).props.more;
+
+  it("draws its title, the way back to the conversation, the first message, how many replied, and the replies", async () => {
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(SIDE_PANE_WORDS.thread);
+    expect(labelled("Back to # general").length).toBeGreaterThan(0);
+    expect(text).toContain("Who's driving Friday?");
+    expect(text).toContain(MESSAGE_WORDS.replies(2));
+    expect(text).toContain("I can take four");
+    expect(text).toContain("Count me in");
+    // A reply holds no thread of its own: no summary under any row.
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+    ).toHaveLength(0);
+  });
+
+  it("prefers the channel's copy of the first message, which its realtime keeps current", async () => {
+    state.held = message("u1", "Who's driving Saturday?", { id: "m1" });
+    await draw();
+    expect(screenText(tree!)).toContain("Who's driving Saturday?");
+    expect(screenText(tree!)).not.toContain("Who's driving Friday?");
+  });
+
+  it("sends a reply into the thread and empties the box", async () => {
+    await draw();
+    await type("On my way");
+    expect(state.thread.emitTyping).toHaveBeenCalled();
+    await act(async () => sendButton().props.onPress());
+    expect(state.thread.send).toHaveBeenCalledWith("On my way");
+    expect(field().props.value).toBe("");
+  });
+
+  it("keeps an unsent reply when the member goes back and opens the thread again", async () => {
+    await draw("m1");
+    await type("Half a thought");
+    act(() => tree!.unmount());
+    await draw("m1");
+    expect(field().props.value).toBe("Half a thought");
+    await type("");
+  });
+
+  it("follows the thread from its More, and offers Stop following once followed", async () => {
+    await draw();
+    expect(more()[0].label).toBe(SIDE_PANE_WORDS.follow);
+    await act(async () => more()[0].onSelect());
+    expect(state.thread.setFollow).toHaveBeenCalledWith("following");
+    act(() => tree!.unmount());
+    state.thread = { ...state.thread, followState: "following" };
+    await draw();
+    expect(more()[0].label).toBe(SIDE_PANE_WORDS.unfollow);
+    await act(async () => more()[0].onSelect());
+    expect(state.thread.setFollow).toHaveBeenCalledWith("none");
+  });
+
+  it("says when following didn't change", async () => {
+    state.thread = {
+      ...state.thread,
+      setFollow: vi.fn(async () => Promise.reject(new Error("no"))),
+    };
+    await draw();
+    await act(async () => more()[0].onSelect());
+    expect(state.toasts).toContain(SIDE_PANE_WORDS.followFailed);
+  });
+
+  it("says where the member can't reply, in place of the box", async () => {
+    state.channels = [
+      { id: "ch1", name: "general", type: "TEXT", can_post: false },
+    ];
+    await draw();
+    expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly("general"));
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.placeholder === SIDE_PANE_WORDS.threadPlaceholder,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("offers earlier replies, and says when they didn't load", async () => {
+    state.thread = {
+      ...state.thread,
+      hasOlder: true,
+      loadOlder: vi.fn(async () => ({ error: "down" })),
+    };
+    await draw();
+    await press(SIDE_PANE_WORDS.earlierReplies);
+    expect(state.thread.loadOlder).toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.earlierFailed);
+  });
+
+  it("shows a load error with Try again when the thread can't be read", async () => {
+    state.thread = { ...state.thread, root: null, metaError: new Error("x") };
+    await draw();
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.threadFailed);
+  });
+
+  it("draws the thread's shape while it loads", async () => {
+    state.thread = { ...state.thread, root: null };
+    await draw();
+    expect(labelled(SIDE_PANE_WORDS.threadLoading)).not.toHaveLength(0);
+  });
+
+  it("says when nobody has replied yet", async () => {
+    state.thread = {
+      ...state.thread,
+      root: message("u1", "Anyone?"),
+      messages: [],
+    };
+    await draw();
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noReplies);
+  });
+
+  it("reacts through the thread's writes, which name the row's home", async () => {
+    const replies = state.thread.messages as ChatMessage[];
+    replies[0] = { ...replies[0]!, reactions: { "reaction:👍": ["u1"] } };
+    await draw();
+    await press(MESSAGE_WORDS.reactedWith(1, "👍"));
+    expect(state.writes.react).toHaveBeenCalledWith("m2", "👍");
+  });
+
+  it("says why a reply didn't send, and keeps it as a row to retry", async () => {
+    const failed = message("u2", "Lost words", { _status: "failed" });
+    state.thread = {
+      ...state.thread,
+      messages: [failed],
+      retry: vi.fn(async () => ({ error: "No signal." })),
+    };
+    await draw();
+    expect(screenText(tree!)).toContain("Lost words");
+    await press(MESSAGE_WORDS.retry);
+    expect(state.thread.retry).toHaveBeenCalledWith(failed.client_message_id);
+    expect(state.toasts).toContain(
+      `${SIDE_PANE_WORDS.replyNotSent} No signal.`,
+    );
+  });
+
+  it("holds a reply offline and says why, since a reply has no outbox", async () => {
+    state.offline = true;
+    await draw();
+    await type("Later");
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.offline);
+    expect(sendButton().props.disabled).toBe(true);
+    await type("");
+  });
+
+  it("reports its connection only while it is the screen in front", async () => {
+    await draw();
+    expect(state.reported.at(-1)).toBe("live");
+    act(() => blur());
+    expect(state.reported.at(-1)).toBeNull();
+    act(() => refocus());
+    expect(state.reported.at(-1)).toBe("live");
+  });
+});
