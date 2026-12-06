@@ -335,7 +335,7 @@ describe("dexieOutboxStore", () => {
     it("keeps a draft's picks in the row with its words (#6844)", async () => {
       const picks = {
         people: [{ user_id: "u-riley", label: "Riley Park" }],
-        links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
+        links: [{ kind: "task" as const, id: "task-1", label: "+Book the venue" }],
       };
       await saveDraft(ALICE, "chan-1", "@Riley Park +Book the venue", picks);
       expect(await loadDraft(ALICE, "chan-1")).toEqual({
@@ -354,7 +354,7 @@ describe("dexieOutboxStore", () => {
     it("stores only the picks the words still hold", async () => {
       await saveDraft(ALICE, "chan-1", "Book the venue", {
         people: [{ user_id: "u-riley", label: "Riley Park" }],
-        links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
+        links: [{ kind: "task" as const, id: "task-1", label: "+Book the venue" }],
       });
       expect(await loadDraft(ALICE, "chan-1")).toEqual({
         body: "Book the venue",

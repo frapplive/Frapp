@@ -511,7 +511,7 @@ describe("useChannelDraft", () => {
   describe("the picks ride with the words (#6844)", () => {
     const PICKS: DraftPicks = {
       people: [{ user_id: "u-riley", label: "Riley Park" }],
-      links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
+      links: [{ kind: "task" as const, id: "task-1", label: "+Book the venue" }],
     };
 
     it("starts with nothing picked", () => {

@@ -179,7 +179,7 @@ describe("createAsyncStorageDraftStore tenant scoping (#2228)", () => {
 describe("createAsyncStorageDraftStore picks (#6844)", () => {
   const PICKS = {
     people: [{ user_id: "u-riley", label: "Riley Park" }],
-    links: [{ kind: "task", id: "task-1", label: "+Book the venue" }],
+    links: [{ kind: "task" as const, id: "task-1", label: "+Book the venue" }],
   };
   const NONE = { people: [], links: [] };
 

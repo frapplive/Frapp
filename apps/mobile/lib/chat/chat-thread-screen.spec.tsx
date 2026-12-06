@@ -2300,7 +2300,7 @@ describe("chat thread jump to latest", () => {
       draft: "+Book the venue",
       draftPicks: {
         people: [],
-        links: [{ kind: "task", id: TASK, label: "+Book the venue" }],
+        links: [{ kind: "task" as const, id: TASK, label: "+Book the venue" }],
       },
       send,
     });
