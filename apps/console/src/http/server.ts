@@ -20,10 +20,9 @@ import { countSessions, createSession, endSession, endSessionsOf, findSession, s
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
-import { agentsNow, personFor, waitingOn, type WaitingKind } from "../home.js";
-import { AGENTS_SEEN_HOURS } from "../agent-talk.js";
+import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
+import { CHANNELS } from "../hub.js";
 import { createDoor } from "./agent-http.js";
-import { forYouPage, parseShow } from "./home-pages.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
@@ -54,6 +53,7 @@ import {
 import { createStartRoutes } from "./start-http.js";
 import { createCardRoutes } from "./card-http.js";
 import { createHubRoutes } from "./hub-http.js";
+import { hubChannelPath } from "./hub-pages.js";
 import { stallOf, stalledNow } from "../stalls.js";
 import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
@@ -185,6 +185,22 @@ const COMMENTS_WAIT_MS = 600;
 const ROUND_TRIP_EVERY_MS = 30_000;
 /** How long one person's sidebar is kept, unless a change it shows is announced first. */
 const SIDEBAR_KEPT_MS = 5_000;
+
+/** Where each kind the old Hub landing listed lives now (#6948): its "Show all" links, kept working. */
+const SHOWN_AT: Record<WaitingKind, string> = {
+  merge: "/pulls",
+  agents: "/agents",
+  gaps: "/needs-you#gaps",
+  stalled: "/needs-you#stalled",
+  errors: "/health",
+  incidents: "/needs-you#incidents",
+  by_hand: "/needs-you#by_hand",
+  triage: "/needs-you#triage",
+};
+const shownAt = (show: string | null) => {
+  const kind = WAITING_KINDS.find((one) => one === show);
+  return kind ? SHOWN_AT[kind] : null;
+};
 
 class HttpError extends Error {
   constructor(
@@ -593,9 +609,8 @@ export function createApp(options: AppOptions) {
       await audit(db, "sign_out", session);
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
-    // Home's old "Show all" links (`/?show=triage`) keep what they asked for.
-    if (path === "/") return redirect(response, `/hub${url.search}`);
-    if (path === "/hub") return showHome(response, session, 200, parseShow(url.searchParams));
+    // The Hub is the #dev channel (#6948). The old landing's "Show all" links (`/?show=triage`, `/hub?show=triage`) go where that kind now lives.
+    if (path === "/" || path === "/hub") return redirect(response, shownAt(url.searchParams.get("show")) ?? (path === "/" ? "/hub" : hubChannelPath(CHANNELS[0] as string)));
     if (WORK_PATH.test(path)) return work(response, session, url);
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
     const section = { path } as const;
@@ -624,7 +639,7 @@ export function createApp(options: AppOptions) {
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
     if (section.path === "/health") {
-      // Like the Hub, Health waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
+      // Health waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
       // Everything else it shows is independent, so it is read together.
       const connected = options.copy?.() ?? null;
       const manager = options.manager?.() ?? { on: false, blocked: null };
@@ -844,20 +859,8 @@ export function createApp(options: AppOptions) {
     return read;
   };
 
-  /** Home: what waits on the person, their decision cards first. One kind at length is only that kind; the whole page also looks at Health and the agents. */
-  async function showHome(response: ServerResponse, session: Session, status: number, show?: WaitingKind, problem?: { card: number; words: string }) {
-    const person = personFor(config, session);
-    const asked = await cardRoutes.forHome(session, problem);
-    const [waiting, beside] = await Promise.all([
-      // One kind read at length shows no cards, so nothing is left out of it for them.
-      waitingOn(db, person, now(), show, show ? undefined : asked.issues),
-      show ? undefined : Promise.all([healthSoon(), agentsNow(db, new Date(now().getTime() - AGENTS_SEEN_HOURS * 3_600_000), person, now())]).then(([repo, agents]) => ({ repo, agents })),
-    ]);
-    return send(response, status, forYouPage(session, waiting, now(), show, beside, asked));
-  }
-
   const live = options.live ?? createLive({ log });
-  // The sidebar's counts come from issues and pull requests too ("For you", ready to merge), not only from its own
+  // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
   // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
   onAnnounce(live, (change) => {
     if (change.areas.some((area) => area !== "playbook" && area !== "health")) sidebarsKept.clear();
@@ -931,7 +934,7 @@ export function createApp(options: AppOptions) {
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
   });
 
-  const hubRoutes = createHubRoutes({ db, starts, now, send, redirect, requireCsrf });
+  const hubRoutes = createHubRoutes({ db, starts, now, send, redirect, requireCsrf, people: () => config.allowlist.map((account) => account.login), changed: () => announce(live, ["talk"]), log });
 
   const cardRoutes = createCardRoutes({
     config,
@@ -946,7 +949,6 @@ export function createApp(options: AppOptions) {
     send,
     redirect,
     requireCsrf,
-    showHome: (response, session, status, problem) => showHome(response, session, status, undefined, problem),
   });
 
   /**

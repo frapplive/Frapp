@@ -858,7 +858,7 @@ describe("the pages for starting agents", () => {
     await session(db, burner, id, 1);
     await db.query("update console.agent_sessions set session_link = $2 where id = $1", [id, "https://claude.ai/code/session_01?from=check-in"]);
     await db.query("insert into console.agent_calls (session_id, connection_id, method, tool, outcome, at) values ($1, $2, 'tools/call', 'check_in', 'ok', $3)", [id, burner, clock]);
-    for (const path of ["/issues/1", "/agents", "/hub"]) expect((await read(path)).text, path).toContain("start 1 · ");
+    for (const path of ["/issues/1", "/agents"]) expect((await read(path)).text, path).toContain("start 1 · ");
     // The session's row stands in for the start's own on the issue's page: the two links are the same session.
     expect((await read("/issues/1")).text).not.toContain("Plan start 1 · Burner Account");
     // The plan it posts is said by its number on its page.

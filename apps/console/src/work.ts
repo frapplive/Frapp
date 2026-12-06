@@ -676,7 +676,7 @@ async function toPulls(db: Db, records: readonly PullRecord[]): Promise<PullRow[
 }
 
 export function pullBoard(db: Db, now: Date): Promise<PullBoard> {
-  // The sidebar, "For you" and the Pull requests page each read it; one page reads it once (timing.ts).
+  // The sidebar, what waits and the Pull requests page each read it; one page reads it once (timing.ts).
   return once("pullBoard", () => readPullBoard(db, now));
 }
 
@@ -761,6 +761,13 @@ const toLinked = (record: LinkedRecord): Linked => ({
   isPull: record.is_pull,
   state: record.is_pull ? pullStateOf(record) : stateOf(record),
 });
+
+/** The issues and pull requests the copy holds among `numbers`, in one read: what a Hub message's #1234 pills show (#6948). */
+export async function linkedMany(db: Db, numbers: readonly number[]): Promise<Map<number, Linked>> {
+  if (!numbers.length) return new Map();
+  const { rows } = await db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [[...new Set(numbers)]]);
+  return new Map(rows.map((row) => [row.number, toLinked(row)]));
+}
 
 const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);
 

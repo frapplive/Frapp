@@ -90,7 +90,7 @@ const signedIn = async (who = OWNER) => {
 };
 
 describe("report_gap", () => {
-  it("shows one flag for its account's person at once: in For you, on Needs you, and in the sidebar's count", async () => {
+  it("shows one flag for its account's person at once: on Needs you, and in the sidebar's count", async () => {
     const { db } = await console_();
     const agent = await session(await account(db, "Account A"));
     await call(agent, "check_in", { issue: 11, state: "working" });
@@ -111,9 +111,6 @@ describe("report_gap", () => {
     expect(tool.waiting[0]).toMatchObject({ kind: "gaps", total: 1 });
 
     const browser = await signedIn();
-    const hub = await (await browser.get("/hub")).text();
-    expect(textOf(hub)).toContain("Can't reach 1");
-    expect(hub).toContain('href="/needs-you#gap-1"');
     const page = await (await browser.get("/needs-you")).text();
     expect(textOf(page)).toContain("Account A cannot reach Sentry");
     expect(textOf(page)).toContain("Needed for: Reading the new errors for the issue.");

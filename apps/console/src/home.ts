@@ -1,6 +1,6 @@
 /**
- * What waits on one person: the console's first page, and the `waiting_on`
- * tool, both read it here.
+ * What waits on one person: the sidebar's counts, Needs you's incidents,
+ * by-hand and triage sections, and the `waiting_on` tool all read it here.
  *
  * Who is waited on is decided by four plain rules, from what the console
  * already holds:
@@ -26,9 +26,9 @@
  * - An error Sentry opened today, or that came back today (sentry.ts), with
  *   no GitHub issue holding it yet, waits on the owner, to whom Sentry's
  *   own emails go, until someone files or links it.
- * - A decision card (cards.ts) waits on whoever may answer it; Home draws
- *   those itself, above these, and names their issues here so an agent
- *   waiting on the same answer is not counted a second time.
+ * - A decision card (cards.ts) waits on whoever may answer it; the caller
+ *   names their issues here so an agent waiting on the same answer is not
+ *   counted a second time.
  * - Nothing else waits on anyone.
  */
 import { agentsSeen } from "./agent-door.js";
@@ -107,15 +107,36 @@ export interface Waiting {
 
 /**
  * What waits on `person` now. Each kind holds its first rows and its count;
- * `alone` names one kind to read at length.
+ * `alone` names the kinds to read at length.
  */
-export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind, carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
-  // The sidebar and the Hub under it ask the same question; one page reads it once (timing.ts).
-  const key = `waitingOn:${person.githubId}:${person.owner}:${alone ?? ""}:${[...carded].sort((a, b) => a - b).join(",")}`;
-  return once(key, () => readWaitingOn(db, person, now, alone, carded));
+export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind | readonly WaitingKind[], carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
+  // The sidebar and the page under it ask the same question; one page reads it once (timing.ts), whatever each reads at length.
+  const read = once(`waitingOn:${person.githubId}:${person.owner}`, () => readWaitingOn(db, person, now));
+  const atLength = new Set<WaitingKind>([alone ?? []].flat());
+  return read.then((all) => {
+    const group = <Row>(kind: WaitingKind, rows: Row[]): Group<Row> => ({ total: rows.length, rows: rows.slice(0, atLength.has(kind) ? WAITING_ALONE : WAITING_FIRST) });
+    const waiting = {
+      merge: group("merge", all.merge),
+      // An agent waiting for a yes to its plan is already on the page as that plan's card (`carded`): a thing waits once.
+      agents: group(
+        "agents",
+        all.agents.filter((agent) => !(agent.planWaiting && agent.workingOn !== null && carded.has(agent.workingOn))),
+      ),
+      gaps: group("gaps", all.gaps),
+      stalled: group("stalled", all.stalled),
+      errors: group("errors", all.errors),
+      incidents: group("incidents", all.incidents),
+      by_hand: group("by_hand", all.by_hand),
+      triage: group("triage", all.triage),
+    };
+    return { copied: all.copied, readAt: all.readAt, ...waiting, total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0) };
+  });
 }
 
-async function readWaitingOn(db: Db, person: Person, now: Date, alone: WaitingKind | undefined, carded: ReadonlySet<number>): Promise<Waiting> {
+/** Every row of every kind, before a caller's cards are left out and its kinds cut to length. */
+type AllWaiting = Pick<Waiting, "copied" | "readAt"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
+
+async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWaiting> {
   const [issues, pulls, agents, read, gaps, stalls, errors] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
@@ -129,50 +150,20 @@ async function readWaitingOn(db: Db, person: Person, now: Date, alone: WaitingKi
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
   const theirs = (issue: IssueRow) =>
     issue.assignees.length > 0 ? issue.assignees.some((assignee) => assignee.toLowerCase() === login) : person.owner && issue.claimedBy === null;
-  const group = <Row>(kind: WaitingKind, rows: Row[]): Group<Row> => ({ total: rows.length, rows: rows.slice(0, alone === kind ? WAITING_ALONE : WAITING_FIRST) });
-
   const mine = issues.filter(theirs);
-  const waiting = {
-    merge: group("merge", pulls),
-    // What its check-in said is not enough: an agent waits on its person only while what is true of its work says so
-    // (agent-state.ts), and a merge is in "merge" above. An agent waiting for a yes to its plan is already on the page
-    // as that plan's card (`carded`): a thing waits once.
-    agents: group(
-      "agents",
-      rowsOf(agents).filter((agent) => agent.summary.who === "person" && !(agent.planWaiting && agent.workingOn !== null && carded.has(agent.workingOn))),
-    ),
-    gaps: group("gaps", gaps),
-    stalled: group("stalled", stalls),
-    errors: group("errors", errors),
-    incidents: group("incidents", mine.filter((issue) => issue.incident).sort(byChange)),
-    // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
-    by_hand: group("by_hand", mine.filter((issue) => issue.byHand && !issue.incident && issue.state !== "parked").sort(byPriorityThenChange)),
-    triage: group("triage", mine.filter((issue) => issue.state === "triage" && !issue.priority && !issue.byHand && !issue.incident).sort(byChange)),
-  };
   return {
     copied: read.copied,
     readAt: read.readAt,
-    ...waiting,
-    total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0),
+    merge: pulls,
+    // What its check-in said is not enough: an agent waits on its person only while what is true of its work says so
+    // (agent-state.ts), and a merge is in "merge" above.
+    agents: rowsOf(agents).filter((agent) => agent.summary.who === "person"),
+    gaps,
+    stalled: stalls,
+    errors,
+    incidents: mine.filter((issue) => issue.incident).sort(byChange),
+    // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
+    by_hand: mine.filter((issue) => issue.byHand && !issue.incident && issue.state !== "parked").sort(byPriorityThenChange),
+    triage: mine.filter((issue) => issue.state === "triage" && !issue.priority && !issue.byHand && !issue.incident).sort(byChange),
   };
-}
-
-/** Home's "Agents now": its rows, its count, and how many of the reader's own were left out because they are rows above. */
-export interface AgentsNow extends Group<WorkingAgent> {
-  above: number;
-}
-
-/**
- * The agents that have called since `since`, newest call first. It is
- * everyone's agents, as on the Agents page, less the reader's own that are
- * waiting on them: those are already rows under what waits on them, and a
- * thing is on the page once. Finished work is left out, and each issue in
- * an account is one row (agent-talk.ts `rowsOf`). Whose an agent is goes by
- * the account's id, as it does for what waits.
- */
-export async function agentsNow(db: Db, since: Date, person: Person, now: Date): Promise<AgentsNow> {
-  const seen = rowsOf(await withWork(db, await agentsSeen(db, since), now)).filter((agent) => !agent.summary.finished);
-  // Left out only what `waitingOn` lists above: the reader's own, in a state it reads, that wait on them.
-  const agents = seen.filter((agent) => !(agent.githubId === person.githubId && agent.summary.who === "person" && AGENT_WAITS.some((state) => state === agent.state)));
-  return { total: agents.length, rows: agents.slice(0, WAITING_FIRST), above: seen.length - agents.length };
 }

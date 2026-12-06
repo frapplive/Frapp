@@ -1,28 +1,57 @@
 /**
- * The Hub's channel page (#6866 step 1): a channel's messages, oldest first,
- * each with its replies under it, and one box to write in. A message that
- * asked `@Claude` says where its answer stands; a reply from an agent says
- * the account it ran in and how long the answer took. An open page fetches
- * itself again when a person posts or an agent replies (changes.ts: the Hub
- * listens to every area); the channel list comes in a later step.
+ * The Hub (#6866, #6948): the page is the channel. Messages fill the pane,
+ * oldest at the top, and the composer is pinned under them, the way the new
+ * Frapp chat lays a channel out (spec/ui/reference R6Chat, R6Composer;
+ * spec/behavior/chat/README.md): one person's messages within a few minutes
+ * sit under one name and face, a divider with the written-out date marks a
+ * new day, and the time is quiet at the line's end. An `@Claude`'s answer
+ * sits under the message that asked. The console keeps its own colours and
+ * marks, and stays server-drawn HTML with script.ts doing what a page alone
+ * cannot (sending without a reload, the `@` and `#` lists, the keys).
  *
- * What people wrote is shown as plain text, escaped, never as markdown.
+ * What people wrote is shown as plain text, escaped, never as markdown. Only
+ * a mention (`@Claude`, or the login of someone who may sign in) and a
+ * `#1234` the console's copy of GitHub knows are drawn as more than text,
+ * and both are found in the escaped text, so nothing typed becomes markup.
  */
 
-import { isLive } from "../agent-state.js";
+import { isLive, LIVE_MINUTES } from "../agent-state.js";
 import { TEXT_MOST } from "../agent-talk.js";
-import { ZONE } from "../day.js";
+import { dayIn, ZONE } from "../day.js";
 import type { HubMessage, Thread } from "../hub.js";
 import { failureWords, type StartRow } from "../starts.js";
-import { ago, escapeHtml, face, heading, kindMark, post, shell, status, writtenDate, type Viewer } from "./pages.js";
+import { hrefOf, type Linked } from "../work.js";
+import { escapeHtml, face, heading, icon, kindMark, post, shell, status, writtenDate, type Viewer } from "./pages.js";
+import { symbolOf, wordOf } from "./work-pages.js";
 
 export const hubChannelPath = (channel: string) => `/hub/${channel}`;
+export const askAgainPath = (channel: string, id: number) => `${hubChannelPath(channel)}/${id}/ask`;
+
+/**
+ * Messages from one person this close together sit under one name and face.
+ * The new chat's window (`GROUPING_WINDOW_MS` in @repo/chat-core), copied:
+ * the console imports no member package.
+ */
+export const GROUPING_WINDOW_MS = 5 * 60_000;
+
+/** Why an `@Claude` from the reader would not be answered now, and where that is put right. Null when it would be. */
+export interface CannotAnswer {
+  words: string;
+  href: string;
+  link: string;
+}
 
 export interface ChannelData {
   channel: string;
   threads: readonly Thread[];
   /** The newest start made for each message that asked `@Claude`. */
   answers: ReadonlyMap<number, StartRow>;
+  /** What the copy of GitHub knows of each #number written in the messages. */
+  linked: ReadonlyMap<number, Linked>;
+  /** The logins that may sign in, lower case: an `@` before one of them is a mention. */
+  people: ReadonlySet<string>;
+  /** Why the reader's `@Claude` would not be answered now; null when it would. */
+  cannot: CannotAnswer | null;
   now: Date;
   /** What went wrong with the message just written, and what was typed. */
   problem?: string;
@@ -32,57 +61,127 @@ export interface ChannelData {
 /** "2:02 PM": the time of day, in the owner's time zone, as the rest of the console writes dates. */
 const CLOCK = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ZONE });
 const clock = (at: Date) => CLOCK.format(at);
+const DAY = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: ZONE });
+const DAY_YEAR = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: ZONE });
 
-const stamp = (at: Date, now: Date) => `<span class="fa sm" title="${escapeHtml(writtenDate(at))}">${escapeHtml(ago(at, now))}</span>`;
+/** "Saturday, December 5", with the year when it is not this one. */
+export const dayWords = (at: Date, now: Date) => (dayIn(at).slice(0, 4) === dayIn(now).slice(0, 4) ? DAY : DAY_YEAR).format(at);
+
+const time = (at: Date) => `<time class="tm" datetime="${at.toISOString()}" title="${escapeHtml(writtenDate(at))}">${escapeHtml(clock(at))}</time>`;
 
 const author = (one: HubMessage) => one.label ?? one.login;
+/** One writer: a person by their login, an agent by its account's name and person. */
+const writer = (one: HubMessage) => `${one.label === null ? "p" : "a"}:${one.login.toLowerCase()}:${one.label ?? ""}`;
 
-/** Where a message's `@Claude` stands while no reply is under it: on its way, or why it is not. */
-function answerLine(one: Thread, start: StartRow | undefined, now: Date): string {
+/** A token in what was typed: an `@name` or a `#number`, not inside a word, an e-mail address or an entity (`&#39;`). Found before escaping, so an escape's own `#` is never one. */
+const TOKEN = /(^|[^\w@.&])(@[A-Za-z0-9][A-Za-z0-9-]{0,38}|#\d{1,9})(?![\w-])/g;
+
+/** The #numbers a message's text names, for the one read that finds them all. */
+export function numbersIn(text: string): number[] {
+  return [...text.matchAll(TOKEN)].map((match) => match[2] as string).filter((token) => token.startsWith("#")).map((token) => Number(token.slice(1)));
+}
+
+/** An issue or pull request as a pill: its state, its number, and its title cut short, opening its console page. */
+export const pill = (linked: Linked) =>
+  `<a class="pil" href="${hrefOf(linked)}" title="${escapeHtml(`${wordOf(linked)}: ${linked.title}`)}">${status(symbolOf(linked), wordOf(linked))}<span class="mono">#${linked.number}</span><span class="el">${escapeHtml(linked.title)}</span></a>`;
+
+/** One token drawn: a mention, a pill, or, when it is neither, the text it was. */
+function token(text: string, data: Pick<ChannelData, "linked" | "people">): string {
+  if (text.startsWith("#")) {
+    const linked = data.linked.get(Number(text.slice(1)));
+    return linked ? pill(linked) : escapeHtml(text);
+  }
+  const name = text.slice(1).toLowerCase();
+  if (name === "claude") return `<span class="mn">@Claude</span>`;
+  return data.people.has(name) ? `<span class="mn">${escapeHtml(text)}</span>` : escapeHtml(text);
+}
+
+/** A message's words: escaped, with its mentions and known #numbers drawn. */
+export function words(text: string, data: Pick<ChannelData, "linked" | "people">): string {
+  let html = "";
+  let at = 0;
+  for (const match of text.matchAll(TOKEN)) {
+    const start = (match.index ?? 0) + (match[1] as string).length;
+    html += escapeHtml(text.slice(at, start)) + token(match[2] as string, data);
+    at = start + (match[2] as string).length;
+  }
+  return html + escapeHtml(text.slice(at));
+}
+
+/** Where a message's `@Claude` stands while no reply is under it, in one quiet line: being answered, or not, and Ask again when it can be. */
+function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
   if (!one.answer || one.replies.some((reply) => reply.label !== null)) return "";
-  if (one.answer.problem) return `<div class="hb-st" role="status">${status("bad", "Not asked")}<span>${escapeHtml(one.answer.problem)}</span></div>`;
-  if (!start) return "";
-  if (start.outcome === "failed") return `<div class="hb-st" role="status">${status("bad", "Not started")}<span>${escapeHtml(failureWords(start.reason ?? "no_answer"))}</span></div>`;
+  const start = one.answer.startId === null ? undefined : data.answers.get(one.id);
+  // Asked again only by its writer, and only while their account can answer; the server checks the same.
+  const again =
+    one.githubId === viewer.githubId && data.cannot === null
+      ? post(viewer, askAgainPath(data.channel, one.id), `<button class="lk" type="submit">Ask again</button>`, ' class="inl" data-once')
+      : "";
+  if (one.answer.problem || !start)
+    return `<div class="hb-st" role="status" title="${escapeHtml(one.answer.problem ?? "")}">${status("idle", "Not answered")}<span>Not answered</span>${again}</div>`;
+  if (start.outcome === "failed")
+    return `<div class="hb-st" role="status">${status("idle", "Not started")}<span>Not started: ${escapeHtml(failureWords(start.reason ?? "no_answer"))}</span>${again}</div>`;
   // It spins only while an answer can still be on its way (#6950): past that it is said as waiting, not as work.
-  if (!isLive(start.at, now))
-    return `<div class="hb-st" role="status">${status("wt", "No answer yet")}<span>No answer yet, asked ${escapeHtml(clock(start.at))} in ${escapeHtml(start.account)}</span>${stamp(start.at, now)}</div>`;
+  if (!isLive(start.at, data.now)) return `<div class="hb-st" role="status">${status("wt", "No answer yet")}<span>No answer yet · ${escapeHtml(start.account)}</span>${again}</div>`;
+  const until = new Date(start.at.getTime() + LIVE_MINUTES * 60_000);
+  return `<div class="hb-st" role="status">${status("run", "Answering", until)}<span>Answering · ${escapeHtml(start.account)}</span></div>`;
+}
+
+/** An agent's reply, under the message it answers: its account, for whom, and how long the answer took. */
+function reply(one: HubMessage, under: HubMessage, data: ChannelData): string {
+  const took = Math.max(0, Math.round((one.at.getTime() - under.at.getTime()) / 1000));
+  const meta = one.label === null ? "" : `<span class="fa sm">for ${escapeHtml(one.login)} · answered in ${took} s</span>`;
   return (
-    `<div class="hb-st" role="status">${status("run", "Answering")}<span>Claude is on it, asked ${escapeHtml(clock(start.at))} in ${escapeHtml(start.account)}</span>` +
-    `${stamp(start.at, now)}</div>`
+    `<div class="hb-rp" id="m${one.id}">${face(author(one), true, one.label !== null)}<div class="bx">` +
+    `<div class="by"><span class="tt">${escapeHtml(author(one))}</span>${meta}${time(one.at)}</div>` +
+    `<p class="hb-tx">${words(one.text, data)}</p></div></div>`
   );
 }
 
-/** One message as a row: who wrote it, when, and its words. A reply from an agent also says how long its answer took. */
-function entry(one: HubMessage, now: Date, under: HubMessage | null): string {
-  const agent = one.label !== null;
-  const took = agent && under ? Math.max(0, Math.round((one.at.getTime() - under.at.getTime()) / 1000)) : null;
-  const meta = agent ? `<span class="chip">for ${escapeHtml(one.login)}</span>${took === null ? "" : `<span class="chip">answered in ${took} s</span>`}` : "";
-  return (
-    `<article class="cm${under ? " hb-rp" : ""}" id="m${one.id}">${face(author(one), !!under, agent)}<div class="bx"><div class="by"><span class="tt">${escapeHtml(author(one))}</span>` +
-    `${meta}${stamp(one.at, now)}</div><p class="hb-tx">${escapeHtml(one.text)}</p></div></article>`
-  );
+/** One message's line: its words, then its time, quiet, at the line's end. */
+const line = (one: Thread, data: ChannelData) => `<div class="ml" id="m${one.id}"><p class="hb-tx">${words(one.text, data)}</p>${time(one.at)}</div>`;
+
+/** The messages, oldest first, in runs: a day divider where the day changes, and one name and face over a person's messages close together. */
+export function messagesHtml(data: ChannelData, viewer: Viewer): string {
+  if (!data.threads.length) return `<p class="hb-none mu">No messages yet.</p>`;
+  let html = "";
+  let open = false;
+  let last: Thread | null = null;
+  for (const one of data.threads) {
+    const newDay = !last || dayIn(last.at) !== dayIn(one.at);
+    // A reply or an answer's line under the message before ends its run, so the next message says who wrote it again.
+    const runs =
+      last !== null && !newDay && writer(last) === writer(one) && one.at.getTime() - last.at.getTime() < GROUPING_WINDOW_MS && !last.replies.length && !answerLine(last, data, viewer);
+    if (!runs && open) html += `</div></div>`;
+    if (newDay) html += `<div class="dd" role="separator"><span>${escapeHtml(dayWords(one.at, data.now))}</span></div>`;
+    if (!runs) {
+      html += `<div class="hg">${face(author(one), false, one.label !== null)}<div class="bx"><div class="by"><span class="tt">${escapeHtml(author(one))}</span></div>`;
+      open = true;
+    }
+    html += line(one, data) + one.replies.map((under) => reply(under, one, data)).join("") + answerLine(one, data, viewer);
+    last = one;
+  }
+  return html + (open ? `</div></div>` : "");
 }
 
-function threadHtml(thread: Thread, data: ChannelData): string {
-  return (
-    `<div class="hb-th">${entry(thread, data.now, null)}` +
-    thread.replies.map((reply) => entry(reply, data.now, thread)).join("") +
-    answerLine(thread, data.answers.get(thread.id), data.now) +
-    `</div>`
-  );
-}
+/** The one muted line by the composer that says why an `@Claude` would not be answered now. */
+const cannotLine = (cannot: CannotAnswer | null) =>
+  cannot ? `<p class="hb-why mu" role="note">${escapeHtml(cannot.words)} <a href="${escapeHtml(cannot.href)}">${escapeHtml(cannot.link)}</a></p>` : "";
 
 export function channelPage(session: Viewer, data: ChannelData): string {
-  const header = kindMark("hub", "Hub") + heading(`#${data.channel}`, `<span class="fx"></span><a class="btn gh sm" href="/hub">Back to the Hub</a>`);
-  const form = post(
+  const name = `#${data.channel}`;
+  const composer = post(
     session,
     hubChannelPath(data.channel),
-    (data.problem ? `<p class="say" role="alert">${status("bad", "Not sent")}<span>${escapeHtml(data.problem)}</span></p>` : "") +
-      `<textarea class="ta" name="text" rows="3" required maxlength="${TEXT_MOST}" placeholder="Message #${escapeHtml(data.channel)}. Write @Claude to ask Claude." aria-label="Message #${escapeHtml(data.channel)}">${escapeHtml(data.draft ?? "")}</textarea>` +
-      `<div class="mid cmb"><span class="mt fx">An @Claude starts an agent in your own Claude account. It answers here, usually in a minute or two.</span><button class="btn sm" type="submit">Send</button></div>`,
-    ' class="cmf" data-once',
+    (data.problem ? `<p class="hb-no" role="alert">${status("bad", "Not sent")}<span>${escapeHtml(data.problem)}</span></p>` : "") +
+      `<div class="cmp-box"><textarea class="cmp-in" name="text" rows="1" required maxlength="${TEXT_MOST}" placeholder="Message ${escapeHtml(name)}" aria-label="Message ${escapeHtml(name)}" enterkeyhint="send" autocomplete="off">${escapeHtml(data.draft ?? "")}</textarea>` +
+      `<button class="cmp-go" type="submit" aria-label="Send" title="Send">${icon("send")}</button></div>` +
+      `<div class="cmp-menu" role="listbox" aria-label="Suggestions" hidden></div>`,
+    ` class="cmp" data-chat-composer data-people="${escapeHtml([...data.people].join(" "))}"`,
   );
-  const messages = data.threads.length ? data.threads.map((thread) => threadHtml(thread, data)).join("") : `<div class="r"><span class="mu">No messages yet. Say hello.</span></div>`;
-  const body = `<section class="st" id="chat"><div class="sec">Messages</div><div class="grp hb">${messages}${form}</div></section>`;
-  return shell("/hub", session, `#${data.channel}`, header, body);
+  const body =
+    `<div class="chat" data-chat>` +
+    `<div class="chat-log" data-chat-log role="log" aria-label="Messages in ${escapeHtml(name)}">${messagesHtml(data, session)}</div>` +
+    `<div data-chat-why>${cannotLine(data.cannot)}</div>${composer}</div>`;
+  return shell("/hub", session, name, kindMark("hub", "Hub") + heading(name), body);
 }

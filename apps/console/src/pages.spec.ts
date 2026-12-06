@@ -269,14 +269,12 @@ describe("a row with actions on a phone (#6945)", () => {
     expect(/(?:^|\n)\.ra\{([^}]*)\}/.exec(STYLES)?.[1]).toContain("flex:none");
   });
 
-  it("wraps on a phone: the words keep the first line, the actions take the next one from the words' left edge; a Hub composer's Send goes under its hint", () => {
+  it("wraps on a phone: the words keep the first line, the actions take the next one from the words' left edge", () => {
     expect(rule(".ac")).toContain("flex-wrap:wrap");
     expect(rule(".ac .bx")).toContain("flex:1 1 calc(100% - 40px)");
     expect(rule(".ac>.ra")).toContain("flex:1 1 100%");
     expect(rule(".ac>.ra")).toContain("flex-wrap:wrap");
     expect(rule(".ac>.ra")).toContain("margin-left:28px");
-    expect(rule(".cmb")).toContain("flex-wrap:wrap");
-    expect(rule(".cmb .fx")).toContain("flex:1 1 100%");
   });
 });
 
