@@ -1,13 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   channelMemberTitle,
-  filterChannelMembers,
-  groupChannelMembersByTier,
-  MEMBER_SEARCH_THRESHOLD,
-  memberLabel,
-  useChannelMembers,
-  useMemberDisplayNames,
+  useChannelMemberGroups,
+  type ChannelMemberRow,
 } from "@repo/hooks";
 import { awayWordFor } from "@repo/hooks/presence-status";
 import { SIDE_PANE_WORDS } from "@repo/validation";
@@ -21,16 +17,6 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { useScreenChannel } from "./screen-channel";
-
-type MemberRow = {
-  userId: string;
-  name: string;
-  roleRank: number | null;
-  title: string | null;
-  tierId: string | null;
-  tierName: string | null;
-  tierRank: number | null;
-};
 
 /**
  * Who can read a channel, on the phone (#6979, the phone's half of web's
@@ -46,30 +32,12 @@ type MemberRow = {
  */
 export function MembersScreen({ channelId }: { channelId: string }) {
   const { channel } = useScreenChannel(channelId);
-  const members = useChannelMembers(channelId);
-  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const [query, setQuery] = useState("");
-
-  const rows = useMemo<MemberRow[]>(
-    () =>
-      (members.data ?? []).map((member) => ({
-        userId: member.user_id,
-        // A member who never set a name still reads the channel, so they're
-        // listed as every other member surface names them.
-        name: memberLabel(byId[member.user_id], member.user_id),
-        roleRank: member.role_rank,
-        title: member.title ?? null,
-        tierId: member.tier_id ?? null,
-        tierName: member.tier_name ?? null,
-        tierRank: member.tier_rank ?? null,
-      })),
-    [members.data, byId],
+  const { members, names, rows, groups, searchable } = useChannelMemberGroups(
+    channelId,
+    query,
   );
-  const groups = useMemo(
-    () => groupChannelMembersByTier(filterChannelMembers(rows, query), rows),
-    [rows, query],
-  );
-  const searchable = rows.length > MEMBER_SEARCH_THRESHOLD;
+  const { avatarFor, avatarTintFor } = names;
 
   let body;
   if (members.isError && !members.data) {
@@ -153,7 +121,7 @@ function MemberLine({
   src,
   tint,
 }: {
-  row: MemberRow;
+  row: ChannelMemberRow;
   title: string | null;
   src: string | null;
   tint: { fill: string; text: string } | null;

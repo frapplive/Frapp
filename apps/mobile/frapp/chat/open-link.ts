@@ -4,21 +4,20 @@ import { openMessageLink } from "@/lib/chat/open-link";
 import { currentPathname } from "@/lib/current-pathname";
 import { webLinkTarget } from "@/lib/links/web-address-link";
 import { asRoute } from "@/lib/href";
-import { SHELL_PATHS, channelPath } from "../shell/places";
+import { SHELL_PATHS, channelPath, threadPath } from "../shell/places";
 
 /** The dashboard page a channel's link is on (`web-addresses.ts`). */
 const CHAT_PAGE = "/chat";
 
 /**
  * Where a chat link leads in the new look (#6851): the channel's own screen,
- * `/x/channel?channel=…&message=…`, or `null` for any link that isn't one
- * to a channel. Read through the same table every link on the phone is
+ * `/x/channel?channel=…&message=…`, a thread's (`/x/thread`, #6979) for a
+ * link into one, or `null` for any link that isn't one to a channel. Read through the same table every link on the phone is
  * (`webLinkTarget`), so only this build's own dashboard links count.
  *
  * The message a link names rides in the path, but the screen doesn't jump
  * to it yet: it opens on the channel's newest messages until the jump is
- * built (step 4d). A link into a thread carries the message the thread
- * hangs from, until threads have their own pushed screen (step 4c).
+ * built (step 4d).
  *
  * A link to a direct conversation (`/messages?channel=…`) is not one: the
  * table sends it to the same screen of today's app, but the channel screen
@@ -34,10 +33,10 @@ export function channelLinkPath(href: string): string | null {
   }
   const { channelId, threadRootId, focusMessageId } = target.params ?? {};
   if (!channelId) return null;
-  const messageId = threadRootId ?? focusMessageId;
+  if (threadRootId) return threadPath(channelId, threadRootId);
   const path = channelPath(channelId);
-  return messageId
-    ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
+  return focusMessageId
+    ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(focusMessageId)}`
     : path;
 }
 
@@ -45,7 +44,8 @@ export function channelLinkPath(href: string): string | null {
  * Opens a link tapped in a message's words. A chat link stays in the app,
  * as Slack and Discord open their message links in place: it replaces the
  * conversation already in front, so a link followed from a channel doesn't
- * stack a second one over it. Every other link leaves through
+ * stack a second one over it. A thread is pushed over whatever is in front,
+ * as tapping its summary pushes it. Every other link leaves through
  * `openMessageLink`, which re-checks the address before the OS has it: a
  * web page opens in the in-app browser and a `mailto:` in the mail app. A
  * dashboard page is a web page here, since the other pages have no screen
@@ -57,7 +57,8 @@ export function openBodyLink(href: string): void {
     void openMessageLink(href);
     return;
   }
-  if (currentPathname() === SHELL_PATHS.channel) {
+  const toChannel = path.startsWith(`${SHELL_PATHS.channel}?`);
+  if (toChannel && currentPathname() === SHELL_PATHS.channel) {
     router.replace(asRoute(path));
   } else {
     router.push(asRoute(path));

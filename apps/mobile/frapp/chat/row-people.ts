@@ -1,11 +1,13 @@
 import { useMemo } from "react";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
+  useChapterRoster,
   useHanukkahCandles,
   useHolidayFlair,
   useMemberDisplayNames,
+  useMentionRoles,
 } from "@repo/hooks";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import type { RowKit } from "./message-row";
@@ -44,5 +46,39 @@ export function useRowPeople(): Pick<RowKit, "authorOf" | "nameOf" | "flair"> {
       flair: { on: flairOn, candles },
     }),
     [nameFor, avatarFor, avatarTintFor, roleColorFor, flairOn, candles],
+  );
+}
+
+/**
+ * A reaction chip's tap, as web's: it joins the reaction or takes the
+ * member's back, and isn't counted toward their frequent emoji (only a pick
+ * from the quick row or the picker is, `frapp-ui.md` § Emoji picker). The
+ * writes are the screen's: the channel's, or the thread's, which name the
+ * row's home.
+ */
+export function reactionToggle(
+  viewerId: string | null,
+  react: (messageId: string, emoji: string) => Promise<unknown>,
+  unreact: (messageId: string, emoji: string) => Promise<unknown>,
+): RowKit["toggleReaction"] {
+  return (message, emoji) => {
+    const reactors = message.reactions[reactionActionType(emoji)] ?? [];
+    const mine = !!viewerId && reactors.includes(viewerId);
+    void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
+  };
+}
+
+/**
+ * Who a conversation's `@` words could have addressed, which a row's chips
+ * are read against (`useMentionChips`): the chapter's names and its roles,
+ * chapter-wide, since a message's names are resolved chapter-wide. The
+ * roster is the read `useMemberDisplayNames` already makes.
+ */
+export function useMentionTargets() {
+  const members = useChapterRoster().data;
+  const roles = useMentionRoles().data;
+  return useMemo(
+    () => ({ members, roleNames: roles?.map((role) => role.name) }),
+    [members, roles],
   );
 }

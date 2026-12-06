@@ -2,17 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { visibleTypingUsers } from "@repo/chat-core/blocks";
+import { classifyMessage, visibleTypingUsers } from "@repo/chat-core/blocks";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import { typingLabel } from "@repo/chat-core/typing-label";
-import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
-import {
-  useChapterRoster,
-  useMentionRoles,
-  useViewerUserId,
-} from "@repo/hooks";
+import type { ChatMessage } from "@repo/chat-core/types";
+import { useViewerUserId } from "@repo/hooks";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
@@ -43,12 +39,15 @@ import {
 } from "./screen-channel";
 import { Composer } from "./composer";
 import { MessageRow, type RowKit } from "./message-row";
-import { useRowPeople } from "./row-people";
+import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 
 /**
- * Unsent replies, by thread, for the app's life: going back to the channel
- * and opening the thread again keeps what was being typed, as web's pane
- * does. Cleared when sent.
+ * Unsent replies, by member and thread, for the app's life: going back to
+ * the channel and opening the thread again keeps what was being typed, as
+ * web's pane does. Keyed by the member who typed it, as the channel's own
+ * drafts are (`lib/chat/draft-store.ts`, #2228), so a phone handed to
+ * someone else after a sign-out never shows them the last member's words.
+ * Cleared when sent.
  */
 const threadDrafts = new Map<string, string>();
 
@@ -120,6 +119,10 @@ function Thread({
     viewerId,
   );
   const rows = useMemo(() => decorateThread(blocked.rows), [blocked.rows]);
+  // The first message is read against the block list too, as each reply
+  // is: a blocked member's draws as one line, and one the list can't vouch
+  // for yet waits (fail closed), however the thread was reached.
+  const rootView = root ? classifyMessage(root, blockState, viewerId) : null;
 
   // The app-wide pill says how this thread's link is while it is in front.
   useReportOpenChatTransport(focused ? thread.connection : null);
@@ -132,21 +135,24 @@ function Thread({
     clearReactionError();
   }, [reactionError, clearReactionError]);
 
-  const canReply =
-    channel.is_audit_log !== true &&
-    channelAllowsThreadReplies({
-      can_post: channel.can_post,
-      is_read_only: channel.is_read_only,
-    });
+  const canReply = channelAllowsThreadReplies(channel);
   const { isOffline } = useConnection();
 
-  const draftKey = `${channelId}:${rootId}`;
+  // No member yet (the viewer still resolving): nothing is kept.
+  const draftKey = viewerId ? `${viewerId}:${channelId}:${rootId}` : null;
   const [draft, setDraftState] = useState(
-    () => threadDrafts.get(draftKey) ?? "",
+    () => (draftKey && threadDrafts.get(draftKey)) || "",
   );
+  // The member resolved after the first frame, or changed: their own draft.
+  const [loadedKey, setLoadedKey] = useState(draftKey);
+  if (loadedKey !== draftKey) {
+    setLoadedKey(draftKey);
+    setDraftState((draftKey && threadDrafts.get(draftKey)) || "");
+  }
   const setDraft = useCallback(
     (body: string) => {
       setDraftState(body);
+      if (!draftKey) return;
       if (body) threadDrafts.set(draftKey, body);
       else threadDrafts.delete(draftKey);
     },
@@ -173,11 +179,7 @@ function Thread({
       // As web's: where the member can't reply they can't react either.
       canReact: canReply,
       blockState,
-      toggleReaction: (message: ChatMessage, emoji: string) => {
-        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
-        const mine = !!viewerId && reactors.includes(viewerId);
-        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
-      },
+      toggleReaction: reactionToggle(viewerId, react, unreact),
       retry: (message: ChatMessage) =>
         void retry(message.client_message_id).then(({ error }) =>
           notSent(error),
@@ -198,17 +200,7 @@ function Thread({
     ],
   );
 
-  // Who a row's `@` words could have addressed, chapter-wide, as the
-  // channel's rows read them.
-  const mentionRoster = useChapterRoster().data;
-  const mentionRoles = useMentionRoles().data;
-  const mentionTargets = useMemo(
-    () => ({
-      members: mentionRoster,
-      roleNames: mentionRoles?.map((role) => role.name),
-    }),
-    [mentionRoster, mentionRoles],
-  );
+  const mentionTargets = useMentionTargets();
 
   // A new reply keeps the list at its end while the member is there; the
   // first replies to load put it there.
@@ -263,7 +255,7 @@ function Thread({
         />
       </View>
     );
-  } else if (!root) {
+  } else if (!root || rootView === "held") {
     body = (
       <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
         <SkeletonRow />
@@ -295,7 +287,7 @@ function Thread({
             message={root}
             startsRun
             endsRun
-            tombstone={false}
+            tombstone={rootView === "tombstone"}
             kit={kit}
           />
           <ReplyLine count={shown} />

@@ -36,9 +36,13 @@ vi.mock("@repo/hooks", async () => {
   const members = await vi.importActual<
     typeof import("@repo/hooks/channel-members")
   >("@repo/hooks/channel-members");
+  const groups = await vi.importActual<
+    typeof import("@repo/hooks/use-channel-member-groups")
+  >("@repo/hooks/use-channel-member-groups");
   return {
     ...names,
     ...members,
+    ...groups,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
@@ -47,22 +51,27 @@ vi.mock("@repo/hooks", async () => {
       isFetching: false,
       refetch: vi.fn(),
     }),
-    useChannelMembers: () => ({
-      data: state.members,
-      isError: state.isError,
-      isFetching: false,
-      error: state.isError ? new Error("down") : null,
-      refetch: state.refetch,
-    }),
-    useMemberDisplayNames: () => ({
-      byId: Object.fromEntries(
-        (state.members ?? []).map((m) => [m.user_id, `Name ${m.user_id}`]),
-      ),
-      avatarFor: () => null,
-      avatarTintFor: () => null,
-    }),
   };
 });
+// The shared grouping hook reads these two from their own modules.
+vi.mock("@repo/hooks/use-chat", () => ({
+  useChannelMembers: () => ({
+    data: state.members,
+    isError: state.isError,
+    isFetching: false,
+    error: state.isError ? new Error("down") : null,
+    refetch: state.refetch,
+  }),
+}));
+vi.mock("@repo/hooks/use-members", () => ({
+  useMemberDisplayNames: () => ({
+    byId: Object.fromEntries(
+      (state.members ?? []).map((m) => [m.user_id, `Name ${m.user_id}`]),
+    ),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
 
 import { CHANNEL_VIEW_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { MembersScreen } from "@/frapp/chat/members-screen";

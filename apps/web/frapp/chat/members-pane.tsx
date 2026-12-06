@@ -1,15 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  channelMemberTitle,
-  filterChannelMembers,
-  groupChannelMembersByTier,
-  MEMBER_SEARCH_THRESHOLD,
-  memberLabel,
-  useChannelMembers,
-  useMemberDisplayNames,
-} from "@repo/hooks";
+import { useState } from "react";
+import { channelMemberTitle, useChannelMemberGroups } from "@repo/hooks";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
@@ -18,16 +10,6 @@ import { SearchField } from "../ui/field";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-
-type MemberRow = {
-  userId: string;
-  name: string;
-  roleRank: number | null;
-  title: string | null;
-  tierId: string | null;
-  tierName: string | null;
-  tierRank: number | null;
-};
 
 /**
  * Who can read the conversation (R6Chat): a group per tier, the chapter's
@@ -52,31 +34,13 @@ export function MembersPane({
   /** In a narrow window, back to the conversation. */
   back?: { to: string; onBack: () => void };
 }) {
-  const members = useChannelMembers(channelId);
-  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const presence = useChapterPresenceContext();
   const [query, setQuery] = useState("");
-
-  const rows = useMemo<MemberRow[]>(
-    () =>
-      (members.data ?? []).map((member) => ({
-        userId: member.user_id,
-        // A member who never set a name still reads the channel, so they're
-        // listed as every other member surface names them.
-        name: memberLabel(byId[member.user_id], member.user_id),
-        roleRank: member.role_rank,
-        title: member.title ?? null,
-        tierId: member.tier_id ?? null,
-        tierName: member.tier_name ?? null,
-        tierRank: member.tier_rank ?? null,
-      })),
-    [members.data, byId],
+  const { members, names, rows, groups, searchable } = useChannelMemberGroups(
+    channelId,
+    query,
   );
-  const groups = useMemo(
-    () => groupChannelMembersByTier(filterChannelMembers(rows, query), rows),
-    [rows, query],
-  );
-  const searchable = rows.length > MEMBER_SEARCH_THRESHOLD;
+  const { avatarFor, avatarTintFor } = names;
 
   return (
     <Pane width={back ? "fill" : "side"} aria-label={title}>

@@ -295,6 +295,10 @@ describe("message-thread access (#3785)", () => {
       channelAllowsThreadReplies({ can_post: false, is_read_only: true }),
     ).toBe(true);
     expect(channelAllowsThreadReplies({ can_post: true })).toBe(true);
+    // The audit log takes no reply, whatever its row says (#6979).
+    expect(
+      channelAllowsThreadReplies({ can_post: true, is_audit_log: true }),
+    ).toBe(false);
     expect(
       channelAllowsThreadReplies({ can_post: false, is_read_only: false }),
     ).toBe(false);

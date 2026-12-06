@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   reported: [] as unknown[],
   toasts: [] as string[],
   writes: {} as Record<string, unknown>,
+  viewerId: "u2" as string | null,
+  blocked: new Set<string>(),
 }));
 
 vi.mock("react-native", async () => {
@@ -34,7 +36,7 @@ vi.mock("@repo/hooks", async () => {
       isFetching: false,
       refetch: vi.fn(),
     }),
-    useViewerUserId: () => "u2",
+    useViewerUserId: () => state.viewerId,
     useMemberDisplayNames: () => ({
       nameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
@@ -75,7 +77,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
     },
     blockState: {
       status: "ready",
-      ids: new Set<string>(),
+      ids: state.blocked,
       unblocked: new Set<string>(),
       cleared: new Set<string>(),
     },
@@ -137,6 +139,8 @@ describe("a thread on the phone", () => {
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
     ];
     state.held = null;
+    state.viewerId = "u2";
+    state.blocked = new Set();
     state.offline = false;
     state.reported = [];
     state.toasts = [];
@@ -363,5 +367,83 @@ describe("a thread on the phone", () => {
     expect(state.reported.at(-1)).toBeNull();
     act(() => refocus());
     expect(state.reported.at(-1)).toBe("live");
+  });
+
+  it("keeps an unsent reply for the member who typed it, never the next one on the phone", async () => {
+    await draw("m1");
+    await type("Only mine");
+    act(() => tree!.unmount());
+    // Another member signs in on the same phone.
+    state.viewerId = "u9";
+    await draw("m1");
+    expect(field().props.value).toBe("");
+    act(() => tree!.unmount());
+    state.viewerId = "u2";
+    await draw("m1");
+    expect(field().props.value).toBe("Only mine");
+    await type("");
+  });
+
+  it("draws a blocked member's first message as one line, however the thread was reached", async () => {
+    state.blocked = new Set(["u1"]);
+    await draw();
+    expect(screenText(tree!)).not.toContain("Who's driving Friday?");
+  });
+
+  it("takes no reaction where the member can't reply, as web", async () => {
+    state.channels = [
+      { id: "ch1", name: "general", type: "TEXT", can_post: false },
+    ];
+    const replies = state.thread.messages as ChatMessage[];
+    replies[0] = { ...replies[0]!, reactions: { "reaction:👍": ["u1"] } };
+    await draw();
+    const chip = tree!.root
+      .findAll((node) => (node.type as unknown) === "Pressable")
+      .find(
+        (node) =>
+          node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
+      )!;
+    expect(chip.props.disabled).toBe(true);
+  });
+
+  it("offers no reply in the audit log", async () => {
+    state.channels = [
+      {
+        id: "ch1",
+        name: "audit",
+        type: "TEXT",
+        can_post: true,
+        is_audit_log: true,
+      },
+    ];
+    await draw();
+    expect(screenText(tree!)).toContain(COMPOSER_WORDS.readOnly("audit"));
+  });
+
+  it("says when a reaction didn't land", async () => {
+    state.writes = { ...state.writes, reactionError: "Couldn't react." };
+    await draw();
+    expect(state.toasts).toContain("Couldn't react.");
+    expect(state.writes.clearReactionError).toHaveBeenCalled();
+  });
+
+  it("says why a first reply didn't send", async () => {
+    state.thread = {
+      ...state.thread,
+      send: vi.fn(async () => ({ error: "No signal." })),
+    };
+    await draw();
+    await type("Hello");
+    await act(async () => sendButton().props.onPress());
+    expect(state.toasts).toContain(
+      `${SIDE_PANE_WORDS.replyNotSent} No signal.`,
+    );
+  });
+
+  it("says who is typing in the thread", async () => {
+    state.thread = { ...state.thread, typingUsers: ["u1"] };
+    await draw();
+    expect(screenText(tree!)).toContain("Jordan Ellis");
+    expect(screenText(tree!)).toMatch(/typing/);
   });
 });

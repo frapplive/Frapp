@@ -331,6 +331,32 @@ describe("a message on the phone, in the new look", () => {
     expect(openThread).toHaveBeenCalledTimes(2);
   });
 
+  it("draws no summary under a blocked member's one line, so their thread can't be opened from it", () => {
+    const openThread = vi.fn();
+    const asked = message("Hidden words", {
+      thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
+    } as Partial<ChatMessage>);
+    act(() => {
+      tree = create(
+        <MessageRow
+          message={asked}
+          startsRun
+          endsRun
+          tombstone
+          kit={kit({ openThread })}
+        />,
+      );
+    });
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+    ).toHaveLength(0);
+    const row = tree!.root.findAllByProps({ accessible: true })[0]!;
+    expect(row.props.accessibilityLabel).not.toContain(
+      MESSAGE_WORDS.replies(2),
+    );
+    expect(row.props.accessibilityActions).toBeUndefined();
+  });
+
   it("draws no summary with no replies, or where threads aren't offered", () => {
     const thread = {
       thread: { reply_count: 2, last_reply_at: null, recent_sender_ids: [] },
@@ -444,7 +470,10 @@ describe("a message on the phone, in the new look", () => {
     ]);
     act(() => tree?.unmount());
 
-    state.resolved = { [EVENT_ID]: { key: "", state: "hidden" }, [DOC_ID]: null };
+    state.resolved = {
+      [EVENT_ID]: { key: "", state: "hidden" },
+      [DOC_ID]: null,
+    };
     const hiddenDrawn = draw(message(words));
     const hidden = screenText(hiddenDrawn);
     expect(hidden).toContain("an\u00a0event");

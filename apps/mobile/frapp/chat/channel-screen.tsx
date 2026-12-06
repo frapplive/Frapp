@@ -11,12 +11,10 @@ import {
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
 import { channelAllowsThreads } from "@repo/chat-core/message-actions";
-import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
+import type { ChatMessage } from "@repo/chat-core/types";
 import {
-  useChapterRoster,
   useConversationOpenMark,
   useConversationReadCursor,
-  useMentionRoles,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
@@ -41,7 +39,7 @@ import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
-import { useRowPeople } from "./row-people";
+import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -175,14 +173,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       openThread: threads ? openThread : null,
       canReact,
       blockState,
-      // As web's: a chip joins or leaves a reaction already there, and isn't
-      // counted toward the member's frequent emoji (only a pick from the
-      // quick row or the picker is, `frapp-ui.md` § Emoji picker).
-      toggleReaction: (message, emoji) => {
-        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
-        const mine = !!viewerId && reactors.includes(viewerId);
-        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
-      },
+      toggleReaction: reactionToggle(viewerId, react, unreact),
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
     }),
@@ -201,19 +192,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     ],
   );
 
-  // Who the conversation's `@` words could have addressed, which a row's
-  // chips are read against (`useMentionChips`): the chapter's names and its
-  // roles, chapter-wide, since a message's names are resolved chapter-wide.
-  // The roster is the read `useMemberDisplayNames` already makes.
-  const mentionRoster = useChapterRoster().data;
-  const mentionRoles = useMentionRoles().data;
-  const mentionTargets = useMemo(
-    () => ({
-      members: mentionRoster,
-      roleNames: mentionRoles?.map((role) => role.name),
-    }),
-    [mentionRoster, mentionRoles],
-  );
+  const mentionTargets = useMentionTargets();
 
   const { loadOlder: pageOlder } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);

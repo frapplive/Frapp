@@ -174,7 +174,9 @@ export const MessageRow = memo(function MessageRow({
     [quiet, message.reactions, kit.blockState, kit.viewerId],
   );
   const reactionsOn = kit.canReact && message._status === "confirmed";
-  const replies = threadReplies(message, kit);
+  // A blocked member's row is one line: no way into their thread from it,
+  // as web's row draws none.
+  const replies = tombstone ? null : threadReplies(message, kit);
   const rowActions = useMemo(() => {
     const all = [
       ...(actions ?? []),
