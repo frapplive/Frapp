@@ -8,7 +8,7 @@ import { personFor, waitingOn } from "./home.js";
 import { noteRuleArrived, setStallHours, stallSettings, type StallSettings } from "./settings.js";
 import { withWork } from "./agent-talk.js";
 import { agentsSeen } from "./agent-door.js";
-import { GRACE_DAYS, releaseOne, stallCandidates, stalledNow, stallOf, stallVerdict, sweepStalls } from "./stalls.js";
+import { GRACE_DAYS, releaseAtOf, releaseOne, stallCandidates, stalledNow, stallOf, stallVerdict, sweepStalls } from "./stalls.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
@@ -61,6 +61,19 @@ describe("the rule", () => {
     const tight = { ...RULE, flagHours: 1, releaseHours: 2 };
     expect(stallVerdict(claimed, tight, after(1, 1)).kind).toBe("flag");
     expect(stallVerdict(claimed, tight, after(2, 1)).kind).toBe("release");
+  });
+
+  it("says when it releases at the very moment the rule turns to release, with and without the grace week (#6945)", () => {
+    const turns = (rule: StallSettings) => {
+      const at = releaseAtOf(QUIET, rule);
+      expect(stallVerdict(claimed, rule, new Date(at.getTime() - 60_000)).kind).toBe("flag");
+      expect(stallVerdict(claimed, rule, at).kind).toBe("release");
+      return at;
+    };
+    expect(turns(RULE)).toEqual(after(12));
+    // Already stalled when the rule arrived: the end of the grace week, not the release time.
+    expect(turns({ ...RULE, ruleSince: after(5) })).toEqual(new Date(after(5).getTime() + GRACE_DAYS * 24 * HOUR));
+    expect(turns({ ...RULE, flagHours: 1, releaseHours: 2 })).toEqual(after(2));
   });
 
   it("calls a session stuck after the same flag time", () => {
@@ -441,9 +454,13 @@ describe("the pages", () => {
     const text = textOf(html);
     expect(text).toContain("Stalled 1");
     expect(text).toContain("Stalled: No activity for 4 hours, last was Account A");
+    // When it goes, not how the rule works; and its buttons are a row's actions, which drop under the words on a phone.
+    expect(text).toContain("Releases itself in 8 hours");
+    expect(text).not.toContain("at the release time");
+    expect(html).toMatch(/<div class="r t top ac" id="stall-1">[\s\S]*<div class="ra"><form method="post" action="\/needs-you\/stalls\/1\/release"/);
     expect(html).toContain('action="/needs-you/stalls/1/release"');
     expect(html).toContain('action="/issues/1/start"');
-    expect(textOf(await (await browser.get("/issues/1")).text())).toContain("Stalled since");
+    expect(textOf(await (await browser.get("/issues/1")).text())).toContain("Releases itself in 8 hours");
     expect(await (await browser.get("/issues")).text()).toContain('<span class="chip">Stalled</span>');
 
     const pressed = await browser.post("/needs-you/stalls/1/release", { csrf: csrfOf(html) });

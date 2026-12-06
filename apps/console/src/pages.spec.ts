@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ago, messagePage, notAvailablePage, signInPage, TAB_ICON } from "./http/pages.js";
+import { releaseWords } from "./http/work-pages.js";
+import { STYLES } from "./http/styles.js";
 import { MARK_DRAWN_FROM } from "./mark-raster.js";
 import { sweepSessions } from "./sessions.js";
 import { OWNER, start, textOf, type Running } from "./testing/harness.js";
@@ -255,5 +257,39 @@ describe("how long ago", () => {
     expect(at("2026-11-30T15:00:00Z")).toBe("Monday");
     expect(at("2026-11-18T15:00:00Z")).toBe("November 18");
     expect(at("2025-11-18T15:00:00Z")).toBe("November 18, 2025");
+  });
+});
+
+describe("a row with actions on a phone (#6945)", () => {
+  // The console has no browser tests, so this checks the rule is there, not that nothing overlaps: that was checked by hand at 390 and 320 wide (#6945).
+  const phone = STYLES.slice(STYLES.indexOf("@media (max-width:820px){"));
+  const rule = (selector: string) => new RegExp(`\\n\\s*${selector.replace(/[.>~:()]/g, "\\$&")}\\{([^}]*)\\}`).exec(phone)?.[1] ?? "";
+
+  it("keeps the actions beside the words on a wide screen", () => {
+    expect(/(?:^|\n)\.ra\{([^}]*)\}/.exec(STYLES)?.[1]).toContain("flex:none");
+  });
+
+  it("wraps on a phone: the words keep the first line, the actions take the next one from the words' left edge; a Hub composer's Send goes under its hint", () => {
+    expect(rule(".ac")).toContain("flex-wrap:wrap");
+    expect(rule(".ac .bx")).toContain("flex:1 1 calc(100% - 40px)");
+    expect(rule(".ac>.ra")).toContain("flex:1 1 100%");
+    expect(rule(".ac>.ra")).toContain("flex-wrap:wrap");
+    expect(rule(".ac>.ra")).toContain("margin-left:28px");
+    expect(rule(".cmb")).toContain("flex-wrap:wrap");
+    expect(rule(".cmb .fx")).toContain("flex:1 1 100%");
+  });
+});
+
+describe("when a stalled claim releases itself", () => {
+  const at = (hours: number, minutes = 0) => ({ releaseAt: new Date(NOON.getTime() + hours * 3_600_000 + minutes * 60_000) });
+
+  it("names the time left, in hours and then in days, and promises no time once it is due", () => {
+    expect(releaseWords(at(23, 30), NOON)).toBe("Releases itself in 23 hours");
+    expect(releaseWords(at(1, 5), NOON)).toBe("Releases itself in 1 hour");
+    expect(releaseWords(at(0, 59), NOON)).toBe("Releases itself within the hour");
+    // Past its time: the pass may not take it this hour (ten at most, and only with GitHub connected), so nothing is promised.
+    expect(releaseWords(at(0), NOON)).toBe("Due for release");
+    expect(releaseWords(at(-3), NOON)).toBe("Due for release");
+    expect(releaseWords(at(130), NOON)).toBe("Releases itself in 5 days");
   });
 });
