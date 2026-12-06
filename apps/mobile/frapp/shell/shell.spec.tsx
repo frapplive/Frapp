@@ -520,13 +520,20 @@ describe("the phone's shell", () => {
         "What's new",
         "Gallery",
         "Glass test",
-        // The member's own setting (#6720).
-        "Corners and spacing. Soft",
+        // The member's own corners and spacing, on its page (#6720).
+        "Appearance",
         PREVIEW_WORDS.leave,
         "Sign out",
       ]);
       await act(async () => menu[4]!.props.onPress());
       expect(state.leave).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens Appearance from its menu", async () => {
+      await draw(<ProfileTab />);
+      await press("More for Profile");
+      await press("Appearance");
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/appearance"]]);
     });
 
     it("signs out from its menu", async () => {

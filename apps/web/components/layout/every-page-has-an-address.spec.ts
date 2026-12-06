@@ -5,6 +5,7 @@ import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
 import {
   LEGACY_ADDRESS_PARAMS,
+  NEW_ADDRESS_ROUTES,
   PREVIEW_ONLY_ROUTES,
   realPathFor,
 } from "@/frapp/preview.js";
@@ -138,8 +139,25 @@ const NEW_TREE_PREVIEW_ONLY: Readonly<Record<string, string>> = {
 const NEW_TREE_ROUTES = dashboardRoutes(
   path.resolve(__dirname, "../../app/(frapp)"),
 );
+/**
+ * A member's pages the new tree has at an address today's app has no page
+ * at. The address table lists only pages that draw today (`WEB_ADDRESSES`
+ * is held to today's routes above), so such a page can't have its row until
+ * the flip moves the new routes out from under `/x`: it is named here with
+ * what the flip owes it. `NEW_ADDRESS_ROUTES` (`frapp/preview.js`) is where
+ * leaving the preview lands from each, and the two lists are held together.
+ */
+const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
+  "/x/settings/appearance":
+    "Appearance (#6720), served at /settings/appearance: a member's own " +
+    "corners and spacing. Today's app has no page there. The flip PR adds " +
+    "its row to WEB_ADDRESSES and the spec's § Addresses, or Settings' " +
+    "stage (#6456) does if it gives the page another address first.",
+};
+
 const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
-  (route) => !(route in NEW_TREE_PREVIEW_ONLY),
+  (route) =>
+    !(route in NEW_TREE_PREVIEW_ONLY) && !(route in NEW_TREE_NEW_ADDRESS),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
 
@@ -175,6 +193,25 @@ describe("every new-tree page has an address", () => {
       [...PREVIEW_ONLY_ROUTES].sort(),
     );
   });
+
+  it("names the same new addresses the routing does", () => {
+    expect(Object.keys(NEW_TREE_NEW_ADDRESS).map(realPathFor).sort()).toEqual(
+      Object.keys(NEW_ADDRESS_ROUTES).sort(),
+    );
+  });
+
+  it.each(Object.keys(NEW_TREE_NEW_ADDRESS))(
+    "%s is a page only the new tree has an address for",
+    (route) => {
+      expect(NEW_TREE_ROUTES).toContain(route);
+      const address = realPathFor(route);
+      // No row yet: today's app has no such page, and the table is held to
+      // today's routes. It names nothing by a parameter either.
+      expect(webAddressRow(address)).toBeNull();
+      expect(route in NEW_TREE_OWES).toBe(false);
+      expect(kept[address] ?? []).toEqual([]);
+    },
+  );
 
   it.each(Object.keys(NEW_TREE_PREVIEW_ONLY))(
     "%s is a preview-only page, kept out of the product's address table",
