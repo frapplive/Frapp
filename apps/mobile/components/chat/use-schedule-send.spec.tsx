@@ -243,9 +243,11 @@ describe("useScheduleSend", () => {
       reject(new Error("refused"));
       await pending.catch(() => {});
     });
+    // The words go back with the picks that were in them (#6844): emptying
+    // the draft spent them.
     expect(vi.mocked(props.setDraft).mock.calls).toEqual([
       [""],
-      ["@Jane chapter is at 8"],
+      ["@Jane chapter is at 8", { people: [], links: [] }],
     ]);
     expect(props.restoreDraftFor).not.toHaveBeenCalled();
   });
@@ -257,13 +259,20 @@ describe("useScheduleSend", () => {
         reject = no;
       }),
     );
-    const { out, props, sheet, rerender } = setup();
+    // The picks in the draft as the sheet opened go back with its words
+    // (#6844), not whatever the channel on screen now holds.
+    const draftPicks = { people: [JANE], links: [] };
+    const { out, props, sheet, rerender } = setup({ draftPicks });
     act(() => out.current!.openSchedule!());
     let pending!: Promise<void>;
     act(() => {
       pending = sheet().props.onSchedule(new Date());
     });
-    rerender({ channelId: "dues", draft: "" });
+    rerender({
+      channelId: "dues",
+      draft: "",
+      draftPicks: { people: [], links: [] },
+    });
     await act(async () => {
       reject(new Error("refused"));
       await pending.catch(() => {});
@@ -271,6 +280,7 @@ describe("useScheduleSend", () => {
     expect(props.restoreDraftFor).toHaveBeenCalledWith(
       "general",
       "@Jane chapter is at 8",
+      draftPicks,
     );
     expect(props.setDraft).toHaveBeenCalledTimes(1);
   });
@@ -398,7 +408,7 @@ describe("useScheduleSend", () => {
       });
       expect(vi.mocked(props.setDraft).mock.calls).toEqual([
         [""],
-        ["@Jane chapter is at 8"],
+        ["@Jane chapter is at 8", { people: [], links: [] }],
       ]);
       expect(Alert.alert).not.toHaveBeenCalled();
     });
