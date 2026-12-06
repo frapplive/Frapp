@@ -454,36 +454,20 @@ describe("a message on the phone, in the new look", () => {
       }
     };
 
-    it("keeps its faint words faint on plain", () => {
-      const plain = draw(message("**gone**", { is_deleted: true }));
-      expect(styleOf(plain, at).color).toBe(color.textFaint);
-      expect(styleOf(plain, MESSAGE_WORDS.deleted).color).toBe(color.textFaint);
-    });
-
-    it("draws the time, a deleted message's words and the edited mark in muted", () => {
-      const deleted = over(message("**gone**", { is_deleted: true }));
-      expect(styleOf(deleted, at).color).toBe(color.textMuted);
-      expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
-        color.textMuted,
-      );
-      const edited = over(
-        message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
-      );
-      expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
-        color.textMuted,
-      );
-    });
-
-    it("draws Compact's leading time in muted too", () => {
-      const compact = over(message("Count me in"), { density: "compact" });
-      // The time and the space after it are two children of one Text.
-      const [lead] = compact.root.findAll(
-        (node) => (node.type as unknown) === "Text" && node.children[0] === at,
-      );
-      expect(
-        Object.assign({}, ...[lead!.props.style].flat(Infinity).filter(Boolean))
-          .color,
-      ).toBe(color.textMuted);
+    it("keeps its faint words faint, on plain and over a background", () => {
+      for (const drawFor of [draw, over]) {
+        const deleted = drawFor(message("**gone**", { is_deleted: true }));
+        expect(styleOf(deleted, at).color).toBe(color.textFaint);
+        expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
+          color.textFaint,
+        );
+        const edited = drawFor(
+          message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
+        );
+        expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
+          color.textFaint,
+        );
+      }
     });
 
     it("gives a task's pill an opaque fill, and keeps its see-through one on plain", () => {

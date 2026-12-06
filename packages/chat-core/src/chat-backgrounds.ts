@@ -225,9 +225,14 @@ const PICKED_PAINTS: Record<
   },
   // Deep evergreen, a soft cranberry glow from the top right and a fainter
   // one from the bottom left, and light snow (#6149). A flake at its peak, on
-  // the glow on the gradient's top stop, is the brightest pixel: snow at 0.11
-  // put the legacy look's `muted` text there at 4.47:1, so the flakes stay at 0.10 and the glow
-  // at 0.13 (the AA guard measures it).
+  // both glows on the gradient's top stop, is the brightest pixel. Every
+  // built-in keeps that pixel no brighter than `cardHover`, the brightest
+  // surface a role's colour must read on (`ROLE_COLOR_SURFACES` in
+  // `@repo/validation`), so a sender's name stays AA in any colour a role can
+  // wear (#6971, Paul's pick of 2026-12-06). Snow at 0.10 and glows at
+  // 0.13/0.08 put Rose at 4.41:1 and Violet at 4.34:1 there; at 0.07 and
+  // 0.09/0.055 they measure 5.09:1 and 5.01:1 (the paints' spec and both
+  // looks' AA guards measure it).
   holiday: {
     base: "#07130D",
     layers: [
@@ -247,7 +252,7 @@ const PICKED_PAINTS: Record<
         rx: 1.1,
         ry: 0.7,
         color: CRANBERRY,
-        alpha: 0.13,
+        alpha: 0.09,
         fade: 0.6,
       },
       {
@@ -257,7 +262,7 @@ const PICKED_PAINTS: Record<
         rx: 0.8,
         ry: 0.5,
         color: CRANBERRY,
-        alpha: 0.08,
+        alpha: 0.055,
         fade: 0.6,
       },
       {
@@ -265,17 +270,18 @@ const PICKED_PAINTS: Record<
         tile: 160,
         flakes: SNOW_FLAKES,
         color: "#FFFFFF",
-        alpha: 0.1,
+        alpha: 0.07,
         fallSeconds: 24,
       },
     ],
   },
   // Hanukkah (#6521): Holiday's layout in deep blue, a soft silver glow from
   // the top right and a fainter one from the bottom left, and the same light
-  // snow, falling the same way. Silver is far brighter than cranberry: glows
-  // at 0.07 put the legacy look's `muted` text at 4.22:1 on the brightest pixel (a flake on
-  // both glows on the top stop), so they sit at 0.05 and 0.03, for 4.68:1
-  // (the AA guard measures it).
+  // snow, falling the same way. Silver is far brighter than cranberry, so its
+  // glows are fainter than Holiday's. Held to the same `cardHover` ceiling on
+  // its brightest pixel (a flake on both glows on the top stop; #6971): snow
+  // at 0.10 and glows at 0.05/0.03 put Rose at 4.46:1 and Violet at 4.39:1
+  // there; at 0.07 and 0.035/0.021 they measure 5.17:1 and 5.09:1.
   hanukkah: {
     base: "#060B1A",
     layers: [
@@ -295,7 +301,7 @@ const PICKED_PAINTS: Record<
         rx: 1.1,
         ry: 0.7,
         color: SILVER,
-        alpha: 0.05,
+        alpha: 0.035,
         fade: 0.6,
       },
       {
@@ -305,7 +311,7 @@ const PICKED_PAINTS: Record<
         rx: 0.8,
         ry: 0.5,
         color: SILVER,
-        alpha: 0.03,
+        alpha: 0.021,
         fade: 0.6,
       },
       {
@@ -313,7 +319,7 @@ const PICKED_PAINTS: Record<
         tile: 160,
         flakes: SNOW_FLAKES,
         color: "#FFFFFF",
-        alpha: 0.1,
+        alpha: 0.07,
         fallSeconds: 24,
       },
     ],
