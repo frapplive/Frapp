@@ -20,6 +20,7 @@
  */
 
 import type { Db } from "../db.js";
+import { FIXING_WORD, isFixJob } from "../fixes.js";
 
 interface Words {
   /** What the line says, with `#N` where the issue's number goes and `{start}` where a start's words go. */
@@ -41,6 +42,7 @@ export const NOTICES = {
   closed: { done: "Closed #N", again: "#N is already closed" },
   reopened: { done: "Reopened #N", again: "#N is already open" },
   started: { done: "Started {start}", again: "Already started {start}" },
+  fix_started: { done: "{start}", again: "Already {start}" },
   test_started: { done: "Test agent started in {account}", again: "Test agent already started in {account}" },
   test_failed: { done: "The test agent did not start in {account}. Its row says why.", again: "The test agent did not start in {account}. Its row says why." },
   address_stored: { done: "Start address stored", again: "Start address already stored" },
@@ -143,12 +145,15 @@ export async function noticeOf(db: Db, params: URLSearchParams): Promise<Notice 
   }
   if (text.includes("{start}") || text.includes("{account}")) {
     const id = numberOf(params.get("start"));
-    const { rows } = id === null ? { rows: [] } : await db.query<{ kind: string; issue: number | null; label: string }>("select kind, issue, account_label as label from console.agent_starts where id = $1", [id]);
+    const { rows } =
+      id === null ? { rows: [] } : await db.query<{ kind: string; issue: number | null; label: string; job: string | null }>("select kind, issue, account_label as label, job from console.agent_starts where id = $1", [id]);
     const row = rows[0];
     const account = row?.label ?? "the account";
-    const startWords = row ? `${KIND_WORD[row.kind] ?? "an agent"}${row.issue !== null ? ` on #${row.issue}` : ""} in ${row.label}` : "an agent";
-    text = text.replace("{start}", startWords).replace("{account}", account);
-    if (row?.issue != null) link = { href: `/issues/${row.issue}`, text: `#${row.issue}` };
+    // A fix on a pull request (#7052) says what it is doing: "Fixing conflicts on #7046 in Frapp Devs Admin".
+    const fixing = row?.kind === "chore" && isFixJob(row.job) ? FIXING_WORD[row.job].replace(/^./, (first) => first.toLowerCase()) : null;
+    const startWords = row ? `${fixing ?? KIND_WORD[row.kind] ?? "an agent"}${row.issue !== null ? ` on #${row.issue}` : ""} in ${row.label}` : "an agent";
+    text = text.replace("{start}", startWords).replace("{account}", account).replace(/^./, (first) => first.toUpperCase());
+    if (row?.issue != null) link = { href: `/${row.kind === "chore" ? "pulls" : "issues"}/${row.issue}`, text: `#${row.issue}` };
   }
   return { kind: code === "test_failed" ? "bad" : "ok", words: text, ...(link ? { link } : {}) };
 }

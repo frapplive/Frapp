@@ -148,7 +148,7 @@ describe("a form's one-time value", () => {
 
 /** A console with everything a person can press: issues on GitHub, an account that can be started, a plan's card, a gap, a lesson, an agent, a connection and a new error. */
 async function desk() {
-  const items: Stored[] = [issue(1), issue(2, { labelled: ["P2"] }), issue(3, { labelled: ["triage", "P2"] }), issue(4, { labelled: ["P2"] })];
+  const items: Stored[] = [issue(1), issue(2, { labelled: ["P2"] }), issue(3, { labelled: ["triage", "P2"] }), issue(4, { labelled: ["P2"] }), issue(5, { title: "Pull 5", pull_request: { merged_at: null } })];
   const db = await testDatabase();
   open.push(db);
   await storeItems(db, items, NOON);
@@ -160,6 +160,12 @@ async function desk() {
     [OWNER.id, OWNER.login, NOON],
   );
   const connection = Number(rows[0]?.id);
+  // A pull request that conflicts with main, for "Fix conflicts" (#7052).
+  await db.query(
+    "insert into console.github_pulls (number, head_sha, head_ref, base_ref, mergeable, mergeable_state, auto_merge, checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+      "values (5, $1, 'claude/5', 'main', false, 'dirty', false, 1, 1, 0, 0, '[]'::jsonb, 'none', false, $2, $2)",
+    ["a".repeat(40), NOON],
+  );
   await db.query(
     "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, 'claude', $3, $3, 1, 'working', $3)",
     [AGENT, connection, NOON],
@@ -218,6 +224,8 @@ describe("every POST route a person presses", () => {
     { name: "file a new error", path: "/errors/4242/file", form: {}, code: "error_filed" },
     { name: "ask @Claude again", path: `/hub/dev/${ids.asked}/ask`, form: {}, code: "asked_again" },
     { name: "save the stall settings", path: "/settings/stalls", form: { flag_hours: "6", release_hours: "24" }, code: "settings_saved" },
+    // Before the address is stored again: a fix is read from get_start, so it needs a task proven to call it.
+    { name: "fix a pull request's conflicts", path: "/pulls/5/fix", form: { back: "/pulls" }, code: "fix_started" },
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },
     { name: "start a test agent", path: "/settings/accounts/test", form: { label: "Account A" }, code: "test_started" },
     { name: "start an agent on an issue", path: "/issues/2/start", form: { kind: "plan", account: `${OWNER.id}:Account A` }, code: "started" },

@@ -39,6 +39,7 @@ import {
 } from "../work.js";
 import { checksWords as checksSaid, openPullState } from "../agent-state.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
+import { FIX_LABEL, FIXING_WORD, type FixJob, type FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
@@ -452,14 +453,28 @@ const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved
 /** Lines added and removed, the way a diff writes them. */
 const changes = (facts: PullFacts) => `<span class="add">+${count(facts.additions)}</span> <span class="del">\u2212${count(facts.deletions)}</span>`;
 
-function pullRow(pull: PullRow, now: Date): string {
+/** The fix views of a page's pull requests (fixes.ts `fixViews`): only the ones that draw something. */
+export type Fixes = ReadonlyMap<number, NonNullable<FixView>>;
+
+/** "Fix conflicts", "Fix CI" or both (#7052): one press starts the agent, and the page it was pressed on is where it lands. */
+const fixForm = (session: Session, number: number, job: FixJob, back: string) =>
+  post(session, `/pulls/${number}/fix`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">${FIX_LABEL[job]}</button>`, " data-once");
+
+/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. */
+const fixWords = (fix: NonNullable<FixView>) => (fix.kind === "fixing" ? FIXING_WORD[fix.job] : fix.kind === "on" ? fix.words : "");
+
+function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: NonNullable<FixView> | null = null): string {
   const facts = pull.facts;
   const open = pull.state === "open" || pull.state === "draft";
   const checks = open ? checksWords(facts) : { words: "", tone: "" };
   // The Review column is the board's: what stands between it and a merge on the review side, a conflict included,
   // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
   const conflicts = open && facts !== null && conflictsOf(facts);
-  const review = !open
+  const busy = fix && fix.kind !== "fix" ? fixWords(fix) : null;
+  // A fix under way, or another agent on it (#7052), takes the place of the conflict: one symbol, and the words of what is happening.
+  const review = busy
+    ? { words: escapeHtml(busy), tone: "" }
+    : !open
     ? { words: "", tone: "" }
     : facts?.review === "changes_requested"
       ? { words: REVIEW_WORD.changes_requested, tone: " bad" }
@@ -469,9 +484,11 @@ function pullRow(pull: PullRow, now: Date): string {
           ? { words: REVIEW_WORD.approved, tone: "" }
           : { words: facts ? (facts.review ? REVIEW_WORD.none : "Not read") : "", tone: " fa" };
   // A narrow screen drops the columns, so the reason goes under the title there.
-  const why = pull.ready?.state === "not_ready" && pull.ready.reasons[0] ? `<span class="why fa sm el">${escapeHtml(pull.ready.reasons.join(". "))}</span>` : "";
-  return (
-    `<a class="tb" href="/pulls/${pull.number}">${pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state])}` +
+  const reasons = busy ? [busy] : pull.ready?.state === "not_ready" ? pull.ready.reasons : [];
+  const why = reasons[0] ? `<span class="why fa sm el">${escapeHtml(reasons.join(". "))}</span>` : "";
+  const symbol = fix?.kind === "fixing" ? status("run", busy ?? "") : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
+  const row =
+    `<a class="tb" href="/pulls/${pull.number}">${symbol}` +
     `<span class="mono mu">#${pull.number}</span>` +
     `<span class="ttl"><span class="tt el">${escapeHtml(pull.title)}</span>${why}</span>` +
     person(pull.author, " x-on") +
@@ -479,15 +496,16 @@ function pullRow(pull: PullRow, now: Date): string {
     `<span class="x-rv el${review.tone}">${review.words}</span>` +
     `<span class="x-ch mono">${facts ? changes(facts) : ""}</span>` +
     person(pull.askedBy, " x-ask") +
-    `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`
-  );
+    `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`;
+  // The button can't sit inside the row's link, so a row with one is the link and the button side by side (styles.ts `.tbx`).
+  return fix?.kind === "fix" && session ? `<div class="tbx">${row}<div class="ra">${fixForm(session, pull.number, fix.job, "/pulls")}</div></div>` : row;
 }
 
-function pullsBody(board: PullBoard, now: Date): string {
+function pullsBody(board: PullBoard, now: Date, session: Session, fixes: Fixes): string {
   if (!board.copied) return notCopied();
   const group = (title: string, pulls: PullRow[], total: number, empty: string) =>
     `<section class="st"><div class="sec">${title} <span class="n">${count(total)}</span>${total > pulls.length ? `<span class="fa sm tail">The newest ${pulls.length}</span>` : ""}</div>` +
-    `<div class="grp">${pulls.length ? pulls.map((pull) => pullRow(pull, now)).join("") : emptyRow(empty)}</div></section>`;
+    `<div class="grp">${pulls.length ? pulls.map((pull) => pullRow(pull, now, session, fixes.get(pull.number) ?? null)).join("") : emptyRow(empty)}</div></section>`;
   const of = (state: Readiness["state"]) => board.open.filter((pull) => pull.ready?.state === state);
   const [ready, queued, notReady] = [of("ready"), of("queued"), of("not_ready")];
   return (
@@ -502,8 +520,8 @@ function pullsBody(board: PullBoard, now: Date): string {
   );
 }
 
-export function pullsPage(session: Session, board: PullBoard, now: Date): string {
-  return shell("/pulls", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now));
+export function pullsPage(session: Session, board: PullBoard, now: Date, fixes: Fixes = new Map()): string {
+  return shell("/pulls", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now, session, fixes));
 }
 
 // ── One issue or pull request ────────────────────────────────────────────────
@@ -535,6 +553,8 @@ interface ItemActs {
   now?: NowLine | null;
   /** A start held back because an agent is live on it: what to say, and the form's fields to send again with `again`. */
   confirm?: Confirm | null;
+  /** The fix views of its pull requests, or of itself for a pull request (#7052). */
+  fixes?: Fixes;
 }
 
 /** A start the page asks about first (#6950): who is live on it, and the start as it was asked for. */
@@ -593,18 +613,24 @@ function priorityMenu(item: Item, session: Session): string {
  * for its checks, its review, its base branch and the merge queue, under the
  * one thing they add up to. Merging itself stays on GitHub.
  */
-function mergeSection(item: Item, now: Date): string {
+function mergeSection(item: Item, now: Date, acts: ItemActs): string {
   const facts = item.facts;
-  const row = (symbol: string, name: string, words: string) =>
-    `<div class="r d">${symbol}<div class="bx"><div class="tt">${name}</div><div class="mt">${words}</div></div></div>`;
+  const row = (symbol: string, name: string, words: string, control = "") =>
+    `<div class="r d${control ? " ac" : ""}">${symbol}<div class="bx"><div class="tt">${name}</div><div class="mt">${words}</div></div>${control ? `<div class="ra">${control}</div>` : ""}</div>`;
   if (!facts) return section("Merging", row(status("idle", "Not read yet"), "Not read from GitHub yet", "Its checks and review are read within a few minutes of a change."));
   const base = escapeHtml(facts.baseRef ?? "main");
   const checks = facts.checks;
+  // "Fix conflicts" / "Fix CI" (#7052) sits on the row of what it fixes: the conflict's when there is one, else the checks'.
+  const fix = acts.fixes?.get(item.number) ?? null;
+  const fixOn: "base" | "checks" | null = fix ? (fix.job === "fix_ci" ? "checks" : "base") : null;
+  const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : "";
+  const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
+  const busySymbol = fix?.kind === "fixing" ? status("run", busy) : null;
   const failed = checks && checks.failed > 0 ? `: ${escapeHtml(checks.failedNames.join(", "))}${checks.failed > checks.failedNames.length ? " and more" : ""}` : "";
   const checksRow = !checks
     ? row(status("idle", "Not read"), "Checks", "Not read")
     : checks.failed > 0
-      ? row(status("bad", "Failed"), "Checks", `${count(checks.failed)} of ${count(checks.total)} failed${failed}`)
+      ? row(fixOn === "checks" && busySymbol ? busySymbol : status("bad", "Failed"), "Checks", `${count(checks.failed)} of ${count(checks.total)} failed${failed}${fixOn === "checks" && busy ? `. ${escapeHtml(busy)}` : ""}`, fixOn === "checks" ? control : "")
       : checks.running > 0
         ? row(status("run", "Running"), "Checks", `${count(checks.passed)} of ${count(checks.total)} passed, the rest running`)
         : checks.total === 0
@@ -618,7 +644,7 @@ function mergeSection(item: Item, now: Date): string {
         : row(status("idle", facts.review ? "None yet" : "Not read"), "Review", facts.review ? "None yet" : "Not read");
   const conflicts = conflictsOf(facts);
   const baseRow = conflicts
-    ? row(status("bad", "Conflict"), `Into ${base}`, `Conflicts with ${base}`)
+    ? row(fixOn === "base" && busySymbol ? busySymbol : status("bad", "Conflict"), `Into ${base}`, `Conflicts with ${base}${fixOn === "base" && busy ? `. ${escapeHtml(busy)}` : ""}`, fixOn === "base" ? control : "")
     : facts.mergeable === null
       ? row(status("idle", "Not known yet"), `Into ${base}`, "GitHub has not said whether it conflicts")
       : row(status(facts.mergeableState === "behind" ? "wt" : "ok", "No conflict"), `Into ${base}`, facts.mergeableState === "behind" ? `No conflict, behind ${base}` : "No conflict");
@@ -669,8 +695,16 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
         `${close ? `<div class="ra">${close}</div>` : ""}</div>`
       );
     }
-    const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : openPullState(pull).symbol;
-    const words = pullFactsWords(pull, now);
+    const fix = acts.fixes?.get(pull.number) ?? null;
+    const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
+    const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : fix?.kind === "fixing" ? "run" : openPullState(pull).symbol;
+    const words = pullFactsWords(pull, now) + (busy ? ` · ${busy.replace(/^./, (first) => first.toLowerCase())}` : "");
+    // With "Fix conflicts" or "Fix CI" (#7052), the row is the link and the button side by side, as for a merged pull request's Close.
+    if (fix?.kind === "fix")
+      return (
+        `<div class="r ac">${status(symbol, words)}<a class="bx el" href="${href}" rel="noreferrer">${escapeHtml(words)}</a>` +
+        `<div class="ra">${fixForm(acts.session, pull.number, fix.job, hrefOf(item))}</div></div>`
+      );
     return `<a class="r" href="${href}" rel="noreferrer">${status(symbol, words)}<span class="fx">${escapeHtml(words)}</span>${icon("out", "cv")}</a>`;
   });
   if (rows.length === 0) {
@@ -716,7 +750,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
     ? stallRow(stalled, now) + `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
     : `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<span class="fx">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
       stallRow(acts.stall ?? null, now);
-  const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now) : "";
+  const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now, acts) : "";
   const linked = item.isPull
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
     : section("Pull requests", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("None yet."), item.linked.length ? { count: item.linked.length } : {});
@@ -815,7 +849,7 @@ export function itemPage(
   comments: Comments | null,
   now: Date,
   write: Writing,
-  said: { draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null } = {},
+  said: { draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null; fixes?: Fixes } = {},
 ): string {
   const acts: ItemActs = { session, write, ...said };
   const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: "/issues", label: "Back to issues" };
