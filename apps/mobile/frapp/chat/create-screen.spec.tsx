@@ -11,6 +11,9 @@ const state = vi.hoisted(() => ({
   ctx: { userId: "u1" } as Record<string, unknown> | null,
   post: vi.fn(),
   toasts: [] as { line: string; lasting?: boolean }[],
+  modules: "ready" as "ready" | "loading" | "offline" | "error",
+  pollsOn: true,
+  captured: [] as unknown[],
 }));
 
 vi.mock("react-native", async () => {
@@ -24,6 +27,20 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useCurrentChapter: () => ({ data: null, fetchStatus: "idle" }),
+  useChapterModulesRead: () => ({
+    status: state.modules,
+    isEnabled: (key: string) => key !== "polls" || state.pollsOn,
+    pollsEnabled: state.pollsOn,
+    retry: vi.fn(),
+  }),
+  paidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: false }),
+}));
+vi.mock("@sentry/react-native", () => ({
+  captureException: (error: unknown) => state.captured.push(error),
 }));
 vi.mock("@repo/chat-core/dispatch", async () => ({
   ...(await vi.importActual<typeof import("@repo/chat-core/dispatch")>(
@@ -51,6 +68,7 @@ import {
 } from "@repo/hooks/create-drafts";
 import { CREATE_CARD_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { CreateScreen } from "@/frapp/chat/create-screen";
+import { channelPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -63,17 +81,22 @@ describe("New poll on the phone", () => {
     state.ctx = { userId: "u1" };
     state.post.mockImplementation(async () => ({ ok: true }));
     state.toasts = [];
+    state.modules = "ready";
+    state.pollsOn = true;
+    state.captured = [];
+    // Opened from its conversation, which is under it.
+    vi.mocked(useRouter().canGoBack).mockReturnValue(true);
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
   });
 
-  const draw = async () => {
+  const draw = async (channelId = "c1") => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <CreateScreen kind="poll" channelId="c1" />
+          <CreateScreen kind="poll" channelId={channelId} />
         </FrappUi>,
       );
     });
@@ -182,14 +205,18 @@ describe("New poll on the phone", () => {
   });
 
   it("says why a poll didn't post and keeps it", async () => {
+    const cause = new Error("disk full");
     state.post.mockImplementation(async () => ({
       ok: false,
       error: "Offline queue is full",
+      cause,
     }));
     await draw();
     await fill();
     await press(CREATE_CARD_WORDS.createPoll);
     expect(screenText(tree!)).toContain("Offline queue is full");
+    // The cause goes to error reporting, as web's form sends it.
+    expect(state.captured).toEqual([cause]);
     expect(useRouter().back).not.toHaveBeenCalled();
     expect(keptCreateDraft("u1", "c1", "poll")).toBeDefined();
   });
@@ -271,5 +298,69 @@ describe("New poll on the phone", () => {
     await press(UNSAVED_CHANGES_WORDS.discard);
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
+  });
+
+  it("keeps the work on Keep editing", async () => {
+    await draw();
+    await type(CREATE_CARD_WORDS.question, "wings or pizza");
+    await press(`Close ${CREATE_CARD_WORDS.pollTitle}`);
+    await press(UNSAVED_CHANGES_WORDS.keep);
+    expect(useRouter().back).not.toHaveBeenCalled();
+    expect(field(CREATE_CARD_WORDS.question).props.value).toBe(
+      "wings or pizza",
+    );
+    expect(keptCreateDraft("u1", "c1", "poll")).toBeDefined();
+  });
+
+  it("keeps a draft per conversation", async () => {
+    await draw("c1");
+    await type(CREATE_CARD_WORDS.question, "wings or pizza");
+    act(() => tree?.unmount());
+    await draw("c2");
+    expect(field(CREATE_CARD_WORDS.question).props.value).toBe("");
+    expect(screenText(tree!)).not.toContain(
+      UNSAVED_CHANGES_WORDS.draftRestored,
+    );
+  });
+
+  it("doesn't go back when a post answers after the member left the form", async () => {
+    let answer: (value: { ok: true }) => void = () => undefined;
+    state.post.mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    await draw();
+    await fill();
+    await press(CREATE_CARD_WORDS.createPoll);
+    // A swipe back while it is on its way: nothing is offered twice.
+    act(() => tree?.unmount());
+    expect(keptCreateDraft("u1", "c1", "poll")).toBeUndefined();
+    await act(async () => answer({ ok: true }));
+    expect(useRouter().back).not.toHaveBeenCalled();
+  });
+
+  it("opens the conversation instead when a link reaches it with nothing under it", async () => {
+    vi.mocked(useRouter().canGoBack).mockReturnValue(false);
+    await draw();
+    expect(useRouter().replace).toHaveBeenCalledWith(channelPath("c1"));
+    expect(screenText(tree!)).not.toContain(CREATE_CARD_WORDS.pollTitle);
+  });
+
+  it("holds its commit by the plus's rules: a role without polls, or Polls off", async () => {
+    state.permissions = [];
+    await draw();
+    await fill();
+    expect(create_().props.accessibilityHint).toBe(
+      "Your role can't create polls.",
+    );
+    await press(CREATE_CARD_WORDS.createPoll);
+    expect(state.post).not.toHaveBeenCalled();
+
+    act(() => tree?.unmount());
+    state.permissions = ["polls:create"];
+    state.pollsOn = false;
+    await draw();
+    expect(create_().props.accessibilityHint).toBe(
+      "Polls are turned off in this chapter's Settings.",
+    );
   });
 });

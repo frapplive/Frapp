@@ -4,7 +4,7 @@ import {
   PLUS_MENU_RECONNECT,
   plusCreateForms,
   plusMenuModel,
-  type PlusMenuContext,
+  type PlusCreateContext,
 } from "@repo/chat-core/plus-menu";
 import type { OutgoingGif } from "@repo/chat-core/types";
 import {
@@ -35,10 +35,7 @@ import { useChapterModules } from "./chapter-modules";
  * composer adds `replying` and the photos staged, as web's does.
  */
 export type ComposerCreate = {
-  context: Omit<
-    PlusMenuContext,
-    "replying" | "attachmentNoun" | "attachmentsStaged" | "attachmentLimit"
-  >;
+  context: PlusCreateContext;
   drafts: ReadonlySet<CreateKind>;
   onOpen: (kind: CreateKind) => void;
 };
@@ -116,7 +113,7 @@ export function useComposerAttach(
   const picking = useRef(false);
   const { photos, addPhotos, removePhoto, retryPhoto, sendGif, viewerId } =
     chat;
-  const create = useComposerCreate(viewerId, channelId, isOffline, openCreate);
+  const create = useComposerCreate(viewerId, channelId, openCreate);
   const room = CHAT_PHOTO_LIMIT - photos.length;
   const requestUrl = requestUploadUrl.mutateAsync;
 
@@ -191,40 +188,49 @@ export function useComposerAttach(
 }
 
 /**
- * The plus's Poll, Event and Task for one channel, by the context web's
+ * What the plus's form rows read for one channel, by the context web's
  * conversation passes: the board's rows (`PLUS_MENU_CREATE_ROWS`), the
  * member's role (`plusCreateForms`), the chapter's modules and the
  * connection. Only the forms the phone has built yet are offered
- * (`PHONE_CREATE_ROWS`). Without `onOpen` there is no form to open, so no
- * rows.
+ * (`PHONE_CREATE_ROWS`). The form screen reads the same, so a form reached
+ * any other way than its row is held by the same rules (#7037).
  */
-function useComposerCreate(
-  viewerId: string | null,
-  channelId: string,
-  offline: boolean,
-  onOpen: ((kind: CreateKind) => void) | undefined,
-): ComposerCreate | null {
+export function usePlusCreateContext(): PlusCreateContext {
+  const { isOffline } = useConnection();
   const permissionsRead = useMyPermissions();
   const permissions = permissionsRead.data?.permissions as
     readonly string[] | undefined;
   const modules = useChapterModules();
+  return {
+    rows: PLUS_MENU_CREATE_ROWS.filter((row) =>
+      PHONE_CREATE_ROWS.includes(row),
+    ),
+    forms: plusCreateForms(permissions, permissionsRead.isError),
+    moduleStatus: modules.status,
+    isModuleEnabled: modules.isEnabled,
+    offline: isOffline,
+    // Read only by a form reached without its row; the plus draws no
+    // footer, as web's doesn't.
+    roleRetryHint: PHONE_ROLE_RETRY,
+  };
+}
+
+/** What the member does when their role couldn't be read, on the phone. */
+const PHONE_ROLE_RETRY = "Close this and try again.";
+
+/**
+ * The plus's Poll, Event and Task for one channel. Without `onOpen` there
+ * is no form to open, so no rows.
+ */
+function useComposerCreate(
+  viewerId: string | null,
+  channelId: string,
+  onOpen: ((kind: CreateKind) => void) | undefined,
+): ComposerCreate | null {
+  const context = usePlusCreateContext();
   const drafts = useKeptCreateKinds(viewerId, channelId);
   if (!onOpen) return null;
-  return {
-    context: {
-      rows: PLUS_MENU_CREATE_ROWS.filter((row) =>
-        PHONE_CREATE_ROWS.includes(row),
-      ),
-      forms: plusCreateForms(permissions, permissionsRead.isError),
-      moduleStatus: modules.status,
-      isModuleEnabled: modules.isEnabled,
-      offline,
-      // Read only by the footer, which the new plus doesn't draw (as web's).
-      roleRetryHint: "",
-    },
-    drafts,
-    onOpen,
-  };
+  return { context, drafts, onOpen };
 }
 
 /** The plus's forms built on the phone so far: Event and Task are 4g3. */

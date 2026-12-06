@@ -114,7 +114,12 @@ import { screenText } from "@/test/screen-text";
 import { opacity } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
-import { type ComposerAttach, useComposerAttach } from "./composer-attach";
+import { plusCreateRows } from "@repo/chat-core/plus-menu";
+import {
+  type ComposerAttach,
+  useComposerAttach,
+  useThreadGifAttach,
+} from "./composer-attach";
 import { stagedPhotoName } from "./staged-photos";
 
 function photo(
@@ -523,6 +528,46 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(made.context.offline).toBe(false);
     made.onOpen("poll");
     expect(openCreate).toHaveBeenCalledWith("poll");
+  });
+
+  it("greys Poll while the chapter's modules are read, and when that read failed", async () => {
+    const rowsNow = () =>
+      plusCreateRows(seen!.create!.context, {
+        replying: false,
+        photosStaged: 0,
+      });
+    state.modules = "loading";
+    await act(async () => {
+      tree = create(<Probe chat={chatOf()} openCreate={vi.fn()} />);
+    });
+    expect(rowsNow()).toEqual([
+      { kind: "poll", label: "Poll", why: "Still loading" },
+    ]);
+    state.modules = "error";
+    await act(async () => {
+      tree!.update(<Probe chat={chatOf()} openCreate={vi.fn()} />);
+    });
+    expect(rowsNow()[0]!.why).toBe("Couldn't check Settings");
+  });
+
+  it("leaves Poll out by the member's role, and while it can't be read", async () => {
+    state.permissions = [];
+    await act(async () => {
+      tree = create(<Probe chat={chatOf()} openCreate={vi.fn()} />);
+    });
+    expect(seen!.create!.context.forms).toContainEqual({
+      command: "poll",
+      roleAllows: false,
+    });
+    state.permissions = undefined;
+    state.permissionsFailed = true;
+    await act(async () => {
+      tree!.update(<Probe chat={chatOf()} openCreate={vi.fn()} />);
+    });
+    expect(seen!.create!.context.forms).toContainEqual({
+      command: "poll",
+      roleAllows: "unknown",
+    });
   });
 
   it("says which forms keep a draft in this channel, for this member", async () => {
@@ -1056,5 +1101,54 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     // The draft's pick of Maya isn't the edit's: nobody was picked here.
     expect(onSaveEdit).toHaveBeenCalledWith("m2", "Count me in, @Maya Kim", []);
     expect(onDraftPicksChange).not.toHaveBeenCalled();
+  });
+});
+
+describe("a thread reply's GIF (useThreadGifAttach)", () => {
+  let seen: ComposerAttach | null = null;
+  let tree: ReactTestRenderer | undefined;
+  function Probe(props: {
+    sendGif: Parameters<typeof useThreadGifAttach>[0];
+    onSent: () => void;
+    notSent: (error: string | null) => void;
+  }) {
+    seen = useThreadGifAttach(props.sendGif, props.onSent, props.notSent);
+    return null;
+  }
+  beforeEach(() => {
+    state.offline = false;
+    state.gifsAvailable = true;
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    seen = null;
+  });
+
+  it("holds a GIF alone, keeps the list at its end as it goes, and says why one didn't send", async () => {
+    const sendGif = vi.fn(async () => ({ error: "No signal." }));
+    const onSent = vi.fn();
+    const notSent = vi.fn();
+    await act(async () => {
+      tree = create(
+        <Probe sendGif={sendGif} onSent={onSent} notSent={notSent} />,
+      );
+    });
+    expect(seen!.pickPhotos).toBeNull();
+    expect(seen!.create).toBeNull();
+    await act(async () => seen!.gif!.send({ id: "g1" } as never));
+    expect(onSent).toHaveBeenCalledOnce();
+    expect(sendGif).toHaveBeenCalledWith({ id: "g1", provider: "KLIPY" });
+    expect(notSent).toHaveBeenCalledWith("No signal.");
+  });
+
+  it("is nothing where GIF search isn't set up", async () => {
+    state.gifsAvailable = false;
+    await act(async () => {
+      tree = create(
+        <Probe sendGif={vi.fn()} onSent={vi.fn()} notSent={vi.fn()} />,
+      );
+    });
+    expect(seen).toBeNull();
   });
 });

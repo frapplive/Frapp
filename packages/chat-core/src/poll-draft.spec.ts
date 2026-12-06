@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { CREATE_CARD_WORDS } from "@repo/validation";
 import {
   addPollOption,
   checkPollDraft,
@@ -6,6 +7,8 @@ import {
   POLL_CLOSE_CHOICES,
   pollCloseChoicesFor,
   pollCloseSummary,
+  pollClosesAmong,
+  pollDraftUnmet,
   DEFAULT_POLL_CLOSE,
   DUPLICATE_OPTION_PROBLEM,
   emptyPollDraft,
@@ -213,5 +216,28 @@ describe("pollDraftFromArgs (#3865)", () => {
     expect(pollDraftFromArgs('"Who is driving').question).toBe(
       "Who is driving",
     );
+  });
+});
+
+describe("the new look's Poll form rules (#6450, #7037)", () => {
+  it("falls back to the default for a kept Doesn't close the role lost", () => {
+    expect(pollClosesAmong(pollCloseChoicesFor(true), "never")).toBe("never");
+    expect(pollClosesAmong(pollCloseChoicesFor(false), "never")).toBe(
+      DEFAULT_POLL_CLOSE,
+    );
+    expect(pollClosesAmong(pollCloseChoicesFor(false), "1w")).toBe("1w");
+  });
+
+  it("says what Create poll waits for: the question, then two options", () => {
+    const blank = draft("", ["", ""]);
+    expect(pollDraftUnmet(blank, checkPollDraft(blank))).toBe(
+      CREATE_CARD_WORDS.needsQuestion,
+    );
+    const asked = draft("wings or pizza?", ["wings", ""]);
+    expect(pollDraftUnmet(asked, checkPollDraft(asked))).toBe(
+      CREATE_CARD_WORDS.needsOptions,
+    );
+    const ready = draft("wings or pizza?", ["wings", "pizza"]);
+    expect(pollDraftUnmet(ready, checkPollDraft(ready))).toBeNull();
   });
 });

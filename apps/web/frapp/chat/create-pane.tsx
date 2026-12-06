@@ -22,6 +22,8 @@ import {
   closesAtFor,
   emptyPollDraft,
   pollCloseChoicesFor,
+  pollClosesAmong,
+  pollDraftUnmet,
   removePollOption,
   setPollOption,
   type PollCloseChoice,
@@ -261,17 +263,9 @@ function PollForm({
   const guard = useUnsavedGuard({ changed: kept.changed });
   const titleRef = useFocusFirst();
   const choices = pollCloseChoicesFor(canCloseEarly);
-  // A kept "Doesn't close" from a role that has since lost closing.
-  const closes = choices.some((choice) => choice.id === draft.closes)
-    ? draft.closes
-    : "1d";
+  const closes = pollClosesAmong(choices, draft.closes);
   const checked = checkPollDraft(draft);
-  const unmet = checked.ok
-    ? null
-    : (checked.problem ??
-      (draft.question.trim()
-        ? CREATE_CARD_WORDS.needsOptions
-        : CREATE_CARD_WORDS.needsQuestion));
+  const unmet = pollDraftUnmet(draft, checked);
 
   const submit = () => {
     if (!checked.ok) return;

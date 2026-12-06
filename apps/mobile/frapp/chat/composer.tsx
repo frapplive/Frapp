@@ -14,7 +14,7 @@ import {
 import { useRecordMentionLabelFor } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
-import { plusMenuModel } from "@repo/chat-core/plus-menu";
+import { plusCreateRows } from "@repo/chat-core/plus-menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   apiTextLength,
@@ -377,20 +377,10 @@ export function Composer({
   // and GIF aren't.
   const create = takes ? attach.create : null;
   const createRows = create
-    ? plusMenuModel({
-        ...create.context,
+    ? plusCreateRows(create.context, {
         replying: target?.kind === "reply",
-        attachmentNoun: "photo",
-        attachmentsStaged: photos.length,
-        // Only the rows are read: Photo counts its own limit.
-        attachmentLimit: Number.MAX_SAFE_INTEGER,
-      }).rows.flatMap((row) =>
-        row.command === "poll" ||
-        row.command === "event" ||
-        row.command === "task"
-          ? [{ kind: row.command, label: row.label, why: row.disabledReason }]
-          : [],
-      )
+        photosStaged: photos.length,
+      })
     : [];
   const pickPhotos = takes ? attach.pickPhotos : null;
   const entries: MenuEntry[] = takes

@@ -1,6 +1,9 @@
+import { useEffect } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
+import * as Sentry from "@sentry/react-native";
 import { postPoll, SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
+import { plusCreateHold } from "@repo/chat-core/plus-menu";
 import {
   addPollOption,
   canAddPollOption,
@@ -9,6 +12,8 @@ import {
   closesAtFor,
   emptyPollDraft,
   pollCloseChoicesFor,
+  pollClosesAmong,
+  pollDraftUnmet,
   removePollOption,
   setPollOption,
   type PollCloseChoice,
@@ -24,6 +29,7 @@ import {
   POLL_QUESTION_MAX_LENGTH,
 } from "@repo/validation";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
+import { channelPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { IconButton } from "../ui/button";
@@ -37,6 +43,7 @@ import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { usePlusCreateContext } from "./composer-attach";
 
 /**
  * The plus's forms on the phone (#7037, step 4g2; the phone's half of web's
@@ -54,6 +61,13 @@ import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
  * The draft is kept per conversation (`useCreateDraft`, which web's pane
  * shares): a swipe back or Android's back keeps it, and the plus's row then
  * says "Draft". The X asks before it throws work away (principle 21).
+ *
+ * It is opened from its conversation, which stays under it and owns the
+ * outbox's flush (`useChatActionContext`). A link straight to it (nothing to
+ * go back to) opens the conversation instead, where its plus offers it. A
+ * form reached any other way is held by the plus's own rules
+ * (`plusCreateHold`): a role that can't make polls, or a chapter with Polls
+ * off, can't post one from here either.
  */
 export function CreateScreen({
   kind,
@@ -62,8 +76,13 @@ export function CreateScreen({
   kind: CreateKind;
   channelId: string;
 }) {
+  const router = useRouter();
+  const opened = router.canGoBack();
+  useEffect(() => {
+    if (!opened) router.replace(channelPath(channelId));
+  }, [opened, router, channelId]);
   // Event and Task arrive in 4g3; the plus offers only Poll until then.
-  if (kind !== "poll") return null;
+  if (!opened || kind !== "poll") return null;
   return <PollScreen channelId={channelId} />;
 }
 
@@ -83,20 +102,13 @@ function PollScreen({ channelId }: { channelId: string }) {
   // "Doesn't close" is offered by `polls:create`, today's rule on both
   // clients (`pollCloseChoicesFor`), as web's form reads it.
   const choices = pollCloseChoicesFor(can("polls:create", permissions));
-  // A kept "Doesn't close" from a role that has since lost closing.
-  const closes = choices.some((choice) => choice.id === draft.closes)
-    ? draft.closes
-    : "1d";
+  const closes = pollClosesAmong(choices, draft.closes);
   const checked = checkPollDraft(draft);
-  const unmet = checked.ok
-    ? null
-    : (checked.problem ??
-      (draft.question.trim()
-        ? CREATE_CARD_WORDS.needsOptions
-        : CREATE_CARD_WORDS.needsQuestion));
+  const hold = plusCreateHold(usePlusCreateContext(), "poll");
+  const unmet = hold.refused ?? pollDraftUnmet(draft, checked);
 
   const submit = () => {
-    if (!checked.ok) return;
+    if (!checked.ok || hold.loading || hold.refused) return;
     void kept.send(async () => {
       // Through the outbox like a message, so it queues offline; the
       // channel under this screen owns the flush (`useChatActionContext`).
@@ -111,7 +123,16 @@ function PollScreen({ channelId }: { channelId: string }) {
           multiple: draft.multiple,
         }),
       );
-      if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
+      if (!result.ok) {
+        // The sentence is the member's; the cause is for error reporting,
+        // as web's poll form reports it.
+        if ("cause" in result && result.cause) {
+          Sentry.captureException(result.cause, {
+            tags: { chat_send: "poll_form" },
+          });
+        }
+        return result.error || CREATE_CARD_WORDS.postFailed;
+      }
       // Posted, but this phone couldn't finish saving it: said until
       // closed, so nobody posts it twice.
       if (result.warning) toast({ line: result.warning, lasting: true });
@@ -139,7 +160,7 @@ function PollScreen({ channelId }: { channelId: string }) {
             label: CREATE_CARD_WORDS.createPoll,
             onPress: submit,
             unmet,
-            pending: kept.posting,
+            pending: kept.posting || hold.loading,
           }}
         />
       }

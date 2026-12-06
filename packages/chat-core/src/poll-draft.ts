@@ -1,4 +1,8 @@
-import { POLL_OPTIONS_MAX, POLL_OPTIONS_MIN } from "@repo/validation";
+import {
+  CREATE_CARD_WORDS,
+  POLL_OPTIONS_MAX,
+  POLL_OPTIONS_MIN,
+} from "@repo/validation";
 import { foldOptionLabel } from "./card-closing";
 import { tokenizeQuotedArgs } from "./integrations/parsers";
 
@@ -151,6 +155,37 @@ export function checkPollDraft(draft: PollDraft): PollDraftCheck {
     };
   }
   return { ok: true, question, options };
+}
+
+/**
+ * When a kept draft's poll closes, among the choices this member is offered:
+ * a draft kept with "Doesn't close" by a role that has since lost it falls
+ * back to the default. The new look's Poll form on both apps (#6450, #7037).
+ */
+export function pollClosesAmong(
+  choices: readonly { id: PollCloseChoice }[],
+  closes: PollCloseChoice,
+): PollCloseChoice {
+  return choices.some((choice) => choice.id === closes)
+    ? closes
+    : DEFAULT_POLL_CLOSE;
+}
+
+/**
+ * Why the new look's "Create poll" can't be pressed yet, or `null` (principle
+ * 13): the check's own problem, else the question, else the options.
+ */
+export function pollDraftUnmet(
+  draft: PollDraft,
+  checked: PollDraftCheck,
+): string | null {
+  if (checked.ok) return null;
+  return (
+    checked.problem ??
+    (draft.question.trim()
+      ? CREATE_CARD_WORDS.needsOptions
+      : CREATE_CARD_WORDS.needsQuestion)
+  );
 }
 
 export function canAddPollOption(draft: PollDraft): boolean {

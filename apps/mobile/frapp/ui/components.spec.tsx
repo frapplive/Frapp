@@ -1213,6 +1213,25 @@ describe("a toast", () => {
     ).toBe(false);
   });
 
+  it("a lasting one stays, with its Dismiss, until it is dismissed (#7037)", async () => {
+    vi.useFakeTimers();
+    await draw(
+      <>
+        <Text>The screen</Text>
+        <Toaster />
+      </>,
+    );
+    act(() =>
+      toast({ line: "Posted, but not saved on this phone.", lasting: true }),
+    );
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(texts()).toContain("Posted, but not saved on this phone.");
+    act(() => pressable(CONTROL_WORDS.dismiss).props.onPress());
+    expect(texts()).toEqual(["The screen"]);
+  });
+
   it("its action acts and takes it down, and it leaves by itself after five seconds", async () => {
     vi.useFakeTimers();
     await draw(
