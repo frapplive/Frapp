@@ -26,6 +26,11 @@ const GLYPH = {
   open: "chevron-right",
   expand: "chevron-down",
   check: "check",
+  /**
+   * Unread only, in the channel list's filters. Web draws its unread dot
+   * there; Feather's ring is the nearest glyph (#6980).
+   */
+  unread: "circle",
   /** Leaves the app: a link that opens somewhere else. */
   opens: "arrow-up-right",
 
