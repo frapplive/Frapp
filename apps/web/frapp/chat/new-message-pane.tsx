@@ -371,7 +371,7 @@ export function NewMessagePane({
               onRemove={() => remove(userId)}
               removeLabel={NEW_MESSAGE_WORDS.remove(nameOf(userId))}
             >
-              {nameOf(userId)}
+              <EmojiText text={nameOf(userId)} />
             </Chip>
           ))}
           <input

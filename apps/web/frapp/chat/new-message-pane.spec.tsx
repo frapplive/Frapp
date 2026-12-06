@@ -14,6 +14,7 @@ import {
   takeFirstMessage,
 } from "./first-message";
 import { NewMessagePane } from "./new-message-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * A new message (R15Messages, #6450): who it is to, what a name finds, and
@@ -213,6 +214,26 @@ describe("who a new message is to", () => {
         name: NEW_MESSAGE_WORDS.remove("Ravi Shah"),
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it("draws emoji in a picked person's chip as Noto's, keeping the name (#6796)", async () => {
+    const before = NAMES.ravi!;
+    NAMES.ravi = "Ravi 🏈";
+    page.roster.data = Object.entries(NAMES).map(([user_id, display_name]) => ({
+      user_id,
+      display_name,
+    }));
+    try {
+      open([]);
+      await userEvent.type(to(), "ra{Enter}");
+      const chip = screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Ravi 🏈"),
+      }).parentElement!;
+      expect(chip).toHaveTextContent("Ravi 🏈");
+      expect(emojiSources(chip)).toContain(notoPath("🏈"));
+    } finally {
+      NAMES.ravi = before;
+    }
   });
 
   it("says nobody matches in one line", async () => {

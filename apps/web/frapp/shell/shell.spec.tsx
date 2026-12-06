@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { NEW_FRAPP_ROUTES } from "../preview.js";
+import { NEW_ADDRESS_ROUTES, NEW_FRAPP_ROUTES } from "../preview.js";
 import {
   NOTIFICATION_PLACE,
   type NotificationKind,
@@ -124,9 +124,14 @@ describe("the window's form", () => {
 describe("the shell's pages", () => {
   it("serves every page it names, and names every page it serves", () => {
     // The gallery is the one new route that is not a page of the app.
-    expect(SHELL_PAGES.map((page) => page.path).sort()).toEqual(
-      NEW_FRAPP_ROUTES.filter((route) => route !== "/gallery").sort(),
-    );
+    // A page under another (`/settings/appearance`) is served by the route
+    // above it, so it has no entry of its own in the routing's list.
+    const under = Object.keys(NEW_ADDRESS_ROUTES);
+    expect(
+      SHELL_PAGES.map((page) => page.path)
+        .filter((path) => !under.includes(path))
+        .sort(),
+    ).toEqual(NEW_FRAPP_ROUTES.filter((route) => route !== "/gallery").sort());
   });
 
   it("finds a page by its address and by an address under it", () => {
@@ -134,6 +139,11 @@ describe("the shell's pages", () => {
     expect(shellPageFor("/events/anything")?.title).toBe("Calendar");
     expect(shellPageFor("/eventsx")).toBeNull();
     expect(shellPageFor("/nowhere")).toBeNull();
+    // The nearer page wins, whatever order the table lists them in.
+    expect(shellPageFor("/settings")?.title).toBe("Settings");
+    expect(shellPageFor("/settings/appearance")?.title).toBe("Appearance");
+    expect(shellPageFor("/settings/appearance/x")?.title).toBe("Appearance");
+    expect(shellPageFor("/settings/other")?.title).toBe("Settings");
   });
 
   it("lights the row a page lives under: More for what More holds", () => {

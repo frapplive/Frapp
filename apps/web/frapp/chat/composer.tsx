@@ -768,7 +768,7 @@ export function Composer({
                     ? COMPOSER_WORDS.replyingTo
                     : COMPOSER_WORDS.forwardingFrom}{" "}
                   <span className="fr:font-semibold fr:text-text">
-                    {target.name}
+                    <EmojiText text={target.name} />
                   </span>
                 </>
               )}

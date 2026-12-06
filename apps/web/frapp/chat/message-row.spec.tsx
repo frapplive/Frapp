@@ -8,6 +8,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The toolbar's quick reactions (#6735, direction A): the member's own most
@@ -52,7 +53,7 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
   } as ChatMessage;
 }
 
-function draw(entry: ChatMessage) {
+function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
   const toggleReaction = vi.fn();
   const kit: RowKit = {
     viewerId: VIEWER,
@@ -72,6 +73,7 @@ function draw(entry: ChatMessage) {
     albumOfferOf: () => null,
     act: null,
     memberCount: null,
+    ...overrides,
   };
   render(
     <VirtuosoMockContext.Provider
@@ -200,5 +202,27 @@ describe("the toolbar's quick reactions", () => {
     expect(quickButtons()).toEqual(before);
     await userEvent.click(screen.getByRole("button", { name }));
     expect(toggleReaction).toHaveBeenNthCalledWith(2, expect.anything(), fire);
+  });
+});
+
+describe("emoji in people's names (#6796)", () => {
+  const SAM = `Sam ${String.fromCodePoint(0x1f3c8)}`;
+
+  it("draw the author's name over a run in Noto, keeping the characters", () => {
+    draw(message(), {
+      authorOf: () => ({ name: SAM, src: null, tint: null }),
+    });
+    const name = screen.getByText(/^Sam/, { selector: "span.fr\\:truncate" });
+    expect(name).toHaveTextContent(SAM);
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
+  });
+
+  it("draw the name in a reply's quote line in Noto", () => {
+    draw(message({ reply_to_id: "m0" }), {
+      quoteOf: () => ({ name: SAM, text: "see you there" }),
+    });
+    const quote = screen.getByRole("button", { name: /see you there/ });
+    expect(quote).toHaveTextContent(SAM);
+    expect(emojiSources(quote)).toEqual([notoPath("🏈")]);
   });
 });

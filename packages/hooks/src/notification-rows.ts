@@ -279,11 +279,34 @@ export function titleAroundName(
   if (!name) return null;
   // A whole word only: "Ann" must not take the start of "Announcement".
   const wordChar = /[\p{L}\p{N}\p{M}_]/u;
-  if (title.startsWith(name) && !wordChar.test(title.charAt(name.length))) {
-    return { before: "", name, after: title.slice(name.length) };
+  // Nor half an emoji: "Sam 👍" must not take the start of "Sam 👍🏽" (a
+  // renamed member, an older title), which would draw a bare skin tone.
+  const joins = (text: string) => {
+    const code = text.codePointAt(0) ?? 0;
+    return (
+      code === 0x200d || // zero-width joiner
+      code === 0xfe0e ||
+      code === 0xfe0f || // text or emoji presentation
+      code === 0x20e3 || // keycap
+      (code >= 0x1f3fb && code <= 0x1f3ff) || // skin tone
+      (code >= 0xe0020 && code <= 0xe007f) // flag tags
+    );
+  };
+  const after = title.slice(name.length);
+  if (
+    title.startsWith(name) &&
+    !wordChar.test(after.charAt(0)) &&
+    !joins(after)
+  ) {
+    return { before: "", name, after };
   }
   const start = title.length - name.length;
-  if (title.endsWith(name) && !wordChar.test(title.charAt(start - 1))) {
+  if (
+    title.endsWith(name) &&
+    !wordChar.test(title.charAt(start - 1)) &&
+    title.charAt(start - 1) !== "\u200D" &&
+    !joins(name)
+  ) {
     return {
       before: title.slice(0, title.length - name.length),
       name,
