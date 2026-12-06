@@ -556,9 +556,52 @@ describe("a message waiting to be forwarded on the phone", () => {
       holder = holder.parent;
     }
     expect(holder?.props.pointerEvents).toBe("none");
+    // Out of a screen reader's reach too, and deaf to a press that gets
+    // through anyway.
+    expect(holder?.props.accessibilityElementsHidden).toBe(true);
+    expect(holder?.props.importantForAccessibility).toBe("no-hide-descendants");
+    await act(async () => remove!.props.onPress?.({ nativeEvent: {} }));
+    expect(onCancelTarget).not.toHaveBeenCalled();
     await act(async () => land());
     expect(onCancelTarget).toHaveBeenCalledOnce();
     expect(field().props.editable).toBe(true);
+  });
+
+  it("sends the people picked in the note with it", async () => {
+    const onForward = vi.fn(async () => undefined);
+    const pick = { user_id: "u7", label: "Maya Kim" };
+    await draw({
+      draft: "For @Maya Kim",
+      draftPicks: { people: [pick], links: [] },
+      onDraftPicksChange: vi.fn(),
+      onForward,
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledWith("m1", "For @Maya Kim", [pick]);
+  });
+
+  it("keeps a message picked while another was on its way", async () => {
+    let land = () => undefined as void;
+    const onForward = vi.fn(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    const onDraft = vi.fn();
+    await draw({ draft: "For Friday", onForward, onCancelTarget, onDraft });
+    await press(COMPOSER_WORDS.send);
+    // Another message is picked for this conversation before the answer.
+    await draw({
+      draft: "For Friday",
+      onForward,
+      onCancelTarget,
+      onDraft,
+      target: { ...TARGET, messageId: "m2", text: "Bring cones" },
+    });
+    await act(async () => land());
+    // The note went with the first; the second still waits.
+    expect(onDraft).toHaveBeenCalledWith("");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(said()).toContain("Bring cones");
   });
 
   it("holds a note past a message's limit with the API's own line, before anything is sent", async () => {

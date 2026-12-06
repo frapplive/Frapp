@@ -332,6 +332,7 @@ function Conversation({
   // Forward (#7028): a message waits above the composer, where there is one.
   const forward = useForward({
     channelId: channel.id,
+    focused,
     canWait: !refusal,
     onLanded: followSend,
   });

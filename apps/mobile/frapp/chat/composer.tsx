@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   type GestureResponderEvent,
   Pressable,
@@ -150,6 +150,13 @@ export function Composer({
   // hear, and words written meanwhile aren't emptied with the note.
   const [saving, setSaving] = useState(false);
   const forwardOut = saving && forwarding !== null;
+  // What waits now, for a forward's answer to read: another message can be
+  // picked for this conversation while one is on its way.
+  const waitingId = useRef<string | null>(null);
+  const waitingNow = forwarding?.messageId ?? null;
+  useEffect(() => {
+    waitingId.current = waitingNow;
+  }, [waitingNow]);
   const list = useMentionList({
     field,
     text: draft,
@@ -181,9 +188,11 @@ export function Composer({
       setSaving(true);
       void onForward(of, note, list.picksFor(shown))
         .then(() => {
+          // The note went with it. The strip goes only if it still holds
+          // the message sent, never one picked while this was on its way.
           onDraft("");
           list.clearPicks();
-          onCancelTarget?.();
+          if (waitingId.current === of) onCancelTarget?.();
         })
         // Still waiting, with why it didn't go, in the picker's own words.
         .catch((error: unknown) =>
@@ -296,16 +305,23 @@ export function Composer({
               {emojiText(forwarding.text, "meta")}
             </Text>
           </View>
+          {/* While it is on its way the remove waits: dimmed, out of a
+              touch's and a screen reader's reach, and deaf to a press that
+              gets through anyway. */}
           <View
             style={forwardOut && styles.waiting}
             pointerEvents={forwardOut ? "none" : "auto"}
-            accessibilityState={{ disabled: forwardOut }}
+            accessibilityElementsHidden={forwardOut}
+            importantForAccessibility={
+              forwardOut ? "no-hide-descendants" : "auto"
+            }
           >
             <IconButton
               symbol="close"
               size="base"
               label={COMPOSER_WORDS.stopForwarding}
               onPress={() => {
+                if (forwardOut) return;
                 setHeld(null);
                 onCancelTarget?.();
               }}

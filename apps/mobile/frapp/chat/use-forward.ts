@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { randomClientId } from "@repo/api-sdk";
 import { mergeServerRow } from "@repo/chat-core/cache";
-import { forwardTargetLine, type ForwardTarget } from "@repo/chat-core/forward";
+import {
+  forwardSendKey,
+  forwardTargetLine,
+  forwardTargetNamesAuthor,
+  type ForwardSendKey,
+  type ForwardTarget,
+} from "@repo/chat-core/forward";
 import {
   stageForward,
   takeStagedForward,
@@ -35,8 +40,10 @@ import type { ComposerTarget } from "./composer";
  * where, and the message then waits above that conversation's composer.
  * Picked for another conversation, it is held for the moment it takes to
  * open (`staged-forward`) and that conversation is pushed; its screen takes
- * it as it mounts. Going back from it forwards nothing: the strip goes with
- * its screen.
+ * it as it comes to the front. Going back from it forwards nothing: the
+ * strip goes with its screen, and a forward the pushed screen never took (a
+ * conversation that didn't load) is let go as this one comes back to the
+ * front, since the phone keeps it mounted underneath, where web's leaves.
  *
  * A forward has no outbox: Send posts it, the row joins the timeline at
  * once (the Realtime echo merges by id, so it never doubles), and a toast
@@ -46,10 +53,13 @@ import type { ComposerTarget } from "./composer";
  */
 export function useForward({
   channelId,
+  focused,
   canWait,
   onLanded,
 }: {
   channelId: string;
+  /** The conversation is the screen in front (`useIsFocused`). */
+  focused: boolean;
   /**
    * The conversation has a composer for the message to wait above. The
    * picker offers what `can_post` doesn't refuse; where the two differ it
@@ -90,22 +100,24 @@ export function useForward({
       kind: "forward",
       messageId: waiting.messageId,
       // A copy the member's block list hides isn't named either.
-      name:
-        waiting.hidden === null && (sender_id || author_name)
-          ? resolveAuthorLabel({ sender_id, author_name }, nameFor, null)
-          : null,
+      name: forwardTargetNamesAuthor(waiting)
+        ? resolveAuthorLabel({ sender_id, author_name }, nameFor, null)
+        : null,
       text: forwardTargetLine(waiting),
     });
   };
-  // Taken in an effect, once: the names are read as it arrives.
+  // Taken in an effect, once, each time this conversation comes to the
+  // front: the names are read as it arrives. Taking lets go of one staged
+  // for any other conversation.
   const wait = useRef(waitToForward);
   useEffect(() => {
     wait.current = waitToForward;
   });
   useEffect(() => {
+    if (!focused) return;
     const waiting = takeStagedForward(channelId);
     if (waiting) wait.current(waiting);
-  }, [channelId]);
+  }, [channelId, focused]);
 
   const forwardTo = useCallback(
     (waiting: ForwardTarget, destination: ForwardDestination) => {
@@ -122,11 +134,10 @@ export function useForward({
   // One key per forward as written, so Send again after a lost answer finds
   // the forward already made rather than posting a second.
   const forwardSend = useForwardMessage().mutateAsync;
-  const key = useRef<{ of: string; key: string } | null>(null);
+  const key = useRef<ForwardSendKey | null>(null);
   const send = useCallback(
     async (messageId: string, note: string, mentionPicks: MentionPick[]) => {
-      const of = `${messageId}\u0000${note}`;
-      if (key.current?.of !== of) key.current = { of, key: randomClientId() };
+      key.current = forwardSendKey(key.current, messageId, note);
       const row = await forwardSend({
         messageId,
         channelId,
