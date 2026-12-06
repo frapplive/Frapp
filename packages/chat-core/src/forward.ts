@@ -4,6 +4,7 @@
  * phone and on web.
  */
 
+import { randomClientId } from "@repo/api-sdk";
 import { hiddenForwardedText, type BlockState } from "./blocks";
 import { replyPreviewText } from "./reply-preview";
 import type { ChatMessage, ForwardedFrom } from "./types";
@@ -89,4 +90,37 @@ export function forwardTargetLine(target: ForwardTarget): string {
   if (target.hidden !== null) return target.hidden;
   const { content, gif, attachment_count } = target.preview;
   return replyPreviewText({ content, gif, attachment_count });
+}
+
+/**
+ * Whether the strip above the composer may name who wrote the waiting
+ * message (#6524): never a copy the viewer's block list hides, and only
+ * where there is someone to name. One rule for web and the phone.
+ */
+export function forwardTargetNamesAuthor(target: ForwardTarget): boolean {
+  const { sender_id, author_name } = target.preview;
+  return target.hidden === null && Boolean(sender_id || author_name);
+}
+
+/** The idempotency key a forward as written is sent under. */
+export interface ForwardSendKey {
+  /** The message and the note the key stands for. */
+  of: string;
+  key: string;
+}
+
+/**
+ * The key for forwarding `messageId` with `note` (#6524): the one `held`
+ * already stands for the same message and note, so Send again after a lost
+ * answer finds the forward already made rather than posting a second;
+ * otherwise a fresh one. The caller drops what it holds once a forward
+ * lands, so the same message and note sent again is a new forward.
+ */
+export function forwardSendKey(
+  held: ForwardSendKey | null,
+  messageId: string,
+  note: string,
+): ForwardSendKey {
+  const of = `${messageId}\u0000${note}`;
+  return held?.of === of ? held : { of, key: randomClientId() };
 }

@@ -71,6 +71,7 @@ import { Composer, type ComposerSend } from "./composer";
 import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { useConversationMenu } from "./conversation-menu";
+import { useForward } from "./use-forward";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
 import { useMessageJump } from "./message-jump";
@@ -125,6 +126,10 @@ const FIRST_MESSAGE_NOT_QUEUED = "Couldn't queue that message. Try again.";
  * screens. A message the route names (`message=`), or one a pin or a search
  * hit asks for from a screen over this one (`jump-request.ts`), is gone to
  * by web's rules (`useMessageJump`).
+ *
+ * Forward in a message's sheet asks only where (#7028), and the message
+ * then waits above the composer of the conversation picked: this one, or
+ * one pushed over it (`useForward`).
  */
 export function ChannelScreen({
   channelId,
@@ -333,6 +338,17 @@ function Conversation({
     () => reactionToggle(viewerId, react, unreact),
     [viewerId, react, unreact],
   );
+  // Each send takes the list to the newest first (`Timeline`'s `follow`).
+  const [follow, setFollow] = useState(0);
+  // A GIF from the plus, and a forward that landed, go to the newest too.
+  const followSend = useCallback(() => setFollow((count) => count + 1), []);
+  // Forward (#7028): a message waits above the composer, where there is one.
+  const forward = useForward({
+    channelId: channel.id,
+    focused,
+    canWait: !refusal,
+    onLanded: followSend,
+  });
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -351,6 +367,7 @@ function Conversation({
     remove: chat.remove,
     markUnread,
     openThread: threads ? openThread : null,
+    forwardTo: forward.forwardTo,
   });
   const { openActions, heldId } = messageActions;
 
@@ -450,8 +467,6 @@ function Conversation({
     if (pagingOn) loadOlder();
   }, [pagingOn, loadOlder]);
 
-  // Each send takes the list to the newest first (`Timeline`'s `follow`).
-  const [follow, setFollow] = useState(0);
   // The words go with the people `@` picked and each `+` label as its
   // record's token; the draft's picks are spent with it by the channel.
   const { send } = chat;
@@ -488,8 +503,6 @@ function Conversation({
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
-  // A GIF from the plus goes to the newest too.
-  const followSend = useCallback(() => setFollow((count) => count + 1), []);
   const attach = useComposerAttach(chat, channel.id, followSend);
 
   if (chat.unavailable) {
@@ -577,6 +590,10 @@ function Conversation({
             draftPicks={chat.draftPicks}
             onDraftPicksChange={chat.setDraftPicks}
             attach={attach}
+            target={forward.target}
+            onCancelTarget={forward.cancel}
+            onForward={forward.send}
+            hold={forward.hold}
           />
         )}
       </View>
