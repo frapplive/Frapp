@@ -20,7 +20,7 @@ feature/xyz ──PR──▶ main (staging) ──Deploy production (dispatch a
 ```
 
 1. Feature branches are typically created from `main`.
-2. Feature PRs target `main`. Merging triggers staging deployments.
+2. Feature PRs target `main`, or the branch of an open PR they stack on until it merges ([`AGENTS.md` § Stacked pull requests](../../../AGENTS.md#stacked-pull-requests)). Merging to `main` triggers staging deployments.
 3. Test on staging domains (e.g. `app.staging.frapp.live`).
 4. When ready for production, run the **Deploy production** workflow and give it the
    commit SHA you want live.
