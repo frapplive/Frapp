@@ -35,9 +35,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     ],
   }),
   useMemberDisplayNames: () => ({
-    byId: { u1: "Elias Brandt", u2: "Ravi Shah" },
+    byId: { u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" },
     nameFor: (id: string) =>
-      ({ u1: "Elias Brandt", u2: "Ravi Shah" })[id] ?? null,
+      ({ u1: "Elias Brandt", u2: "Ravi Shah", u3: "Sam 🏈" })[id] ?? null,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -231,6 +231,22 @@ describe("the search pane", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
     await userEvent.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws a hit's author in Noto, keeping the characters", async () => {
+    search.answer = answer([hit("m3", "c1", "u3", "formal venue")]);
+    pane();
+    await userEvent.type(
+      screen.getByPlaceholderText(SIDE_PANE_WORDS.searchPlaceholder),
+      "formal",
+    );
+    const author = screen.getByText(/^Sam/, { selector: "span" });
+    expect(author).toHaveTextContent("Sam 🏈");
+    expect(
+      [...author.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
   });
 });
 

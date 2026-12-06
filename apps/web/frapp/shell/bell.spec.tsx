@@ -9,12 +9,14 @@ type Row = {
   body?: string | null;
   read_at?: string | null;
   created_at: string;
+  data?: Record<string, unknown>;
 };
 const state = vi.hoisted(() => ({
   rows: undefined as Row[] | undefined,
   isError: false,
   markOne: vi.fn(),
   markAll: vi.fn(),
+  names: {} as Record<string, string>,
 }));
 
 vi.mock("@repo/hooks", () => ({
@@ -28,7 +30,7 @@ vi.mock("@repo/hooks", () => ({
   useMarkNotificationRead: () => ({ mutate: state.markOne }),
   useMarkNotificationsRead: () => ({ mutate: state.markAll, isPending: false }),
   useMemberDisplayNames: () => ({
-    nameFor: () => null,
+    nameFor: (id: string) => state.names[id] ?? null,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -62,6 +64,7 @@ describe("the bell", () => {
     state.isError = false;
     state.markOne.mockReset();
     state.markAll.mockReset();
+    state.names = {};
   });
 
   it("says how many are unread in its name, and nothing when none are", () => {
@@ -115,6 +118,24 @@ describe("the bell", () => {
     expect(entry).toHaveTextContent("Sam: see you there 🎉");
     expect(entry.querySelector("img")?.getAttribute("src")).toBe(
       "/emoji/16.0.0/1f389.png",
+    );
+  });
+
+  it("draws emoji in the name in a row's title as Noto's, keeping the words (#6796)", async () => {
+    state.names = { sam: "Sam 🏈" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Sam 🏈 in #Social",
+        body: null,
+        data: { target: { screen: "chat" }, senderId: "sam" },
+      },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const name = within(panel).getByText(/^Sam/, { selector: "b" });
+    expect(name).toHaveTextContent("Sam 🏈");
+    expect(name.querySelector("img")?.getAttribute("src")).toBe(
+      "/emoji/16.0.0/1f3c8.png",
     );
   });
 

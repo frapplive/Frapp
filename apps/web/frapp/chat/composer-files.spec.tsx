@@ -583,3 +583,18 @@ describe("the plus's Poll, Event and Task (R6Composer, #6450 step 3c)", () => {
     ).toContain("Not while replying");
   });
 });
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws the name in the reply line as Noto's, keeping the characters", () => {
+    render(
+      <Harness
+        target={{ kind: "reply", messageId: "m1", name: "Sam 🏈", text: "hi" }}
+      />,
+    );
+    const name = screen.getByText(/^Sam/, { selector: "span" });
+    expect(name).toHaveTextContent("Sam 🏈");
+    expect(
+      [...name.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+  });
+});

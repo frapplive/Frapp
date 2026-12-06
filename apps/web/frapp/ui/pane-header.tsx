@@ -206,7 +206,7 @@ export function PaneHeader({
                   </h1>
                   {meta ? (
                     <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">
-                      {meta}
+                      <EmojiText text={meta} />
                     </p>
                   ) : null}
                 </div>
@@ -222,7 +222,7 @@ export function PaneHeader({
                   <EmojiText text={title} />
                 </h1>
                 <p className="fr:m-0 fr:shrink-0 fr:text-meta fr:text-text-muted">
-                  {meta}
+                  <EmojiText text={meta} />
                 </p>
               </div>
             ) : (

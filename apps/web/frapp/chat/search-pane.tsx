@@ -295,7 +295,7 @@ export function SearchPane({
                       <span className="fr:min-w-0 fr:flex-1">
                         <span className="fr:flex fr:items-baseline fr:gap-2">
                           <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:font-semibold">
-                            {author}
+                            <EmojiText text={author} />
                           </span>
                           <HoverWord
                             word={

@@ -734,3 +734,14 @@ describe("a GIF in a thread's reply (#6450 step 3b)", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws the person a direct thread is with, under its title, in Noto", () => {
+    pane({ name: "Sam 🏈", direct: true });
+    const line = screen.getByText(/^Sam/, { selector: "p" });
+    expect(line).toHaveTextContent("Sam 🏈");
+    expect(
+      [...line.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+  });
+});

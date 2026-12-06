@@ -210,6 +210,28 @@ describe("who a new message is to", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("draws emoji in a picked person's chip as Noto's, keeping the name (#6796)", async () => {
+    const before = NAMES.ravi!;
+    NAMES.ravi = "Ravi 🏈";
+    page.roster.data = Object.entries(NAMES).map(([user_id, display_name]) => ({
+      user_id,
+      display_name,
+    }));
+    try {
+      open([]);
+      await userEvent.type(to(), "ra{Enter}");
+      const chip = screen.getByRole("button", {
+        name: NEW_MESSAGE_WORDS.remove("Ravi 🏈"),
+      }).parentElement!;
+      expect(chip).toHaveTextContent("Ravi 🏈");
+      expect(
+        [...chip.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+      ).toContain("/emoji/16.0.0/1f3c8.png");
+    } finally {
+      NAMES.ravi = before;
+    }
+  });
+
   it("says nobody matches in one line", async () => {
     open();
     await userEvent.type(to(), "zzz");

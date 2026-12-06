@@ -217,12 +217,14 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                 <span className="fr:line-clamp-2 fr:text-label fr:text-text">
                   {around ? (
                     <>
-                      {around.before}
-                      <b className="fr:font-bold">{around.name}</b>
-                      {around.after}
+                      <EmojiText text={around.before} />
+                      <b className="fr:font-bold">
+                        <EmojiText text={around.name} />
+                      </b>
+                      <EmojiText text={around.after} />
                     </>
                   ) : (
-                    title
+                    <EmojiText text={title} />
                   )}
                 </span>
                 {row.body ? (

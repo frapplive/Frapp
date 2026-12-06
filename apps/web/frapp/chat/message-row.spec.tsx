@@ -52,7 +52,7 @@ function message(overrides: Partial<ChatMessage> = {}): ChatMessage {
   } as ChatMessage;
 }
 
-function draw(entry: ChatMessage) {
+function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
   const toggleReaction = vi.fn();
   const kit: RowKit = {
     viewerId: VIEWER,
@@ -72,6 +72,7 @@ function draw(entry: ChatMessage) {
     albumOfferOf: () => null,
     act: null,
     memberCount: null,
+    ...overrides,
   };
   render(
     <VirtuosoMockContext.Provider
@@ -200,5 +201,29 @@ describe("the toolbar's quick reactions", () => {
     expect(quickButtons()).toEqual(before);
     await userEvent.click(screen.getByRole("button", { name }));
     expect(toggleReaction).toHaveBeenNthCalledWith(2, expect.anything(), fire);
+  });
+});
+
+describe("emoji in people's names (#6796)", () => {
+  const SAM = `Sam ${String.fromCodePoint(0x1f3c8)}`;
+  const srcs = (element: HTMLElement) =>
+    [...element.querySelectorAll("img")].map((img) => img.getAttribute("src"));
+
+  it("draw the author's name over a run in Noto, keeping the characters", () => {
+    draw(message(), {
+      authorOf: () => ({ name: SAM, src: null, tint: null }),
+    });
+    const name = screen.getByText(/^Sam/, { selector: "span.fr\\:truncate" });
+    expect(name).toHaveTextContent(SAM);
+    expect(srcs(name)).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+  });
+
+  it("draw the name in a reply's quote line in Noto", () => {
+    draw(message({ reply_to_id: "m0" }), {
+      quoteOf: () => ({ name: SAM, text: "see you there" }),
+    });
+    const quote = screen.getByRole("button", { name: /see you there/ });
+    expect(quote).toHaveTextContent(SAM);
+    expect(srcs(quote)).toEqual(["/emoji/16.0.0/1f3c8.png"]);
   });
 });

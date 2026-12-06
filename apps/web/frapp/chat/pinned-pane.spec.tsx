@@ -162,3 +162,17 @@ describe("the pinned pane", () => {
     expect(screen.getByText(SIDE_PANE_WORDS.pinnedFailed)).toBeInTheDocument();
   });
 });
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws a pin's author in Noto, keeping the characters", () => {
+    // The mocked name is "Person <id>", so this sender reads "Person 🏈".
+    pins.data = [pin("a", { sender_id: "🏈" })];
+    pane();
+    const article = screen.getByRole("article");
+    const author = within(article).getByText(/^Person/);
+    expect(author).toHaveTextContent("Person 🏈");
+    expect(
+      [...author.querySelectorAll("img")].map((img) => img.getAttribute("src")),
+    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+  });
+});
