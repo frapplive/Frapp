@@ -499,3 +499,57 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
     });
   });
 });
+
+describe('LinkPreviewSweepService wake (#6061 step 5)', () => {
+  /** Lets the wake's fire-and-forget sweep run to the end. */
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  it('reads a sent link at once, without the reap', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row()]);
+    service.wake('look https://example.com/a');
+    await settle();
+    expect(previews.findPending).toHaveBeenCalledTimes(1);
+    expect(fetcher.fetchPreview).toHaveBeenCalledWith('https://example.com/a');
+    expect(previews.findGone).not.toHaveBeenCalled();
+  });
+
+  it('costs no read for a message with no link', async () => {
+    const { service, previews } = build();
+    service.wake('see you at chapter');
+    service.wake(null);
+    await settle();
+    expect(previews.findPending).not.toHaveBeenCalled();
+  });
+
+  it('sweeps once more when a wake lands mid-sweep, so the new row is not left to the tick', async () => {
+    const { service, previews } = build();
+    let release!: () => void;
+    previews.findPending.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve([]);
+        }),
+    );
+    const tick = service.handleLinkPreviewSweep();
+    await settle();
+    service.wake('https://example.com/b');
+    service.wake('https://example.com/c');
+    release();
+    await tick;
+    // The tick's read, then one more for both wakes; the reap runs once.
+    expect(previews.findPending).toHaveBeenCalledTimes(2);
+    expect(previews.findGone).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a failed wake and never throws', async () => {
+    const { service, previews } = build();
+    previews.findPending.mockRejectedValue(new Error('db down'));
+    expect(() => service.wake('https://example.com/a')).not.toThrow();
+    await settle();
+    // The next tick still runs: the failed wake left nothing held.
+    previews.findPending.mockResolvedValue([]);
+    await service.handleLinkPreviewSweep();
+    expect(previews.findGone).toHaveBeenCalledTimes(1);
+  });
+});

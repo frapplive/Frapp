@@ -58,7 +58,8 @@ const LINK_PREVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
  * and embeds). The message's Realtime UPDATE echo carries the card to every
  * open chat; until then, and whenever there is no card, the link shows plain.
  *
- * Every five seconds: claim each waiting row with a compare-and-set on its
+ * On each send or edit with a link (`wake`), and every 30 seconds as a
+ * fallback: claim each waiting row with a compare-and-set on its
  * attempt count (so of several API replicas only one reads it), read the
  * page through the guarded fetcher, copy its image into the private `chat`
  * bucket, and store the card only while the message still links that URL.
@@ -70,6 +71,8 @@ const LINK_PREVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 export class LinkPreviewSweepService {
   private readonly logger = new Logger(LinkPreviewSweepService.name);
   private running = false;
+  /** A wake came while a sweep was running: sweep once more when it ends. */
+  private sweepAgain = false;
 
   constructor(
     @Inject(CHAT_LINK_PREVIEW_REPOSITORY)
@@ -80,13 +83,57 @@ export class LinkPreviewSweepService {
     private readonly storage: IStorageProvider,
   ) {}
 
-  @ReportedCron(CronExpression.EVERY_5_SECONDS)
+  /**
+   * The fallback tick. A send or edit through the API wakes the sweep at
+   * once (`wake`), and the API runs one instance, so this tick is for what
+   * no wake reaches: a link the server posted itself, a read tried again
+   * after a break, and the images of gone rows. Every 30 seconds rather than
+   * every 5: each tick is two database reads even when nothing waits, and
+   * at 5 seconds that was 24 calls a minute, more than every other scheduled
+   * job together (#6061 step 5).
+   */
+  @ReportedCron(CronExpression.EVERY_30_SECONDS)
   async handleLinkPreviewSweep(): Promise<void> {
-    if (this.running) return;
+    await this.runSweep(true);
+  }
+
+  /**
+   * Reads a just-sent or just-edited message's link now instead of at the
+   * next tick. Takes the message's text and does nothing when it holds no
+   * `://` at all, so a plain message costs no read; a text that only looks
+   * like a link costs one read that finds nothing. Never throws: a failed
+   * wake leaves the row for the tick.
+   */
+  wake(text: string | null | undefined): void {
+    if (!text?.includes('://')) return;
+    this.runSweep(false).catch((error: unknown) => {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'link-preview-wake',
+        message: 'link preview wake failed; the next tick reads it',
+        error,
+      });
+    });
+  }
+
+  /**
+   * One sweep at a time per process. A wake that lands while one is running
+   * asks it to look once more when it ends, since its read may have been
+   * made before the new row was queued.
+   */
+  private async runSweep(reap: boolean): Promise<void> {
+    if (this.running) {
+      this.sweepAgain = true;
+      return;
+    }
     this.running = true;
     try {
-      await this.sweep(Date.now());
-      await this.reapGone();
+      for (let reapNow = reap; ; reapNow = false) {
+        this.sweepAgain = false;
+        await this.sweep(Date.now());
+        if (reapNow) await this.reapGone();
+        if (!this.sweepAgain) break;
+      }
     } finally {
       this.running = false;
     }
