@@ -21,25 +21,29 @@ const symbol = (state: ChipState) => `<span class="s ${CHIP[state].kind}" aria-h
 
 const latestMs = (row: UptimeRow) => (row.latest && row.latest.status !== null ? `${count(row.latest.ms)} ms` : "");
 
-function chipInner(name: string, state: ChipState, ms: string): string {
-  return `${symbol(state)}<span class="hn">${escapeHtml(name)}</span>${ms ? `<span class="hm num">${escapeHtml(ms)}</span>` : ""}<span class="vh">: ${escapeHtml(CHIP[state].word)}</span>`;
+function chipInner(name: string, state: ChipState, ms: string, word = CHIP[state].word): string {
+  return `${symbol(state)}<span class="hn">${escapeHtml(name)}</span>${ms ? `<span class="hm num">${escapeHtml(ms)}</span>` : ""}<span class="vh">: ${escapeHtml(word)}</span>`;
 }
 
 /**
  * The chips across the top of Health, one per service. The console's own
  * chip opens to its rows (release, database, backups, the GitHub copy and
- * the rest), which used to be the page's long "This console" list; `consoleDown`
- * turns it red when the console can't reach its database, whatever its probe said.
+ * the rest), which used to be the page's long "This console" list. When one
+ * of those rows is amber or red (`trouble`), the chip is at least amber, says
+ * a row needs a look, and is drawn open, so a failing row is never hidden.
  */
-export function statusChips(rows: readonly UptimeRow[], consoleRows: string, { consoleDown = false }: { consoleDown?: boolean } = {}): string {
+export function statusChips(rows: readonly UptimeRow[], consoleRows: string, { trouble = false }: { trouble?: boolean } = {}): string {
   const own = rows.find((row) => row.target.key === "console");
   const others = rows.filter((row) => row.target.key !== "console");
   const chips = others
     .map((row) => `<a class="hc" href="#uptime-${escapeHtml(row.target.key)}" title="${escapeHtml(`${row.target.name}: ${CHIP[row.chip].word}`)}">${chipInner(row.target.name, row.chip, latestMs(row))}</a>`)
     .join("");
-  const ownState: ChipState = consoleDown ? "down" : (own?.chip ?? "none");
+  const probed: ChipState = own?.chip ?? "none";
+  const ownState: ChipState = trouble && (probed === "up" || probed === "none") ? "warn" : probed;
+  const word = trouble ? "A row needs a look" : CHIP[ownState].word;
+  // The id keeps it open or closed across a live redraw (script.ts keys a section by id before its summary's words, which change with each check).
   const ownChip =
-    `<details class="hcd"><summary class="hc" title="${escapeHtml(`Console: ${CHIP[ownState].word}. Open for its details`)}">${chipInner("Console", ownState, own ? latestMs(own) : "")}` +
+    `<details class="hcd" id="console-rows"${trouble ? " open" : ""}><summary class="hc" title="${escapeHtml(`Console: ${word}. Open for its details`)}">${chipInner("Console", ownState, own ? latestMs(own) : "", word)}` +
     `<svg class="cv" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></summary>` +
     `<div class="grp hcp">${consoleRows}</div></details>`;
   return `<div class="hcs" role="group" aria-label="Status">${chips}${ownChip}</div>`;

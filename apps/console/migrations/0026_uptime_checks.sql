@@ -1,9 +1,9 @@
 -- Uptime on Health (#7071, src/uptime.ts).
 --
--- The console checks five services itself: the console, the API and the web
--- app, production and staging. Production targets and the console are checked
--- every minute, staging every 15 minutes (so the staging API, which scales to
--- zero, is not kept awake all day). One row per check. Health draws a 30-day
+-- The console checks four services itself: the console, the production API, and
+-- the web app in production and staging. Production and the console are checked
+-- every minute, web staging every 15 minutes. The staging API is not checked:
+-- it scales to zero and a regular check would keep it billed. One row per check. Health draws a 30-day
 -- strip per service from these rows and a status chip from the newest ones.
 -- The hourly job deletes rows older than 31 days.
 create table console.uptime_checks (

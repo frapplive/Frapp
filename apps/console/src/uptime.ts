@@ -1,14 +1,16 @@
 import type { Db } from "./db.js";
 
 /**
- * Uptime on Health (#7071): the console checks five services itself, keeps
+ * Uptime on Health (#7071): the console checks four services itself, keeps
  * one row per check (migration 0026), and Health draws a status chip from
  * the newest checks and a 30-day strip from the days.
  *
  * This is a picture, not the pager: Google's uptime check and Sentry's
  * monitor still raise the alarms (docs/ops/alert-routing.md). When the
- * console itself is down it writes no rows, so its own strip shows those
- * minutes as no data, never as down.
+ * console itself is down, or can't reach its database, it writes no rows:
+ * those minutes are missing from its strip's count, not counted as down, so
+ * a day it was down for an hour can still read 100%. The cell's number of
+ * checks is where such a gap shows.
  */
 
 /** How a check's answer is judged. */
@@ -30,14 +32,15 @@ export interface Target {
 }
 
 /**
- * Staging is checked every 15 minutes, not every one: the staging API scales
- * to zero, and a check every minute would keep it awake all day (alert-routing.md
- * records a staging uptime check offered and not picked for that reason).
+ * The staging API is not checked. It scales to zero, Cloud Run bills the
+ * ~15 minutes after every request, and any regular check keeps it billed all
+ * day, which Paul ruled out (docs/ops/deployment/cloud-run.md § Why staging
+ * sleeps). Whether to pay for it is his call (#7084). Web staging
+ * is on Vercel and costs nothing to ask; it is checked every 15 minutes.
  */
 export const TARGETS: readonly Target[] = [
   { key: "console", name: "Console", url: "https://console.frapp.live/healthz", every: 1, rule: "answers" },
   { key: "api", name: "API production", url: "https://api.frapp.live/health/ready", every: 1, rule: "ready" },
-  { key: "api-staging", name: "API staging", url: "https://api-staging.frapp.live/health/ready", every: 15, rule: "ready" },
   { key: "web", name: "Web production", url: "https://app.frapp.live/", every: 1, rule: "answers" },
   { key: "web-staging", name: "Web staging", url: "https://app.staging.frapp.live/", every: 15, rule: "behind-wall" },
 ];
@@ -89,9 +92,12 @@ export async function probe(target: Target, { fetchImpl = fetch, now = () => new
   }
 }
 
-/** The targets due at this minute: every minute's always, a 15-minute one on the quarter hour. */
+/**
+ * The targets due at this minute: every minute's always, a 15-minute one on the quarter hour. The minute is the
+ * nearest one, not the one begun, so a timer that fires a little early or late still lands on its minute.
+ */
 export function dueAt(at: Date, targets: readonly Target[] = TARGETS): Target[] {
-  const minute = Math.floor(at.getTime() / 60_000);
+  const minute = Math.round(at.getTime() / 60_000);
   return targets.filter((target) => minute % target.every === 0);
 }
 
@@ -160,10 +166,22 @@ export function stripDays(now: Date, length = STRIP_DAYS): string[] {
   return Array.from({ length }, (_, index) => utcDay(new Date(today - (length - 1 - index) * 86_400_000)));
 }
 
+type CountRow = { target: string; day: string; checks: number; ups: number };
+
+/**
+ * The closed days' counts, kept per database for the UTC day they were read on: a day that has ended gets no new
+ * rows, so Health counts 29 of its 30 days once a day and only today on each look.
+ */
+const closedDays = new WeakMap<Db, { today: string; rows: CountRow[] }>();
+
 /** What Health draws: a row per target, in `TARGETS` order. */
 export async function uptimeView(db: Db, now = new Date(), targets: readonly Target[] = TARGETS): Promise<UptimeRow[]> {
   const days = stripDays(now);
-  const since = new Date(`${days[0]}T00:00:00Z`);
+  const today = days.at(-1) as string;
+  const kept = closedDays.get(db);
+  const cached = kept?.today === today ? kept.rows : null;
+  // Count from today when the closed days are kept, else from the strip's first day.
+  const since = new Date(`${cached ? today : days[0]}T00:00:00Z`);
   // One query (Health's query budget, timing.spec.ts): the day counts, then the last three checks of each target, read from the last day only.
   const { rows } = await db.query<{ kind: "d" | "n"; target: string; day: string | null; checks: string | number | null; ups: string | number | null; at: Date | string | null; up: boolean | null; ms: number | null; status: number | null }>(
     "select 'd' as kind, target, to_char(at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*) as checks, count(*) filter (where up) as ups, null::timestamptz as at, null::boolean as up, null::integer as ms, null::smallint as status " +
@@ -172,11 +190,13 @@ export async function uptimeView(db: Db, now = new Date(), targets: readonly Tar
       "select 'n', target, null, null, null, at, up, ms, status from (select *, row_number() over (partition by target order by at desc) as n from console.uptime_checks where at >= $2) as recent where n <= 3",
     [since, new Date(now.getTime() - 86_400_000)],
   );
-  const byDay = rows.filter((row) => row.kind === "d");
+  const counted: CountRow[] = rows.filter((row) => row.kind === "d").map((row) => ({ target: row.target, day: String(row.day), checks: Number(row.checks), ups: Number(row.ups) }));
+  if (!cached) closedDays.set(db, { today, rows: counted.filter((row) => row.day < today) });
+  const byDay = cached ? [...cached, ...counted.filter((row) => row.day === today)] : counted;
   const newest = rows.filter((row) => row.kind === "n").sort((a, b) => new Date(b.at as Date).getTime() - new Date(a.at as Date).getTime());
   return targets.map((target) => {
-    const counted = new Map(byDay.filter((row) => row.target === target.key).map((row) => [String(row.day), { checks: Number(row.checks), ups: Number(row.ups) }]));
-    const strip = days.map((day) => ({ day, ...(counted.get(day) ?? { checks: 0, ups: 0 }) }));
+    const mine = new Map(byDay.filter((row) => row.target === target.key).map((row) => [row.day, { checks: row.checks, ups: row.ups }]));
+    const strip = days.map((day) => ({ day, ...(mine.get(day) ?? { checks: 0, ups: 0 }) }));
     const checks = strip.reduce((sum, one) => sum + one.checks, 0);
     const ups = strip.reduce((sum, one) => sum + one.ups, 0);
     const recent: Check[] = newest

@@ -277,8 +277,8 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   setTimeout(() => void keepSentry(), 10_000).unref();
   setInterval(() => void keepSentry(), 60_000).unref();
 
-  // Every minute: check the console, the API and the web app (uptime.ts, #7071), production every minute and
-  // staging every 15. A changed state reaches an open Health page.
+  // Every minute: check the console, the production API and the web app (uptime.ts, #7071), production every
+  // minute and web staging every 15. A changed state reaches an open Health page.
   const lastUp = new Map<string, boolean>();
   const keepUptime = async () => {
     try {
@@ -292,14 +292,19 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       console.error(JSON.stringify({ event: "uptime_failed", reason: reason(error) }));
     }
   };
-  // On the minute, so a 15-minute target falls on its quarter hour.
-  setTimeout(
-    () => {
+  // On the minute, so a 15-minute target falls on its quarter hour: each pass sets the next for the next minute's
+  // start, so the timer never drifts across a minute (`dueAt` takes the nearest minute for the same reason).
+  // A timer that fired just before the minute has already done that minute's pass, so the next waits for the one after.
+  const untilNextMinute = () => {
+    const wait = 60_000 - (Date.now() % 60_000);
+    return wait < 1_000 ? wait + 60_000 : wait;
+  };
+  const nextUptime = () =>
+    setTimeout(() => {
+      nextUptime();
       void keepUptime();
-      setInterval(() => void keepUptime(), 60_000).unref();
-    },
-    60_000 - (Date.now() % 60_000),
-  ).unref();
+    }, untilNextMinute()).unref();
+  nextUptime();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

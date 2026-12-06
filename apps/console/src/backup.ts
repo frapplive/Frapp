@@ -84,7 +84,7 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "tool_keys",
   // Ten minutes of one-time values for forms (once.ts): nothing to bring back.
   "form_once",
-  // Up to 31 days of uptime checks, about 220,000 rows (uptime.ts): a restored console starts its strips again.
+  // Up to 31 days of uptime checks, about 140,000 rows (uptime.ts): a restored console starts its strips again.
   "uptime_checks",
 ]);
 const FORMAT = 1;

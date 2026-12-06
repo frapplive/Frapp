@@ -429,12 +429,12 @@ interface HealthView {
   granted: Granted | null;
   /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
   manager: ManagerHealth | null;
-  /** Sentry's lines under This console, and the "New errors" group, already drawn (error-pages.ts). */
+  /** Sentry's lines under the Console chip, and the "New errors" group, already drawn (error-pages.ts). */
   sentry?: string;
   errors?: string;
   /** Where requests' time went since this process started (timing.ts); only Health reads it. */
   speed?: Speed;
-  /** Each service's uptime (#7071, uptime.ts), for the chips and the Uptime card; left out, neither is drawn. */
+  /** Each service's uptime (#7071, uptime.ts), for the chips and the Uptime card; left out, the console's chip alone is drawn, grey. */
   uptime?: readonly UptimeRow[];
 }
 
@@ -623,15 +623,14 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, s
     ? line(CHECK_SYMBOL[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
     : emptyRow(repo ? "No run found." : "Not loaded.");
 
-  // With uptime read, the console's rows fold into its chip at the top (#7071); without, they stay a section.
-  const top = health.uptime ? statusChips(health.uptime, consoleRows, { consoleDown: !health.databaseReachable }) : "";
+  // The console's rows fold into its chip at the top (#7071); an amber or red one opens it (`status` writes every symbol).
+  const top = statusChips(health.uptime ?? [], consoleRows, { trouble: /class="s (?:bad|wt)"/.test(consoleRows) });
   return (
     top +
     `<div class="g21"><div class="stack">` +
     (health.uptime ? uptimeSection(health.uptime) : "") +
     section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
     (health.errors ?? "") +
-    (health.uptime ? "" : section("This console", consoleRows)) +
     `</div><div class="stack">` +
     section("Deploys", deploys) +
     section("Builds", builds) +

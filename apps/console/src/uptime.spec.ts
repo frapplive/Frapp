@@ -78,9 +78,18 @@ describe("one check", () => {
 
 describe("which targets are due", () => {
   it("is every one-minute target each minute, and a 15-minute one on the quarter hour", () => {
-    expect(dueAt(new Date("2026-12-06T17:00:00Z")).map((one) => one.key)).toEqual(["console", "api", "api-staging", "web", "web-staging"]);
-    expect(dueAt(new Date("2026-12-06T17:01:30Z")).map((one) => one.key)).toEqual(["console", "api", "web"]);
-    expect(dueAt(new Date("2026-12-06T17:15:00Z")).map((one) => one.key)).toContain("api-staging");
+    expect(dueAt(new Date("2026-12-06T17:00:00Z")).map((one) => one.key)).toEqual(["console", "api", "web", "web-staging"]);
+    expect(dueAt(new Date("2026-12-06T17:01:20Z")).map((one) => one.key)).toEqual(["console", "api", "web"]);
+    expect(dueAt(new Date("2026-12-06T17:15:00Z")).map((one) => one.key)).toContain("web-staging");
+  });
+
+  it("takes the nearest minute, so a timer a little early or late still lands on its quarter hour", () => {
+    expect(dueAt(new Date("2026-12-06T17:14:59.900Z")).map((one) => one.key)).toContain("web-staging");
+    expect(dueAt(new Date("2026-12-06T17:15:00.400Z")).map((one) => one.key)).toContain("web-staging");
+  });
+
+  it("never checks the staging API, which a regular check would keep billed all day", () => {
+    expect(TARGETS.map((one) => one.url)).not.toContain("https://api-staging.frapp.live/health/ready");
   });
 });
 
@@ -125,7 +134,7 @@ describe("stored checks", () => {
     const db = await database();
     const ok = (async (url: string) => new Response(url.includes("/health/ready") ? '{"status":"ok"}' : "ok", { status: 200 })) as unknown as typeof fetch;
     expect(await passAt(db, "2026-12-05T23:59:00Z", ok)).toHaveLength(3);
-    expect(await passAt(db, "2026-12-06T00:00:00Z", ok)).toHaveLength(5);
+    expect(await passAt(db, "2026-12-06T00:00:00Z", ok)).toHaveLength(4);
     const down = answer(503);
     await passAt(db, "2026-12-06T00:01:00Z", down);
 
@@ -136,19 +145,34 @@ describe("stored checks", () => {
     expect(api?.share).toBeCloseTo(2 / 3);
     expect(api?.chip).toBe("warn");
     expect(api?.latest).toMatchObject({ up: false, status: 503 });
-    const staging = view.find((row) => row.target.key === "api-staging");
+    const staging = view.find((row) => row.target.key === "web-staging");
     expect(staging?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 1, ups: 1 });
   });
 
-  it("are pruned after 31 days", async () => {
+  it("count the closed days once a day and today on every look", async () => {
     const db = await database();
     const ok = answer(200, '{"status":"ok"}');
-    await passAt(db, "2026-11-01T00:01:00Z", ok);
-    await passAt(db, "2026-12-01T00:01:00Z", ok);
-    expect(await pruneUptime(db, NOON)).toBe(3);
-    const { rows } = await db.query<{ n: number }>("select count(*)::int as n from console.uptime_checks");
-    expect(rows[0]?.n).toBe(3);
+    await passAt(db, "2026-12-05T12:00:00Z", ok);
+    await passAt(db, "2026-12-06T12:00:00Z", ok);
+    const at = new Date("2026-12-06T13:00:00Z");
+    expect((await uptimeView(db, at))[0]?.days.slice(-2).map((day) => day.checks)).toEqual([1, 1]);
+    await passAt(db, "2026-12-06T12:01:00Z", ok);
+    expect((await uptimeView(db, at))[0]?.days.slice(-2).map((day) => day.checks)).toEqual([1, 2]);
+    // The next day reads every closed day again, the one that just ended included.
+    expect((await uptimeView(db, new Date("2026-12-07T00:30:00Z")))[0]?.days.slice(-3).map((day) => day.checks)).toEqual([1, 2, 0]);
   });
+
+  it("are pruned once older than 31 days, and not a minute before", async () => {
+    const db = await database();
+    const day = 86_400_000;
+    for (const age of [31 * day + 60_000, 31 * day - 60_000]) {
+      await db.query("insert into console.uptime_checks (target, at, up, ms, status) values ('api', $1, true, 100, 200)", [new Date(NOON.getTime() - age)]);
+    }
+    expect(await pruneUptime(db, NOON)).toBe(1);
+    const { rows } = await db.query<{ n: number }>("select count(*)::int as n from console.uptime_checks");
+    expect(rows[0]?.n).toBe(1);
+  });
+
 });
 
 describe("the strip", () => {
@@ -195,13 +219,28 @@ describe("Health", () => {
     expect(html).toMatch(/<a class="hc" href="#uptime-api"[^>]*><span class="s ok"/);
     expect(html).toMatch(/<a class="hc" href="#uptime-web"[^>]*><span class="s wt"/);
     // The console's rows are under its chip, not a section of their own.
-    expect(html).toMatch(/<details class="hcd"><summary class="hc"[^>]*><span class="s ok"[\s\S]*Release/);
+    expect(html).toMatch(/<details class="hcd" id="console-rows"( open)?><summary class="hc"[^>]*>[\s\S]*Release/);
     expect(text).not.toContain("This console");
     expect(text).toContain("Uptime");
-    expect(html).toContain('id="uptime-api-staging"');
+    expect(html).toContain('id="uptime-web-staging"');
     expect(text).toContain("Every 15 min");
     expect(html).toContain("Dec 6: 100% up, 1 check");
     expect(html).toContain("Dec 5: no data");
+    // Web staging's cells say the sign-in wall counts as up; the others don't.
+    expect(html).toContain("Dec 6: 100% up, 1 check. Vercel&#39;s sign-in wall answering counts as up");
+    // 30 cells, each saying it in its label and its title.
+    expect(html.match(/sign-in wall answering counts as up/g)?.length).toBe(60);
+  });
+
+  it("opens the console's chip and makes it amber when one of its rows is, whatever its check said", async () => {
+    const db = await database();
+    await db.query("insert into console.uptime_checks (target, at, up, ms, status) values ('console', $1, true, 40, 200)", [new Date(NOON.getTime() - 60_000)]);
+    // A machine that keeps backups and has made none yet: "Last backup: None yet", an amber row.
+    running = await start({ db, now: () => NOON, backups: true });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const html = await (await browser.get("/health")).text();
+    expect(html).toMatch(/<details class="hcd" id="console-rows" open><summary class="hc" title="Console: A row needs a look[^"]*"><span class="s wt"/);
   });
 
   it("shows every service with no data before the first check", async () => {
@@ -209,7 +248,8 @@ describe("Health", () => {
     const browser = running.browser();
     await browser.signIn(OWNER);
     const html = await (await browser.get("/health")).text();
-    expect(html.match(/class="s idle"/g)?.length).toBeGreaterThanOrEqual(5);
+    for (const key of ["api", "web", "web-staging"]) expect(html).toMatch(new RegExp(`<a class="hc" href="#uptime-${key}"[^>]*><span class="s idle"`));
+    expect(html).toMatch(/<summary class="hc"[^>]*><span class="s idle"/);
     expect(textOf(html)).toContain("No data");
   });
 });
