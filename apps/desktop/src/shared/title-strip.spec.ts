@@ -1,5 +1,5 @@
 import { color, size } from "@repo/theme/tokens";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { WINDOW_BACKGROUND } from "./offline-page";
 import {
   appViewBounds,
@@ -7,8 +7,9 @@ import {
   arrowsInset,
   TITLE_STRIP_HEIGHT,
   titleStripHtml,
+  keepViewFitted,
   titleStripWindowOptions,
-  VIEW_LAYOUT_EVENTS,
+  VIEW_REFIT_DELAY_MS,
   WINDOW_BUTTON_GLYPH,
 } from "./title-strip";
 
@@ -22,13 +23,63 @@ describe("the window's title strip", () => {
     });
   });
 
-  it("fits the view again on every event that can change the window's size, not only resize", () => {
-    // Windows can maximize, restore or show a window without a resize that
-    // reports its new size; a view left at the old size runs past the
-    // window's bottom and hides the composer (12-06).
-    for (const event of ["resize", "maximize", "unmaximize", "restore", "show", "leave-full-screen"]) {
-      expect(VIEW_LAYOUT_EVENTS).toContain(event);
-    }
+  describe("keeping the view fitted (12-06: a page left taller than its window)", () => {
+    const emitter = () => {
+      const listeners = new Map<string, Array<() => void>>();
+      return {
+        on(event: string, listener: () => void) {
+          listeners.set(event, [...(listeners.get(event) ?? []), listener]);
+        },
+        off(event: string, listener: () => void) {
+          listeners.set(event, (listeners.get(event) ?? []).filter((each) => each !== listener));
+        },
+        emit(event: string) {
+          for (const listener of listeners.get(event) ?? []) listener();
+        },
+      };
+    };
+    const setUp = () => {
+      const win = emitter();
+      const displays = emitter();
+      const fit = vi.fn();
+      const pending: Array<() => void> = [];
+      const stop = keepViewFitted(win, displays, fit, (run, ms) => {
+        expect(ms).toBe(VIEW_REFIT_DELAY_MS);
+        pending.push(run);
+      });
+      const settle = () => pending.splice(0).forEach((run) => run());
+      return { win, displays, fit, settle, stop };
+    };
+
+    it("fits at once, and again once the size has settled", () => {
+      const { fit, settle } = setUp();
+      expect(fit).toHaveBeenCalledTimes(1);
+      settle();
+      expect(fit).toHaveBeenCalledTimes(2);
+    });
+
+    it.each(["resize", "maximize", "unmaximize", "restore", "show", "moved", "leave-full-screen"])(
+      "fits again on %s, not only on resize",
+      (event) => {
+        const { win, fit, settle } = setUp();
+        settle();
+        fit.mockClear();
+        win.emit(event);
+        settle();
+        expect(fit).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it("fits again when a display's scale changes, and stops listening when the window closes", () => {
+      const { displays, fit, settle, stop } = setUp();
+      settle();
+      fit.mockClear();
+      displays.emit("display-metrics-changed");
+      expect(fit).toHaveBeenCalledTimes(1);
+      stop();
+      displays.emit("display-metrics-changed");
+      expect(fit).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("never gives the view a negative size while a window is collapsing", () => {

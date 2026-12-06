@@ -19,10 +19,9 @@ import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
 import { closeAction, closeQuestion } from "../shared/close-choice";
 import {
   appViewBounds,
+  keepViewFitted,
   titleStripHtml,
   titleStripWindowOptions,
-  VIEW_LAYOUT_EVENTS,
-  VIEW_REFIT_DELAY_MS,
 } from "../shared/title-strip";
 import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
@@ -207,20 +206,10 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     const [width = 0, height = 0] = win.getContentSize();
     view.setBounds(appViewBounds({ width, height }));
   };
-  // Fitted on every event that can change the content size, and again a
-  // moment later, once the size has settled. On 12-06 a Windows window that
-  // had restarted for an update was left with its page taller than the
-  // window, cutting off the composer and the account button, until the app
-  // restarted again: the view had kept a size the window no longer had.
-  const layout = (): void => {
-    fit();
-    setTimeout(fit, VIEW_REFIT_DELAY_MS);
-  };
-  layout();
-  for (const event of VIEW_LAYOUT_EVENTS) (win as NodeJS.EventEmitter).on(event, layout);
-  const onDisplayChange = (): void => layout();
-  screen.on("display-metrics-changed", onDisplayChange);
-  win.on("closed", () => screen.off("display-metrics-changed", onDisplayChange));
+  // The view is refitted on every event that can change the content size,
+  // not only `resize` (12-06: a page left taller than its window).
+  const stopFitting = keepViewFitted(win, screen, fit);
+  win.on("closed", stopFitting);
   // Typing goes to the web app, never to the strip.
   win.on("focus", () => view.webContents.focus());
   // A view's page outlives its window unless it is closed by hand.
