@@ -1,3 +1,4 @@
+import { ASK_COPY } from "./ask";
 import { isModuleEnabled } from "./module-enablement";
 import { can, canAll, canAny, canCreateChannel } from "./permissions";
 import type { TenantKind } from "./tenant-slug";
@@ -54,7 +55,7 @@ export const SHELL_WORDS = {
   /** The phone's tab for channels; web has the channel list in its place. */
   chat: "Chat",
   /** The assistant's name, on its page and its doors. */
-  ask: "Frapp Intelligence",
+  ask: ASK_COPY.name,
 } as const;
 
 /**
@@ -234,7 +235,7 @@ export const SWITCH_CHAPTER_FAILED =
 
 /** "Ask Frapp Intelligence about "banquet"", the row a search always ends on. */
 export function askAboutLabel(query: string): string {
-  return `Ask Frapp Intelligence about "${query.trim()}"`;
+  return `Ask ${ASK_COPY.name} about "${query.trim()}"`;
 }
 
 /**

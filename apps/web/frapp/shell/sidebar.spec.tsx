@@ -148,6 +148,38 @@ describe("the sidebar's places", () => {
 });
 
 /** The one connection indicator, beside the bell (#6447). */
+/** New opens Frapp Intelligence's page, in both forms of the sidebar. */
+describe("the sidebar's New", () => {
+  beforeEach(() => {
+    data.chapter = { enabled_modules: {}, kind: "chapter" };
+    data.permissions = [];
+    data.network = "ONLINE";
+    data.transport = null;
+  });
+
+  it.each(["full", "rail"] as const)(
+    "opens /ask from the %s sidebar",
+    async (form) => {
+      const onNavigate = vi.fn();
+      const user = userEvent.setup();
+      render(
+        <Sidebar
+          form={form}
+          currentRow={null}
+          newOpen={false}
+          openChannelId={null}
+          onOpenChannel={vi.fn()}
+          onNavigate={onNavigate}
+          onSearch={vi.fn()}
+          bell={<button type="button">Notifications</button>}
+        />,
+      );
+      await user.click(screen.getByRole("button", { name: "New" }));
+      expect(onNavigate).toHaveBeenCalledWith("/ask");
+    },
+  );
+});
+
 describe("the connection mark", () => {
   beforeEach(() => {
     data.chapter = { enabled_modules: {}, kind: "chapter" };

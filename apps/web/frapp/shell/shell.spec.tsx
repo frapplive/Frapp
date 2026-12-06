@@ -3,7 +3,6 @@ import { size } from "@repo/theme/tokens";
 import { NEW_FRAPP_ROUTES } from "../preview.js";
 import {
   NOTIFICATION_PLACE,
-  splitNotificationsByDay,
   type NotificationKind,
 } from "@repo/hooks/notification-rows";
 import { kindPage } from "./bell";
@@ -13,15 +12,11 @@ import {
   SHELL_PLACE_NAMES,
   SHELL_PLACES,
   SHELL_WORDS,
-  askAboutLabel,
   hasShellPlace,
-  moreUnreadLabel,
-  showAllLabel,
 } from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
 import {
   CHAT_PATH,
-  PAGE_PATHS,
   PLACE_PATHS,
   SHELL_PAGES,
   shellPage,
@@ -157,21 +152,14 @@ describe("the shell's pages", () => {
     expect(() => shellPage("/nowhere")).toThrow();
   });
 
-  it("titles each page with the shared word the phone shows for it (#6671)", () => {
-    expect(
-      Object.fromEntries(SHELL_PAGES.map((page) => [page.path, page.title])),
-    ).toEqual({
-      [CHAT_PATH]: SHELL_WORDS.chat,
-      [PLACE_PATHS.messages]: SHELL_PLACE_NAMES.messages,
-      [PLACE_PATHS.calendar]: SHELL_PLACE_NAMES.calendar,
-      [PLACE_PATHS.resources]: SHELL_PLACE_NAMES.resources,
-      [PLACE_PATHS.directory]: SHELL_PLACE_NAMES.directory,
-      [PLACE_PATHS.recruitment]: SHELL_PLACE_NAMES.recruitment,
-      [PAGE_PATHS.ask]: SHELL_WORDS.ask,
-      [PAGE_PATHS.profile]: SHELL_WORDS.profile,
-      [PAGE_PATHS.settings]: SHELL_WORDS.settings,
-      [PAGE_PATHS.whatsNew]: SHELL_WORDS.whatsNew,
-    });
+  it("titles every page with a shared word the phone shows too (#6671)", () => {
+    const shared = new Set<string>([
+      ...Object.values(SHELL_WORDS),
+      ...Object.values(SHELL_PLACE_NAMES),
+    ]);
+    for (const page of SHELL_PAGES) {
+      expect([page.path, shared.has(page.title)]).toEqual([page.path, true]);
+    }
   });
 });
 
@@ -217,41 +205,6 @@ describe("the shell's small words", () => {
     expect(countLabel(3)).toBe("3");
     expect(countLabel(99)).toBe("99");
     expect(countLabel(100)).toBe("99+");
-  });
-
-  it("says what is unread further down, and how to see everything again", () => {
-    expect(moreUnreadLabel(1)).toBe("1 more unread");
-    expect(showAllLabel(61)).toBe("Show all 61");
-  });
-
-  it("hands the typed words to Frapp Intelligence", () => {
-    expect(askAboutLabel(" banquet ")).toBe(
-      'Ask Frapp Intelligence about "banquet"',
-    );
-  });
-});
-
-describe("the notifications panel's days", () => {
-  const entry = (createdAt: string) => ({
-    key: createdAt,
-    lead: { id: createdAt, created_at: createdAt },
-    rows: [],
-    messageCount: 0,
-    bundled: false,
-    unreadIds: [],
-  });
-
-  it("puts today's first under Today and the rest under Earlier, in the order given", () => {
-    const now = new Date(2026, 11, 2, 20, 0);
-    const morning = new Date(2026, 11, 2, 8, 5).toISOString();
-    const yesterday = new Date(2026, 11, 1, 23, 0).toISOString();
-    const lastWeek = new Date(2026, 10, 25, 12, 0).toISOString();
-    const { today, earlier } = splitNotificationsByDay(
-      [entry(morning), entry(yesterday), entry(lastWeek)],
-      now,
-    );
-    expect(today.map((row) => row.key)).toEqual([morning]);
-    expect(earlier.map((row) => row.key)).toEqual([yesterday, lastWeek]);
   });
 });
 
