@@ -102,7 +102,7 @@ describe("the member's set on web", () => {
     account = { shape: "crisp" };
     const { container } = draw();
     // Before the settings read has answered.
-    expect(style(container)).toContain("--fr-radius-pane: 10px;");
+    expect(style(container)).toContain("--fr-radius-pane: 9px;");
   });
 
   it("lets the account's set beat the copy, and rewrites the copy", async () => {

@@ -103,7 +103,7 @@
   --spacing-1: 4px;
   --spacing-1_5: 5px;
   --spacing-2: 8px;
-  --spacing-2_5: 10px;
+  --spacing-2_5: 9px;
   --spacing-3: 10px;
   --spacing-3_5: 12px;
   --spacing-4: 14px;
@@ -164,7 +164,7 @@
   --spacing-face: 26px;
   --spacing-face-medium: 32px;
   --spacing-face-large: 36px;
-  --spacing-mark: 28px;
+  --spacing-mark: 27px;
   --spacing-menu: 212px;
   --spacing-popover: 306px;
   --spacing-hover-word: 252px;
@@ -184,11 +184,11 @@
   --radius-pane: 18px;
   --radius-group: 12px;
   --radius-control: 10px;
-  --radius-tile: 10px;
+  --radius-tile: 9px;
   --radius-chip: 8px;
   --radius-mark: 5px;
   --radius-bar: 3px;
-  --radius-sheet: 28px;
+  --radius-sheet: 27px;
   --radius-bubble: 16px;
   --radius-bubble-tucked: 5px;
   --radius-button: 9999px;

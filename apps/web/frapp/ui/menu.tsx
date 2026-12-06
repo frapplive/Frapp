@@ -4,7 +4,7 @@ import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
-import { float } from "@repo/theme/tokens";
+import { webFloat } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
@@ -165,8 +165,8 @@ function MenuRows({
         </Parts.SubTrigger>
         <Parts.Portal container={host}>
           <Parts.SubContent
-            sideOffset={float.submenuOffset}
-            collisionPadding={float.edge}
+            sideOffset={webFloat.submenuOffset}
+            collisionPadding={webFloat.edge}
             className={MENU_CLASS}
           >
             <MenuRows entries={entry.submenu} kind={kind} />
@@ -232,8 +232,8 @@ export function Menu({
         <RadixDropdown.Content
           align={align}
           side={side}
-          sideOffset={float.offset}
-          collisionPadding={float.edge}
+          sideOffset={webFloat.offset}
+          collisionPadding={webFloat.edge}
           aria-label={label}
           className={MENU_CLASS}
           onCloseAutoFocus={onCloseAutoFocus}
@@ -270,7 +270,7 @@ export function ContextMenu({
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
       <RadixContext.Portal container={host}>
         <RadixContext.Content
-          collisionPadding={float.edge}
+          collisionPadding={webFloat.edge}
           aria-label={label}
           className={MENU_CLASS}
         >

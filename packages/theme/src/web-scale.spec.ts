@@ -9,6 +9,8 @@ import {
   type,
   WEB_SCALE,
   WEB_UNSCALED_SIZES,
+  float,
+  webFloat,
   webRadius,
   webSize,
   webSpace,
@@ -21,7 +23,7 @@ describe("web's base scale", () => {
     expect(WEB_SCALE).toBe(0.9);
   });
 
-  it("lands every web length on a whole pixel, and from 8 up on an even one", () => {
+  it("lands every web length on a whole pixel: its exact 90% if whole, else from 8 up an even one", () => {
     for (const [phone, web] of [
       [space, webSpace],
       [size, webSize],
@@ -30,21 +32,26 @@ describe("web's base scale", () => {
       for (const [key, value] of Object.entries(web)) {
         const source = (phone as Record<string, number>)[key]!;
         expect(Number.isInteger(value), key).toBe(true);
-        if (source >= 8 && source < radius.full) {
+        // 90% is a whole pixel exactly when nine tenths of it is.
+        const exact = (source * 9) % 10 === 0;
+        if (source >= 8 && source < radius.full && !exact) {
           expect(value % 2, key).toBe(0);
         }
       }
     }
   });
 
-  it("draws each length within a pixel or two of 90%, never larger", () => {
+  it("draws each length within a pixel of 90%, never larger", () => {
     for (const [phone, web, keep] of [
       [space, webSpace, []],
       [size, webSize, WEB_UNSCALED_SIZES],
       [radius, webRadius, []],
+      [float, webFloat, []],
     ] as const) {
       for (const [key, value] of Object.entries(web)) {
         const source = (phone as Record<string, number>)[key]!;
+        // A sum of tokens is checked as a sum, below.
+        if (key === "sidebarRail") continue;
         if ((keep as readonly string[]).includes(key) || source >= radius.full) {
           expect(value, key).toBe(source);
           continue;
@@ -60,6 +67,20 @@ describe("web's base scale", () => {
     expect(webSize.windowNarrow).toBe(size.windowNarrow);
     expect(webSize.windowRail).toBe(size.windowRail);
     expect(webSize.titleStrip).toBe(size.titleStrip);
+  });
+
+  it("keeps every step of the spacing scale apart", () => {
+    const steps = Object.entries(webSpace)
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .map(([, value]) => value);
+    for (let index = 1; index < steps.length; index += 1) {
+      expect(steps[index]).toBeGreaterThan(steps[index - 1]!);
+    }
+    expect(webRadius.tile).toBeLessThan(webRadius.control);
+  });
+
+  it("draws the folded sidebar as one control inside its p-2.5 each side", () => {
+    expect(webSize.sidebarRail).toBe(webSize.control + 2 * webSpace[2.5]);
   });
 
   it("keeps a round end round", () => {
@@ -84,6 +105,7 @@ describe("web's base scale", () => {
       expect(role.size / phone.size, key).toBeGreaterThanOrEqual(0.85);
       expect(role.lineHeight, key).toBeGreaterThan(role.size);
       expect(role.weight, key).toBe(phone.weight);
+      expect(role.lineHeight, key).toBe(Math.round(phone.lineHeight * WEB_SCALE));
       expect(role.size, key).toBeLessThanOrEqual(last);
       last = role.size;
     }
@@ -101,5 +123,7 @@ describe("web's base scale", () => {
     expect(vars.get("--spacing-3")).toBe(`${webSpace[3]}px`);
     expect(vars.get("--radius-pane")).toBe(`${webRadius.pane}px`);
     expect(vars.get("--text-body")).toBe(`${webType.body.size}px`);
+    expect(vars.get("--text-body--line-height")).toBe(`${webType.body.lineHeight}px`);
+    expect(vars.get("--spacing-sidebar-rail")).toBe(`${webSize.sidebarRail}px`);
   });
 });

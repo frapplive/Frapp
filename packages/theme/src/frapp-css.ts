@@ -34,8 +34,9 @@ import {
  *
  * Space, sizes, radii and type are written at web's base scale (`webSpace`,
  * `webSize`, `webRadius`, `webType` in `tokens.ts`; 90% of the phone's,
- * Paul, 2026-12-06, #7025), so the stylesheet is the only place web's scale
- * is applied.
+ * Paul, 2026-12-06, #7025). `scaleForWeb` there is the one rule: a member's
+ * corners-and-spacing set (`apps/web/frapp/shape.tsx`) and web code that
+ * does arithmetic with a size go through it too.
  *
  * The block opens with `--*: initial`, which drops every default Tailwind
  * ships. Only what is listed here exists, so a class that names anything else

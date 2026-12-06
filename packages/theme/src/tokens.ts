@@ -276,10 +276,10 @@ export const wash = {
 
 /**
  * The spacing scale, for padding, margins and gaps. A closed set: a step that
- * is not here does not exist (`fr:p-3` is 12; `fr:p-9` is not a class, and
- * `space[9]` is a type error). Keyed like Tailwind's scale, four px to the
- * step, so the name and the number read the same on both apps. Web draws
- * each step at 90% (`webSpace`, #7025).
+ * is not here does not exist (`fr:p-9` is not a class, and `space[9]` is a
+ * type error). Keyed like Tailwind's scale, four px to the step on the
+ * phone, so the name and the number read the same there. Web draws each
+ * step at 90%, so `fr:p-3` is 10 (`webSpace`, #7025).
  */
 export const space = {
   0: 0,
@@ -742,13 +742,18 @@ export type TypeRoleName = keyof typeof type;
 export const WEB_SCALE = 0.9;
 
 /**
- * One length at web's scale, in whole pixels. A length of 8 or more lands on
- * the tokens' 2px grid (the nearest even pixel, a tie going up); a smaller
- * one on the nearest whole pixel. A round end (9999) stays round.
+ * One length at web's scale, in whole pixels. A length whose 90% is already
+ * a whole pixel takes it (10 is 9, 30 is 27), so two neighbouring steps never
+ * land on one value (space 2.5 and 3 are 9 and 10, not both 10). Otherwise a
+ * length of 8 or more lands on the tokens' 2px grid (the nearest even pixel,
+ * a tie going up), and a smaller one on the nearest whole pixel. A round end
+ * (9999) stays round.
  */
 export function scaleForWeb(px: number): number {
   if (px >= radius.full) return px;
-  const scaled = px * WEB_SCALE;
+  // Rounded to a thousandth first: 0.9 has no exact binary form.
+  const scaled = Math.round(px * WEB_SCALE * 1000) / 1000;
+  if (Number.isInteger(scaled)) return scaled;
   return px >= 8 ? Math.round(scaled / 2) * 2 : Math.round(scaled);
 }
 
@@ -783,17 +788,27 @@ function scaleAll<T extends Record<string | number, number>>(
 /** The spacing scale on web. */
 export const webSpace = scaleAll(space);
 
-/** Sizes with a job, on web. */
-export const webSize = scaleAll(size, WEB_UNSCALED_SIZES);
+/**
+ * Sizes with a job, on web. A size that is a sum of other tokens is the sum
+ * of their web values, never its own rounding: the folded sidebar holds one
+ * control inside the sidebar's `fr:p-2.5` on each side.
+ */
+export const webSize = {
+  ...scaleAll(size, WEB_UNSCALED_SIZES),
+  sidebarRail: scaleForWeb(size.control) + 2 * scaleForWeb(space[2.5]),
+} as const;
 
 /** Corner radii on web. */
 export const webRadius = scaleAll(radius);
 
 /**
- * Type sizes on web, picked by hand at about 90% so each role keeps a step
- * from the next (a formula lands `label` on `small`, and the title on the
- * body's 14). Nothing goes under 11. Line heights are 90% of the phone's,
- * to the whole pixel.
+ * Type sizes on web, picked by hand at about 90% (a formula lands the title
+ * on the body's 14). The roles web sets beside each other keep a step:
+ * title, body, label, meta and small. Nothing goes under 11, so the phone's
+ * own roles share a neighbour's size on web: `bodyLarge` (the phone's row
+ * title) is the body's 14, and `caption` (the phone's tab label) is small's
+ * 11, in its own weight. Line heights are 90% of the phone's, to the whole
+ * pixel.
  */
 const WEB_TYPE_SIZE = {
   displayLarge: 28,
@@ -964,6 +979,9 @@ export const float = {
 } as const;
 
 export type FloatToken = keyof typeof float;
+
+/** The same gaps on web, at web's base scale (`scaleForWeb`, #7025). */
+export const webFloat = scaleAll(float);
 
 /* -------------------------------------------------------------------------- */
 /* What the browser or the system draws                                       */
