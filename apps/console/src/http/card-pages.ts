@@ -31,12 +31,12 @@ import { hrefOf, type PullRow } from "../work.js";
 import { githubUrl } from "../github.js";
 import { agentRow } from "./agent-view-pages.js";
 import { markdown } from "./markdown.js";
-import { agoInline, count, emptyRow, escapeHtml, face, heading, icon, post, shell, status } from "./pages.js";
+import { agoInline, CARDS_PATH, count, emptyRow, escapeHtml, face, heading, icon, post, shell, STALLS_PATH, status } from "./pages.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 import { splitMeter } from "./charts.js";
 import type { Symbol } from "./pages.js";
 
-export const CARDS_PATH = "/inbox";
+export { CARDS_PATH, STALLS_PATH };
 interface Drawn {
   session: Session;
   person: Pick<Answerer, "githubId" | "owner">;
@@ -229,7 +229,6 @@ export interface InboxData {
   waiting: Pick<Waiting, InboxKind>;
 }
 
-export const STALLS_PATH = `${CARDS_PATH}/stalls`;
 
 export const GAPS_PATH = `${CARDS_PATH}/gaps`;
 

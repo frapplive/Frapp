@@ -273,6 +273,10 @@ const FIND_DIALOG =
 const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
+/** The Inbox's address, and where "Release it" on a stalled claim posts (card-http.ts). Here, below every page module, so none imports another for them. */
+export const CARDS_PATH = "/inbox";
+export const STALLS_PATH = `${CARDS_PATH}/stalls`;
+
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead (the server's
