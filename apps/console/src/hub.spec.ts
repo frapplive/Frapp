@@ -510,7 +510,7 @@ describe("the Hub as a chat (#6948)", () => {
     expect(page).not.toContain('<span class="mn">@claude');
   });
 
-  it("draws a #number written only in an answer's Needs you or Details as a reference, read with the rest (#7024)", async () => {
+  it("draws a #number written only in an answer's For you or Details as a reference, read with the rest (#7024)", async () => {
     const { db, browser } = await proven(fakeFire().fire);
     await storeItems(db, [issue(6948, { title: "Console Hub: the Hub is the chat" }), issue(7024, { title: "Answers read at a glance" })], NOON);
     const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what next?" }, NOON);
@@ -702,10 +702,10 @@ describe("an answer that reads at a glance (#7024)", () => {
     expect((read.message as { replies: unknown[] }).replies).toMatchObject([{ needs_you: ["Review #6948"], details: "- #6948\n- #7024\nI read list_pulls." }]);
   });
 
-  it("draws an answer's parts in order: the answer, Needs you, then Details folded shut, with its list lines as rows", () => {
+  it("draws an answer's parts in order: the answer, For you, then Details folded shut, with its list lines as rows", () => {
     const reply = thread(2, "Merge #6948 first.", { replyTo: 1, githubId: null, label: "Account A", needsYou: ["Review #7024"], details: "Order:\n- #6948\n- #7024\nI read list_pulls." });
     const html = page([thread(1, "@Claude what next?", { replies: [reply] })]);
-    const [answer, needs, details] = ["Merge ", "Needs you", "<details class=\"hb-dt\">"].map((part) => html.indexOf(part));
+    const [answer, needs, details] = ["Merge ", "For you", "<details class=\"hb-dt\">"].map((part) => html.indexOf(part));
     expect(answer).toBeGreaterThan(0);
     expect(needs).toBeGreaterThan(answer as number);
     expect(details).toBeGreaterThan(needs as number);

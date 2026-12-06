@@ -97,7 +97,7 @@ export function createHubRoutes(host: HubHost) {
   async function show(response: ServerResponse, viewer: Viewer, channel: string, status = 200, { problem, ...said }: { problem?: string; draft?: string } = {}) {
     const session: Viewer = refusedFor(viewer, problem);
     const threads = await readChannel(db, channel);
-    // Every part a reference can be written in: the text, and an answer's Needs you and Details (#7024).
+    // Every part a reference can be written in: the text, and an answer's For you and Details (#7024).
     const all = threads.flatMap((thread) => [thread, ...thread.replies]);
     // The issues an answer offers as next steps (part 2 of #7024): their titles and states, and what their cards may offer.
     const offered = [...new Set(all.flatMap((one) => (one.next ?? []).flatMap((step) => ("issue" in step ? [step.issue] : []))))];

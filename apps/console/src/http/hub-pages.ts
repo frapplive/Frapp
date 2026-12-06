@@ -279,7 +279,7 @@ function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
  * how long the answer took, counted from when its own start was made (not
  * from when the question was written, which can be hours before an answer was
  * started); left out when that start is not the message's newest, which is
- * the one the page has read. Then its parts (#7024): the answer itself, "Needs you" when it
+ * the one the page has read. Then its parts (#7024): the answer itself, "For you" when it
  * names what the asker has to do, and "Details" folded shut.
  */
 function reply(one: HubMessage, under: HubMessage, data: ChannelData, viewer: Viewer): string {
@@ -288,7 +288,7 @@ function reply(one: HubMessage, under: HubMessage, data: ChannelData, viewer: Vi
   const took = start && one.label !== null ? ` · answered in ${Math.max(0, Math.round((one.at.getTime() - start.at.getTime()) / 1000))} s` : "";
   const meta = one.label === null ? "" : `<span class="fa sm">for ${escapeHtml(one.login)}${took}</span>`;
   const needs = one.needsYou?.length
-    ? `<div class="hb-nd"><div class="hb-lb">Needs you</div><ul>${one.needsYou.map((line) => `<li>${words(line, data)}</li>`).join("")}</ul></div>`
+    ? `<div class="hb-nd"><div class="hb-lb">For you</div><ul>${one.needsYou.map((line) => `<li>${words(line, data)}</li>`).join("")}</ul></div>`
     : "";
   const details = one.details ? `<details class="hb-dt"><summary>Details</summary>${detailsHtml(one.details, data)}</details>` : "";
   const next = one.label !== null && one.next?.length ? `<div class="hb-nx" role="group" aria-label="Next">${one.next.map((step) => nextCard(step, data, viewer)).join("")}</div>` : "";

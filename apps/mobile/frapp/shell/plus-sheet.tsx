@@ -32,7 +32,8 @@ import { useShellAccess } from "./use-shell-access";
  * here would lose them, so nothing is typed here (principle 21). It is
  * drawn only for someone who may ask.
  *
- * Every tile but Search opens the placeholder its family replaces. Not
+ * Every tile but Search and Message (which opens New message, #6989)
+ * opens the placeholder its family replaces. Not
  * built, and named in the PR: arranging the set (press and hold in the
  * current app), which is the plus's own piece of a later stage.
  */
@@ -78,7 +79,9 @@ export function PlusSheet({
     go(
       key === "search"
         ? SHELL_PATHS.search
-        : `${SHELL_PATHS.newThing}?action=${key}`,
+        : key === "message"
+          ? SHELL_PATHS.newMessage
+          : `${SHELL_PATHS.newThing}?action=${key}`,
     );
 
   return (

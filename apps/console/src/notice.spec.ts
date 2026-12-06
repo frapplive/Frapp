@@ -41,8 +41,8 @@ describe("the notice codes", () => {
   it("add the code and its numbers to a location, keeping its query and its # part", () => {
     expect(done("/issues/12#comments", "commented", { n: 12 })).toBe("/issues/12?done=commented&n=12#comments");
     expect(done("/settings/accounts/setup?label=Burner+Account&step=4", "address_stored")).toBe("/settings/accounts/setup?label=Burner+Account&step=4&done=address_stored");
-    expect(done("/needs-you?done=answered&n=3", "released", { n: 4 })).toBe("/needs-you?done=released&n=4");
-    expect(again("/needs-you?done=answered")).toBe("/needs-you?done=answered&again=1");
+    expect(done("/inbox?done=answered&n=3", "released", { n: 4 })).toBe("/inbox?done=released&n=4");
+    expect(again("/inbox?done=answered")).toBe("/inbox?done=answered&again=1");
     expect(again("/hub/dev#m4")).toBe("/hub/dev#m4");
   });
 
@@ -131,8 +131,8 @@ describe("a form's one-time value", () => {
     const value = newOnce();
     const first = await claimOnce(db, OWNER.id, value, () => NOON);
     const second = claimOnce(db, OWNER.id, value, () => NOON);
-    await first?.finish({ kept: "/needs-you?done=answered" });
-    await expect(second).rejects.toEqual(new Replayed("/needs-you?done=answered"));
+    await first?.finish({ kept: "/inbox?done=answered" });
+    await expect(second).rejects.toEqual(new Replayed("/inbox?done=answered"));
   });
 
   it("runs a form with no value, or one of the wrong shape, as before, and forgets values after ten minutes", async () => {
@@ -229,13 +229,13 @@ describe("every POST route a person presses", () => {
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },
     { name: "start a test agent", path: "/settings/accounts/test", form: { label: "Account A" }, code: "test_started" },
     { name: "start an agent on an issue", path: "/issues/2/start", form: { kind: "plan", account: `${OWNER.id}:Account A` }, code: "started" },
-    { name: "answer a card", path: "/needs-you/1/answer", form: { option: "2" }, code: "answered" },
-    { name: "mark a gap granted", path: `/needs-you/gaps/${ids.gap}/granted`, form: {}, code: "granted" },
+    { name: "answer a card", path: "/inbox/1/answer", form: { option: "2" }, code: "answered" },
+    { name: "mark a gap granted", path: `/inbox/gaps/${ids.gap}/granted`, form: {}, code: "granted" },
     { name: "mark an account at its limit", path: LIMIT_PATH, form: { label: "Account A", hours: "1" }, code: "limit_marked" },
     { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
     { name: "write in the Hub", path: "/hub/dev", form: { text: "Hello" }, code: "message_sent" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
-    { name: "release a stalled claim", path: "/needs-you/stalls/1/release", form: {}, code: "released" },
+    { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
     { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
     { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
     { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },
@@ -310,12 +310,12 @@ describe("the same press received twice", () => {
     expect((await db.query("select kind from console.agent_starts order by id offset 1")).rows).toEqual([{ kind: "plan" }, { kind: "test" }]);
 
     // A card answered twice, even from two pages (two values): one answer, one start, and the second says so.
-    const firstAnswer = await post("/needs-you/1/answer", { option: "1" });
-    const secondAnswer = await post("/needs-you/1/answer", { option: "1" });
-    expect(firstAnswer.location).toBe("/needs-you?done=answered");
-    expect(secondAnswer.location).toBe("/needs-you?done=answered&again=1");
+    const firstAnswer = await post("/inbox/1/answer", { option: "1" });
+    const secondAnswer = await post("/inbox/1/answer", { option: "1" });
+    expect(firstAnswer.location).toBe("/inbox?done=answered");
+    expect(secondAnswer.location).toBe("/inbox?done=answered&again=1");
     expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
-    expect(textOf(await (await (await desk()).browser.get("/needs-you?done=answered&again=1")).text())).toContain("Already answered");
+    expect(textOf(await (await (await desk()).browser.get("/inbox?done=answered&again=1")).text())).toContain("Already answered");
   }, 30_000);
 
   it("keeps one message in the Hub, one to an agent, and one lesson", async () => {
@@ -372,7 +372,7 @@ describe("the same press received twice", () => {
     expect(writes.filter((call) => call.method === "PATCH" && call.path === "/issues/2")).toHaveLength(2);
 
     await twice(LIMIT_PATH, { label: "Account A", hours: "1" });
-    await twice(`/needs-you/gaps/${gap}/granted`, {});
+    await twice(`/inbox/gaps/${gap}/granted`, {});
     await twice("/settings/stalls", { flag_hours: "6", release_hours: "24" });
     expect((await db.query("select count(*)::int as n from console.access_gaps where cleared_at is not null")).rows).toEqual([{ n: 1 }]);
   });
@@ -411,10 +411,10 @@ describe("the same press received twice", () => {
       expect(second.location, path).toContain("again=1");
       return [first, second];
     };
-    const [released] = await twice("/needs-you/stalls/1/release", {});
+    const [released] = await twice("/inbox/stalls/1/release", {});
     expect(codeOf(released?.location ?? null)).toBe("released");
     // Two pages, two values: the second release finds it no longer held, and says so.
-    expect((await post("/needs-you/stalls/1/release", {})).location).toBe("/needs-you?done=released&n=1&again=1");
+    expect((await post("/inbox/stalls/1/release", {})).location).toBe("/inbox?done=released&n=1&again=1");
 
     const audits = async () => (await db.query<{ n: number }>("select count(*)::int as n from console.audit_log where action like 'agent_start_address_%'")).rows[0]?.n;
     const before = await audits();

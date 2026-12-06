@@ -1,6 +1,6 @@
 /**
  * The tools for decision cards (src/cards.ts): the questions waiting for a
- * person, and answering one. They are the "Needs you" page as tools, so the
+ * person, and answering one. They are the Inbox page as tools, so the
  * session a person speaks to can show the cards and answer them with that
  * person's words.
  */
@@ -38,7 +38,7 @@ export const CARD_TOOLS: Tool[] = [
     name: "list_cards",
     title: "The questions waiting for a person",
     description:
-      'The decision cards waiting for an answer, from every account, newest first: who asks, on which issue, the question, its options with the recommended one marked, and whether the person you act for can answer it. A card about a plan names it: get_plan reads its words. Show a person the question and its options as they are, and take their pick to answer_card. "answered" true lists the ones answered lately instead.',
+      'The decision cards waiting for an answer, from every account, newest first, as the Inbox page in the console lists them: who asks, on which issue, the question, its options with the recommended one marked, and whether the person you act for can answer it. A card about a plan names it: get_plan reads its words. Show a person the question and its options as they are, and take their pick to answer_card. "answered" true lists the ones answered lately instead.',
     writes: false,
     input: { answered: { type: "boolean", description: "True for the cards answered lately, with their answers.", optional: true } },
     async run(context, args) {

@@ -207,7 +207,7 @@ function onItCell(issue: IssueRow): string {
 function issueRow(issue: IssueRow, now: Date, stalled = false): string {
   const chips =
     (issue.incident ? `<span class="chip bad">Incident</span>` : "") +
-    // Held with no activity past the flag time (stalls.ts): "Needs you" says what to do about it.
+    // Held with no activity past the flag time (stalls.ts): "Inbox" says what to do about it.
     (stalled ? `<span class="chip">Stalled</span>` : "") +
     (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
     (issue.byHand ? `<span class="chip">By hand</span>` : "") +
@@ -789,7 +789,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   );
 }
 
-/** Said where the release time is said (Needs you, the State block); made in issue-now.ts with the Now line. */
+/** Said where the release time is said (Inbox, the State block); made in issue-now.ts with the Now line. */
 export { releaseWords };
 
 /** Who acts next, said after the Now line's sentence. */
@@ -807,9 +807,9 @@ function nowRow(item: Item, acts: ItemActs, toBacklog: string): string {
   const control = !action
     ? ""
     : action.kind === "card"
-      ? `<a class="btn sm" href="${escapeHtml(action.href ?? "/needs-you")}">Answer plan ${action.plan}</a>`
+      ? `<a class="btn sm" href="${escapeHtml(action.href ?? "/inbox")}">Answer plan ${action.plan}</a>`
       : action.kind === "stall"
-        ? `<a class="btn gh sm" href="/needs-you#stall-${item.number}">Release or start another</a>`
+        ? `<a class="btn gh sm" href="/inbox#stall-${item.number}">Release or start another</a>`
         : action.kind === "start"
           ? `<a class="btn gh sm" href="#agents">Start an agent</a>`
           : toBacklog;
@@ -842,7 +842,7 @@ function stallRow(stall: Stall | null, now: Date): string {
     return `<div class="r">${status("idle", "Released")}<div class="bx"><div class="tt">Released ${escapeHtml(agoInline(stall.releasedAt, now))}</div><div class="mt">Nobody had worked on it for the release time, so it went back on the board.</div></div></div>`;
   return (
     `<div class="r">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
-    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}. <a href="/needs-you#stall-${stall.number}">Release it or start another agent</a></div></div></div>`
+    `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}. <a href="/inbox#stall-${stall.number}">Release it or start another agent</a></div></div></div>`
   );
 }
 

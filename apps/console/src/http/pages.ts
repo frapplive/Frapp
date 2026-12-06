@@ -118,11 +118,11 @@ const MENU = [
 ] as const;
 
 /**
- * Where a page belongs: one of the places, the "Needs you" inbox, the
+ * Where a page belongs: one of the places, the Inbox, the
  * Agents page or one agent's, Find, or a page from the user's menu. It decides what the sidebar
  * marks as current and what the page listens to (changes.ts).
  */
-export type Where = SectionPath | "/needs-you" | "/agents" | `/agents/${string}` | "/find" | (typeof MENU)[number]["path"];
+export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | "/find" | (typeof MENU)[number]["path"];
 
 /** One running agent, as the sidebar lists it. */
 export interface SidebarAgent {
@@ -143,7 +143,7 @@ export interface SidebarAgent {
 /** What the sidebar shows that changes: its counts and the agents at work. Read once per page (sidebar.ts). */
 export interface Sidebar {
   /** Decision cards that wait on this person. */
-  needsYou: number;
+  inbox: number;
   /** What else waits on this person (home.ts). Until #6948's unread count, the Hub's number. */
   hub: number;
   /** While one of this person's own `@Claude` messages waits on its answer: when that start stops counting as on its way (#7024). */
@@ -289,20 +289,20 @@ function agentRow(agent: SidebarAgent, current: Where): string {
   return (
     `<a class="sbr" href="${href}"${href === current ? ' aria-current="page"' : ""}>${status(agent.symbol, agent.words, agent.until ?? null)}` +
     `<span class="bx"><span class="tt el">${escapeHtml(agent.label)}</span><span class="mt el">${escapeHtml(agent.on)}</span></span>` +
-    (agent.needsPerson ? `<span class="sbd" role="img" aria-label="Needs you" title="Needs you"></span>` : "") +
+    (agent.needsPerson ? `<span class="sbd" role="img" aria-label="Waiting on you" title="Waiting on you"></span>` : "") +
     `</a>`
   );
 }
 
 /**
- * The sidebar under Find: "Needs you", the places, then the agents at work.
+ * The sidebar under Find: "Inbox", the places, then the agents at work.
  * It is one block with `data-sidebar`, so an open page swaps it whole when it
  * fetches itself again (script.ts). On a phone the places are one row and
  * the agents list gives way to "Agents" at the row's end (styles.ts).
  */
 function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
   const places =
-    placeRow("Needs you", "/needs-you", "inbox", current, sidebar?.needsYou) +
+    placeRow("Inbox", "/inbox", "inbox", current, sidebar?.inbox) +
     SECTIONS.map((item) =>
       placeRow(
         item.title,
@@ -617,7 +617,7 @@ function stallSettingsSection(session: Session, settings: StallSettings | undefi
     `<span class="fld"><input id="${name}" name="${name}" type="number" inputmode="numeric" min="${HOURS_LEAST}" max="${HOURS_MOST}" step="1" required value="${value}"${owner ? "" : " disabled"}></span>` +
     `<p class="note">${note}</p></div>`;
   const fields =
-    field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is flagged on Needs you. The Agents page calls a session stuck after the same time.") +
+    field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is flagged in the Inbox. The Agents page calls a session stuck after the same time.") +
     field("release_hours", "Release after, in hours", settings.releaseHours, "Still quiet this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted.");
   const inner = owner
     ? post(session, STALL_SETTINGS_PATH, `<div class="dbd">${fields}</div><div class="ft"><span class="fx"></span><button class="btn" type="submit">Save</button></div>`, " data-once")

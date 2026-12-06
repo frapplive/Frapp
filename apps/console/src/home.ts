@@ -1,5 +1,5 @@
 /**
- * What waits on one person: the sidebar's counts, Needs you's incidents,
+ * What waits on one person: the sidebar's counts, the Inbox's incidents,
  * by-hand and triage sections, and the `waiting_on` tool all read it here.
  *
  * Who is waited on is decided by four plain rules, from what the console

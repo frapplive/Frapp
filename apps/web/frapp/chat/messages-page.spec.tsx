@@ -9,7 +9,7 @@ import {
 import { MESSAGES_PAGE_WORDS, NEW_MESSAGE_WORDS } from "@repo/validation";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { MessagesPage } from "./chat-pages";
-import { keepNewMessageDraft } from "./first-message";
+import { keepNewMessageDraft } from "@repo/chat-core/first-message";
 
 /**
  * Messages' own page (R6DMs, R15Messages; #6450): the pencil and the new

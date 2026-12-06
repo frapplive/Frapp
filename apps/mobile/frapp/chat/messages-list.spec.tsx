@@ -51,13 +51,18 @@ vi.mock("@repo/hooks", async () => {
   const reopen = await vi.importActual<
     typeof import("@repo/hooks/use-reopen-conversation")
   >("@repo/hooks/use-reopen-conversation");
+  const search = await vi.importActual<typeof import("@repo/hooks/dm-search")>(
+    "@repo/hooks/dm-search",
+  );
   return {
     ...sidebar,
     ...badge,
     ...names,
     ...hide,
+    ...search,
     useChapterAccent: () => null,
     useViewerUserId: () => "me",
+    useActiveChapterId: () => "chapter",
     useChannels: () => ({
       data: state.channels,
       isError: state.channelsError,
@@ -98,8 +103,13 @@ import {
   CONVERSATION_MENU_WORDS,
   ERROR_CARD_WORDS,
   MESSAGES_PAGE_WORDS,
+  NEW_MESSAGE_WORDS,
 } from "@repo/validation";
-import { MessagesList } from "@/frapp/chat/messages-list";
+import { useRouter } from "expo-router";
+import { keepNewMessageDraft } from "@repo/chat-core/first-message";
+import { MESSAGES_EMPTY_COPY, NEW_MESSAGE_TITLE } from "@repo/hooks/dm-search";
+import { MessagesList, MessagesTab } from "@/frapp/chat/messages-list";
+import { SHELL_PATHS } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -313,5 +323,95 @@ describe("the phone's Messages", () => {
     await act(async () => field.props.onChangeText("ava"));
     expect(screenText(tree!)).toContain("Ava Stone");
     expect(screenText(tree!)).not.toContain("Jordan Ellis");
+  });
+});
+
+/**
+ * The pencil (#6989, step 4e2): the header's way to New message, which says
+ * when a message started earlier is still kept, and the empty list's one
+ * action. Words from the shared constants, as web's `messages-page.spec`.
+ */
+describe("the phone's Messages starts a new message", () => {
+  let tree: ReactTestRenderer | undefined;
+  const router = vi.mocked(useRouter)();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.channels = [];
+    state.channelsError = false;
+    state.latest = [];
+    state.unread = [];
+    state.pinnedIds = new Set();
+    keepNewMessageDraft("me", "chapter", { to: [], text: "" });
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    keepNewMessageDraft("me", "chapter", { to: [], text: "" });
+  });
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MessagesTab />
+        </FrappUi>,
+      );
+    });
+  };
+  const labelled = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityLabel === label,
+    );
+  /** The header's pencil: a button, where the empty list's action is a link. */
+  const pencil = (label: string) =>
+    labelled(label).filter((node) => node.props.accessibilityRole === "button");
+
+  it("opens New message from the pencil in its header", async () => {
+    await draw();
+    const [button] = pencil(NEW_MESSAGE_TITLE);
+    expect(button).toBeDefined();
+    expect(pencil(NEW_MESSAGE_WORDS.draftKept)).toHaveLength(0);
+    await act(async () => button!.props.onPress());
+    expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
+  });
+
+  it("says on the pencil when a draft is kept, and stops once it is let go", async () => {
+    await draw();
+    await act(async () =>
+      keepNewMessageDraft("me", "chapter", { to: ["u1"], text: "" }),
+    );
+    expect(pencil(NEW_MESSAGE_WORDS.draftKept)).toHaveLength(1);
+    expect(pencil(NEW_MESSAGE_TITLE)).toHaveLength(0);
+    await act(async () =>
+      keepNewMessageDraft("me", "chapter", { to: [], text: "" }),
+    );
+    expect(pencil(NEW_MESSAGE_WORDS.draftKept)).toHaveLength(0);
+    expect(pencil(NEW_MESSAGE_TITLE)).toHaveLength(1);
+  });
+
+  it("offers New message where the list is empty, and not on a search that matched nothing", async () => {
+    await draw();
+    expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.none);
+    const [action] = labelled(MESSAGES_EMPTY_COPY.action).filter(
+      (node) => node.props.accessibilityRole === "link",
+    );
+    expect(action).toBeDefined();
+    await act(async () => action!.props.onPress());
+    expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.newMessage);
+    act(() => tree?.unmount());
+
+    state.channels = [dm("old", "u1")];
+    await draw();
+    const field = tree!.root.find(
+      (node) => (node.type as unknown) === "TextInput",
+    );
+    await act(async () => field.props.onChangeText("zzz"));
+    expect(screenText(tree!)).toContain(MESSAGES_PAGE_WORDS.noMatch);
+    expect(
+      labelled(MESSAGES_EMPTY_COPY.action).filter(
+        (node) => node.props.accessibilityRole === "link",
+      ),
+    ).toHaveLength(0);
   });
 });

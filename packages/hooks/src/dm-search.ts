@@ -318,6 +318,62 @@ export function messageableMembers({
   });
 }
 
+/**
+ * Why New message lists nobody yet, so an empty list never reads as "nobody
+ * matches": the roster didn't load, the block list couldn't be read or
+ * hasn't been, or the phone is waiting for a connection. `null` once the
+ * people are known, and while the first read is simply still loading
+ * (`loading`). One chain for web's pane and the phone's screen (#6989).
+ */
+export function newMessagePeopleNote(input: {
+  viewerId: string | null;
+  roster: {
+    data: unknown;
+    isError: boolean;
+    isFetching: boolean;
+    fetchStatus: string;
+    refetch: () => unknown;
+  };
+  blockList: {
+    status: string;
+    isRetrying: boolean;
+    isPaused: boolean;
+    retry: () => void;
+  };
+}): {
+  /** Everyone who may be messaged is known. */
+  ready: boolean;
+  /** Not known yet, with nothing to say about it: draw the skeleton. */
+  loading: boolean;
+  note: { line: string; retry?: () => void } | null;
+} {
+  const { roster, blockList, viewerId } = input;
+  const blockListReady = blockList.status === "ready";
+  const ready =
+    roster.data !== undefined && blockListReady && viewerId !== null;
+  const rosterFailed = roster.isError && roster.data === undefined;
+  const blockListFailed =
+    blockList.status === "unavailable" && !blockList.isRetrying;
+  const note = ready
+    ? null
+    : rosterFailed
+      ? {
+          line: NEW_MESSAGE_MEMBERS_FAILED,
+          retry: roster.isFetching ? undefined : () => void roster.refetch(),
+        }
+      : blockListFailed
+        ? {
+            line: DM_SEARCH_BLOCK_LIST_FAILED,
+            retry: blockList.isPaused ? undefined : blockList.retry,
+          }
+        : roster.data === undefined && roster.fetchStatus === "paused"
+          ? { line: DM_SEARCH_MEMBERS_WAITING }
+          : roster.data !== undefined
+            ? { line: DM_SEARCH_CHECKING_BLOCK_LIST }
+            : null;
+  return { ready, loading: !ready && note === null, note };
+}
+
 /** What a name typed into New message's "To" finds ({@link searchNewMessage}). */
 export interface NewMessageSearchInput<C extends DmSearchConversation> {
   query: string;
@@ -350,7 +406,7 @@ export interface NewMessageSearchResult<C> {
 /**
  * New message's "To" field in the new look (R15Messages, "A new message";
  * #6450), where people are picked one after another and the message is
- * written in the same pane. Web runs it; the phone's follows.
+ * written in the same pane. Web's pane and the phone's screen (#6989) both run it.
  *
  * - **A conversation you already have** comes first. With nothing typed it
  *   is the one with exactly the people picked. With a name typed it is every

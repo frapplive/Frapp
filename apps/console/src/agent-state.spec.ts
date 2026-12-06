@@ -424,17 +424,17 @@ describe("the pages", () => {
     const html = await (await browser.get("/agents")).text();
     const text = textOf(html);
     for (const [group, count] of [
-      ["Needs you", 2],
+      ["Waiting on you", 2],
       ["Working", 1],
       ["Stuck", 1],
       ["Finished today", 1],
     ] as const)
       expect(text).toContain(`${group} ${count}`);
-    expect(text.indexOf("Needs you 2")).toBeLessThan(text.indexOf("Working 1"));
+    expect(text.indexOf("Waiting on you 2")).toBeLessThan(text.indexOf("Working 1"));
     expect(text).toContain("Waiting on the owner's merge of #10");
     expect(text).toContain(`Plan ${(await db.query<{ id: number }>("select id from console.agent_plans")).rows[0]?.id} waits for a yes`);
     // The row that waits on a plan opens its card in the inbox, not a second inbox.
-    expect(html).toContain(`href="/needs-you#card-${card}"`);
+    expect(html).toContain(`href="/inbox#card-${card}"`);
     expect(text).toContain("Building · plan, then build");
     expect(text).not.toContain("Account C · ");
     const pane = html.slice(html.indexOf('<main class="pane"'));

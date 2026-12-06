@@ -134,7 +134,7 @@ export function createStartRoutes(host: StartHost) {
         },
         at,
       );
-      // The card is answered in Needs you; the page that draws the line does not import that page (no import cycle).
+      // The card is answered in Inbox; the page that draws the line does not import that page (no import cycle).
       const drawn = line.action?.kind === "card" ? { ...line, action: { ...line.action, href: line.action.card ? `${CARDS_PATH}#card-${line.action.card}` : CARDS_PATH } } : line;
       return { html, now: drawn };
     },
