@@ -70,6 +70,7 @@ import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
+import { uptimeView } from "../uptime.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -687,7 +688,7 @@ export function createApp(options: AppOptions) {
       const manager = options.manager?.() ?? { on: false, blocked: null };
       const sentry = options.sentry?.() ?? null;
       const all = url.searchParams.get("errors") === "all";
-      const [repo, lastBackup, copied, granted, spend, state, errors, write] = await Promise.all([
+      const [repo, lastBackup, copied, granted, spend, state, errors, write, uptime] = await Promise.all([
         healthSoon(),
         options.backups ? lastBackupAt(db) : ("off" as const),
         connected ? copyState(db) : null,
@@ -696,6 +697,7 @@ export function createApp(options: AppOptions) {
         sentry ? sentryState(db) : null,
         newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST),
         writing(),
+        uptimeView(db, now()),
       ]);
       data.repo = repo;
       data.health.incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
@@ -709,6 +711,7 @@ export function createApp(options: AppOptions) {
       data.health.sentry = sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now());
       data.health.errors = errorsSection(session, errors, write, now(), all, state !== null);
       data.health.speed = timings.read();
+      data.health.uptime = uptime;
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }

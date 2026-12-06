@@ -13,6 +13,8 @@ import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 import type { Timings } from "../timing.js";
+import type { UptimeRow } from "../uptime.js";
+import { statusChips, uptimeSection } from "./uptime-pages.js";
 import { newOnce } from "../once.js";
 import type { Notice } from "./notice.js";
 
@@ -432,6 +434,8 @@ interface HealthView {
   errors?: string;
   /** Where requests' time went since this process started (timing.ts); only Health reads it. */
   speed?: Speed;
+  /** Each service's uptime (#7071, uptime.ts), for the chips and the Uptime card; left out, neither is drawn. */
+  uptime?: readonly UptimeRow[];
 }
 
 type Speed = ReturnType<Timings["read"]>;
@@ -619,11 +623,15 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, s
     ? line(CHECK_SYMBOL[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
     : emptyRow(repo ? "No run found." : "Not loaded.");
 
+  // With uptime read, the console's rows fold into its chip at the top (#7071); without, they stay a section.
+  const top = health.uptime ? statusChips(health.uptime, consoleRows, { consoleDown: !health.databaseReachable }) : "";
   return (
+    top +
     `<div class="g21"><div class="stack">` +
+    (health.uptime ? uptimeSection(health.uptime) : "") +
     section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
     (health.errors ?? "") +
-    section("This console", consoleRows) +
+    (health.uptime ? "" : section("This console", consoleRows)) +
     `</div><div class="stack">` +
     section("Deploys", deploys) +
     section("Builds", builds) +

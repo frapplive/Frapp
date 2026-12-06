@@ -56,6 +56,9 @@ export const CHART_STYLES = `
 .mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mtr svg{display:block;width:100%;height:6px;stroke:none}
 .mtr .pa{fill:var(--ok)}.mtr .pd{fill:var(--bad)}
+.ups{display:flex;gap:2px;height:22px;min-width:0}
+.ups .uc{flex:1 1 0;min-width:2px;border-radius:2px}
+.u0{background:var(--s0)}.u1{background:var(--ok)}.u2{background:var(--warn)}.u3{background:var(--bad)}
 @media (max-width:420px){
 .ch .tk .t2{visibility:hidden}
 }
@@ -318,4 +321,34 @@ export function barsInline(rows: readonly DayValue[], { word, className }: { wor
     `<svg class="${className}" width="${wide}" height="${tall}" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="${escapeHtml(factOf(rows, word))}">${bars}</svg>` +
     hiddenTable(word, ["Day", word], rows.map((row) => [dayWord(row.day), row.value]))
   );
+}
+
+/** "100%", "99.9%": a share of checks up, rounded down so a day with a miss never reads 100%. */
+export function upShare(share: number): string {
+  if (share >= 1) return "100%";
+  return `${(Math.floor(share * 1000) / 10).toFixed(1)}%`;
+}
+
+/** The colour a day of checks draws in: green at 99.9% up or more, amber at 99%, red below, grey with no checks. */
+export function upClass(checks: number, ups: number): "u0" | "u1" | "u2" | "u3" {
+  if (!checks) return "u0";
+  const share = ups / checks;
+  return share >= 0.999 ? "u1" : share >= 0.99 ? "u2" : "u3";
+}
+
+/**
+ * Uptime over days (#7071): one cell a day, oldest first, coloured by the
+ * share of checks that were up. Each cell says its day, share and checks in
+ * its title and to a screen reader; `note` is added to each, for a target
+ * whose rule needs saying ("the sign-in wall counts as up").
+ */
+export function uptimeStrip(days: readonly { day: string; checks: number; ups: number }[], { name, note = "" }: { name: string; note?: string }): string {
+  const cells = days
+    .map((one) => {
+      const said = one.checks ? `${dayWord(one.day)}: ${upShare(one.ups / one.checks)} up, ${count(one.checks)} ${one.checks === 1 ? "check" : "checks"}` : `${dayWord(one.day)}: no data`;
+      const words = escapeHtml(note ? `${said}. ${note}` : said);
+      return `<span class="uc ${upClass(one.checks, one.ups)}" role="img" aria-label="${words}" title="${words}"></span>`;
+    })
+    .join("");
+  return `<div class="ups" role="group" aria-label="${escapeHtml(`${name}, uptime by day over ${days.length} days`)}">${cells}</div>`;
 }

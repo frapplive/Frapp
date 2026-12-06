@@ -23,5 +23,6 @@
   "0022_hub_follow_ups.sql": "b3604c0bbc07b4e22172daafa1f3ec0f7aba9d2dc641ec9674ad936ccfab99ac",
   "0023_plan_card_facts.sql": "a149c89584a775021e01d770cb8b57b49942ce38319d296babf619b6da799aed",
   "0024_fix_starts.sql": "285aa5d98582ab90f5671ab69c33971e35cb164758101117c0f7ea5e92606d6a",
-  "0025_investigate_starts.sql": "6008d1f555b4236afd812822155c6c4dc2d83b0d0d7a92945fb0cb9873696a3f"
+  "0025_investigate_starts.sql": "6008d1f555b4236afd812822155c6c4dc2d83b0d0d7a92945fb0cb9873696a3f",
+  "0026_uptime_checks.sql": "a0527a337c80c31e38ace5c92f499992c68b4aea5a47062e7b27cbce3c82265f"
 }

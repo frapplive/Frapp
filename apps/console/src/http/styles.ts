@@ -1,5 +1,6 @@
 import { CARD_STYLES } from "./card-styles.js";
 import { CHART_STYLES } from "./charts.js";
+import { UPTIME_STYLES } from "./uptime-pages.js";
 import { METRICS_STYLES } from "./metrics-pages.js";
 import { USAGE_STYLES } from "./usage-pages.js";
 import { PLAYBOOK_STYLES } from "./playbook-styles.js";
@@ -567,4 +568,4 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 /** `.l37{left:37%}` and `.w37{width:37%}` for every whole percent: where a roadmap bar starts and how long it is. */
 const PLACES = Array.from({ length: 101 }, (_, percent) => `.l${percent}{left:${percent}%}.w${percent}{width:${percent}%}`).join("");
 
-export const STYLES = BASE + PLACES + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + METRICS_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
+export const STYLES = BASE + PLACES + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + UPTIME_STYLES + METRICS_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
