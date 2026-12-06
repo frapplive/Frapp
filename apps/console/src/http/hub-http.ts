@@ -35,9 +35,10 @@ const CHANNEL_PATH = /^\/hub\/([a-z0-9][a-z0-9-]{0,39})$/;
 
 /**
  * The account an `@Claude` runs in: the writer's own, the first that can be
- * started, is not at its usage limit (usage.ts) and runs the current prompt,
- * else the first that runs it and is not at its limit, else the first that can
- * be started (which is then refused with what to do). Null when they have none.
+ * started, is not at its usage limit (usage.ts) and whose task calls get_start
+ * (`promptSeenAt`: a test or a versioned start proved it, whatever its version),
+ * else the first that does and is not at its limit, else the first that can be
+ * started (which is then refused with what to do). Null when they have none.
  */
 export function answeringAccount(accounts: readonly Account[], who: { githubId: number }, now: Date): Account | null {
   const own = accounts.filter((account) => account.githubId === who.githubId && account.ready);
