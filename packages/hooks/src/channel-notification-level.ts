@@ -1,10 +1,4 @@
-"use client";
-
 import { useMemo } from "react";
-import {
-  useChannelNotificationPreferences,
-  useSetChannelNotificationLevel,
-} from "@repo/hooks";
 import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   channelLevelSource,
@@ -12,10 +6,12 @@ import {
   FOLLOW_MY_SETTING_LABEL,
   followMySettingDescription,
   selectedChannelPick,
-  SIDE_PANE_WORDS,
   type ChannelNotificationPick,
 } from "@repo/validation";
-import { toast } from "../ui/toast";
+import {
+  useChannelNotificationPreferences,
+  useSetChannelNotificationLevel,
+} from "./use-chat";
 
 /** One way a conversation can notify you, as a picker or a menu lists it. */
 export type NotificationLevelOption = {
@@ -27,11 +23,11 @@ export type NotificationLevelOption = {
 
 /**
  * How one conversation notifies you, and changing it: a channel's details
- * and a direct conversation's menu ask the same question, so they read and
- * save it here. It saves on the pick (rulebook § 9), and says so only when
- * it couldn't.
+ * and a direct conversation's menu ask the same question on the web and the
+ * phone, so both read and save it here. It saves on the pick (rulebook
+ * § 9); `onError` is how the app says it couldn't.
  */
-export function useNotificationLevel(channelId: string) {
+export function useNotificationLevel(channelId: string, onError: () => void) {
   const preferences = useChannelNotificationPreferences();
   const preference = preferences.data?.find(
     (row) => row.channel_id === channelId,
@@ -65,11 +61,6 @@ export function useNotificationLevel(channelId: string) {
       : null,
     levels,
     pick: (level: ChannelNotificationPick) =>
-      setLevel(
-        { channelId, level },
-        {
-          onError: () => toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
-        },
-      ),
+      setLevel({ channelId, level }, { onError }),
   };
 }

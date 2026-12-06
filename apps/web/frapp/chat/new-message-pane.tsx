@@ -29,6 +29,7 @@ import {
   NEW_MESSAGE_TITLE,
   newGroupFailedBody,
   type DmSearchMember,
+  conversationTitle,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -50,7 +51,6 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Composer } from "./composer";
-import { conversationTitle } from "./conversation-title";
 import {
   keepNewMessageDraft,
   readNewMessageDraft,

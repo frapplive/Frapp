@@ -103,6 +103,8 @@ export * from "./discord-import";
 export * from "./document-file-kind";
 export * from "./document-folders";
 export * from "./document-links";
+// The `@` and `+` picks a chat draft keeps with its words (#6844).
+export * from "./draft-picks";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.
