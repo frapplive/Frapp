@@ -15,6 +15,7 @@ import {
   useMemberDisplayNames,
   useSearch,
   type SearchFilters,
+  conversationTitle,
 } from "@repo/hooks";
 import {
   SEARCH_DATE_PRESETS,
@@ -28,7 +29,6 @@ import type { ChatChannel } from "@/lib/chat/chat-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
 import { Chip } from "../ui/chip";
 import { Emoji, EmojiText } from "../ui/emoji";
-import { conversationTitle } from "./conversation-title";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { Face } from "../ui/face";

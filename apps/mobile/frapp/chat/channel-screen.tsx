@@ -21,6 +21,7 @@ import {
 } from "@repo/chat-core/join-denied";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
+  conversationTitle,
   resolveAuthorAvatar,
   resolveAuthorLabel,
   useChannels,
@@ -31,6 +32,7 @@ import {
   useHolidayFlair,
   useMemberDisplayNames,
   useMentionRoles,
+  useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
@@ -39,6 +41,8 @@ import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  isDirectChannel,
+  MESSAGES_PAGE_WORDS,
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
@@ -53,6 +57,7 @@ import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
+import { useConversationMenu } from "./conversation-menu";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { Timeline } from "./timeline";
@@ -67,6 +72,10 @@ type ScreenChannel = {
   archived_at?: string | null;
   /** Always formal (#3787): everyone sees it in Cozy. */
   display_locked?: boolean | null;
+  /** A direct conversation's people, which name it. */
+  member_ids?: string[] | null;
+  /** A direct conversation the member hid from Messages. */
+  hidden?: boolean;
 };
 
 /**
@@ -87,6 +96,11 @@ type ScreenChannel = {
  * The channel's background, or the chapter's, sits behind the messages
  * only, never the header or the composer (`ChatBackground`; Paul's pick of
  * 2026-12-03 on #6450 keeps today's backgrounds in the new look).
+ *
+ * A direct conversation opens here too, pushed over Messages (#6981): its
+ * name is the one Messages shows (`conversationTitle`), its way back is to
+ * Messages, and its header has the conversation's own three dots
+ * (`useConversationMenu`).
  */
 export function ChannelScreen({ channelId }: { channelId: string }) {
   const channels = useChannels();
@@ -97,7 +111,15 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
       ) ?? null,
     [channels.data, channelId],
   );
-  const name = channel?.name ?? "";
+  const viewerId = useViewerUserId();
+  const { byId } = useMemberDisplayNames();
+  const direct = channel !== null && isDirectChannel(channel);
+  // A direct conversation goes by the name Messages shows it by.
+  const name = channel
+    ? direct
+      ? conversationTitle(channel, viewerId, byId)
+      : channel.name
+    : "";
   // Which channels are Always formal, for the density every row reads
   // (`resolveChannelDensity`). Today's chat copies them from its own list.
   useEffect(() => {
@@ -106,16 +128,25 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
   return (
     <ConversationFrame
       header={
-        <Header
-          lead="back"
-          backTo={CHANNEL_LIST_WORDS.list}
-          title={name}
-          thing={name || undefined}
-        />
+        channel && direct ? (
+          <DirectHeader channel={channel} title={name} />
+        ) : (
+          <Header
+            lead="back"
+            backTo={CHANNEL_LIST_WORDS.list}
+            title={name}
+            thing={name || undefined}
+          />
+        )
       }
     >
       {channel ? (
-        <Conversation key={channel.id} channel={channel} />
+        <Conversation
+          key={channel.id}
+          channel={channel}
+          title={name}
+          direct={direct}
+        />
       ) : channels.data === undefined ? (
         channels.isError ? (
           <View style={styles.inset}>
@@ -133,6 +164,32 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
         <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />
       )}
     </ConversationFrame>
+  );
+}
+
+/**
+ * A direct conversation's header: the name Messages shows it by, the way
+ * back to Messages, and its menu, whose sheet and question draw beside it.
+ */
+function DirectHeader({
+  channel,
+  title,
+}: {
+  channel: ScreenChannel;
+  title: string;
+}) {
+  const menu = useConversationMenu({ ...channel, title });
+  return (
+    <>
+      <Header
+        lead="back"
+        backTo={MESSAGES_PAGE_WORDS.title}
+        title={title}
+        thing={title || undefined}
+        more={menu.entries}
+      />
+      {menu.node}
+    </>
   );
 }
 
@@ -169,7 +226,16 @@ function Waiting() {
   );
 }
 
-function Conversation({ channel }: { channel: ScreenChannel }) {
+function Conversation({
+  channel,
+  title,
+  direct,
+}: {
+  channel: ScreenChannel;
+  /** Its name: a channel's own, or a direct conversation's as Messages shows it. */
+  title: string;
+  direct: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const chat = useChatChannel(channel.id);
@@ -350,7 +416,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       <MentionChipTargetsContext.Provider value={mentionTargets}>
         <Timeline
           channelId={channel.id}
-          name={channel.name}
+          name={title}
           rows={rows}
           heldCount={thread.heldCount}
           kit={kit}
@@ -384,7 +450,11 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
           <Text style={styles.refusal}>{refusal}</Text>
         ) : (
           <Composer
-            placeholder={COMPOSER_WORDS.channelPlaceholder(channel.name)}
+            placeholder={
+              direct
+                ? COMPOSER_WORDS.personPlaceholder(title)
+                : COMPOSER_WORDS.channelPlaceholder(title)
+            }
             draft={chat.draft}
             onDraft={chat.setDraft}
             onSend={sendDraft}

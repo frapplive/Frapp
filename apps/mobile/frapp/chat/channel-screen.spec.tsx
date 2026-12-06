@@ -23,6 +23,11 @@ const state = vi.hoisted(() => ({
   },
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
+  /** A direct conversation's menu (#6981). */
+  pinnedIds: new Set<string>(),
+  pinToTop: vi.fn(),
+  leave: vi.fn(),
+  pickLevel: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -47,8 +52,27 @@ vi.mock("@repo/hooks", async () => {
   const rowActions = await vi.importActual<
     typeof import("@repo/hooks/channel-row-actions")
   >("@repo/hooks/channel-row-actions");
+  const hide = await vi.importActual<
+    typeof import("@repo/hooks/hide-conversation")
+  >("@repo/hooks/hide-conversation");
   return {
     ...names,
+    ...hide,
+    useViewerUserId: () => "u2",
+    useNotificationLevel: () => ({
+      known: true,
+      picked: "all",
+      nowLabel: "Every message",
+      levels: [
+        { value: "all", label: "Every message" },
+        { value: "off", label: "Nothing" },
+      ],
+      pick: state.pickLevel,
+    }),
+    useSidebarPreferences: () => ({ pinnedIds: state.pinnedIds }),
+    useSidebarPinsKnown: () => true,
+    useSetChannelPinned: () => ({ mutate: state.pinToTop }),
+    useLeaveChannel: () => ({ mutate: state.leave }),
     ...newMessages,
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
@@ -64,6 +88,7 @@ vi.mock("@repo/hooks", async () => {
       refetch: vi.fn(),
     }),
     useMemberDisplayNames: () => ({
+      byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
       nameFor: (id: string) =>
         ({ u1: "Jordan Ellis", u2: "Sam Rivera" })[id] ?? null,
       avatarFor: () => null,
@@ -121,11 +146,21 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 }));
 
 import {
+  backLabel,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  CONVERSATION_MENU_WORDS,
   MESSAGE_WORDS,
+  MESSAGES_PAGE_WORDS,
+  moreLabel,
+  SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
+import {
+  HIDE_CONVERSATION_CONFIRM_ACTION,
+  HIDE_CONVERSATION_LABEL,
+  hideConversationConfirmTitle,
+} from "@repo/hooks/hide-conversation";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -199,6 +234,7 @@ describe("a channel on the phone", () => {
     state.roleColors = {};
     state.toasts = [];
     state.background = {};
+    state.pinnedIds = new Set();
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -619,5 +655,117 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
+  });
+
+  describe("a direct conversation (#6981)", () => {
+    const useRouter = expoRouter.useRouter as unknown as () => {
+      dismissTo: ReturnType<typeof vi.fn>;
+    };
+    const oneToOne = {
+      id: "ch1",
+      name: "",
+      type: "DM",
+      member_ids: ["u1", "u2"],
+      can_post: true,
+    };
+    const group = {
+      id: "ch1",
+      name: "group-dm-1700000000",
+      type: "GROUP_DM",
+      member_ids: ["u1", "u2", "u3"],
+      can_post: true,
+    };
+    const openMore = async (label: string) => {
+      const node = pressables().find(
+        (each) => each.props.accessibilityLabel === moreLabel(label),
+      );
+      if (!node) throw new Error(`No More for "${label}"`);
+      await act(async () =>
+        node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+    };
+    const menuRows = () =>
+      tree!.root
+        .findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityRole === "menuitem",
+        )
+        .map((node) => node.props.accessibilityLabel as string);
+
+    it("goes by the name Messages shows, with the way back to Messages", async () => {
+      state.channels = [oneToOne];
+      await draw();
+      const text = screenText(tree!);
+      expect(text).toContain("Jordan Ellis");
+      expect(
+        pressables().some(
+          (node) =>
+            node.props.accessibilityLabel ===
+            backLabel(MESSAGES_PAGE_WORDS.title),
+        ),
+      ).toBe(true);
+      const field = tree!.root.find(
+        (node) => (node.type as unknown) === "TextInput",
+      );
+      expect(field.props.placeholder).toBe(
+        COMPOSER_WORDS.personPlaceholder("Jordan Ellis"),
+      );
+    });
+
+    it("offers a one-to-one's rows in web's order, Hide last", async () => {
+      state.channels = [oneToOne];
+      await draw();
+      await openMore("Jordan Ellis");
+      expect(menuRows()).toEqual([
+        `${SIDE_PANE_WORDS.notifications}. Every message`,
+        CONVERSATION_MENU_WORDS.pinToTop,
+        HIDE_CONVERSATION_LABEL,
+      ]);
+    });
+
+    it("offers a group's Leave last, and Unpin once it is pinned", async () => {
+      state.channels = [group];
+      state.pinnedIds = new Set(["ch1"]);
+      await draw();
+      await openMore("Jordan Ellis, Ava Stone");
+      expect(menuRows()).toEqual([
+        `${SIDE_PANE_WORDS.notifications}. Every message`,
+        CONVERSATION_MENU_WORDS.unpinFromTop,
+        CONVERSATION_MENU_WORDS.leave,
+      ]);
+      await press(CONVERSATION_MENU_WORDS.unpinFromTop);
+      expect(state.pinToTop).toHaveBeenCalledWith({
+        channelId: "ch1",
+        pinned: false,
+      });
+    });
+
+    it("asks before hiding, then goes back to Messages", async () => {
+      state.channels = [oneToOne];
+      state.leave.mockImplementation(
+        (_id: string, options: { onSuccess: () => void }) =>
+          options.onSuccess(),
+      );
+      await draw();
+      await openMore("Jordan Ellis");
+      await press(HIDE_CONVERSATION_LABEL);
+      expect(state.leave).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(
+        hideConversationConfirmTitle("Jordan Ellis"),
+      );
+      await press(HIDE_CONVERSATION_CONFIRM_ACTION);
+      expect(state.leave).toHaveBeenCalledWith("ch1", expect.anything());
+      expect(useRouter().dismissTo).toHaveBeenCalledWith("/x/messages");
+    });
+
+    it("picks how it notifies from a sheet of the levels", async () => {
+      state.channels = [oneToOne];
+      await draw();
+      await openMore("Jordan Ellis");
+      await press(`${SIDE_PANE_WORDS.notifications}. Every message`);
+      await press("Nothing");
+      expect(state.pickLevel).toHaveBeenCalledWith("off");
+    });
   });
 });

@@ -246,6 +246,24 @@ export function compareLatestFirst<C extends { id: string }>(
 }
 
 /**
+ * Direct conversations as Messages lists them, on the web and the phone:
+ * newest first (`compareLatestFirst`), and those the member pinned ahead of
+ * the rest (the sort is stable). Returns a new list.
+ */
+export function orderConversations<T extends { id: string }>(
+  conversations: readonly T[],
+  by: {
+    latestAt: (conversation: T) => string | undefined;
+    title: (conversation: T) => string;
+    pinned: (conversation: T) => boolean;
+  },
+): T[] {
+  return [...conversations]
+    .sort(compareLatestFirst<T>(by.latestAt, by.title))
+    .sort((a, b) => Number(!by.pinned(a)) - Number(!by.pinned(b)));
+}
+
+/**
  * The order of rows inside a section (owner, 2026-11-11, #4178): the
  * chapter's `display_order` first, a row without one after every row with
  * one, then A to Z by the title the row shows, then id so two rows with one

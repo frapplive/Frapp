@@ -47,12 +47,22 @@ describe("a link in a message, on the phone's new chat", () => {
     ).toBe(AT_MESSAGE);
   });
 
-  it("leaves a direct conversation's link to the browser: the channel screen is a channel's", () => {
-    const href = "https://app.frapp.live/messages?channel=d1";
+  it("reads a direct conversation's link as the same new screen (#6981)", () => {
+    expect(channelLinkPath("https://app.frapp.live/messages?channel=c1")).toBe(
+      CHANNEL,
+    );
+    expect(
+      channelLinkPath("https://app.frapp.live/messages?channel=c1&message=m1"),
+    ).toBe(AT_MESSAGE);
+    route.pathname = "/x/messages";
+    openBodyLink("https://app.frapp.live/messages?channel=c1");
+    expect(router.push).toHaveBeenCalledWith(CHANNEL);
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it("leaves the Messages page itself to the browser: it names no conversation", () => {
+    const href = "https://app.frapp.live/messages";
     expect(channelLinkPath(href)).toBeNull();
-    openBodyLink(href);
-    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(href);
-    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("is no chat link for another page, another site, or a link with no channel", () => {

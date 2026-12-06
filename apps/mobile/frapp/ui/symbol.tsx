@@ -70,6 +70,11 @@ const GLYPH = {
   link: "link",
   remind: "clock",
   pin: "bookmark",
+  /** Your own list's order, not a message's pin (web's `list-start`, `list-x`). */
+  pinToTop: "chevrons-up",
+  unpinFromTop: "chevrons-down",
+  /** A conversation leaves your own list; nothing is deleted. */
+  hide: "eye-off",
   report: "flag",
   delete: "trash-2",
   retry: "refresh-cw",

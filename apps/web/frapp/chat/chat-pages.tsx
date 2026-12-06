@@ -10,13 +10,14 @@ import {
   type ChannelLatestMessage,
 } from "@repo/chat-core/channel-preview";
 import {
-  compareLatestFirst,
+  conversationTitle,
   dmChannelIdOf,
   HIDDEN_CONVERSATIONS_LABEL,
   landingChannelId,
   lastChannelLandingId,
   MESSAGES_EMPTY_COPY,
   NEW_MESSAGE_TITLE,
+  orderConversations,
   otherMemberId,
   resolveAuthorLabel,
   resolveAuthorName,
@@ -68,7 +69,6 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Conversation } from "./conversation";
-import { conversationTitle } from "./conversation-title";
 import { hasNewMessageDraft, subscribeNewMessageDrafts } from "./first-message";
 import { NewMessagePane } from "./new-message-pane";
 import { withMessage, withThread } from "./side-pane";
@@ -453,23 +453,6 @@ function useChapterChannels() {
     [query.data],
   );
   return { channels, query };
-}
-
-/**
- * Direct conversations as Messages lists them: newest first, and those the
- * member pinned ahead of the rest (the sort is stable).
- */
-export function orderConversations<T extends { id: string }>(
-  conversations: readonly T[],
-  by: {
-    latestAt: (conversation: T) => string | undefined;
-    title: (conversation: T) => string;
-    pinned: (conversation: T) => boolean;
-  },
-): T[] {
-  return [...conversations]
-    .sort(compareLatestFirst<T>(by.latestAt, by.title))
-    .sort((a, b) => Number(!by.pinned(a)) - Number(!by.pinned(b)));
 }
 
 /** What a chat page shows for its address. */

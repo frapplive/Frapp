@@ -400,3 +400,25 @@ export function resolveAuthorLabel(
   if (author.sender_id) return memberFallbackLabel(author.sender_id);
   return UNKNOWN_MEMBER;
 }
+
+/**
+ * A direct conversation's name: the other person, or the people in a
+ * group (`directChannelDisplayName`). One function for a conversation's
+ * header, Messages' rows and a search result's place, on the web and the
+ * phone, so one conversation never reads two ways. A channel keeps its name.
+ */
+export function conversationTitle(
+  channel: { name: string; type: string; member_ids?: string[] | null },
+  viewerId: string | null,
+  names: DisplayNameMap,
+): string {
+  return directChannelDisplayName(
+    {
+      name: channel.name,
+      type: channel.type,
+      member_ids: channel.member_ids ?? [],
+    },
+    viewerId,
+    names,
+  );
+}
