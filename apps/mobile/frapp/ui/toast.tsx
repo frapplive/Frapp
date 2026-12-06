@@ -48,6 +48,19 @@ function publish(next: Shown | null) {
   for (const listener of listeners) listener();
 }
 
+/**
+ * What failed and why, as one toast line: "Couldn't pin message. You can't
+ * pin here." (web's `toastLine`). A reason that already starts with the
+ * title isn't given it twice, and an empty one leaves the title alone.
+ */
+export function toastLine(title: string, reason: string): string {
+  const head = title.trim();
+  const tail = reason.trim();
+  if (!tail) return head;
+  if (tail.startsWith(head)) return tail;
+  return /[.!?]$/.test(head) ? `${head} ${tail}` : `${head}. ${tail}`;
+}
+
 /** Shows a toast from anywhere in the new tree. */
 export function toast(message: ToastMessage): void {
   publish({ ...message, id: nextId++ });

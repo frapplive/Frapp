@@ -14,13 +14,17 @@ import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
-import { channelAllowsThreads } from "@repo/chat-core/message-actions";
+import {
+  channelAllowsReplies,
+  channelAllowsThreads,
+} from "@repo/chat-core/message-actions";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
   useConversationOpenMark,
   useConversationReadCursor,
   useMemberDisplayNames,
+  useMyPermissions,
   useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -30,6 +34,7 @@ import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  can,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
   SIDE_PANE_WORDS,
@@ -48,6 +53,7 @@ import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
 import { useConversationMenu } from "./conversation-menu";
+import { useMessageActions } from "./message-actions";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
@@ -197,7 +203,7 @@ function Conversation({
     (error: unknown) => toast({ line: errorCopy(error) }),
     [],
   );
-  const { markRead, stamped } = useConversationReadCursor(
+  const { markRead, markUnread, stamped } = useConversationReadCursor(
     channel.id,
     onUnreadError,
     focused,
@@ -219,21 +225,53 @@ function Conversation({
     : postRefusalHint(capability);
   // As on web: where the member can't post they can't react either.
   const canReact = !refusal;
-
-  // What sits behind the messages. A task's pill and code paint an opaque
-  // fill over it (`OverBackgroundContext` says why).
-  const background = useConversationBackground(channel.id);
+  const canPost = capability.isAuditLog
+    ? false
+    : (channel.can_post ?? !channel.is_read_only);
 
   // A thread is pushed over the conversation, which stays mounted under it,
   // so coming back finds the list where it was (#6979). Web's rule for where
-  // threads are offered: not a direct conversation, not the audit log. 4b's
-  // press-and-hold "Reply in a thread" calls the same `kit.openThread`.
+  // threads are offered: not a direct conversation, not the audit log. The
+  // press-and-hold sheet's "Reply in a thread" (#6978) pushes the same.
   const threads = channelAllowsThreads(channel);
   const channelId = channel.id;
   const openThread = useCallback(
     (message: ChatMessage) => router.push(threadPath(channelId, message.id)),
     [router, channelId],
   );
+
+  // What a press and hold on a message offers (#6978), as web's menu does.
+  const permissions = useMyPermissions().data?.permissions as
+    | readonly string[]
+    | undefined;
+  const toggleReaction = useMemo(
+    () => reactionToggle(viewerId, react, unreact),
+    [viewerId, react, unreact],
+  );
+  const messageActions = useMessageActions({
+    channelId: channel.id,
+    viewerId,
+    messages: chat.messages,
+    blockState,
+    canPost,
+    canReply: channelAllowsReplies({
+      can_post: canPost,
+      is_read_only: channel.is_read_only,
+    }),
+    canManage: can("channels:manage", permissions),
+    isAuditLog: capability.isAuditLog,
+    canReact,
+    toggleReaction,
+    setPinned: chat.setPinned,
+    remove: chat.remove,
+    markUnread,
+    openThread: threads ? openThread : null,
+  });
+  const { openActions, heldId } = messageActions;
+
+  // What sits behind the messages. A task's pill and code paint an opaque
+  // fill over it (`OverBackgroundContext` says why).
+  const background = useConversationBackground(channel.id);
 
   const kit = useMemo<RowKit>(
     () => ({
@@ -243,9 +281,14 @@ function Conversation({
       openThread: threads ? openThread : null,
       canReact,
       blockState,
-      toggleReaction: reactionToggle(viewerId, react, unreact),
+      // As web's: a chip joins or leaves a reaction already there, and isn't
+      // counted toward the member's frequent emoji (only a pick from the
+      // quick row or the picker is, `frapp-ui.md` § Emoji picker).
+      toggleReaction,
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
+      openActions,
+      heldId,
     }),
     [
       viewerId,
@@ -255,10 +298,11 @@ function Conversation({
       openThread,
       canReact,
       blockState,
-      react,
-      unreact,
+      toggleReaction,
       retry,
       discard,
+      openActions,
+      heldId,
     ],
   );
 
@@ -352,6 +396,7 @@ function Conversation({
           {body}
         </OverBackgroundContext.Provider>
       </View>
+      {messageActions.node}
       <View style={{ paddingBottom: insets.bottom }}>
         {refusal ? (
           <Text style={styles.refusal}>{refusal}</Text>

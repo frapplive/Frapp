@@ -6,7 +6,7 @@ import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { readDrawnCard } from "@repo/chat-core/card-lines";
 import {
   isCardMessage,
-  messageCanStartThread,
+  opensThread,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
@@ -15,10 +15,9 @@ import {
   TOMBSTONE_TEXT,
 } from "@repo/chat-core/block-copy";
 import { FORWARDED_LABEL } from "@repo/chat-core/forwarded";
-import { canonicalEmoji, QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
+import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import {
   emojiFromActionType,
-  reactionActionType,
   type ChatMessage,
 } from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
@@ -408,30 +407,13 @@ const CHIP_OFF_CLASS =
   "fr:border-line fr:bg-fill-hover fr:text-text fr:hover:bg-fill-active";
 
 /**
- * `emoji` in the spelling the message's chips and the quick row already use:
- * the catalogue spells thumbs up `👍️` and the chips `👍`, and reactions are
- * keyed by the exact string, so a pick must join the chip already there.
- */
-function spellingFor(message: ChatMessage, emoji: string): string {
-  const inUse = Object.keys(message.reactions).flatMap((action) => {
-    const used = emojiFromActionType(action);
-    return used ? [used] : [];
-  });
-  return canonicalEmoji(emoji, [...inUse, ...QUICK_REACTIONS]);
-}
-
-/**
- * Reacts with `emoji`, or takes the member's own back. Only an add counts
- * toward the member's frequent emoji: toggling one off and on again
- * mustn't climb it up their quick row.
+ * Reacts with `emoji`, or takes the member's own back (`reactionPick`). Only
+ * an add counts toward the member's frequent emoji.
  */
 function reactWith(kit: RowKit, message: ChatMessage, emoji: string) {
-  const spelled = spellingFor(message, emoji);
-  const reactors = message.reactions[reactionActionType(spelled)] ?? [];
-  if (!kit.viewerId || !reactors.includes(kit.viewerId)) {
-    recordEmojiUse(spelled);
-  }
-  kit.toggleReaction(message, spelled);
+  const pick = reactionPick(message, emoji, kit.viewerId);
+  if (pick.adds) recordEmojiUse(pick.emoji);
+  kit.toggleReaction(message, pick.emoji);
 }
 
 /**
@@ -545,18 +527,6 @@ function Reactions({
         />
       ) : null}
     </div>
-  );
-}
-
-/**
- * Whether a message opens a thread: one that already has replies, or one
- * that can start one (`messageCanStartThread`: not a reply inside a thread,
- * not deleted, not imported). The menu and the toolbar offer the same.
- */
-export function opensThread(message: ChatMessage): boolean {
-  if (message._status !== "confirmed" || message.thread_root_id) return false;
-  return (
-    (message.thread?.reply_count ?? 0) > 0 || messageCanStartThread(message)
   );
 }
 
