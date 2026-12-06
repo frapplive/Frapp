@@ -47,6 +47,7 @@ import {
 } from '#domain/utils/invite-reach';
 import {
   CHAPTER_CONFIG_REPOSITORY,
+  type ChapterWorkflowOverride,
   type ChapterWorkflowUpsert,
   type IChapterConfigRepository,
 } from '#domain/repositories/chapter-config.repository.interface';
@@ -258,6 +259,18 @@ export interface PatchChapterConfigInput {
   members_can_change_name?: boolean;
 }
 
+/**
+ * The stored inputs a config response is composed from (#1981): the chapter
+ * row, its workflow overrides, and the three singleton settings rows.
+ */
+interface ConfigSources {
+  chapter: Chapter;
+  workflowRows: ChapterWorkflowOverride[];
+  duesRow: DuesConfig | null;
+  serviceRow: ServiceConfig | null;
+  points: PointsConfig;
+}
+
 @Injectable()
 export class ChapterConfigService {
   private readonly logger = new Logger(ChapterConfigService.name);
@@ -279,6 +292,20 @@ export class ChapterConfigService {
   ) {}
 
   async getConfig(chapterId: string) {
+    return this.composeConfig(
+      chapterId,
+      await this.readConfigSources(chapterId),
+    );
+  }
+
+  /**
+   * Every stored input `getConfig` composes, each read failing closed. Split
+   * from {@link composeConfig} so a PATCH whose trailing re-read fails can
+   * apply its committed writes to the leading read's sources and compose the
+   * same response a successful re-read would (#1981), archetype seed included,
+   * instead of patching a second copy of the overlay by hand.
+   */
+  private async readConfigSources(chapterId: string): Promise<ConfigSources> {
     const chapter = await this.readOrThrow(
       'chapters',
       chapterId,
@@ -297,17 +324,7 @@ export class ChapterConfigService {
       throw new NotFoundException('Chapter not found');
     }
 
-    // Merge archetype defaults with chapter-specific overrides
-    const archetypeKey: string = chapter.org_archetype ?? 'ifc';
-    const archetype = getArchetype(archetypeKey);
-    const seed = buildChapterConfigFromArchetype(archetypeKey);
-
-    // Workflows live in their own table; overlay per-chapter overrides onto the
-    // archetype catalog. Label/units always come from the seed (the catalog is
-    // the source of truth for presentation); enabled/threshold come from the
-    // chapter row when one exists, else the seed default.
-    //
-    // Fails *closed* on a read error, for the reason spelled out at the points
+    // Workflow overrides fail *closed* on a read error, for the reason spelled out at the points
     // read below: `patchConfig` merges a PATCH onto whatever this returns, so a
     // swallowed error would substitute the archetype seed for the chapter's
     // real overrides. An empty list means "no overrides", so a read failure
@@ -318,22 +335,6 @@ export class ChapterConfigService {
       FABRICATED_PRIOR_STATE,
       () => this.configRepo.findWorkflows(chapterId),
     );
-    const workflowOverrides = new Map(
-      workflowRows.map((row) => [row.key, row]),
-    );
-    const workflows = seed.workflows.map((wf) => {
-      const override = workflowOverrides.get(wf.key);
-      return {
-        key: wf.key,
-        label: wf.label,
-        enabled: override ? override.enabled : wf.enabled,
-        threshold:
-          override && override.threshold != null
-            ? override.threshold
-            : wf.threshold,
-        units: wf.units,
-      };
-    });
 
     // Dues are a singleton row (chapter_dues_config, PK = chapter_id). An
     // unconfigured chapter has no row yet, so fall back to the table defaults.
@@ -347,7 +348,6 @@ export class ChapterConfigService {
       FABRICATED_PRIOR_STATE,
       () => this.configRepo.findDuesConfig(chapterId),
     );
-    const dues: DuesConfig = { ...DUES_DEFAULTS, ...(duesRow ?? {}) };
 
     // Service-hours policy is the same singleton shape (chapter_service_config,
     // PK = chapter_id); an unconfigured chapter falls back to the table default.
@@ -360,10 +360,6 @@ export class ChapterConfigService {
       FABRICATED_PRIOR_STATE,
       () => this.configRepo.findServiceConfig(chapterId),
     );
-    const service: ServiceConfig = {
-      ...SERVICE_CONFIG_DEFAULTS,
-      ...(serviceRow ?? {}),
-    };
 
     // Points anti-fraud limits are the same singleton shape
     // (chapter_points_config, PK = chapter_id); an unconfigured chapter falls
@@ -382,6 +378,49 @@ export class ChapterConfigService {
     // audit row recording a `from` the chapter never had.
     const points: PointsConfig =
       await this.pointsConfig.getConfigOrThrow(chapterId);
+
+    return { chapter, workflowRows, duesRow, serviceRow, points };
+  }
+
+  /**
+   * The config response, from stored inputs alone: the archetype's seed with
+   * the chapter's overrides laid over it. Pure, so the read path and a
+   * committed PATCH's fallback cannot compose it two different ways.
+   */
+  private composeConfig(chapterId: string, sources: ConfigSources) {
+    const { chapter, workflowRows, duesRow, serviceRow, points } = sources;
+
+    // Merge archetype defaults with chapter-specific overrides
+    const archetypeKey: string = chapter.org_archetype ?? 'ifc';
+    const archetype = getArchetype(archetypeKey);
+    const seed = buildChapterConfigFromArchetype(archetypeKey);
+
+    // Workflows live in their own table; overlay per-chapter overrides onto the
+    // archetype catalog. Label/units always come from the seed (the catalog is
+    // the source of truth for presentation); enabled/threshold come from the
+    // chapter row when one exists, else the seed default.
+    const workflowOverrides = new Map(
+      workflowRows.map((row) => [row.key, row]),
+    );
+    const workflows = seed.workflows.map((wf) => {
+      const override = workflowOverrides.get(wf.key);
+      return {
+        key: wf.key,
+        label: wf.label,
+        enabled: override ? override.enabled : wf.enabled,
+        threshold:
+          override && override.threshold != null
+            ? override.threshold
+            : wf.threshold,
+        units: wf.units,
+      };
+    });
+
+    const dues: DuesConfig = { ...DUES_DEFAULTS, ...(duesRow ?? {}) };
+    const service: ServiceConfig = {
+      ...SERVICE_CONFIG_DEFAULTS,
+      ...(serviceRow ?? {}),
+    };
 
     return {
       id: chapterId,
@@ -521,7 +560,8 @@ export class ChapterConfigService {
     actorUserId: string,
     dto: PatchChapterConfigInput,
   ) {
-    const existing = await this.getConfig(chapterId);
+    const sources = await this.readConfigSources(chapterId);
+    const existing = this.composeConfig(chapterId, sources);
 
     // Build the diff for the audit log
     const diff: AuditDiff = {};
@@ -684,7 +724,7 @@ export class ChapterConfigService {
     }
 
     // Workflows are persisted to their own table (chapter_workflows). Incoming
-    // keys are validated against the chapter catalog (from getConfig) so an
+    // keys are validated against the chapter catalog (the leading read) so an
     // unknown key can never write a row, and only changed rows are upserted.
     const workflowUpserts: ChapterWorkflowUpsert[] = [];
     if (dto.workflows !== undefined) {
@@ -879,7 +919,7 @@ export class ChapterConfigService {
     }
 
     // Trailing re-read is best-effort freshness, not part of the write.
-    // The leading `getConfig` above *must* fail closed (#1626): it is the
+    // The leading `readConfigSources` above *must* fail closed (#1626): it is the
     // prior state this method merges onto and upserts as a whole row. This
     // one runs after the chapters update, the singleton upserts, the audit
     // insert, and activation.record have already committed. Letting it throw
@@ -895,7 +935,7 @@ export class ChapterConfigService {
         message: `trailing getConfig after committed patch failed for chapter ${chapterId}; returning locally-merged state`,
         error: err,
       });
-      return this.configAfterCommittedPatch(existing, {
+      return this.configAfterCommittedPatch(chapterId, sources, {
         update,
         workflowUpserts,
         duesUpsert,
@@ -910,20 +950,25 @@ export class ChapterConfigService {
    * In-memory view of a PATCH that already wrote. Used only when the trailing
    * `getConfig` fails; the response is then best-effort-fresh rather than
    * round-trip-verified (palette recompute is already fire-and-forget).
+   *
+   * The committed writes are applied to the leading read's stored inputs and
+   * composed by {@link composeConfig}, so the result is what a successful
+   * re-read would return: an `org_archetype` change brings the new archetype's
+   * workflow catalog and vocabulary seed, with the chapter's stored overrides
+   * and this PATCH's workflow upserts still over it (#1981).
    */
   private configAfterCommittedPatch(
-    existing: Awaited<ReturnType<ChapterConfigService['getConfig']>>,
+    chapterId: string,
+    sources: ConfigSources,
     committed: {
       update: Partial<Chapter>;
       workflowUpserts: ChapterWorkflowUpsert[];
       duesUpsert: DuesConfig | null;
       serviceUpsert: ServiceConfig | null;
       pointsUpsert: PointsConfig | null;
-      themePalette?: Awaited<
-        ReturnType<ChapterConfigService['getConfig']>
-      >['theme_palette'];
+      themePalette?: Chapter['theme_palette'];
     },
-  ): Awaited<ReturnType<ChapterConfigService['getConfig']>> {
+  ) {
     const {
       update,
       workflowUpserts,
@@ -933,75 +978,26 @@ export class ChapterConfigService {
       themePalette,
     } = committed;
 
-    let orgArchetype = existing.org_archetype;
-    let archetypeMeta = existing.archetype_meta;
-    if (update.org_archetype !== undefined) {
-      orgArchetype = update.org_archetype;
-      const archetype = getArchetype(orgArchetype);
-      archetypeMeta = {
-        label: archetype.label,
-        short: archetype.short,
-        description: archetype.description,
-        council: archetype.council,
-      };
+    // An upsert replaces the stored override for its key, as the table's
+    // `(chapter_id, key)` conflict target does.
+    const workflowRows = new Map<string, ChapterWorkflowOverride>(
+      sources.workflowRows.map((row) => [row.key, row] as const),
+    );
+    for (const { key, enabled, threshold } of workflowUpserts) {
+      workflowRows.set(key, { key, enabled, threshold });
     }
 
-    const workflowByKey = new Map(
-      workflowUpserts.map((row) => [row.key, row] as const),
-    );
-    // Same shape as `getConfig`: every key is always present. Spreading `wf`
-    // and overlaying optional upsert fields would drop `units` from the
-    // required-key type (`threshold?:` vs `threshold: number | undefined`).
-    const workflows = existing.workflows.map((wf) => {
-      const next = workflowByKey.get(wf.key);
-      if (!next) return wf;
-      const threshold: number | undefined =
-        next.threshold == null ? wf.threshold : next.threshold;
-      return {
-        key: wf.key,
-        label: wf.label,
-        enabled: next.enabled ?? wf.enabled,
-        threshold,
-        units: wf.units,
-      };
+    return this.composeConfig(chapterId, {
+      chapter: {
+        ...sources.chapter,
+        ...update,
+        ...(themePalette !== undefined ? { theme_palette: themePalette } : {}),
+      },
+      workflowRows: [...workflowRows.values()],
+      duesRow: duesUpsert ?? sources.duesRow,
+      serviceRow: serviceUpsert ?? sources.serviceRow,
+      points: pointsUpsert ?? sources.points,
     });
-
-    return {
-      ...existing,
-      org_archetype: orgArchetype,
-      archetype_meta: archetypeMeta,
-      enabled_modules:
-        update.enabled_modules !== undefined
-          ? update.enabled_modules
-          : existing.enabled_modules,
-      vocabulary:
-        update.vocabulary !== undefined
-          ? (update.vocabulary as typeof existing.vocabulary)
-          : existing.vocabulary,
-      branding:
-        update.branding !== undefined ? update.branding : existing.branding,
-      theme_palette: themePalette ?? existing.theme_palette,
-      beta_config:
-        update.beta_config !== undefined
-          ? update.beta_config
-          : existing.beta_config,
-      analytics_opt_out:
-        update.analytics_opt_out !== undefined
-          ? update.analytics_opt_out
-          : existing.analytics_opt_out,
-      default_invite_role_id:
-        'default_invite_role_id' in update
-          ? (update.default_invite_role_id ?? null)
-          : existing.default_invite_role_id,
-      members_can_change_name:
-        update.members_can_change_name !== undefined
-          ? update.members_can_change_name
-          : existing.members_can_change_name,
-      workflows,
-      dues: duesUpsert ?? existing.dues,
-      service: serviceUpsert ?? existing.service,
-      points: pointsUpsert ?? existing.points,
-    };
   }
 
   async recomputeAndPersistPalette(chapterId: string) {
