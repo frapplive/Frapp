@@ -19,6 +19,7 @@ import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
+import { channelAllowsReplies } from "@repo/chat-core/message-actions";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   resolveAuthorAvatar,
@@ -31,6 +32,7 @@ import {
   useHolidayFlair,
   useMemberDisplayNames,
   useMentionRoles,
+  useMyPermissions,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
@@ -40,6 +42,7 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   SYSTEM_SENDER_ID,
+  can,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { useChatDensity } from "@/lib/chat/chat-density";
@@ -53,6 +56,7 @@ import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
+import { useMessageActions } from "./message-actions";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { Timeline } from "./timeline";
@@ -200,7 +204,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     (error: unknown) => toast({ line: errorCopy(error) }),
     [],
   );
-  const { markRead, stamped } = useConversationReadCursor(
+  const { markRead, markUnread, stamped } = useConversationReadCursor(
     channel.id,
     onUnreadError,
     focused,
@@ -228,6 +232,41 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     : postRefusalHint(capability);
   // As on web: where the member can't post they can't react either.
   const canReact = !refusal;
+  const canPost = capability.isAuditLog
+    ? false
+    : (channel.can_post ?? !channel.is_read_only);
+
+  // What a press and hold on a message offers (#6978), as web's menu does.
+  const permissions = useMyPermissions().data?.permissions as
+    | readonly string[]
+    | undefined;
+  const toggleReaction = useCallback(
+    (message: ChatMessage, emoji: string) => {
+      const reactors = message.reactions[reactionActionType(emoji)] ?? [];
+      const mine = !!viewerId && reactors.includes(viewerId);
+      void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
+    },
+    [viewerId, react, unreact],
+  );
+  const messageActions = useMessageActions({
+    channelId: channel.id,
+    viewerId,
+    messages: chat.messages,
+    blockState,
+    canPost,
+    canReply: channelAllowsReplies({
+      can_post: canPost,
+      is_read_only: channel.is_read_only,
+    }),
+    canManage: can("channels:manage", permissions),
+    isAuditLog: capability.isAuditLog,
+    canReact,
+    toggleReaction,
+    setPinned: chat.setPinned,
+    remove: chat.remove,
+    markUnread,
+  });
+  const { openActions, heldId } = messageActions;
 
   // What sits behind the messages. Faint text over it steps up to muted
   // (`OverBackgroundContext` says why).
@@ -251,13 +290,11 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       // As web's: a chip joins or leaves a reaction already there, and isn't
       // counted toward the member's frequent emoji (only a pick from the
       // quick row or the picker is, `frapp-ui.md` § Emoji picker).
-      toggleReaction: (message, emoji) => {
-        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
-        const mine = !!viewerId && reactors.includes(viewerId);
-        void (mine ? unreact(message.id, emoji) : react(message.id, emoji));
-      },
+      toggleReaction,
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
+      openActions,
+      heldId,
     }),
     [
       viewerId,
@@ -270,10 +307,11 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       candles,
       canReact,
       blockState,
-      react,
-      unreact,
+      toggleReaction,
       retry,
       discard,
+      openActions,
+      heldId,
     ],
   );
 
@@ -379,6 +417,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
           {body}
         </OverBackgroundContext.Provider>
       </View>
+      {messageActions.node}
       <View style={{ paddingBottom: insets.bottom }}>
         {refusal ? (
           <Text style={styles.refusal}>{refusal}</Text>

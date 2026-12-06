@@ -1,0 +1,367 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Pressable,
+  SectionList,
+  StyleSheet,
+  Text,
+  View,
+  type ViewToken,
+} from "react-native";
+import {
+  EMOJI_COLUMNS,
+  FREQUENT_EMOJI_HEADING,
+  emojiLabel,
+  emojiPickerSections,
+  type EmojiPickerSection,
+} from "@repo/chat-core/emoji";
+import {
+  SKIN_TONES,
+  withSkinTone,
+  type SkinTone,
+} from "@repo/chat-core/emoji-skin";
+import { type as typeRoles } from "@repo/theme/tokens";
+import { CHAT_PICKER_WORDS } from "@repo/validation";
+import {
+  chooseSkinTone,
+  useFrequentEmoji,
+  useSkinTone,
+} from "@/lib/chat/emoji-choices";
+import { color, radius, scrollbar, size, space, text } from "../theme";
+import { IconButton } from "../ui/button";
+import { Emoji } from "../ui/emoji";
+import { SearchField } from "../ui/field";
+import { Sheet } from "../ui/sheet";
+import type { SymbolName } from "../ui/symbol";
+
+/** A raised hand, the skin tone button's face (U+270B), as on web. */
+const HAND = String.fromCodePoint(0x270b);
+
+/** Each section's symbol, a line glyph, never an emoji (#6735). */
+const SECTION_SYMBOL: Record<string, SymbolName> = {
+  [FREQUENT_EMOJI_HEADING]: "frequent",
+  "Smileys & emotion": "smileys",
+  "People & body": "person",
+  "Animals & nature": "nature",
+  "Food & drink": "food",
+  "Travel & places": "travel",
+  Activities: "activities",
+  Objects: "objects",
+  Symbols: "symbols",
+  Flags: "flags",
+};
+
+/** One line of the grid: up to `EMOJI_COLUMNS` emoji. */
+type Line = { key: string; emojis: string[] };
+type Section = { key: string; title: string; data: Line[] };
+
+/** The sections laid out in lines of `EMOJI_COLUMNS`, for the list. */
+export function pickerLines(sections: readonly EmojiPickerSection[]): Section[] {
+  return sections.map((section) => {
+    const data: Line[] = [];
+    for (let i = 0; i < section.emojis.length; i += EMOJI_COLUMNS) {
+      data.push({
+        key: `${section.key}-${i}`,
+        emojis: section.emojis.slice(i, i + EMOJI_COLUMNS),
+      });
+    }
+    return {
+      key: section.key,
+      title: section.name || CHAT_PICKER_WORDS.searchResults,
+      data,
+    };
+  });
+}
+
+/** A line is one cell tall; a section's name, a caption with room around it. */
+const LINE_HEIGHT = size.controlLarge;
+const HEADER_HEIGHT = space[2] + typeRoles.caption.lineHeight + space[1];
+
+/**
+ * Where each entry of the list sits, in the order a `SectionList` counts
+ * them (each section's name, its lines, then an empty footer), so the
+ * symbols along the foot can jump to a section that hasn't been drawn yet.
+ */
+export function pickerLayout(sections: readonly Section[]) {
+  const layout: { length: number; offset: number }[] = [];
+  let offset = 0;
+  const push = (length: number) => {
+    layout.push({ length, offset });
+    offset += length;
+  };
+  for (const section of sections) {
+    push(HEADER_HEIGHT);
+    for (let i = 0; i < section.data.length; i += 1) push(LINE_HEIGHT);
+    push(0);
+  }
+  return layout;
+}
+
+/**
+ * The emoji picker on the phone (#6978, direction A, Paul's pick of
+ * 2026-12-03): web's panel as a tall sheet. Search with the skin tone at
+ * its end, then the member's frequently used emoji and every group, each
+ * drawn in Noto, and a row of section symbols along the foot, as WhatsApp's
+ * and Telegram's phone pickers lay theirs out. The sections and search are
+ * `@repo/chat-core/emoji`'s, and the frequent row and tone the ones web
+ * reads (`lib/chat/emoji-choices`).
+ *
+ * A pick closes it. The caller decides what counts as a use: a reaction
+ * counts only when it adds one.
+ */
+export function EmojiPicker({
+  open,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onPick: (emoji: string) => void;
+}) {
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      label={CHAT_PICKER_WORDS.emoji}
+      height="tall"
+    >
+      {open ? (
+        <EmojiGrid
+          onPick={(emoji) => {
+            onClose();
+            onPick(emoji);
+          }}
+        />
+      ) : null}
+    </Sheet>
+  );
+}
+
+function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
+  const [search, setSearch] = useState("");
+  const [choosingTone, setChoosingTone] = useState(false);
+  const [topSection, setTopSection] = useState(0);
+  const frequent = useFrequentEmoji();
+  const tone = useSkinTone();
+  const list = useRef<SectionList<Line, Section>>(null);
+  const sections = useMemo(
+    () => pickerLines(emojiPickerSections(search, { frequent, tone })),
+    [search, frequent, tone],
+  );
+  const layout = useMemo(() => pickerLayout(sections), [sections]);
+  // The browsing sections, for the symbols row, kept while a search is
+  // typed: a symbol pressed then clears the search and lands on its section.
+  const browsing = useMemo(
+    () => emojiPickerSections("", { frequent, tone }),
+    [frequent, tone],
+  );
+  // The symbol of the section at the top of the list wears the colour. The
+  // list refuses a new callback once mounted, so one reads the latest
+  // search and sections through a ref.
+  const latest = useRef({ search, browsing });
+  useEffect(() => {
+    latest.current = { search, browsing };
+  }, [search, browsing]);
+  const [onViewable] = useState(
+    () =>
+      ({ viewableItems }: { viewableItems: ViewToken<Line>[] }) => {
+        const first = viewableItems[0]?.section as Section | undefined;
+        if (latest.current.search || !first) return;
+        const at = latest.current.browsing.findIndex(
+          (section) => section.key === first.key,
+        );
+        if (at >= 0) setTopSection(at);
+      },
+  );
+  const jump = (sectionIndex: number) => {
+    setSearch("");
+    setTopSection(sectionIndex);
+    // After the search clears, the browsing sections are the list's.
+    requestAnimationFrame(() =>
+      list.current?.scrollToLocation({
+        sectionIndex,
+        itemIndex: 0,
+        viewOffset: HEADER_HEIGHT,
+        animated: false,
+      }),
+    );
+  };
+
+  return (
+    <View style={styles.fill}>
+      <View style={styles.head}>
+        <View style={styles.fill}>
+          <SearchField
+            size="small"
+            value={search}
+            onChange={setSearch}
+            placeholder={CHAT_PICKER_WORDS.searchEmoji}
+          />
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={CHAT_PICKER_WORDS.skinToneNamed(
+            CHAT_PICKER_WORDS.skinTones[tone],
+          )}
+          accessibilityState={{ expanded: choosingTone }}
+          onPress={() => setChoosingTone((shown) => !shown)}
+          style={({ pressed }) => [
+            styles.cell,
+            styles.toneButton,
+            (pressed || choosingTone) && styles.cellOn,
+          ]}
+        >
+          <Text style={styles.emoji}>
+            <Emoji emoji={withSkinTone(HAND, tone)} role="title" />
+          </Text>
+        </Pressable>
+      </View>
+      {choosingTone ? (
+        <View
+          accessibilityRole="radiogroup"
+          accessibilityLabel={CHAT_PICKER_WORDS.skinTone}
+          style={styles.tones}
+        >
+          {SKIN_TONES.map((option: SkinTone) => (
+            <Pressable
+              key={option}
+              accessibilityRole="radio"
+              accessibilityLabel={CHAT_PICKER_WORDS.skinTones[option]}
+              accessibilityState={{ checked: option === tone }}
+              onPress={() => {
+                chooseSkinTone(option);
+                setChoosingTone(false);
+              }}
+              style={[styles.cell, option === tone && styles.cellOn]}
+            >
+              <Text style={styles.emoji}>
+                <Emoji emoji={withSkinTone(HAND, option)} role="title" />
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+      {sections.length === 0 ? (
+        <View style={[styles.fill, styles.none]}>
+          <Text style={styles.noneText}>{CHAT_PICKER_WORDS.noEmoji}</Text>
+        </View>
+      ) : (
+        <SectionList
+          ref={list}
+          style={styles.fill}
+          sections={sections}
+          keyExtractor={(line) => line.key}
+          stickySectionHeadersEnabled
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          indicatorStyle={scrollbar.indicatorOnPhone}
+          initialNumToRender={12}
+          getItemLayout={(_data, index) => ({
+            ...(layout[index] ?? { length: 0, offset: 0 }),
+            index,
+          })}
+          onViewableItemsChanged={onViewable}
+          renderSectionHeader={({ section }) => (
+            <Text
+              accessibilityRole="header"
+              style={styles.sectionName}
+              numberOfLines={1}
+            >
+              {section.title}
+            </Text>
+          )}
+          renderItem={({ item }) => (
+            <View style={styles.line}>
+              {item.emojis.map((emoji) => (
+                <Pressable
+                  key={emoji}
+                  accessibilityRole="button"
+                  accessibilityLabel={emojiLabel(emoji) ?? emoji}
+                  onPress={() => onPick(emoji)}
+                  style={({ pressed }) => [
+                    styles.cell,
+                    styles.gridCell,
+                    pressed && styles.cellOn,
+                  ]}
+                >
+                  <Text style={styles.emoji}>
+                    <Emoji emoji={emoji} role="title" />
+                  </Text>
+                </Pressable>
+              ))}
+              {/* A short last line keeps its cells the grid's width. */}
+              {Array.from(
+                { length: EMOJI_COLUMNS - item.emojis.length },
+                (_, index) => (
+                  <View key={`gap-${index}`} style={styles.gridCell} />
+                ),
+              )}
+            </View>
+          )}
+        />
+      )}
+      <View
+        accessibilityRole="toolbar"
+        accessibilityLabel={CHAT_PICKER_WORDS.sections}
+        style={styles.foot}
+      >
+        {browsing.map((section, index) => (
+          <IconButton
+            key={section.key}
+            size="small"
+            symbol={SECTION_SYMBOL[section.name] ?? "smileys"}
+            label={section.name}
+            tone={!search && index === topSection ? "on" : "plain"}
+            onPress={() => jump(index)}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  head: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2],
+    paddingHorizontal: size.screenInset,
+    paddingBottom: space[2],
+  },
+  tones: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: size.screenInset,
+    paddingBottom: space[2],
+  },
+  cell: {
+    height: LINE_HEIGHT,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: radius.control,
+  },
+  toneButton: { width: LINE_HEIGHT },
+  gridCell: { flex: 1, height: LINE_HEIGHT },
+  cellOn: { backgroundColor: color.fillActive },
+  emoji: { ...text("title"), color: color.text },
+  line: { flexDirection: "row", paddingHorizontal: size.screenInset },
+  sectionName: {
+    ...text("caption"),
+    color: color.textFaint,
+    backgroundColor: color.raised,
+    height: HEADER_HEIGHT,
+    paddingTop: space[2],
+    paddingBottom: space[1],
+    paddingHorizontal: size.screenInset,
+  },
+  none: { alignItems: "center", justifyContent: "center" },
+  noneText: { ...text("meta"), color: color.textMuted },
+  foot: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.line,
+    paddingHorizontal: space[2],
+    paddingTop: space[1],
+  },
+});

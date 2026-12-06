@@ -21,14 +21,25 @@ const state = vi.hoisted(() => ({
     unblocked: new Set<string>(),
     cleared: new Set<string>(),
   },
+  permissions: [] as string[],
+  saved: new Set<string>(),
+  bookmark: vi.fn(async () => undefined),
+  unbookmark: vi.fn(async () => undefined),
+  report: vi.fn(),
+  markUnread: vi.fn(),
+  copied: [] as string[],
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
 }));
 
 vi.mock("react-native", async () => {
-  const { reactNativeStub, RenderingFlatList } =
+  const { reactNativeStub, RenderingFlatList, RenderingSectionList } =
     await import("@/test/react-native-stub");
-  return { ...reactNativeStub, FlatList: RenderingFlatList };
+  return {
+    ...reactNativeStub,
+    FlatList: RenderingFlatList,
+    SectionList: RenderingSectionList,
+  };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
@@ -53,6 +64,12 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useBookmarkedMessageIds: () => state.saved,
+    useBookmarkMessage: () => ({ mutateAsync: state.bookmark }),
+    useUnbookmarkMessage: () => ({ mutateAsync: state.unbookmark }),
+    useReportMessage: () => ({ mutate: state.report, isPending: false }),
+    CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
     useChatBackground: (channelId: string | null) => ({
       data: channelId ? state.background[channelId] : undefined,
     }),
@@ -90,12 +107,18 @@ vi.mock("@repo/hooks", async () => {
     ) => ({
       ...(state.cursorActive.push(active), {}),
       markRead: state.markRead,
-      markUnread: vi.fn(),
+      markUnread: state.markUnread,
       stamped: null,
     }),
     useConversationOpenMark: () => state.mark,
   };
 });
+vi.mock("expo-clipboard", () => ({
+  setStringAsync: async (text: string) => {
+    state.copied.push(text);
+    return true;
+  },
+}));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
@@ -122,10 +145,16 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 
 import {
   CHANNEL_VIEW_WORDS,
+  CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
+  MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
+import {
+  DELETE_MESSAGE_CONFIRM_LABEL,
+  DELETE_MESSAGE_CONFIRM_TITLE,
+} from "@repo/chat-core/message-actions";
 import * as expoRouter from "expo-router";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -226,7 +255,12 @@ describe("a channel on the phone", () => {
       unreact: vi.fn(async () => undefined),
       reactionError: null,
       clearReactionError: vi.fn(),
+      setPinned: vi.fn(async () => undefined),
+      remove: vi.fn(async () => undefined),
     };
+    state.permissions = [];
+    state.saved = new Set();
+    state.copied = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -441,6 +475,125 @@ describe("a channel on the phone", () => {
     await draw();
     expect(state.toasts).toEqual(["Couldn't react"]);
     expect(state.chat.clearReactionError).toHaveBeenCalled();
+  });
+
+  /** #6978: press and hold on a message opens its sheet, web's menu. */
+  describe("a message's press-and-hold sheet", () => {
+    const holdOn = async (words: string) => {
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(words),
+      );
+      if (!row) throw new Error(`No row holding "${words}"`);
+      await act(async () => row.props.onLongPress());
+    };
+    const rows = () =>
+      pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+
+    it("lists web's rows for someone else's message, Report last", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(rows()).toEqual([
+        MESSAGE_MENU_WORDS.copyText,
+        MESSAGE_MENU_WORDS.save,
+        MESSAGE_MENU_WORDS.markUnread,
+        MESSAGE_MENU_WORDS.copyLink,
+        MESSAGE_MENU_WORDS.report,
+      ]);
+    });
+
+    it("gives a moderator Pin and Delete on their own, and Saved reads back", async () => {
+      state.permissions = ["channels:manage"];
+      const own = state.chat.messages as ChatMessage[];
+      state.saved = new Set([own[2]!.id]);
+      await draw();
+      await holdOn("Count me in");
+      expect(rows()).toEqual([
+        MESSAGE_MENU_WORDS.copyText,
+        MESSAGE_MENU_WORDS.saved,
+        MESSAGE_MENU_WORDS.pin,
+        MESSAGE_MENU_WORDS.copyLink,
+        MESSAGE_MENU_WORDS.delete,
+      ]);
+    });
+
+    it("lights the held message while its sheet is up", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      const held = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes("Who's driving"),
+      );
+      const flat = Object.assign(
+        {},
+        ...(held!.props.style as unknown[]).flat(Infinity).filter(Boolean),
+      ) as { backgroundColor?: string };
+      expect(flat.backgroundColor).toBe(color.held);
+    });
+
+    it("copies the message's link and says so", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.copyLink);
+      expect(state.copied[0]).toContain("m1");
+      expect(state.toasts).toContain(MESSAGE_MENU_WORDS.linkCopied);
+    });
+
+    it("marks unread from the message, and saves it", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.markUnread);
+      expect(state.markUnread).toHaveBeenCalledWith("m1");
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.save);
+      expect(state.bookmark).toHaveBeenCalledWith("m1");
+    });
+
+    it("asks before it deletes, then deletes", async () => {
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.delete);
+      expect(state.chat.remove).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(DELETE_MESSAGE_CONFIRM_TITLE);
+      await press(DELETE_MESSAGE_CONFIRM_LABEL);
+      expect(state.chat.remove).toHaveBeenCalledWith("m3");
+    });
+
+    it("reacts from the quick row, and from the picker", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(CHAT_PICKER_WORDS.reactWith("👍"));
+      expect(state.chat.react).toHaveBeenCalledWith("m1", "👍");
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.react);
+      // The search narrows the grid to a few cells the stand-in list draws.
+      const search = tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.accessibilityLabel === CHAT_PICKER_WORDS.searchEmoji,
+      )[0]!;
+      await act(async () => search.props.onChangeText("fire"));
+      await press("fire");
+      expect(state.chat.react).toHaveBeenCalledWith("m1", "🔥");
+    });
+
+    it("has no reactions row where the member can't post", async () => {
+      state.channels = [
+        { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
+      ];
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(
+        pressables().some(
+          (node) => node.props.accessibilityLabel === MESSAGE_MENU_WORDS.react,
+        ),
+      ).toBe(false);
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.report);
+    });
   });
 
   it("says when a channel has nothing in it yet", async () => {

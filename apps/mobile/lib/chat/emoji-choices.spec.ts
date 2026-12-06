@@ -12,6 +12,7 @@ import {
 } from "@repo/chat-core/emoji-recent";
 import { SKIN_TONE_STORAGE_KEY } from "@repo/chat-core/emoji-skin";
 import {
+  chooseSkinTone,
   recordEmojiUse,
   resetEmojiChoicesForTests,
   useQuickReactions,
@@ -146,5 +147,15 @@ describe("the member's emoji choices on the phone", () => {
     await settle();
     const seen = await readHooks();
     expect(seen.quick[0]).toBe("🫡");
+  });
+
+  it("keeps the picked skin tone and writes it to the key web reads", async () => {
+    stored({});
+    await readHooks();
+    chooseSkinTone(3);
+    await settle();
+    const seen = await readHooks();
+    expect(seen.tone).toBe(3);
+    expect(setItem).toHaveBeenCalledWith(SKIN_TONE_STORAGE_KEY, "3");
   });
 });

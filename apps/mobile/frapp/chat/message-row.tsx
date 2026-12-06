@@ -10,6 +10,7 @@ import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { visibleReactions, type BlockState } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
 import {
+  canOpenMessageActions,
   isOwnMessage,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
@@ -19,7 +20,8 @@ import {
 } from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
 import { useMentionChips } from "@repo/hooks/mention-chips";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import { pressHaptic } from "@/lib/haptics";
 import {
   SEE_WHO_REACTED_A11Y_LABEL,
   useSeeReactions,
@@ -77,6 +79,14 @@ export type RowKit = {
   toggleReaction: (message: ChatMessage, emoji: string) => void;
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
+  /**
+   * Opens the message's press-and-hold sheet (`MessageSheet`, #6978), on a
+   * row that offers one (`canOpenMessageActions`). Left out where the screen
+   * hosts no sheet.
+   */
+  openActions?: (message: ChatMessage) => void;
+  /** The message whose sheet is open: it stays lit above the sheet. */
+  heldId?: string | null;
 };
 
 /**
@@ -107,8 +117,11 @@ export type RowKit = {
  * speaker's side) as chips, each emoji drawn in Noto with its count; a tap
  * adds the member's or takes it back (#6735, step e1). The row is one
  * element to a screen reader, so the reactions are read in its label and
- * each chip is also an action on it. Long-press, the + that opens the
- * picker, and cards come in later steps (4b, #6735's e2, 4f).
+ * each chip is also an action on it.
+ *
+ * Press and hold opens the message's sheet (#6978): a tap you can feel, and
+ * the row stays lit while its sheet is up. A screen reader finds the same
+ * sheet as the row's "Message actions". Cards come in a later step (4f).
  */
 export const MessageRow = memo(function MessageRow({
   message,
@@ -160,14 +173,19 @@ export const MessageRow = memo(function MessageRow({
     [quiet, message.reactions, kit.blockState, kit.viewerId],
   );
   const reactionsOn = kit.canReact && message._status === "confirmed";
+  const { openActions } = kit;
+  const opens =
+    !!openActions && !tombstone && canOpenMessageActions(message, kit.viewerId);
+  const held = opens && kit.heldId === message.id;
   const rowActions = useMemo(() => {
     const all = [
+      ...(opens ? [MESSAGE_ACTIONS_ACTION] : []),
       ...(actions ?? []),
       ...(reactionsOn ? reactionActions(reactions) : []),
       ...(seeReactions && reactions.length > 0 ? [SEE_REACTIONS_ACTION] : []),
     ];
     return all.length ? all : undefined;
-  }, [actions, reactionsOn, reactions, seeReactions]);
+  }, [opens, actions, reactionsOn, reactions, seeReactions]);
   const { density } = kit;
   const bubbles = density === "bubbles";
   const compact = density === "compact";
@@ -326,8 +344,16 @@ export const MessageRow = memo(function MessageRow({
   }
 
   return (
-    <View
+    <Pressable
       accessible
+      onLongPress={
+        opens
+          ? () => {
+              pressHaptic();
+              openActions?.(message);
+            }
+          : undefined
+      }
       accessibilityLabel={[
         author.name,
         time,
@@ -347,6 +373,10 @@ export const MessageRow = memo(function MessageRow({
         rowActions
           ? (event: AccessibilityActionEvent) => {
               const name = event.nativeEvent.actionName;
+              if (name === MESSAGE_ACTIONS_ACTION.name) {
+                openActions?.(message);
+                return;
+              }
               if (links?.length && runLinkAction(links, name)) return;
               if (name === SEE_REACTIONS_ACTION.name) {
                 // The sheet opens on the first emoji's tab, with the rest a
@@ -367,10 +397,11 @@ export const MessageRow = memo(function MessageRow({
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
         sending && !bubbles && styles.sending,
+        held && styles.held,
       ]}
     >
       {content}
-    </View>
+    </Pressable>
   );
 });
 
@@ -396,6 +427,12 @@ function reactionEntries(reactions: ChatMessage["reactions"]): ReactionEntry[] {
 }
 
 const REACTION_ACTION = "reaction:";
+
+/** The press-and-hold sheet, as an action on the row for a screen reader. */
+const MESSAGE_ACTIONS_ACTION = {
+  name: "message-actions",
+  label: MESSAGE_MENU_WORDS.menuLabel,
+};
 
 /**
  * Who reacted, as an action on the row: the row is one element to a screen
@@ -533,6 +570,7 @@ const styles = StyleSheet.create({
   rowBubbles: { paddingVertical: 0 },
   stacked: { marginTop: space[0.5] },
   sending: { opacity: opacity.disabled },
+  held: { backgroundColor: color.held },
   lead: { width: size.face },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },

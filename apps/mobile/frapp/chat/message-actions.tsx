@@ -1,0 +1,278 @@
+import { type ReactNode, useCallback, useMemo, useState } from "react";
+import * as Clipboard from "expo-clipboard";
+import { withForwardedMasked, type BlockState } from "@repo/chat-core/blocks";
+import {
+  DELETE_MESSAGE_CONFIRM_BODY,
+  DELETE_MESSAGE_CONFIRM_LABEL,
+  DELETE_MESSAGE_CONFIRM_TITLE,
+  canChangeMessagePin,
+  copyableText,
+  isOwnMessage,
+  messageActionsFor,
+} from "@repo/chat-core/message-actions";
+import { messageMenuRows } from "@repo/chat-core/message-menu";
+import { reactionPick } from "@repo/chat-core/reaction-spelling";
+import type { ChatMessage } from "@repo/chat-core/types";
+import {
+  useBookmarkMessage,
+  useBookmarkedMessageIds,
+  useUnbookmarkMessage,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  CONTROL_WORDS,
+  MESSAGE_MENU_WORDS,
+  messageLinkUrl,
+} from "@repo/validation";
+import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
+import { recordEmojiUse } from "@/lib/chat/emoji-choices";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { toast } from "../ui/toast";
+import { EmojiPicker } from "./emoji-picker";
+import {
+  MessageSheet,
+  messageSheetEntries,
+  type MessageSheetHandlers,
+} from "./message-sheet";
+import { ReportSheet } from "./report-sheet";
+
+/** What the open conversation lets the viewer do, beyond each message. */
+export type MessageActionsInput = {
+  channelId: string;
+  viewerId: string | null;
+  /** The loaded messages, which an open sheet reads its message from live. */
+  messages: readonly ChatMessage[];
+  blockState: BlockState;
+  /** The member can post here (an edit authorizes as a post). */
+  canPost: boolean;
+  /** `channelAllowsReplies` for the channel. */
+  canReply: boolean;
+  /** The member holds `channels:manage`. */
+  canManage: boolean;
+  isAuditLog: boolean;
+  /** The member can react here: the sheet's reactions row is drawn. */
+  canReact: boolean;
+  toggleReaction: (message: ChatMessage, emoji: string) => void;
+  setPinned: (messageId: string, pinned: boolean) => Promise<void>;
+  remove: (messageId: string) => Promise<void>;
+  /** The read cursor's Mark unread (`useConversationReadCursor`). */
+  markUnread: (messageId: string) => void;
+};
+
+/**
+ * A conversation's message actions on the phone (#6978): the press-and-hold
+ * sheet, the emoji picker its reactions row opens, the report sheet and the
+ * delete question, wired once to today's plumbing. The rows, their order
+ * and words are web's (`messageMenuRows`); what they do runs through the
+ * same hooks and chat-core actions web's menu calls, so the outbox and
+ * realtime are untouched.
+ *
+ * Reply and Edit need the new composer to stage a reply or an edit, which
+ * it doesn't yet; their rows come with it (#6990). Reply in a
+ * thread, Remind me, Forward and Close poll come with their screens.
+ */
+export function useMessageActions(input: MessageActionsInput): {
+  openActions: (message: ChatMessage) => void;
+  /** The message whose sheet is open, lit above it. */
+  heldId: string | null;
+  node: ReactNode;
+} {
+  const {
+    channelId,
+    viewerId,
+    messages,
+    blockState,
+    canPost,
+    canReply,
+    canManage,
+    isAuditLog,
+    canReact,
+    toggleReaction,
+    setPinned,
+    remove,
+    markUnread,
+  } = input;
+  const [actingId, setActingId] = useState<string | null>(null);
+  const [pickingId, setPickingId] = useState<string | null>(null);
+  const [reportingId, setReportingId] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const saved = useBookmarkedMessageIds();
+  const bookmark = useBookmarkMessage().mutateAsync;
+  const unbookmark = useUnbookmarkMessage().mutateAsync;
+
+  const find = useCallback(
+    (id: string | null) =>
+      id ? (messages.find((message) => message.id === id) ?? null) : null,
+    [messages],
+  );
+  const acting = find(actingId);
+
+  const reactWith = useCallback(
+    (message: ChatMessage, emoji: string) => {
+      const pick = reactionPick(message, emoji, viewerId);
+      if (pick.adds) recordEmojiUse(pick.emoji);
+      toggleReaction(message, pick.emoji);
+    },
+    [viewerId, toggleReaction],
+  );
+
+  const entries = useMemo(() => {
+    if (!acting) return [];
+    const actions = messageActionsFor(acting, viewerId, {
+      // Only Block reads it, and the sheet offers no Block yet.
+      isMember: () => null,
+      canReply,
+      canPost,
+      canManageChannel: canManage,
+      inAuditLog: isAuditLog,
+    });
+    if (!actions.canOpen) return [];
+    // A forward's copy is copied only where the block list clears its
+    // author, as its card draws it (#4864).
+    const copyText = copyableText(
+      withForwardedMasked(acting, blockState, viewerId),
+    );
+    const rows = messageMenuRows({
+      own: isOwnMessage(acting, viewerId),
+      actions,
+      canCopyText: !!copyText,
+      saved: saved.has(acting.id),
+      canPin: canChangeMessagePin(acting, canManage, isAuditLog),
+      pinned: !!acting.is_pinned,
+      // The unread count never counts the viewer's own, an imported row or
+      // a blocked member's, so moving the cursor there would change nothing.
+      canMarkUnread: actions.canReport && acting.kind !== "imported",
+      canCopyLink: !acting.thread_root_id,
+      canThread: false,
+      canRemind: false,
+      canClosePoll: false,
+      canForward: actions.canForward,
+    });
+    const id = acting.id;
+    const failed = (title: string) => (error: unknown) =>
+      toast({ line: `${title}. ${errorCopy(error)}` });
+    const copy = (text: string, done: string) =>
+      void Clipboard.setStringAsync(text).then(
+        () => toast({ line: done }),
+        () => toast({ line: MESSAGE_MENU_WORDS.copyFailed }),
+      );
+    const on: MessageSheetHandlers = {
+      copyText: copyText
+        ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
+        : undefined,
+      save: () =>
+        void bookmark(id).catch(failed(MESSAGE_ACTION_FAILED.save)),
+      unsave: () =>
+        void unbookmark(id).catch(failed(MESSAGE_ACTION_FAILED.unsave)),
+      pin: () => void setPinned(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
+      unpin: () =>
+        void setPinned(id, false).catch(failed(MESSAGE_ACTION_FAILED.unpin)),
+      markUnread: () => markUnread(id),
+      copyLink: () =>
+        copy(
+          messageLinkUrl(webAppOrigin(), { channelId, messageId: id }),
+          MESSAGE_MENU_WORDS.linkCopied,
+        ),
+      report: () => setReportingId(id),
+      delete: () => setDeleting(id),
+    };
+    return messageSheetEntries(rows, on);
+  }, [
+    acting,
+    viewerId,
+    canReply,
+    canPost,
+    canManage,
+    isAuditLog,
+    blockState,
+    saved,
+    bookmark,
+    unbookmark,
+    setPinned,
+    markUnread,
+    channelId,
+  ]);
+
+  const closeSheet = useCallback(() => setActingId(null), []);
+  const picking = find(pickingId);
+
+  const node = (
+    <>
+      <MessageSheet
+        open={acting !== null && entries.length > 0}
+        entries={entries}
+        onClose={closeSheet}
+        reactions={
+          acting && canReact
+            ? {
+                mine: (emoji) => !reactionPick(acting, emoji, viewerId).adds,
+                onReact: (emoji) => reactWith(acting, emoji),
+                onMore: () => setPickingId(acting.id),
+              }
+            : null
+        }
+      />
+      <EmojiPicker
+        open={picking !== null}
+        onClose={() => setPickingId(null)}
+        onPick={(emoji) => {
+          if (picking) reactWith(picking, emoji);
+        }}
+      />
+      <ReportSheet
+        messageId={reportingId}
+        onClose={() => setReportingId(null)}
+      />
+      <Dialog
+        open={deleting !== null}
+        title={DELETE_MESSAGE_CONFIRM_TITLE}
+        line={DELETE_MESSAGE_CONFIRM_BODY}
+        onClose={() => setDeleting(null)}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              size="small"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => setDeleting(null)}
+            />
+            <Button
+              variant="danger"
+              size="small"
+              label={DELETE_MESSAGE_CONFIRM_LABEL}
+              onPress={() => {
+                const id = deleting;
+                setDeleting(null);
+                // Pessimistic, per `spec/ui/resilience/`: the tombstone lands
+                // when the server's row does, and a refusal says so.
+                if (id) {
+                  void remove(id).catch((error: unknown) =>
+                    toast({
+                      line: `${DELETE_MESSAGE_FAILED_TITLE}. ${errorCopy(error)}`,
+                    }),
+                  );
+                }
+              }}
+            />
+          </>
+        }
+      />
+    </>
+  );
+
+  return {
+    openActions: useCallback((message: ChatMessage) => setActingId(message.id), []),
+    heldId: acting ? actingId : null,
+    node,
+  };
+}
+
+/** What a toast says when a row's write is refused, then the reason. */
+const MESSAGE_ACTION_FAILED = {
+  save: "Couldn't save message",
+  unsave: "Couldn't remove from Saved",
+  pin: "Couldn't pin message",
+  unpin: "Couldn't unpin message",
+} as const;
