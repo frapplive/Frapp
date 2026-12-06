@@ -33,9 +33,20 @@ import {
   TASK_MENTION_HIDDEN_LABEL,
   taskMentionToken,
 } from "@repo/validation";
-import { accent, color, font, italicFont, monoFont } from "@/frapp/theme";
+import { CHAT_DENSITY_OPTIONS } from "@repo/chat-core/density";
+import { formatClockShort } from "@repo/formatting";
+import {
+  accent,
+  color,
+  font,
+  italicFont,
+  monoFont,
+  radius,
+  space,
+} from "@/frapp/theme";
+import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 
 const ROLE_COLOR = "role-colour";
@@ -65,6 +76,7 @@ function message(
 function kit(over: Partial<RowKit> = {}): RowKit {
   return {
     viewerId: "u2",
+    density: "cozy",
     authorOf: () => ({
       name: "Jordan Ellis",
       src: null,
@@ -105,6 +117,7 @@ describe("a message on the phone, in the new look", () => {
     row: ChatMessage,
     over: Partial<RowKit> = {},
     startsRun = true,
+    endsRun = true,
   ) => {
     act(() => {
       tree = create(
@@ -114,6 +127,7 @@ describe("a message on the phone, in the new look", () => {
           <MessageRow
             message={row}
             startsRun={startsRun}
+            endsRun={endsRun}
             tombstone={false}
             kit={kit(over)}
           />
@@ -388,5 +402,161 @@ describe("a message on the phone, in the new look", () => {
       false,
     );
     expect(followOn.root.findAllByProps({ testID: "flair-hat" })).toEqual([]);
+  });
+
+  describe("in each density", () => {
+    const rowStyle = (drawn: ReactTestRenderer) =>
+      Object.assign(
+        {},
+        ...[drawn.root.findAllByProps({ accessible: true })[0]!.props.style]
+          .flat(Infinity)
+          .filter(Boolean),
+      ) as Record<string, unknown>;
+    const styleOfNode = (node: { props: { style?: unknown } }) =>
+      Object.assign(
+        {},
+        ...[node.props.style].flat(Infinity).filter(Boolean),
+      ) as Record<string, unknown>;
+    const bubble = (drawn: ReactTestRenderer, testID: string) =>
+      drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "View" && node.props.testID === testID,
+      );
+    /** The one `Text` that holds the words, with whatever leads them. */
+    const bodyText = (drawn: ReactTestRenderer, words: string) =>
+      drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          drawnText(node).includes(words) &&
+          (node.parent?.type as unknown) !== "Text",
+      );
+
+    it("names the three densities as Settings does", () => {
+      expect(CHAT_DENSITY_OPTIONS.map((option) => option.label)).toEqual([
+        "Cozy",
+        "Compact",
+        "Bubbles",
+      ]);
+    });
+
+    it("draws Cozy with the face, and the name and time on a line over the words", () => {
+      const drawn = draw(message("Count me in"), { density: "cozy" });
+      expect(drawn.root.findAllByType(Face)).toHaveLength(1);
+      expect(styleOf(drawn, "Jordan Ellis").color).toBe(color.text);
+      expect(bubble(drawn, "bubble-theirs")).toHaveLength(0);
+      expect(rowStyle(drawn).marginTop).toBe(space[2]);
+    });
+
+    it("draws Compact with no face: the time and name lead the words' first line", () => {
+      const drawn = draw(message("Count me in"), {
+        density: "compact",
+        authorOf: () => ({
+          name: "Jordan Ellis",
+          src: null,
+          tint: null,
+          roleColor: ROLE_COLOR,
+          flair: true,
+        }),
+      });
+      expect(drawn.root.findAllByType(Face)).toHaveLength(0);
+      const [body] = bodyText(drawn, "Count me in");
+      const words = drawnText(body!);
+      expect(words.indexOf("Jordan Ellis")).toBeGreaterThan(-1);
+      expect(words.indexOf("Jordan Ellis")).toBeLessThan(
+        words.indexOf("Count me in"),
+      );
+      // The role mark holds in Compact.
+      expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
+      expect(rowStyle(drawn).marginTop).toBe(space[1]);
+    });
+
+    it("puts Compact's lead on a line of its own over a message that opens with a code block", () => {
+      const drawn = draw(message("```\nnpm ci\n```"), { density: "compact" });
+      const [body] = bodyText(drawn, "npm ci");
+      const children = body!.children.filter(
+        (child) => typeof child === "string",
+      );
+      expect(children).toContain("\n");
+    });
+
+    it("draws a follow-on in Compact as the words alone", () => {
+      const drawn = draw(message("Count me in"), { density: "compact" }, false);
+      expect(screenText(drawn)).not.toContain("Jordan Ellis");
+      expect(rowStyle(drawn).marginTop).toBeUndefined();
+    });
+
+    it("draws another member's Bubbles on the left, raised with its edge, the face beside the stack's last", () => {
+      const last = draw(message("Count me in"), { density: "bubbles" });
+      const [theirs] = bubble(last, "bubble-theirs");
+      expect(theirs).toBeDefined();
+      expect(styleOfNode(theirs!).backgroundColor).toBe(color.raised);
+      expect(styleOfNode(theirs!).borderColor).toBe(color.line);
+      expect(last.root.findAllByType(Face)).toHaveLength(1);
+      expect(screenText(last)).toContain("Jordan Ellis");
+      expect(rowStyle(last).marginTop).toBe(space[3]);
+
+      // The first of a longer stack: name above, no face yet, bottom tucked.
+      const first = draw(message("Count me in"), { density: "bubbles" }, true, false);
+      expect(first.root.findAllByType(Face)).toHaveLength(0);
+      const firstCorners = styleOfNode(bubble(first, "bubble-theirs")[0]!);
+      expect(firstCorners.borderTopLeftRadius).toBe(radius.bubble);
+      expect(firstCorners.borderBottomLeftRadius).toBe(radius.bubbleTucked);
+    });
+
+    it("stacks a follow-on bubble 2 under the one above, tucked on the speaker's side", () => {
+      const drawn = draw(
+        message("Count me in"),
+        { density: "bubbles" },
+        false,
+        false,
+      );
+      expect(screenText(drawn)).not.toContain("Jordan Ellis");
+      const corners = styleOfNode(bubble(drawn, "bubble-theirs")[0]!);
+      expect(corners.borderTopLeftRadius).toBe(radius.bubbleTucked);
+      expect(corners.borderBottomLeftRadius).toBe(radius.bubbleTucked);
+      expect(rowStyle(drawn).marginTop).toBe(space[0.5]);
+    });
+
+    it("draws the viewer's own Bubbles on the right in the chapter's colour, with the time alone above", () => {
+      const drawn = draw(
+        message("Driving at [six](https://example.com) `sharp`"),
+        { density: "bubbles", viewerId: "u1" },
+      );
+      const [own] = bubble(drawn, "bubble-own");
+      expect(own).toBeDefined();
+      expect(styleOfNode(own!).backgroundColor).toBe(accent.primary);
+      expect(styleOfNode(own!).borderTopRightRadius).toBe(radius.bubble);
+      // No name and no face for the viewer's own; the time stays.
+      expect(screenText(drawn)).not.toContain("Jordan Ellis");
+      expect(screenText(drawn)).toContain(
+        formatClockShort("2026-12-04T18:00:00Z"),
+      );
+      expect(drawn.root.findAllByType(Face)).toHaveLength(0);
+      // The words, and a link in them, take the accent's own text colour; code
+      // paints an opaque pair.
+      const [body] = bodyText(drawn, "Driving at ");
+      expect(styleOfNode(body!).color).toBe(accent.onPrimary);
+      const link = styleOf(drawn, "six");
+      expect(link.color).toBeUndefined();
+      expect(link.textDecorationLine).toBe("underline");
+      expect(styleOf(drawn, "sharp").backgroundColor).toBe(color.raised);
+    });
+
+    it("keeps the sender's role colour and the season's flair on a Bubbles name", () => {
+      const drawn = draw(message("Count me in"), {
+        density: "bubbles",
+        flair: { on: true, candles: null },
+        authorOf: () => ({
+          name: "Jordan Ellis",
+          src: null,
+          tint: null,
+          roleColor: ROLE_COLOR,
+          flair: true,
+        }),
+      });
+      expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
+      expect(drawn.root.findAllByProps({ testID: "flair-holly" })).not.toHaveLength(0);
+      expect(drawn.root.findAllByProps({ testID: "flair-hat" })).not.toHaveLength(0);
+    });
   });
 });

@@ -112,6 +112,12 @@ import {
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
 import { NEW_MESSAGES_DIVIDER_LABEL } from "@repo/hooks/new-messages";
+import { resetLockedChannelsForTests } from "@repo/chat-core/density";
+import {
+  resetChatDensityForTests,
+  setChannelDensity,
+  setChatDensity,
+} from "@/lib/chat/chat-density";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -155,6 +161,8 @@ describe("a channel on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     vi.clearAllMocks();
+    resetChatDensityForTests();
+    resetLockedChannelsForTests();
     sequence = 0;
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
@@ -371,6 +379,44 @@ describe("a channel on the phone", () => {
     state.chat = { ...state.chat, messages: [] };
     await draw();
     expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.empty);
+  });
+
+  const byTestID = (testID: string) =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" && node.props.testID === testID,
+    );
+
+  it("draws this phone's density, and the channel's own over it", async () => {
+    setChatDensity("compact");
+    await draw();
+    expect(byTestID("bubble-own")).toHaveLength(0);
+    act(() => tree?.unmount());
+
+    setChannelDensity("ch1", "bubbles");
+    await draw();
+    // The viewer (u2) sent "Count me in": their own bubble, on the right.
+    expect(byTestID("bubble-own")).toHaveLength(1);
+    expect(byTestID("bubble-theirs")).toHaveLength(2);
+  });
+
+  it("draws an Always formal channel in Cozy, whatever the member picked", async () => {
+    state.channels = [
+      {
+        id: "ch1",
+        name: "general",
+        type: "TEXT",
+        can_post: true,
+        display_locked: true,
+      },
+    ];
+    setChatDensity("bubbles");
+    setChannelDensity("ch1", "bubbles");
+    await draw();
+    expect(byTestID("bubble-own")).toHaveLength(0);
+    expect(byTestID("bubble-theirs")).toHaveLength(0);
+    expect(count("Jordan Ellis")).toBe(1);
+    expect(count("Sam Rivera")).toBe(1);
   });
 
   it("says when the channel isn't in the member's list anymore", async () => {

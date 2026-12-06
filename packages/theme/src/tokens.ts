@@ -496,6 +496,13 @@ export const radius = {
   /** The top of a phone sheet. */
   sheet: 30,
   /**
+   * A chat bubble, in the Bubbles density (`components.md` §11 § Bubbles).
+   * Not in a member's corners-and-spacing set: Bubbles is a pick of its own.
+   */
+  bubble: 18,
+  /** A bubble's corner on the speaker's side, toward its neighbour in a stack. */
+  bubbleTucked: 6,
+  /**
    * A button (worded or a symbol), a picker, a segmented control, and a bar
    * of buttons floating over a message. Round ends here; a member's tighter
    * corners-and-spacing set gives them its `control` corner (`shapeSets`).

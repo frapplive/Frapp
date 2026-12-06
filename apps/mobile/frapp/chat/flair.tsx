@@ -29,10 +29,13 @@ export type Flair = {
 function Glyph({
   glyph,
   style,
+  sized,
   testID,
 }: {
   glyph: FlairGlyph;
   style: StyleProp<ViewStyle>;
+  /** Both sides set from the glyph's shape, for a place that can't derive one. */
+  sized?: (aspect: number) => ViewStyle;
   testID: string;
 }) {
   const { width, height } = glyph.viewBox;
@@ -42,7 +45,7 @@ function Glyph({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       testID={testID}
-      style={[style, { aspectRatio: width / height }]}
+      style={[style, { aspectRatio: width / height }, sized?.(width / height)]}
     >
       <Svg width="100%" height="100%" viewBox={`0 0 ${width} ${height}`}>
         {glyph.paths.map((path) => (
@@ -70,17 +73,39 @@ export function FaceHat() {
   return <Glyph glyph={SANTA_HAT} testID="flair-hat" style={styles.hat} />;
 }
 
-/** What follows a sender's name: holly, or that night's menorah. */
-export function NameFlair({ candles }: { candles: number | null }) {
+/**
+ * What follows a sender's name: holly, or that night's menorah. `inline`
+ * when it sits inside the words' `Text` (Compact's lead), where a view needs
+ * both its sides set.
+ */
+export function NameFlair({
+  candles,
+  inline = false,
+}: {
+  candles: number | null;
+  inline?: boolean;
+}) {
+  const style = inline ? null : styles.mark;
+  const sized = inline ? inlineMark : undefined;
   return candles === null ? (
-    <Glyph glyph={HOLLY_SPRIG} testID="flair-holly" style={styles.mark} />
+    <Glyph
+      glyph={HOLLY_SPRIG}
+      testID="flair-holly"
+      style={style}
+      sized={sized}
+    />
   ) : (
     <Glyph
       glyph={menorahGlyph(candles)}
       testID={`flair-menorah-${candles}`}
-      style={styles.mark}
+      style={style}
+      sized={sized}
     />
   );
+}
+
+function inlineMark(aspect: number): ViewStyle {
+  return { height: size.iconSmall, width: size.iconSmall * aspect };
 }
 
 const styles = StyleSheet.create({

@@ -36,6 +36,7 @@ import { MESSAGE_WORDS } from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
+import { OnAccentContext } from "./on-accent";
 import { openBodyLink } from "./open-link";
 import { TaskPill } from "./task-pill";
 
@@ -72,6 +73,11 @@ export type ParsedBody = {
   spoken: string;
   /** What trails the words takes a line of its own (after a code block). */
   trailingOnOwnLine: boolean;
+  /**
+   * What leads the words (Compact's time and name) takes a line of its own
+   * above them: they open with a code block, a list, a quote or a title.
+   */
+  leadingOnOwnLine: boolean;
 };
 
 /**
@@ -118,6 +124,7 @@ function rehypeTextFlow({ flow, source }: { flow: Flow; source: string }) {
       source,
     });
     flow.trailingOnOwnLine = layout.endsOnOwnLine;
+    flow.leadingOnOwnLine = layout.startsOnOwnLine;
     root.children = layout.children;
     flow.links = collectLinks(root);
     flow.spoken = textOf(root).replace(/\s+/g, " ").trim();
@@ -143,6 +150,7 @@ export function parseMessageBody(
     empty: false,
     spoken: "",
     trailingOnOwnLine: false,
+    leadingOnOwnLine: false,
   };
   const body = Markdown({
     children: flatten ? "" : content,
@@ -272,12 +280,14 @@ function EmojiElement({
  */
 function Mention({ children }: { children?: ReactNode }) {
   const accent = useAccent();
+  const onAccent = useContext(OnAccentContext);
   const { bold, italic } = useContext(EmphasisContext);
   return (
     <Text
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
-        color: accent.text,
+        // On the viewer's own bubble it keeps the words' colour.
+        ...(onAccent ? null : { color: accent.text }),
       }}
     >
       {children}
@@ -287,12 +297,24 @@ function Mention({ children }: { children?: ReactNode }) {
 
 function Link({ link, children }: { link: BodyLink; children?: ReactNode }) {
   const accent = useAccent();
+  const onAccent = useContext(OnAccentContext);
   return (
     <Text
       accessibilityRole="link"
       onPress={() => openBodyLink(link.href)}
-      style={[styles.link, { color: accent.text }]}
+      // On the viewer's own bubble it keeps the words' colour and its underline.
+      style={[styles.link, onAccent ? null : { color: accent.text }]}
     >
+      {children}
+    </Text>
+  );
+}
+
+/** Code, on its own fill: an opaque one on the viewer's own bubble. */
+function Code({ children }: { children?: ReactNode }) {
+  const onAccent = useContext(OnAccentContext);
+  return (
+    <Text style={[styles.code, onAccent && styles.codeOnAccent]}>
       {children}
     </Text>
   );
@@ -307,12 +329,12 @@ const COMPONENTS: Components = {
   em: ({ children }) => <Emphasis italic>{children}</Emphasis>,
   // Inline code only. A code block's `code` sits inside `pre`, which draws
   // the block from its text and never renders its children.
-  code: ({ children }) => <Text style={styles.code}>{children}</Text>,
+  code: ({ children }) => <Code>{children}</Code>,
   // hast ends a block's text with a newline; the layout breaks the line itself.
   pre: ({ node }) => (
-    <Text style={styles.code}>
+    <Code>
       {textOf((node ?? { type: "root" }) as HastNode).replace(/\n$/, "")}
-    </Text>
+    </Code>
   ),
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
@@ -332,24 +354,44 @@ const COMPONENTS: Components = {
   },
 };
 
-/** Draws a parsed body as one `Text`, with what trails it on its last line. */
+/**
+ * Draws a parsed body as one `Text`, with what leads it on its first line
+ * and what trails it on its last.
+ */
 export function MessageBody({
   parsed,
   style,
+  leading,
   trailing,
+  onAccent = false,
 }: {
   /** `parseMessageBody(message.content, chips)`, memoized by the row. */
   parsed: ParsedBody;
   style?: StyleProp<TextStyle>;
+  /** Compact's time and name, before the words, or over an opening block. */
+  leading?: ReactNode;
   /** "Edited", after the words, or under a last block that isn't a paragraph. */
   trailing?: ReactNode;
+  /** Drawn on the viewer's own bubble (`OnAccentContext`). */
+  onAccent?: boolean;
 }) {
+  const accent = useAccent();
   return (
-    <Text style={[styles.body, style]}>
-      {parsed.body}
-      {trailing && parsed.trailingOnOwnLine ? "\n" : null}
-      {trailing}
-    </Text>
+    <OnAccentContext.Provider value={onAccent}>
+      <Text
+        style={[
+          styles.body,
+          onAccent ? { color: accent.onPrimary } : null,
+          style,
+        ]}
+      >
+        {leading}
+        {leading && parsed.leadingOnOwnLine ? "\n" : null}
+        {parsed.body}
+        {trailing && parsed.trailingOnOwnLine ? "\n" : null}
+        {trailing}
+      </Text>
+    </OnAccentContext.Provider>
   );
 }
 
@@ -389,4 +431,6 @@ const styles = StyleSheet.create({
     fontSize: text("meta").fontSize,
     backgroundColor: color.fillActive,
   },
+  // An opaque pair, never a see-through fill over the accent (§11 § Bubbles).
+  codeOnAccent: { backgroundColor: color.raised, color: color.text },
 });
