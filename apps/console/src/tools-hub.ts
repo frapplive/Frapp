@@ -10,6 +10,7 @@
 import { NotValid } from "./github-act.js";
 import { channelExists, DETAILS_MOST, message as readMessage, NEEDS_YOU_LINE, NEEDS_YOU_MOST, postMessage, readChannel, readThread, type HubMessage, type Thread } from "./hub.js";
 import { TEXT_MOST } from "./agent-talk.js";
+import { ANSWER_MOST } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 
 const shown = (one: HubMessage) => ({
@@ -23,13 +24,10 @@ const shown = (one: HubMessage) => ({
 });
 
 /**
- * The most an answer's own text holds (#7024): the answer itself, read first,
- * in about three sentences. Checked by the tool with words that say what to
- * move, not by the schema's generic limit, so the agent sends it again.
+ * Why a too-long answer is refused, and what to do about it (#7024). Checked
+ * by the tool with these words, not by the schema's generic limit, so the
+ * agent moves the rest to details and sends it again.
  */
-export const ANSWER_MOST = 400;
-
-/** Why a too-long answer is refused, and what to do about it. */
 export const answerTooLong = (length: number) =>
   `text is ${length} characters; the most is ${ANSWER_MOST}. Keep the answer itself in text, in at most three sentences, and move the rest (lists, steps, what you read) to details, then send it again.`;
 const threadOf = (thread: Thread) => ({ ...shown(thread), replies: thread.replies.map(shown) });

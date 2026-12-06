@@ -13,6 +13,9 @@
  * a mention (`@Claude`, or the login of someone who may sign in) and a
  * `#1234` the console's copy of GitHub knows are drawn as more than text,
  * and both are found in the escaped text, so nothing typed becomes markup.
+ * The one exception (#7024) is an agent's answer's Details, whose lines
+ * starting `- ` or `1. ` are drawn as list rows; their words go through the
+ * same escaping. A long text folds behind "Show more".
  */
 
 import { isLive, LIVE_MINUTES } from "../agent-state.js";
@@ -165,11 +168,12 @@ export const FOLD_CHARACTERS = 700;
 export function foldAt(text: string): number | null {
   const breaks = [...text.matchAll(/\n/g)].map((match) => match.index ?? 0);
   if (breaks.length < FOLD_LINES && text.length <= FOLD_CHARACTERS) return null;
+  // The first FOLD_LINES lines end at the break after the last of them, which may itself be the cut.
   const most = Math.min(FOLD_CHARACTERS, breaks[FOLD_LINES - 1] ?? Infinity);
-  const head = text.slice(0, most);
+  const head = text.slice(0, most + (text[most] === "\n" ? 1 : 0));
   // A cut too near the start would fold nearly everything, so each kind of cut must keep a third of what may show.
   const floor = most / 3;
-  const line = head.trimEnd().lastIndexOf("\n");
+  const line = head.lastIndexOf("\n");
   if (line > floor) return line;
   const sentence = Math.max(...[". ", "? ", "! ", ".\n"].map((end) => head.lastIndexOf(end)));
   if (sentence > floor) return sentence + 1;
@@ -227,12 +231,18 @@ export function detailsHtml(text: string, data: Said): string {
   return html;
 }
 
-/** "0:12", "4:05": how long an answer has been on its way, which the page's script keeps counting from `data-since`. */
+/**
+ * "0:12", "4:05": how long an answer has been on its way. The page's script
+ * keeps counting from `data-ago`, the seconds it had been when the page was
+ * drawn, against the browser's own clock, so a device clock set wrong does
+ * not change the count.
+ */
 export const elapsed = (since: Date, now: Date) => {
   const seconds = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 };
-const clockSince = (since: Date, now: Date) => `<span class="clk" data-since="${since.getTime()}">${elapsed(since, now)}</span>`;
+const clockSince = (since: Date, now: Date) =>
+  `<span class="clk" data-ago="${Math.max(0, Math.floor((now.getTime() - since.getTime()) / 1000))}">${elapsed(since, now)}</span>`;
 
 /** Where a message's `@Claude` stands while no reply is under it, in one quiet line: being answered, or not, and Ask again when it can be. */
 function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
@@ -257,13 +267,15 @@ function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
 
 /**
  * An agent's reply, under the message it answers: its account, for whom, and
- * how long the answer took, counted from when its start was made (not from
- * when the question was written, which can be hours before an answer was
- * started). Then its parts (#7024): the answer itself, "Needs you" when it
+ * how long the answer took, counted from when its own start was made (not
+ * from when the question was written, which can be hours before an answer was
+ * started); left out when that start is not the message's newest, which is
+ * the one the page has read. Then its parts (#7024): the answer itself, "Needs you" when it
  * names what the asker has to do, and "Details" folded shut.
  */
 function reply(one: HubMessage, under: HubMessage, data: ChannelData): string {
-  const start = data.answers.get(under.id);
+  const newest = data.answers.get(under.id);
+  const start = newest && newest.id === one.startId ? newest : undefined;
   const took = start && one.label !== null ? ` · answered in ${Math.max(0, Math.round((one.at.getTime() - start.at.getTime()) / 1000))} s` : "";
   const meta = one.label === null ? "" : `<span class="fa sm">for ${escapeHtml(one.login)}${took}</span>`;
   const needs = one.needsYou?.length

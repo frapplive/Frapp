@@ -7,10 +7,9 @@ import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
 import { storeItems } from "./github-copy.js";
 import { asksClaude, markAnswer, message, postMessage, readChannel, readThread, waitingAnswer, type Thread } from "./hub.js";
 import { foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
-import { ANSWER_MOST } from "./tools-hub.js";
 import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
-import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { behindSettled } from "./drain.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -280,6 +279,7 @@ describe("the call log", () => {
   it("keeps none of what a Hub tool was sent or answered", () => {
     expect(toolNamed("read_channel")?.private).toBe(true);
     expect(toolNamed("post_reply")?.private).toBe(true);
+    expect(withoutTexts({ message: 3, text: "Short.", needs_you: ["Review #1"], details: "- #1" })).toEqual({ message: 3, text: NOT_RECORDED, needs_you: [NOT_RECORDED], details: NOT_RECORDED });
     expect(withoutTexts({ message: 3, text: "a question" })).toEqual({ message: 3, text: NOT_RECORDED });
     expect(withoutTexts({ channel: "dev", messages: [{ id: 1, text: "hi", replies: [{ id: 2, text: "hello" }] }] })).toEqual({
       channel: "dev",
@@ -508,6 +508,21 @@ describe("the Hub as a chat (#6948)", () => {
     expect(page).not.toContain('<span class="mn">@claude');
   });
 
+  it("draws a #number written only in an answer's Needs you or Details as a reference, read with the rest (#7024)", async () => {
+    const { db, browser } = await proven(fakeFire().fire);
+    await storeItems(db, [issue(6948, { title: "Console Hub: the Hub is the chat" }), issue(7024, { title: "Answers read at a glance" })], NOON);
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what next?" }, NOON);
+    await postMessage(
+      db,
+      { login: OWNER.login, connectionId: 1, label: "Account A", sessionId: "answerer" },
+      { channel: "dev", text: "Short.", replyTo: asked.id, needsYou: ["Review #7024"], details: "- #6948" },
+      NOON,
+    );
+    const page = await (await browser.get("/hub/dev")).text();
+    expect(page).toContain('<a class="ref" href="/issues/7024"');
+    expect(page).toContain('<a class="ref-row" href="/issues/6948"');
+  });
+
   it("offers Ask again to the writer once their account can answer, and starts it once", async () => {
     const fake = fakeFire();
     const { db, browser, csrf } = await proven(fake.fire);
@@ -639,6 +654,7 @@ describe("an answer that reads at a glance (#7024)", () => {
     answer: null,
     needsYou: null,
     details: null,
+    startId: null,
     replies: [],
     ...more,
   });
@@ -698,6 +714,10 @@ describe("an answer that reads at a glance (#7024)", () => {
     const old = `The next steps are these: ${refs}.\n\nThen the second part, which is long too. ${"More words here. ".repeat(40)}`;
     expect(foldAt(old)).not.toBeNull();
     expect(foldAt("A short answer.")).toBeNull();
+    // Over eight lines, short as they are: the first eight show, the rest fold.
+    const lines = Array.from({ length: 9 }, (_, index) => `line ${index + 1}`).join("\n");
+    expect(foldAt(Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join("\n"))).toBeNull();
+    expect(lines.slice(0, foldAt(lines) ?? 0)).toBe(Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join("\n"));
     const html = page([thread(1, old, { replies: [thread(2, old, { replyTo: 1, githubId: null, label: "Account A" })] })]);
     expect(html.match(/<details class="more"><summary>Show more<\/summary>/g)).toHaveLength(2);
     // Cut at the paragraph break, so the first part ends where the first paragraph does.
@@ -706,12 +726,13 @@ describe("an answer that reads at a glance (#7024)", () => {
 
   it("counts answered in from the answer's start, not from when the question was written", () => {
     const asked = new Date(NOON.getTime() - 3 * 3_600_000);
-    const reply = thread(2, "Done.", { replyTo: 1, githubId: null, label: "Account A", at: NOON });
+    const reply = thread(2, "Done.", { replyTo: 1, githubId: null, label: "Account A", at: NOON, startId: 9 });
     const start = { id: 9, account: "Account A", accountLogin: OWNER.login, kind: "answer" as const, issue: null, message: 1, title: null, by: OWNER.login, byAgent: null, outcome: "started" as const, reason: null, sessionUrl: null, at: new Date(NOON.getTime() - 42_000) };
     const html = page([thread(1, "@Claude hi", { at: asked, answer: { startId: 9, problem: null }, replies: [reply] })], { answers: new Map([[1, start]]) });
     expect(textOf(html)).toContain("answered in 42 s");
-    // With no start to count from, it says nothing about how long.
+    // With no start to count from, or when the reply came from an older start than the newest (Ask again), it says nothing about how long.
     expect(textOf(page([thread(1, "@Claude hi", { at: asked, replies: [reply] })]))).not.toContain("answered in");
+    expect(textOf(page([thread(1, "@Claude hi", { at: asked, replies: [{ ...reply, startId: 8 }] })], { answers: new Map([[1, start]]) }))).not.toContain("answered in");
   });
 
   it("says which of a person's own questions waits on its answer, until it is answered", async () => {

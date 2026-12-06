@@ -59,6 +59,13 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     const scroller = chatScroller();
     const top = scroller ? scroller.scrollTop : 0;
     const local = [...chatLog.querySelectorAll("[data-local]")].filter((node) => !(node.dataset.id && nextLog.querySelector("#m" + node.dataset.id)));
+    // A Details or Show more the reader opened stays open (#7024): each is known by the message it is in and its kind.
+    const foldKey = (fold) => {
+      const holder = fold.closest("[id]");
+      return (holder ? holder.id : "") + " " + fold.className;
+    };
+    const opened = new Set([...chatLog.querySelectorAll("details[open]")].map(foldKey));
+    for (const fold of nextLog.querySelectorAll("details")) if (opened.has(foldKey(fold))) fold.open = true;
     chatLog.replaceChildren(...nextLog.childNodes, ...local);
     const why = chat.querySelector("[data-chat-why]");
     const nextWhy = next.querySelector("[data-chat-why]");
@@ -67,8 +74,14 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     else if (scroller) scroller.scrollTop = top;
     return true;
   }
-  // An answer's clock (hub-pages.ts elapsed) counts on from data-since, once a second, on every line that has one (#7024).
+  // An answer's clock (hub-pages.ts elapsed) counts on, once a second, on every line that has one (#7024). The server says how many
+  // seconds it had been (data-ago); that is turned into a time on this browser's own clock the first time it is seen, so a device
+  // clock set wrong does not change the count.
   function chatClocks() {
+    for (const clock of document.querySelectorAll(".clk[data-ago]")) {
+      clock.dataset.since = String(Date.now() - Number(clock.dataset.ago) * 1000);
+      delete clock.dataset.ago;
+    }
     for (const clock of document.querySelectorAll(".clk[data-since]")) {
       const seconds = Math.max(0, Math.floor((Date.now() - Number(clock.dataset.since)) / 1000));
       clock.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");

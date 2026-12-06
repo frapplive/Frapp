@@ -143,7 +143,7 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // One more each (the Hub's too) for the sidebar's Needs you count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
   // And one more each for the sidebar's Hub row, which turns while the reader's own @Claude waits on its answer
-  // (#7024, hub.ts `waitingAnswer`): one indexed query on the Hub's messages and their starts.
+  // (#7024, hub.ts `waitingAnswer`): one query that reads the last minutes' answer starts and joins each to its message by its key.
   "/issues": 32,
   "/issues/1": 44,
   "/pulls": 26,

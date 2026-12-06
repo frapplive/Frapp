@@ -46,6 +46,8 @@ export interface HubMessage {
   needsYou: string[] | null;
   /** For an agent's answer: the rest of it, drawn folded under the answer; null when there is none. */
   details: string | null;
+  /** For an agent's answer: the answer start it was written for; null on a person's message. */
+  startId: number | null;
 }
 
 /** A top-level message with the replies under it, oldest first. */
@@ -65,10 +67,11 @@ interface MessageRecord {
   answer_problem: string | null;
   needs_you: string[] | null;
   details: string | null;
+  start_id: string | number | null;
   created_at: Date | string;
 }
 
-const COLUMNS = "id, channel, body, reply_to, github_id, github_login, label, answer_start_id, answer_problem, needs_you, details, created_at";
+const COLUMNS = "id, channel, body, reply_to, github_id, github_login, label, answer_start_id, answer_problem, needs_you, details, start_id, created_at";
 
 const toMessage = (row: MessageRecord): HubMessage => ({
   id: Number(row.id),
@@ -82,6 +85,7 @@ const toMessage = (row: MessageRecord): HubMessage => ({
   answer: row.answer_start_id === null && row.answer_problem === null ? null : { startId: row.answer_start_id === null ? null : Number(row.answer_start_id), problem: row.answer_problem },
   needsYou: row.needs_you?.length ? row.needs_you : null,
   details: row.details,
+  startId: row.start_id === null ? null : Number(row.start_id),
 });
 
 /** The most lines an answer's "Needs you" holds, and how long each may be (#7024). */
@@ -113,12 +117,9 @@ export async function postMessage(
 ): Promise<HubMessage> {
   const text = readText(said.text);
   // An answer's other parts pass the same secret check as its text; an empty one is left out rather than stored.
-  const needsYou = (said.needsYou ?? []).map((one) => one.trim()).filter(Boolean);
+  const needsYou = (said.needsYou ?? []).filter((one) => one.trim()).map(readText);
   if (needsYou.length > NEEDS_YOU_MOST) throw new NotValid(`"needs_you" holds at most ${NEEDS_YOU_MOST} lines.`);
-  for (const one of needsYou) {
-    if (one.length > NEEDS_YOU_LINE) throw new NotValid(`A "needs_you" line is at most ${NEEDS_YOU_LINE} characters: say what to do and name its one issue.`);
-    readText(one);
-  }
+  if (needsYou.some((one) => one.length > NEEDS_YOU_LINE)) throw new NotValid(`A "needs_you" line is at most ${NEEDS_YOU_LINE} characters: say what to do and name its one issue.`);
   const details = said.details?.trim() ? readText(said.details) : null;
   if (!channelExists(said.channel)) throw new NotValid(`There is no channel named "${said.channel.slice(0, 40)}".`);
   if (said.replyTo != null) {
@@ -189,8 +190,9 @@ export async function readThread(db: Db, id: number): Promise<Thread | null> {
  */
 export async function waitingAnswer(db: Db, githubId: number, since: Date): Promise<Date | null> {
   const { rows } = await db.query<{ at: Date | string | null }>(
-    "select max(s.created_at) as at from console.hub_messages m join console.agent_starts s on s.id = m.answer_start_id " +
-      "where m.github_id = $1 and m.reply_to is null and s.outcome in ('asked', 'started') and s.created_at >= $2 " +
+    // Read from the starts, by agent_starts_message_idx: only the few answer starts of the last minutes, each joined to its message by its key.
+    "select max(s.created_at) as at from console.agent_starts s join console.hub_messages m on m.id = s.message and m.answer_start_id = s.id " +
+      "where s.kind = 'answer' and s.message is not null and s.created_at >= $2 and s.outcome in ('asked', 'started') and m.github_id = $1 and m.reply_to is null " +
       "and not exists (select 1 from console.hub_messages r where r.reply_to = m.id and r.label is not null)",
     [githubId, since],
   );
