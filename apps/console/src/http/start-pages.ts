@@ -9,7 +9,7 @@
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
 import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
-import { warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
+import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import { failureWords, isLimited, PROMPT_VERSION, promptCurrent, promptWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
@@ -112,6 +112,8 @@ interface AccountsData {
   reach?: readonly Reach[];
   /** What each account has done today and in the last 7 days, and its usage limit (usage.ts). */
   usage?: ReadonlyMap<string, AccountUsage>;
+  /** Who reads the page: a gap links to its Inbox row only for the person it waits on, whose Inbox draws it (#7076). */
+  reader?: { githubId: number; owner: boolean };
 }
 
 /** Under an account's row: what its newest session said it can reach, and each open gap with where it is put right. */
@@ -122,7 +124,8 @@ function reachLines(account: Account, data: AccountsData): string {
   const can = reach
     ? `<div class="mt">Can reach: ${reach.connectors.length ? escapeHtml(reach.connectors.join(", ")) : "no connectors"} <span class="fa sm">${escapeHtml(agoInline(reach.sentAt, data.now))}</span></div>`
     : `<div class="mt mu">Can reach: not reported yet</div>`;
-  const cannot = gaps.map((gap) => `<div class="mt"><a href="/inbox#gap-${gap.id}">Cannot reach ${escapeHtml(gap.what)}</a> · ${escapeHtml(gap.kind)}${gap.reports > 1 ? ` · ${gap.reports} reports` : ""}</div>`).join("");
+  const said = (gap: Gap) => `Cannot reach ${escapeHtml(gap.what)}`;
+  const cannot = gaps.map((gap) => `<div class="mt">${data.reader && waitsOnPerson(gap, data.reader) ? `<a href="/inbox#gap-${gap.id}">${said(gap)}</a>` : said(gap)} · ${escapeHtml(gap.kind)}${gap.reports > 1 ? ` · ${gap.reports} reports` : ""}</div>`).join("");
   return can + cannot;
 }
 

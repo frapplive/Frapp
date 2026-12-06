@@ -66,6 +66,9 @@ export const PLUS_MENU_CREATE_ROWS = [
   "task",
 ] as const satisfies readonly PlusMenuRowCommand[];
 
+/** A form the new look's plus opens: Poll, Event or Task. */
+export type PlusCreateCommand = (typeof PLUS_MENU_CREATE_ROWS)[number];
+
 /** Each row's label, and the plural the footer names it by. */
 const PLUS_MENU_ROW_COPY: Record<
   PlusMenuCommand,
@@ -339,4 +342,63 @@ function rowDisabledReason(
   if (ctx.attachmentsStaged > 0) return `Send the ${ctx.attachmentNoun} first`;
   if (ctx.replying) return "Not while replying";
   return null;
+}
+
+/**
+ * What a host passes for the new plus's form rows (#6450 step 3c on web,
+ * #7037 on the phone): everything {@link plusMenuModel} reads except what
+ * the composer itself knows, a reply staged and the photos waiting.
+ */
+export type PlusCreateContext = Omit<
+  PlusMenuContext,
+  "replying" | "attachmentNoun" | "attachmentsStaged" | "attachmentLimit"
+>;
+
+/**
+ * The new plus's form rows, as both apps' composers list them after Photo
+ * and GIF: each row {@link plusMenuModel} offers, with why it is greyed
+ * (`null` when it can be used). Photo's own limit isn't read here; each
+ * composer counts it.
+ */
+export function plusCreateRows(
+  context: PlusCreateContext,
+  composer: { replying: boolean; photosStaged: number },
+): { kind: PlusCreateCommand; label: string; why: string | null }[] {
+  return plusMenuModel({
+    ...context,
+    replying: composer.replying,
+    attachmentNoun: "photo",
+    attachmentsStaged: composer.photosStaged,
+    attachmentLimit: Number.MAX_SAFE_INTEGER,
+  }).rows.flatMap((row) =>
+    row.command === "poll" || row.command === "event" || row.command === "task"
+      ? [{ kind: row.command, label: row.label, why: row.disabledReason }]
+      : [],
+  );
+}
+
+/**
+ * Whether one of the new plus's forms may post right now, for a form
+ * reached without its row (a link straight to it): `loading` while the
+ * member's role is still being read, else why it can't (its row's greyed
+ * reason, or the footer line naming why the row is left out), or `null`.
+ * The form stays open with its draft; only its commit is held.
+ */
+export function plusCreateHold(
+  context: PlusCreateContext,
+  kind: PlusCreateCommand,
+): { loading: boolean; refused: string | null } {
+  const form = context.forms.find((each) => each.command === kind);
+  if (form?.roleAllows === "loading") return { loading: true, refused: null };
+  const model = plusMenuModel({
+    ...context,
+    rows: [kind],
+    replying: false,
+    attachmentNoun: "photo",
+    attachmentsStaged: 0,
+    attachmentLimit: Number.MAX_SAFE_INTEGER,
+  });
+  const row = model.rows[0];
+  if (row) return { loading: false, refused: row.disabledReason };
+  return { loading: false, refused: model.footer[0] ?? null };
 }

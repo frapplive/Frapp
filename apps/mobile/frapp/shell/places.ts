@@ -1,4 +1,5 @@
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
+import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
@@ -90,6 +91,8 @@ export const SHELL_PATHS = {
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/x/channel-pinned",
+  /** A plus form (a new poll), pushed over its conversation (#7037). */
+  channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
   newMessage: "/x/new-message",
   notifications: "/x/notifications",
@@ -146,6 +149,18 @@ export function channelSearchPath(channelId: string): string {
 /** The path of one conversation's pinned messages (#6993). */
 export function channelPinnedPath(channelId: string): string {
   return `${SHELL_PATHS.channelPinned}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The address's name for which plus form opens, beside `channel`. */
+export const CREATE_KIND_PARAM = "kind";
+
+/**
+ * The path of one plus form, `/x/channel-create?channel=<id>&kind=poll`
+ * (#7037): a form with several sections to fill in is a pushed screen, not
+ * a sheet (`frapp-ui.md` § Sheet).
+ */
+export function createPath(channelId: string, kind: CreateKind): string {
+  return `${SHELL_PATHS.channelCreate}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CREATE_KIND_PARAM}=${encodeURIComponent(kind)}`;
 }
 
 /** Where a notification leads, by the place the shared rule names. */

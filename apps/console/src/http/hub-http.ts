@@ -22,7 +22,7 @@ import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { afterAnswer } from "../drain.js";
 import { NotValid } from "../github-act.js";
-import { asksClaude, channelExists, followsAnswer, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
+import { asksClaude, channelExists, followsAnswer, markAnswer, markRead, message, postMessage, readChannel, readThread, unreadForYou } from "../hub.js";
 import type { Session } from "../sessions.js";
 import { isLimited, NotStarted, notStartable, promptCurrent, promptWords, type Account, type StartRow, type Starts } from "../starts.js";
 import { linkedMany, startFacts } from "../work.js";
@@ -42,6 +42,8 @@ export interface HubHost {
   requireCsrf(request: IncomingMessage, session: Session, limit?: number): Promise<URLSearchParams>;
   /** Tells the open pages a message's answer changed, once its start has been made or refused after the post was answered. */
   changed(): void;
+  /** A person's read mark moved (hub.ts `markRead`): their sidebar kept between pages is read again. */
+  readMoved(githubId: number): void;
   log(line: string): void;
 }
 
@@ -94,7 +96,7 @@ export function createHubRoutes(host: HubHost) {
   const { db, starts, now, send, redirect } = host;
 
   /** A channel's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
-  async function show(response: ServerResponse, viewer: Viewer, channel: string, status = 200, { problem, ...said }: { problem?: string; draft?: string } = {}) {
+  async function show(response: ServerResponse, viewer: Viewer, channel: string, status = 200, { problem, ...said }: { problem?: string; draft?: string } = {}, marks = true) {
     const session: Viewer = refusedFor(viewer, problem);
     const threads = await readChannel(db, channel);
     // Every part a reference can be written in: the text, and an answer's For you and Details (#7024).
@@ -109,6 +111,12 @@ export function createHubRoutes(host: HubHost) {
       followsAnswer(db, session.githubId, channel, now()),
       nextIssues(offered),
     ]);
+    // The person has opened the channel (#7076): the Hub's number drops at once on this page, and their other pages
+    // draw it again from the database. A live refetch while the tab is out of view moves nothing (script.ts).
+    if (marks && (await markRead(db, session.githubId, channel, now()))) {
+      host.readMoved(session.githubId);
+      if (session.sidebar) session.sidebar = { ...session.sidebar, hub: await unreadForYou(db, session, now()) };
+    }
     const people = new Set(host.people().map((login) => login.toLowerCase()));
     const cannot = cannotAnswer(accounts, session, now());
     // The composer marks a follow-up only while one would be answered, as it marks an @Claude.
@@ -244,7 +252,8 @@ export function createHubRoutes(host: HubHost) {
       if (!named) return false;
       const channel = named[1] as string;
       if (!channelExists(channel)) return false;
-      if (request.method !== "POST") await show(response, session, channel);
+      // The page's script says when it fetched itself again while its tab was out of view: that read is not a reading.
+      if (request.method !== "POST") await show(response, session, channel, 200, {}, request.headers["x-console-hidden"] !== "1");
       else await write(request, response, session, channel);
       return true;
     },

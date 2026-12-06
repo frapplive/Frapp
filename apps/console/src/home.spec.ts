@@ -231,15 +231,15 @@ describe("the old Hub landing (#6948)", () => {
   it("sends each old Show all link where that kind lives now", async () => {
     const { page } = await signedIn(TRACKER);
     const expected: Record<string, string> = {
-      merge: "/pulls",
-      agents: "/agents",
+      merge: "/inbox#merge",
+      agents: "/inbox#agents",
       gaps: "/inbox#gaps",
-      stalled: "/inbox#stalled",
+      stalled: "/issues",
       prompt: "/inbox#prompt",
       errors: "/health",
-      incidents: "/inbox#incidents",
-      by_hand: "/inbox#by_hand",
-      triage: "/inbox#triage",
+      incidents: "/health",
+      by_hand: "/issues?show=by_hand",
+      triage: "/issues?show=triage",
     };
     for (const [kind, where] of Object.entries(expected)) {
       expect((await page(`/hub?show=${kind}`)).location).toBe(where);
@@ -248,23 +248,57 @@ describe("the old Hub landing (#6948)", () => {
     expect((await page("/hub?show=<script>")).location).toBe("/hub/dev");
   });
 
-  it("moves incidents, issues done by hand and triage with no priority to Inbox, each a row that opens it", async () => {
+  it("counts in the Inbox only what waits on the reader alone, and draws exactly the rows it counts (#7076)", async () => {
+    const { db, page } = await signedIn(TRACKER);
+    await agent(db, OWNER, "a", "blocked", 5, 33);
+    const inbox = await page("/inbox");
+    // The ready pull request and the blocked agent: each a row that opens where its one press is.
+    expect(inbox.html).toContain('<section class="st" id="merge">');
+    expect(inbox.html).toContain('<div class="r t ac" id="merge-10">');
+    expect(inbox.html).toContain('<a class="tt el" href="/pulls/10">Pull 10</a>');
+    // Merging is never the console's: the row's press opens GitHub.
+    expect(inbox.html).toContain('href="https://github.com/frapplive/Frapp/pull/10" target="_blank" rel="noreferrer" aria-label="Merge #10 on GitHub"');
+    expect(inbox.html).toContain('<section class="st" id="agents">');
+    // The agent is drawn as the Agents page draws it (agent-view-pages.ts `agentRow`).
+    expect(inbox.html).toMatch(/<section class="st" id="agents">[\s\S]*?<a class="r t ag" href="\/agents\/a">/);
+    // Incidents, by hand, triage and stalled claims live elsewhere now.
+    for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stalled"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
+    for (const absent of ["Check on a phone", "Something odd", "Staging is drifting"]) expect(inbox.text).not.toContain(absent);
+    const rows = inbox.html.match(/ id="(?:merge|gap|prompt)-[^"]+"|<a class="r t ag" |<article class="cd/g) ?? [];
+    expect(rows).toHaveLength(2);
+    expect(inbox.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="2">2<\/span>/);
+    // The owner's ready pull request is an Inbox row, so the Pull requests row carries no number for them.
+    expect(inbox.html).toContain('<span class="el">Pull requests</span></a>');
+    // An open incident is a red dot on Health, with its words and no number.
+    expect(inbox.html).toMatch(/<span class="el">Health<\/span><span class="sbd bad" role="img" aria-label="Open incident" title="Open incident"><\/span><\/a>/);
+  });
+
+  it("counts nothing in the Inbox for someone with nothing of theirs, and keeps their Pull requests number (#7076)", async () => {
+    const { page } = await signedIn(TRACKER, OTHER);
+    const inbox = await page("/inbox");
+    expect(inbox.html).not.toContain('id="merge-');
+    expect(inbox.html).toContain('<span class="el">Inbox</span></a>');
+    expect(inbox.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
+    // The incident is the owner's, but the dot says one is open to everyone.
+    expect(inbox.html).toContain('<span class="sbd bad" role="img" aria-label="Open incident"');
+  });
+
+  it("draws no Health dot while no incident is open", async () => {
+    const { page } = await signedIn(TRACKER.filter((one) => one.number !== 20));
+    expect((await page("/inbox")).html).not.toContain('class="sbd bad"');
+  });
+
+  it("finds By hand and Triage on Issues, as links with their numbers and no sidebar badge (#7076)", async () => {
     const { page } = await signedIn(TRACKER);
-    const needs = await page("/inbox");
-    expect(needs.html).toContain('<section class="st" id="incidents">');
-    expect(needs.html).toContain('title="Open incident"');
-    // An incident's row carries "Investigate" (#7059), so its title is the link.
-    expect(needs.html).toContain('<a class="tt el" href="/issues/20">');
-    expect(needs.html).toContain('action="/issues/20/investigate"');
-    // The `[human]` tag is a symbol, not part of the title; only Urgent and High get a chip.
-    expect(needs.text).toContain("Check on a phone Urgent");
-    expect(needs.text).not.toContain("[human]");
-    expect(needs.text).toContain("Triage, no priority 1");
-    for (const absent of ["Held for now", "Already ranked", "Odd, and theirs", "Everything for you"]) expect(needs.text).not.toContain(absent);
-    // The sidebar still counts what waits, and the pull requests ready to merge.
-    expect(needs.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
-    // the Inbox's own count takes in the sections it now draws.
-    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>[1-9]/);
+    const board = await page("/issues");
+    expect(board.html).toContain('<nav class="mid fl iv" aria-label="Issue views"><a class="chip" href="/issues?show=by_hand">By hand <span class="n">3</span></a><a class="chip" href="/issues?show=triage">Triage <span class="n">4</span></a></nav>');
+    expect(board.html).toMatch(/<span class="el">Issues<\/span><\/a>/);
+    // By hand: the open `[human]` issues, any state but parked, by priority then last change.
+    const hand = await page("/issues?show=by_hand");
+    expect(hand.html).toContain('<a class="chip on" href="/issues" aria-current="true">By hand <span class="n">3</span></a>');
+    expect([...hand.html.matchAll(/<a class="tb" href="\/issues\/(\d+)"/g)].map((match) => Number(match[1]))).toEqual([22, 21, 24]);
+    expect(hand.text).not.toContain("Held for now");
+    expect(hand.html).toContain('<a href="/issues">All sections</a>');
   });
 
   it("draws an out-of-date prompt in the Inbox as a row that does the job, counts it, and says it on Starting agents", async () => {
@@ -303,22 +337,22 @@ describe("the old Hub landing (#6948)", () => {
     expect(row).not.toContain('name="from"');
   });
 
-  it("shows every one of a kind in the Inbox, not only the first few", async () => {
+  it("shows every issue done by hand on Issues, not only the first few", async () => {
     const many = Array.from({ length: WAITING_FIRST + 2 }, (_, index) => issue(100 + index, { title: `[human] Step ${index}` }));
     const { page } = await signedIn([...many, issue(30, { labelled: ["triage"] })]);
-    const needs = await page("/inbox");
-    for (let index = 0; index < WAITING_FIRST + 2; index++) expect(needs.text).toContain(`Step ${index} `);
-    expect(needs.text).toContain(`By hand ${WAITING_FIRST + 2}`);
+    const hand = await page("/issues?show=by_hand");
+    expect(hand.html.match(/<a class="tb" /g)).toHaveLength(WAITING_FIRST + 2);
+    expect(hand.text).toContain(`By hand ${WAITING_FIRST + 2}`);
   });
 
   it("leaves out a kind with nothing waiting on the reader", async () => {
     const { page } = await signedIn([issue(33, { labelled: ["P2"] }), issue(30, { labelled: ["triage"] })], OTHER);
     const needs = await page("/inbox");
-    for (const absent of ["Incidents", "By hand", "Triage, no priority"]) expect(needs.text).not.toContain(absent);
+    for (const absent of ["Incidents", "By hand", "Triage, no priority", "Pull requests to merge", "Agents waiting on you"]) expect(needs.text).not.toContain(absent);
   });
 
   it("escapes a title", async () => {
-    const { page } = await signedIn([issue(30, { title: "<img src=x onerror=alert(1)>", labelled: ["triage"] })]);
+    const { page } = await signedIn([pull(10, { title: "<img src=x onerror=alert(1)>" })]);
     const needs = await page("/inbox");
     expect(needs.html).not.toContain("<img src=x");
     expect(needs.html).toContain("&lt;img src=x onerror=alert(1)&gt;");

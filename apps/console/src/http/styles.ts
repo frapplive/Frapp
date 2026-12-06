@@ -68,6 +68,7 @@ a.fld:hover{color:#f5f5f5;border-color:rgba(255,255,255,.3)}
 .sbp{display:flex;flex-direction:column;flex:none}
 .rw .ct{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:rgba(255,255,255,.1);font-size:12px;font-weight:600;display:grid;place-items:center;color:rgba(255,255,255,.82)}
 .rw.on .ct{background:var(--acc-bg);color:var(--acc)}
+.rw .sbd{margin-left:auto}
 .rw.phone{display:none}
 .sba{display:flex;flex-direction:column;flex:1;min-height:0;margin:10px 0 8px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
 /* The agents are the sidebar's one scroller, with no bar: the fade at its foot (script.ts) says when more is below. */
@@ -84,7 +85,7 @@ a.sbr:hover{background:rgba(255,255,255,.05)}
 .sbr .tt{font-size:13.5px;font-weight:600;color:#f5f5f5}
 .sbr .mt{font-size:12.5px;color:var(--mut2)}
 .sbr.more,.sbr.mu{min-height:32px;font-size:13px}
-.sbd{width:8px;height:8px;border-radius:50%;background:var(--acc-solid);flex:none}
+.sbd{width:8px;height:8px;border-radius:50%;background:var(--acc-solid);flex:none}.sbd.bad{background:var(--bad)}
 
 .ib{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;color:rgba(255,255,255,.82);border:0;background:transparent;padding:0}
 .ib:hover{background:rgba(255,255,255,.08);color:#f5f5f5}
@@ -178,6 +179,7 @@ a.chip:hover,button.chip:hover{color:#f5f5f5;border-color:rgba(255,255,255,.4)}
 a.chip.on,button.chip.on{background:var(--acc-bg)}
 a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
 a.chip.on{gap:6px}
+.iv .chip{gap:6px}.iv .n{font-weight:400;opacity:.75}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
 .btn.gh{background:transparent;color:#f5f5f5;border-color:rgba(255,255,255,.26)}
 .btn.sm{height:32px;padding:0 14px;font-size:13.5px}
@@ -502,7 +504,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sbp::-webkit-scrollbar{display:none}
   .rw{white-space:nowrap}
   .rw.phone{display:flex}
-  .rw .ct{margin-left:6px}
+  .rw .ct{margin-left:6px}.rw .sbd{margin-left:6px}
   .sba{display:none}
   .me{border-top:0;padding:0 0 0 4px;margin-left:auto}
   .me .bx{display:none}

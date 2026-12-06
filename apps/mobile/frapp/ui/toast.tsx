@@ -24,7 +24,8 @@ import { LinkButton } from "./section-header";
  * toast that has an action stays until it is acted on or dismissed, and
  * carries a Dismiss for that (and VoiceOver's two-finger scrub). On Android
  * with no screen reader, a toast with an action stays as long as the
- * person's "Time to take action" setting asks.
+ * person's "Time to take action" setting asks. A `lasting` one stays until
+ * its Dismiss is pressed, as web's does.
  *
  * A toast that waits follows the person to the next screen, since the one
  * `Toaster` sits over all of them: a caller whose action only makes sense
@@ -35,6 +36,11 @@ export type ToastMessage = {
   line: string;
   /** The one action it offers, and what pressing it does. */
   action?: { label: string; onAction: () => void };
+  /**
+   * Stays until dismissed: a post that went but couldn't be confirmed, said
+   * until read, so nobody makes it twice (web's `lasting`).
+   */
+  lasting?: boolean;
 };
 
 type Shown = ToastMessage & { id: number };
@@ -99,7 +105,8 @@ export function Toaster() {
       toastSpokenLine(shown.line, shown.action?.label),
     );
   }, [shown]);
-  const waits = Boolean(shown?.action) && screenReader;
+  const waits =
+    shown?.lasting === true || (Boolean(shown?.action) && screenReader);
   useEffect(() => {
     if (!shown || waits) return;
     let timer: ReturnType<typeof setTimeout> | undefined;

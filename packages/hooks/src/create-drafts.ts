@@ -1,0 +1,174 @@
+"use client";
+
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+
+/**
+ * A form the new chat's plus opens (R6Composer; web #6450 step 3c, the
+ * phone's #7037): web docks it beside the conversation, the phone pushes it
+ * over. The names are `PlusMenuRowCommand`'s (`@repo/chat-core/plus-menu`),
+ * written out here because this package doesn't depend on chat-core.
+ */
+export type CreateKind = "poll" | "event" | "task";
+
+/**
+ * The plus's forms keep their drafts (principle 21): one per form per
+ * conversation, for this tab or this run of the app, kept when the form goes
+ * away (a thread takes web's pane, another conversation opens, a back arrow
+ * or a swipe back) and dropped only when the form posts or the member
+ * discards it. Keyed by the member too, so another account signed in here
+ * never opens on one. Both apps share it, so the two keep drafts alike.
+ *
+ * A form owns its fields while it is open and reports each edit here; only
+ * which forms hold a draft is read back as state, for the plus's Draft mark.
+ */
+const drafts = new Map<string, unknown>();
+const listeners = new Set<() => void>();
+let version = 0;
+
+const keyOf = (viewerId: string | null, channelId: string, kind: CreateKind) =>
+  `${viewerId ?? ""}\u0000${channelId}\u0000${kind}`;
+
+function changed() {
+  version += 1;
+  for (const listener of listeners) listener();
+}
+
+export function keptCreateDraft<T>(
+  viewerId: string | null,
+  channelId: string,
+  kind: CreateKind,
+): T | undefined {
+  return drafts.get(keyOf(viewerId, channelId, kind)) as T | undefined;
+}
+
+/** Keeps `draft`, or drops the kept one when `draft` is `undefined`. */
+export function keepCreateDraft(
+  viewerId: string | null,
+  channelId: string,
+  kind: CreateKind,
+  draft: unknown,
+): void {
+  const key = keyOf(viewerId, channelId, kind);
+  const had = drafts.has(key);
+  if (draft === undefined) drafts.delete(key);
+  else drafts.set(key, draft);
+  // Only whether one is kept is state: typing doesn't re-render the chat.
+  if (had !== drafts.has(key)) changed();
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** Which of the conversation's forms hold a draft, for the plus's marks. */
+export function useKeptCreateKinds(
+  viewerId: string | null,
+  channelId: string,
+): ReadonlySet<CreateKind> {
+  // Re-read whenever a draft is kept or dropped anywhere.
+  useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => version,
+  );
+  const kinds = new Set<CreateKind>();
+  for (const kind of ["poll", "event", "task"] as const) {
+    if (drafts.has(keyOf(viewerId, channelId, kind))) kinds.add(kind);
+  }
+  return kinds;
+}
+
+/** Forgets every kept draft: for tests. */
+export function forgetCreateDrafts(): void {
+  drafts.clear();
+  changed();
+}
+
+/**
+ * One plus form's draft: the kept one or `blank`, kept on every change,
+ * with whether it opened kept, what Discard does with it, and its post.
+ * Web's create pane and the phone's create screen share it, so a draft
+ * behaves the same in both.
+ *
+ * `onDone` runs once a post lands while the form is still mounted: web
+ * closes its pane, the phone goes back to the conversation.
+ */
+export function useCreateDraft<T>(
+  {
+    viewerId,
+    channelId,
+    onDone,
+  }: { viewerId: string | null; channelId: string; onDone: () => void },
+  kind: CreateKind,
+  blank: () => T,
+) {
+  const [kept] = useState(() => keptCreateDraft<T>(viewerId, channelId, kind));
+  const [draft, setDraft] = useState<T>(() => kept ?? blank());
+  const [restored, setRestored] = useState(kept !== undefined);
+  const [touched, setTouched] = useState(false);
+  const update = (next: T) => {
+    setTouched(true);
+    setDraft(next);
+    keepCreateDraft(viewerId, channelId, kind, next);
+  };
+  const drop = useCallback(
+    () => keepCreateDraft(viewerId, channelId, kind, undefined),
+    [viewerId, channelId, kind],
+  );
+  const [posting, setPosting] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  // Whether this form is still showing when its post answers.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  /**
+   * Posts the draft: `run` answers what refused it, or `null`. The draft is
+   * let go at once, so the form opened again while the post is on its way
+   * starts blank rather than posting it twice, and comes back if the post
+   * is refused. `onDone` runs only while this form is still showing: a post
+   * answering after the member moved on leaves what they opened alone.
+   */
+  const send = async (run: () => Promise<string | null>) => {
+    if (posting) return;
+    setPosting(true);
+    setFailure(null);
+    const sent = draft;
+    drop();
+    const refused = await run();
+    if (refused && keptCreateDraft(viewerId, channelId, kind) === undefined) {
+      keepCreateDraft(viewerId, channelId, kind, sent);
+    }
+    if (!mounted.current) return;
+    setPosting(false);
+    if (refused) setFailure(refused);
+    else onDone();
+  };
+  return {
+    draft,
+    update,
+    restored,
+    posting,
+    failure,
+    send,
+    /** Whether the X would throw work away. */
+    changed: restored || touched,
+    discard: () => {
+      drop();
+      setTouched(false);
+      setRestored(false);
+      setDraft(blank());
+    },
+    drop,
+  };
+}

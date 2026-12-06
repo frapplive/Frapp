@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
 import * as Sentry from "@sentry/nextjs";
 import { X } from "lucide-react";
 import type {
@@ -29,6 +22,8 @@ import {
   closesAtFor,
   emptyPollDraft,
   pollCloseChoicesFor,
+  pollClosesAmong,
+  pollDraftUnmet,
   removePollOption,
   setPollOption,
   type PollCloseChoice,
@@ -59,11 +54,7 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { usePaidWriteHold } from "./chapter-modules";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import {
-  keepCreateDraft,
-  keptCreateDraft,
-  type CreateKind,
-} from "./create-drafts";
+import { useCreateDraft, type CreateKind } from "@repo/hooks/create-drafts";
 
 /** What each form posts through: `useChatChannel`'s writes, for this conversation. */
 export type CreatePosts = {
@@ -174,77 +165,6 @@ type FormProps = {
 };
 
 /**
- * A form's draft: the kept one or `blank`, kept on every change, with
- * whether it opened kept, what Discard does with it, and its post.
- */
-function useCreateDraft<T>(
-  { viewerId, channelId, onClose }: FormProps,
-  kind: CreateKind,
-  blank: () => T,
-) {
-  const [kept] = useState(() => keptCreateDraft<T>(viewerId, channelId, kind));
-  const [draft, setDraft] = useState<T>(() => kept ?? blank());
-  const [restored, setRestored] = useState(kept !== undefined);
-  const [touched, setTouched] = useState(false);
-  const update = (next: T) => {
-    setTouched(true);
-    setDraft(next);
-    keepCreateDraft(viewerId, channelId, kind, next);
-  };
-  const drop = () => keepCreateDraft(viewerId, channelId, kind, undefined);
-  const [posting, setPosting] = useState(false);
-  const [failure, setFailure] = useState<string | null>(null);
-  // Whether this form still holds the pane when its post answers.
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  /**
-   * Posts the draft: `run` answers what refused it, or `null`. The draft is
-   * let go at once, so the form opened again while the post is on its way
-   * starts blank rather than posting it twice, and comes back if the post
-   * is refused. The pane closes only while this form still holds it: a post
-   * answering after the member moved on (a search, another form) leaves
-   * what they opened alone.
-   */
-  const send = async (run: () => Promise<string | null>) => {
-    if (posting) return;
-    setPosting(true);
-    setFailure(null);
-    const sent = draft;
-    drop();
-    const refused = await run();
-    if (refused && keptCreateDraft(viewerId, channelId, kind) === undefined) {
-      keepCreateDraft(viewerId, channelId, kind, sent);
-    }
-    if (!mounted.current) return;
-    setPosting(false);
-    if (refused) setFailure(refused);
-    else onClose();
-  };
-  return {
-    draft,
-    update,
-    restored,
-    posting,
-    failure,
-    send,
-    /** Whether the X would throw work away. */
-    changed: restored || touched,
-    discard: () => {
-      drop();
-      setTouched(false);
-      setRestored(false);
-      setDraft(blank());
-    },
-    drop,
-  };
-}
-
-/**
  * The frame every form shares: the header with its title, its main button
  * and its X, then the borderless title and the rows, with what went wrong
  * on the last press under the title.
@@ -334,22 +254,18 @@ function PollForm({
   canCloseEarly,
   ...form
 }: FormProps & { post: CreatePosts["poll"]; canCloseEarly: boolean }) {
-  const kept = useCreateDraft<PollDraft>(form, "poll", emptyPollDraft);
+  const kept = useCreateDraft<PollDraft>(
+    { ...form, onDone: form.onClose },
+    "poll",
+    emptyPollDraft,
+  );
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
   const titleRef = useFocusFirst();
   const choices = pollCloseChoicesFor(canCloseEarly);
-  // A kept "Doesn't close" from a role that has since lost closing.
-  const closes = choices.some((choice) => choice.id === draft.closes)
-    ? draft.closes
-    : "1d";
+  const closes = pollClosesAmong(choices, draft.closes);
   const checked = checkPollDraft(draft);
-  const unmet = checked.ok
-    ? null
-    : (checked.problem ??
-      (draft.question.trim()
-        ? CREATE_CARD_WORDS.needsOptions
-        : CREATE_CARD_WORDS.needsQuestion));
+  const unmet = pollDraftUnmet(draft, checked);
 
   const submit = () => {
     if (!checked.ok) return;
@@ -495,8 +411,10 @@ function EventForm({
   post,
   ...form
 }: FormProps & { post: CreatePosts["event"] }) {
-  const kept = useCreateDraft<EventQuickDraft>(form, "event", () =>
-    eventQuickDraftFrom(),
+  const kept = useCreateDraft<EventQuickDraft>(
+    { ...form, onDone: form.onClose },
+    "event",
+    () => eventQuickDraftFrom(),
   );
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
@@ -584,11 +502,15 @@ function TaskForm({
   post,
   ...form
 }: FormProps & { post: CreatePosts["task"] }) {
-  const kept = useCreateDraft<TaskDraft>(form, "task", () => ({
-    title: "",
-    assigneeId: null,
-    due: null,
-  }));
+  const kept = useCreateDraft<TaskDraft>(
+    { ...form, onDone: form.onClose },
+    "task",
+    () => ({
+      title: "",
+      assigneeId: null,
+      due: null,
+    }),
+  );
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
   const titleRef = useFocusFirst();

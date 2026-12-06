@@ -665,6 +665,12 @@ describe("the Inbox page", () => {
     const teammate = running?.browser();
     await teammate?.signIn(STRANGER);
     const html = (await (await teammate?.get("/inbox"))?.text()) ?? "";
+    // Not theirs to answer, so folded away under "Waiting on others", and not counted (#7076).
+    const others = /<details class="cdn st" id="others">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    expect(textOf(others)).toContain("Waiting on others 1");
+    expect(others).toContain('id="card-1"');
+    expect(html.slice(0, html.indexOf('id="others"'))).not.toContain('id="card-1"');
+    expect(html).toContain('<span class="el">Inbox</span></a>');
     expect(html).toContain('<div class="opt off rec">');
     expect(html).not.toContain('name="option"');
     expect(textOf(html)).toContain(`${OWNER.login}, whose account asked, or the owner answers this.`);
