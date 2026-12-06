@@ -52,6 +52,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
+import { useComposerAttach } from "./composer-attach";
 import { useConversationMenu } from "./conversation-menu";
 import { useMessageActions } from "./message-actions";
 import type { RowKit } from "./message-row";
@@ -182,6 +183,7 @@ function Conversation({
   const focused = useIsFocused();
   const router = useRouter();
   const chat = useChatChannel(channel.id);
+  const attach = useComposerAttach(chat, channel.id);
   const viewerId = chat.viewerId;
   const people = useRowPeople();
   const { retry, discard, react, unreact, reactionError, clearReactionError } =
@@ -412,6 +414,7 @@ function Conversation({
             onSend={sendDraft}
             canSend={chat.canSend}
             error={chat.sendError}
+            attach={attach}
           />
         )}
       </View>

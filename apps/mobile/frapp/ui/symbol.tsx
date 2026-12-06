@@ -11,10 +11,12 @@ import { color, size } from "../theme";
  * dependencies. Web's new tree draws Lucide, which grew out of Feather, so
  * the two apps draw the same shapes under these names (P6.2).
  *
- * One exception, `filter`: every board draws it as three lines, each shorter
- * than the last (web's Lucide `list-filter`), and Feather has no such glyph
- * (its `filter` is a funnel, `sliders` another shape). So the phone draws
- * the board's own lines, below, and the meaning keeps one glyph (#6681).
+ * The exceptions are drawn here, on the same 24 grid, where Feather has no
+ * glyph for the meaning: `filter`, three lines each shorter than the last
+ * (web's Lucide `list-filter`; Feather's `filter` is a funnel, #6681);
+ * `gif`, the letters in a frame, web's own GIF symbol, as no picture says
+ * "GIF" (R6Composer); and `starred`, the star filled in its tint, as web
+ * fills a kept GIF's star (Feather's lines can't be filled).
  */
 const GLYPH = {
   back: "chevron-left",
@@ -99,6 +101,8 @@ const GLYPH = {
   report: "flag",
   delete: "trash-2",
   retry: "refresh-cw",
+  /** Keep a GIF among your favorites; `starred` once kept. */
+  star: "star",
 
   done: "check-circle",
   waiting: "clock",
@@ -107,10 +111,30 @@ const GLYPH = {
   problem: "alert-circle",
 } as const satisfies Record<string, ComponentProps<typeof Feather>["name"]>;
 
-/** The boards' Filter: three lines on a 24 grid, each shorter than the last. */
-const FILTER_PATH = "M4 7h16M7 12h10M10 17h4";
+/**
+ * The symbols drawn here rather than taken from Feather, each on a 24 grid:
+ * its path, and whether it is filled in its tint rather than stroked.
+ */
+const DRAWN = {
+  /** The boards' Filter: three lines, each shorter than the last. */
+  filter: { d: "M4 7h16M7 12h10M10 17h4", filled: false },
+  /** Web's GIF symbol (`GifSymbol`): the letters in a frame. */
+  gif: {
+    d: "M3.5 6h17v12h-17zM9.5 10.3H7.3v3.4h2.2v-1.4M12.3 10.3v3.4M17 10.3h-2.2v3.4M14.8 12.2h1.7",
+    filled: false,
+  },
+  /** Feather's star, filled. */
+  starred: {
+    d: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z",
+    filled: true,
+  },
+} as const;
 
-export type SymbolName = keyof typeof GLYPH | "filter";
+type DrawnName = keyof typeof DRAWN;
+
+export type SymbolName = keyof typeof GLYPH | DrawnName;
+
+const isDrawn = (name: SymbolName): name is DrawnName => name in DRAWN;
 
 const SIZE = {
   small: size.iconSmall,
@@ -132,7 +156,8 @@ export function Symbol({
   /** A colour token; the text colour when not given. */
   tint?: string;
 }) {
-  if (name === "filter") {
+  if (isDrawn(name)) {
+    const { d, filled } = DRAWN[name];
     return (
       <Svg
         width={SIZE[step]}
@@ -143,8 +168,9 @@ export function Symbol({
         importantForAccessibility="no"
       >
         <Path
-          d={FILTER_PATH}
+          d={d}
           stroke={tint}
+          fill={filled ? tint : "none"}
           strokeWidth={2}
           strokeLinecap="round"
           strokeLinejoin="round"

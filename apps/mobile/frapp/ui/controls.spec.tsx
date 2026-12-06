@@ -297,6 +297,20 @@ describe("the menu", () => {
     });
   });
 
+  it("stands on the point when it opens above, still inside the window", () => {
+    const menu = { width: 236, height: 200 };
+    const frame = { width: 402, height: 874 };
+    const inset = { top: 60, bottom: 40, side: 14 };
+    // The composer's plus, at the foot: the menu's bottom edge meets it.
+    expect(
+      menuPosition({ x: 20, y: 700 }, menu, frame, inset, "above"),
+    ).toEqual({ left: 20, top: 500 });
+    // Too near the top to stand there: pulled down to the inset.
+    expect(
+      menuPosition({ x: 20, y: 150 }, menu, frame, inset, "above"),
+    ).toEqual({ left: 20, top: 60 });
+  });
+
   it("a row closes the menu and then acts", async () => {
     const reply = vi.fn();
     await draw(
