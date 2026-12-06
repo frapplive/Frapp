@@ -176,7 +176,8 @@ export function Timeline({
   }, [landingKey, landingId, jumpToMessage]);
 
   // The rows on screen, oldest first. FlatList refuses a new
-  // `onViewableItemsChanged` after mount, so the pair is made once and
+  // `viewabilityConfigCallbackPairs` array after mount (it compares the array
+  // itself, not its contents, and throws), so the array is made once and
   // reads the latest report and rows through refs. The rows on screen are
   // kept by key, not index: a page landing at either end (older history
   // above, a new message below while the member reads back) keeps the same
@@ -200,27 +201,29 @@ export function Timeline({
     rowsRef.current = rows;
     report();
   }, [unread.reportRange, rows, report]);
-  const [viewability] = useState(() => ({
-    viewabilityConfig: { itemVisiblePercentThreshold: 50 },
-    onViewableItemsChanged: ({
-      viewableItems,
-    }: {
-      viewableItems: { index: number | null; key: string }[];
-    }) => {
-      const shown = viewableItems.filter(
-        (entry): entry is { index: number; key: string } =>
-          typeof entry.index === "number",
-      );
-      if (shown.length === 0) return;
-      // Newest first on the inverted list: the lowest index is the newest.
-      const ordered = [...shown].sort((a, b) => a.index - b.index);
-      viewableRef.current = {
-        newest: ordered[0]!.key,
-        oldest: ordered[ordered.length - 1]!.key,
-      };
-      report();
+  const [viewabilityPairs] = useState(() => [
+    {
+      viewabilityConfig: { itemVisiblePercentThreshold: 50 },
+      onViewableItemsChanged: ({
+        viewableItems,
+      }: {
+        viewableItems: { index: number | null; key: string }[];
+      }) => {
+        const shown = viewableItems.filter(
+          (entry): entry is { index: number; key: string } =>
+            typeof entry.index === "number",
+        );
+        if (shown.length === 0) return;
+        // Newest first on the inverted list: the lowest index is the newest.
+        const ordered = [...shown].sort((a, b) => a.index - b.index);
+        viewableRef.current = {
+          newest: ordered[0]!.key,
+          oldest: ordered[ordered.length - 1]!.key,
+        };
+        report();
+      },
     },
-  }));
+  ]);
 
   const dividerKey = unread.dividerKey;
   const renderItem = useCallback(
@@ -306,7 +309,7 @@ export function Timeline({
         onScrollBeginDrag={unread.userScrolled}
         onScrollToIndexFailed={onScrollToIndexFailed}
         maintainVisibleContentPosition={MAINTAIN_POSITION}
-        viewabilityConfigCallbackPairs={[viewability]}
+        viewabilityConfigCallbackPairs={viewabilityPairs}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         indicatorStyle={scrollbar.indicatorOnPhone}

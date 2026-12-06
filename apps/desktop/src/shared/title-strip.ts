@@ -88,6 +88,56 @@ export function titleStripWindowOptions(platform: NodeJS.Platform): {
   };
 }
 
+/**
+ * Every window event after which the web app's view is fitted to the window
+ * again. On 12-06 a Windows window that had restarted for an update was left
+ * with its view taller than the window, cutting off the composer and the
+ * account button until the app restarted again. Refitting only on `resize`
+ * is the suspected gap (not reproduced): maximizing, restoring, showing,
+ * moving between displays and leaving full screen each refit the view
+ * themselves rather than trusting a `resize` to follow.
+ */
+export const VIEW_LAYOUT_EVENTS = [
+  "resize",
+  "resized",
+  "moved",
+  "maximize",
+  "unmaximize",
+  "restore",
+  "show",
+  "enter-full-screen",
+  "leave-full-screen",
+] as const;
+
+/** How long after an event the view is fitted a second time, once the size has settled. */
+export const VIEW_REFIT_DELAY_MS = 50;
+
+type Listen = { on(event: string, listener: () => void): unknown };
+
+/**
+ * Keeps the view fitted: `fit` runs at once, on every `VIEW_LAYOUT_EVENTS`
+ * event of `win`, on every display change, and once more
+ * `VIEW_REFIT_DELAY_MS` after each. Returns what stops the display listener,
+ * for the window's `closed`.
+ */
+export function keepViewFitted(
+  win: Listen,
+  displays: Listen & { off(event: string, listener: () => void): unknown },
+  fit: () => void,
+  later: (run: () => void, ms: number) => unknown = setTimeout,
+): () => void {
+  const layout = (): void => {
+    fit();
+    later(fit, VIEW_REFIT_DELAY_MS);
+  };
+  layout();
+  for (const event of VIEW_LAYOUT_EVENTS) win.on(event, layout);
+  displays.on("display-metrics-changed", layout);
+  return () => {
+    displays.off("display-metrics-changed", layout);
+  };
+}
+
 /** Where the web app's view sits in a window whose content is this size. */
 export function appViewBounds(content: { width: number; height: number }): {
   x: number;
