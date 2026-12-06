@@ -441,13 +441,18 @@ export function MentionList({
   mentions: ComposerMentions | null | undefined;
   onPick: (row: Row) => void;
 }) {
+  // The `+` list is named for the kinds the chapter has on.
+  const on = useRecordMentionsOn();
+  const linkKinds = (["event", "task", "document"] as const).filter(
+    (kind) => on[`${kind}s`],
+  );
   return (
     <ul
       id={id}
       role="listbox"
       aria-label={
         rows[0] && isRecordRow(rows[0])
-          ? COMPOSER_WORDS.linkList
+          ? COMPOSER_WORDS.linkList(linkKinds)
           : COMPOSER_WORDS.mentionList
       }
       className={cn(

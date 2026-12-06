@@ -118,6 +118,12 @@ describe("picks", () => {
     expect(recordPickLabel("", "document")).toBe("+document");
   });
 
+  it("cuts a long name on a code point, never through an emoji", () => {
+    const label = recordPickLabel(`${"a".repeat(58)}🎉 and more`, "event");
+    expect(label).toBe(`+${"a".repeat(58)}🎉…`);
+    expect(label.isWellFormed()).toBe(true);
+  });
+
   it("sends each label still whole as its own kind's token, longest first", () => {
     expect(
       withRecordPicksApplied(

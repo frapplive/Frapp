@@ -168,7 +168,7 @@ function Harness({
 
 const field = () => screen.getByRole("textbox") as HTMLTextAreaElement;
 const list = () =>
-  screen.queryByRole("listbox", { name: COMPOSER_WORDS.linkList });
+  screen.queryByRole("listbox", { name: / to link$/ });
 const options = () =>
   within(list() as HTMLElement)
     .getAllByRole("option")
@@ -387,6 +387,22 @@ describe("events and documents in the + list (#6843)", () => {
       "Risk policy sign-offDone",
       "Risk management policyDocument",
     ]);
+  });
+
+  it("names the list for the kinds the chapter has on", async () => {
+    const user = userEvent.setup();
+    const all = render(<Harness />);
+    await user.type(field(), "+");
+    expect(list()).toHaveAccessibleName(
+      COMPOSER_WORDS.linkList(["event", "task", "document"]),
+    );
+    expect(list()).toHaveAccessibleName("Events, tasks and documents to link");
+    all.unmount();
+    state.eventsOn = false;
+    state.documentsOn = false;
+    render(<Harness />);
+    await user.type(field(), "+");
+    expect(list()).toHaveAccessibleName("Tasks to link");
   });
 
   it("opens with Tasks off, as long as one kind is on", async () => {

@@ -27,6 +27,7 @@ import {
   type TaskMention,
   type TaskMentionOption,
 } from "./task-mentions";
+import { createTickBatcher } from "./tick-batch";
 
 /**
  * An event or a document a message mentions (#6843,
@@ -47,106 +48,38 @@ const linkTarget = ({ kind, id }: LinkedMentionTarget): FrappLinkTarget =>
     ? { kind: "event", event_id: id }
     : { kind: "document", document_id: id };
 
-/** One pill's cache key, and the chapter's prefix. */
+/** One pill's cache key. */
 export const recordMentionKeys = {
-  chapter: (chapterId: string | null) =>
-    ["record-mentions", chapterId] as const,
   one: (chapterId: string | null, target: LinkedMentionTarget) =>
     ["record-mentions", chapterId, frappLinkKey(linkTarget(target))] as const,
 };
 
 type Client = ReturnType<typeof useFrappClient>;
 
-interface Waiter {
-  resolve: (row: FrappLinkResolved | null) => void;
-  reject: (error: unknown) => void;
-  signal: AbortSignal | undefined;
-}
-
-interface Asked {
-  target: FrappLinkTarget;
-  waiters: Waiter[];
-}
-
 /**
  * Pills that mount together ask together, as task chips do
- * (`task-mentions.ts`): every record asked for in the same tick goes out in
- * one `POST /v1/frapp-links/resolve` per client (chunked at
- * {@link FRAPP_LINKS_RESOLVE_MAX}), so a channel that links fifteen events
- * sends one read, not fifteen. Each pill still caches under its own key.
+ * (`createTickBatcher`): one `POST /v1/frapp-links/resolve` per client for
+ * every record asked for in the same tick, chunked at
+ * {@link FRAPP_LINKS_RESOLVE_MAX}.
  */
-const pending = new Map<Client, Map<string, Asked>>();
-
-/**
- * One pill's read, joined to the tick's batch. Its `signal` (TanStack's)
- * takes this pill out: its promise rejects at once, and the shared request is
- * aborted only once every pill waiting on it has gone.
- */
-function readBatched(
-  client: Client,
-  target: FrappLinkTarget,
-  signal: AbortSignal | undefined,
-): Promise<FrappLinkResolved | null> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    let batch = pending.get(client);
-    if (!batch) {
-      batch = new Map();
-      pending.set(client, batch);
-      setTimeout(() => void flush(client), 0);
-    }
-    const key = frappLinkKey(target);
-    const asked = batch.get(key) ?? { target, waiters: [] };
-    asked.waiters.push({ resolve, reject, signal });
-    batch.set(key, asked);
-  });
-}
-
-async function flush(client: Client): Promise<void> {
-  const batch = pending.get(client);
-  pending.delete(client);
-  if (!batch) return;
-  const keys = [...batch.keys()];
-  for (let i = 0; i < keys.length; i += FRAPP_LINKS_RESOLVE_MAX) {
-    const chunk = keys.slice(i, i + FRAPP_LINKS_RESOLVE_MAX);
-    const waiters = chunk.flatMap((key) => batch.get(key)?.waiters ?? []);
-    const controller = new AbortController();
-    let live = waiters.length;
-    for (const waiter of waiters) {
-      waiter.signal?.addEventListener(
-        "abort",
-        () => {
-          waiter.reject(waiter.signal?.reason);
-          live -= 1;
-          if (live === 0) controller.abort();
-        },
-        { once: true },
-      );
-    }
-    try {
-      const { data, error } = await client.POST("/v1/frapp-links/resolve", {
-        signal: controller.signal,
-        body: { targets: chunk.map((key) => batch.get(key)!.target) },
-      });
-      if (error) throw error;
-      const rows = new Map(
-        ((data?.links ?? []) as FrappLinkResolved[]).map((row) => [
-          row.key,
-          row,
-        ]),
-      );
-      for (const key of chunk) {
-        for (const waiter of batch.get(key)?.waiters ?? [])
-          waiter.resolve(rows.get(key) ?? null);
-      }
-    } catch (error) {
-      for (const waiter of waiters) waiter.reject(error);
-    }
-  }
-}
+const readBatched = createTickBatcher<
+  Client,
+  FrappLinkTarget,
+  FrappLinkResolved
+>({
+  max: FRAPP_LINKS_RESOLVE_MAX,
+  keyOf: frappLinkKey,
+  read: async (client, targets, signal) => {
+    const { data, error } = await client.POST("/v1/frapp-links/resolve", {
+      signal,
+      body: { targets },
+    });
+    if (error) throw error;
+    return new Map(
+      ((data?.links ?? []) as FrappLinkResolved[]).map((row) => [row.key, row]),
+    );
+  },
+});
 
 /**
  * One mentioned event or document, as the viewer may see it: `ok` with its

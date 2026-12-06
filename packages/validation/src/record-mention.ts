@@ -14,8 +14,10 @@
  * Three things follow from that choice:
  *
  * - A client that knows nothing of the mention (an older phone build, the
- *   legacy chat for events and documents) shows a link that opens the record:
- *   the phone maps each address to its own screen (`web-addresses.ts`).
+ *   legacy chat for events and documents) shows a link that opens the record.
+ *   The phone opens a task's and an event's address on its own screen
+ *   (`web-addresses.ts`); a document's address has no phone screen to carry
+ *   the id to, so it opens the dashboard's page in the in-app browser.
  *   Readable, and it still works.
  * - The body carries no name, so the stored message, a search over it and
  *   any reader who can't open the record never learn what it is called. Each
@@ -241,30 +243,38 @@ export function recordPickLabel(
   kind: RecordMentionKind = "task",
 ): string {
   const flat = name.replace(/\s+/g, " ").trim();
+  // By code point, so the cut never splits an emoji's surrogate pair.
+  const points = Array.from(flat);
   const cut =
-    flat.length > PICK_LABEL_MAX
-      ? `${flat.slice(0, PICK_LABEL_MAX - 1).trimEnd()}…`
+    points.length > PICK_LABEL_MAX
+      ? `${points
+          .slice(0, PICK_LABEL_MAX - 1)
+          .join("")
+          .trimEnd()}…`
       : flat;
   return `+${cut || RECORD_MENTION_KIND_NAMES[kind].toLowerCase()}`;
 }
 
 /**
- * Where a label first stands whole in `text`: after the start or whitespace,
- * before the end, whitespace or punctuation, so "+Book the venue" never
- * matches inside "+Book the venues". -1 when it doesn't.
+ * Whether `label` stands whole at `index` of `text`: after the start or
+ * whitespace, before the end, whitespace or punctuation, so "+Book the venue"
+ * never matches inside "+Book the venues". The one bound a label is swapped
+ * at ({@link withRecordPicksApplied}) and counted by ({@link wholeLabelCount}).
  */
+function standsWhole(text: string, index: number, label: string): boolean {
+  const before = index === 0 ? "" : text.charAt(index - 1);
+  const after = text.charAt(index + label.length);
+  return (
+    (!before || /\s/u.test(before)) && (!after || /[\s.,;:!?)\]]/u.test(after))
+  );
+}
+
+/** Where a label first stands whole in `text`, or -1 when it doesn't. */
 function labelIndex(text: string, label: string): number {
   for (let from = 0; ;) {
     const index = text.indexOf(label, from);
     if (index < 0) return -1;
-    const after = text.charAt(index + label.length);
-    const before = index === 0 ? "" : text.charAt(index - 1);
-    if (
-      (!after || /[\s.,;:!?)\]]/u.test(after)) &&
-      (!before || /\s/u.test(before))
-    ) {
-      return index;
-    }
+    if (standsWhole(text, index, label)) return index;
     from = index + 1;
   }
 }
@@ -301,22 +311,11 @@ export function withRecordPicksApplied(
   return out;
 }
 
-/**
- * How many times `label` stands whole in `text`, by the bounds
- * `withRecordPicksApplied` swaps a label at: after the start or whitespace,
- * before the end, whitespace or punctuation.
- */
+/** How many times `label` stands whole in `text` (`standsWhole`). */
 export function wholeLabelCount(text: string, label: string): number {
   let count = 0;
   for (let from = text.indexOf(label); from >= 0;) {
-    const before = from === 0 ? "" : text.charAt(from - 1);
-    const after = text.charAt(from + label.length);
-    if (
-      (!before || /\s/u.test(before)) &&
-      (!after || /[\s.,;:!?)\]]/u.test(after))
-    ) {
-      count += 1;
-    }
+    if (standsWhole(text, from, label)) count += 1;
     from = text.indexOf(label, from + 1);
   }
   return count;
@@ -437,13 +436,19 @@ export const RECORD_MENTION_SHARES: Record<RecordMentionKind, number> = {
   document: 2,
 };
 
-const wordsOf = (query: string): string[] =>
-  query.toLowerCase().split(/\s+/).filter(Boolean);
-
-const holdsEvery = (name: string, words: readonly string[]): boolean => {
+/**
+ * Whether `name` holds every word of `query`, in any case and any order: the
+ * one match every search-as-you-type list of records uses (the `+` list's
+ * three kinds, and the attach menu's candidates).
+ */
+export function nameHoldsEveryWord(name: string, query: string): boolean {
   const lower = name.toLowerCase();
-  return words.every((word) => lower.includes(word));
-};
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => lower.includes(word));
+}
 
 /**
  * The events to offer for a query: names holding every word typed (any
@@ -455,7 +460,6 @@ function rankedEvents<E extends EventMentionCandidate>(
   query: string,
   now: Date,
 ): E[] {
-  const words = wordsOf(query);
   const q = query.trim().toLowerCase();
   const at = now.getTime();
   const time = (event: E): number => {
@@ -466,7 +470,7 @@ function rankedEvents<E extends EventMentionCandidate>(
     (q && !event.name.toLowerCase().startsWith(q) ? 2 : 0) +
     (time(event) < at ? 1 : 0);
   return events
-    .filter((event) => holdsEvery(event.name, words))
+    .filter((event) => nameHoldsEveryWord(event.name, query))
     .sort((a, b) => {
       const byRank = rank(a) - rank(b);
       if (byRank !== 0) return byRank;
@@ -484,12 +488,11 @@ function rankedDocuments<D extends DocumentMentionCandidate>(
   documents: readonly D[],
   query: string,
 ): D[] {
-  const words = wordsOf(query);
   const q = query.trim().toLowerCase();
   const rank = (doc: D): number =>
     q && !doc.title.toLowerCase().startsWith(q) ? 1 : 0;
   return documents
-    .filter((doc) => holdsEvery(doc.title, words))
+    .filter((doc) => nameHoldsEveryWord(doc.title, query))
     .sort((a, b) => {
       const byRank = rank(a) - rank(b);
       if (byRank !== 0) return byRank;

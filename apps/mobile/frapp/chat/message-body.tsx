@@ -32,7 +32,7 @@ import {
   type HastNode,
 } from "@repo/chat-core/markdown";
 import type { TypeRoleName } from "@repo/theme/tokens";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_WORDS, recordMentionToken } from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
@@ -96,10 +96,26 @@ function drawnLink(node: HastNode): BodyLink | null {
   return words && isOpenableHref(href) ? { text: words, href } : null;
 }
 
+/**
+ * A linked event's or document's pill as the link it opens (`RecordPill`):
+ * the record's own address, named by its kind's word, never its name, which
+ * the body doesn't hold. `null` for any other node, a task's pill included,
+ * which opens nothing yet.
+ */
+function pillLink(node: HastNode): BodyLink | null {
+  if (!isElement(node, "data")) return null;
+  const kind = node.properties?.["data-record-mention"];
+  const id = node.properties?.value;
+  if ((kind !== "event" && kind !== "document") || typeof id !== "string") {
+    return null;
+  }
+  return { text: textOf(node), href: recordMentionToken(kind, id) };
+}
+
 function collectLinks(root: HastNode): BodyLink[] {
   const links: BodyLink[] = [];
   const visit = (node: HastNode) => {
-    const link = isElement(node, "a") ? drawnLink(node) : null;
+    const link = isElement(node, "a") ? drawnLink(node) : pillLink(node);
     if (link) links.push(link);
     for (const child of node.children ?? []) visit(child);
   };

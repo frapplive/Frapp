@@ -356,13 +356,41 @@ describe("a message on the phone, in the new look", () => {
     );
     expect(read).toContain("Risk management policy\n\u00a0· Document");
     expect(read).not.toContain("http");
+    // A pill opens where its address did as a plain link, by tap and as the
+    // row's action, named by the kind's word since the body holds no name.
+    const pills = shown.root.findAllByProps({ accessibilityRole: "link" });
+    expect(pills.map((pill) => pill.props.testID)).toEqual([
+      "event-pill",
+      "document-pill",
+    ]);
+    state.opened = [];
+    act(() => pills[0]!.props.onPress());
+    const row = shown.root.findAllByProps({ accessible: true })[0]!;
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "openLink:0", label: MESSAGE_WORDS.openLink("an event") },
+      { name: "openLink:1", label: MESSAGE_WORDS.openLink("a document") },
+    ]);
+    act(() =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "openLink:1" },
+      }),
+    );
+    expect(state.opened).toEqual([
+      recordMentionToken("event", EVENT_ID),
+      recordMentionToken("document", DOC_ID),
+    ]);
     act(() => tree?.unmount());
 
     state.resolved = { [EVENT_ID]: { key: "", state: "hidden" }, [DOC_ID]: null };
-    const hidden = screenText(draw(message(words)));
+    const hiddenDrawn = draw(message(words));
+    const hidden = screenText(hiddenDrawn);
     expect(hidden).toContain("an\u00a0event");
     expect(hidden).toContain("Removed\u00a0document");
     expect(hidden).not.toContain("http");
+    // A record the reader can't open, or one that is gone, is no link to tap.
+    expect(
+      hiddenDrawn.root.findAllByProps({ accessibilityRole: "link" }),
+    ).toEqual([]);
   });
 
   it("puts Edited after the words, and leaves no line for words that draw nothing", () => {

@@ -3,16 +3,24 @@
  * `spec/behavior/chat/README.md` § Mentioning a task, an event or a document).
  *
  * The token, its boundaries and the picks a draft keeps are every record
- * kind's, in `./record-mention`. This file holds what is a task's alone (its
- * reminders, its `+` query and ranking) and the task-only reads the legacy
- * chat and the API's reminders use: the legacy renderers draw only a task as
- * a chip, and only a task mention reminds anyone.
+ * kind's, in `./record-mention`. This file holds:
+ *
+ * - what is a task's alone: its reminders and its ranking in the `+` list;
+ * - the task-only reads the legacy chat and the API's reminders use, since
+ *   the legacy renderers draw only a task as a chip and only a task mention
+ *   reminds anyone;
+ * - the `+` query itself ({@link activeTaskMentionQuery}) and the draft a
+ *   pick writes ({@link draftWithTaskPick}). Tasks had them first and the
+ *   legacy composers call them by these names, but the new chat opens every
+ *   kind's list and writes every kind's pick with them, so a change to
+ *   either changes how events and documents are picked too.
  */
 
 import {
   findRecordMentionSpans,
   hasRecordMention,
   mentionableProse,
+  nameHoldsEveryWord,
   recordMentionToken,
   recordOfMentionHref,
   recordPickLabel,
@@ -159,12 +167,10 @@ export function taskMentionSuggestions<T extends TaskMentionCandidate>(
   tasks: readonly T[],
   query: string,
 ): T[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const q = query.trim().toLowerCase();
-  const matching = tasks.filter((task) => {
-    const title = task.title.toLowerCase();
-    return words.every((word) => title.includes(word));
-  });
+  const matching = tasks.filter((task) =>
+    nameHoldsEveryWord(task.title, query),
+  );
   const rank = (task: T): number =>
     (task.done ? 2 : 0) +
     (q && !task.title.toLowerCase().startsWith(q) ? 1 : 0);

@@ -6,8 +6,10 @@ import {
   useRecordMention,
   type LinkedMentionKind,
 } from "@repo/hooks";
+import { recordMentionToken } from "@repo/validation";
 import { color, font } from "../theme";
 import { OnAccentContext } from "./on-accent";
+import { openBodyLink } from "./open-link";
 
 /**
  * An event or a document a message links, in its words where the token was
@@ -19,9 +21,14 @@ import { OnAccentContext } from "./on-accent";
  *
  * It is a run inside the body's one `Text`, which takes a fill but no
  * padding, radius or symbol, so the fill alone sets it apart, as it does the
- * task's pill. It opens nothing yet, for the task pill's reason: events and
- * documents have no screen in the new look until their family is built, and
- * a screen of today's app is never pushed over the new shell.
+ * task's pill.
+ *
+ * A record the reader may open opens where its address did as a plain link
+ * before #6843 (`openBodyLink` on the token): the dashboard's page in the
+ * in-app browser, since events and documents have no screen in the new look
+ * until their family is built, and a screen of today's app is never pushed
+ * over the new shell. The row offers the same as a named accessibility
+ * action (`collectLinks` in `message-body.tsx`).
  */
 export function RecordPill({
   kind,
@@ -36,6 +43,12 @@ export function RecordPill({
   return (
     <Text
       testID={`${kind}-pill`}
+      {...(shown.opens
+        ? {
+            accessibilityRole: "link" as const,
+            onPress: () => openBodyLink(recordMentionToken(kind, id)),
+          }
+        : null)}
       style={[
         styles.pill,
         onAccent && styles.onAccent,
