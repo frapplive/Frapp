@@ -1,18 +1,23 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createCards } from "./cards.js";
 import type { Db } from "./db.js";
 import { fixFacts, fixView, fixViews, jobOf, startFix, type FixPull } from "./fixes.js";
+import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { createStarts, NotStarted, sealKey, START_STEPS, type Fire } from "./starts.js";
-import { issue, type Stored } from "./testing/fake-github.js";
+import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import type { ToolContext } from "./tool-kit.js";
+import { toolNamed } from "./tools.js";
 import type { PullFacts } from "./work.js";
 
 /**
  * "Fix conflicts" and "Fix CI" on a pull request (#7052): which pull
  * requests show the button, the one start a press makes (no plan, no card),
- * a second press that starts nothing, and the steps the started agent reads.
- * Anthropic is never called: `fire` records what it was handed.
+ * a second press that starts nothing, the steps the started agent reads, and
+ * the tool that makes the same start. Anthropic is never called: `fire`
+ * records what it was handed.
  */
 
 const NOON = new Date("2026-12-06T17:00:00Z");
@@ -44,7 +49,7 @@ const facts = (over: Partial<PullFacts> = {}): PullFacts => ({
   readAt: NOON,
   ...over,
 });
-const CONFLICT = { mergeable: false, mergeableState: "dirty" } as const;
+const CONFLICT: Partial<PullFacts> = { mergeable: false, mergeableState: "dirty" };
 const RED: Partial<PullFacts> = { checks: { total: 9, passed: 8, failed: 1, running: 0, failedNames: ["lint"] } };
 const pullOf = (over: Partial<FixPull> = {}, with_: Partial<PullFacts> = {}): FixPull => ({ number: 40, state: "open", facts: facts(with_), ...over });
 
@@ -70,14 +75,18 @@ describe("which pull requests need a fix", () => {
     expect(jobOf(pullOf({}, { ...CONFLICT, review: "changes_requested" }))).toBe("fix_conflicts");
   });
 
-  it("shows the button only with nobody live and no parked issue, and otherwise says what is happening", () => {
+  it("shows the button only with nobody live, no parked issue and a team author, and otherwise says what is happening", () => {
     const conflicted = pullOf({}, CONFLICT);
-    expect(fixView(conflicted, false, undefined)).toEqual({ kind: "fix", job: "fix_conflicts" });
-    expect(fixView(conflicted, true, undefined)).toBeNull();
-    expect(fixView(conflicted, false, { fixing: null, on: "Shawn's agent" })).toEqual({ kind: "on", job: "fix_conflicts", words: "Shawn's agent is on it" });
-    expect(fixView(conflicted, false, { fixing: { job: "fix_conflicts", account: "Frapp Devs Admin", start: 3 }, on: null })).toEqual({ kind: "fixing", job: "fix_conflicts", account: "Frapp Devs Admin" });
-    expect(fixView(pullOf(), false, undefined)).toBeNull();
-    expect(fixView(pullOf({ state: "draft" }, CONFLICT), false, undefined)).toBeNull();
+    expect(fixView(conflicted, null, undefined)).toEqual({ kind: "fix", job: "fix_conflicts" });
+    expect(fixView(conflicted, "parked", undefined)).toBeNull();
+    expect(fixView(conflicted, "outside", undefined)).toBeNull();
+    expect(fixView(conflicted, "outside", { fixing: null, on: "Shawn's agent" })).toBeNull();
+    expect(fixView(conflicted, null, { fixing: null, on: "Shawn's agent" })).toEqual({ kind: "on", job: "fix_conflicts", words: "Shawn's agent is on it" });
+    expect(fixView(conflicted, null, { fixing: { job: "fix_conflicts", account: "Frapp Devs Admin", start: 3 }, on: null })).toEqual({ kind: "fixing", job: "fix_conflicts", account: "Frapp Devs Admin" });
+    // A fix that settled the conflict but turned the checks red says what the pull request needs now.
+    expect(fixView(pullOf({}, RED), null, { fixing: { job: "fix_conflicts", account: "A", start: 3 }, on: null })).toEqual({ kind: "fixing", job: "fix_ci", account: "A" });
+    expect(fixView(pullOf(), null, undefined)).toBeNull();
+    expect(fixView(pullOf({ state: "draft" }, CONFLICT), null, undefined)).toBeNull();
   });
 });
 
@@ -94,7 +103,7 @@ async function copied(items: Stored[]) {
   return db;
 }
 
-/** A pull request's details in the copy: conflicting and red unless told. */
+/** A pull request's details in the copy: conflicting unless told. */
 const held = (db: Db, number: number, branch: string, { conflicts = true, failed = 0, draft = false } = {}) =>
   db.query(
     "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, " +
@@ -111,12 +120,19 @@ async function connection(db: Db, account: { id: number; login: string }, label:
   return Number(rows[0]?.id);
 }
 
-async function session(db: Db, connectionId: number, id: string, workingOn: number | null, { at = NOON, branch = null as string | null, state = "working" } = {}) {
+async function session(db: Db, connectionId: number, id: string, workingOn: number | null, { at = NOON, seen = undefined as Date | undefined, branch = null as string | null, state = "working" } = {}) {
   await db.query(
-    "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at, branch) values ($1, $2, 'claude', $3, $3, $4, $5, $3, $6)",
-    [id, connectionId, at, workingOn, state, branch],
+    "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at, branch) values ($1, $2, 'claude', $3, $4, $5, $6, $4, $7)",
+    [id, connectionId, at, seen ?? at, workingOn, state, branch],
   );
 }
+
+/** A fix start already in the log. */
+const chore = (db: Db, issue: number, at: Date, { outcome = "started", reason = null as string | null, account = "Account A" } = {}) =>
+  db.query(
+    "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, job, may_queue, by_github_id, by_login, outcome, reason, created_at) values ($1, $2, $3, 'chore', $4, 'fix_conflicts', true, $1, $2, $5, $6, $7)",
+    [OWNER.id, OWNER.login, account, issue, outcome, reason, at],
+  );
 
 function fakeFire() {
   const fired: { url: string; token: string; text: string }[] = [];
@@ -127,55 +143,57 @@ function fakeFire() {
   return { fire, fired };
 }
 
-/** An account that can be started, whose task has shown it reads get_start. */
-async function ready(db: Db, starts: ReturnType<typeof createStarts>, label: string, who = OWNER) {
-  await starts.setAddress({ githubId: who.id, login: who.login }, label, URL_A, TOKEN_A);
-  await db.query("update console.agent_start_addresses set prompt_seen_at = $1, prompt_version = 1 where label = $2", [NOON, label]);
+/** An account that can be started, whose task runs the current prompt (or an older one with `version` null). */
+async function ready(db: Db, starts: ReturnType<typeof createStarts>, label: string, version: number | null = 1) {
+  await starts.setAddress({ githubId: OWNER.id, login: OWNER.login }, label, URL_A, TOKEN_A);
+  await db.query("update console.agent_start_addresses set prompt_seen_at = $1, prompt_version = $2 where label = $3", [NOON, version, label]);
 }
 
+const key = (number: number, closes: number[] = [], author: string = OWNER.login) => ({ number, closes, headRef: `claude/${number}`, author });
+
 describe("who is on a pull request", () => {
-  it("reads parked issues, live sessions on the pull request, an issue it closes or its branch, and a fix under way", async () => {
-    const db = await copied([
-      issue(1, { labelled: ["parked"] }),
-      issue(2),
-      pullItem(40, "Fixes #1"),
-      pullItem(41, "Fixes #2"),
-      pullItem(42, "Part of #2"),
-      pullItem(43, ""),
-      pullItem(44, ""),
-    ]);
-    for (const number of [40, 41, 42, 43, 44]) await held(db, number, `claude/${number}`);
+  it("reads parked issues, outside authors, live sessions on the pull request, an issue it closes or its branch, and a fix under way", async () => {
+    const db = await copied([issue(1, { labelled: ["parked"] }), issue(2), pullItem(40, "Fixes #1"), pullItem(41, "Fixes #2"), pullItem(42, "Part of #2"), pullItem(43, ""), pullItem(44, ""), pullItem(45, "")]);
+    for (const number of [40, 41, 42, 43, 44, 45]) await held(db, number, `claude/${number}`);
     const a = await connection(db, OWNER, "Account A");
     // On the issue #41 closes; on #43's branch; a quiet one on #44 is not live.
     await session(db, a, "a".repeat(43), 2);
     await session(db, a, "b".repeat(43), 7, { branch: "claude/43" });
     await session(db, a, "c".repeat(43), 44, { at: minutesAgo(11) });
     // A fix on #42 still on its way.
-    await db.query(
-      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, job, may_queue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account A', 'chore', 42, 'fix_conflicts', true, $1, $2, 'started', $3)",
-      [OWNER.id, OWNER.login, minutesAgo(2)],
-    );
-    const keys = [40, 41, 42, 43, 44].map((number) => ({ number, closes: number === 40 ? [1] : number === 41 || number === 42 ? [2] : [], headRef: `claude/${number}` }));
-    const { parked, live } = await fixFacts(db, keys, NOON);
-    expect([...parked]).toEqual([40]);
+    await chore(db, 42, minutesAgo(2));
+    const keys = [key(40, [1]), key(41, [2]), key(42, [2]), key(43), key(44), key(45, [], "outsider")];
+    const { held: holds, live } = await fixFacts(db, keys, NOON);
+    expect(Object.fromEntries(holds)).toEqual({ 40: "parked", 45: "outside" });
     expect(live.get(41)).toEqual({ fixing: null, on: "Account A's agent" });
     // #42 closes #2 too, where an agent is live, but the fix under way is what its row says.
     expect(live.get(42)?.fixing).toMatchObject({ job: "fix_conflicts", account: "Account A" });
     expect(live.get(43)).toEqual({ fixing: null, on: "Account A's agent" });
     expect(live.has(44)).toBe(false);
     expect(live.has(40)).toBe(false);
+    // The asking session is not its own conflict.
+    expect((await fixFacts(db, [key(43)], NOON, "b".repeat(43))).live.has(43)).toBe(false);
 
-    const views = await fixViews(
-      db,
-      keys.map((key) => ({ ...key, state: "open" as const, facts: facts(CONFLICT) })),
-      NOON,
-    );
+    const views = await fixViews(db, keys.map((one) => ({ ...one, state: "open" as const, facts: facts(CONFLICT) })), NOON);
     expect(Object.fromEntries(views)).toEqual({
       41: { kind: "on", job: "fix_conflicts", words: "Account A's agent is on it" },
       42: { kind: "fixing", job: "fix_conflicts", account: "Account A" },
       43: { kind: "on", job: "fix_conflicts", words: "Account A's agent is on it" },
       44: { kind: "fix", job: "fix_conflicts" },
     });
+  });
+
+  it("keeps a fix under way past ten minutes while its own session is live on the pull request, and counts one Anthropic never answered but not one it refused", async () => {
+    const db = await copied([pullItem(40, ""), pullItem(41, ""), pullItem(42, "")]);
+    const a = await connection(db, OWNER, "Account A");
+    await chore(db, 40, minutesAgo(30));
+    await session(db, a, "a".repeat(43), 40, { at: minutesAgo(29), seen: minutesAgo(1) });
+    await chore(db, 41, minutesAgo(3), { outcome: "failed", reason: "http_401" });
+    await chore(db, 42, minutesAgo(3), { outcome: "failed", reason: "no_answer" });
+    const { live } = await fixFacts(db, [key(40), key(41), key(42)], NOON);
+    expect(live.get(40)?.fixing).toMatchObject({ job: "fix_conflicts" });
+    expect(live.has(41)).toBe(false);
+    expect(live.get(42)?.fixing).toMatchObject({ job: "fix_conflicts" });
   });
 });
 
@@ -211,18 +229,46 @@ describe("a press", () => {
     expect(again).toBeInstanceOf(NotStarted);
     expect((again as NotStarted).message).toBe("Account B's agent is already fixing conflicts and CI on #40.");
     expect(fired).toHaveLength(1);
-
-    // The agent reads its steps, its pull request, its job and whether it may queue from get_start.
-    const steps = await starts.steps(started.id, { githubId: OWNER.id, label: "Account B" }, "session_01");
-    expect(steps).toMatchObject({ kind: "chore", issue: 40, pull: 40, job: "fix_both", may_queue: true, steps: START_STEPS.chore });
   });
 
-  it("is refused for a draft, a clean pull request, one closing a parked issue, one an agent is live on, and an issue", async () => {
-    const db = await copied([issue(1, { labelled: ["parked"] }), issue(2), pullItem(40, "", { draft: true }), pullItem(41, ""), pullItem(42, "Fixes #1"), pullItem(43, "Fixes #2")]);
+  it("goes to the account that built an issue it closes, and passes over a preferred account whose task runs an older prompt", async () => {
+    const db = await copied([issue(2), issue(3), pullItem(40, "Fixes #2"), pullItem(41, "Fixes #3")]);
+    await held(db, 40, "claude/40");
+    await held(db, 41, "claude/41");
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => NOON });
+    await connection(db, OWNER, "Account A");
+    await connection(db, OWNER, "Account B");
+    await ready(db, starts, "Account A");
+    await ready(db, starts, "Account B");
+    const built = (issueNumber: number) =>
+      db.query(
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account B', 'build', $3, $1, $2, 'started', $4)",
+        [OWNER.id, OWNER.login, issueNumber, minutesAgo(120)],
+      );
+    // B built #2's work, with no session on the branch: the fix goes to B.
+    await built(2);
+    expect((await startFix(db, starts, 40, { githubId: OWNER.id, login: OWNER.login }, NOON)).started.account).toBe("Account B");
+    // B built #3's work too, but its task now runs an older prompt: passed over, not refused.
+    await built(3);
+    await db.query("update console.agent_start_addresses set prompt_version = null where label = 'Account B'");
+    expect((await startFix(db, starts, 41, { githubId: OWNER.id, login: OWNER.login }, NOON)).started.account).toBe("Account A");
+  });
+
+  it("is refused for a draft, a clean pull request, an outsider's, one closing a parked issue, one an agent is live on, and an issue", async () => {
+    const db = await copied([
+      issue(1, { labelled: ["parked"] }),
+      issue(2),
+      pullItem(40, "", { draft: true }),
+      pullItem(41, ""),
+      pullItem(42, "Fixes #1"),
+      pullItem(43, "Fixes #2"),
+      pullItem(44, "Asked by: octo-owner", { user: { login: "outsider" } }),
+    ]);
     await held(db, 40, "claude/40", { draft: true });
     await held(db, 41, "claude/41", { conflicts: false });
     await held(db, 42, "claude/42");
     await held(db, 43, "claude/43");
+    await held(db, 44, "main", { conflicts: false, failed: 1 });
     const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => NOON });
     const a = await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
@@ -233,21 +279,69 @@ describe("a press", () => {
         (error: unknown) => (error instanceof NotStarted ? error.message : String(error)),
       );
     expect(await said(40)).toBe("#40 is a draft.");
-    expect(await said(41)).toBe("#41 neither conflicts with its base nor has failed checks.");
+    expect(await said(41)).toBe("#41 neither conflicts with its base nor has failed checks (with no changes asked for).");
     expect(await said(42)).toBe("#42 closes a parked issue, which stays with its owner.");
     expect(await said(43)).toBe("Account A's agent is on it: #43 is left to it.");
+    expect(await said(44)).toBe("#44 was opened by outsider, who has no Claude connection here. An agent does not run an outside pull request's code.");
     expect(await said(2)).toBe("#2 is not a pull request the console holds.");
     expect((await db.query("select 1 from console.agent_starts")).rows).toHaveLength(0);
   });
 
-  it("may queue only a pull request the presser opened or asked for", async () => {
-    const db = await copied([pullItem(40, "", { user: { login: "someone-else" } })]);
+  it("may queue only a pull request the presser opened, whatever its body says it was asked for", async () => {
+    const db = await copied([issue(2), pullItem(40, "Asked by: octo-owner\n\nFixes #2", { user: { login: "teammate" } }), pullItem(41, "")]);
     await held(db, 40, "claude/40");
+    await held(db, 41, "claude/41");
     const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => NOON });
     await connection(db, OWNER, "Account A");
+    await connection(db, { id: 77, login: "teammate" }, "Teammate");
     await ready(db, starts, "Account A");
-    const { mayQueue } = await startFix(db, starts, 40, { githubId: OWNER.id, login: OWNER.login }, NOON);
-    expect(mayQueue).toBe(false);
+    expect((await startFix(db, starts, 40, { githubId: OWNER.id, login: OWNER.login }, NOON)).mayQueue).toBe(false);
+    expect((await startFix(db, starts, 41, { githubId: OWNER.id, login: OWNER.login }, NOON)).mayQueue).toBe(true);
+  });
+});
+
+describe("the tools", () => {
+  async function desk() {
+    const items = [issue(2), pullItem(40, "Fixes #2")];
+    const db = await copied(items);
+    await held(db, 40, "claude/40");
+    const { fire, fired } = fakeFire();
+    const starts = createStarts({ db, fire, key: () => KEY, now: () => NOON });
+    const connectionId = await connection(db, OWNER, "Account A");
+    await ready(db, starts, "Account A");
+    const acts = createActs({ db, app: fakeGithub(items).app, now: () => NOON });
+    const context = (sessionId: string, workingOn: number | null = null): ToolContext => ({
+      db,
+      caller: { githubId: OWNER.id, login: OWNER.login, connectionId, label: "Account A" },
+      asker: { githubId: OWNER.id, login: OWNER.login, name: "Paul", agent: "Account A" },
+      session: { id: sessionId, clientName: "claude", clientVersion: null, protocol: null, workingOn, branch: null, sessionLink: null, state: null },
+      people: [],
+      now: NOON,
+      publicUrl: "https://console.example",
+      acts,
+      writing: () => Promise.resolve({ can: true, why: "" }),
+      comments: () => Promise.resolve(null),
+      commented: () => {},
+      starts,
+      cards: createCards({ db, starts, now: () => NOON }),
+    });
+    const run = async (name: string, sessionId: string, args: Record<string, unknown>, workingOn: number | null = null) =>
+      (await toolNamed(name)?.run(context(sessionId, workingOn), args))?.result as Record<string, unknown>;
+    return { db, fired, run, connectionId };
+  }
+
+  it("fix_conflicts makes the same start as a press, not refused for the caller's own session, and get_start hands its agent the pull request, job and may_queue", async () => {
+    const { db, fired, run, connectionId } = await desk();
+    // The calling agent is checked in on the issue the pull request closes: it is not its own conflict.
+    await session(db, connectionId, "h".repeat(43), 2);
+    const answer = await run("fix_conflicts", "h".repeat(43), { pull: 40 }, 2);
+    expect(answer).toMatchObject({ pull: 40, job: "fix_conflicts", doing: "Fix conflicts", may_queue: true, account: "Account A" });
+    expect(fired).toHaveLength(1);
+    const { rows } = await db.query<{ kind: string; issue: number; by_connection_id: string | number; by_session: string }>("select kind, issue, by_connection_id, by_session from console.agent_starts");
+    expect(rows.map((row) => ({ ...row, by_connection_id: Number(row.by_connection_id) }))).toEqual([{ kind: "chore", issue: 40, by_connection_id: connectionId, by_session: "h".repeat(43) }]);
+
+    const steps = await run("get_start", "session_01", { start: answer.start, prompt_version: 1 });
+    expect(steps).toEqual({ start: answer.start, kind: "chore", steps: START_STEPS.chore, issue: 40, channel: null, message: null, pull: 40, job: "fix_conflicts", may_queue: true });
   });
 });
 
@@ -283,11 +377,12 @@ describe("the button on the pages", () => {
     return { db, browser, csrf, read, ...fake };
   }
 
-  it("shows on a conflicting or red pull request's row, its page and its issue's strip, starts one fix per press, and then reads Fixing", async () => {
-    const { db, browser, csrf, read, fired } = await app([issue(2), pullItem(40, "Fixes #2"), pullItem(41, ""), pullItem(42, "", { draft: true })]);
+  it("shows on a conflicting or red pull request's row, its page and its issue's strip, starts one fix per press, and then reads Fixing on all three", async () => {
+    const { db, browser, csrf, read, fired } = await app([issue(2), pullItem(40, "Fixes #2"), pullItem(41, ""), pullItem(42, "", { draft: true }), pullItem(43, "", { user: { login: "outsider" } })]);
     await held(db, 40, "claude/40");
     await held(db, 41, "claude/41", { conflicts: false, failed: 1 });
     await held(db, 42, "claude/42", { draft: true });
+    await held(db, 43, "claude/43");
     const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => NOON });
     await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
@@ -296,6 +391,7 @@ describe("the button on the pages", () => {
     expect(pulls.html).toContain('action="/pulls/40/fix"');
     expect(pulls.html).toContain('action="/pulls/41/fix"');
     expect(pulls.html).not.toContain('action="/pulls/42/fix"');
+    expect(pulls.html).not.toContain('action="/pulls/43/fix"');
     expect(pulls.text).toContain("Fix conflicts");
     expect(pulls.text).toContain("Fix CI");
     // The form sits beside the row's link, never inside it.
@@ -314,6 +410,13 @@ describe("the button on the pages", () => {
     expect(landed.html).not.toContain('action="/pulls/40/fix"');
     expect(landed.text).toContain("Fixing conflicts");
     expect(landed.html).toMatch(/<a class="tb" href="\/pulls\/40"><span class="s run/);
+    // The same on its own page and on its issue's strip.
+    const page = await read("/pulls/40");
+    expect(page.html).not.toContain('action="/pulls/40/fix"');
+    expect(page.html).toMatch(/<span class="s run"[^>]*><\/span><div class="bx"><div class="tt">Into main<\/div><div class="mt">Conflicts with main\. Fixing conflicts<\/div>/);
+    const strip = await read("/issues/2");
+    expect(strip.html).not.toContain('action="/pulls/40/fix"');
+    expect(strip.html).toMatch(/<span class="s run"[^>]*><\/span><span class="fx">#40 · open · [^<]*· fixing conflicts<\/span>/);
 
     // A second press starts nothing and says why.
     const second = await browser.post("/pulls/40/fix", { csrf, back: "/pulls" });

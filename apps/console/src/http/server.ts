@@ -26,8 +26,8 @@ import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item, type PullState } from "../work.js";
-import { fixViews } from "../fixes.js";
+import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
+import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
@@ -948,13 +948,9 @@ export function createApp(options: AppOptions) {
       writing(),
       found.isPull ? null : stallOf(db, found.number),
       // "Fix conflicts" / "Fix CI" (#7052): on a pull request's own page, and on an issue's pull request strip.
-      fixViews(
-        db,
-        found.isPull
-          ? [{ number: found.number, state: found.state as PullState, facts: found.facts, closes: found.linked.map((linked) => linked.number), headRef: found.facts?.headRef ?? null }]
-          : found.pulls.map((pull) => ({ number: pull.number, state: pull.state, facts: pull.facts, closes: pull.closes, headRef: pull.headRef })),
-        now(),
-      ),
+      found.isPull
+        ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
+        : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
     ]);
     // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts),
     // and the line at the top that says what is happening now (issue-now.ts), read with it.
@@ -1117,7 +1113,7 @@ export function createApp(options: AppOptions) {
     if (path === "/pulls") {
       const board = await pullBoard(db, moment);
       // Which open pull requests draw "Fix conflicts" or "Fix CI", and which are being fixed (#7052).
-      const fixes = await fixViews(db, board.open.map((pull) => ({ number: pull.number, state: pull.state, facts: pull.facts, closes: pull.closes, headRef: pull.facts?.headRef ?? null })), moment);
+      const fixes = await fixViews(db, board.open.map(fixPullOf), moment);
       return send(response, 200, pullsPage(session, board, moment, fixes));
     }
     if (path === "/find" || path === "/find.json") {

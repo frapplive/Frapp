@@ -625,8 +625,10 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       if (ask.kind !== "test" && limited(named)) throw new NotStarted(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
       return named;
     }
-    const startable = all.filter((account) => account.ready);
-    if (!startable.length) throw new NotStarted("No Claude account can be started yet. A start address is stored in Settings.");
+    // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
+    const startable = all.filter((account) => account.ready && (ask.kind !== "chore" || promptCurrent(account).current));
+    if (!startable.length)
+      throw new NotStarted(ask.kind === "chore" ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
     const ready = startable.filter((account) => !limited(account));
     if (!ready.length) throw new NotStarted("Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.");
     const preferred = ask.prefer ? ready.find((account) => account.githubId === ask.prefer?.githubId && account.label === ask.prefer.label && account.room > 0) : undefined;
@@ -670,11 +672,11 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3 limit 1`,
           [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000)],
         );
-        if (rows.length) throw new NotStarted(`A ${ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
+        if (rows.length) throw new NotStarted(`A ${ask.kind === "chore" ? "fix" : ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
       const account = await choose(ask, tx);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
-      if ((ask.kind === "answer" || ask.kind === "chore") && !account.promptSeenAt) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
+      if ((ask.kind === "answer" && !account.promptSeenAt) || (ask.kind === "chore" && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
       const { rows: stored } = await tx.query<{ url: string; token_sealed: Buffer }>(
         "select url, token_sealed from console.agent_start_addresses where github_id = $1 and label = $2",
         [account.githubId, account.label],

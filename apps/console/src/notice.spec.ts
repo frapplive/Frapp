@@ -148,7 +148,7 @@ describe("a form's one-time value", () => {
 
 /** A console with everything a person can press: issues on GitHub, an account that can be started, a plan's card, a gap, a lesson, an agent, a connection and a new error. */
 async function desk() {
-  const items: Stored[] = [issue(1), issue(2, { labelled: ["P2"] }), issue(3, { labelled: ["triage", "P2"] }), issue(4, { labelled: ["P2"] }), issue(5, { title: "Pull 5", pull_request: { merged_at: null } })];
+  const items: Stored[] = [issue(1), issue(2, { labelled: ["P2"] }), issue(3, { labelled: ["triage", "P2"] }), issue(4, { labelled: ["P2"] }), issue(5, { title: "Pull 5", pull_request: { merged_at: null }, user: { login: OWNER.login } })];
   const db = await testDatabase();
   open.push(db);
   await storeItems(db, items, NOON);

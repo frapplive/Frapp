@@ -39,7 +39,7 @@ import {
 } from "../work.js";
 import { checksWords as checksSaid, openPullState } from "../agent-state.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
-import { FIX_LABEL, FIXING_WORD, type FixJob, type FixView } from "../fixes.js";
+import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob, type FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
@@ -471,20 +471,22 @@ function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: 
   // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
   const conflicts = open && facts !== null && conflictsOf(facts);
   const busy = fix && fix.kind !== "fix" ? fixWords(fix) : null;
-  // A fix under way, or another agent on it (#7052), takes the place of the conflict: one symbol, and the words of what is happening.
-  const review = busy
-    ? { words: escapeHtml(busy), tone: "" }
-    : !open
+  // A fix under way, or another agent on it (#7052), takes the place of the conflict or the failed checks: one symbol, and the words of
+  // what is happening. Changes asked for still leads, since it waits on a person whatever the agent does.
+  const review = !open
     ? { words: "", tone: "" }
     : facts?.review === "changes_requested"
       ? { words: REVIEW_WORD.changes_requested, tone: " bad" }
-      : conflicts
+      : busy
+        ? { words: escapeHtml(busy), tone: "" }
+        : conflicts
         ? { words: `Conflicts with ${escapeHtml(facts?.baseRef ?? "main")}`, tone: " bad" }
         : facts?.review === "approved"
           ? { words: REVIEW_WORD.approved, tone: "" }
           : { words: facts ? (facts.review ? REVIEW_WORD.none : "Not read") : "", tone: " fa" };
   // A narrow screen drops the columns, so the reason goes under the title there.
-  const reasons = busy ? [busy] : pull.ready?.state === "not_ready" ? pull.ready.reasons : [];
+  const notReady = pull.ready?.state === "not_ready" ? pull.ready.reasons : [];
+  const reasons = busy ? [busy, ...notReady.filter((reason) => reason === REVIEW_WORD.changes_requested)] : notReady;
   const why = reasons[0] ? `<span class="why fa sm el">${escapeHtml(reasons.join(". "))}</span>` : "";
   const symbol = fix?.kind === "fixing" ? status("run", busy ?? "") : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
   const row =
@@ -698,7 +700,7 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
     const fix = acts.fixes?.get(pull.number) ?? null;
     const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
     const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : fix?.kind === "fixing" ? "run" : openPullState(pull).symbol;
-    const words = pullFactsWords(pull, now) + (busy ? ` · ${busy.replace(/^./, (first) => first.toLowerCase())}` : "");
+    const words = pullFactsWords(pull, now) + (fix?.kind === "fixing" ? ` · ${fixingPhrase(fix.job)}` : busy ? ` · ${busy}` : "");
     // With "Fix conflicts" or "Fix CI" (#7052), the row is the link and the button side by side, as for a merged pull request's Close.
     if (fix?.kind === "fix")
       return (

@@ -20,7 +20,7 @@
  */
 
 import type { Db } from "../db.js";
-import { FIXING_WORD, isFixJob } from "../fixes.js";
+import { fixingPhrase, isFixJob } from "../fixes.js";
 
 interface Words {
   /** What the line says, with `#N` where the issue's number goes and `{start}` where a start's words go. */
@@ -150,7 +150,7 @@ export async function noticeOf(db: Db, params: URLSearchParams): Promise<Notice 
     const row = rows[0];
     const account = row?.label ?? "the account";
     // A fix on a pull request (#7052) says what it is doing: "Fixing conflicts on #7046 in Frapp Devs Admin".
-    const fixing = row?.kind === "chore" && isFixJob(row.job) ? FIXING_WORD[row.job].replace(/^./, (first) => first.toLowerCase()) : null;
+    const fixing = row?.kind === "chore" && isFixJob(row.job) ? fixingPhrase(row.job) : null;
     const startWords = row ? `${fixing ?? KIND_WORD[row.kind] ?? "an agent"}${row.issue !== null ? ` on #${row.issue}` : ""} in ${row.label}` : "an agent";
     text = text.replace("{start}", startWords).replace("{account}", account).replace(/^./, (first) => first.toUpperCase());
     if (row?.issue != null) link = { href: `/${row.kind === "chore" ? "pulls" : "issues"}/${row.issue}`, text: `#${row.issue}` };

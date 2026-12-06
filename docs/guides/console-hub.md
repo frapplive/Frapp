@@ -20,6 +20,7 @@ When this page changes, paste the block again: a Claude Project does not read th
 | "What's next?", "What can we work on?" | Reads the backlog by priority, leaves out what is blocked or already taken, and proposes a short ordered list with a reason each | `list_board`, `get_issue`, `find_lessons` |
 | "File this", "make that P1", "close it" | Changes the tracker, as the person the connection acts for | `create_issue`, `add_comment`, `set_priority`, `set_state`, `close_issue`, `reopen_issue` |
 | "Put an agent on this", "build that plan" | Starts a planning agent in a free account, shows the plan that comes back, and starts the build once the person says yes to it | `list_accounts`, `start_agent`, `get_plan`, `list_starts` |
+| "Fix the conflicts on #N", "fix its CI" | Starts an agent on that pull request that merges main and settles the conflicts, or fixes the failed checks, then pushes and stops. No plan: the person's ask is the yes | `fix_conflicts` |
 | "What needs my answer?", "go with the second one" | Shows the decision cards waiting for the person, each with its options as the agent wrote them, and passes the person's pick or their own words on | `list_cards`, `answer_card` |
 | "What broke?", "any new errors?" | Lists the errors Sentry opened or that came back this week, with what holds each, and says which wait on a press of "File and plan it" | `list_errors` |
 | "What is waiting on me?", "what did that agent do?" | Reads what waits on the person, and the log of every agent's calls | `waiting_on`, `list_calls`, `get_call` |
@@ -85,6 +86,9 @@ PROPOSE, THEN ACT
   plan's number) only when the person has said yes to that plan. The build opens its pull
   request and, since 2026-12-05, queues it itself once it is green: its checks pass, its review
   threads are settled and it has no conflict. Tell the person when it is in the merge queue.
+- A pull request that conflicts with main or has failed checks needs no plan: when the person
+  asks to fix it, call fix_conflicts with its number. Never call it unasked. It is refused for
+  an outside author's pull request, a draft, or one an agent is already on; say what it said.
 - A plan also waits as a card with a few options (list_cards). Show the person the question and
   its options as written, with which one is recommended and which start the build. When they
   pick one, or answer in their own words, pass that on with answer_card and nothing else: an

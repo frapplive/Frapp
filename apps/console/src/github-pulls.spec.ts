@@ -758,7 +758,7 @@ describe("the Pull requests tab and a pull request's page", () => {
 
     const notReady = await page("/pulls/40");
     expect(notReady.text).toMatch(
-      /Not ready Checks 2 of 3 failed: web-tests, api-tests Fix CI Review None yet Into main No conflict Merge queue GitHub merges it once it may Read from GitHub 3m ago/,
+      /Not ready Checks 2 of 3 failed: web-tests, api-tests Review None yet Into main No conflict Merge queue GitHub merges it once it may Read from GitHub 3m ago/,
     );
     expect(notReady.text).toMatch(/Branch claude\/branch-a Changes \+212 −38 in 1 file Opened/);
     expect(notReady.html).toContain('<span class="s bad" role="img" aria-label="Failed" title="Failed"></span>');
@@ -784,7 +784,7 @@ describe("the Pull requests tab and a pull request's page", () => {
     github.state.refuse = { queue: 403 };
     await github.copy.refresh();
     const page = await pages(github);
-    expect((await page("/pulls/40")).text).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Fix conflicts Merge queue Not read/);
+    expect((await page("/pulls/40")).text).toMatch(/Not ready Checks 1 of 1 passed Review None yet Into main Conflicts with main Merge queue Not read/);
     expect((await page("/pulls/41")).text).toMatch(/Checks 0 of 1 passed, the rest running Review None yet Into main No conflict, behind main/);
     expect((await page("/pulls/42")).text).toMatch(/Into main GitHub has not said whether it conflicts/);
   });
