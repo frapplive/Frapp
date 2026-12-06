@@ -1,13 +1,11 @@
 import { useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { isCardClosed } from "@repo/chat-core/card-closing";
 import { pollCardFacts } from "@repo/chat-core/card-lines";
 import {
   castPollVote,
+  pollCardVoting,
   pollOptionPercent,
-  pollsGateReason,
   POLL_VOTE_ACTION_TYPE,
-  tallyPollVotes,
   type PendingPollPicks,
   type PollPayload,
 } from "@repo/chat-core/polls";
@@ -33,9 +31,11 @@ import type { RowKit } from "./row-kit";
  * row (`useChatChannel().act`), and two quick taps on a multi-choice poll
  * build on each other (`castPollVote`). Nobody votes on a closed poll, a
  * message still sending, or while Polls is off for the chapter (or not yet
- * known to be on), which says why under the options. Each option's label
- * names its poll's question, so a screen reader hears which poll it is in.
- * Closing one early is a row in the message's menu (#6804).
+ * known to be on), which says why under the options (`pollCardVoting`,
+ * one rule with web's). Each option's hint is the poll's question, so a
+ * screen reader hears which poll it is in; the reason is the line read
+ * after the options. Closing one early comes with the message's
+ * press-and-hold sheet (step 4b; web's menu row is #6804).
  */
 export function PollCard({
   message,
@@ -51,15 +51,14 @@ export function PollCard({
   // Two quick taps on a multi-choice poll, before the first is answered.
   const pending = useRef<PendingPollPicks | null>(null);
 
-  const tally = tallyPollVotes(message, payload.options, kit.viewerId);
-  const closed = isCardClosed(payload, now);
-  const confirmed = message._status === "confirmed";
   const act = kit.act;
-  const canVote =
-    confirmed && !closed && !!kit.viewerId && gate === "on" && act !== null;
-  const reason = pollsGateReason(gate, {
-    isClosed: closed,
-    isConfirmed: confirmed,
+  const { tally, canVote, reason } = pollCardVoting({
+    message,
+    payload,
+    viewerId: kit.viewerId,
+    gate,
+    now,
+    canAnswer: act !== null,
   });
   const mine = new Set(tally.myVotes);
 
@@ -78,7 +77,7 @@ export function PollCard({
               testID="poll-option"
               accessibilityRole="button"
               accessibilityLabel={CHAT_CARD_WORDS.option(option.label, count)}
-              accessibilityHint={reason ?? payload.question}
+              accessibilityHint={payload.question}
               accessibilityState={{ selected: picked, disabled: !canVote }}
               disabled={!canVote}
               onPress={() =>

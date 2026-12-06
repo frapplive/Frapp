@@ -40,6 +40,7 @@ import {
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
+  isDirectChannel,
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
@@ -66,6 +67,8 @@ type ScreenChannel = {
   is_read_only?: boolean;
   is_audit_log?: boolean;
   archived_at?: string | null;
+  /** A direct conversation's people. */
+  member_ids?: string[] | null;
   /** Always formal (#3787): everyone sees it in Cozy. */
   display_locked?: boolean | null;
 };
@@ -190,10 +193,18 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     act: answer,
     reactionError,
     clearReactionError,
+    actionError,
+    clearActionError,
   } = chat;
-  // Who can read the channel, for a poll's "24 of 47 voted".
-  const members = useChannelMembers(channel.id);
-  const memberCount = members.data ? (members.data as unknown[]).length : null;
+  // Who can read the conversation, for a poll's "24 of 47 voted": a
+  // channel's readers, a direct conversation's own people, as on web.
+  const direct = isDirectChannel(channel);
+  const members = useChannelMembers(channel.id, { enabled: !direct });
+  const memberCount = direct
+    ? (channel.member_ids?.length ?? null)
+    : members.data
+      ? (members.data as unknown[]).length
+      : null;
 
   // A reaction the server refused is already rolled back by chat-core; say
   // so once, then clear it so the next refusal is heard too.
@@ -202,6 +213,15 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     toast({ line: reactionError });
     clearReactionError();
   }, [reactionError, clearReactionError]);
+
+  // A vote the server refused is drawn nowhere else (a vote isn't drawn
+  // ahead of the server, and the phone gives chat-core no toast): say so
+  // once, then clear it, as the reaction's refusal is.
+  useEffect(() => {
+    if (!actionError) return;
+    toast({ line: actionError });
+    clearActionError();
+  }, [actionError, clearActionError]);
 
   // The app-wide pill says how this conversation's link is, while it is
   // the screen in front: a screen pushed over it reports its own.

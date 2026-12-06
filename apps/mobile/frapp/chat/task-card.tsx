@@ -2,14 +2,12 @@ import { StyleSheet, Text, View } from "react-native";
 import { taskCardFacts } from "@repo/chat-core/card-lines";
 import type { TaskPayload } from "@repo/chat-core/cards";
 import {
-  canEditCardTask,
   canReadCardTask,
   cardTaskDue,
-  isSentBack,
   readLiveTask,
   subtaskProgress,
   TASK_ACTION_LABELS,
-  taskCardControls,
+  taskCardPresses,
   taskDueLine,
   taskStatusLabel,
   useConfirmTask,
@@ -19,7 +17,6 @@ import {
   useTask,
   useUpdateTaskStatus,
   viewerIsCardAssignee,
-  type LiveTask,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
@@ -94,23 +91,12 @@ export function TaskCard({
     payload.assignee_user_id,
     live,
   );
-  const controls = tasksOff
-    ? []
-    : taskCardControls({ live, isAssignee: assigneeNow, canManage });
-  const atOnce = live !== null && completesAtOnce(live);
-  const start = controls.includes("start");
-  const complete = controls.includes("complete") && atOnce;
-  // The card draws no photo or link, so a completion with proof to look at
-  // is confirmed on the task's page, where the proof is.
-  const confirm = controls.includes("confirm") && live?.proof_kind === "none";
-  const onPage =
-    controls.includes("reject") ||
-    (controls.includes("complete") && !atOnce) ||
-    (!tasksOff &&
-      canEditCardTask({ live, canManage }) &&
-      !start &&
-      !complete &&
-      !confirm);
+  const { start, complete, confirm, onPage } = taskCardPresses({
+    live,
+    isAssignee: assigneeNow,
+    canManage,
+    tasksOff,
+  });
 
   const { hold: unmet, loading: chapterLoading } = usePaidWriteHold();
   const busy =
@@ -215,15 +201,6 @@ export function TaskCard({
       </View>
     </CardShell>
   );
-}
-
-/**
- * Whether Mark done is one tap: the task asks for no proof, and it wasn't
- * sent back (the assignee then answers the officer). Otherwise the task's
- * page takes the proof or the reply.
- */
-function completesAtOnce(live: LiveTask): boolean {
-  return live.proof_kind === "none" && !isSentBack(live);
 }
 
 const styles = StyleSheet.create({

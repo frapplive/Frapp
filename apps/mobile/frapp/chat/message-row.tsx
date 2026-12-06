@@ -106,9 +106,6 @@ export const MessageRow = memo(function MessageRow({
       : message.content;
   const quiet = tombstone || message.is_deleted;
   const card = tombstone ? null : readDrawnCard(message);
-  const cardNode = card ? (
-    <MessageCard message={message} card={card} kit={kit} />
-  ) : null;
   const edited = !quiet && showsEditedMarker(message);
   const chips = useMentionChips(message);
   const parsed = useMemo(
@@ -150,6 +147,27 @@ export const MessageRow = memo(function MessageRow({
   // Only Bubbles sides a message: the viewer's own sits right, on the accent.
   const own = bubbles && isOwnMessage(message, kit.viewerId);
   const ink = own ? { color: accent.onPrimary } : null;
+  // A card still sending is dimmed (Bubbles has no bubble to dim, so the
+  // card takes it) and says so to a screen reader, as web's row does: the
+  // row isn't one element here, so its label isn't read.
+  const cardNode = card ? (
+    <View
+      style={[
+        styles.card,
+        own && styles.cardOwn,
+        bubbles && sending && styles.bubbleSending,
+      ]}
+    >
+      <MessageCard message={message} card={card} kit={kit} />
+      {sending ? (
+        <View
+          accessible
+          accessibilityLabel={MESSAGE_WORDS.sending}
+          style={styles.spokenOnly}
+        />
+      ) : null}
+    </View>
+  ) : null;
   const faint = useContext(OverBackgroundContext)
     ? styles.faintOverBackground
     : null;
@@ -308,24 +326,31 @@ export const MessageRow = memo(function MessageRow({
 
   return (
     <View
+      // A card's options and buttons are each their own control, so a row
+      // with a card isn't one element and carries no label or actions of
+      // its own: its name, card and reaction chips are read in turn.
       accessible={!card}
-      accessibilityLabel={[
-        author.name,
-        time,
-        // What is drawn, not what was typed: no marks, no task's address.
-        parsed ? parsed.spoken : words,
-        edited ? MESSAGE_WORDS.edited : null,
-        ...reactions.map(({ emoji, users }) =>
-          MESSAGE_WORDS.reactedWith(users.length, emoji),
-        ),
-        sending ? MESSAGE_WORDS.sending : null,
-        failed ? MESSAGE_WORDS.notSent : null,
-      ]
-        .filter(Boolean)
-        .join(", ")}
-      accessibilityActions={rowActions}
+      accessibilityLabel={
+        card
+          ? undefined
+          : [
+              author.name,
+              time,
+              // What is drawn, not what was typed: no marks, no task's address.
+              parsed ? parsed.spoken : words,
+              edited ? MESSAGE_WORDS.edited : null,
+              ...reactions.map(({ emoji, users }) =>
+                MESSAGE_WORDS.reactedWith(users.length, emoji),
+              ),
+              sending ? MESSAGE_WORDS.sending : null,
+              failed ? MESSAGE_WORDS.notSent : null,
+            ]
+              .filter(Boolean)
+              .join(", ")
+      }
+      accessibilityActions={card ? undefined : rowActions}
       onAccessibilityAction={
-        rowActions
+        rowActions && !card
           ? (event: AccessibilityActionEvent) => {
               const name = event.nativeEvent.actionName;
               if (links?.length && runLinkAction(links, name)) return;
@@ -537,6 +562,14 @@ const styles = StyleSheet.create({
     paddingVertical: space[1.5],
   },
   bubbleSending: { opacity: opacity.inFlight },
+  card: { alignSelf: "stretch" },
+  cardOwn: { alignItems: "flex-end" },
+  // Heard, not seen: a point a screen reader can land on.
+  spokenOnly: {
+    position: "absolute",
+    width: StyleSheet.hairlineWidth,
+    height: StyleSheet.hairlineWidth,
+  },
   bubbleTheirs: {
     backgroundColor: color.raised,
     // Load-bearing: one step of the ladder alone is no edge (§11 § Surfaces).

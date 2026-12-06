@@ -18,6 +18,7 @@ const data = vi.hoisted(() => ({
   chapter: undefined as unknown,
   chapterFetch: "idle" as "idle" | "fetching",
   chapterPending: false,
+  chapterError: false,
   refetchChapter: vi.fn(),
   task: undefined as unknown,
   offline: false,
@@ -59,7 +60,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   },
   useCurrentChapter: () => ({
     data: data.chapter,
-    isError: false,
+    isError: data.chapterError,
     isPending: data.chapterPending,
     fetchStatus: data.chapterFetch,
     refetch: data.refetchChapter,
@@ -74,9 +75,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 
 import type { BlockState } from "@repo/chat-core/blocks";
 import { TASK_ACTION_LABELS } from "@repo/hooks";
-import { CHAT_CARD_WORDS, recordMentionToken } from "@repo/validation";
-import { color, eventTypeColor } from "@/frapp/theme";
+import {
+  CHAT_CARD_WORDS,
+  MESSAGE_WORDS,
+  recordMentionToken,
+} from "@repo/validation";
+import { color, eventTypeColor, opacity } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
+import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -104,6 +110,7 @@ beforeEach(() => {
   };
   data.chapterFetch = "idle";
   data.chapterPending = false;
+  data.chapterError = false;
   data.required = false;
   data.refetchChapter.mockReset();
   data.toast.mockReset();
@@ -176,10 +183,16 @@ function draw(entry: ChatMessage, over: Partial<RowKit> = {}) {
       />,
     );
   });
-  return { act: answer, tree: tree! };
+  return { act: answer, tree: tree!, kit };
 }
 
 const text = () => screenText(tree!);
+
+/** The one drawn image of each emoji, by its Noto address. */
+const emojiSources = () =>
+  tree!.root
+    .findAllByType("ExpoImage" as never)
+    .map((image) => image.props.source);
 
 /** The host controls with this role whose label is `label`, or matches it. */
 function controls(role: string, label: string | RegExp) {
@@ -434,6 +447,29 @@ describe("the poll card", () => {
     expect(option("april 11").props.disabled).toBe(true);
   });
 
+  it("reads the chapter again once the phone is back online, after a read that failed offline", () => {
+    data.chapter = undefined;
+    data.chapterError = true;
+    data.offline = true;
+    const entry = message({ kind: "poll", payload: POLL_PAYLOAD });
+    const { tree: drawn, kit } = draw(entry);
+    expect(data.refetchChapter).not.toHaveBeenCalled();
+    data.offline = false;
+    act(() =>
+      drawn.update(
+        <MessageRow
+          message={entry}
+          startsRun
+          endsRun
+          tombstone={false}
+          // A new kit, so the memoised row draws again.
+          kit={{ ...kit }}
+        />,
+      ),
+    );
+    expect(data.refetchChapter).toHaveBeenCalledTimes(1);
+  });
+
   it("takes no vote where nothing may be answered", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }), { act: null });
     expect(option("april 11").props.disabled).toBe(true);
@@ -633,6 +669,15 @@ describe("the task card", () => {
     });
   });
 
+  it("holds the buttons on a message still sending", () => {
+    data.task = liveTask();
+    draw(message({ kind: "task", payload: TASK_PAYLOAD, _status: "pending" }));
+    const [start] = button(TASK_ACTION_LABELS.start);
+    expect(start!.props.accessibilityState.busy).toBe(true);
+    press(start!);
+    expect(data.updateStatus).not.toHaveBeenCalled();
+  });
+
   it("holds the buttons while the chapter loads", () => {
     data.task = liveTask();
     data.chapter = undefined;
@@ -736,11 +781,66 @@ describe("every other card", () => {
   });
 });
 
+describe("emoji in people's names (#6796)", () => {
+  it("draws a task's assignee in Noto, keeping the characters", () => {
+    data.task = liveTask({ assignee_id: "sam" });
+    draw(
+      message({
+        kind: "task",
+        payload: {
+          ...TASK_PAYLOAD,
+          assignee_user_id: "sam",
+          assignee_name: "Sam 🏈",
+        },
+      }),
+    );
+    expect(text()).toContain("For Sam ");
+    expect(emojiSources()).toEqual([emojiImageUrl("🏈")]);
+  });
+});
+
 describe("a card in the row", () => {
+  it("leads with the time and name in Compact, which has no name line", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD }), {
+      density: "compact",
+    });
+    const lines = text().split("\n");
+    const name = lines.findIndex((line) => line.includes("Elias Brandt"));
+    expect(name).toBeGreaterThan(-1);
+    expect(name).toBeLessThan(lines.indexOf("Poll"));
+  });
+
+  it("dims a card still sending in Bubbles, and says it is sending", () => {
+    draw(message({ kind: "poll", payload: POLL_PAYLOAD, _status: "pending" }), {
+      density: "bubbles",
+    });
+    const dimmed = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "View" &&
+        JSON.stringify(node.props.style ?? null).includes(
+          `"opacity":${opacity.inFlight}`,
+        ),
+    );
+    expect(dimmed).toHaveLength(1);
+    expect(
+      dimmed[0]!.findAllByProps({ testID: "message-card" }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.accessible === true &&
+          node.props.accessibilityLabel === MESSAGE_WORDS.sending,
+      ),
+    ).toHaveLength(1);
+  });
+
   it("leaves the row's controls each reachable, not one element", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
     const [row] = tree!.root.findAllByType("View" as never);
     expect(row!.props.accessible).toBe(false);
+    expect(row!.props.accessibilityLabel).toBeUndefined();
+    expect(row!.props.accessibilityActions).toBeUndefined();
     expect(controls("button", /, \d+ votes?$/)).toHaveLength(3);
   });
 
