@@ -5,7 +5,7 @@ import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
 import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
 import { storeItems } from "./github-copy.js";
-import { asksClaude, FOLLOW_MINUTES, followsAnswer, markAnswer, message, postMessage, readChannel, readThread, waitingAnswer, type Thread } from "./hub.js";
+import { asksClaude, FOLLOW_MINUTES, followsAnswer, markAnswer, markRead, message, postMessage, readChannel, readThread, UNMARKED_HOURS, unreadForYou, waitingAnswer, type Thread } from "./hub.js";
 import { channelPage, foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
 import { issueAgents } from "./http/start-pages.js";
 import type { Linked } from "./work.js";
@@ -984,5 +984,57 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
   it("tells an answer to read what a follow-up follows, and to offer next steps it does not start", () => {
     for (const word of ["follows", "next", "up to three options", "You start nothing yourself"]) expect(START_STEPS.answer).toContain(word);
     expect(START_STEPS.answer).not.toContain("a plan is started from the issue's page");
+  });
+});
+
+describe("the Hub's number (#7076)", () => {
+  it("counts unread @mentions of the reader and replies under their own messages, and nothing else", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const agent = { login: OWNER.login, connectionId: await connection(db, OWNER, "Account A"), label: "Account A", sessionId: null };
+    const mine = await postMessage(db, owner, { channel: "dev", text: "What merged today? @Claude" }, NOON);
+    // Claude's answer under my message counts, and so does someone's mention of me, in any case.
+    await postMessage(db, agent, { channel: "dev", text: "Two pull requests.", replyTo: mine.id }, NOON);
+    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login.toUpperCase()} can you look?` }, NOON);
+    // None of these: a mention of someone else, a longer name, an e-mail address, my own mention of myself, plain chat.
+    await postMessage(db, owner, { channel: "dev", text: `@${STRANGER.login}, over to you` }, NOON);
+    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login}x is someone else` }, NOON);
+    await postMessage(db, other, { channel: "dev", text: `mail ${OWNER.login}@${OWNER.login}.example` }, NOON);
+    const last = await postMessage(db, owner, { channel: "dev", text: `Note to @${OWNER.login}` }, NOON);
+    await postMessage(db, other, { channel: "dev", text: "Lunch?" }, NOON);
+    expect(await unreadForYou(db, owner, NOON)).toBe(2);
+    // The other person was mentioned once, and has no message of theirs answered.
+    expect(await unreadForYou(db, other, NOON)).toBe(1);
+
+    // Reading the channel up to a message clears what came before it, and the mark never moves back.
+    expect(await markRead(db, owner.githubId, "dev", last.id, NOON)).toBe(true);
+    expect(await unreadForYou(db, owner, NOON)).toBe(0);
+    expect(await markRead(db, owner.githubId, "dev", mine.id, NOON)).toBe(false);
+    expect(await unreadForYou(db, owner, NOON)).toBe(0);
+    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} one more` }, NOON);
+    expect(await unreadForYou(db, owner, NOON)).toBe(1);
+  });
+
+  it("counts a day back for someone who has never opened the channel", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} old news` }, new Date(NOON.getTime() - (UNMARKED_HOURS + 1) * 3_600_000));
+    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} today` }, NOON);
+    expect(await unreadForYou(db, owner, NOON)).toBe(1);
+  });
+
+  it("is the sidebar's Hub number, and drops once the reader opens the channel", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 0 });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} have a look` }, NOON);
+    await postMessage(db, other, { channel: "dev", text: "Just chatting" }, NOON);
+    expect(await (await browser.get("/issues")).text()).toContain('<span class="el">Hub</span><span class="ct" title="1">1</span>');
+    // The channel page itself draws the number already cleared, and so does every page after it.
+    const hub = await (await browser.get("/hub/dev")).text();
+    expect(hub).toContain('<span class="el">Hub</span></a>');
+    expect(await (await browser.get("/issues")).text()).toContain('<span class="el">Hub</span></a>');
   });
 });

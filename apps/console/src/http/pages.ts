@@ -143,14 +143,16 @@ export interface SidebarAgent {
 
 /** What the sidebar shows that changes: its counts and the agents at work. Read once per page (sidebar.ts). */
 export interface Sidebar {
-  /** Decision cards that wait on this person. */
+  /** What waits on this person alone, one row each on the Inbox: cards, merges, agents, gaps, prompts (home.ts `inboxCount`). */
   inbox: number;
-  /** What else waits on this person (home.ts). Until #6948's unread count, the Hub's number. */
+  /** Unread Hub messages meant for this person: an @mention, or a reply under their own message (hub.ts `unreadForYou`). */
   hub: number;
   /** While one of this person's own `@Claude` messages waits on its answer: when that start stops counting as on its way (#7024). */
   hubAnswering?: Date | null;
-  /** Open pull requests ready to merge. */
+  /** Open pull requests ready to merge; 0 for the owner, whose ready ones are Inbox rows instead (#7076). */
   pulls: number;
+  /** True while any incident is open: Health's red dot, with no number (#7076). */
+  incident?: boolean;
   /** The agents that need a person or are working (agent-state.ts groups), the first few of them. */
   agents: readonly SidebarAgent[];
   /** Those agents past the ones listed. */
@@ -275,7 +277,8 @@ const LIVE_STATE =
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead (the server's
 // few seconds of a kept sidebar are dropped by any change, that one included).
-export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
+// "talk" redraws the Hub's number when a message mentions or answers someone, and "issues" Health's dot when an incident opens (#7076).
+export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors", "talk", "issues"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -313,7 +316,12 @@ function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
         item.path === "/hub" ? sidebar?.hub : item.path === "/pulls" ? sidebar?.pulls : undefined,
         "",
         // An answer on its way to the person's own @Claude turns on the Hub's row, as Remote says "Thinking" in its chat list.
-        item.path === "/hub" && sidebar?.hubAnswering ? status("run", "Claude is answering you", sidebar.hubAnswering) : "",
+        // An open incident puts a red dot on Health's row: no number, and its words for a screen reader (#7076).
+        item.path === "/hub" && sidebar?.hubAnswering
+          ? status("run", "Claude is answering you", sidebar.hubAnswering)
+          : item.path === "/health" && sidebar?.incident
+            ? `<span class="sbd bad" role="img" aria-label="Open incident" title="Open incident"></span>`
+            : "",
       ),
     ).join("") +
     placeRow("Agents", "/agents", "agents", current, sidebar ? sidebar.agents.length + sidebar.moreAgents : undefined, " phone");

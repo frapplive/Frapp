@@ -448,27 +448,26 @@ describe("the pages", () => {
     return { db, github, browser };
   }
 
-  it("lists a stalled claim in the Inbox, and anyone signed in releases it with one press", async () => {
+  it("shows a stalled claim on its own page, not in the Inbox, and anyone signed in releases it there with one press (#7076)", async () => {
     const { db, github, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" })], STRANGER);
-    const html = await (await browser.get("/inbox")).text();
+    // The Inbox holds only what waits on its reader alone; a stall is a chip on Issues and a press on its own page.
+    expect(await (await browser.get("/inbox")).text()).not.toContain('id="stall-1"');
+    expect(await (await browser.get("/issues")).text()).toContain('<span class="chip">Stalled</span>');
+    const html = await (await browser.get("/issues/1")).text();
     const text = textOf(html);
-    expect(text).toContain("Stalled 1");
-    expect(text).toContain("Stalled: No activity for 4 hours, last was Account A");
-    // When it goes, not how the rule works; and its buttons are a row's actions, which drop under the words on a phone.
+    // When it goes, not how the rule works.
     expect(text).toContain("Releases itself in 8 hours");
     expect(text).not.toContain("at the release time");
-    expect(html).toMatch(/<div class="r t top ac" id="stall-1">[\s\S]*<div class="ra"><form method="post" action="\/inbox\/stalls\/1\/release"/);
-    expect(html).toContain('action="/inbox/stalls/1/release"');
-    expect(html).toContain('action="/issues/1/start"');
-    expect(textOf(await (await browser.get("/issues/1")).text())).toContain("Releases itself in 8 hours");
-    expect(await (await browser.get("/issues")).text()).toContain('<span class="chip">Stalled</span>');
+    // Its press is the Now line's action, which drops under the words on a phone, beside starting another agent.
+    expect(html).toMatch(/<div class="grp now"><div class="r ac" role="status">[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/stalls\/1\/release"/);
+    expect(html).toContain('<a class="btn gh sm" href="#agents">Start another agent</a>');
 
     const pressed = await browser.post("/inbox/stalls/1/release", { csrf: csrfOf(html) });
-    expect(pressed.status).toBe(303);
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/issues/1?done=released&n=1"]);
     expect(labelsOf(github.issues.get(1))).toEqual(["P2"]);
     expect(github.comments.get(1)?.[0]?.body).toContain(`${STRANGER.login}, from the Frapp console`);
     expect((await stallOf(db, 1))?.releasedAt).toEqual(after(4));
-    expect(textOf(await (await browser.get("/inbox")).text())).not.toContain("Stalled 1");
+    expect(await (await browser.get("/issues/1")).text()).not.toContain('action="/inbox/stalls/1/release"');
   });
 
   it("lets the owner set the two times on Settings, and shows them to anyone else without a form", async () => {

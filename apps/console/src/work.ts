@@ -221,14 +221,18 @@ export interface IssueFilter {
   askedBy?: string;
   /** A login, or `none` for issues nobody is on. */
   onIt?: string;
-  /** Show this section alone, at length. */
-  show?: Section;
+  /** Show this section alone, at length; `by_hand` shows the open `[human]` issues instead, whatever their state (#7076). */
+  show?: Section | "by_hand";
 }
 
 export interface IssueBoard {
   /** False until the first issue has been copied. */
   copied: boolean;
   sections: { state: Section; total: number; rows: IssueRow[] }[];
+  /** With `show: "by_hand"`: the open issues done by hand, not parked, by priority then last change; `sections` is then empty. */
+  byHand: { total: number; rows: IssueRow[] } | null;
+  /** How many of the filtered issues each of Issues' two views holds: its links' numbers, never a sidebar badge (#7076). */
+  views: { by_hand: number; triage: number };
   /** What the filter menu offers, most used first. */
   choices: {
     areas: string[];
@@ -312,6 +316,8 @@ export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<Issu
   );
 
   const narrowed = Boolean(filter.priority || filter.area || inEpic || filter.askedBy || filter.onIt);
+  // A parked issue is held on purpose, so it is not waiting on anyone's hands (home.ts reads By hand the same way).
+  const handIssues = kept.filter((issue) => issue.byHand && issue.state !== "parked").sort(byPriorityThenChange);
   const sections = SECTIONS.filter((state) => !filter.show || filter.show === state).map((state) => {
     const rows = kept.filter((issue) => issue.state === state).sort(state === "backlog" ? byPriorityThenChange : byChange);
     // A narrowed board has little in each section, so none is held back.
@@ -328,6 +334,8 @@ export async function issueBoard(db: Db, filter: IssueFilter = {}): Promise<Issu
   return {
     copied: read.copied,
     sections,
+    byHand: filter.show === "by_hand" ? { total: handIssues.length, rows: handIssues.slice(0, ROWS_ALONE) } : null,
+    views: { by_hand: handIssues.length, triage: kept.filter((issue) => issue.state === "triage").length },
     choices: {
       areas: mostUsed(
         all.flatMap((issue) => issue.areas),

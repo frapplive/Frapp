@@ -22,7 +22,7 @@ import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { afterAnswer } from "../drain.js";
 import { NotValid } from "../github-act.js";
-import { asksClaude, channelExists, followsAnswer, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
+import { asksClaude, channelExists, followsAnswer, markAnswer, markRead, message, postMessage, readChannel, readThread, unreadForYou } from "../hub.js";
 import type { Session } from "../sessions.js";
 import { isLimited, NotStarted, notStartable, promptCurrent, promptWords, type Account, type StartRow, type Starts } from "../starts.js";
 import { linkedMany, startFacts } from "../work.js";
@@ -42,6 +42,8 @@ export interface HubHost {
   requireCsrf(request: IncomingMessage, session: Session, limit?: number): Promise<URLSearchParams>;
   /** Tells the open pages a message's answer changed, once its start has been made or refused after the post was answered. */
   changed(): void;
+  /** A person's read mark moved (hub.ts `markRead`): the sidebars kept between pages are read again. */
+  readMoved(): void;
   log(line: string): void;
 }
 
@@ -109,6 +111,13 @@ export function createHubRoutes(host: HubHost) {
       followsAnswer(db, session.githubId, channel, now()),
       nextIssues(offered),
     ]);
+    // The person has now been shown the channel up to its newest message, a reply included (#7076): the Hub's number
+    // drops at once on this page, and every other page draws it again from the database.
+    const newest = Math.max(0, ...all.map((one) => one.id));
+    if (newest > 0 && (await markRead(db, session.githubId, channel, newest, now()))) {
+      host.readMoved();
+      if (session.sidebar) session.sidebar = { ...session.sidebar, hub: await unreadForYou(db, session, now()) };
+    }
     const people = new Set(host.people().map((login) => login.toLowerCase()));
     const cannot = cannotAnswer(accounts, session, now());
     // The composer marks a follow-up only while one would be answered, as it marks an @Claude.

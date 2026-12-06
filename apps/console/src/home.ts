@@ -1,6 +1,7 @@
 /**
- * What waits on one person: the sidebar's counts, the Inbox's incidents,
- * by-hand and triage sections, and the `waiting_on` tool all read it here.
+ * What waits on one person: the sidebar's Inbox count and the Inbox's rows
+ * (#7076: cards, merges, agents, gaps and prompts only), and the
+ * `waiting_on` tool, which keeps every kind, all read it here.
  *
  * Who is waited on is decided by four plain rules, from what the console
  * already holds:
@@ -62,6 +63,19 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
   triage: "Triage, no priority",
 };
 
+/**
+ * The kinds the Inbox holds under its cards, and so the kinds its sidebar
+ * number counts (#7076, Paul picked "Split as drawn"): each is something
+ * only this person can clear, in one press from its row. By hand and triage
+ * live on Issues, incidents on Health, stalled claims on Issues' rows, and
+ * new errors on Health; none of them is counted in a badge.
+ */
+export const INBOX_KINDS = ["merge", "agents", "gaps", "prompt"] as const satisfies readonly WaitingKind[];
+export type InboxKind = (typeof INBOX_KINDS)[number];
+
+/** The Inbox's number: its open cards, and every row of its kinds. The page draws exactly these rows (card-pages.ts). */
+export const inboxCount = (waiting: Pick<Waiting, InboxKind>, cards: number) => cards + INBOX_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0);
+
 /** How many rows a kind shows among the others, and alone. */
 export const WAITING_FIRST = 5;
 export const WAITING_ALONE = ROWS_ALONE;
@@ -99,6 +113,8 @@ export interface Waiting {
   /** False until the first issue has been copied from GitHub. */
   copied: boolean;
   readAt: Date | null;
+  /** True while the copy holds any open incident, whoever it is assigned to: Health's red dot in the sidebar (#7076). */
+  anyIncident: boolean;
   merge: Group<PullRow>;
   agents: Group<WorkingAgent>;
   gaps: Group<Gap>;
@@ -138,12 +154,12 @@ export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind
       by_hand: group("by_hand", all.by_hand),
       triage: group("triage", all.triage),
     };
-    return { copied: all.copied, readAt: all.readAt, ...waiting, total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0) };
+    return { copied: all.copied, readAt: all.readAt, anyIncident: all.anyIncident, ...waiting, total: WAITING_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0) };
   });
 }
 
 /** Every row of every kind, before a caller's cards are left out and its kinds cut to length. */
-type AllWaiting = Pick<Waiting, "copied" | "readAt"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
+type AllWaiting = Pick<Waiting, "copied" | "readAt" | "anyIncident"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
 
 async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWaiting> {
   const [issues, pulls, agents, read, gaps, stalls, errors, prompts] = await Promise.all([
@@ -164,6 +180,7 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
   return {
     copied: read.copied,
     readAt: read.readAt,
+    anyIncident: issues.some((issue) => issue.incident),
     merge: pulls,
     // What its check-in said is not enough: an agent waits on its person only while what is true of its work says so
     // (agent-state.ts), and a merge is in "merge" above.

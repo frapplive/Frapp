@@ -269,7 +269,7 @@ export function createStartRoutes(host: StartHost) {
       if (investigating) {
         const form = await host.requireCsrf(request, session);
         const number = Number(investigating[1]);
-        // Back to the page the press was made on: the Inbox, the dashboard, or the incident's own page.
+        // Back to the page the press was made on: Health, or the incident's own page (and the Inbox, from a page drawn before #7076 moved incidents out).
         const asked = form.get("back") ?? "";
         const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
         try {
