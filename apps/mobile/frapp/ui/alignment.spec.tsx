@@ -16,15 +16,17 @@ vi.mock("react-native", async () => {
 import { Text } from "react-native";
 import { size } from "@/frapp/theme";
 import { flatStyle } from "@/test/flat-style";
-import { Button } from "@/frapp/ui/button";
+import { Button, IconButton } from "@/frapp/ui/button";
+import type { ControlSize } from "@/frapp/ui/control-size";
+import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
-import { LongPress } from "@/frapp/ui/menu";
+import { LongPress, MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
 import { Picker } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@/frapp/ui/section-header";
-import { Choice, ViewSwitch } from "@/frapp/ui/segments";
+import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
 
 /**
@@ -170,7 +172,7 @@ describe("one inset inside a box", () => {
     await draw(
       <Field label="Name">
         <TextField />
-        <TextField size="small" />
+        <TextField size="base" />
         <TextArea />
       </Field>,
     );
@@ -188,7 +190,7 @@ describe("one inset inside a box", () => {
     await draw(
       <>
         <SearchField value="" onChange={() => {}} />
-        <SearchField value="" onChange={() => {}} size="small" />
+        <SearchField value="" onChange={() => {}} size="base" />
       </>,
     );
     expect(drawnValues("paddingLeft")).toEqual([
@@ -241,7 +243,7 @@ describe("one height per size", () => {
           options={ANSWERS}
           value="here"
           onChange={() => {}}
-          size="base"
+          size="large"
         />
         <TextField />
       </>,
@@ -251,17 +253,17 @@ describe("one height per size", () => {
     expect(drawn(hosts("TextInput")[0]!).height).toBe(size.controlLarge);
   });
 
-  it("and the small ones match each other", async () => {
+  it("and the base ones match each other", async () => {
     await draw(
       <>
-        <Button label="Save" onPress={() => {}} size="small" />
+        <Button label="Save" onPress={() => {}} size="base" />
         <Choice
           label="Attendance"
           options={ANSWERS}
           value="here"
           onChange={() => {}}
         />
-        <TextField size="small" />
+        <TextField size="base" />
       </>,
     );
     expect(drawn(pressable("Save")).height).toBe(size.control);
@@ -281,6 +283,181 @@ describe("one height per size", () => {
     expect(drawn(byRole("tablist")).height).toBe(size.controlLarge);
     expect(drawn(pressable("Here")).height).toBeUndefined();
     expect(drawn(pressable("Late")).height).toBeUndefined();
+  });
+});
+
+/**
+ * One size vocabulary (#6825), the same table as web's: the same word is
+ * the same height in every component that takes it, and each component's
+ * default is the height it drew before the words were made one
+ * (`frapp-ui.md` § Edges and heights).
+ */
+const HEIGHT: Record<ControlSize, number> = {
+  chip: size.chip,
+  small: size.controlSmall,
+  base: size.control,
+  large: size.controlLarge,
+};
+
+const OPTIONS = [{ value: "name", label: "Name" }];
+const ENTRIES: MenuEntry[] = [
+  { label: "Rename", icon: "edit", onSelect: () => {} },
+];
+
+/** Every sized control at one word. */
+function AtSize({ step }: { step: ControlSize }) {
+  if (step === "chip" || step === "small") {
+    return (
+      <>
+        <Picker
+          label="Picker"
+          value="name"
+          onChange={() => {}}
+          options={OPTIONS}
+          size={step}
+        />
+        <DateField
+          label="Date"
+          value={null}
+          placeholder="Add"
+          onChange={() => {}}
+          size={step}
+        />
+        <TimeField
+          label="Time"
+          value={null}
+          placeholder="Add"
+          onChange={() => {}}
+          size={step}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <Button label="Button" onPress={() => {}} size={step} />
+      <IconButton symbol="more" label="Icon" onPress={() => {}} size={step} />
+      <MoreMenu label="More" entries={ENTRIES} size={step} />
+      <Choice
+        label="Choice"
+        options={ANSWERS}
+        value="here"
+        onChange={() => {}}
+        size={step}
+      />
+      <TextField accessibilityLabel="Text" size={step} />
+      <SearchField label="Search" value="" onChange={() => {}} size={step} />
+    </>
+  );
+}
+
+/** The height each control is drawn at, whichever were drawn, in one order. */
+function heights() {
+  const pressables = [
+    "Button",
+    "Icon",
+    "More",
+    "Picker, Name",
+    "Date, Add",
+    "Time, Add",
+  ]
+    .map((label) =>
+      hosts("Pressable").find(
+        (node) => node.props.accessibilityLabel === label,
+      ),
+    )
+    .filter((node) => node !== undefined);
+  const choices = hosts("View").filter(
+    (node) => node.props.accessibilityRole === "radiogroup",
+  );
+  const inputs = (label: string) =>
+    hosts("TextInput").filter(
+      (node) => node.props.accessibilityLabel === label,
+    );
+  // A search field is drawn on the box around what is typed.
+  const searches = inputs("Search").map(
+    (node) => (node as unknown as { parent: Node }).parent,
+  );
+  return [...pressables, ...choices, ...inputs("Text"), ...searches].map(
+    (node) => drawn(node).height,
+  );
+}
+
+describe("one size vocabulary", () => {
+  it.each(["chip", "small", "base", "large"] as const)(
+    "`%s` is one height in every component that takes it",
+    async (step) => {
+      await draw(<AtSize step={step} />);
+      const drawnHeights = heights();
+      expect(drawnHeights).toHaveLength(
+        step === "chip" || step === "small" ? 3 : 6,
+      );
+      expect(new Set(drawnHeights)).toEqual(new Set([HEIGHT[step]]));
+    },
+  );
+
+  it("each component's default is the height it drew before the words were one", async () => {
+    await draw(
+      <>
+        <Button label="Button" onPress={() => {}} />
+        <IconButton symbol="more" label="Icon" onPress={() => {}} />
+        <MoreMenu label="More" entries={ENTRIES} />
+        <Picker
+          label="Picker"
+          value="name"
+          onChange={() => {}}
+          options={OPTIONS}
+        />
+        <DateField
+          label="Date"
+          value={null}
+          placeholder="Add"
+          onChange={() => {}}
+        />
+        <TimeField
+          label="Time"
+          value={null}
+          placeholder="Add"
+          onChange={() => {}}
+        />
+        <Choice
+          label="Choice"
+          options={ANSWERS}
+          value="here"
+          onChange={() => {}}
+        />
+        <TextField accessibilityLabel="Text" />
+        <SearchField label="Search" value="" onChange={() => {}} />
+      </>,
+    );
+    expect(heights()).toEqual([
+      size.controlLarge, // Button
+      size.controlLarge, // IconButton: the touch size
+      size.controlLarge, // MoreMenu
+      size.controlSmall, // Picker
+      size.controlSmall, // DateField
+      size.controlSmall, // TimeField
+      size.control, // Choice
+      size.controlLarge, // TextField
+      size.controlLarge, // SearchField
+    ]);
+  });
+});
+
+describe("tabs across a page", () => {
+  it("are always `large`, a switch at the touch size", async () => {
+    await draw(
+      <Tabs
+        label="Maya Kim"
+        value="about"
+        onChange={() => {}}
+        tabs={[
+          { value: "about", label: "About", content: null },
+          { value: "points", label: "Points", content: null },
+        ]}
+      />,
+    );
+    expect(drawn(byRole("tablist")).height).toBe(size.controlLarge);
   });
 });
 

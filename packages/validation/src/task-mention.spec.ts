@@ -4,7 +4,6 @@ import {
   draftWithTaskPick,
   extractTaskMentionIds,
   findTaskMentionSpans,
-  plainTaskMentions,
   remindedTimesLabel,
   taskIdOfMentionHref,
   taskMentionSuggestions,
@@ -96,15 +95,6 @@ describe("extractTaskMentionIds", () => {
     expect(
       extractTaskMentionIds(ids.map(taskMentionToken).join(" ")),
     ).toHaveLength(TASK_MENTIONS_MAX);
-  });
-});
-
-describe("plainTaskMentions", () => {
-  it("reads every token as 'a task' and never a title", () => {
-    expect(plainTaskMentions(`please do ${tokenA} today`)).toBe(
-      "please do a task today",
-    );
-    expect(plainTaskMentions("no tokens")).toBe("no tokens");
   });
 });
 

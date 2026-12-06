@@ -1,29 +1,47 @@
 /**
- * The Hub's channel page over HTTP (#6866 step 1): reading a channel, and
- * the one form a signed-in person writes in it with. A message with
- * `@Claude` in it starts an answer in the writer's own Claude account
- * (starts.ts, kind `answer`); the agent replies under it with post_reply.
+ * The Hub over HTTP (#6866, #6948): reading a channel, writing in it, and
+ * asking Claude again. A message with `@Claude` in it starts an answer in
+ * the writer's own Claude account (starts.ts, kind `answer`); the agent
+ * replies under it with post_reply.
+ *
+ * A message is answered as soon as it is kept. The start, which waits on
+ * Anthropic's fire endpoint, runs after that answer has gone (drain.ts
+ * `afterAnswer`), so a send no longer waits seconds on it, and what came of
+ * it is recorded on the message and announced to the open pages.
+ *
+ * The page's script posts with `Accept: application/json` and is answered
+ * in JSON, so it draws the message at once and never reloads. Without the
+ * script, the same form posts and is sent back to the message.
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { TEXT_MOST } from "../agent-talk.js";
 import { audit } from "../audit.js";
+import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
+import { afterAnswer } from "../drain.js";
 import { NotValid } from "../github-act.js";
-import { asksClaude, channelExists, markAnswer, postMessage, readChannel } from "../hub.js";
+import { asksClaude, channelExists, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
 import type { Session } from "../sessions.js";
-import { isLimited, NotStarted, type Account, type Starts } from "../starts.js";
-import { channelPage, hubChannelPath } from "./hub-pages.js";
+import { isLimited, NotStarted, type Account, type StartRow, type Starts } from "../starts.js";
+import { linkedMany } from "../work.js";
+import { accountAnchor } from "./start-pages.js";
+import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
 
 export interface HubHost {
   db: Db;
   starts: Starts;
+  /** The logins that may sign in: an `@` before one is drawn as a mention. */
+  people(): readonly string[];
   now(): Date;
-  send(response: ServerResponse, status: number, body: string): void;
+  send(response: ServerResponse, status: number, body: string, headers?: Record<string, string>, type?: string): void;
   redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session, limit?: number): Promise<URLSearchParams>;
+  /** Tells the open pages a message's answer changed, once its start has been made or refused after the post was answered. */
+  changed(): void;
+  log(line: string): void;
 }
 
 /** A message is at most 4,000 characters, which form-encoded can be 9 bytes each (a 3-byte character, percent-encoded); this bounds what is read to find out. */
@@ -32,6 +50,8 @@ const MAX_MESSAGE_BYTES = 65_536;
 export const NO_ACCOUNT = "You have no Claude account the console can start yet. Settings → Starting agents.";
 
 const CHANNEL_PATH = /^\/hub\/([a-z0-9][a-z0-9-]{0,39})$/;
+const ASK_PATH = /^\/hub\/([a-z0-9][a-z0-9-]{0,39})\/(\d{1,12})\/ask$/;
+const ACCOUNTS_PATH = "/settings/accounts";
 
 /**
  * The account an `@Claude` runs in: the writer's own, the first that can be
@@ -46,54 +66,139 @@ export function answeringAccount(accounts: readonly Account[], who: { githubId: 
   return own.find((account) => free(account) && account.room > 0) ?? own.find(free) ?? own[0] ?? null;
 }
 
+const DAY_AT = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: ZONE });
+const TIME_AT = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ZONE });
+/** "6:00 PM" today, else "December 6, 6:00 PM": when a limit lifts. */
+const lifts = (at: Date, now: Date) => (dayIn(at) === dayIn(now) ? TIME_AT : DAY_AT).format(at);
+
+/**
+ * Why an `@Claude` from this person would not be answered now, said once by
+ * the composer rather than under every message: no account to start, a task
+ * whose prompt does not call get_start, an account at its usage limit, or one
+ * that has made its hour's starts. Null when it would be answered.
+ */
+export function cannotAnswer(accounts: readonly Account[], who: { githubId: number }, now: Date): CannotAnswer | null {
+  const account = answeringAccount(accounts, who, now);
+  if (!account) return { words: "@Claude can't answer you yet: you have no Claude account the console can start.", href: ACCOUNTS_PATH, link: "Set one up" };
+  const fix = `${ACCOUNTS_PATH}#${accountAnchor(account)}`;
+  if (account.promptSeenAt === null) return { words: `@Claude can't answer you: ${account.label}'s task runs an older prompt.`, href: fix, link: "Update it" };
+  if (isLimited(account, now) && account.limitUntil)
+    return { words: `@Claude can't answer you until ${lifts(account.limitUntil, now)}: ${account.label} is at its usage limit.`, href: fix, link: "See the account" };
+  if (account.room <= 0) return { words: `@Claude can't answer you this hour: ${account.label} has made its most starts for the hour.`, href: fix, link: "See the account" };
+  return null;
+}
+
 export function createHubRoutes(host: HubHost) {
   const { db, starts, now, send, redirect } = host;
 
   async function show(response: ServerResponse, session: Viewer, channel: string, status = 200, said: { problem?: string; draft?: string } = {}) {
     const threads = await readChannel(db, channel);
-    const answers = await starts.forMessages(threads.filter((thread) => thread.answer?.startId != null).map((thread) => thread.id));
-    send(response, status, channelPage(session, { channel, threads, answers, now: now(), ...said }));
+    const numbers = threads.flatMap((thread) => [thread, ...thread.replies].flatMap((one) => numbersIn(one.text)));
+    const [answers, linked, accounts] = await Promise.all([
+      starts.forMessages(threads.filter((thread) => thread.answer?.startId != null).map((thread) => thread.id)),
+      linkedMany(db, numbers),
+      starts.accounts(),
+    ]);
+    const people = new Set(host.people().map((login) => login.toLowerCase()));
+    send(response, status, channelPage(session, { channel, threads, answers, linked, people, cannot: cannotAnswer(accounts, session, now()), now: now(), ...said }));
   }
 
   /** Starts the answer to a message that asked `@Claude`, and records on the message what came of it. */
   async function ask(session: Session, id: number) {
-    const account = answeringAccount(await starts.accounts(), session, now());
-    if (!account) return markAnswer(db, id, { problem: NO_ACCOUNT });
+    let started: Awaited<ReturnType<Starts["start"]>>;
     try {
-      const started = await starts.start({ kind: "answer", issue: null, message: id, account: { githubId: account.githubId, label: account.label }, by: session });
-      await markAnswer(db, id, { startId: started.id });
-      await audit(db, "agent_started", session, { start: started.id, kind: "answer", message: id, account: started.account });
+      const account = answeringAccount(await starts.accounts(), session, now());
+      if (!account) return await markAnswer(db, id, { problem: NO_ACCOUNT });
+      started = await starts.start({ kind: "answer", issue: null, message: id, account: { githubId: account.githubId, label: account.label }, by: session });
     } catch (error) {
-      // The message is already kept, so it says what came of its @Claude whatever went wrong; an unexpected failure is then still a failure.
-      await markAnswer(db, id, { problem: error instanceof NotStarted ? error.message : "The console could not start an answer. Ask again in a new message." });
+      // The message is already kept, so it says what came of its @Claude whatever went wrong. A start that was made and
+      // failed (the fire endpoint refused, or did not answer), or one made before that still counts, stays linked, so the
+      // page says why from it and holds Ask again back for as long as starts.ts would refuse one.
+      const [newest] = (await starts.forMessages([id]).catch(() => new Map<number, StartRow>())).values();
+      if (error instanceof NotStarted && newest) await markAnswer(db, id, { startId: newest.id });
+      else await markAnswer(db, id, { problem: error instanceof NotStarted ? error.message : "The console could not start an answer." });
       if (!(error instanceof NotStarted)) throw error;
+      return;
     }
+    // Made: recorded on the message before anything else can fail, so a start that runs is never shown as not asked.
+    await markAnswer(db, id, { startId: started.id });
+    await audit(db, "agent_started", session, { start: started.id, kind: "answer", message: id, account: started.account });
+  }
+
+  /** The messages whose start is being made in this process, so a second Ask again meanwhile is refused. */
+  const asking = new Set<number>();
+
+  /** Asks after the post has been answered, and tells the open pages once it is known what came of it. */
+  const askAfter = (session: Session, id: number) => {
+    asking.add(id);
+    return afterAnswer(() =>
+      ask(session, id)
+        .catch((error: unknown) => {
+          // Recorded on the message already; logged so an unexpected failure is seen.
+          host.log(JSON.stringify({ event: "hub_answer_failed", message: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
+        })
+        .finally(() => {
+          asking.delete(id);
+          host.changed();
+        }),
+    );
+  };
+
+  const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
+  const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
+
+  async function write(request: IncomingMessage, response: ServerResponse, session: Viewer, channel: string) {
+    const form = await host.requireCsrf(request, session, MAX_MESSAGE_BYTES);
+    const typed = form.get("text") ?? "";
+    let id: number;
+    try {
+      id = (await postMessage(db, { githubId: session.githubId, login: session.login }, { channel, text: typed }, now())).id;
+    } catch (error) {
+      if (!(error instanceof NotValid)) throw error;
+      if (wantsJson(request)) return json(response, 422, { problem: error.message });
+      return show(response, session, channel, 422, { problem: error.message, draft: typed.slice(0, TEXT_MOST) });
+    }
+    // Answered first; the start, which can take seconds, is made after (afterAnswer runs it on a later tick), and whether or not the browser is still there.
+    if (wantsJson(request)) json(response, 201, { id, href: `${hubChannelPath(channel)}#m${id}` });
+    else redirect(response, `${hubChannelPath(channel)}#m${id}`);
+    if (asksClaude(typed)) void askAfter(session, id);
+  }
+
+  /** "Ask again" on a message whose `@Claude` was not answered: its writer, once their account can answer, and not while an answer is on its way. */
+  async function askAgain(request: IncomingMessage, response: ServerResponse, session: Viewer, channel: string, id: number) {
+    await host.requireCsrf(request, session);
+    const found = await message(db, id);
+    const back = `${hubChannelPath(channel)}#m${id}`;
+    const refuse = (problem: string) => (wantsJson(request) ? json(response, 409, { problem }) : show(response, session, channel, 409, { problem }));
+    if (!found || found.channel !== channel || found.replyTo !== null || !asksClaude(found.text)) return refuse("That message did not ask @Claude.");
+    if (found.githubId !== session.githubId) return refuse("Only the person who wrote it asks again.");
+    const thread = await readThread(db, id);
+    if (thread?.replies.some((reply) => reply.label !== null)) return refuse("Claude has already answered it.");
+    const why = cannotAnswer(await starts.accounts(), session, now());
+    if (why) return refuse(why.words);
+    const [start] = found.answer?.startId != null ? (await starts.forMessages([id])).values() : [undefined];
+    if (asking.has(id) || stillCounts(start, now())) return refuse("It is already asked, and its answer is on its way.");
+    if (wantsJson(request)) json(response, 202, { id });
+    else redirect(response, back);
+    void askAfter(session, id);
   }
 
   return {
-    /** The Hub's channel pages and their form. True when the request was one of them and has been answered. */
+    /** The Hub's channel pages and their forms. True when the request was one of them and has been answered. */
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Viewer): Promise<boolean> {
+      const again = request.method === "POST" ? ASK_PATH.exec(url.pathname) : null;
+      if (again && channelExists(again[1] as string)) {
+        await askAgain(request, response, session, again[1] as string, Number(again[2]));
+        return true;
+      }
       const named = CHANNEL_PATH.exec(url.pathname);
       if (!named) return false;
       const channel = named[1] as string;
       if (!channelExists(channel)) return false;
-      if (request.method !== "POST") {
-        await show(response, session, channel);
-        return true;
-      }
-      const form = await host.requireCsrf(request, session, MAX_MESSAGE_BYTES);
-      const typed = form.get("text") ?? "";
-      let id: number;
-      try {
-        id = (await postMessage(db, { githubId: session.githubId, login: session.login }, { channel, text: typed }, now())).id;
-      } catch (error) {
-        if (!(error instanceof NotValid)) throw error;
-        await show(response, session, channel, 422, { problem: error.message, draft: typed.slice(0, TEXT_MOST) });
-        return true;
-      }
-      if (asksClaude(typed)) await ask(session, id);
-      redirect(response, `${hubChannelPath(channel)}#m${id}`);
+      if (request.method !== "POST") await show(response, session, channel);
+      else await write(request, response, session, channel);
       return true;
     },
   };
 }
+

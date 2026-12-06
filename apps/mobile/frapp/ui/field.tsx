@@ -19,6 +19,7 @@ import {
 } from "react-native";
 import { CONTROL_WORDS } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "../theme";
+import type { ControlSize } from "./control-size";
 import { SEARCH_FLOOR_ON_WASH } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
@@ -100,13 +101,14 @@ export function Field({
   );
 }
 
-export type FieldSize = "base" | "small";
+/** A field is `large` (44), or `base` (36) in a dialog. */
+export type FieldSize = Extract<ControlSize, "base" | "large">;
 
 export type TextFieldProps = Omit<
   TextInputProps,
   "style" | "editable" | "multiline" | "placeholderTextColor"
 > & {
-  /** `base` is 44 tall; `small` is 36, in a dialog. */
+  /** `large` is 44 tall; `base` is 36, in a dialog. */
   size?: FieldSize;
   disabled?: boolean;
 };
@@ -173,7 +175,7 @@ function useControl(
 
 /** One line of text. States: rest, focus, filled, error (from its `Field`), disabled. */
 export function TextField({
-  size: step = "base",
+  size: step = "large",
   disabled = false,
   ...props
 }: TextFieldProps) {
@@ -189,7 +191,7 @@ export function TextField({
       onBlur={control.onBlur}
       style={[
         styles.input,
-        step === "small" && styles.inputSmall,
+        step === "base" && styles.inputBase,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -233,7 +235,7 @@ export function SearchField({
   onChange,
   placeholder = CONTROL_WORDS.search,
   label,
-  size: step = "base",
+  size: step = "large",
   autoFocus = false,
   disabled = false,
   onWash = false,
@@ -262,7 +264,7 @@ export function SearchField({
       style={[
         styles.search,
         onWash && styles.searchOnWash,
-        step === "small" && styles.searchSmall,
+        step === "base" && styles.searchBase,
         value !== "" && styles.searchHas,
         focused && { borderColor: accent.text },
         disabled && styles.disabled,
@@ -286,7 +288,7 @@ export function SearchField({
         editable={!disabled}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.searchInput, step === "small" && styles.searchSmallText]}
+        style={[styles.searchInput, step === "base" && styles.searchBaseText]}
       />
       {value === "" ? null : (
         <Pressable
@@ -319,7 +321,7 @@ const styles = StyleSheet.create({
     ...text("body"),
     color: color.text,
   },
-  inputSmall: { height: size.control, ...text("label") },
+  inputBase: { height: size.control, ...text("label") },
   area: {
     height: "auto",
     minHeight: size.fieldArea,
@@ -346,7 +348,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: color.fillField,
   },
-  searchSmall: { height: size.control },
+  searchBase: { height: size.control },
   searchHas: { borderColor: color.controlMark },
   searchInput: {
     flex: 1,
@@ -355,7 +357,7 @@ const styles = StyleSheet.create({
     ...text("body"),
     color: color.text,
   },
-  searchSmallText: { ...text("label") },
+  searchBaseText: { ...text("label") },
   clear: {
     width: CLEAR,
     height: CLEAR,
