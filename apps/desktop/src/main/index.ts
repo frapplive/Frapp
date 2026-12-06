@@ -6,7 +6,7 @@
  * so it can notify like Discord and Slack do (`shared/close-choice.ts`). Everything a member sees is the web
  * app; this file owns only the window, the menus and what may leave it.
  */
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell, WebContentsView, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, session, shell, WebContentsView, type WebContents } from "electron";
 import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
@@ -17,7 +17,13 @@ import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
 import { closeAction, closeQuestion } from "../shared/close-choice";
-import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
+import {
+  appViewBounds,
+  titleStripHtml,
+  titleStripWindowOptions,
+  VIEW_LAYOUT_EVENTS,
+  VIEW_REFIT_DELAY_MS,
+} from "../shared/title-strip";
 import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
 import { variantNamed } from "../shared/variant";
@@ -196,12 +202,25 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   view.setBackgroundColor(WINDOW_BACKGROUND);
   appViews.set(win, view);
   win.contentView.addChildView(view);
-  const layout = (): void => {
+  const fit = (): void => {
+    if (win.isDestroyed()) return;
     const [width = 0, height = 0] = win.getContentSize();
     view.setBounds(appViewBounds({ width, height }));
   };
+  // Fitted on every event that can change the content size, and again a
+  // moment later, once the size has settled. On 12-06 a Windows window that
+  // had restarted for an update was left with its page taller than the
+  // window, cutting off the composer and the account button, until the app
+  // restarted again: the view had kept a size the window no longer had.
+  const layout = (): void => {
+    fit();
+    setTimeout(fit, VIEW_REFIT_DELAY_MS);
+  };
   layout();
-  win.on("resize", layout);
+  for (const event of VIEW_LAYOUT_EVENTS) (win as NodeJS.EventEmitter).on(event, layout);
+  const onDisplayChange = (): void => layout();
+  screen.on("display-metrics-changed", onDisplayChange);
+  win.on("closed", () => screen.off("display-metrics-changed", onDisplayChange));
   // Typing goes to the web app, never to the strip.
   win.on("focus", () => view.webContents.focus());
   // A view's page outlives its window unless it is closed by hand.

@@ -88,6 +88,29 @@ export function titleStripWindowOptions(platform: NodeJS.Platform): {
   };
 }
 
+/**
+ * Every window event after which the web app's view is fitted to the window
+ * again. Listening to `resize` alone left a Windows window's view at a size
+ * the window no longer had (12-06, after an update restart), running past the
+ * window's bottom edge and cutting off the composer and the account button.
+ * Maximizing, restoring, showing and leaving full screen each change the
+ * content size, so each fits the view itself rather than trusting a `resize`
+ * to follow.
+ */
+export const VIEW_LAYOUT_EVENTS = [
+  "resize",
+  "resized",
+  "maximize",
+  "unmaximize",
+  "restore",
+  "show",
+  "enter-full-screen",
+  "leave-full-screen",
+] as const;
+
+/** How long after an event the view is fitted a second time, once the size has settled. */
+export const VIEW_REFIT_DELAY_MS = 50;
+
 /** Where the web app's view sits in a window whose content is this size. */
 export function appViewBounds(content: { width: number; height: number }): {
   x: number;

@@ -8,6 +8,7 @@ import {
   TITLE_STRIP_HEIGHT,
   titleStripHtml,
   titleStripWindowOptions,
+  VIEW_LAYOUT_EVENTS,
   WINDOW_BUTTON_GLYPH,
 } from "./title-strip";
 
@@ -19,6 +20,15 @@ describe("the window's title strip", () => {
       width: 1200,
       height: 800 - TITLE_STRIP_HEIGHT,
     });
+  });
+
+  it("fits the view again on every event that can change the window's size, not only resize", () => {
+    // Windows can maximize, restore or show a window without a resize that
+    // reports its new size; a view left at the old size runs past the
+    // window's bottom and hides the composer (12-06).
+    for (const event of ["resize", "maximize", "unmaximize", "restore", "show", "leave-full-screen"]) {
+      expect(VIEW_LAYOUT_EVENTS).toContain(event);
+    }
   });
 
   it("never gives the view a negative size while a window is collapsing", () => {
