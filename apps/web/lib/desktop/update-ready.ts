@@ -4,13 +4,6 @@ import { desktopBridge } from "@/lib/desktop/bridge";
 /** How often the page asks the shell about its updating. */
 export const UPDATE_STATUS_POLL_MS = 60_000;
 
-/** The words both apps draw the prompt with (`writing.md`). */
-export const RESTART_TO_UPDATE_WORDS = {
-  restart: "Restart to update",
-  ready: (version: string) => `Version ${version} is ready.`,
-  railLabel: (version: string) => `Restart to update to ${version}`,
-} as const;
-
 /**
  * What the page offers about the desktop app's own version:
  * - `restart`: a downloaded update waits; offer Restart to update.

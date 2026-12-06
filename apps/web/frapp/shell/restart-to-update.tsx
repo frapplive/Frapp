@@ -2,13 +2,14 @@
 
 import { Download, RotateCw } from "lucide-react";
 import { useDesktopDownloads } from "@repo/hooks";
+import { RESTART_TO_UPDATE_WORDS } from "@repo/validation";
 import { desktopBridge } from "@/lib/desktop/bridge";
 import {
   desktopDownloadUrl,
   desktopVersionIsBehind,
   shellDesktopPlatform,
 } from "@/lib/desktop/desktop-versions";
-import { RESTART_TO_UPDATE_WORDS, useDesktopUpdate } from "@/lib/desktop/update-ready";
+import { useDesktopUpdate } from "@/lib/desktop/update-ready";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
 
