@@ -30,6 +30,7 @@ import type { InboxKind, Waiting } from "../home.js";
 import { hrefOf, type PullRow } from "../work.js";
 import { githubUrl } from "../github.js";
 import { agentRow } from "./agent-view-pages.js";
+import { READY_WORD } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { agoInline, CARDS_PATH, count, emptyRow, escapeHtml, face, heading, icon, post, shell, STALLS_PATH, status } from "./pages.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
@@ -44,6 +45,10 @@ interface Drawn {
   /** What was not done about one card, said on it. */
   problem?: { card: number; words: string } | undefined;
 }
+
+/** What was not done about this card, if that is what the last press was about. */
+const problemFor = (drawn: Drawn, card: number) =>
+  drawn.problem?.card === card ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
 
 const issueLink = (card: Card) => `<a href="${hrefOf({ isPull: false, number: card.issue })}">Issue <span class="mono">#${card.issue}</span></a>${card.title ? ` · ${escapeHtml(card.title)}` : ""}`;
 
@@ -68,7 +73,7 @@ function openCard(card: Card, drawn: Drawn): string {
         : `<div class="opt off${option.recommended ? " rec" : ""}">${inner(option)}</div>`,
     )
     .join("");
-  const problem = drawn.problem?.card === card.id ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
+  const problem = problemFor(drawn, card.id);
   const answers = can
     ? post(drawn.session, action, options, ' class="cop" data-once') +
       post(
@@ -193,7 +198,7 @@ function factCard(card: Card, drawn: Drawn): string {
     : "";
   const plan = card.planBody ? `<details class="cx" id="card-plan-${card.id}"><summary>Read the whole plan</summary><div class="md">${markdown(card.planBody)}</div></details>` : "";
   const openPull = pull ? `<a class="cxl" href="${hrefOf({ isPull: true, number: pull.number })}">Open the PR</a>` : "";
-  const problem = drawn.problem?.card === card.id ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
+  const problem = problemFor(drawn, card.id);
   return (
     `<article class="cd cdf" id="card-${card.id}" aria-labelledby="card-q-${card.id}">` +
     kind +
@@ -297,7 +302,7 @@ const promptsSection = (accounts: Waiting["prompt"], session: Session) => rowsSe
  */
 function mergeRow(pull: PullRow, now: Date): string {
   return (
-    `<div class="r t ac" id="merge-${pull.number}">${status("ok", "Ready to merge")}` +
+    `<div class="r t ac" id="merge-${pull.number}">${status("ok", READY_WORD.ready)}` +
     `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: true, number: pull.number })}">${escapeHtml(pull.title)}</a><div class="mt el">Pull request <span class="mono">#${pull.number}</span> · ${escapeHtml(pull.author)} · ${escapeHtml(agoInline(pull.changedAt, now))}</div></div>` +
     `<div class="ra"><a class="btn gh sm" href="${githubUrl(pull.number, true)}" target="_blank" rel="noreferrer" aria-label="Merge #${pull.number} on GitHub">${icon("out")}<span>Merge on GitHub</span></a></div></div>`
   );

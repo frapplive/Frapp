@@ -26,7 +26,7 @@
  */
 
 import type { Db } from "./db.js";
-import { GithubRefused, type GithubApp } from "./github-app.js";
+import { GithubRefused, isGone, type GithubApp } from "./github-app.js";
 import { issueNumberAtEnd } from "./github-http.js";
 import { createPullDetails } from "./github-pulls.js";
 
@@ -440,7 +440,7 @@ export function createGithubCopy({
       const { body } = await app.get<GithubIssue>(`/issues/${number}`);
       await storeItems(db, [body], now());
     } catch (error) {
-      if (!(error instanceof GithubRefused) || (error.status !== 404 && error.status !== 410)) throw error;
+      if (!isGone(error)) throw error;
       await db.query("delete from console.github_items where number = $1", [number]);
     }
   };

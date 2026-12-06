@@ -30,12 +30,10 @@ import { dayIn } from "./day.js";
 import type { Db } from "./db.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { storeItems, type GithubIssue } from "./github-copy.js";
-import { isByHand } from "./work.js";
+import { isByHand, isPriority, STATE_LABEL, STATE_LABELS, type BoardState, type Priority } from "./work.js";
 
-/** The tracker's priority labels, most urgent first. */
-export const PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
-export type Priority = (typeof PRIORITIES)[number];
-export const isPriority = (value: string): value is Priority => (PRIORITIES as readonly string[]).includes(value);
+/** The priority labels and the board's state labels are defined in work.ts, which reads them too. */
+export { BOARD_STATES, isPriority, PRIORITIES } from "./work.js";
 
 /** What an issue is, where the tracker has a label for it. */
 export const KINDS = ["bug", "enhancement"] as const;
@@ -46,15 +44,6 @@ export const TEXT_MAX = 60_000;
 
 type CloseReason = "completed" | "not_planned";
 
-/**
- * Where an open issue can be put on the board. The Backlog is the one without
- * a label. `parked` is not one of these: it is the owner's hold, a label that
- * sits on top of a state. Only `park` adds it, for the owner alone, and nothing here removes it.
- */
-export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
-type BoardState = (typeof BOARD_STATES)[number];
-const STATE_LABEL: Record<BoardState, string | null> = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review" };
-const STATE_LABELS = new Set(Object.values(STATE_LABEL).filter((label): label is string => label !== null));
 /** The owner's hold, and the watchdogs' live alerts. */
 const PARKED = "parked";
 const INCIDENT = "incident";

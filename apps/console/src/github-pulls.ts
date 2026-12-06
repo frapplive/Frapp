@@ -21,7 +21,7 @@
  */
 
 import type { Db } from "./db.js";
-import { GithubRefused, type GithubApp } from "./github-app.js";
+import { GithubRefused, isGone, type GithubApp } from "./github-app.js";
 
 /** The most pull requests one pass reads. The rest wait for the next, the longest unread first. */
 export const DUE_AT_MOST = 40;
@@ -230,7 +230,7 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
       pull = (await app.get<GithubPull>(`/pulls/${number}`)).body;
     } catch (error) {
       // Gone from this repository. Its row in the copy is the item's own reading to drop.
-      if (error instanceof GithubRefused && (error.status === 404 || error.status === 410)) return null;
+      if (isGone(error)) return null;
       throw error;
     }
     const sha = pull?.head?.sha;

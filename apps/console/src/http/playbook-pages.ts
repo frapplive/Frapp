@@ -8,6 +8,8 @@ import { AREA_MOST, LESSON_TEXT_MOST, TOOL_MOST, WHERE_MOST, type Lesson, type L
 import type { Session } from "../sessions.js";
 import { hrefOf } from "../work.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+import { account, person } from "./who.js";
+import { problemRow } from "./work-pages.js";
 
 const SHELF_WORD: Record<Shelf, string> = { in_use: "In use", ready: "Ready for the repo", in_repo: "In the repo", retired: "Retired" };
 const SHELF_EMPTY: Record<Shelf, string> = {
@@ -35,8 +37,7 @@ function listHref(view: PlaybookView, change: Partial<Record<Key, string | null>
 }
 
 /** An agent's account is a rounded square, a person a circle, as everywhere in the console. */
-const writer = (lesson: Pick<Lesson, "label" | "login">) =>
-  `<span class="who">${face(lesson.label ?? lesson.login, true, lesson.label !== null)}<span class="el">${escapeHtml(lesson.label ?? lesson.login)}</span></span>`;
+const writer = (lesson: Pick<Lesson, "label" | "login">) => (lesson.label === null ? person(lesson.login) : account(lesson.label));
 
 const tally = (lesson: Pick<Lesson, "confirmed" | "disputed">) =>
   lesson.confirmed || lesson.disputed
@@ -132,7 +133,7 @@ const issueLink = (from: FromIssue) =>
 
 const verdictRow = (verdict: Verdict, now: Date) =>
   `<div class="r t top">${status(verdict.held ? "ok" : "bad", verdict.held ? "Held" : "Did not hold")}` +
-  `<div class="bx"><div class="pre">${escapeHtml(verdict.why)}</div>` +
+  `<div class="bx"><div class="wr">${escapeHtml(verdict.why)}</div>` +
   `<div class="mt">${escapeHtml(verdict.label)}${verdict.issue === null ? "" : ` · <span class="mono">#${verdict.issue}</span>`} · <span title="${escapeHtml(writtenDate(verdict.at))}">${escapeHtml(agoInline(verdict.at, now))}</span></div></div></div>`;
 
 export interface LessonView {
@@ -150,7 +151,7 @@ function lessonBody(session: Session, view: LessonView): string {
   const byline =
     `<div class="mid by1">${face(lesson.label ?? lesson.login, true, lesson.label !== null)}<span class="wh">${escapeHtml(lesson.label ?? lesson.login)}</span>` +
     `<span class="el">wrote this${lesson.label ? ` for ${escapeHtml(lesson.login)}` : ""}, ${escapeHtml(agoInline(lesson.createdAt, now))}</span></div>`;
-  const text = (title: string, value: string) => `<section class="st"><div class="sec">${title}</div><div class="grp pad"><p class="pre">${escapeHtml(value)}</p></div></section>`;
+  const text = (title: string, value: string) => `<section class="st"><div class="sec">${title}</div><div class="grp pad"><p class="wr">${escapeHtml(value)}</p></div></section>`;
   const found = section("What agents found", view.verdicts.length ? view.verdicts.map((verdict) => verdictRow(verdict, now)).join("") : emptyRow("No agent has tested it yet."), {
     count: lesson.confirmed + lesson.disputed,
   });
@@ -256,7 +257,7 @@ export function lessonDialog(session: Session, action: string, back: string, tit
       `<div class="hd"><h2 id="lesson-form">${title}</h2><span class="fx"></span>` +
         `<a class="ib" href="${back}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
         `<div class="dbd pbf">` +
-        (problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(problem)}</span></div></div>` : "") +
+        problemRow(problem) +
         area("doNext", "Next time", true) +
         area("whatHappened", "What happened") +
         `<div class="three">${line("area", "Area", `maxlength="${AREA_MOST}"`)}${line("tool", "Tool or command", `maxlength="${TOOL_MOST}"`)}${line("issue", "From issue", `inputmode="numeric" pattern="[0-9]{1,9}" maxlength="9"`)}</div>` +

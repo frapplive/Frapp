@@ -24,18 +24,17 @@ import {
 } from "./agent-talk.js";
 import { NotValid } from "./github-act.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
-import { hrefOf, item as readItem, underEpic, type Linked } from "./work.js";
+import { hrefOf, underEpic, type Item, type Linked } from "./work.js";
 
 const linkedOf = (linked: Linked | null) => (linked ? { number: linked.number, title: linked.title, state: linked.state } : null);
 
-/** An issue the copy holds, or the words for why not. */
-async function held(context: ToolContext, number: number) {
-  const found = await readItem(context.db, number);
-  if (!found) throw new NotValid(`The console's copy of GitHub has no #${number}.`);
-  return found;
+/** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
+interface Kit {
+  /** An issue or pull request the copy holds, or the words for why not. */
+  held(context: ToolContext, number: number): Promise<Item>;
 }
 
-export const TALK_TOOLS: Tool[] = [
+export const talkTools = ({ held }: Kit): Tool[] => [
   tool({
     name: "list_agents",
     title: "See who is working on what",
