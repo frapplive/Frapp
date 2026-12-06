@@ -102,15 +102,19 @@ function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
  * A direct conversation's menu, wired: its rows for the header's More, and
  * what they open (the sheet of notification levels, the question before it
  * leaves the list) to draw beside the screen. Leaving goes back to
- * Messages, as web's does.
+ * Messages, as web's does. A channel (`null`) has none: no rows, and
+ * nothing to draw.
  */
-export function useConversationMenu(channel: {
-  id: string;
-  type: string;
-  hidden?: boolean;
-  /** As Messages names it: the other person, or the group. */
-  title: string;
-}): { entries: MenuEntry[]; node: React.ReactNode } {
+export function useConversationMenu(
+  conversation: {
+    id: string;
+    type: string;
+    hidden?: boolean;
+    /** As Messages names it: the other person, or the group. */
+    title: string;
+  } | null,
+): { entries: MenuEntry[]; node: React.ReactNode } {
+  const channel = conversation ?? { id: "", type: "", title: "" };
   const channelId = channel.id;
   const group = channel.type === "GROUP_DM";
   const notify = useNotificationLevel(channelId, () =>
@@ -125,17 +129,19 @@ export function useConversationMenu(channel: {
   const [picking, setPicking] = useState(false);
   const [leaving, setLeaving] = useState(false);
 
-  const entries = conversationMenu({
-    group,
-    hidden: channel.hidden === true,
-    notify,
-    pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
-    on: {
-      notify: () => setPicking(true),
-      pinToTop: (pinned) => pinToTop({ channelId, pinned }),
-      leave: () => setLeaving(true),
-    },
-  });
+  const entries = !conversation
+    ? []
+    : conversationMenu({
+        group,
+        hidden: channel.hidden === true,
+        notify,
+        pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
+        on: {
+          notify: () => setPicking(true),
+          pinToTop: (pinned) => pinToTop({ channelId, pinned }),
+          leave: () => setLeaving(true),
+        },
+      });
 
   const leaveNow = () =>
     leave(channelId, {
@@ -203,5 +209,5 @@ export function useConversationMenu(channel: {
       />
     </>
   );
-  return { entries, node };
+  return { entries, node: conversation ? node : null };
 }

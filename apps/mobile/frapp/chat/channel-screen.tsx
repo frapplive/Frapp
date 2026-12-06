@@ -128,6 +128,10 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
       ? conversationTitle(channel, viewerId, byId)
       : channel.name
     : "";
+  // A direct conversation's own three dots; a channel has none here.
+  const menu = useConversationMenu(
+    channel && direct ? { ...channel, title: name } : null,
+  );
   // Which channels are Always formal, for the density every row reads
   // (`resolveChannelDensity`). Today's chat copies them from its own list.
   useEffect(() => {
@@ -136,18 +140,16 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
   return (
     <ConversationFrame
       header={
-        channel && direct ? (
-          <DirectHeader channel={channel} title={name} backTo={backTo} />
-        ) : (
-          <Header
-            lead="back"
-            backTo={backTo}
-            title={name}
-            thing={name || undefined}
-          />
-        )
+        <Header
+          lead="back"
+          backTo={backTo}
+          title={name}
+          thing={name || undefined}
+          more={menu.entries}
+        />
       }
     >
+      {menu.node}
       {channel ? (
         <Conversation
           key={channel.id}
@@ -197,34 +199,6 @@ function useBackTo(direct: boolean): string | undefined {
   if (tab === "messages") return MESSAGES_PAGE_WORDS.title;
   if (tab === "chat") return CHANNEL_LIST_WORDS.list;
   return undefined;
-}
-
-/**
- * A direct conversation's header: the name Messages shows it by, the way
- * back to Messages, and its menu, whose sheet and question draw beside it.
- */
-function DirectHeader({
-  channel,
-  title,
-  backTo,
-}: {
-  channel: ScreenChannel;
-  title: string;
-  backTo: string | undefined;
-}) {
-  const menu = useConversationMenu({ ...channel, title });
-  return (
-    <>
-      <Header
-        lead="back"
-        backTo={backTo}
-        title={title}
-        thing={title || undefined}
-        more={menu.entries}
-      />
-      {menu.node}
-    </>
-  );
 }
 
 /**
