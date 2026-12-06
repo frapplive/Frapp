@@ -6,13 +6,13 @@ import {
   SANTA_HAT,
   menorahGlyph,
   type FlairGlyph,
-} from "@repo/theme/holiday-flair";
+} from "@repo/chat-core/holiday-flair";
 
 /**
  * The Holiday season's flair on the phone (#6149): a Santa hat on Chat home's
  * crest and on each message author's photo, and holly after their names,
  * or during Hanukkah a menorah lit to that night (#6521). The shapes are
- * `@repo/theme/holiday-flair`, which web draws too.
+ * `@repo/chat-core/holiday-flair`, which web draws too.
  *
  * `useHolidayFlairOn` is the one switch every site reads, and
  * `useHanukkahCandlesOn` picks menorah over holly. Specs stub both off

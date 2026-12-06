@@ -187,7 +187,7 @@ Never a text pill for a status, and the same status is the same symbol on both a
 An emoji anyone wrote, drawn as Google's Noto image from Frapp's own server, so it looks the same on every device (#6735).
 It is sized to its text (`size-emoji`, 1.25em), keeps the emoji's characters under the image for copying and screen readers, and falls back to the system's glyph when the image can't load.
 `EmojiText` draws a string with each emoji in it as one. Frapp's own words and controls still carry no emoji (§ 7 of the rulebook); this is for members' emoji only.
-Web only so far: the phone gets it with its new chat (#6450), from the same rules in `@repo/chat-core/emoji-image`.
+The phone has its twin (`apps/mobile/frapp/ui/emoji.tsx`), from the same rules in `@repo/chat-core/emoji-image`. Its images are not shipped in the app: each is fetched once from Frapp's own web address (`EXPO_PUBLIC_APP_URL` and web's `/emoji/<version>/` path) and kept on the phone's disk, so an emoji never seen before draws as the system's glyph while offline (Paul picked fetching over shipping about 21 MB of images, 2026-12-05). React Native has no em, so the phone's `Emoji` is told the type role of its text and sizes itself by `emoji.inText`; while an image loads its place is empty. Unlike web's, the phone's image has no characters under it and is hidden from a screen reader: whatever draws one names itself with the real characters (`accessibilityLabel`), as `Row`, `Header` and a message's row do. The phone's `Row` and `Header` draw an emoji in their title this way (`emojiText`), so every list row and screen title in the new look does, not only chat's.
 
 ### Emoji picker
 
