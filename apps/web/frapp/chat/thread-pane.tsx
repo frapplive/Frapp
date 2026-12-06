@@ -23,7 +23,9 @@ import {
   COMPOSER_WORDS,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
+  NO_DRAFT_PICKS,
   SIDE_PANE_WORDS,
+  type DraftPicks,
   type MentionPick,
 } from "@repo/validation";
 import { useMessageThread } from "@/lib/chat/use-message-thread";
@@ -111,9 +113,12 @@ export type ThreadTools = {
 /**
  * Unsent replies, by thread, for this tab: closing and reopening a thread,
  * or the window narrowing so it takes the middle, keeps what was being
- * typed, as today's thread does. Cleared when sent.
+ * typed, as today's thread does. Cleared when sent. The words and the `@`
+ * and `+` picks in them are one entry, so neither is kept without the
+ * other (#6844).
  */
-const threadDrafts = new Map<string, string>();
+const threadDrafts = new Map<string, { text: string; picks: DraftPicks }>();
+const NO_DRAFT = { text: "", picks: NO_DRAFT_PICKS };
 
 /** Within this of the bottom, a new reply keeps the list at its end. */
 const AT_END_WITHIN = 80;
@@ -168,16 +173,26 @@ export function ThreadPane({
   const rows = useMemo(() => decorateThread(blocked.rows), [blocked.rows]);
 
   const draftKey = `${channelId}:${rootId}`;
-  const [draft, setDraftState] = useState(
-    () => threadDrafts.get(draftKey) ?? "",
+  const [{ text: draft, picks: draftPicks }, setDraftState] = useState(
+    () => threadDrafts.get(draftKey) ?? NO_DRAFT,
   );
-  const setDraft = useCallback(
-    (text: string) => {
-      setDraftState(text);
-      if (text) threadDrafts.set(draftKey, text);
+  const keepDraft = useCallback(
+    (change: { text?: string; picks?: DraftPicks }) => {
+      const next = { ...(threadDrafts.get(draftKey) ?? NO_DRAFT), ...change };
+      // No words, no entry: the picks go with them.
+      if (next.text) threadDrafts.set(draftKey, next);
       else threadDrafts.delete(draftKey);
+      setDraftState(next.text ? next : NO_DRAFT);
     },
     [draftKey],
+  );
+  const setDraft = useCallback(
+    (text: string) => keepDraft({ text }),
+    [keepDraft],
+  );
+  const setDraftPicks = useCallback(
+    (picks: DraftPicks) => keepDraft({ picks }),
+    [keepDraft],
   );
   const [target, setTarget] = useState<ComposerTarget | null>(null);
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
@@ -541,7 +556,8 @@ export function ThreadPane({
           onTyping={thread.emitTyping}
           hold={isOffline ? SIDE_PANE_WORDS.offline : null}
           mentions={mentions}
-          draftKey={draftKey}
+          draftPicks={draftPicks}
+          onDraftPicksChange={setDraftPicks}
           onSend={(text, _attachments, mentionPicks) => {
             void sendReply(text, undefined, mentionPicks).then(({ error }) =>
               notSent(error),

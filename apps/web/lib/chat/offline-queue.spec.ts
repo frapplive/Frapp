@@ -326,30 +326,68 @@ describe("dexieOutboxStore", () => {
   describe("drafts", () => {
     it("round-trips and clears a draft for its own member", async () => {
       await saveDraft(ALICE, "chan-1", "half-written");
-      expect(await loadDraft(ALICE, "chan-1")).toBe("half-written");
+      expect((await loadDraft(ALICE, "chan-1")).body).toBe("half-written");
 
       await clearDraft(ALICE, "chan-1");
-      expect(await loadDraft(ALICE, "chan-1")).toBe("");
+      expect((await loadDraft(ALICE, "chan-1")).body).toBe("");
+    });
+
+    it("keeps a draft's picks in the row with its words (#6844)", async () => {
+      const picks = {
+        people: [{ user_id: "u-riley", label: "Riley Park" }],
+        tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+      };
+      await saveDraft(ALICE, "chan-1", "@Riley Park +Book the venue", picks);
+      expect(await loadDraft(ALICE, "chan-1")).toEqual({
+        body: "@Riley Park +Book the venue",
+        picks,
+      });
+
+      // Cleared with the words, by the one delete a send already makes.
+      await clearDraft(ALICE, "chan-1");
+      expect(await loadDraft(ALICE, "chan-1")).toEqual({
+        body: "",
+        picks: { people: [], tasks: [] },
+      });
+    });
+
+    it("stores only the picks the words still hold", async () => {
+      await saveDraft(ALICE, "chan-1", "Book the venue", {
+        people: [{ user_id: "u-riley", label: "Riley Park" }],
+        tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+      });
+      expect(await loadDraft(ALICE, "chan-1")).toEqual({
+        body: "Book the venue",
+        picks: { people: [], tasks: [] },
+      });
+    });
+
+    it("reads a row written before picks were stored as plain words", async () => {
+      await saveDraft(ALICE, "chan-1", "half-written");
+      expect((await loadDraft(ALICE, "chan-1")).picks).toEqual({
+        people: [],
+        tasks: [],
+      });
     });
 
     it("deletes the row when the draft is emptied rather than storing ''", async () => {
       await saveDraft(ALICE, "chan-1", "half-written");
       await saveDraft(ALICE, "chan-1", "");
-      expect(await loadDraft(ALICE, "chan-1")).toBe("");
+      expect((await loadDraft(ALICE, "chan-1")).body).toBe("");
     });
 
     it("does not show one member's draft to another", async () => {
       await saveDraft(ALICE, "chan-1", "alice's half-written message");
 
-      expect(await loadDraft(BOB, "chan-1")).toBe("");
+      expect((await loadDraft(BOB, "chan-1")).body).toBe("");
     });
 
     it("keeps each member's draft for the same channel separate", async () => {
       await saveDraft(ALICE, "chan-1", "alice's");
       await saveDraft(BOB, "chan-1", "bob's");
 
-      expect(await loadDraft(ALICE, "chan-1")).toBe("alice's");
-      expect(await loadDraft(BOB, "chan-1")).toBe("bob's");
+      expect((await loadDraft(ALICE, "chan-1")).body).toBe("alice's");
+      expect((await loadDraft(BOB, "chan-1")).body).toBe("bob's");
     });
 
     it("does not let one member clear another's draft", async () => {
@@ -358,7 +396,7 @@ describe("dexieOutboxStore", () => {
       await clearDraft(BOB, "chan-1");
       await createDexieOutboxStore(BOB).clearDraft("chan-1");
 
-      expect(await loadDraft(ALICE, "chan-1")).toBe(
+      expect((await loadDraft(ALICE, "chan-1")).body).toBe(
         "alice's half-written message",
       );
     });
@@ -368,7 +406,7 @@ describe("dexieOutboxStore", () => {
 
       // Same member, chapter-2 scope: the draft scope is the member alone, so
       // the row is theirs to read wherever they are.
-      expect(await loadDraft(ALICE_ELSEWHERE, "chan-1")).toBe(
+      expect((await loadDraft(ALICE_ELSEWHERE, "chan-1")).body).toBe(
         "written in chapter 1",
       );
     });
@@ -406,7 +444,7 @@ describe("dexieOutboxStore", () => {
       // The app opens the same database at its current version.
       expect(await createDexieOutboxStore(ALICE).listQueued()).toEqual([]);
       expect(await createDexieOutboxStore(BOB).listQueued()).toEqual([]);
-      expect(await loadDraft(ALICE, "chan-1")).toBe("");
+      expect((await loadDraft(ALICE, "chan-1")).body).toBe("");
     });
 
     it("opens and writes on a browser that never held a v1 database", async () => {
@@ -415,7 +453,7 @@ describe("dexieOutboxStore", () => {
       await saveDraft(ALICE, "chan-1", "half-written");
 
       expect(await alice.listQueued()).toHaveLength(1);
-      expect(await loadDraft(ALICE, "chan-1")).toBe("half-written");
+      expect((await loadDraft(ALICE, "chan-1")).body).toBe("half-written");
     });
   });
 

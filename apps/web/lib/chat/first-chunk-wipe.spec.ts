@@ -85,7 +85,7 @@ describe("wipeFirstChunkCache", () => {
     resetFirstChunkCacheForTests();
     await wipeFirstChunkCache();
 
-    expect(await loadDraft(ALICE, "chan-1")).toBe("half-written message");
+    expect((await loadDraft(ALICE, "chan-1")).body).toBe("half-written message");
     const chunk = await readFirstChunk(ALICE);
     expect(chunk.channels).toBeNull();
     expect(chunk.tails).toEqual([]);

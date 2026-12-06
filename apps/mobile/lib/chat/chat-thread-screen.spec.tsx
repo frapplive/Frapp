@@ -382,6 +382,8 @@ function channelState(
     retryPhoto: vi.fn(),
     draft: "",
     setDraft: vi.fn(),
+    draftPicks: { people: [], tasks: [] },
+    setDraftPicks: vi.fn(),
     restoreDraftFor: vi.fn(),
     sendError: null,
     reactionError: null,

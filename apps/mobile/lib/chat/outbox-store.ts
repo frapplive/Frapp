@@ -80,7 +80,17 @@ import type { ChatScope } from "./chat-scope";
  * by the old prefix — delete every live row instead.
  */
 const OUTBOX_PREFIX = "chat:v2:outbox:";
-const DRAFT_PREFIX = "chat:v2:draft:";
+/**
+ * `v3` since #6844: a draft is a JSON record of its words and the `@` and `+`
+ * picks in them, where `chat:v2:draft:` held the words as a bare string. A
+ * new prefix rather than JSON under the old one, because a bare string and a
+ * record can't be told apart for certain (a member may type `{"body":…}`),
+ * and a build from before the change (an update rolled back) would show the
+ * record as the member's draft. `draft-store.ts` reads a `v2` draft once, as
+ * words with nothing picked, and removes it.
+ */
+const DRAFT_PREFIX = "chat:v3:draft:";
+const WORDS_ONLY_DRAFT_PREFIX = "chat:v2:draft:";
 
 type Storage = Pick<typeof AsyncStorage, "getItem" | "setItem" | "removeItem">;
 
@@ -99,6 +109,14 @@ export function outboxKey(scope: ChatScope): string {
  */
 export function draftKey(scope: ChatScope, channelId: string): string {
   return `${DRAFT_PREFIX}${scope.userId}:${channelId}`;
+}
+
+/**
+ * Where the same draft lived as words alone, before #6844. Read once by
+ * `draft-store.ts` and removed; nothing writes it.
+ */
+export function wordsOnlyDraftKey(scope: ChatScope, channelId: string): string {
+  return `${WORDS_ONLY_DRAFT_PREFIX}${scope.userId}:${channelId}`;
 }
 
 /**

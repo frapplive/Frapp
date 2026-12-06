@@ -1,14 +1,18 @@
+import "fake-indexeddb/auto";
 import {
   cleanup,
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { COMPOSER_WORDS } from "@repo/validation";
+import { loadDraft } from "@/lib/chat/offline-queue";
+import { useChannelDraft } from "@/lib/chat/use-channel-draft";
 import { Composer, type ComposerTarget } from "./composer";
 import type { ComposerMentions } from "./mention-list";
 
@@ -33,6 +37,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+
+/** Whose drafts a stored composer keeps (`useChatDraftScope`). */
+const DRAFTS = { userId: "auth-alice" };
+vi.mock("@/lib/chat/chat-scope", () => ({
+  useChatDraftScope: () => DRAFTS,
 }));
 
 afterEach(cleanup);
@@ -386,6 +396,51 @@ describe("the composer's @ list (R6Composer)", () => {
     expect(onSend).toHaveBeenLastCalledWith("@Maya Kim", [], [
       { user_id: "u3", label: "Maya Kim" },
     ]);
+  });
+
+  it("sends the person picked in a draft that came back from storage (#6844)", async () => {
+    // As a conversation mounts it: the draft kept by `useChannelDraft`, in
+    // the real table. A second Cole Hartman would otherwise be told apart
+    // only by the pick, and a reload used to drop it.
+    function Stored({ onSend = vi.fn() }: { onSend?: () => void }) {
+      const kept = useChannelDraft("channel-a");
+      return (
+        <Composer
+          placeholder="Message # general"
+          draft={kept.draft}
+          onDraftChange={kept.setDraft}
+          draftPicks={kept.picks}
+          onDraftPicksChange={kept.setPicks}
+          target={null}
+          onCancelTarget={() => undefined}
+          onSend={onSend}
+          onSaveEdit={async () => undefined}
+          onTyping={() => undefined}
+          mentions={MENTIONS}
+        />
+      );
+    }
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    const first = render(<Stored />);
+    await user.type(field(), "@col{Enter}");
+    expect(field()).toHaveValue("@Cole Hartman ");
+    await waitFor(async () =>
+      expect((await loadDraft(DRAFTS, "channel-a")).picks.people).toEqual([
+        { user_id: "u1", label: "Cole Hartman" },
+      ]),
+    );
+    first.unmount();
+
+    render(<Stored onSend={onSend} />);
+    await waitFor(() => expect(field()).toHaveValue("@Cole Hartman "));
+    await user.click(field());
+    await user.keyboard("{Enter}");
+    expect(onSend).toHaveBeenCalledWith(
+      "@Cole Hartman",
+      [],
+      [{ user_id: "u1", label: "Cole Hartman" }],
+    );
   });
 
   it("isn't offered inside an email address", async () => {

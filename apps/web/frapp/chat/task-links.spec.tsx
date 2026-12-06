@@ -1,4 +1,11 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import "fake-indexeddb/auto";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +15,8 @@ import {
   taskMentionSuggestions,
   taskMentionToken,
 } from "@repo/validation";
+import { loadDraft } from "@/lib/chat/offline-queue";
+import { useChannelDraft } from "@/lib/chat/use-channel-draft";
 import { Composer, type ComposerTarget } from "./composer";
 import type { ComposerMentions } from "./mention-list";
 import { MessageBody } from "./message-body";
@@ -43,6 +52,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNowDate: () => state.now,
   useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),
+}));
+
+/** Whose drafts the stored composer keeps (`useChatDraftScope`). */
+const DRAFTS = { userId: "auth-alice" };
+vi.mock("@/lib/chat/chat-scope", () => ({
+  useChatDraftScope: () => DRAFTS,
 }));
 
 const RIDE = "11111111-1111-4111-8111-111111111111";
@@ -91,17 +106,13 @@ function Harness({
   onSaveEdit = vi.fn(async () => undefined),
   target = null,
   mentions = MENTIONS,
-  draftKey = null,
-  initialDraft = "",
 }: {
   onSend?: (...args: unknown[]) => void;
   onSaveEdit?: (...args: unknown[]) => Promise<void>;
   target?: ComposerTarget | null;
   mentions?: ComposerMentions | null;
-  draftKey?: string | null;
-  initialDraft?: string;
 }) {
-  const [draft, setDraft] = useState(initialDraft);
+  const [draft, setDraft] = useState("");
   return (
     <Composer
       placeholder="Message # general"
@@ -113,7 +124,35 @@ function Harness({
       onSaveEdit={onSaveEdit}
       onTyping={() => undefined}
       mentions={mentions}
-      draftKey={draftKey}
+    />
+  );
+}
+
+/**
+ * The composer as a conversation mounts it: its draft kept by
+ * `useChannelDraft`, in the real table (fake-indexeddb).
+ */
+function StoredHarness({
+  channelId,
+  onSend,
+}: {
+  channelId: string;
+  onSend?: (...args: unknown[]) => void;
+}) {
+  const kept = useChannelDraft(channelId);
+  return (
+    <Composer
+      placeholder="Message # general"
+      draft={kept.draft}
+      onDraftChange={kept.setDraft}
+      draftPicks={kept.picks}
+      onDraftPicksChange={kept.setPicks}
+      target={null}
+      onCancelTarget={() => undefined}
+      onSend={onSend ?? vi.fn()}
+      onSaveEdit={vi.fn(async () => undefined)}
+      onTyping={() => undefined}
+      mentions={MENTIONS}
     />
   );
 }
@@ -275,20 +314,53 @@ describe("the composer's + list (R6Composer)", () => {
     expect(onSend).toHaveBeenCalledWith(taskMentionToken(RISK), [], []);
   });
 
-  it("keeps a draft's picks with its words when the composer comes back", async () => {
+  it("sends the task's token for a draft that came back from storage (#6844)", async () => {
+    // The page reloading, as far as the draft can tell: the composer and the
+    // hook that keeps its draft are gone, and only the stored row is left.
     const onSend = vi.fn();
     const user = userEvent.setup();
-    const first = render(<Harness draftKey="channel-a" />);
+    const first = render(<StoredHarness channelId="channel-a" />);
     await user.type(field(), "+rid");
     await user.keyboard("{Enter}");
     const words = field().value;
-    first.unmount();
-    render(
-      <Harness onSend={onSend} draftKey="channel-a" initialDraft={words} />,
+    expect(words).toBe("+Ride list for formal ");
+    await waitFor(async () =>
+      expect((await loadDraft(DRAFTS, "channel-a")).picks.tasks).toEqual([
+        { task_id: RIDE, label: "+Ride list for formal" },
+      ]),
     );
+    first.unmount();
+
+    render(<StoredHarness channelId="channel-a" onSend={onSend} />);
+    await waitFor(() => expect(field().value).toBe(words));
     await user.click(field());
     await user.keyboard("{Enter}");
     expect(onSend).toHaveBeenCalledWith(taskMentionToken(RIDE), [], []);
+    // Sent: the words and the picks are both spent.
+    expect(field().value).toBe("");
+    await waitFor(async () =>
+      expect(await loadDraft(DRAFTS, "channel-a")).toEqual({
+        body: "",
+        picks: { people: [], tasks: [] },
+      }),
+    );
+  });
+
+  it("keeps each channel's picks with that channel's draft", async () => {
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    const view = render(<StoredHarness channelId="channel-c" />);
+    await user.type(field(), "+rid");
+    await user.keyboard("{Enter}");
+    await waitFor(async () =>
+      expect((await loadDraft(DRAFTS, "channel-c")).body).not.toBe(""),
+    );
+
+    // Another channel, with the same label typed by hand: nothing picked.
+    view.rerender(<StoredHarness channelId="channel-d" onSend={onSend} />);
+    await waitFor(() => expect(field().value).toBe(""));
+    await user.type(field(), "+Ride list for formal{Escape}{Enter}");
+    expect(onSend).toHaveBeenCalledWith("+Ride list for formal", [], []);
   });
 
   it("lists tasks in a composer with no one to @, as the New message pane is", async () => {

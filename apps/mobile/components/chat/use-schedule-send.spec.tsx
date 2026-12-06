@@ -257,13 +257,20 @@ describe("useScheduleSend", () => {
         reject = no;
       }),
     );
-    const { out, props, sheet, rerender } = setup();
+    // The picks in the draft as the sheet opened go back with its words
+    // (#6844), not whatever the channel on screen now holds.
+    const draftPicks = { people: [JANE], tasks: [] };
+    const { out, props, sheet, rerender } = setup({ draftPicks });
     act(() => out.current!.openSchedule!());
     let pending!: Promise<void>;
     act(() => {
       pending = sheet().props.onSchedule(new Date());
     });
-    rerender({ channelId: "dues", draft: "" });
+    rerender({
+      channelId: "dues",
+      draft: "",
+      draftPicks: { people: [], tasks: [] },
+    });
     await act(async () => {
       reject(new Error("refused"));
       await pending.catch(() => {});
@@ -271,6 +278,7 @@ describe("useScheduleSend", () => {
     expect(props.restoreDraftFor).toHaveBeenCalledWith(
       "general",
       "@Jane chapter is at 8",
+      draftPicks,
     );
     expect(props.setDraft).toHaveBeenCalledTimes(1);
   });

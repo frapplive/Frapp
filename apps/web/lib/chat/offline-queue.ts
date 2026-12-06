@@ -90,6 +90,13 @@ import type {
 } from "@repo/chat-core/adapters";
 // The tenant scope has one home, shared with the first-chunk read cache.
 import type { ChatDraftScope, ChatScope } from "./chat-scope";
+import {
+  draftPicksFrom,
+  draftPicksIn,
+  hasDraftPicks,
+  NO_DRAFT_PICKS,
+  type DraftPicks,
+} from "@repo/validation";
 
 /** The IndexedDB database holding drafts and the outbox, and only those. */
 export const CHAT_OUTBOUND_DB_NAME = "frapp-chat";
@@ -98,7 +105,18 @@ interface DraftRow {
   userId: string;
   channelId: string;
   body: string;
+  /**
+   * The `@` and `+` picks the body holds (#6844). Not indexed, so adding it
+   * needed no version; a row written before it reads as no picks.
+   */
+  picks?: DraftPicks;
   updatedAt: number;
+}
+
+/** A channel's draft as stored: its words and the picks in them. */
+export interface StoredDraft {
+  body: string;
+  picks: DraftPicks;
 }
 
 /**
@@ -227,10 +245,16 @@ function toPortRow(row: StoredOutboxRow): OutboxRow {
   return port;
 }
 
+/**
+ * Writes a channel's draft: its words, and with them the picks those words
+ * still hold (`draftPicksIn`), in the one row, so neither outlives the other.
+ * An empty body removes the row.
+ */
 export async function saveDraft(
   scope: ChatDraftScope,
   channelId: string,
   body: string,
+  picks: DraftPicks = NO_DRAFT_PICKS,
 ): Promise<void> {
   const db = getChatDB();
   if (!db) return;
@@ -238,10 +262,12 @@ export async function saveDraft(
     await db.drafts.delete([scope.userId, channelId]);
     return;
   }
+  const held = draftPicksIn(body, picks);
   await db.drafts.put({
     userId: scope.userId,
     channelId,
     body,
+    ...(hasDraftPicks(held) ? { picks: held } : {}),
     updatedAt: Date.now(),
   });
 }
@@ -249,11 +275,12 @@ export async function saveDraft(
 export async function loadDraft(
   scope: ChatDraftScope,
   channelId: string,
-): Promise<string> {
+): Promise<StoredDraft> {
   const db = getChatDB();
-  if (!db) return "";
+  if (!db) return { body: "", picks: NO_DRAFT_PICKS };
   const row = await db.drafts.get([scope.userId, channelId]);
-  return row?.body ?? "";
+  if (!row?.body) return { body: "", picks: NO_DRAFT_PICKS };
+  return { body: row.body, picks: draftPicksFrom(row.picks) };
 }
 
 export async function clearDraft(

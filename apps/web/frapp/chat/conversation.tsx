@@ -1202,7 +1202,8 @@ export function Conversation({
             }
             create={create}
             mentions={mentions}
-            draftKey={channelId}
+            draftPicks={chat.draftPicks}
+            onDraftPicksChange={chat.setDraftPicks}
           />
         ) : (
           <ComposerClosed

@@ -34,6 +34,7 @@ import {
   resetChatHintsForTest,
   taskKeys,
 } from "@repo/hooks";
+import { NO_DRAFT_PICKS, type DraftPicks } from "@repo/validation";
 import { SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
 import { emptyCache, upsertOptimistic } from "@repo/chat-core/cache";
 import {
@@ -101,7 +102,8 @@ const mocks = vi.hoisted(() => {
     setMessagePinned: vi.fn<(ctx: unknown, args: unknown) => Promise<void>>(),
     bootChatAdapters: vi.fn((): Promise<void> => Promise.resolve()),
     listForChannel: vi.fn(async () => [] as unknown[]),
-    draftLoad: vi.fn(async () => ""),
+    draftLoad: vi.fn<(channelId?: string) => Promise<string>>(async () => ""),
+    draftPicks: new Map<string, DraftPicks>(),
     draftSave: vi.fn(async () => undefined),
     draftClear: vi.fn(async () => undefined),
     subscribe: vi.fn(),
@@ -245,7 +247,12 @@ beforeEach(() => {
     // rather than importing a process-wide singleton.
     outbox: { listForChannel: mocks.listForChannel },
     drafts: {
-      load: mocks.draftLoad,
+      // The store answers a draft's words and its picks as one record; the
+      // specs set the words on `draftLoad` and the picks in `draftPicks`.
+      load: async (channelId: string) => ({
+        body: await mocks.draftLoad(channelId),
+        picks: mocks.draftPicks.get(channelId) ?? NO_DRAFT_PICKS,
+      }),
       save: mocks.draftSave,
       clear: mocks.draftClear,
     },
@@ -253,6 +260,7 @@ beforeEach(() => {
   mocks.bootChatAdapters.mockImplementation(() => Promise.resolve());
   mocks.sendMessage.mockImplementation(async () => ({}));
   mocks.draftLoad.mockImplementation(async () => "");
+  mocks.draftPicks.clear();
   mocks.statusListeners.length = 0;
   mocks.subscribeStatus.mockImplementation((cb: (status: unknown) => void) => {
     mocks.statusListeners.push(cb);
@@ -678,7 +686,11 @@ describe("send() and the draft debounce", () => {
     });
 
     expect(mocks.draftSave).toHaveBeenCalledTimes(1);
-    expect(mocks.draftSave).toHaveBeenCalledWith(CHANNEL, "abc");
+    expect(mocks.draftSave).toHaveBeenCalledWith(
+      CHANNEL,
+      "abc",
+      NO_DRAFT_PICKS,
+    );
   });
 
   it("still persists a draft that is only typed, never sent", async () => {
@@ -697,7 +709,11 @@ describe("send() and the draft debounce", () => {
       await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_OVERSHOOT_MS);
     });
 
-    expect(mocks.draftSave).toHaveBeenCalledWith(CHANNEL, "just typing");
+    expect(mocks.draftSave).toHaveBeenCalledWith(
+      CHANNEL,
+      "just typing",
+      NO_DRAFT_PICKS,
+    );
   });
 });
 
@@ -2200,7 +2216,11 @@ describe("the draft held by the debounce (#6641)", () => {
     unmount();
 
     expect(mocks.draftSave).toHaveBeenCalledTimes(1);
-    expect(mocks.draftSave).toHaveBeenCalledWith(CHANNEL, "half a thou");
+    expect(mocks.draftSave).toHaveBeenCalledWith(
+      CHANNEL,
+      "half a thou",
+      NO_DRAFT_PICKS,
+    );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_OVERSHOOT_MS);
     });
@@ -2236,5 +2256,114 @@ describe("the draft held by the debounce (#6641)", () => {
     });
     unmount();
     expect(mocks.draftSave).not.toHaveBeenCalled();
+  });
+});
+
+describe("the picks in a draft (#6844)", () => {
+  const PICKS: DraftPicks = {
+    people: [{ user_id: "u-riley", label: "Riley Park" }],
+    tasks: [{ task_id: "task-1", label: "+Book the venue" }],
+  };
+
+  it("come back with the draft's words when the channel opens", async () => {
+    mocks.draftLoad.mockImplementation(async () => "see +Book the venue");
+    mocks.draftPicks.set(CHANNEL, PICKS);
+
+    const { result } = renderChannel();
+
+    await waitFor(() => expect(result.current.draft).toBe("see +Book the venue"));
+    expect(result.current.draftPicks).toEqual(PICKS);
+  });
+
+  it("are written in the same save as the words", async () => {
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    vi.useFakeTimers();
+
+    act(() => {
+      result.current.setDraft("see +Book the venue ");
+      result.current.setDraftPicks(() => PICKS);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRAFT_DEBOUNCE_OVERSHOOT_MS);
+    });
+
+    expect(mocks.draftSave).toHaveBeenCalledTimes(1);
+    expect(mocks.draftSave).toHaveBeenCalledWith(
+      CHANNEL,
+      "see +Book the venue ",
+      PICKS,
+    );
+  });
+
+  it("are written when the screen goes inside the debounce", async () => {
+    const { result, unmount } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    vi.useFakeTimers();
+
+    act(() => {
+      result.current.setDraft("+Book the venue");
+      result.current.setDraftPicks(() => PICKS);
+    });
+    unmount();
+
+    expect(mocks.draftSave).toHaveBeenCalledWith(
+      CHANNEL,
+      "+Book the venue",
+      PICKS,
+    );
+  });
+
+  it("go with the words when the send is queued", async () => {
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => {
+      result.current.setDraft("+Book the venue");
+      result.current.setDraftPicks(() => PICKS);
+    });
+
+    await act(async () => {
+      await result.current.send("a token", { restoreText: "+Book the venue" });
+    });
+
+    expect(result.current.draft).toBe("");
+    expect(result.current.draftPicks).toBe(NO_DRAFT_PICKS);
+    expect(mocks.draftClear).toHaveBeenCalledWith(CHANNEL);
+  });
+
+  it("come back with the words when the send couldn't be queued", async () => {
+    mocks.sendMessage.mockImplementation(async () => {
+      throw new Error("storage full");
+    });
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+    act(() => {
+      result.current.setDraft("+Book the venue");
+      result.current.setDraftPicks(() => PICKS);
+    });
+
+    await act(async () => {
+      await result.current.send("a token", { restoreText: "+Book the venue" });
+    });
+
+    expect(result.current.draft).toBe("+Book the venue");
+    expect(result.current.draftPicks).toEqual(PICKS);
+  });
+
+  it("puts a refused schedule's picks back with its words", async () => {
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    await act(async () => {
+      result.current.restoreDraftFor("channel-elsewhere", "+Book the venue", PICKS);
+    });
+
+    await waitFor(() =>
+      expect(mocks.draftSave).toHaveBeenCalledWith(
+        "channel-elsewhere",
+        "+Book the venue",
+        PICKS,
+      ),
+    );
   });
 });

@@ -53,7 +53,12 @@
  * Imports stay subpath-only for the same reason the runtime's do.
  */
 
-import type { ChatMessageFlag, MentionPick } from "@repo/validation";
+import {
+  NO_DRAFT_PICKS,
+  type ChatMessageFlag,
+  type DraftPicks,
+  type MentionPick,
+} from "@repo/validation";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
   useCallback,
@@ -426,12 +431,25 @@ export interface UseChatChannelResult {
   draft: string;
   setDraft: (body: string) => void;
   /**
-   * Puts `body` back as `channelId`'s saved draft, unless the member has
-   * written another there since: for a message that left the composer and
-   * then didn't go (a scheduled one the API refused, #4956) after the screen
-   * moved to another channel.
+   * The `@` and `+` picks in this channel's draft (#6844): loaded, saved and
+   * cleared with its words, in the one stored record, so a `+` label that
+   * comes back after a restart still sends its task. Per channel, as the
+   * draft is. `setDraftPicks` takes a change to the picks as they stand, so
+   * two picks made before a render both land.
    */
-  restoreDraftFor: (channelId: string, body: string) => void;
+  draftPicks: DraftPicks;
+  setDraftPicks: (change: (held: DraftPicks) => DraftPicks) => void;
+  /**
+   * Puts `body` back as `channelId`'s saved draft, with the picks in it,
+   * unless the member has written another there since: for a message that
+   * left the composer and then didn't go (a scheduled one the API refused,
+   * #4956) after the screen moved to another channel.
+   */
+  restoreDraftFor: (
+    channelId: string,
+    body: string,
+    picks?: DraftPicks,
+  ) => void;
   /**
    * Last send failure. `null` once a fresh `send` is attempted or the
    * member switches channels (#1431 — this used to outlive a channel
@@ -677,6 +695,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
    * text it sent from a new message the member started meanwhile (#4141).
    */
   const latestDraftRef = useRef("");
+  // The picks in the draft, held and mirrored exactly as its words are.
+  const [draftPicksState, setDraftPicksState] =
+    useState<DraftPicks>(NO_DRAFT_PICKS);
+  const latestDraftPicksRef = useRef<DraftPicks>(NO_DRAFT_PICKS);
   const [photos, setPhotos] = useState<StagedPhoto[]>([]);
   /**
    * The upload behind each staged photo, by key. A ref, because a send reads
@@ -696,16 +718,19 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   useEffect(() => {
     if (!channelId) return;
     let cancelled = false;
-    void drafts.load(channelId).then((body) => {
+    void drafts.load(channelId).then(({ body, picks }) => {
       if (cancelled) return;
       latestDraftRef.current = body;
       setDraftState(body);
+      latestDraftPicksRef.current = picks;
+      setDraftPicksState(picks);
     });
     return () => {
       cancelled = true;
     };
   }, [channelId, drafts]);
   const draft = channelId ? draftState : "";
+  const draftPicks = channelId ? draftPicksState : NO_DRAFT_PICKS;
 
   /** Set while a send is in flight; see the re-entry guard in `send`. */
   const sendingRef = useRef(false);
@@ -825,7 +850,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** The write the debounce is holding, for the flush below. */
-  const heldDraftRef = useRef<{ channelId: string; body: string } | null>(null);
+  const heldDraftRef = useRef<{
+    channelId: string;
+    body: string;
+    picks: DraftPicks;
+  } | null>(null);
   const cancelDraftTimer = useCallback(() => {
     if (draftTimer.current) {
       clearTimeout(draftTimer.current);
@@ -842,9 +871,29 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     () => () => {
       const held = heldDraftRef.current;
       cancelDraftTimer();
-      if (held) void drafts.save(held.channelId, held.body);
+      if (held) void drafts.save(held.channelId, held.body, held.picks);
     },
     [channelId, cancelDraftTimer, drafts],
+  );
+
+  /**
+   * The one debounced write of the draft, words and picks together, as they
+   * stand now. Read here, not when the timer fires: by then the mirrors may
+   * hold another channel's draft.
+   */
+  const scheduleDraftSave = useCallback(
+    (forChannelId: string) => {
+      cancelDraftTimer();
+      const body = latestDraftRef.current;
+      const picks = latestDraftPicksRef.current;
+      heldDraftRef.current = { channelId: forChannelId, body, picks };
+      draftTimer.current = setTimeout(() => {
+        draftTimer.current = null;
+        heldDraftRef.current = null;
+        void drafts.save(forChannelId, body, picks);
+      }, DRAFT_SAVE_DEBOUNCE_MS);
+    },
+    [cancelDraftTimer, drafts],
   );
 
   const setDraft = useCallback(
@@ -852,21 +901,26 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       latestDraftRef.current = body;
       setDraftState(body);
       if (!channelId) return;
-      cancelDraftTimer();
-      heldDraftRef.current = { channelId, body };
-      draftTimer.current = setTimeout(() => {
-        draftTimer.current = null;
-        heldDraftRef.current = null;
-        void drafts.save(channelId, body);
-      }, DRAFT_SAVE_DEBOUNCE_MS);
+      scheduleDraftSave(channelId);
     },
-    [channelId, cancelDraftTimer, drafts],
+    [channelId, scheduleDraftSave],
+  );
+
+  const setDraftPicks = useCallback(
+    (change: (held: DraftPicks) => DraftPicks) => {
+      const picks = change(latestDraftPicksRef.current);
+      latestDraftPicksRef.current = picks;
+      setDraftPicksState(picks);
+      if (!channelId) return;
+      scheduleDraftSave(channelId);
+    },
+    [channelId, scheduleDraftSave],
   );
 
   const restoreDraftFor = useCallback(
-    (target: string, body: string) => {
+    (target: string, body: string, picks: DraftPicks = NO_DRAFT_PICKS) => {
       void drafts.load(target).then((held) => {
-        if (!held.trim()) return drafts.save(target, body);
+        if (!held.body.trim()) return drafts.save(target, body, picks);
       });
     },
     [drafts],
@@ -1043,6 +1097,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         cancelDraftTimer();
         latestDraftRef.current = "";
         setDraftState("");
+        latestDraftPicksRef.current = NO_DRAFT_PICKS;
+        setDraftPicksState(NO_DRAFT_PICKS);
         setSendError(null);
         const sent = new Set(keys);
         setPhotos((current) => current.filter((photo) => !sent.has(photo.key)));
@@ -1058,9 +1114,13 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // re-persists the draft after the send has already cleared it.
       cancelDraftTimer();
       // Clear optimistically so the composer empties the instant the bubble
-      // appears, then put the text back if the send never got anywhere.
+      // appears, then put the text back if the send never got anywhere. The
+      // picks in it go and come back with it.
+      const sentPicks = latestDraftPicksRef.current;
       latestDraftRef.current = "";
       setDraftState("");
+      latestDraftPicksRef.current = NO_DRAFT_PICKS;
+      setDraftPicksState(NO_DRAFT_PICKS);
       if (staged.length > 0) {
         const keys = new Set(staged.map((photo) => photo.key));
         setPhotos((current) => current.filter((photo) => !keys.has(photo.key)));
@@ -1117,6 +1177,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
             const restored = options?.restoreText ?? body;
             latestDraftRef.current = restored;
             setDraftState(restored);
+            latestDraftPicksRef.current = sentPicks;
+            setDraftPicksState(sentPicks);
             // Put the photos back too, or the member loses a photo that is
             // still sitting in the bucket with no way to reach it again.
             if (staged.length > 0) {
@@ -1631,6 +1693,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     retryPhoto,
     draft,
     setDraft,
+    draftPicks,
+    setDraftPicks,
     restoreDraftFor,
     sendError,
     reactionError,
