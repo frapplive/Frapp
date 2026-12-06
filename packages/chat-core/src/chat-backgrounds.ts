@@ -231,7 +231,7 @@ const PICKED_PAINTS: Record<
   // `@repo/validation`), so a sender's name stays AA in any colour a role can
   // wear (#6971, Paul's pick of 2026-12-06). Snow at 0.10 and glows at
   // 0.13/0.08 put Rose at 4.41:1 and Violet at 4.34:1 there; at 0.07 and
-  // 0.09/0.055 they measure 5.08:1 and 5.00:1 (the paints' spec and both
+  // 0.09/0.055 they measure 5.09:1 and 5.01:1 (the paints' spec and both
   // looks' AA guards measure it).
   holiday: {
     base: "#07130D",

@@ -122,7 +122,9 @@ describe("chat backgrounds", () => {
   // every role surface, the brightest being `cardHover`. Light text on a
   // pixel no brighter than that measures at least as high, so under this
   // ceiling every colour a role can wear, custom ones too, stays AA as a
-  // sender's name over any built-in (#6971).
+  // sender's name over any built-in (#6971). The legacy look's pixels are
+  // these (its ground is LEGACY_GROUND); the new look's guard checks its own
+  // ground's Plain and photo pixels.
   it("keeps every built-in's brightest pixel at or under cardHover", () => {
     const luminance = (hex: string) => relativeLuminance(parseHex(hex)!);
     const ceiling = luminance(ROLE_COLOR_SURFACES.cardHover);
@@ -133,6 +135,8 @@ describe("chat backgrounds", () => {
         );
       }
     }
+    const photo = chatBackgroundPhotoWorstPixelOn(LEGACY_GROUND);
+    expect(luminance(photo), `photo ${photo}`).toBeLessThanOrEqual(ceiling);
   });
 
   it("takes only Plain from the look: its window's colour", () => {

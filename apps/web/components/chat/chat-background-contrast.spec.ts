@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHex, relativeLuminance } from "@repo/color";
-import { ROLE_COLOR_PALETTE, ROLE_COLOR_SURFACES } from "@repo/validation";
+import { ROLE_COLOR_PALETTE } from "@repo/validation";
 import {
   CHAT_BACKGROUND_PAINTS,
   chatBackgroundPhotoWorstPixel,
@@ -25,9 +24,10 @@ import {
  * so it is measured against every seeded chapter colour.
  *
  * A sender's name is drawn in their role's colour, so every palette colour
- * is measured too, and every pixel is held no brighter than `cardHover`:
- * `isPaintableRoleColor` admits a custom colour only at AA there, so it
- * stays AA on anything darker (#6971).
+ * is measured too. A custom colour is covered by holding every pixel no
+ * brighter than `cardHover`, where `isPaintableRoleColor` already requires
+ * AA; this look's pixels are held to it in
+ * `packages/chat-core/src/chat-backgrounds.spec.ts` (#6971).
  */
 const TEXT_TOKENS = {
   foreground: TEXT.foreground,
@@ -57,8 +57,6 @@ function assertAllTextAA(pixel: string, label: string) {
   }
 }
 
-const luminance = (hex: string) => relativeLuminance(parseHex(hex)!);
-
 describe("chat backgrounds keep thread text AA", () => {
   for (const key of Object.keys(
     CHAT_BACKGROUND_PAINTS,
@@ -72,18 +70,5 @@ describe("chat backgrounds keep thread text AA", () => {
 
   it("on a photo under its scrim, at a pure white pixel", () => {
     assertAllTextAA(chatBackgroundPhotoWorstPixel(), "photo scrim");
-  });
-
-  it("no brighter than cardHover anywhere, so a custom role colour stays AA", () => {
-    const ceiling = luminance(ROLE_COLOR_SURFACES.cardHover);
-    const pixels = [
-      ...(
-        Object.keys(CHAT_BACKGROUND_PAINTS) as ChatBackgroundBuiltInKey[]
-      ).flatMap((key) => chatBackgroundSamples(key)),
-      chatBackgroundPhotoWorstPixel(),
-    ];
-    for (const pixel of pixels) {
-      expect(luminance(pixel), pixel).toBeLessThanOrEqual(ceiling);
-    }
   });
 });

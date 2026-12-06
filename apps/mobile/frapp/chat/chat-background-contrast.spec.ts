@@ -160,10 +160,28 @@ describe("a task's pill and code over a background", () => {
     }
   });
 
-  // Why it is opaque. If this empties, the see-through fill can return.
-  it("would not on a see-through fill: its faint facts", () => {
+  // Why each is opaque. If both lists empty, the see-through fill can
+  // return: a pill's faint facts, and a chapter-coloured link inside code.
+  it("would not on a see-through fill: a pill's faint facts, a link in code", () => {
     expect(underAA(color.textFaint, color.fillActive)).toContain(
       "holiday #36322E 3.85",
     );
+    expect(
+      ACCENT_TEXT.flatMap(([, text]) => underAA(text, color.fillActive)),
+    ).not.toEqual([]);
+  });
+});
+
+describe("a task's pill and code on plain", () => {
+  it("clears AA on the see-through fill it keeps there", () => {
+    const paints = chatBackgroundPaints(color.ground);
+    for (const pixel of chatBackgroundPaintSamples(paints.plain)) {
+      for (const [name, text] of Object.entries(TEXT_ON_A_PILL)) {
+        expect(
+          ratioOn(text, pixel, color.fillActive),
+          name,
+        ).toBeGreaterThanOrEqual(AA_NORMAL);
+      }
+    }
   });
 });
