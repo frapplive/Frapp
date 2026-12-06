@@ -781,6 +781,22 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toBeNull();
   });
 
+  it("does not take a message as a follow-up while the writer's account cannot answer", async () => {
+    const { db, connectionId } = await desk();
+    // Account A's task has not proved it runs a prompt that calls get_start, so @Claude cannot answer.
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
+    await answered(db, connectionId, asked.id);
+    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).not.toBeNull();
+    running = await start({ db, now: () => minutes(5), allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const page = await (await browser.get("/hub/dev")).text();
+    expect(page).not.toContain("data-follow-left");
+    const sent = (await (await browser.post("/hub/dev", { csrf: csrfOf(page), text: "thanks" }, { Origin: running.origin, Accept: "application/json" })).json()) as { id: number };
+    await behindSettled();
+    expect(await message(db, sent.id)).toMatchObject({ follows: null, answer: null });
+  });
+
   it("starts an answer for a follow-up with no @Claude, records what it follows, and lets it be asked again", async () => {
     let clock = NOON;
     const db = await testDatabase();
@@ -897,7 +913,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     for (let made = 1; made < STARTS_AN_HOUR - ANSWER_RESERVE; made += 1) await starts.start({ kind: "plan", issue: 100 + made, account, by: owner });
     expect((await starts.accounts())[0]).toMatchObject({ room: ANSWER_RESERVE, planRoom: 0 });
     expect(await refusal(starts.start({ kind: "plan", issue: 200, account, by: owner }))).toBe(
-      "Account A has started 7 plans and builds in the last hour; its last 3 starts of the hour are kept for Hub answers.",
+      "Account A has made 7 starts in the last hour; its last 3 starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.",
     );
     expect(await refusal(starts.start({ kind: "plan", issue: 200, account: null, by: owner }))).toMatch(/kept for Hub answers/);
     for (let made = 0; made < ANSWER_RESERVE; made += 1) {

@@ -25,7 +25,7 @@ import { NotValid } from "../github-act.js";
 import { asksClaude, channelExists, followsAnswer, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
 import type { Session } from "../sessions.js";
 import { isLimited, NotStarted, notStartable, promptCurrent, promptWords, type Account, type StartRow, type Starts } from "../starts.js";
-import { item, linkedMany } from "../work.js";
+import { linkedMany, startFacts } from "../work.js";
 import { accountAnchor } from "./prompt-pages.js";
 import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer, type NextIssue } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
@@ -123,13 +123,9 @@ export function createHubRoutes(host: HubHost) {
    * copy of GitHub does not have is left out, and its card offers only Open.
    */
   async function nextIssues(numbers: readonly number[]): Promise<Map<number, NextIssue>> {
-    const found = await Promise.all(
-      numbers.map(async (number) => {
-        const [one, plan] = await Promise.all([item(db, number), starts.planFor(number)]);
-        return one ? ([number, { refusal: notStartable(one), plan: plan?.id ?? null }] as const) : null;
-      }),
-    );
-    return new Map(found.filter((entry) => entry !== null));
+    // Two reads for every card on the page, whatever their number: a channel can hold 150 of them.
+    const [facts, plans] = await Promise.all([startFacts(db, numbers), starts.plansWaitingOn(numbers)]);
+    return new Map([...facts].map(([number, one]) => [number, { refusal: notStartable(one), plan: plans.get(number) ?? null }]));
   }
 
   /** Starts the answer to a message that asked `@Claude`, and records on the message what came of it. */
@@ -173,6 +169,19 @@ export function createHubRoutes(host: HubHost) {
     );
   };
 
+  /** Each person's writes, chained, so the next waits for the one before it is kept. */
+  const writing = new Map<number, Promise<unknown>>();
+  function oneAtATime<T>(githubId: number, work: () => Promise<T>): Promise<T> {
+    const before = writing.get(githubId) ?? Promise.resolve();
+    const mine = before.catch(() => undefined).then(work);
+    const settled = mine.catch(() => undefined);
+    writing.set(githubId, settled);
+    void settled.then(() => {
+      if (writing.get(githubId) === settled) writing.delete(githubId);
+    });
+    return mine;
+  }
+
   const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
   /** `location` is where the message is: said on a created answer, and kept with the form's one-time value (once.ts). */
   const json = (response: ServerResponse, status: number, body: unknown, location?: string) =>
@@ -182,10 +191,16 @@ export function createHubRoutes(host: HubHost) {
     const form = await host.requireCsrf(request, session, MAX_MESSAGE_BYTES);
     const typed = form.get("text") ?? "";
     let id: number;
-    // A message right after Claude answered this person is answered too, with no @Claude (part 2 of #7024).
-    const follow = asksClaude(typed) || !channelExists(channel) ? null : await followsAnswer(db, session.githubId, channel, now());
+    let follow: Awaited<ReturnType<typeof followsAnswer>> = null;
     try {
-      id = (await postMessage(db, { githubId: session.githubId, login: session.login }, { channel, text: typed, follows: follow?.follows ?? null }, now())).id;
+      // One person's messages are kept one at a time, so two sent together cannot both follow the same answer.
+      id = await oneAtATime(session.githubId, async () => {
+        // A message right after Claude answered this person is answered too, with no @Claude (part 2 of #7024), but only
+        // while their account can answer: the page then marks it, and a plain note is never stamped Not answered.
+        follow = asksClaude(typed) || !channelExists(channel) ? null : await followsAnswer(db, session.githubId, channel, now());
+        if (follow && cannotAnswer(await starts.accounts(), session, now())) follow = null;
+        return (await postMessage(db, { githubId: session.githubId, login: session.login }, { channel, text: typed, follows: follow?.follows ?? null }, now())).id;
+      });
     } catch (error) {
       if (!(error instanceof NotValid)) throw error;
       if (wantsJson(request)) return json(response, 422, { problem: error.message });

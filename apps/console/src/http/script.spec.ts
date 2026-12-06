@@ -418,6 +418,48 @@ describe("the Hub's channel (#6948)", () => {
     expect(([...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement).querySelector("[data-asking]")).toBeNull();
   });
 
+  it("keeps a follow-up's window open when its send is refused, and lets no swap reopen it while one is being sent (#7024 part 2)", async () => {
+    const source = run(
+      channel("")
+        .replace("data-chat-composer", 'data-chat-composer data-follow-left="600"')
+        .replace('<div class="cmp-box">', '<span class="cmp-to" data-chat-to>Claude</span><div class="cmp-box">')
+        .replace('<textarea class="cmp-in" name="text">', '<textarea class="cmp-in" name="text" placeholder="Reply to Claude" data-placeholder="Message #dev">'),
+    );
+    const mark = () => doc.querySelector("[data-chat-to]") as HTMLElement;
+    reply = { status: 422, json: { problem: "No." } };
+    type("and then?");
+    key({ key: "Enter" });
+    expect(mark().hidden).toBe(true);
+    await vi.advanceTimersByTimeAsync(0);
+    // Refused: the server would still answer the next one, so the mark is back.
+    expect(mark().hidden).toBe(false);
+    // While a follow-up is on its way, a swap drawn before it was kept still says the window is open: it is not believed.
+    let letGo: (value: unknown) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: { method?: string }) => {
+        if (options?.method === "POST") {
+          await new Promise((resolve) => (letGo = resolve));
+          return { status: 201, ok: true, redirected: false, json: async () => ({ id: 11 }) };
+        }
+        return { status: 200, ok: true, redirected: false, text: async () => `<!doctype html><html><head><title>New</title></head><body>${answer.html}</body></html>` };
+      }),
+    );
+    field().value = "";
+    type("and after?");
+    key({ key: "Enter" });
+    source.emit("open", {}, 1);
+    await settle();
+    answer.html = channel(`<div class="ml" id="m5">from someone</div>`).replace("data-chat-composer", 'data-chat-composer data-follow-left="500"');
+    source.emit("changed", { areas: ["talk"] });
+    await settle();
+    expect(mark().hidden).toBe(true);
+    letGo(undefined);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mark().hidden).toBe(true);
+    expect(field().placeholder).toBe("Message #dev");
+  });
+
   it("shuts a follow-up's window when its seconds run out (#7024 part 2)", async () => {
     run(channel("").replace("data-chat-composer", 'data-chat-composer data-follow-left="2"').replace('<div class="cmp-box">', '<span class="cmp-to" data-chat-to>Claude</span><div class="cmp-box">'));
     const mark = () => doc.querySelector("[data-chat-to]") as HTMLElement;

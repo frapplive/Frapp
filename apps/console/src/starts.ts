@@ -144,7 +144,7 @@ const usesReserve = (kind: AnyKind) => kind === "answer" || kind === "test";
 export const roomFor = (account: Pick<Account, "room" | "planRoom">, kind: AnyKind) => (usesReserve(kind) ? account.room : account.planRoom);
 /** Why a plan or build is refused while only the reserve is left. */
 const reserveWords = (label: string) =>
-  `${label} has started ${STARTS_AN_HOUR - ANSWER_RESERVE} plans and builds in the last hour; its last ${ANSWER_RESERVE} starts of the hour are kept for Hub answers.`;
+  `${label} has made ${STARTS_AN_HOUR - ANSWER_RESERVE} starts in the last hour; its last ${ANSWER_RESERVE} starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.`;
 /** How long the same kind of start on the same issue is taken for a second press. */
 const SAME_START_MINUTES = 10;
 /** A call to Anthropic ends, answered or not, well inside this; a row still marked as asked after it is one the console did not live to finish. */
@@ -415,6 +415,8 @@ export interface Starts {
   planPosted(issue: number, body: string, by: { githubId: number; login: string; label: string; session: string | null }, card?: PlanCard): Promise<number>;
   plansWaiting(limit?: number): Promise<Plan[]>;
   planFor(issue: number): Promise<Plan | null>;
+  /** The plan waiting on each of these issues, by issue: one query (a Hub answer's next steps). */
+  plansWaitingOn(issues: readonly number[]): Promise<Map<number, number>>;
   /** When the newest plan on an issue was posted, whatever became of it: a plan start posted before then has done its work (issue-now.ts). */
   lastPlanAt(issue: number): Promise<Date | null>;
   /** One plan by its number, with its words, whatever became of it. */
@@ -640,7 +642,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     if (!first) {
       // Said as the reserve when that is all that stands in the way: some account still has room, but only for answers.
       if (!usesReserve(ask.kind) && ready.some((account) => account.room > 0))
-        throw new NotStarted(`Every account has started ${STARTS_AN_HOUR - ANSWER_RESERVE} plans and builds in the last hour; the last ${ANSWER_RESERVE} starts of each hour are kept for Hub answers.`);
+        throw new NotStarted(`Every account has made ${STARTS_AN_HOUR - ANSWER_RESERVE} or more starts in the last hour; the last ${ANSWER_RESERVE} starts of each hour are kept for Hub answers.`);
       throw new NotStarted(`Every account has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
     }
     return first;
@@ -801,6 +803,14 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       return rows.map(toPlan);
     },
     planFor: (issue) => planFor(issue),
+    async plansWaitingOn(issues) {
+      if (!issues.length) return new Map();
+      const { rows } = await db.query<{ issue: number; id: string | number }>(
+        "select distinct on (issue) issue, id from console.agent_plans where issue = any($1::int[]) and state = 'waiting' order by issue, posted_at desc",
+        [[...new Set(issues)]],
+      );
+      return new Map(rows.map((row) => [Number(row.issue), Number(row.id)]));
+    },
     async lastPlanAt(issue) {
       const { rows } = await db.query<{ at: Date | string | null }>("select max(posted_at) as at from console.agent_plans where issue = $1", [issue]);
       const at = rows[0]?.at ?? null;

@@ -52,12 +52,14 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
   // is kept on this browser's own clock, and every live swap says it again, so a message from someone else shuts it at once.
   const chatTo = composer ? composer.querySelector("[data-chat-to]") : null;
   let followUntil = 0;
+  // Follow-ups still being sent: the window reads as shut meanwhile, and a swap drawn before one was kept cannot open it again.
+  let followSending = 0;
   function followSet(left) {
     followUntil = left ? Date.now() + Number(left) * 1000 : 0;
     followMark();
   }
   function followOpen() {
-    return Date.now() < followUntil;
+    return !followSending && Date.now() < followUntil;
   }
   // The mark shows while the typed text asks @Claude or the window is open: then the message will be answered.
   function followMark() {
@@ -98,7 +100,7 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     const nextWhy = next.querySelector("[data-chat-why]");
     if (why && nextWhy && !why.isEqualNode(nextWhy)) why.replaceChildren(...nextWhy.childNodes);
     const nextComposer = next.querySelector("form[data-chat-composer]");
-    if (composer && nextComposer) followSet(nextComposer.dataset.followLeft);
+    if (composer && nextComposer && !followSending) followSet(nextComposer.dataset.followLeft);
     if (follow) chatToBottom();
     else if (scroller) scroller.scrollTop = top;
     return true;
@@ -364,9 +366,12 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
       words.textContent = text;
       line.append(words);
       body.append(by, line);
-      // A follow-up is answered as an @Claude is, so it says so at once too; the window then shuts until Claude answers again.
-      if (new RegExp(CHAT_ASKS, "i").test(text) || followOpen()) body.append(askingLine());
-      followSet(0);
+      // A follow-up is answered as an @Claude is, so it says so at once too. Once it is kept the window shuts until Claude answers
+      // again; a send that is refused or lost leaves it as it was, since the server would still answer the next one.
+      const following = followOpen();
+      if (new RegExp(CHAT_ASKS, "i").test(text) || following) body.append(askingLine());
+      if (following) followSending += 1;
+      followMark();
       item.append(face, body);
       const none = chatLog.querySelector(".hb-none");
       if (none) none.remove();
@@ -383,8 +388,12 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
         if (!response.ok) return failed(item, answer.problem || "The console could not keep it. Try again.", text, value);
         item.classList.remove("pend");
         item.dataset.id = String(answer.id);
+        if (following) followUntil = 0;
       } catch (error) {
         failed(item, "No connection. Check the network and try again.", text, value);
+      } finally {
+        if (following) followSending -= 1;
+        followMark();
       }
     };
     const submit = () => {
