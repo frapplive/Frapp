@@ -99,6 +99,9 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
+    // The composer's plus (#6995): its own spec covers it.
+    useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+    useGifAvailability: () => ({ available: false, provider: "" }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useBookmarkedMessageIds: () => state.saved,
     useBookmarkMessage: () => ({ mutateAsync: state.bookmark }),
@@ -328,6 +331,7 @@ describe("a channel on the phone", () => {
       canSend: true,
       draft: "",
       setDraft: vi.fn(),
+      photos: [],
       send: vi.fn(async () => true),
       sendError: null,
       connection: "live",

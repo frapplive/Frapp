@@ -53,6 +53,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
+import { useComposerAttach } from "./composer-attach";
 import { useConversationMenu } from "./conversation-menu";
 import { useMessageActions } from "./message-actions";
 import type { RowKit } from "./message-row";
@@ -369,6 +370,9 @@ function Conversation({
     setFollow((count) => count + 1);
     void send(draft);
   }, [send, draft]);
+  // A GIF from the plus goes to the newest too.
+  const followSend = useCallback(() => setFollow((count) => count + 1), []);
+  const attach = useComposerAttach(chat, channel.id, followSend);
 
   if (chat.unavailable) {
     return (
@@ -448,6 +452,7 @@ function Conversation({
             onSend={sendDraft}
             canSend={chat.canSend}
             error={chat.sendError}
+            attach={attach}
           />
         )}
       </View>

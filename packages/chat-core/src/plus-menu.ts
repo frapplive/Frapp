@@ -317,15 +317,22 @@ export function plusMenuModel(ctx: PlusMenuContext): PlusMenuModel {
   };
 }
 
+/**
+ * Beside a row that needs the network while there is none: a form with no
+ * outbox behind it, or the phone's Photo and GIF (photos upload live, and
+ * GIF search needs the network).
+ */
+export const PLUS_MENU_RECONNECT = "Reconnect first";
+
 function rowDisabledReason(
   command: PlusMenuCommand,
   ctx: PlusMenuContext,
 ): string | null {
   // A poll or a Find a time goes through the outbox, so it works offline.
-  if (ctx.offline && !QUEUED_COMMANDS.has(command)) return "Reconnect first";
+  if (ctx.offline && !QUEUED_COMMANDS.has(command)) return PLUS_MENU_RECONNECT;
   // The module read only holds back a form that needs a module.
   if (rowModule(command)) {
-    if (ctx.moduleStatus === "offline") return "Reconnect first";
+    if (ctx.moduleStatus === "offline") return PLUS_MENU_RECONNECT;
     if (ctx.moduleStatus === "loading") return "Still loading";
     if (ctx.moduleStatus === "error") return "Couldn't check Settings";
   }
