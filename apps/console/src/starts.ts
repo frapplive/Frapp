@@ -336,6 +336,8 @@ export interface Starts {
   planPosted(issue: number, body: string, by: { githubId: number; login: string; label: string; session: string | null }, card?: PlanCard): Promise<number>;
   plansWaiting(limit?: number): Promise<Plan[]>;
   planFor(issue: number): Promise<Plan | null>;
+  /** When the newest plan on an issue was posted, whatever became of it: a plan start posted before then has done its work (issue-now.ts). */
+  lastPlanAt(issue: number): Promise<Date | null>;
   /** One plan by its number, with its words, whatever became of it. */
   plan(id: number): Promise<PlanText | null>;
   /**
@@ -689,6 +691,11 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       return rows.map(toPlan);
     },
     planFor: (issue) => planFor(issue),
+    async lastPlanAt(issue) {
+      const { rows } = await db.query<{ at: Date | string | null }>("select max(posted_at) as at from console.agent_plans where issue = $1", [issue]);
+      const at = rows[0]?.at ?? null;
+      return at === null ? null : new Date(at);
+    },
     async steps(id, caller, session) {
       return db.transaction(async (tx) => {
         const { rows } = await tx.query<{ kind: AnyKind; issue: number | null; message: string | number | null; account_github_id: string | number; account_label: string; bound_session: string | null; created_at: Stamp }>(

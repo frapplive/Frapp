@@ -649,7 +649,7 @@ describe("an issue's page", () => {
     expect(status).toBe(200);
     expect(html).toContain("<title>#11 Sign-in page · Frapp Console</title>");
     expect(text).toContain("octo-author opened this for Paul, November 1");
-    expect(text).toContain("State In review Changed 1h ago");
+    expect(text).toContain("State In review On the board, changed 1h ago");
     expect(text).toContain("Pull requests 1 Sign-in #40");
     expect(text).toContain("Epic The console Priority High Asked by P Paul On it O octo-builder Opened November 1, 2026");
     // The state and the priority are said once, as words; the labels left are the ones that say something else.

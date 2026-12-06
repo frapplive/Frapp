@@ -8,7 +8,7 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH } from "./agent-door.js";
-import { isFinished, pullOf, QUIET_HOURS, stateSentence, type StateFacts } from "./agent-state.js";
+import { isFinished, isLive, LIVE_MINUTES, pullOf, QUIET_HOURS, stateSentence, type StateFacts } from "./agent-state.js";
 import { agentsAtWork } from "./agent-talk.js";
 import { closeOnMerge, MERGE_GRACE_MINUTES, mergedToClose } from "./close-on-merge.js";
 import { createActs } from "./github-act.js";
@@ -95,6 +95,24 @@ describe("the state sentence", () => {
     for (const [over, words, group, who] of cases) {
       const sentence = said(over);
       expect({ words: sentence.words, group: sentence.group, who: sentence.who }).toEqual({ words, group, who });
+    }
+  });
+
+  it("spins only while the agent is calling: live under LIVE_MINUTES, then still, with how long it has been silent (#6950)", () => {
+    const minutesAgo = (minutes: number) => new Date(NOON.getTime() - minutes * 60_000);
+    expect(isLive(minutesAgo(LIVE_MINUTES - 1), NOON)).toBe(true);
+    expect(isLive(minutesAgo(LIVE_MINUTES), NOON)).toBe(false);
+    const five = said({ kind: "plan", lastSeenAt: minutesAgo(5) });
+    expect([five.words, five.symbol, five.live]).toEqual(["Writing the plan", "run", true]);
+    const forty = said({ kind: "plan", lastSeenAt: minutesAgo(40) });
+    expect([forty.words, forty.symbol, forty.live, forty.group]).toEqual(["Writing the plan, no call for 40 minutes", "wt", false, "working"]);
+    expect(said({ state: "starting", lastSeenAt: minutesAgo(150) }).words).toBe("Starting, no call for 2 hours");
+    // Nothing but a live agent and running checks spins: the queue is waiting, and so is everything that waits on a person.
+    expect(said({ pull: pullAt(7, { facts: facts({ inQueue: true }) }) }).symbol).toBe("wt");
+    expect(said({ pull: pullAt(7, { facts: facts({ checks: { total: 3, passed: 1, failed: 0, running: 2, failedNames: [] } }) }) }).symbol).toBe("run");
+    for (const over of [{ state: "waiting_for_review" }, { state: "blocked" }, { planWaiting: { id: 3 } }, { state: "done" }, { ownPlan: { id: 3, state: "built" as const }, state: "waiting_for_review" }]) {
+      expect(said(over)).toMatchObject({ live: false });
+      expect(said(over).symbol).not.toBe("run");
     }
   });
 

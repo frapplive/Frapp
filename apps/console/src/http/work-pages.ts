@@ -38,12 +38,15 @@ import {
   type WorkState,
 } from "../work.js";
 import { checksWords as checksSaid, openPullState } from "../agent-state.js";
+import { releaseWords, type NowLine } from "../issue-now.js";
+import { CARDS_PATH } from "./card-pages.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
 const STATE_SYMBOL: Record<WorkState, Symbol> = {
   in_review: "wt",
-  in_progress: "run",
+  // Held, not necessarily being worked on this minute: a still mark, never the spinner (#6950).
+  in_progress: "hand",
   backlog: "idle",
   triage: "dr",
   parked: "off",
@@ -432,7 +435,7 @@ const readySymbol = (ready: Readiness) =>
   ready.state === "ready"
     ? status("ok", READY_WORD.ready)
     : ready.state === "queued"
-      ? status("run", READY_WORD.queued)
+      ? status("wt", READY_WORD.queued)
       : status(ready.stopped ? "bad" : "wt", `Not ready: ${ready.reasons[0] ?? ""}`);
 
 /** The check runs on its newest commit, in a few words, for the list; its page says the same in a row of its own. */
@@ -530,6 +533,16 @@ interface ItemActs {
   notes?: string;
   /** What the stalled-claim rule holds of it (stalls.ts): flagged, or released. */
   stall?: Stall | null;
+  /** What is happening on it now (issue-now.ts), drawn first under the title. */
+  now?: NowLine | null;
+  /** A start held back because an agent is live on it: what to say, and the form's fields to send again with `again`. */
+  confirm?: Confirm | null;
+}
+
+/** A start the page asks about first (#6950): who is live on it, and the start as it was asked for. */
+export interface Confirm {
+  words: string;
+  fields: Readonly<Record<string, string>>;
 }
 
 function commentsSection(item: Item, comments: Comments | null, now: Date, acts: ItemActs): string {
@@ -616,7 +629,7 @@ function mergeSection(item: Item, now: Date): string {
     facts.inQueue === null
       ? row(status("idle", "Not read"), "Merge queue", "Not read")
       : facts.inQueue
-        ? row(status("run", "In the queue"), "Merge queue", "In the queue")
+        ? row(status("wt", "In the queue"), "Merge queue", "In the queue")
         : row(status("idle", "Not in the queue"), "Merge queue", byItself || "Not in the queue");
   const title = item.ready ? READY_WORD[item.ready.state] : "Draft";
   const read = `<div class="r d"><span class="fa sm">Read from GitHub ${escapeHtml(agoInline(facts.readAt, now))}</span></div>`;
@@ -698,10 +711,14 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
         ? post(acts.session, `${hrefOf(item)}/backlog`, `<button class="btn gh sm" type="submit">Move to Backlog</button>`)
         : `<span class="btn gh sm off" aria-disabled="true" title="Give it a priority first">Move to Backlog</span>`
       : "";
-  const state =
-    `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
-    `<div class="mt">Changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
-    stallRow(acts.stall ?? null, now);
+  // A flagged claim is what is true, so Stalled leads, and the board's label is a small fact under it (#6950).
+  const stalled = acts.stall && !acts.stall.releasedAt ? acts.stall : null;
+  const state = stalled
+    ? stallRow(stalled, now) +
+      `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">On the board: ${wordOf(item)}, changed ${escapeHtml(agoInline(item.changedAt, now))}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
+    : `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
+      `<div class="mt">On the board, changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
+      stallRow(acts.stall ?? null, now);
   const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now) : "";
   const linked = item.isPull
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
@@ -729,6 +746,8 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
     (labels.length ? `<dt>Labels</dt><dd class="chips">${labels.map((label) => `<span class="chip">${escapeHtml(label)}</span>`).join("")}</dd>` : "");
 
   return (
+    confirmRow(item, acts) +
+    nowRow(item, acts, toBacklog) +
     // An epic is its issues first; what was written about it comes after.
     `<div class="g21"><div class="stack">${problemRow(acts.problem ?? "")}${pullStrip(item, now, acts)}${byline}${children}${description}${acts.notes ?? ""}${commentsSection(item, comments, now, acts)}</div>` +
     `<div class="stack">${section("State", state)}${merge}${acts.agents ?? ""}${linked}` +
@@ -736,15 +755,46 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
   );
 }
 
-/** "Releases itself in 23 hours": when the hourly pass gives a flagged claim back, if nothing happens on it first. */
-export function releaseWords(stall: Pick<Stall, "releaseAt">, now: Date): string {
-  const left = stall.releaseAt.getTime() - now.getTime();
-  // Past its time and still here: the pass gives back at most ten an hour, and only once GitHub is connected and takes it, so no time is promised.
-  if (left <= 0) return "Due for release";
-  const hours = Math.floor(left / 3_600_000);
-  if (hours < 1) return "Releases itself within the hour";
-  if (hours < 48) return `Releases itself in ${count(hours)} ${hours === 1 ? "hour" : "hours"}`;
-  return `Releases itself in ${count(Math.floor(hours / 24))} days`;
+/** Said where the release time is said (Needs you, the State block); made in issue-now.ts with the Now line. */
+export { releaseWords };
+
+/**
+ * What is happening on it now, and who acts next (#6950): the first thing
+ * under the title, on a phone too, where the side column falls under the
+ * comments. One symbol, one sentence, and the one control where a person can act.
+ */
+function nowRow(item: Item, acts: ItemActs, toBacklog: string): string {
+  const now = acts.now;
+  if (!now || item.isPull) return "";
+  const action = now.action;
+  const control = !action
+    ? ""
+    : action.kind === "card"
+      ? `<a class="btn sm" href="${escapeHtml(action.card ? `${CARDS_PATH}#card-${action.card}` : CARDS_PATH)}">Answer plan ${action.plan}</a>`
+      : action.kind === "stall"
+        ? `<a class="btn gh sm" href="/needs-you#stall-${item.number}">Release or start another</a>`
+        : action.kind === "start"
+          ? `<a class="btn gh sm" href="#agents">Start an agent</a>`
+          : toBacklog;
+  return (
+    `<div class="grp now"><div class="r${control ? " ac" : ""}" role="status">${status(now.symbol, now.words)}` +
+    `<span class="fx tt">${escapeHtml(now.words)}</span>${control ? `<div class="ra">${control}</div>` : ""}</div></div>`
+  );
+}
+
+/** A start held back because an agent is live on it: who, and a deliberate second press (#6950). Built into the page, with no script. */
+function confirmRow(item: Item, acts: ItemActs): string {
+  const confirm = acts.confirm;
+  if (!confirm) return "";
+  const hidden = Object.entries(confirm.fields)
+    .map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`)
+    .join("");
+  return (
+    `<div class="grp ask"><div class="r ac" role="alert">${status("wt", "Asks first")}<span class="fx">${escapeHtml(confirm.words)}. Start another?</span>` +
+    `<div class="ra"><a class="btn gh sm" href="${hrefOf(item)}">Cancel</a>` +
+    post(acts.session, `${hrefOf(item)}/start`, `${hidden}<input type="hidden" name="again" value="1"><button class="btn sm" type="submit">Start another</button>`, " data-once") +
+    `</div></div></div>`
+  );
 }
 
 /** The issue's stall, under its state: flagged and since when, or released and when. */
@@ -764,7 +814,7 @@ export function itemPage(
   comments: Comments | null,
   now: Date,
   write: Writing,
-  said: { problem?: string; draft?: string; agents?: string; notes?: string; stall?: Stall | null } = {},
+  said: { problem?: string; draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null } = {},
 ): string {
   const acts: ItemActs = { session, write, ...said };
   const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: "/issues", label: "Back to issues" };

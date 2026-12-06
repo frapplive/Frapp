@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH } from "./agent-door.js";
 import type { Db } from "./db.js";
-import { cleanConnectors, gapSentence, keyOf, openGaps, readKnown, recordReach, reportGap, startWarnings } from "./gaps.js";
+import { cleanConnectors, gapSentence, keyOf, openGaps, readKnown, recordReach, reportGap, startWarnings, warningLines, warningSentence } from "./gaps.js";
 import { storeItems } from "./github-copy.js";
 import { personFor, waitingOn } from "./home.js";
 import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
@@ -327,16 +327,23 @@ describe("start warnings", () => {
     // A gap is shown while its connection lives.
     for (const one of [a, b]) await db.query("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'c')", [one.githubId, one.login, one.label]);
     await reportGap(db, a, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
-    expect(startWarnings(await readKnown(db), a, 11, "Read the new errors from Sentry")).toEqual(["#11 needs Sentry; Account A has reported that it cannot reach it."]);
+    const said = async (account: typeof a, words: string) => warningLines(startWarnings(await readKnown(db), account, words)).map(warningSentence);
+    expect(await said(a, "Read the new errors from Sentry")).toEqual(["Needs the Sentry connector, by its words. Account A reported that it cannot reach it."]);
     // A word inside another word is not the connector, and neither is the same word spelled as an everyday word.
-    expect(startWarnings(await readKnown(db), a, 11, "Sentryish things")).toEqual([]);
-    expect(startWarnings(await readKnown(db), a, 11, "a sentry at the gate")).toEqual([]);
+    expect(startWarnings(await readKnown(db), a, "Sentryish things")).toEqual([]);
+    expect(startWarnings(await readKnown(db), a, "a sentry at the gate")).toEqual([]);
     // Not listed: only once the account has sent its list, and only for what another account has.
-    expect(startWarnings(await readKnown(db), b, 11, "Check the deploy on Vercel")).toEqual([]);
+    expect(startWarnings(await readKnown(db), b, "Check the deploy on Vercel")).toEqual([]);
     await recordReach(db, a, ["Vercel", "Supabase"], NOON);
     await recordReach(db, b, ["Supabase"], NOON);
-    expect(startWarnings(await readKnown(db), b, 11, "Check the deploy on Vercel and the Supabase logs")).toEqual(["#11 needs Vercel; Account B has not reported it."]);
-    expect(startWarnings(await readKnown(db), a, 12, "Something with no connector in it")).toEqual([]);
+    expect(await said(b, "Check the deploy on Vercel and the Supabase logs")).toEqual(["Needs the Vercel connector, by its words. Account B did not list it."]);
+    expect(startWarnings(await readKnown(db), a, "Something with no connector in it")).toEqual([]);
+    // Said once per connector, naming every account that lacks it (#6950).
+    const c = { githubId: OTHER.id, label: "Account C" };
+    await recordReach(db, { ...c, login: OTHER.login }, ["Supabase"], NOON);
+    const known = await readKnown(db);
+    const both = [...startWarnings(known, b, "Check Vercel"), ...startWarnings(known, c, "Check Vercel")];
+    expect(warningLines(both).map(warningSentence)).toEqual(["Needs the Vercel connector, by its words. Account B and Account C did not list it."]);
   });
 
   it("are shown on the issue's page before a press, for an account that could be started", async () => {
@@ -354,11 +361,11 @@ describe("start warnings", () => {
       "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
     );
     const browser = await signedIn();
-    expect(textOf(await (await browser.get("/issues/11")).text())).not.toContain("needs Sentry");
+    expect(textOf(await (await browser.get("/issues/11")).text())).not.toContain("Needs the Sentry");
     await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
-    expect(textOf(await (await browser.get("/issues/11")).text())).toContain("#11 needs Sentry; Account A has reported that it cannot reach it.");
+    expect(textOf(await (await browser.get("/issues/11")).text())).toContain("Needs the Sentry connector, by its words. Account A reported that it cannot reach it.");
     // An issue whose words name no connector it lacks says nothing.
-    expect(textOf(await (await browser.get("/issues/12")).text())).not.toContain("needs Sentry");
+    expect(textOf(await (await browser.get("/issues/12")).text())).not.toContain("Needs the Sentry");
   });
 
   it("are answered by start_agent, from the plan's words too, and a start is never refused for them", async () => {
@@ -375,13 +382,13 @@ describe("start warnings", () => {
     await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
     const agent = await session(token);
     const started = await call(agent, "start_agent", { issue: 11, kind: "plan", account: "Account A" });
-    expect(started.value?.warnings).toEqual(["#11 needs Sentry; Account A has reported that it cannot reach it."]);
+    expect(started.value?.warnings).toEqual(["Needs the Sentry connector, by its words. Account A reported that it cannot reach it."]);
     // #12's words name nothing it lacks; the plan waiting on it does.
     clock = new Date(NOON.getTime() + 3_600_000);
     const plan = await desk.planPosted(12, "Read the errors in Sentry first.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: null });
     const built = await call(agent, "start_agent", { issue: 12, kind: "build", plan, account: "Account A" });
     expect(built.isError).toBe(false);
-    expect(built.value?.warnings).toEqual(["#12 needs Sentry; Account A has reported that it cannot reach it."]);
+    expect(built.value?.warnings).toEqual(["Needs the Sentry connector, by its words. Account A reported that it cannot reach it."]);
   });
 
   it("read as one sentence a person can act on", () => {

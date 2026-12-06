@@ -9,13 +9,16 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { WorkingAgent } from "../agent-talk.js";
+import { liveOn, liveWords, liveWorkRead, nowLine, type NowLine } from "../issue-now.js";
+import type { Stall } from "../stalls.js";
+import type { Confirm } from "./work-pages.js";
 
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
 import { isLimited, NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
-import { openGaps, reachOf, readKnown, startWarnings, startWords } from "../gaps.js";
+import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
@@ -27,8 +30,8 @@ export interface StartHost {
   send(response: ServerResponse, status: number, body: string): void;
   redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
-  /** Shows an issue's page with a sentence saying what was not done. */
-  showIssue(response: ServerResponse, session: Session, status: number, found: Item, problem: string): Promise<void>;
+  /** Shows an issue's page with a sentence saying what was not done, or with a start it asks about first. */
+  showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; confirm?: Confirm }): Promise<void>;
 }
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
@@ -90,20 +93,48 @@ export function createStartRoutes(host: StartHost) {
   };
 
   return {
-    /** The part of an issue's page about agents. */
-    async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = []): Promise<string> {
+    /**
+     * The part of an issue's page about agents, and the line at its top that
+     * says what is happening now (issue-now.ts), read together so the starts
+     * and the plan are read once.
+     */
+    async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = [], stall: Stall | null = null): Promise<{ html: string; now: NowLine }> {
       const [accounts, made, plan] = await Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number)]);
       const refusal = notStartable(found);
-      // Before a press, what each account that could be started is said to lack for this issue (gaps.ts). A warning, never a refusal:
-      // read once for every account, and a failure to read it shows the page without it.
-      const ready = accounts.filter((account) => account.ready && !isLimited(account, now()));
-      const warnings =
+      const at = now();
+      const live = await liveWorkRead(found.number, agents, made, at, starts);
+      // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,
+      // never a refusal: read once for every account, and a failure to read it shows the page without it.
+      const ready = accounts.filter((account) => account.ready && !isLimited(account, at));
+      const [warnings, card] = await Promise.all([
         refusal || !ready.length
           ? []
-          : await Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
-              .then(([known, text]) => ready.flatMap((account) => startWarnings(known, account, found.number, startWords(found, text?.body ?? null))))
-              .catch(() => [] as string[]);
-      return issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings }, now());
+          : Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
+              .then(([known, text]) => warningLines(ready.flatMap((account) => startWarnings(known, account, startWords(found, text?.body ?? null)))))
+              .catch(() => []),
+        plan
+          ? (agents.find((agent) => agent.planWaiting?.id === plan.id)?.planWaiting?.card ??
+            db
+              .query<{ id: string | number }>("select id from console.agent_cards where plan_id = $1 and state = 'open' order by id desc limit 1", [plan.id])
+              .then(({ rows }) => (rows[0] ? Number(rows[0].id) : null))
+              .catch(() => null))
+          : null,
+      ]);
+      const html = issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings, live: live.length ? liveWords(live, at) : null }, at);
+      const line = nowLine(
+        {
+          number: found.number,
+          state: found.state,
+          pulls: found.pulls,
+          live,
+          plan: plan ? { id: plan.id, card } : null,
+          stall,
+          claimedBy: found.claimedBy,
+          canStart: refusal === null && ready.length > 0,
+        },
+        at,
+      );
+      return { html, now: line };
     },
 
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
@@ -212,11 +243,22 @@ export function createStartRoutes(host: StartHost) {
         if (!isKind(kind)) throw new NotStarted("That is not a kind of start.");
         const refusal = notStartable(found);
         if (refusal) throw new NotStarted(refusal);
+        // An agent live on it (issue-now.ts) makes a second start a deliberate second press (#6950): the page asks, naming it,
+        // and sends the same start again with `again`. The server holds this, so it holds with no script too. A stalled claim is not live.
+        if (form.get("again") !== "1") {
+          const at = now();
+          const live = await liveOn(db, starts, found.number, at);
+          if (live.length) {
+            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}) };
+            await host.showIssue(response, session, 409, found, { confirm: { words: liveWords(live, at), fields } });
+            return true;
+          }
+        }
         const started = await starts.start({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
         await audit(db, "agent_started", session, { start: started.id, kind, issue: found.number, account: started.account });
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
-        await host.showIssue(response, session, error.failed ? 502 : 409, found, error.message);
+        await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
         return true;
       }
       redirect(response, `/issues/${found.number}`);

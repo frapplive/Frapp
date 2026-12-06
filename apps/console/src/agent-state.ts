@@ -28,6 +28,18 @@ import { conflictsOf, readinessOf, type PullAt, type PullState, type WorkState }
  */
 export const QUIET_HOURS = DEFAULT_FLAG_HOURS;
 
+/**
+ * How recently a session must have called the console to count as live
+ * (#6950): the one test for the running symbol, an issue's Now line, the
+ * confirm before a second start on a page, and `start_agent`'s `again`.
+ * Agents call often while they work, but a long build step can go quiet, so
+ * this is one number, easy to change.
+ */
+export const LIVE_MINUTES = 10;
+
+/** True while the last call is under `LIVE_MINUTES` old. */
+export const isLive = (lastSeenAt: Date, now: Date, minutes: number = LIVE_MINUTES) => now.getTime() - lastSeenAt.getTime() < minutes * 60_000;
+
 /** Who acts next: the agent, the person it acts for or who answers its plan, the owner (a merge), or nobody. */
 export type Who = "agent" | "person" | "owner" | null;
 
@@ -42,6 +54,8 @@ export interface StateSentence {
   who: Who;
   finished: boolean;
   group: Group;
+  /** True only while the agent is at work on it right now: it says it is starting or working, and its last call is under `LIVE_MINUTES` old. The only sentence that wears the running symbol for an agent. */
+  live: boolean;
 }
 
 /** What the sentence is made from. */
@@ -109,7 +123,8 @@ export function openPullState(pull: PullAt): { words: string; symbol: Symbol; to
   const facts = pull.facts;
   const ready = readinessOf(facts);
   const base = facts?.baseRef ?? "main";
-  if (ready.state === "queued") return { words: `#${pull.number} in the merge queue`, symbol: "run", tone: "plain", who: null };
+  // Waiting in the queue is not work happening on it, so it does not spin (#6950).
+  if (ready.state === "queued") return { words: `#${pull.number} in the merge queue`, symbol: "wt", tone: "plain", who: null };
   if (facts && conflictsOf(facts)) return { words: `#${pull.number} conflicts with ${base}`, symbol: "bad", tone: "bad", who: "agent" };
   if (facts?.checks && facts.checks.failed > 0) return { words: `#${pull.number} ${checksWords(pull)}`, symbol: "bad", tone: "bad", who: "agent" };
   if (facts?.review === "changes_requested") return { words: `#${pull.number}: changes asked for`, symbol: "bad", tone: "bad", who: "agent" };
@@ -119,14 +134,22 @@ export function openPullState(pull: PullAt): { words: string; symbol: Symbol; to
   return { words: `Pull request #${pull.number} open: ${(ready.reasons[0] ?? "not ready").replace(/^./, (letter) => letter.toLowerCase())}`, symbol: "wt", tone: "plain", who: null };
 }
 
-const sentence = (words: string, symbol: Symbol, tone: StateSentence["tone"], who: Who, finished: boolean, quiet: boolean): StateSentence => ({
+const sentence = (words: string, symbol: Symbol, tone: StateSentence["tone"], who: Who, finished: boolean, quiet: boolean, live = false): StateSentence => ({
   words,
   symbol,
   tone,
   who,
   finished,
   group: finished ? "finished" : who === "person" || who === "owner" ? "needs_you" : quiet ? "stuck" : "working",
+  live,
 });
+
+/** "no call for 40 minutes", "no call for 3 hours": how long a session that says it is working has been silent. */
+export function silentFor(lastSeenAt: Date, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - lastSeenAt.getTime()) / 60_000));
+  if (minutes < 120) return `no call for ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  return `no call for ${Math.floor(minutes / 60)} hours`;
+}
 
 /** True when the session has made no call for the flag time: `hours`, or `QUIET_HOURS` when left out. */
 export const isQuiet = (lastSeenAt: Date, now: Date, hours: number = QUIET_HOURS) => now.getTime() - lastSeenAt.getTime() >= hours * 3_600_000;
@@ -169,8 +192,12 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   if (facts.state === "waiting_for_review") return sentence("Says it is done; no pull request found", "wt", "warn", "person", false, quiet);
   // From here no pull request of its work is open and nothing waits on a person, so a quiet session is finished.
   if (quiet) return sentence(facts.state ? "Stopped calling" : "Has not checked in", "idle", "plain", null, true, quiet);
-  if (facts.state === "working") return sentence(facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : facts.kind === "answer" ? "Answering" : "Working", "run", "plain", "agent", false, quiet);
-  if (facts.state === "starting") return sentence("Starting", "run", "plain", "agent", false, quiet);
+  if (facts.state === "working" || facts.state === "starting") {
+    const words = facts.state === "starting" ? "Starting" : facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : facts.kind === "answer" ? "Answering" : "Working";
+    // It spins only while it is calling (#6950). Past that, and before the quiet hours, the words say how long it has been silent.
+    if (isLive(facts.lastSeenAt, now)) return sentence(words, "run", "plain", "agent", false, quiet, true);
+    return sentence(`${words}, ${silentFor(facts.lastSeenAt, now)}`, "wt", "plain", "agent", false, quiet);
+  }
   return sentence("Has not checked in", "idle", "plain", null, false, quiet);
 }
 
@@ -181,3 +208,14 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
  * (a host, a path). A link with no such id is compared whole.
  */
 export const sessionKey = (link: string) => /session_[A-Za-z0-9]+/.exec(link)?.[0] ?? link;
+
+/**
+ * Whether a start made this session: by the link Anthropic answered with,
+ * else by its account and issue for a session that began after the start
+ * was made.
+ */
+export const madeBy = (
+  start: { sessionUrl: string | null; account: string; issue: number | null; at: Date },
+  agent: { sessionLink: string | null; label: string; workingOn: number | null; startedAt: Date },
+) =>
+  start.sessionUrl && agent.sessionLink ? sessionKey(start.sessionUrl) === sessionKey(agent.sessionLink) : agent.label === start.account && agent.workingOn === start.issue && agent.startedAt >= start.at;

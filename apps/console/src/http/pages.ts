@@ -170,7 +170,14 @@ export function face(name: string, small = true, square = false, alone = false):
 /** "start 14 · ", leading the row of an agent the console started: the number a person can say (#6880). Nothing for a session it did not start. */
 export const startLead = (agent: { start: number | null }) => (agent.start === null ? "" : `start ${agent.start} · `);
 
-export type Symbol = "ok" | "wt" | "bad" | "run" | "idle" | "dr" | "mg" | "off";
+/**
+ * The state symbols. `run` is the only one that moves, and it means
+ * something is happening right now (#6950): an agent calling the console,
+ * a start not yet checked in, checks running, a first read under way. `hand`
+ * is the board's In progress: someone holds it, which says nothing about
+ * whether anyone is at work on it this minute.
+ */
+export type Symbol = "ok" | "wt" | "bad" | "run" | "hand" | "idle" | "dr" | "mg" | "off";
 
 /** A status is a symbol; its word is its title. */
 export const status = (kind: Symbol, word: string) =>

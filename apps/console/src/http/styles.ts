@@ -130,6 +130,9 @@ svg.dots{stroke-width:3}
 .sec .pop .chip{font-size:12px}
 .fg{display:flex;flex-direction:column;gap:6px}
 .grp{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.grp.now,.grp.ask{margin-bottom:16px}
+.grp.now .r{padding-top:14px;padding-bottom:14px}
+.grp.now .tt{font-size:16px;font-weight:700;line-height:1.35}
 .grp.pad{padding:12px 14px}
 .r{display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:44px;border-top:1px solid var(--line)}
 .r:first-child{border-top:0}
@@ -179,7 +182,10 @@ a.btn:hover{color:#0b0a0d}a.btn.gh:hover{color:#f5f5f5}
 .s.wt:after{width:4px;height:5px;border-left:2px solid var(--warn);border-bottom:2px solid var(--warn);transform:translate(1px,-1px)}
 .s.bad{background:var(--bad)}
 .s.bad:after{width:8px;height:2px;background:#0b0a0d}
-.s.run{border:2px solid var(--acc);border-right-color:transparent;transform:rotate(30deg)}
+.s.run{border:2px solid var(--acc);border-right-color:transparent;transform:rotate(30deg);animation:s-run 1.2s linear infinite}
+@keyframes s-run{from{transform:rotate(30deg)}to{transform:rotate(390deg)}}
+@media (prefers-reduced-motion:reduce){.s.run{animation:none}}
+.s.hand{border:2px solid var(--acc);background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
 .s.idle{border:2px solid rgba(255,255,255,.4)}
 .s.dr{border:2px dashed rgba(255,255,255,.5)}
 .s.mg{background:#b9a6ff}

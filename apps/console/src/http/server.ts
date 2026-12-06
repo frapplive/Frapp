@@ -47,6 +47,7 @@ import {
   wordOf,
   type Comment,
   type Comments,
+  type Confirm,
   type IssueForm,
   type Writing,
 } from "./work-pages.js";
@@ -895,7 +896,7 @@ export function createApp(options: AppOptions) {
     return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
   };
 
-  const showItem = async (response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; draft?: string } = {}) => {
+  const showItem = async (response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
     // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws.
     const [talk, comments, write, stall] = await Promise.all([
       itemTalk(db, found, now()),
@@ -904,14 +905,17 @@ export function createApp(options: AppOptions) {
       writing(),
       found.isPull ? null : stallOf(db, found.number),
     ]);
+    // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts),
+    // and the line at the top that says what is happening now (issue-now.ts), read with it.
+    const agents = found.isPull ? null : await startRoutes.forIssue(session, found, talk.agents, stall);
     send(
       response,
       status,
       itemPage(session, found, comments, now(), write, {
         ...said,
         notes: talk.notes,
-        // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts).
-        agents: found.isPull ? "" : await startRoutes.forIssue(session, found, talk.agents),
+        agents: agents?.html ?? "",
+        now: agents?.now ?? null,
         stall,
       }),
     );
@@ -924,7 +928,7 @@ export function createApp(options: AppOptions) {
     send,
     redirect,
     requireCsrf,
-    showIssue: (response, session, status, found, problem) => showItem(response, session, status, found, { problem }),
+    showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
   });
 
   const hubRoutes = createHubRoutes({ db, starts, now, send, redirect, requireCsrf });
