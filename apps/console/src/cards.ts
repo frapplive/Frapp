@@ -454,7 +454,7 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
           throw error;
         }
       }
-      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, queue_row: queued?.row ?? null });
+      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
       return { done: true, card: (await get(id)) ?? card, started, queued };
     },
   };

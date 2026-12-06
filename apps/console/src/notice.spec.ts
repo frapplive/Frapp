@@ -196,7 +196,7 @@ async function desk() {
 
   // A plan waiting in the start queue until an issue that never closes does, for Cancel (#7018).
   const { rows: line } = await db.query<{ id: string | number }>(
-    "insert into console.agent_queue (kind, issue, by_github_id, by_login, after_issue, position, state) values ('plan', 3, $1, $2, 999, 0, 'waiting') returning id",
+    "insert into console.agent_queue (kind, issue, by_github_id, by_login, after_issue, position, state) values ('plan', 4, $1, $2, 999, 0, 'waiting') returning id",
     [OWNER.id, OWNER.login],
   );
   const waiting = Number(line[0]?.id);
@@ -233,7 +233,7 @@ describe("every POST route a person presses", () => {
     { name: "ask @Claude again", path: `/hub/dev/${ids.asked}/ask`, form: {}, code: "asked_again" },
     { name: "save the stall settings", path: "/settings/stalls", form: { flag_hours: "6", release_hours: "24" }, code: "settings_saved" },
     { name: "save the start queue's At a time", path: "/settings/queue", form: { at_a_time: "4" }, code: "settings_saved" },
-    { name: "cancel a start waiting in line", path: `/queue/${ids.waiting}/cancel`, form: { back: "/issues/3" }, code: "queue_cancelled" },
+    { name: "cancel a start waiting in line", path: `/queue/${ids.waiting}/cancel`, form: { back: "/issues/4" }, code: "queue_cancelled" },
     // Before the address is stored again: a fix is read from get_start, so it needs a task proven to call it.
     { name: "fix a pull request's conflicts", path: "/pulls/5/fix", form: { back: "/pulls" }, code: "fix_started" },
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },

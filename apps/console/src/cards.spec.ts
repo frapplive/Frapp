@@ -642,7 +642,8 @@ describe("the Inbox page", () => {
   });
 
   it("needs the form's token, takes only the card's options, and says a refusal on the card", async () => {
-    const { run, browser, fired, cards } = await app(() => ({ ok: false, reason: "http_429" }));
+    // Anthropic's 429 is room, which waits in the start queue (#7018); a token it no longer takes is a refusal.
+    const { run, browser, fired, cards } = await app(() => ({ ok: false, reason: "http_401" }));
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
     const html = await (await browser.get("/inbox")).text();
     expect((await browser.post("/inbox/1/answer", { csrf: "wrong", option: "1" })).status).toBe(403);
@@ -658,7 +659,7 @@ describe("the Inbox page", () => {
     const refused = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" });
     expect(refused.status).toBe(502);
     const page = await refused.text();
-    expect(page).toMatch(/<article class="cd" id="card-1"[^>]*>.*?role="alert".*?as many sessions as Anthropic allows/);
+    expect(page).toMatch(/<article class="cd" id="card-1"[^>]*>.*?role="alert".*?Anthropic did not take the token/);
     expect((await cards.open()).length).toBe(1);
   });
 
