@@ -164,6 +164,26 @@ describe("your menu", () => {
       within(menu).getByRole("menuitem", { name: "Back to the current Frapp" }),
     ).toHaveAttribute("aria-disabled", "true");
   });
+  it("opens Profile, Settings and What's new at their pages", async () => {
+    const onOpen = vi.fn();
+    const user = userEvent.setup();
+    render(<AccountMenu form="full" onOpen={onOpen} />);
+    for (const [row, path] of [
+      ["Profile", "/profile"],
+      ["Settings", "/settings"],
+      ["What's new", "/whats-new"],
+    ] as const) {
+      await user.click(
+        screen.getByRole("button", { name: "Jordan Hale, your menu" }),
+      );
+      const menu = await screen.findByRole("menu");
+      await user.click(
+        within(menu).getByRole("menuitem", { name: new RegExp(`^${row}`) }),
+      );
+      expect(onOpen).toHaveBeenLastCalledWith(path);
+    }
+  });
+
   // Corners and spacing, a member's own setting (#6720).
   it("lists the three sets with the account's checked, and saves a pick to the account", async () => {
     state.shape = "balanced";
