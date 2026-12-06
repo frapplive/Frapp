@@ -55,6 +55,7 @@ import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { drawnText, screenText } from "@/test/screen-text";
 import { MessageRow, type RowKit } from "./message-row";
+import { OverBackgroundContext } from "./over-background";
 
 const ROLE_COLOR = "role-colour";
 const READY_NO_BLOCKS: BlockState = {
@@ -129,6 +130,8 @@ function styleOf(tree: ReactTestRenderer, words: string) {
  */
 describe("a message on the phone, in the new look", () => {
   let tree: ReactTestRenderer | undefined;
+  /** Whether the conversation draws a chat background behind the row. */
+  let overBackground = false;
   const draw = (
     row: ChatMessage,
     over: Partial<RowKit> = {},
@@ -137,17 +140,19 @@ describe("a message on the phone, in the new look", () => {
   ) => {
     act(() => {
       tree = create(
-        <MentionChipTargetsContext.Provider
-          value={{ members: [], roleNames: ["Treasurer"] }}
-        >
-          <MessageRow
-            message={row}
-            startsRun={startsRun}
-            endsRun={endsRun}
-            tombstone={false}
-            kit={kit(over)}
-          />
-        </MentionChipTargetsContext.Provider>,
+        <OverBackgroundContext.Provider value={overBackground}>
+          <MentionChipTargetsContext.Provider
+            value={{ members: [], roleNames: ["Treasurer"] }}
+          >
+            <MessageRow
+              message={row}
+              startsRun={startsRun}
+              endsRun={endsRun}
+              tombstone={false}
+              kit={kit(over)}
+            />
+          </MentionChipTargetsContext.Provider>
+        </OverBackgroundContext.Provider>,
       );
     });
     return tree!;
@@ -357,6 +362,83 @@ describe("a message on the phone, in the new look", () => {
     expect(body.children[at - 1]).toBe("\n");
   });
 
+  describe("over a chat background", () => {
+    const at = formatClockShort("2026-12-04T18:00:00Z");
+    const over = (row: ChatMessage, kitOver: Partial<RowKit> = {}) => {
+      overBackground = true;
+      try {
+        return draw(row, kitOver);
+      } finally {
+        overBackground = false;
+      }
+    };
+
+    it("keeps its faint words faint on plain", () => {
+      const plain = draw(message("**gone**", { is_deleted: true }));
+      expect(styleOf(plain, at).color).toBe(color.textFaint);
+      expect(styleOf(plain, MESSAGE_WORDS.deleted).color).toBe(color.textFaint);
+    });
+
+    it("draws the time, a deleted message's words and the edited mark in muted", () => {
+      const deleted = over(message("**gone**", { is_deleted: true }));
+      expect(styleOf(deleted, at).color).toBe(color.textMuted);
+      expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(
+        color.textMuted,
+      );
+      const edited = over(
+        message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
+      );
+      expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
+        color.textMuted,
+      );
+    });
+
+    it("draws Compact's leading time in muted too", () => {
+      const compact = over(message("Count me in"), { density: "compact" });
+      // The time and the space after it are two children of one Text.
+      const [lead] = compact.root.findAll(
+        (node) => (node.type as unknown) === "Text" && node.children[0] === at,
+      );
+      expect(
+        Object.assign({}, ...[lead!.props.style].flat(Infinity).filter(Boolean))
+          .color,
+      ).toBe(color.textMuted);
+    });
+
+    it("gives a task's pill an opaque fill, and keeps its see-through one on plain", () => {
+      state.task = {
+        id: TASK_ID,
+        state: "ok",
+        title: "Book the bus",
+        done: false,
+        assignee_name: null,
+        due_date: null,
+        reminder_count: 0,
+      };
+      const fillOf = (drawn: ReactTestRenderer) =>
+        Object.assign(
+          {},
+          ...[
+            drawn.root.findAllByProps({ testID: "task-pill" })[0]!.props.style,
+          ]
+            .flat(Infinity)
+            .filter(Boolean),
+        ).backgroundColor;
+      const token = `please ${taskMentionToken(TASK_ID)}`;
+      expect(fillOf(draw(message(token)))).toBe(color.fillActive);
+      expect(fillOf(over(message(token)))).toBe(color.raised);
+    });
+
+    it("gives code an opaque fill, and keeps its see-through one on plain", () => {
+      const fillOf = (tree: ReactTestRenderer) =>
+        styleOf(tree, "npm ci").backgroundColor;
+      expect(fillOf(draw(message("run `npm ci` first")))).toBe(
+        color.fillActive,
+      );
+      expect(fillOf(over(message("run `npm ci` first")))).toBe(color.raised);
+    });
+  });
+
   it("keeps a deleted message's place as plain quiet words", () => {
     const drawn = draw(message("**gone**", { is_deleted: true }));
     expect(screenText(drawn)).toContain(MESSAGE_WORDS.deleted);
@@ -531,7 +613,12 @@ describe("a message on the phone, in the new look", () => {
       expect(rowStyle(last).paddingVertical).toBe(0);
 
       // The first of a longer stack: name above, no face yet, bottom tucked.
-      const first = draw(message("Count me in"), { density: "bubbles" }, true, false);
+      const first = draw(
+        message("Count me in"),
+        { density: "bubbles" },
+        true,
+        false,
+      );
       expect(first.root.findAllByType(Face)).toHaveLength(0);
       const firstCorners = styleOfNode(bubble(first, "bubble-theirs")[0]!);
       expect(firstCorners.borderTopLeftRadius).toBe(radius.bubble);
@@ -627,7 +714,9 @@ describe("a message on the phone, in the new look", () => {
         }),
       });
       expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
-      expect(drawn.root.findAllByProps({ testID: "flair-holly" })).not.toHaveLength(0);
+      expect(
+        drawn.root.findAllByProps({ testID: "flair-holly" }),
+      ).not.toHaveLength(0);
       // The hat rides the face's own box, which sits at the gutter's foot,
       // so it stays on the face rather than at the gutter's top.
       const [hat] = drawn.root.findAll(

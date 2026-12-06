@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from "react";
+import { memo, useContext, useMemo, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -37,6 +37,7 @@ import {
   parseMessageBody,
   runLinkAction,
 } from "./message-body";
+import { OverBackgroundContext } from "./over-background";
 
 /** What every row of one conversation shares, made once by the screen. */
 export type RowKit = {
@@ -173,8 +174,13 @@ export const MessageRow = memo(function MessageRow({
   // Only Bubbles sides a message: the viewer's own sits right, on the accent.
   const own = bubbles && isOwnMessage(message, kit.viewerId);
   const ink = own ? { color: accent.onPrimary } : null;
+  const faint = useContext(OverBackgroundContext)
+    ? styles.faintOverBackground
+    : null;
   const editedMark = edited ? (
-    <Text style={[styles.edited, ink]}>{` ${MESSAGE_WORDS.edited}`}</Text>
+    <Text
+      style={[styles.edited, faint, ink]}
+    >{` ${MESSAGE_WORDS.edited}`}</Text>
   ) : null;
 
   const name = (inline: boolean) => (
@@ -193,7 +199,7 @@ export const MessageRow = memo(function MessageRow({
   const lead =
     compact && startsRun ? (
       <Text>
-        <Text style={styles.time}>{time} </Text>
+        <Text style={[styles.time, faint]}>{time} </Text>
         {name(true)}
         {flair ? (
           <>
@@ -208,7 +214,7 @@ export const MessageRow = memo(function MessageRow({
       <View style={[styles.byline, own && styles.bylineOwn]}>
         {own ? null : name(false)}
         {flair && !own ? <NameFlair candles={kit.flair.candles} /> : null}
-        <Text style={styles.time}>{time}</Text>
+        <Text style={[styles.time, faint]}>{time}</Text>
       </View>
     ) : null;
   const drawn = parsed ? (
@@ -223,7 +229,7 @@ export const MessageRow = memo(function MessageRow({
       />
     )
   ) : (
-    <Text style={[styles.body, styles.quiet, ink]}>
+    <Text style={[styles.body, styles.quiet, faint, ink]}>
       {lead}
       {words}
     </Text>
@@ -280,16 +286,16 @@ export const MessageRow = memo(function MessageRow({
             {endsRun ? face : null}
           </View>
         )}
-        <View style={[styles.stack, own ? styles.stackOwn : styles.stackTheirs]}>
+        <View
+          style={[styles.stack, own ? styles.stackOwn : styles.stackTheirs]}
+        >
           {byline}
           {drawn ? (
             <View
               testID={own ? "bubble-own" : "bubble-theirs"}
               style={[
                 styles.bubble,
-                own
-                  ? { backgroundColor: accent.primary }
-                  : styles.bubbleTheirs,
+                own ? { backgroundColor: accent.primary } : styles.bubbleTheirs,
                 tucked(own, startsRun, endsRun),
                 // A send in flight dims the bubble, not the row (§11).
                 sending && styles.bubbleSending,
@@ -538,6 +544,7 @@ const styles = StyleSheet.create({
   body: text("body"),
   quiet: { color: color.textFaint },
   edited: { ...text("small"), color: color.textFaint },
+  faintOverBackground: { color: color.textMuted },
   stack: { flex: 1, minWidth: 0, gap: space[0.5] },
   stackTheirs: { alignItems: "flex-start" },
   stackOwn: { alignItems: "flex-end" },

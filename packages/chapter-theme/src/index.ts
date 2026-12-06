@@ -38,3 +38,6 @@ export {
   withLegacyPaletteKeys,
   type LegacyPaletteKeys,
 } from "./engine.js";
+
+// The stress seeds the contrast suites measure; nothing that ships reads it.
+export { CHAPTER_SEED_CORPUS } from "./seed-corpus.js";

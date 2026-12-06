@@ -51,8 +51,10 @@ import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
+import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
 import type { RowKit } from "./message-row";
+import { OverBackgroundContext } from "./over-background";
 import { Timeline } from "./timeline";
 
 type ScreenChannel = {
@@ -81,6 +83,10 @@ type ScreenChannel = {
  * it is the screen in front (realtime-resilience rule 5). A channel the
  * member can no longer read says so in place of its messages and composer
  * (rule 8, as today's thread does).
+ *
+ * The channel's background, or the chapter's, sits behind the messages
+ * only, never the header or the composer (`ChatBackground`; Paul's pick of
+ * 2026-12-03 on #6450 keeps today's backgrounds in the new look).
  */
 export function ChannelScreen({ channelId }: { channelId: string }) {
   const channels = useChannels();
@@ -223,6 +229,10 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   // As on web: where the member can't post they can't react either.
   const canReact = !refusal;
 
+  // What sits behind the messages. Faint text over it steps up to muted
+  // (`OverBackgroundContext` says why).
+  const background = useConversationBackground(channel.id);
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -363,7 +373,12 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
 
   return (
     <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-      <View style={styles.fill}>{body}</View>
+      <View style={styles.fill}>
+        <ChatBackground background={background} />
+        <OverBackgroundContext.Provider value={background !== null}>
+          {body}
+        </OverBackgroundContext.Provider>
+      </View>
       <View style={{ paddingBottom: insets.bottom }}>
         {refusal ? (
           <Text style={styles.refusal}>{refusal}</Text>

@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
     unblocked: new Set<string>(),
     cleared: new Set<string>(),
   },
+  /** What `useChatBackground` resolved for the channel, by channel id. */
+  background: {} as Record<string, { paint: string; photo_url: null }>,
 }));
 
 vi.mock("react-native", async () => {
@@ -51,6 +53,10 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
+    useChatBackground: (channelId: string | null) => ({
+      data: channelId ? state.background[channelId] : undefined,
+    }),
+    useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -127,13 +133,14 @@ import {
 } from "@repo/chat-core/join-denied";
 import { NEW_MESSAGES_DIVIDER_LABEL } from "@repo/hooks/new-messages";
 import { resetLockedChannelsForTests } from "@repo/chat-core/density";
+import { dayDividerLabel } from "@repo/chat-core/grouping";
 import {
   resetChatDensityForTests,
   setChannelDensity,
   setChatDensity,
 } from "@/lib/chat/chat-density";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
-import { radius } from "@/frapp/theme";
+import { color, radius } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -191,6 +198,7 @@ describe("a channel on the phone", () => {
     state.flairOn = false;
     state.roleColors = {};
     state.toasts = [];
+    state.background = {};
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -460,6 +468,66 @@ describe("a channel on the phone", () => {
     // The viewer (u2) sent "Count me in": their own bubble, on the right.
     expect(byTestID("bubble-own")).toHaveLength(1);
     expect(byTestID("bubble-theirs")).toHaveLength(2);
+  });
+
+  describe("the channel's background", () => {
+    const behind = (id: string) =>
+      tree!.root.findAll(
+        (node) => typeof node.type === "string" && node.props.testID === id,
+      );
+    const colourOf = (words: string) => {
+      const [node] = tree!.root.findAll(
+        (each) =>
+          (each.type as unknown) === "Text" &&
+          each.children.length === 1 &&
+          each.children[0] === words,
+      );
+      if (!node) throw new Error(`nothing draws "${words}"`);
+      return (
+        Object.assign(
+          {},
+          ...[node.props.style].flat(Infinity).filter(Boolean),
+        ) as { color?: string }
+      ).color;
+    };
+    const DAY = dayDividerLabel("2026-12-04T18:00:00Z");
+
+    it("draws none on plain, and the day's line stays faint", async () => {
+      await draw();
+      expect(behind("chat-background-midnight")).toHaveLength(0);
+      expect(colourOf(DAY)).toBe(color.textFaint);
+    });
+
+    it("sits behind the messages only: under the list, not the composer", async () => {
+      state.background = { ch1: { paint: "midnight", photo_url: null } };
+      await draw();
+      const [drawn] = behind("chat-background-midnight");
+      expect(drawn).toBeDefined();
+      // The view that holds it holds the messages and nothing else: the
+      // composer is that view's sibling, so the background can't reach
+      // under it.
+      let holder = drawn!.parent;
+      while (holder && (holder.type as unknown) !== "View") {
+        holder = holder.parent;
+      }
+      expect(screenText({ root: holder } as never)).toContain("Count me in");
+      expect(
+        holder!.findAll((each) => (each.type as unknown) === "TextInput"),
+      ).toHaveLength(0);
+      expect(
+        tree!.root.findAll((each) => (each.type as unknown) === "TextInput"),
+      ).toHaveLength(1);
+    });
+
+    it("steps faint words up to muted over it, so they stay readable", async () => {
+      state.background = { ch1: { paint: "holiday", photo_url: null } };
+      state.held = 2;
+      state.chat = { ...state.chat, hasOlder: true, olderError: true };
+      await draw();
+      expect(colourOf(DAY)).toBe(color.textMuted);
+      expect(colourOf(MESSAGE_WORDS.hiddenCount(2))).toBe(color.textMuted);
+      expect(colourOf(CHANNEL_VIEW_WORDS.olderFailed)).toBe(color.textMuted);
+    });
   });
 
   it("ends a Bubbles stack above the New line: the face beside it, its corner round", async () => {
