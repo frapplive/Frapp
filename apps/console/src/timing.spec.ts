@@ -138,12 +138,12 @@ const PAGES = [
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // The Hub's channel (#6948), measured when it replaced the old landing.
-  "/hub/dev": 26,
+  "/hub/dev": 27,
   "/needs-you": 30,
-  // One more each for the sidebar's Needs you count, which reads the accounts for an out-of-date saved prompt (#6986);
-  // a page that reads them too (the Hub, Needs you) shares that one read.
+  // One more each (the Hub's too) for the sidebar's Needs you count, which reads the reader's stored start addresses
+  // for an out-of-date saved prompt (#6986): one small query on that table alone.
   "/issues": 31,
-  "/issues/1": 42,
+  "/issues/1": 43,
   "/pulls": 25,
   "/agents": 32,
   "/health": 30,

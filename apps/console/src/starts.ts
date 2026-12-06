@@ -25,7 +25,6 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
 import type { Actor } from "./audit.js";
 import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
-import { once } from "./timing.js";
 
 // ── The call to Anthropic ────────────────────────────────────────────────────
 
@@ -196,6 +195,12 @@ export const promptCurrent = (account: Pick<Account, "promptVersion">, version =
   has: account.promptVersion,
   now: version,
 });
+
+/** Whether its task runs the current saved prompt, and the two versions, as every tool (list_accounts, waiting_on) says it. */
+export const promptFields = (account: Pick<Account, "promptVersion">) => {
+  const prompt = promptCurrent(account);
+  return { prompt_current: prompt.current, prompt_version: prompt.has, current_prompt_version: prompt.now };
+};
 
 /** "has version 1, current is 2", or "has not reported a version": what an out-of-date row says under its name. */
 export const promptWords = (state: PromptState) => (state.has === null ? "has not reported a version" : `has version ${state.has}, current is ${state.now}`);
@@ -503,13 +508,10 @@ const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
 /**
  * Every Claude account the console can start, as starting sees it: one row
  * for each person and name among the open connections. The one query for it,
- * read by `Starts.accounts` and by what waits on a person (home.ts).
+ * read by `Starts.accounts`.
  */
-/** The key one request's read of every account is kept under (timing.ts `once`). */
-export const ACCOUNTS_ONCE = "accounts";
-
 export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
-const { rows } = await from.query<{
+  const { rows } = await from.query<{
     github_id: string | number;
     github_login: string;
     label: string;
@@ -553,14 +555,32 @@ const { rows } = await from.query<{
     };
   });
 }
+/** An account as an out-of-date prompt's row needs it. */
+export type PromptAccount = Pick<Account, "githubId" | "label" | "promptVersion">;
+
+/**
+ * One person's accounts that can be started (an open connection and a stored
+ * start address) whose task has not reported the current saved prompt
+ * (`promptCurrent`). Read for the sidebar on every page, so it reads only the
+ * address table, not `readAccounts`'s counts.
+ */
+export async function stalePrompts(from: Db, githubId: number): Promise<PromptAccount[]> {
+  const { rows } = await from.query<{ github_id: string | number; label: string; prompt_version: number | null }>(
+    "select a.github_id, a.label, a.prompt_version from console.agent_start_addresses a where a.github_id = $1 " +
+      "and exists (select 1 from console.agent_connections c where c.github_id = a.github_id and c.label = a.label and c.revoked_at is null) order by a.label",
+    [githubId],
+  );
+  return rows
+    .map((row) => ({ githubId: Number(row.github_id), label: row.label, promptVersion: row.prompt_version ?? null }))
+    .filter((account) => !promptCurrent(account).current);
+}
+
 /** The few words a started session is handed. It names the work; it carries no instruction and nothing secret. */
 export const startText = (start: { id: number; kind: string; issue: number | null; plan: number | null; account: string; by: string }) =>
   JSON.stringify({ from: "frapp-console", start: start.id, kind: start.kind, issue: start.issue, plan: start.plan, account: start.account, started_by: start.by });
 
 export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db; fire: Fire; key: () => Buffer | null; now?: () => Date }): Starts {
   const accounts = (from: Db = db) => readAccounts(from, now());
-
-
 
   const planFor = async (issue: number, from: Db = db): Promise<Plan | null> => {
     const { rows } = await from.query<PlanRecord>(`${PLAN_SELECT}where p.issue = $1 and p.state = 'waiting' order by p.posted_at desc limit 1`, [issue]);
@@ -686,8 +706,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
 
   return {
     canStore: () => key() !== null,
-    // A page and its sidebar (home.ts, out-of-date prompts) read the accounts once between them (timing.ts).
-    accounts: () => once(ACCOUNTS_ONCE, () => accounts()),
+    accounts: () => accounts(),
     async readyCount() {
       const { rows } = await db.query<{ ready: string | number }>(
         "select count(*) as ready from console.agent_start_addresses a where exists (select 1 from console.agent_connections c where c.github_id = a.github_id and c.label = a.label and c.revoked_at is null)",

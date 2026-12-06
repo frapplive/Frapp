@@ -212,8 +212,6 @@ export function createStartRoutes(host: StartHost) {
         const label = form.get("label") ?? "";
         // Asked from the setup's last step, the answer is shown there.
         const fromSetup = form.get("from") === "setup";
-        // Asked from an out-of-date prompt's row on Needs you, it goes back there, where the row is gone once the test reports the version.
-        const fromNeedsYou = form.get("from") === "needs-you";
         try {
           const started = await starts.start({ kind: "test", issue: null, account: { githubId: session.githubId, label }, by: session });
           await audit(db, "agent_started", session, { start: started.id, kind: "test", account: started.account });
@@ -225,7 +223,7 @@ export function createStartRoutes(host: StartHost) {
             return true;
           }
         }
-        redirect(response, fromSetup ? setupHref(label, 4) : fromNeedsYou ? "/needs-you" : ACCOUNTS_PATH);
+        redirect(response, fromSetup ? setupHref(label, 4) : ACCOUNTS_PATH);
         return true;
       }
 

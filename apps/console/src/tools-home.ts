@@ -9,7 +9,7 @@ import { gapSentence } from "./gaps.js";
 import { NotValid } from "./github-act.js";
 import { githubUrl } from "./github.js";
 import { personFor, waitingOn, WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type WaitingKind } from "./home.js";
-import { promptCurrent, promptWords } from "./starts.js";
+import { promptCurrent, promptFields, promptWords } from "./starts.js";
 import { errorOf } from "./tools-errors.js";
 import { hrefOf, type IssueRow } from "./work.js";
 
@@ -83,8 +83,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
           ...link(stall.number, false),
         })),
         prompt: waiting.prompt.rows.map((account) => {
-          const prompt = promptCurrent(account);
-          return { account: account.label, prompt_version: prompt.has, current_prompt_version: prompt.now, says: `Saved prompt ${promptWords(prompt)}` };
+          return { account: account.label, ...promptFields(account), says: `Saved prompt ${promptWords(promptCurrent(account))}` };
         }),
         errors: waiting.errors.rows.map((error) => errorOf(error, context.publicUrl)),
         incidents: waiting.incidents.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),

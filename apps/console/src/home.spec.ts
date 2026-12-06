@@ -4,6 +4,7 @@ import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { personFor, WAITING_ALONE, WAITING_FIRST, waitingOn } from "./home.js";
 import { PROMPT_VERSION } from "./starts.js";
+import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, start, testDatabase, textOf } from "./testing/harness.js";
 
@@ -280,7 +281,6 @@ describe("the old Hub landing (#6948)", () => {
     expect(row).toContain('aria-label="Copy the prompt"');
     expect(row).toContain('href="https://claude.ai/code/routines"');
     expect(row).toContain('action="/settings/accounts/test"');
-    expect(row).toContain('name="from" value="needs-you"');
     expect(row).not.toMatch(/Dismiss/i);
     expect(needs.html).toMatch(/<span class="el">Needs you<\/span><span class="ct" title="1">1<\/span>/);
     // Starting agents shows every account, and says it with the row's one state symbol.
@@ -288,6 +288,17 @@ describe("the old Hub landing (#6948)", () => {
     expect(settings.text).toContain("Saved prompt has not reported a version");
     expect(settings.text).toContain("Runs the current prompt");
     expect(settings.html.match(/title="Out of date"/g)?.length).toBe(2);
+    // Each out-of-date row carries the copy control too: the heading's, Account B's and Account D's.
+    expect(settings.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
+    // At its limit, the limit's symbol wins (one per row), and the prompt can still be copied from the row.
+    await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: new Date(NOON.getTime() + 3_600_000), by: OWNER.login, byAgent: false }, NOON);
+    const limited = await page("/settings/accounts");
+    const rowB = limited.html.slice(limited.html.indexOf('id="account-' + OWNER.id + '-Account-B"'));
+    expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).toContain('title="At its limit"');
+    expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).not.toContain('title="Out of date"');
+    expect(limited.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
+    // A test asked from the row lands on Starting agents, where the start shows as a row, refused or not.
+    expect(row).not.toContain('name="from"');
   });
 
   it("shows every one of a kind on Needs you, not only the first few", async () => {

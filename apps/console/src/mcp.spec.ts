@@ -15,6 +15,7 @@ import { createGithubCopy, storeItems } from "./github-copy.js";
 import { postMessage } from "./hub.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { csrfOf, listen, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { PROMPT_VERSION } from "./starts.js";
 
 /**
  * The agent door, end to end, with the official MCP client: it finds the
@@ -561,6 +562,15 @@ describe("the tools", () => {
     expect([nobody.isError, nobody.text]).toEqual([true, expect.stringContaining("octo-owner, octo-other")]);
     // It only reads, and its calls are logged like any other's.
     expect((await logged(db)).filter((row) => row.tool === "waiting_on")).toHaveLength(3);
+    // An account of theirs that can be started and has not reported the current saved prompt (#6986).
+    await db.query(
+      "insert into console.agent_start_addresses (github_id, github_login, label, url, token_sealed) select github_id, github_login, label, 'https://api.anthropic.com/v1/claude_code/routines/trig_abcdef/fire', '\\x00' from console.agent_connections limit 1",
+    );
+    const label = (await db.query<{ label: string }>("select label from console.agent_connections limit 1")).rows[0]?.label;
+    const stale = (await call(client, "waiting_on", { kind: "prompt" })).value as Answer;
+    expect(stale.waiting).toEqual([
+      { kind: "prompt", name: "Out-of-date prompt", total: 1, rows: [{ account: label, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, says: "Saved prompt has not reported a version" }] },
+    ]);
   });
 
   it("reads the board, finds, and reads an issue with its comments", async () => {

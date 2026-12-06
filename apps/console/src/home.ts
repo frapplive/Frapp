@@ -43,7 +43,7 @@ import { once } from "./timing.js";
 import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
 import { newTodayUnfiled, type SentryError } from "./sentry.js";
 import { stalledNow, stallWaitsOn, type Stall } from "./stalls.js";
-import { ACCOUNTS_ONCE, promptCurrent, readAccounts, type Account } from "./starts.js";
+import { stalePrompts, type PromptAccount } from "./starts.js";
 import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
 export const WAITING_KINDS = ["merge", "agents", "gaps", "stalled", "prompt", "errors", "incidents", "by_hand", "triage"] as const;
@@ -104,7 +104,7 @@ export interface Waiting {
   gaps: Group<Gap>;
   stalled: Group<Stall>;
   /** The person's own accounts that can be started and whose task runs an older saved prompt (starts.ts `promptCurrent`). */
-  prompt: Group<Account>;
+  prompt: Group<PromptAccount>;
   errors: Group<SentryError>;
   incidents: Group<IssueRow>;
   by_hand: Group<IssueRow>;
@@ -146,7 +146,7 @@ export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind
 type AllWaiting = Pick<Waiting, "copied" | "readAt"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
 
 async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWaiting> {
-  const [issues, pulls, agents, read, gaps, stalls, errors, accounts] = await Promise.all([
+  const [issues, pulls, agents, read, gaps, stalls, errors, prompts] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
@@ -154,7 +154,7 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     once("openGaps", () => openGaps(db)).then((all) => all.filter((one) => waitsOnPerson(one, person))),
     once("stalledNow", () => stalledNow(db)).then((all) => all.filter((one) => stallWaitsOn(one, person))),
     person.owner ? newTodayUnfiled(db, now) : Promise.resolve([] as SentryError[]),
-    once(ACCOUNTS_ONCE, () => readAccounts(db, now)),
+    stalePrompts(db, person.githubId),
   ]);
   const login = person.login.toLowerCase();
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
@@ -171,7 +171,7 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     gaps,
     stalled: stalls,
     // Only an account's own person can edit its task, so only they are shown it; one with no start address cannot run the prompt at all.
-    prompt: accounts.filter((account) => account.githubId === person.githubId && account.ready && !promptCurrent(account).current),
+    prompt: prompts,
     errors,
     incidents: mine.filter((issue) => issue.incident).sort(byChange),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.

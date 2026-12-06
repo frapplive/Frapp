@@ -152,8 +152,8 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       const own = account.githubId === session.githubId;
       const usage = data.usage ? usageOf(data.usage, account, data.now) : null;
       const limited = isLimited(account, data.now);
-      // One symbol per row: no address, then the limit, win over an old prompt, which only an account that can be started is told of.
-      const stale = account.ready && !limited && !promptCurrent(account).current;
+      // An old prompt needs pasting whatever else is true; its symbol shows only when no address and the limit, which win, do not (one symbol per row).
+      const stale = account.ready && !promptCurrent(account).current;
       // Whether it can be started is the symbol; the words are what the symbol cannot say.
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
