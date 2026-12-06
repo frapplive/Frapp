@@ -1,4 +1,4 @@
-import type { FrappLink } from "./frapp-link";
+import { FRAPP_LINK_KINDS, type FrappLink } from "./frapp-link";
 
 /**
  * An event's agenda and attachments (#4934, `spec/behavior/events.md`
@@ -664,4 +664,90 @@ export function agendaWithPending(
   const text = normalizeAgendaText(pending);
   if (!text || agendaProblem([...agenda, { text }])) return [...agenda];
   return [...agenda, { id: newId(), text, done: false }];
+}
+
+/**
+ * The fields of an agenda item this build reads ({@link readEventAgenda}),
+ * tied to {@link EventAgendaItem} so a field added there can't be missed
+ * here (it would be copied back over an edit that cleared it). Any other
+ * field on a stored item was added by a later release.
+ */
+const AGENDA_ITEM_FIELD_MAP = {
+  id: true,
+  text: true,
+  done: true,
+  tabled_from: true,
+  indented: true,
+  tabled: true,
+  section: true,
+} as const satisfies Record<keyof EventAgendaItem, true>;
+const AGENDA_ITEM_FIELDS: ReadonlySet<string> = new Set(
+  Object.keys(AGENDA_ITEM_FIELD_MAP),
+);
+
+/**
+ * `next`, an agenda about to be saved, with every field this build can't
+ * read put back on each item from the stored item of the same id (#5186).
+ * The readers keep only the fields they know, and a save writes the list
+ * whole, so without this a field a later release adds would be wiped by
+ * the first save from a build that predates it. A field the item already
+ * carries is never overwritten.
+ */
+export function withKeptAgendaFields(
+  next: readonly EventAgendaItem[],
+  stored: unknown,
+): EventAgendaItem[] {
+  if (!Array.isArray(stored)) return [...next];
+  const extras = new Map<string, Record<string, unknown>>();
+  for (const entry of stored) {
+    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    const unknown = Object.entries(entry).filter(
+      ([key]) => !AGENDA_ITEM_FIELDS.has(key),
+    );
+    if (unknown.length > 0) extras.set(entry.id, Object.fromEntries(unknown));
+  }
+  if (extras.size === 0) return [...next];
+  return next.map((item) => {
+    const kept = extras.get(item.id);
+    return kept ? ({ ...kept, ...item } as EventAgendaItem) : item;
+  });
+}
+
+/**
+ * `next`, a meeting's attachments about to be saved, with every stored entry
+ * of a kind this build doesn't know put back (#5186), each just after the
+ * stored entry before it that the list still holds (first, when none is).
+ * {@link readFrappLinks} skips a kind added by a later release, so without
+ * this the first save from an older build would delete it for everyone.
+ * Only an unknown `kind` is kept: an entry of a known kind that doesn't read
+ * is malformed and stays dropped.
+ */
+export function withKeptEventAttachments<T extends { id: string }>(
+  next: readonly T[],
+  stored: unknown,
+): (T | Record<string, unknown>)[] {
+  const result: (T | Record<string, unknown>)[] = [...next];
+  if (!Array.isArray(stored)) return result;
+  const known: ReadonlySet<string> = new Set(FRAPP_LINK_KINDS);
+  let at = 0;
+  for (const entry of stored) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.kind === "string" && !known.has(entry.kind)) {
+      result.splice(at, 0, entry);
+      at += 1;
+      continue;
+    }
+    const held = result.findIndex((item) => item.id === entry.id);
+    if (held >= 0) at = held + 1;
+  }
+  return result;
+}
+
+/**
+ * How many of a meeting's stored attachments this build can't show
+ * ({@link withKeptEventAttachments} keeps them): they still count toward
+ * `FRAPP_LINKS_MAX`, so the Attach picker counts them too.
+ */
+export function hiddenEventAttachmentCount(stored: unknown): number {
+  return withKeptEventAttachments([], stored).length;
 }

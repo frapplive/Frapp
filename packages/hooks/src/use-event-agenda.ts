@@ -6,6 +6,9 @@ import {
   readAgendaRevision,
   readEventAgenda,
   withEventLinkTitles,
+  hiddenEventAttachmentCount,
+  withKeptAgendaFields,
+  withKeptEventAttachments,
   type EventAgendaItem,
   type EventAttachment,
   type FrappTitledLink,
@@ -32,7 +35,30 @@ export type EventListField = keyof EventLists;
  * from a stale copy is refused instead of dropping another officer's change.
  * Absent where the read has none, and then the agenda saves as before.
  */
-export type EventListsRead = EventLists & { agendaRevision?: number };
+export type EventListsRead = EventLists & {
+  agendaRevision?: number;
+  /**
+   * The event row the lists were read from, as the server sent it. A save
+   * puts back what this build's readers skipped from the event's own read
+   * (`useEvent`), or from this row while that read hasn't arrived (web's
+   * sheet draws a calendar row's copy first), so nothing a later release
+   * stored is deleted (#5186).
+   */
+  stored?: { agenda?: unknown; attachments?: unknown } | null;
+};
+
+/**
+ * The event as the server last sent it: its own read when the cache holds
+ * one, else the row the screen's lists came from.
+ */
+function storedLists(
+  cached: unknown,
+  fallback: EventListsRead["stored"],
+): { agenda?: unknown; attachments?: unknown } | null | undefined {
+  return cached && typeof cached === "object"
+    ? (cached as { agenda?: unknown; attachments?: unknown })
+    : fallback;
+}
 
 /**
  * How many times a save refused as stale (`event.agenda_stale`) is made
@@ -121,6 +147,15 @@ export function useEventListsEditor(
       timer.current = null;
     }
     if (inFlight.current || dirty.current.size === 0) return;
+    const { chapterId: chapter, eventId: id } = keys.current;
+    const detailKey = ["events", chapter, id];
+    // What this build's readers skipped is put back from the event as the
+    // server last sent it, so a save never deletes an attachment kind or an
+    // agenda field added by a later release (#5186).
+    const stored = storedLists(
+      queryClient.getQueryData(detailKey),
+      serverRef.current.stored,
+    );
     const body: {
       agenda?: EventAgendaItem[];
       attachments?: FrappTitledLink[];
@@ -135,7 +170,10 @@ export function useEventListsEditor(
     for (const field of dirty.current) {
       const value = editedRef.current[field];
       if (field === "agenda" && value) {
-        body.agenda = value as EventAgendaItem[];
+        body.agenda = withKeptAgendaFields(
+          value as EventAgendaItem[],
+          stored?.agenda,
+        );
         // This build sends each item's outline (#6478), so a sub-item
         // brought back out or a Tabled mark taken off is saved as sent.
         body.agenda_outline = true;
@@ -144,7 +182,12 @@ export function useEventListsEditor(
         }
       }
       if (field === "attachments" && value) {
-        body.attachments = withEventLinkTitles(value as EventAttachment[]);
+        // A kept entry is of a kind newer than this build's API types, which
+        // the API that stored it accepts back.
+        body.attachments = withKeptEventAttachments(
+          withEventLinkTitles(value as EventAttachment[]),
+          stored?.attachments,
+        ) as FrappTitledLink[];
         // This build sends every kind, so the list replaces what's stored.
         body.attachments_all_kinds = true;
       }
@@ -152,8 +195,6 @@ export function useEventListsEditor(
     dirty.current.clear();
     inFlight.current = true;
     if (mounted.current) setSaving(true);
-    const { chapterId: chapter, eventId: id } = keys.current;
-    const detailKey = ["events", chapter, id];
     try {
       const { data, error } = await client.PATCH("/v1/events/{id}", {
         params: { path: { id } },
@@ -316,6 +357,16 @@ export function useEventListsEditor(
   return {
     agenda: edited.agenda ?? server.agenda,
     attachments: edited.attachments ?? server.attachments,
+    /**
+     * Stored attachments this build can't show, which every save keeps and
+     * which count toward the list's limit: the Attach picker adds them in.
+     */
+    attachmentsHidden: hiddenEventAttachmentCount(
+      storedLists(
+        queryClient.getQueryData(["events", chapterId, eventId]),
+        server.stored,
+      )?.attachments,
+    ),
     /** A save is out or waiting. */
     saving: saving || Object.keys(edited).length > 0,
     change,
