@@ -445,6 +445,8 @@ interface HealthView {
   errors?: string;
   /** Where requests' time went since this process started (timing.ts); only Health reads it. */
   speed?: Speed;
+  /** A line for each Claude account not picking up starts (#7087), already drawn (start-pages.ts `silentLines`). */
+  silent?: string;
 }
 
 type Speed = ReturnType<Timings["read"]>;
@@ -620,6 +622,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, s
     (health.copy ? grantedLine(health.granted) : "") +
     (health.manager ? managerLine(health.manager) : "") +
     (health.sentry ?? "") +
+    (health.silent ?? "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo

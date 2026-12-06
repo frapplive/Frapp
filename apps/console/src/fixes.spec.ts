@@ -242,7 +242,8 @@ describe("a press", () => {
     await ready(db, starts, "Account B");
     const built = (issueNumber: number) =>
       db.query(
-        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account B', 'build', $3, $1, $2, 'started', $4)",
+        // Taken by its session, as a build that ran is (#7087): an untaken one would make B an account not picking up starts.
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at, taken_at) values ($1, $2, 'Account B', 'build', $3, $1, $2, 'started', $4, $4)",
         [OWNER.id, OWNER.login, issueNumber, minutesAgo(120)],
       );
     // B built #2's work, with no session on the branch: the fix goes to B.

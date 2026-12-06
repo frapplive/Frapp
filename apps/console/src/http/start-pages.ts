@@ -12,7 +12,7 @@ import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
 import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
-import { failureWords, isLimited, PROMPT_VERSION, promptCurrent, promptWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
+import { failureWords, isLimited, isSilent, NEVER_PICKED_UP, PROMPT_VERSION, silentWords, promptCurrent, promptWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
@@ -48,6 +48,8 @@ const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan"
  * session's own row instead. A test start is done when it is started.
  */
 export function startState(start: StartRow, now: Date, sessionsKnown = false): { symbol: Symbol; word: string; said: boolean } {
+  // A build that never checked in and was given back (#7087): Anthropic did start it, so "Not started" would be wrong.
+  if (start.outcome === "failed" && start.reason === NEVER_PICKED_UP) return { symbol: "bad", word: "Never picked up", said: false };
   if (start.outcome === "failed") return { symbol: "bad", word: "Not started", said: false };
   if (start.outcome === "asked") return isLive(start.at, now) ? { symbol: "run", word: "Starting", said: false } : { symbol: "bad", word: "No answer from Anthropic", said: true };
   // A test and an answer have no issue page to say more: once started, that is all there is to show here.
@@ -91,6 +93,20 @@ function startRow(
     `<div class="mt${failed ? "" : " el"}">${startLead({ start: start.id })}${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
   );
 }
+
+/**
+ * Health's line for each Claude account not picking up starts (#7087, starts.ts `isSilent`), linking to its row on Starting
+ * agents. Drawn as pages.ts draws its own "This console" lines.
+ */
+export const silentLines = (accounts: readonly Account[]) =>
+  accounts
+    .filter((account) => account.ready && isSilent(account))
+    .map(
+      (account) =>
+        `<div class="r d">${status("wt", "Not picking up starts")}<span class="lb">${escapeHtml(account.label)}</span>` +
+        `<span class="mu sm va"><a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(silentWords(account))}</a></span></div>`,
+    )
+    .join("");
 
 /** Said wherever a token would be stored, while the console holds no key to seal one with. */
 const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
@@ -171,11 +187,14 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       return (
         // A row with a button gives its words the whole width on a phone, and its controls the line under them (styles.ts `.ac`).
         `<div class="r t us${onRow ? " ac" : ""}" id="${escapeHtml(accountAnchor(account))}">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
-        `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>${account.ready ? promptLine(account) : ""}${reachLines(account, data)}` +
+        `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>` +
+        // Not picking up starts (#7087): the console chooses it for nothing until something from it checks in; a test still goes.
+        (account.ready && isSilent(account) ? `<div class="mt">${escapeHtml(silentWords(account))} Nothing is started in it until a session of it checks in; a test still goes.</div>` : "") +
+        `${account.ready ? promptLine(account) : ""}${reachLines(account, data)}` +
         // Its usage, and for its own person the control that marks it at its limit (a person marks no one else's).
         `${usage ? usageLines(usage, data.now) : ""}${usage && own ? limitControl(session, account.label, usage, data.now) : ""}</div>` +
         (usage ? usageBars(usage) : "") +
-        (limited ? status("wt", "At its limit") : stale ? status("wt", "Out of date") : status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address")) +
+        (limited ? status("wt", "At its limit") : account.ready && isSilent(account) ? status("wt", "Not picking up starts") : stale ? status("wt", "Out of date") : status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address")) +
         onRow +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
         `</div>`
@@ -404,8 +423,8 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
   // An account with no room this hour for a plan or build (its last starts are kept for Hub answers, starts.ts ANSWER_RESERVE),
-  // or at its usage limit, is offered but cannot be pressed: the start would be refused.
-  const full = (account: Account) => !account.planRoom || isLimited(account, now);
+  // at its usage limit, or not picking up starts (#7087), is offered but cannot be pressed: the start would be refused.
+  const full = (account: Account) => !account.planRoom || isLimited(account, now) || isSilent(account);
   const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;
@@ -423,7 +442,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
             // The yes is to the plan on this page: a newer one posted since is not built by this press.
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
             choice("", `${verb}, any free account${asks}`, ready.every(full)) +
-            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${isLimited(account, now) ? " (at its limit)" : asks}`, full(account))).join(""),
+            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${isLimited(account, now) ? " (at its limit)" : isSilent(account) ? " (not picking up)" : asks}`, full(account))).join(""),
           " data-once",
         ) +
         // A plan can be asked for again while one waits: the new one replaces it.
