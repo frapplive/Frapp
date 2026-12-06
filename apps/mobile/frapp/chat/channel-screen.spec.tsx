@@ -173,6 +173,7 @@ vi.mock("@repo/hooks", async () => {
       any: false,
     }),
     useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -681,6 +682,7 @@ describe("a channel on the phone", () => {
     expect(send().props.disabled).toBe(false);
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith("On my way", {
+      replyToId: null,
       mentionPicks: null,
       restoreText: "On my way",
     });
@@ -721,6 +723,7 @@ describe("a channel on the phone", () => {
     });
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith("ride? @Jordan Ellis", {
+      replyToId: null,
       mentionPicks: [{ user_id: "u1", label: "Jordan Ellis" }],
       restoreText: "ride? @Jordan Ellis",
     });
@@ -740,7 +743,7 @@ describe("a channel on the phone", () => {
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith(
       `see ${taskMentionToken(TASK)}`,
-      { mentionPicks: null, restoreText: "see +Ride list" },
+      { replyToId: null, mentionPicks: null, restoreText: "see +Ride list" },
     );
   });
 
@@ -907,6 +910,8 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       expect(rows()).toEqual([
+        // Reply first, as web's menu has it (#6990).
+        MESSAGE_MENU_WORDS.reply,
         MESSAGE_MENU_WORDS.replyInThread,
         // The phone's place for Forward: after Reply in thread (#7028).
         MESSAGE_MENU_WORDS.forward,
@@ -926,6 +931,8 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Count me in");
       expect(rows()).toEqual([
+        // Edit on their own, where someone else's has Reply (#6990).
+        MESSAGE_MENU_WORDS.edit,
         MESSAGE_MENU_WORDS.replyInThread,
         MESSAGE_MENU_WORDS.forward,
         MESSAGE_MENU_WORDS.copyText,
@@ -1279,6 +1286,121 @@ describe("a channel on the phone", () => {
    * the sheet's row asks only where, and the message waits above the
    * composer of the conversation picked.
    */
+  /** #6990: Reply and Edit stage the message above the composer. */
+  describe("Reply and Edit from the sheet", () => {
+    const holdOn = async (words: string) => {
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(words),
+      );
+      if (!row) throw new Error(`No row holding "${words}"`);
+      await act(async () => row.props.onLongPress());
+    };
+    const field = () =>
+      tree!.root.find((node) => (node.type as unknown) === "TextInput");
+    beforeEach(() => {
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: true },
+      ];
+      state.chat = {
+        ...state.chat,
+        draft: "On my way",
+        edit: vi.fn(async () => undefined),
+      };
+    });
+
+    it("stages a reply, sends it at the thread's root, and closes the strip", async () => {
+      const messages = state.chat.messages as ChatMessage[];
+      // A reply to a reply goes to the message it answers.
+      messages.push(
+        message("u1", "Me too", "2026-12-04T18:06:00Z", {
+          reply_to_id: messages[0]!.id,
+        } as Partial<ChatMessage>),
+      );
+      await draw();
+      await holdOn("Me too");
+      await press(MESSAGE_MENU_WORDS.reply);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
+      expect(screenText(tree!)).toContain("Jordan Ellis");
+      await press(COMPOSER_WORDS.send);
+      expect(state.chat.send).toHaveBeenCalledWith("On my way", {
+        replyToId: messages[0]!.id,
+        mentionPicks: null,
+        restoreText: "On my way",
+      });
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
+    });
+
+    it("puts the reply back when the outbox refuses the send", async () => {
+      state.chat = { ...state.chat, send: vi.fn(async () => false) };
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.reply);
+      await press(COMPOSER_WORDS.send);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
+    });
+
+    it("gives up a waiting forward when a reply is started", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.forwardingFrom);
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.reply);
+      const said = screenText(tree!);
+      expect(said).not.toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(said).toContain(COMPOSER_WORDS.replyingTo);
+      await press(COMPOSER_WORDS.send);
+      expect(state.forwardSend).not.toHaveBeenCalled();
+    });
+
+    it("lets a forward arriving replace a staged reply", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.reply);
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      const said = screenText(tree!);
+      expect(said).toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(said).not.toContain(COMPOSER_WORDS.replyingTo);
+    });
+
+    it("opens the viewer's own message for editing and saves through the channel", async () => {
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.edit);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("Count me in");
+      await act(async () => field().props.onChangeText("Count me out"));
+      await press(COMPOSER_WORDS.saveEdit);
+      const own = (state.chat.messages as ChatMessage[])[2]!;
+      expect(state.chat.edit).toHaveBeenCalledWith(own.id, "Count me out", []);
+      expect(state.chat.send).not.toHaveBeenCalled();
+      // The draft comes back once the edit has saved.
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("On my way");
+    });
+
+    it("closes the strip when its message is deleted underneath it", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.reply);
+      const messages = state.chat.messages as ChatMessage[];
+      state.chat = {
+        ...state.chat,
+        messages: [
+          { ...messages[0]!, is_deleted: true } as ChatMessage,
+          ...messages.slice(1),
+        ],
+      };
+      await act(async () => state.rerender());
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
+    });
+  });
+
   describe("Forward from the sheet", () => {
     const holdOn = async (words: string) => {
       const row = pressables().find(

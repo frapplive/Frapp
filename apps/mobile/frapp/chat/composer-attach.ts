@@ -59,7 +59,8 @@ export type ComposerAttach = {
  * plus greys them. A refused pick (photo access, a file the gate turns
  * away) is said in a toast, as a GIF that couldn't queue is. `onSent` runs
  * as a GIF goes, so the screen can take the list to the newest, as a
- * typed send does.
+ * typed send does. `takeReply` hands over the reply staged above the
+ * field, if any, so the GIF goes as that reply, as web's does (#6990).
  */
 export function useComposerAttach(
   chat: Pick<
@@ -68,6 +69,7 @@ export function useComposerAttach(
   >,
   channelId: string,
   onSent?: () => void,
+  takeReply?: () => string | null,
 ): ComposerAttach {
   const { isOffline } = useConnection();
   const requestUploadUrl = useRequestChatUploadUrl();
@@ -107,11 +109,12 @@ export function useComposerAttach(
   const sendPicked = useCallback(
     (gif: GifResult) => {
       onSent?.();
-      void sendGif(gifToSend(gif, provider)).then((result) => {
+      const replyToId = takeReply?.() ?? null;
+      void sendGif(gifToSend(gif, provider), { replyToId }).then((result) => {
         if (!result.ok) toast({ line: result.error });
       });
     },
-    [sendGif, provider, onSent],
+    [sendGif, provider, onSent, takeReply],
   );
 
   // Photo's own limit, in the shared model's words ("Up to 10 photos").

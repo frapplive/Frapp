@@ -206,11 +206,18 @@ export function QuickActions({ actions }: { actions: readonly QuickAction[] }) {
   );
 }
 
+/**
+ * A `short` sheet's share of the screen: about where a phone's keyboard
+ * reaches (R6Phones; Paul, 2026-11-18: a message's options "should just
+ * replace the keyboard"). The timeline reads it to keep a held message
+ * above the sheet (#6990).
+ */
+const SHORT_SHEET_HEIGHT = "37%";
+export const SHORT_SHEET_SHARE = parseFloat(SHORT_SHEET_HEIGHT) / 100;
+
 /** The heights a sheet may stand at besides fitting what is in it. */
 const HEIGHT = StyleSheet.create({
-  // About where a phone's keyboard reaches (R6Phones; Paul, 2026-11-18:
-  // a message's options "should just replace the keyboard").
-  short: { height: "37%" },
+  short: { height: SHORT_SHEET_HEIGHT },
   tall: { height: "85%" },
 });
 

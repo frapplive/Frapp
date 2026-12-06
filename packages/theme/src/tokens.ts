@@ -843,6 +843,12 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /**
+   * The phone: how long a sheet opening and the keyboard closing under it
+   * take to come to rest, before what it stands over is measured (#5479,
+   * #6990).
+   */
+  sheetSettle: 400,
 } as const;
 
 export type TimingToken = keyof typeof timing;

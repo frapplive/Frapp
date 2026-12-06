@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { getSlashCommand, parseSlashInput } from "@repo/chat-core/integrations";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { plusMenuModel, type PlusMenuContext } from "@repo/chat-core/plus-menu";
 import {
   gifToSend,
@@ -130,15 +131,6 @@ export type ComposerCreate = {
   drafts: ReadonlySet<CreateKind>;
   onOpen: (kind: CreateKind) => void;
 };
-export type ComposerTarget =
-  | { kind: "reply"; messageId: string; name: string; text: string }
-  | { kind: "edit"; messageId: string; text: string }
-  /**
-   * A message waiting to be forwarded here: who wrote it, where they can be
-   * named, and its one line (`forwardTargetLine`).
-   */
-  | { kind: "forward"; messageId: string; name: string | null; text: string };
-
 export function Composer({
   placeholder,
   draft,

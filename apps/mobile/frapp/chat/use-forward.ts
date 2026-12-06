@@ -32,7 +32,7 @@ import { COMPOSER_WORDS, type MentionPick } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { channelPath } from "../shell/places";
 import { toast } from "../ui/toast";
-import type { ComposerTarget } from "./composer";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 
 /**
  * Forward in one conversation on the phone (#7028; web's `conversation.tsx`,

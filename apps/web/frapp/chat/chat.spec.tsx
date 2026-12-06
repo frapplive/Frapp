@@ -1,3 +1,4 @@
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,7 +17,7 @@ import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "../ui/toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Composer, heldReason, type ComposerTarget } from "./composer";
+import { Composer, heldReason } from "./composer";
 import { messageMenu, type MessageMenuInput } from "./message-menu";
 
 // The composer's plus reads whether GIFs are set up and mints upload URLs;

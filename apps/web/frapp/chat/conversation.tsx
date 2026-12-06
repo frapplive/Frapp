@@ -5,6 +5,7 @@ import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { mergeServerRow } from "@repo/chat-core/cache";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   forwardSendKey,
   forwardTargetLine,
@@ -123,7 +124,6 @@ import {
   Composer,
   ComposerClosed,
   type ComposerCreate,
-  type ComposerTarget,
 } from "./composer";
 import { useKeptCreateKinds } from "./create-drafts";
 import { CreatePane } from "./create-pane";

@@ -37,6 +37,7 @@ import {
 } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
+import { useHeldInView } from "./held-in-view";
 import type { JumpLanding, JumpNotice } from "./message-jump";
 import { MessageRow, type RowKit } from "./message-row";
 
@@ -63,6 +64,11 @@ const MAINTAIN_POSITION = {
  * The list is inverted, so it opens at the newest without a scroll, and
  * speaks to `useNewMessages` in rows oldest first by turning each index
  * round against the row count. Scrolling up loads older messages.
+ *
+ * A message held for its sheet (`kit.heldId`) is kept in view above it
+ * (#6990): the list's foot makes room the sheet's height while it is open,
+ * and once the sheet settles the row is measured and the list scrolled
+ * just far enough to clear it (`held-in-view.ts`).
  */
 export function Timeline({
   channelId,
@@ -225,6 +231,10 @@ export function Timeline({
     },
   ]);
 
+  // The held message, kept above its sheet (#6990).
+  const heldId = kit.heldId ?? null;
+  const { wrap, heldRow, onScroll, room } = useHeldInView(heldId, listRef);
+
   const dividerKey = unread.dividerKey;
   const renderItem = useCallback(
     ({ item, index }: { item: Item; index: number }) => {
@@ -236,8 +246,9 @@ export function Timeline({
         item.endsRun ||
         (newer !== undefined &&
           newer.row.message.client_message_id === dividerKey);
+      const held = item.row.message.id === heldId;
       return (
-        <View>
+        <View ref={held ? heldRow : undefined} collapsable={false}>
           {item.startsDay ? (
             <DayLine label={dayDividerLabel(item.row.message.created_at)} />
           ) : null}
@@ -253,7 +264,7 @@ export function Timeline({
         </View>
       );
     },
-    [dividerKey, items, kit, landingId],
+    [dividerKey, items, kit, landingId, heldId, heldRow],
   );
 
   // The member sent: back to the newest, at once, before their message
@@ -294,7 +305,7 @@ export function Timeline({
   );
 
   return (
-    <View style={styles.fill}>
+    <View ref={wrap} collapsable={false} style={styles.fill}>
       <FlatList
         key={channelId}
         ref={listRef}
@@ -304,6 +315,13 @@ export function Timeline({
         renderItem={renderItem}
         accessibilityLabel={CHANNEL_VIEW_WORDS.conversation(name)}
         ListFooterComponent={top}
+        // The foot of the inverted list: room for the sheet while a
+        // message is held.
+        ListHeaderComponent={
+          room > 0 ? <View style={{ height: room }} testID="held-room" /> : null
+        }
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
         onScrollBeginDrag={unread.userScrolled}
