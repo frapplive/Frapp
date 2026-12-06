@@ -19,7 +19,7 @@ import {
   CHANNEL_UNAVAILABLE_BODY,
   CHANNEL_UNAVAILABLE_TITLE,
 } from "@repo/chat-core/join-denied";
-import type { ChatMessage } from "@repo/chat-core/types";
+import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
@@ -43,6 +43,7 @@ import {
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { recordEmojiUse } from "@/lib/chat/emoji-choices";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -175,7 +176,16 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     roleColorFor,
     isPending: namesPending,
   } = useMemberDisplayNames();
-  const { retry, discard } = chat;
+  const { retry, discard, react, unreact, reactionError, clearReactionError } =
+    chat;
+
+  // A reaction the server refused is already rolled back by chat-core; say
+  // so once, then clear it so the next refusal is heard too.
+  useEffect(() => {
+    if (!reactionError) return;
+    toast({ line: reactionError });
+    clearReactionError();
+  }, [reactionError, clearReactionError]);
 
   // The app-wide pill says how this conversation's link is, while it is
   // the screen in front: a screen pushed over it reports its own.
@@ -207,6 +217,13 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const picked = useChatDensity(channel.id);
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
 
+  const capability = selectPostCapability(channel);
+  const refusal = capability.isAuditLog
+    ? AUDIT_LOG_COMPOSER_NOTE
+    : postRefusalHint(capability);
+  // As on web: where the member can't post they can't react either.
+  const canReact = !refusal;
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
@@ -220,6 +237,18 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
         flair: message.sender_id !== SYSTEM_SENDER_ID,
       }),
       flair: { on: flairOn, candles },
+      canReact,
+      toggleReaction: (message, emoji) => {
+        const reactors = message.reactions[reactionActionType(emoji)] ?? [];
+        const mine = !!viewerId && reactors.includes(viewerId);
+        if (mine) {
+          void unreact(message.id, emoji);
+          return;
+        }
+        // Only an add counts toward the member's frequent emoji.
+        recordEmojiUse(emoji);
+        void react(message.id, emoji);
+      },
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
     }),
@@ -232,6 +261,9 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       roleColorFor,
       flairOn,
       candles,
+      canReact,
+      react,
+      unreact,
       retry,
       discard,
     ],
@@ -251,10 +283,6 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     [mentionRoster, mentionRoles],
   );
 
-  const capability = selectPostCapability(channel);
-  const refusal = capability.isAuditLog
-    ? AUDIT_LOG_COMPOSER_NOTE
-    : postRefusalHint(capability);
   const { loadOlder: pageOlder } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
 

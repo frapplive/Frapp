@@ -87,6 +87,8 @@ function kit(over: Partial<RowKit> = {}): RowKit {
       flair: true,
     }),
     flair: { on: false, candles: null },
+    canReact: true,
+    toggleReaction: vi.fn(),
     retry: vi.fn(),
     discard: vi.fn(),
     ...over,
@@ -625,6 +627,107 @@ describe("a message on the phone, in the new look", () => {
       while (box && box.props.testID !== "row-face") box = box.parent;
       expect(box).toBeTruthy();
       expect(box!.findAllByType(Face)).toHaveLength(1);
+    });
+  });
+  /** #6735 step e1: the reactions under a message, in Noto. */
+  describe("its reactions", () => {
+    const chipsOf = (drawn: ReactTestRenderer) =>
+      drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.testID === "reaction-chip",
+      );
+    const reacted = {
+      "reaction:👍": ["u1", "u3"],
+      "reaction:🎉": ["u2"],
+      "reaction:🔥": [],
+    };
+
+    it("draws a chip only for an emoji someone holds, each in Noto with its count", () => {
+      const drawn = draw(message("Dues are in", { reactions: reacted }));
+      const chips = chipsOf(drawn);
+      expect(chips.map((chip) => chip.props.accessibilityLabel)).toEqual([
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      const images = drawn.root
+        .findByProps({ testID: "reaction-chips" })
+        .findAllByType("ExpoImage" as never);
+      expect(images.map((image) => image.props.source)).toEqual(
+        ["👍", "🎉"].map(emojiImageUrl),
+      );
+      expect(screenText(drawn)).toContain(" 2");
+    });
+
+    it("marks the member's own reaction and hands every tap to the screen's toggle", () => {
+      const toggleReaction = vi.fn();
+      const row = message("Dues are in", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const [theirs, mine] = chipsOf(drawn);
+      expect(theirs!.props.accessibilityState.selected).toBe(false);
+      expect(mine!.props.accessibilityState.selected).toBe(true);
+      act(() => theirs!.props.onPress());
+      act(() => mine!.props.onPress());
+      expect(toggleReaction.mock.calls).toEqual([
+        [row, "👍"],
+        [row, "🎉"],
+      ]);
+    });
+
+    it("reads the reactions in the row's label, and offers each as an action on it", () => {
+      const toggleReaction = vi.fn();
+      const row = message("Dues are in", { reactions: reacted });
+      const drawn = draw(row, { toggleReaction });
+      const whole = drawn.root.findAllByProps({ accessible: true })[0]!;
+      expect(whole.props.accessibilityLabel).toContain(
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+      );
+      const names = (
+        whole.props.accessibilityActions as { name: string; label: string }[]
+      ).map((action) => action.label);
+      expect(names).toEqual([
+        MESSAGE_WORDS.reactedWith(2, "👍"),
+        MESSAGE_WORDS.reactedWith(1, "🎉"),
+      ]);
+      act(() =>
+        whole.props.onAccessibilityAction({
+          nativeEvent: { actionName: "reaction:1" },
+        }),
+      );
+      expect(toggleReaction).toHaveBeenCalledWith(row, "🎉");
+    });
+
+    it("holds the chips still where the member can't react, or the message isn't sent yet", () => {
+      const refused = draw(message("Dues", { reactions: reacted }), {
+        canReact: false,
+      });
+      expect(chipsOf(refused).every((chip) => chip.props.disabled)).toBe(true);
+      expect(
+        refused.root.findAllByProps({ accessible: true })[0]!.props
+          .accessibilityActions,
+      ).toBeUndefined();
+      const pending = draw(
+        message("Dues", { reactions: reacted, _status: "pending" }),
+      );
+      expect(chipsOf(pending).every((chip) => chip.props.disabled)).toBe(true);
+    });
+
+    it("draws none on a deleted message", () => {
+      const drawn = draw(
+        message("gone", { reactions: reacted, is_deleted: true }),
+      );
+      expect(chipsOf(drawn)).toHaveLength(0);
+    });
+
+    it("sits under the bubble in Bubbles", () => {
+      const drawn = draw(message("Dues", { reactions: reacted }), {
+        density: "bubbles",
+      });
+      const bubble = drawn.root.findByProps({ testID: "bubble-theirs" });
+      expect(bubble.findAllByProps({ testID: "reaction-chips" })).toHaveLength(
+        0,
+      );
+      expect(chipsOf(drawn)).toHaveLength(2);
     });
   });
 });

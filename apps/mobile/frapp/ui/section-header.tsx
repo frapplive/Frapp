@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, opacity, size, space, text } from "../theme";
+import { emojiText } from "./emoji";
 import { SECTION_HEADER_INK } from "./on-wash";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
@@ -43,7 +44,9 @@ type SectionHeaderProps = {
 /**
  * A section's title over its group: small, muted, in sentence case, with a
  * count after it and at most one quiet action at the trailing edge (the
- * boards' `.sec`; R3Phones, "People 4 people · 1 done").
+ * boards' `.sec`; R3Phones, "People 4 people · 1 done"). An emoji in the
+ * title (a chat category's name) draws in Noto, as `Row`'s and `Header`'s do,
+ * and is still read out with the characters.
  */
 export function SectionHeader({
   title,
@@ -66,10 +69,11 @@ export function SectionHeader({
         >
           <Text
             accessibilityRole="header"
+            accessibilityLabel={title}
             style={styles.title}
             numberOfLines={1}
           >
-            {title}
+            {emojiText(title, "label")}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -86,9 +90,13 @@ export function SectionHeader({
           </Pressable>
         </Pressable>
       ) : (
-        <View accessibilityRole="header" style={styles.fold}>
+        <View
+          accessibilityRole="header"
+          accessibilityLabel={title}
+          style={styles.fold}
+        >
           <Text style={styles.title} numberOfLines={1}>
-            {title}
+            {emojiText(title, "label")}
           </Text>
         </View>
       )}

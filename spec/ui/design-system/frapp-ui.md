@@ -208,7 +208,7 @@ A screen reader hears each emoji's name: the field points at the highlighted opt
 Frequent emoji fade as they age (half again every 14 days, `@repo/chat-core/emoji-frequent`), so this week's emoji overtake last month's. A browser with recents from before starts from them.
 A pick is sent in the spelling the message's chips already use (`canonicalEmoji`).
 The skin-tone rule (`@repo/chat-core/emoji-skin`) is held to every toned image Noto draws.
-Web only so far. The phone's press-and-hold row (up to six frequent emoji and +) and its tall sheet come with its new chat (#6450), from the same `@repo/chat-core` modules.
+On the phone, the reactions under a message are in: a round chip per emoji, drawn in Noto with its count, the chapter's colour where the member's own is among them, and a tap adds theirs or takes it back (#6735, step e1). Only an add counts toward the member's frequent emoji, kept on the phone under the same keys and rules as on web. The phone's tall sheet (opened from the chips' +) and its press-and-hold row (up to six frequent emoji and +) come next, from the same `@repo/chat-core` modules.
 
 ### Chip
 

@@ -23,6 +23,7 @@ import { emoji as emojiSize, text } from "@/frapp/theme";
 import { Emoji, emojiImageUrl, emojiText } from "@/frapp/ui/emoji";
 import { Header } from "@/frapp/ui/header";
 import { Row } from "@/frapp/ui/row";
+import { SectionHeader } from "@/frapp/ui/section-header";
 import { screenText } from "@/test/screen-text";
 
 const images = (tree: ReactTestRenderer) =>
@@ -126,6 +127,21 @@ describe("Emoji on the phone", () => {
       drawn.root.findByProps({ accessibilityRole: "button" }).props
         .accessibilityLabel,
     ).toBe("🎉 socials");
+  });
+
+  it("draws an emoji in a section's title, folding or not, read out with the characters", () => {
+    for (const fold of [undefined, vi.fn()]) {
+      const drawn = draw(
+        <SectionHeader title="🎉 Socials" onFoldedChange={fold} />,
+      );
+      expect(images(drawn).map((image) => image.props.source)).toEqual([
+        emojiImageUrl("🎉"),
+      ]);
+      expect(
+        drawn.root.findByProps({ accessibilityRole: "header" }).props
+          .accessibilityLabel,
+      ).toBe("🎉 Socials");
+    }
   });
 
   it("draws an emoji in a screen's title at the title's size, read out with the characters", () => {

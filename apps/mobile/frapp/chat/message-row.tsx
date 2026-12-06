@@ -12,13 +12,23 @@ import {
   isOwnMessage,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
-import type { ChatMessage } from "@repo/chat-core/types";
+import {
+  emojiFromActionType,
+  type ChatMessage,
+} from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MESSAGE_WORDS } from "@repo/validation";
+import {
+  SEE_WHO_REACTED_A11Y_LABEL,
+  useSeeReactions,
+  type SeeReactions,
+} from "@/lib/chat/see-reactions";
 import { color, opacity, radius, size, space, text } from "../theme";
+import { Emoji } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { useAccent } from "../ui/provider";
+import { touchReach } from "../ui/touch";
 import { FaceHat, NameFlair, type Flair } from "./flair";
 import {
   MessageBody,
@@ -50,6 +60,13 @@ export type RowKit = {
   };
   /** The Holiday season's flair, read once for the conversation. */
   flair: Flair;
+  /**
+   * Whether the member can react here: not where they can't post (a
+   * read-only or archived channel, the audit log), as on web.
+   */
+  canReact: boolean;
+  /** Adds the member's reaction with `emoji`, or takes theirs back. */
+  toggleReaction: (message: ChatMessage, emoji: string) => void;
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
 };
@@ -76,8 +93,14 @@ export type RowKit = {
  * couldn't send stays, with Retry and Delete (realtime-resilience rule 6);
  * one still on its way is dimmed until the server has it. The words are
  * drawn by `MessageBody`, and each link in them is also an action on the
- * row, which is one element to a screen reader. Long-press, reactions and
- * cards come in the steps after this one (4b, 4f).
+ * row, which is one element to a screen reader.
+ *
+ * Its reactions sit under the words (Bubbles: under the bubble, on the
+ * speaker's side) as chips, each emoji drawn in Noto with its count; a tap
+ * adds the member's or takes it back (#6735, step e1). The row is one
+ * element to a screen reader, so the reactions are read in its label and
+ * each chip is also an action on it. Long-press, the + that opens the
+ * picker, and cards come in later steps (4b, #6735's e2, 4f).
  */
 export const MessageRow = memo(function MessageRow({
   message,
@@ -118,6 +141,19 @@ export const MessageRow = memo(function MessageRow({
     [links],
   );
   const flair = kit.flair.on && author.flair;
+  const seeReactions = useSeeReactions();
+  const reactions = useMemo(
+    () => (quiet ? [] : reactionEntries(message)),
+    [quiet, message],
+  );
+  const reactionsOn = kit.canReact && message._status === "confirmed";
+  const rowActions = useMemo(() => {
+    const all = [
+      ...(actions ?? []),
+      ...(reactionsOn ? reactionActions(reactions) : []),
+    ];
+    return all.length ? all : undefined;
+  }, [actions, reactionsOn, reactions]);
   const { density } = kit;
   const bubbles = density === "bubbles";
   const compact = density === "compact";
@@ -200,6 +236,16 @@ export const MessageRow = memo(function MessageRow({
       </Pressable>
     </View>
   ) : null;
+  const reactionRow =
+    reactions.length > 0 ? (
+      <ReactionChips
+        message={message}
+        entries={reactions}
+        kit={kit}
+        enabled={reactionsOn}
+        seeReactions={seeReactions}
+      />
+    ) : null;
   // The face's own box, so the hat sits on the face wherever the face
   // sits in its gutter (Bubbles puts it at the foot).
   const face = (
@@ -238,6 +284,7 @@ export const MessageRow = memo(function MessageRow({
               {drawn}
             </View>
           ) : null}
+          {reactionRow}
           {failedLine}
         </View>
       </>
@@ -251,6 +298,7 @@ export const MessageRow = memo(function MessageRow({
         <View style={styles.words}>
           {byline}
           {drawn}
+          {reactionRow}
           {failedLine}
         </View>
       </>
@@ -266,16 +314,23 @@ export const MessageRow = memo(function MessageRow({
         // What is drawn, not what was typed: no marks, no task's address.
         parsed ? parsed.spoken : words,
         edited ? MESSAGE_WORDS.edited : null,
+        ...reactions.map(({ emoji, users }) =>
+          MESSAGE_WORDS.reactedWith(users.length, emoji),
+        ),
         sending ? MESSAGE_WORDS.sending : null,
         failed ? MESSAGE_WORDS.notSent : null,
       ]
         .filter(Boolean)
         .join(", ")}
-      accessibilityActions={actions}
+      accessibilityActions={rowActions}
       onAccessibilityAction={
-        links?.length
+        rowActions
           ? (event: AccessibilityActionEvent) => {
-              runLinkAction(links, event.nativeEvent.actionName);
+              const name = event.nativeEvent.actionName;
+              if (links?.length && runLinkAction(links, name)) return;
+              runReactionAction(reactions, name, (emoji) =>
+                kit.toggleReaction(message, emoji),
+              );
             }
           : undefined
       }
@@ -291,6 +346,118 @@ export const MessageRow = memo(function MessageRow({
     </View>
   );
 });
+
+/** One emoji's reaction on a message: who reacted, in stored order. */
+type ReactionEntry = {
+  emoji: string;
+  action: string;
+  users: readonly string[];
+};
+
+/**
+ * The reactions to draw, keyed by the stored action (`reaction:` and the
+ * emoji) as today's chips read them; an emoji nobody holds any more is
+ * left out.
+ */
+function reactionEntries(message: ChatMessage): ReactionEntry[] {
+  return Object.entries(message.reactions ?? {}).flatMap(([action, users]) => {
+    const emoji = emojiFromActionType(action);
+    return emoji && users.length > 0 ? [{ emoji, action, users }] : [];
+  });
+}
+
+const REACTION_ACTION = "reaction:";
+
+/** Each chip as an action on the row, named as the chip is. */
+function reactionActions(entries: readonly ReactionEntry[]) {
+  return entries.map(({ emoji, users }, index) => ({
+    name: `${REACTION_ACTION}${index}`,
+    label: MESSAGE_WORDS.reactedWith(users.length, emoji),
+  }));
+}
+
+function runReactionAction(
+  entries: readonly ReactionEntry[],
+  name: string,
+  toggle: (emoji: string) => void,
+) {
+  if (!name.startsWith(REACTION_ACTION)) return;
+  const entry = entries[Number(name.slice(REACTION_ACTION.length))];
+  if (entry) toggle(entry.emoji);
+}
+
+/**
+ * A chip is drawn 26 tall; a touch answers across 44, and a little to each
+ * side so neighbours don't steal each other's taps.
+ */
+const CHIP_REACH = touchReach(size.chip, { sideways: space[0.5] });
+
+/**
+ * The reactions under a message (R6Chat, web's `Reactions`): a round chip
+ * per emoji with its count, in the chapter's colour where the member's own
+ * is among them. A tap adds theirs or takes it back; a long-press shows who
+ * reacted where the screen hosts that sheet.
+ */
+function ReactionChips({
+  message,
+  entries,
+  kit,
+  enabled,
+  seeReactions,
+}: {
+  message: ChatMessage;
+  entries: readonly ReactionEntry[];
+  kit: RowKit;
+  enabled: boolean;
+  seeReactions: SeeReactions | null;
+}) {
+  const accent = useAccent();
+  return (
+    <View testID="reaction-chips" style={styles.reactions}>
+      {entries.map(({ emoji, action, users }) => {
+        const mine = !!kit.viewerId && users.includes(kit.viewerId);
+        return (
+          <Pressable
+            key={action}
+            testID="reaction-chip"
+            accessibilityRole="button"
+            accessibilityLabel={MESSAGE_WORDS.reactedWith(users.length, emoji)}
+            accessibilityState={{ selected: mine, disabled: !enabled }}
+            accessibilityActions={
+              seeReactions
+                ? [{ name: "longpress", label: SEE_WHO_REACTED_A11Y_LABEL }]
+                : undefined
+            }
+            disabled={!enabled}
+            hitSlop={CHIP_REACH}
+            onPress={() => kit.toggleReaction(message, emoji)}
+            onLongPress={
+              seeReactions ? () => seeReactions(message.id, action) : undefined
+            }
+            style={({ pressed }) => [
+              styles.chip,
+              mine
+                ? {
+                    borderColor: accent.border,
+                    backgroundColor: accent.subtleBg,
+                  }
+                : styles.chipOff,
+              pressed && !mine && styles.chipDown,
+            ]}
+          >
+            <Text
+              style={[styles.chipLabel, mine && { color: accent.text }]}
+              numberOfLines={1}
+            >
+              <Emoji emoji={emoji} role="meta" />
+              {` ${users.length}`}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 /**
  * The space above a row that starts a run, past the 2 each row's padding
@@ -354,6 +521,27 @@ const styles = StyleSheet.create({
     // Load-bearing: one step of the ladder alone is no edge (§11 § Surfaces).
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.line,
+  },
+  reactions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: space[1.5],
+    marginTop: space[1.5],
+  },
+  chip: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: size.chip,
+    paddingHorizontal: space[2],
+    borderRadius: radius.full,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  chipOff: { borderColor: color.line, backgroundColor: color.fillHover },
+  chipDown: { backgroundColor: color.fillActive },
+  chipLabel: {
+    ...text("meta", "semibold"),
+    color: color.text,
+    fontVariant: ["tabular-nums"],
   },
   failed: {
     flexDirection: "row",
