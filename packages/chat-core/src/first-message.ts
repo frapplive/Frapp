@@ -11,21 +11,37 @@
  * draft: `onTaken` is what lets that draft go, so a conversation that never
  * opens (its list couldn't be read again) leaves them under the pencil.
  */
-const staged = new Map<string, { text: string; onTaken?: () => void }>();
+const staged = new Map<
+  string,
+  { text: string; onTaken?: () => void; by?: string | null }
+>();
 
+/**
+ * `by` is who wrote the words, where the caller knows (the phone, whose
+ * app outlives a sign-out): only that member's conversation takes them.
+ */
 export function stageFirstMessage(
   channelId: string,
   text: string,
   onTaken?: () => void,
+  by?: string | null,
 ): void {
-  staged.set(channelId, { text, onTaken });
+  staged.set(channelId, { text, onTaken, by });
 }
 
-/** The words staged for a conversation, handed over once. */
-export function takeFirstMessage(channelId: string): string | null {
+/**
+ * The words staged for a conversation, handed over once. Words staged by
+ * one member are never handed to another (`by`, on both sides): someone
+ * else signed in since, so they are dropped, unsent.
+ */
+export function takeFirstMessage(
+  channelId: string,
+  by?: string | null,
+): string | null {
   const entry = staged.get(channelId);
   if (!entry) return null;
   staged.delete(channelId);
+  if (entry.by != null && by != null && entry.by !== by) return null;
   entry.onTaken?.();
   return entry.text;
 }

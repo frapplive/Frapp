@@ -17,14 +17,11 @@ import {
 } from "@repo/chat-core/first-message";
 import {
   conversationTitle,
-  DM_SEARCH_BLOCK_LIST_FAILED,
-  DM_SEARCH_CHECKING_BLOCK_LIST,
-  DM_SEARCH_MEMBERS_WAITING,
   dmChannelIdOf,
   dmSearchNoMatches,
   memberLabel,
   messageableMembers,
-  NEW_MESSAGE_MEMBERS_FAILED,
+  newMessagePeopleNote,
   NEW_MESSAGE_TITLE,
   newGroupFailedBody,
   otherMemberId,
@@ -81,7 +78,9 @@ const CONVERSATIONS_SHOWN = 3;
  * block list has been read, which the list says in words.
  *
  * Send makes the conversation and opens it in this screen's place, so Back
- * from it leads to Messages; the words go with it and are sent there,
+ * from it leads where New message was opened from (Messages under its
+ * pencil; whichever tab the plus sheet's Message tile was pressed on); the
+ * words go with it and are sent there,
  * through the outbox every send goes through (`stageFirstMessage`). Until
  * the conversation has them the box keeps them, dimmed while it starts, and
  * they stay the kept draft. Leaving keeps the people and the words for the
@@ -103,7 +102,8 @@ export function NewMessageScreen() {
   const { ordered: conversations, previewOf } = useListedConversations();
 
   // Opens on what was left the last time, kept under the member the pencil
-  // reads it by.
+  // reads it by. Nothing is kept or read until who is signed in is known:
+  // a draft kept under nobody would be the next member's to find.
   const [kept] = useState(() => readNewMessageDraft(viewerId, chapterId));
   const [picked, setPicked] = useState<readonly string[]>(kept.to);
   const [words, setWords] = useState(kept.text);
@@ -120,6 +120,9 @@ export function NewMessageScreen() {
   }
   const [query, setQuery] = useState("");
   const [starting, setStarting] = useState(false);
+  // Claimed in the press: a second tap landing before the next draw would
+  // still read `starting` as false, and a group is made anew each time.
+  const startingNow = useRef(false);
   const input = useRef<TextInput>(null);
   // Whether the screen is still open when a start it sent answers.
   const open = useRef(true);
@@ -131,6 +134,7 @@ export function NewMessageScreen() {
   }, []);
 
   useEffect(() => {
+    if (viewerId === null) return;
     keepNewMessageDraft(viewerId, chapterId, { to: picked, text: words });
   }, [viewerId, chapterId, picked, words]);
 
@@ -175,31 +179,12 @@ export function NewMessageScreen() {
   const searching = query.trim().length > 0;
   const nameOf = (userId: string) => memberLabel(byId[userId], userId);
 
-  // Why nobody is listed, so an empty list never reads as "nobody matches":
-  // the roster didn't load, or the block list hasn't been read.
-  const rosterFailed = roster.isError && roster.data === undefined;
-  const blockListFailed =
-    blockList.status === "unavailable" && !blockList.isRetrying;
-  const peopleReady =
-    roster.data !== undefined && blockListReady && viewerId !== null;
-  const note: { line: string; retry?: () => void } | null = peopleReady
-    ? null
-    : rosterFailed
-      ? {
-          line: NEW_MESSAGE_MEMBERS_FAILED,
-          retry: roster.isFetching ? undefined : () => void roster.refetch(),
-        }
-      : blockListFailed
-        ? {
-            line: DM_SEARCH_BLOCK_LIST_FAILED,
-            retry: blockList.isPaused ? undefined : blockList.retry,
-          }
-        : roster.data === undefined && roster.fetchStatus === "paused"
-          ? { line: DM_SEARCH_MEMBERS_WAITING }
-          : roster.data !== undefined
-            ? { line: DM_SEARCH_CHECKING_BLOCK_LIST }
-            : null;
-  const loading = !peopleReady && note === null;
+  // Why nobody is listed, so an empty list never reads as "nobody matches".
+  const {
+    ready: peopleReady,
+    loading,
+    note,
+  } = newMessagePeopleNote({ viewerId, roster, blockList });
 
   // Says what the name found to a screen reader, by hand: iOS has no live
   // region (as the search inside a conversation does).
@@ -213,7 +198,8 @@ export function NewMessageScreen() {
     if (counted) AccessibilityInfo.announceForAccessibility(counted);
   }, [counted]);
 
-  // In this screen's place, so Back from the conversation is Messages.
+  // In this screen's place, so Back from the conversation is where New
+  // message was opened from.
   const openConversation = (channelId: string) =>
     router.replace(channelPath(channelId));
   const pick = (member: DmSearchMember) => {
@@ -239,7 +225,8 @@ export function NewMessageScreen() {
   // The words stay in the box, dimmed, until the conversation has them:
   // nothing typed is ever cleared on a promise.
   const send = ({ body }: ComposerSend) => {
-    if (starting || picked.length === 0) return;
+    if (startingNow.current || picked.length === 0) return;
+    startingNow.current = true;
     setStarting(true);
     void (async () => {
       try {
@@ -255,13 +242,17 @@ export function NewMessageScreen() {
         // Closed while it was starting: nothing is sent and nobody is
         // moved. The draft is still kept.
         if (!open.current) return;
-        stageFirstMessage(made, body, () =>
-          keepNewMessageDraft(viewerId, chapterId, { to: [], text: "" }),
+        stageFirstMessage(
+          made,
+          body,
+          () => keepNewMessageDraft(viewerId, chapterId, { to: [], text: "" }),
+          viewerId,
         );
         openConversation(made);
       } catch (error) {
         if (!open.current) return;
         // The words are still in the box: nothing was sent.
+        startingNow.current = false;
         setStarting(false);
         toast({
           line:

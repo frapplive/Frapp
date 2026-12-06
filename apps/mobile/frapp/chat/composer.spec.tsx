@@ -269,6 +269,8 @@ describe("the composer's plus on the phone", () => {
     await draw({ draft: "Rides at six?", needs: "Add someone first", onSend });
     expect(sendButton().props.accessibilityState.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe("Add someone first");
+    // Grey, but still takes the press that says why.
+    expect(sendButton().props.disabled).toBe(false);
     expect(said()).toHaveLength(0);
     await press(COMPOSER_WORDS.send);
     expect(onSend).not.toHaveBeenCalled();

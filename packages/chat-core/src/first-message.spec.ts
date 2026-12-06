@@ -26,6 +26,24 @@ describe("a new message's first words", () => {
   });
 });
 
+describe("a new message's first words, and who wrote them", () => {
+  it("are never handed to another member", () => {
+    const onTaken = vi.fn();
+    stageFirstMessage("c3", "Mine", onTaken, "me");
+    expect(takeFirstMessage("c3", "them")).toBeNull();
+    expect(onTaken).not.toHaveBeenCalled();
+    // Dropped, not kept for whoever asks next.
+    expect(takeFirstMessage("c3", "me")).toBeNull();
+  });
+
+  it("are handed to their writer, and to a caller that names nobody", () => {
+    stageFirstMessage("c4", "Mine", undefined, "me");
+    expect(takeFirstMessage("c4", "me")).toBe("Mine");
+    stageFirstMessage("c4", "Mine", undefined, "me");
+    expect(takeFirstMessage("c4")).toBe("Mine");
+  });
+});
+
 describe("a new message left unsent", () => {
   it("is kept per member and chapter, and let go once emptied", () => {
     expect(hasNewMessageDraft("me", "ch")).toBe(false);

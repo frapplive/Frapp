@@ -361,6 +361,8 @@ describe("a new message on the phone", () => {
       expect(box().props.placeholder).toBe(NEW_MESSAGE_WORDS.placeholder);
       await write("Rides at six?");
       expect(sendButton().props.accessibilityState.disabled).toBe(true);
+      // Grey, but it still takes the press that says why.
+      expect(sendButton().props.disabled).toBe(false);
       expect(screenText(tree!)).not.toContain(NEW_MESSAGE_WORDS.needsSomeone);
       await press(COMPOSER_WORDS.send);
       expect(screenText(tree!)).toContain(NEW_MESSAGE_WORDS.needsSomeone);
@@ -426,12 +428,34 @@ describe("a new message on the phone", () => {
       expect(box().props.value).toBe("Rides at six?");
       expect(box().props.editable).toBe(false);
       expect(sendButton().props.disabled).toBe(true);
-      // A second press starts nothing more.
       expect(state.startDm).toHaveBeenCalledTimes(1);
       expect(router.replace).not.toHaveBeenCalled();
       await act(async () => answer({ id: "made-dm" }));
       expect(router.replace).toHaveBeenCalledWith(channelPath("made-dm"));
       takeFirstMessage("made-dm");
+    });
+
+    it("starts one conversation for two presses landing in the same moment", async () => {
+      await draw();
+      await press("Ava Stone");
+      await press("Maya Chen");
+      await write("Dinner?");
+      // Both land before the screen draws again, so neither sees it busy.
+      const onPress = sendButton().props.onPress as () => void;
+      await act(async () => {
+        onPress();
+        onPress();
+      });
+      expect(state.startGroup).toHaveBeenCalledTimes(1);
+      takeFirstMessage("made-group");
+    });
+
+    it("hands its words only to the member who wrote them", async () => {
+      await draw();
+      await press("Ava Stone");
+      await write("Rides at six?");
+      await press(COMPOSER_WORDS.send);
+      expect(takeFirstMessage("made-dm", "someone-else")).toBeNull();
     });
 
     it("sends nothing and moves nobody when it was closed while starting", async () => {
@@ -492,6 +516,29 @@ describe("a new message on the phone", () => {
       await draw();
       expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Ava Stone")]);
       expect(box().props.value).toBe("Rides at six?");
+    });
+
+    it("comes back once who is signed in is known, and keeps nothing under nobody", async () => {
+      keepNewMessageDraft("me", "chapter", { to: ["u2"], text: "Hi" });
+      state.viewerId = null;
+      await draw();
+      expect(chips()).toEqual([]);
+      expect(hasNewMessageDraft(null, "chapter")).toBe(false);
+      await write("Typed early");
+      expect(hasNewMessageDraft(null, "chapter")).toBe(false);
+      act(() => tree?.unmount());
+
+      await draw();
+      state.viewerId = "me";
+      await act(async () => {
+        tree!.update(
+          <FrappUi>
+            <NewMessageScreen />
+          </FrappUi>,
+        );
+      });
+      expect(chips()).toEqual([NEW_MESSAGE_WORDS.remove("Ava Stone")]);
+      expect(box().props.value).toBe("Hi");
     });
 
     it("drops someone kept who can't be messaged anymore", async () => {

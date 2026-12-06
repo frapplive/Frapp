@@ -24,6 +24,7 @@ const state = vi.hoisted(() => ({
   },
   /** Draws the conversation again, as `useChatChannel`'s state would. */
   rerender: (() => undefined) as () => void,
+  refetchChannels: vi.fn() as () => unknown,
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
@@ -125,7 +126,7 @@ vi.mock("@repo/hooks", async () => {
       data: state.channels,
       isError: false,
       isFetching: false,
-      refetch: vi.fn(),
+      refetch: state.refetchChannels,
     }),
     useMemberDisplayNames: () => ({
       byId: { u1: "Jordan Ellis", u2: "Sam Rivera", u3: "Ava Stone" },
@@ -364,6 +365,7 @@ describe("a channel on the phone", () => {
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
     ];
+    state.refetchChannels = vi.fn();
     state.held = 0;
     state.hideDeleted = false;
     state.mark = null;
@@ -698,6 +700,14 @@ describe("a channel on the phone", () => {
     await act(async () => state.rerender());
     expect(send).toHaveBeenCalledTimes(1);
     expect(state.toasts).toHaveLength(1);
+    // Still on the screen to send again: in the composer, which was empty.
+    expect(state.chat.setDraft).toHaveBeenCalledWith("Rides at six?");
+  });
+
+  it("never sends New message's words as another member (#6989)", async () => {
+    stageFirstMessage("ch1", "Rides at six?", undefined, "someone-else");
+    await draw();
+    expect(state.chat.send).not.toHaveBeenCalled();
   });
 
   it("names the channel in the composer's placeholder", async () => {
@@ -1206,6 +1216,32 @@ describe("a channel on the phone", () => {
     state.channels = [];
     await draw();
     expect(screenText(tree!)).toContain(CHANNEL_VIEW_WORDS.gone);
+  });
+
+  it("reads the list again before calling a conversation gone, and opens one just made (#6989)", async () => {
+    let answer: () => void = () => undefined;
+    state.refetchChannels = vi.fn(
+      () => new Promise<void>((resolve) => (answer = resolve)),
+    );
+    state.channels = [];
+    await draw();
+    // The list held may only be older than the conversation.
+    expect(state.refetchChannels).toHaveBeenCalledTimes(1);
+    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+    state.channels = [
+      { id: "ch1", name: "general", type: "TEXT", can_post: true },
+    ];
+    // The read answers with the conversation in it, as the query would.
+    await act(async () => {
+      answer();
+      tree!.update(
+        <FrappUi>
+          <ChannelScreen channelId="ch1" />
+        </FrappUi>,
+      );
+    });
+    expect(screenText(tree!)).not.toContain(CHANNEL_VIEW_WORDS.gone);
+    expect(count("Count me in")).toBe(1);
   });
 
   it("offers older messages again when they didn't load", async () => {

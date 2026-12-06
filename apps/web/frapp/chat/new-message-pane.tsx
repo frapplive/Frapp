@@ -12,6 +12,7 @@ import {
   dmChannelIdOf,
   memberLabel,
   messageableMembers,
+  newMessagePeopleNote,
   otherMemberId,
   searchNewMessage,
   useActiveChapterId,
@@ -21,11 +22,7 @@ import {
   useGetOrCreateDm,
   useMemberDisplayNames,
   useViewerUserId,
-  DM_SEARCH_BLOCK_LIST_FAILED,
-  DM_SEARCH_CHECKING_BLOCK_LIST,
-  DM_SEARCH_MEMBERS_WAITING,
   dmSearchNoMatches,
-  NEW_MESSAGE_MEMBERS_FAILED,
   NEW_MESSAGE_TITLE,
   newGroupFailedBody,
   type DmSearchMember,
@@ -213,31 +210,12 @@ export function NewMessagePane({
   const words = useMemo(() => matchWords(query), [query]);
   const nameOf = (userId: string) => memberLabel(byId[userId], userId);
 
-  // Why nobody is listed, so an empty list never reads as "nobody matches":
-  // the roster didn't load, or the block list hasn't been read.
-  const rosterFailed = roster.isError && roster.data === undefined;
-  const blockListFailed =
-    blockList.status === "unavailable" && !blockList.isRetrying;
-  const peopleReady =
-    roster.data !== undefined && blockListReady && viewerId !== null;
-  const note: { line: string; retry?: () => void } | null = peopleReady
-    ? null
-    : rosterFailed
-      ? {
-          line: NEW_MESSAGE_MEMBERS_FAILED,
-          retry: roster.isFetching ? undefined : () => void roster.refetch(),
-        }
-      : blockListFailed
-        ? {
-            line: DM_SEARCH_BLOCK_LIST_FAILED,
-            retry: blockList.isPaused ? undefined : blockList.retry,
-          }
-        : roster.data === undefined && roster.fetchStatus === "paused"
-          ? { line: DM_SEARCH_MEMBERS_WAITING }
-          : roster.data !== undefined
-            ? { line: DM_SEARCH_CHECKING_BLOCK_LIST }
-            : null;
-  const loading = !peopleReady && note === null;
+  // Why nobody is listed, so an empty list never reads as "nobody matches".
+  const {
+    ready: peopleReady,
+    loading,
+    note,
+  } = newMessagePeopleNote({ viewerId, roster, blockList });
 
   const choose = (option: Option | undefined) => {
     if (!option) return;

@@ -396,6 +396,18 @@ describe("the phone's shell", () => {
         ["/x/new?action=newEvent"],
       ]);
     });
+
+    it("opens New message from its Message tile (#6989)", async () => {
+      await bar();
+      await press("New");
+      if (!labels("button").includes(NEW_ACTION_LABELS.message)) {
+        throw new Error("The plus sheet draws no Message tile here");
+      }
+      await press(NEW_ACTION_LABELS.message);
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        [SHELL_PATHS.newMessage],
+      ]);
+    });
   });
 
   describe("the Chat tab", () => {

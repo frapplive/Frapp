@@ -1,4 +1,11 @@
-import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useIsFocused, useRouter } from "expo-router";
 import {
@@ -78,6 +85,9 @@ import {
   Waiting,
 } from "./screen-channel";
 import { JumpLine, Timeline } from "./timeline";
+
+/** A new message's words that the outbox refused (as `send`'s own line). */
+const FIRST_MESSAGE_NOT_QUEUED = "Couldn't queue that message. Try again.";
 
 /**
  * One channel on the phone (#6851, the phone's half of R6Chat), pushed over
@@ -457,17 +467,25 @@ function Conversation({
   // The words New message was sent with: this conversation's first send,
   // or its next, through the same outbox as any other. They weren't written
   // in this composer, so a draft waiting in it is left alone. Taken once
-  // chat can send on this phone (the viewer resolved), so they are never
-  // taken and then dropped.
+  // chat can send on this phone (the viewer resolved), and only by the
+  // member who wrote them. If they can't be queued they go into this
+  // composer when it is empty, so they are still on the screen to send
+  // again; over words already waiting there, the line alone says so.
   const canSend = chat.canSend;
+  const { draft, setDraft } = chat;
+  const draftNow = useRef(draft);
+  useEffect(() => {
+    draftNow.current = draft;
+  }, [draft]);
   useEffect(() => {
     if (!canSend) return;
-    const first = takeFirstMessage(channelId);
+    const first = takeFirstMessage(channelId, viewerId);
     if (!first) return;
-    void send(first, { keepDraft: true }).catch((error: unknown) =>
-      toast({ line: errorCopy(error) }),
-    );
-  }, [channelId, canSend, send]);
+    void send(first, { keepDraft: true }).catch((error: unknown) => {
+      if (!draftNow.current.trim()) setDraft(first);
+      toast({ line: errorCopy(error, FIRST_MESSAGE_NOT_QUEUED) });
+    });
+  }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
   // A GIF from the plus goes to the newest too.
   const followSend = useCallback(() => setFollow((count) => count + 1), []);

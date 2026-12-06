@@ -1110,9 +1110,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const send = useCallback(
     async (content: string, options?: SendOptions) => {
       const body = content.trim();
-      // Snapshotted before the await, and cleared by identity afterwards: a
-      // photo that finishes uploading while this send is in flight must not be
-      // cleared as though it had been claimed.
       if (options?.keepDraft) {
         if (!channelId || !ctx || !body) return false;
         const result = await sendMessage(ctx, {
@@ -1126,6 +1123,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         if (result.sent) void askChatHint(apiClient, result.sent);
         return true;
       }
+      // Snapshotted before the await, and cleared by identity afterwards: a
+      // photo that finishes uploading while this send is in flight must not be
+      // cleared as though it had been claimed.
       const staged = photos;
       // `sendingRef`, not state: this guards re-entry within a single tick, and
       // a state flag would not be visible to a second tap landing before the
