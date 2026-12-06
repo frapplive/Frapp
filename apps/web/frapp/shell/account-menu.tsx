@@ -3,9 +3,9 @@
 import {
   Circle,
   LogOut,
+  Palette,
   SlidersHorizontal,
   Sparkles,
-  SquareRoundCorner,
   Undo2,
   User,
 } from "lucide-react";
@@ -25,19 +25,13 @@ import {
   MEMBER_STATUS_LABEL,
   type MemberStatus,
 } from "@repo/hooks/member-status";
-import { SHAPE_SET_ORDER, shapeSets } from "@repo/theme/tokens";
-import {
-  SHAPE_WORDS,
-  SHELL_WORDS,
-  shapeSetDetail,
-  TERMS_PROMPT_COPY,
-} from "@repo/validation";
+import { SHELL_WORDS, TERMS_PROMPT_COPY } from "@repo/validation";
 import { awayWordFor } from "@repo/hooks/presence-status";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
 import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
 import { SIGN_IN_PATH } from "../routes";
-import { useShape } from "../shape";
+import { APPEARANCE_PATH } from "../settings/appearance";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -69,7 +63,8 @@ const ACCOUNT_RAIL_BUTTON_CLASS =
 
 /**
  * Your own menu at the foot of the sidebar (R10MenuB, "yours only"): your
- * status, your Profile and your Settings, then What's new and Sign out.
+ * status, your Profile, your Settings and Appearance, then What's new and
+ * Sign out.
  * The chapter's things are not here: they open from the chapter's name
  * (Paul, 2026-11-30, 11:36 AM).
  *
@@ -102,7 +97,6 @@ export function AccountMenu({
   const paint = useMemberAvatarPaint();
   const preview = useNewFrappPreview();
   const setPreview = useSetNewFrappPreview();
-  const [shape, setShape] = useShape();
 
   const name = user?.display_name ?? "";
   const status = own?.status ?? null;
@@ -174,6 +168,13 @@ export function AccountMenu({
       icon: <SlidersHorizontal aria-hidden="true" />,
       onSelect: () => onOpen("/settings"),
     },
+    // Your corners and spacing (#6720). A row of its own until Settings'
+    // window is built and holds the page (#6456).
+    {
+      label: SHELL_WORDS.appearance,
+      icon: <Palette aria-hidden="true" />,
+      onSelect: () => onOpen(APPEARANCE_PATH),
+    },
     "separator",
     {
       label: SHELL_WORDS.whatsNew,
@@ -191,24 +192,6 @@ export function AccountMenu({
     ...(preview.data?.on
       ? [
           "separator" as const,
-          // The member's own setting (#6720). Here until Settings has
-          // its Appearance page.
-          {
-            label: SHAPE_WORDS.title,
-            detail: SHAPE_WORDS.sets[shape],
-            icon: <SquareRoundCorner aria-hidden="true" />,
-            onSelect: () => undefined,
-            submenu: SHAPE_SET_ORDER.map((set) => ({
-              label: SHAPE_WORDS.sets[set],
-              detail: shapeSetDetail(
-                shapeSets[set].radius.pane,
-                shapeSets[set].radius.control,
-              ),
-              icon: <SquareRoundCorner aria-hidden="true" />,
-              checked: shape === set,
-              onSelect: () => setShape(set),
-            })),
-          } satisfies MenuEntry,
           {
             label: ACCOUNT_MENU_WORDS.leavePreview,
             icon: <Undo2 aria-hidden="true" />,

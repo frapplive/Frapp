@@ -61,6 +61,18 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
 export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
 
 /**
+ * A member's pages the new app has at an address today's app has no page
+ * at, each with today's page that does the nearest job. Leaving the preview
+ * from one lands there, not on a 404 (`currentAppPathFor`). Appearance
+ * (#6720) is the first: today's app keeps a member's own settings at
+ * `/preferences`. The flip gives each its row in the address table
+ * (`every-page-has-an-address.spec.ts` holds the two lists together).
+ */
+export const NEW_ADDRESS_ROUTES = Object.freeze({
+  "/settings/appearance": "/preferences",
+});
+
+/**
  * Addresses something outside the page sends a member back to, which only
  * today's page acts on (#6447 review): `/join`'s Start a chapter opens
  * today's chapter wizard at `/chat?setup=chapter` (`CREATE_CHAPTER_PATH`),
@@ -216,10 +228,12 @@ export function realPathFor(pathname) {
 
 /**
  * Where leaving the preview lands, for a new-app path: the same real URL in
- * today's app, or "/" from a page today's app doesn't have.
+ * today's app, today's nearest page from one only the new app has an
+ * address for, or "/" from a preview-only page.
  */
 export function currentAppPathFor(pathname) {
   const real = realPathFor(pathname);
+  if (Object.hasOwn(NEW_ADDRESS_ROUTES, real)) return NEW_ADDRESS_ROUTES[real];
   const previewOnly = PREVIEW_ONLY_ROUTES.some(
     (route) => real === route || real.startsWith(`${route}/`),
   );

@@ -40,6 +40,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 - A rare action never gets a loud button: Edit profile lives in the "..." menu (Paul, 2026-11-30).
 - A thing has one page, and every action on it lives there (Paul, 2026-11-28).
 - Corners and spacing have no app-wide pick: each member chooses their own set, and the boards' look (panes 20, controls 12, round buttons) is the default, named Soft (Paul, 2026-12-04, 12:03 PM, [#6720](https://github.com/frapplive/Frapp/issues/6720#issuecomment-7418374163): "can we close #6762 and let users just change their own settings as they choose", "maybe we make it a more official setup for toggling around"). The sets: [`tokens.md`](../design-system/tokens.md).
+  - 2026-12-06 ([#6720](https://github.com/frapplive/Frapp/issues/6720), Paul's yes to the plan, 9:29 PM): the pick has its own page, Appearance, on web, the desktop app and the phone, with each set drawn as a small pane, button and field. No board draws it: it follows the 2026-12-04 concept (Telegram, Discord, Claude and Slack on Mobbin) and is built from the new components. It opens from your menu (web) and Profile's "..." (phone) until Settings holds it ([#6456](https://github.com/frapplive/Frapp/issues/6456)).
 
 **The shell**
 

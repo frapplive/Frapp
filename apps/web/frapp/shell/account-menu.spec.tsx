@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -92,16 +92,15 @@ describe("your menu", () => {
     document.cookie = `${NEW_FRAPP_COOKIE}=; path=/; max-age=0`;
   });
 
-  it("keeps Status, Profile, Settings, What's new and Sign out, then the way back", async () => {
+  it("keeps Status, Profile, Settings, Appearance, What's new and Sign out, then the way back", async () => {
     const { menu } = await openMenu();
     expect(rowWords(menu)).toEqual([
       "Online",
       "Profile",
       "Settings",
+      "Appearance",
       "What's new",
       "Sign out",
-      // The member's own setting (#6720): its name, then their set.
-      "Corners and spacingSoft",
       "Back to the current Frapp",
     ]);
   });
@@ -164,49 +163,23 @@ describe("your menu", () => {
       within(menu).getByRole("menuitem", { name: "Back to the current Frapp" }),
     ).toHaveAttribute("aria-disabled", "true");
   });
-  // Corners and spacing, a member's own setting (#6720).
-  it("lists the three sets with the account's checked, and saves a pick to the account", async () => {
-    state.shape = "balanced";
+  // Corners and spacing moved to its own page (#6720).
+  it("opens Appearance at its own address, and holds no list of sets", async () => {
     const user = userEvent.setup();
-    render(<AccountMenu form="full" onOpen={vi.fn()} />);
+    const onOpen = vi.fn();
+    render(<AccountMenu form="full" onOpen={onOpen} />);
     await user.click(
       screen.getByRole("button", { name: "Jordan Hale, your menu" }),
     );
-    const row = await screen.findByRole("menuitem", {
-      name: /Corners and spacing/,
-    });
-    expect(row.textContent).toBe("Corners and spacingBalanced");
-    // The list beside the menu, by the keyboard, as the context menu's own
-    // spec opens one (`ui/keyboard.spec.tsx`).
-    act(() => row.focus());
-    await user.keyboard("{ArrowRight}");
-    await waitFor(() =>
-      expect(
-        screen.getByRole("menuitemcheckbox", { name: /^Soft/ }),
-      ).toHaveFocus(),
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu).queryByRole("menuitem", { name: /Corners and spacing/ }),
+    ).toBeNull();
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Appearance" }),
     );
-    const sets = screen.getAllByRole("menuitemcheckbox");
-    expect(sets.map((set) => set.textContent)).toEqual([
-      "SoftPanes 20, controls 12",
-      "BalancedPanes 14, controls 8",
-      "CrispPanes 10, controls 6",
-    ]);
-    expect(sets.map((set) => set.getAttribute("aria-checked"))).toEqual([
-      "false",
-      "true",
-      "false",
-    ]);
-
-    const crisp = screen.getByRole("menuitemcheckbox", { name: /^Crisp/ });
-    act(() => crisp.focus());
-    await user.keyboard("{Enter}");
-    expect(state.saveSettings).toHaveBeenCalledTimes(1);
-    expect(state.saveSettings.mock.calls[0]![0]).toEqual({ shape: "crisp" });
-
-    state.saveSettings.mock.calls[0]![1]!.onError!(new Error("offline"));
-    expect(toast).toHaveBeenCalledWith({
-      line: "That didn't save. Try again.",
-    });
+    expect(onOpen).toHaveBeenCalledWith("/settings/appearance");
+    expect(state.saveSettings).not.toHaveBeenCalled();
   });
 });
 

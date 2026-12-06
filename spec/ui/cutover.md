@@ -36,6 +36,13 @@ shell's one table (`apps/mobile/frapp/shell/places.ts`: `TABS` for a tab, `PLACE
 phone's way-back walk expects exactly the tabs `TAB_KEYS` names; every other page is pushed from a
 new screen and draws its own way back.
 
+A web page at an address today's app has no page at (Appearance at `/settings/appearance`, #6720, the
+first) is served by the route above it, so it adds nothing to `NEW_FRAPP_ROUTES`. It still gets its
+line in `SHELL_PAGES`, and it is named in `NEW_ADDRESS_ROUTES` (`preview.js`) with today's page that
+does the nearest job, which is where leaving the preview from it lands (`/preferences` for
+Appearance). The address table lists only pages that draw today, so such a page has no row in
+`WEB_ADDRESSES` until the flip; the address walk names it with what the flip owes.
+
 ### The new tree's own root
 
 Since the shell brief (#6447) nothing of today's app wraps a page of the new tree on web. Next has
@@ -443,7 +450,8 @@ plus the way back to today's app at the foot of your menu, which goes with the s
 pixels it folds to a rail of symbols. Every one of those opens a page of
 the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
-`/settings`, `/whats-new`), and every page but the gallery, chat and Messages is a placeholder that
+`/settings`, `/whats-new`), and every page but the gallery, chat, Messages and Appearance
+(`/settings/appearance`, built 2026-12-06, #6720) is a placeholder that
 says "Not built yet." until its stage builds it. Until 2026-12-03 a channel pressed in the list
 opened the chat placeholder, and the shell, not the address, kept which channel.
 Since 2026-12-03 (the Messages pilot's first slice, [#6450](https://github.com/frapplive/Frapp/issues/6450))
@@ -480,7 +488,7 @@ stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x
 new Frapp opens, then Calendar, Messages and Profile, on the glass tab bar with the plus. What each
 holds, and who sees it, is the same section of `surfaces.md`. The shell's own pushed screens are
 the chapter's page, Search and Notifications, and the pilot adds a channel's conversation
-(`/x/channel`, #6851); every other page (the four places behind the chapter's page, your Settings,
+(`/x/channel`, #6851) and #6720 adds Appearance (`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
 back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab is a placeholder the pilot replaces. Where each thing opens is one table, `apps/mobile/frapp/shell/places.ts`.

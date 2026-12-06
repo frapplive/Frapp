@@ -10,6 +10,7 @@ import { CREATE_CHAPTER_PATH } from "../lib/auth/join-visit";
 import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
+  webAddressRow,
 } from "@repo/validation/web-addresses";
 import {
   CURRENT_APP_PARAM,
@@ -17,6 +18,7 @@ import {
   LEGACY_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
+  NEW_ADDRESS_ROUTES,
   PREVIEW_ONLY_ROUTES,
   RETURN_ADDRESS_PARAMS,
   currentAppAddress,
@@ -107,6 +109,8 @@ describe("new Frapp preview routing", () => {
       ["/ask", "/x/ask"],
       ["/profile", "/x/profile"],
       ["/settings", "/x/settings"],
+      // A page of Settings with its own address (#6720).
+      ["/settings/appearance", "/x/settings/appearance"],
       ["/whats-new", "/x/whats-new"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
@@ -356,6 +360,26 @@ describe("leaving the preview", () => {
     expect(currentAppPathFor("/x/gallery/anything")).toBe("/");
     // A route that only starts the same is its own page.
     expect(currentAppPathFor("/x/galleryish")).toBe("/galleryish");
+  });
+
+  it("lands on today's nearest page from one only the new app has an address for", () => {
+    // Today's app has no /settings/appearance; a member's own settings are
+    // at /preferences there (#6720).
+    expect(currentAppPathFor("/x/settings/appearance")).toBe("/preferences");
+    expect(currentAppPathFor("/settings/appearance")).toBe("/preferences");
+    expect(currentAppPathFor("/x/settings")).toBe("/settings");
+    // A name every object has is not a page.
+    expect(currentAppPathFor("/constructor")).toBe("/constructor");
+  });
+
+  it("serves every new address from a route the new app takes, and lands on one of today's pages", () => {
+    for (const [address, lands] of Object.entries(NEW_ADDRESS_ROUTES)) {
+      expect(
+        NEW_FRAPP_ROUTES.some((route) => address.startsWith(`${route}/`)),
+      ).toBe(true);
+      expect(webAddressRow(address)).toBeNull();
+      expect(webAddressRow(lands)?.path).toBe(lands);
+    }
   });
 
   it("lists only pages the new app serves as preview only", () => {

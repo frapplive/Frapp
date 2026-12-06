@@ -1,4 +1,4 @@
-import type { ShellPlace } from "@repo/validation";
+import { SHELL_WORDS, type ShellPlace } from "@repo/validation";
 
 /**
  * The new shell's pages: every page the shell opens, with the name its
@@ -62,15 +62,29 @@ export const SHELL_PAGES: readonly ShellPage[] = [
   { path: "/ask", title: "Frapp Intelligence", row: null, closes: true },
   { path: "/profile", title: "Profile", row: null, closes: true },
   { path: "/settings", title: "Settings", row: null, closes: true },
+  // A page of Settings with an address of its own (#6720): your menu opens
+  // it until Settings' window is built (#6456).
+  {
+    path: "/settings/appearance",
+    title: SHELL_WORDS.appearance,
+    row: null,
+    closes: true,
+  },
   { path: "/whats-new", title: "What's new", row: null, closes: true },
 ];
 
-/** The page a path belongs to: itself, or the page it sits under. */
+/**
+ * The page a path belongs to: itself, or the page it sits under. Where two
+ * pages hold it (`/settings` and `/settings/appearance`), the nearer one.
+ */
 export function shellPageFor(pathname: string): ShellPage | null {
-  return (
-    SHELL_PAGES.find(
-      (page) => pathname === page.path || pathname.startsWith(`${page.path}/`),
-    ) ?? null
+  return SHELL_PAGES.reduce<ShellPage | null>(
+    (nearest, page) =>
+      (pathname === page.path || pathname.startsWith(`${page.path}/`)) &&
+      page.path.length > (nearest?.path.length ?? 0)
+        ? page
+        : nearest,
+    null,
   );
 }
 

@@ -84,6 +84,8 @@ export const SHELL_PATHS = {
   notifications: "/x/notifications",
   ask: "/x/ask",
   settings: "/x/settings",
+  /** Your corners and spacing (#6720), until your Settings hold it (#6456). */
+  appearance: "/x/appearance",
   whatsNew: "/x/whats-new",
   /** What a tile of the plus sheet opens until its family builds it. */
   newThing: "/x/new",
