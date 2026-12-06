@@ -77,9 +77,14 @@ const escapeRegExp = (value: string): string =>
 const tokenPrefix = (kind: RecordMentionKind): string =>
   `${PRODUCTION_APP_ORIGIN}${ADDRESS[kind].path}?${ADDRESS[kind].param}=`;
 
-/** Any kind's token, its id in a group named for the kind. */
+/**
+ * Any kind's token. It holds no capture groups: on the phone (Hermes) a
+ * match came back with no kind's named group set (Sentry FRAPP-MOBILE-1T,
+ * which threw and took the chat list down), so {@link targetOf} reads the
+ * kind and id off the matched text, which every engine agrees on.
+ */
 const TOKEN_BODY = `(?:${RECORD_MENTION_KINDS.map(
-  (kind) => `${escapeRegExp(tokenPrefix(kind))}(?<${kind}>${UUID})`,
+  (kind) => `${escapeRegExp(tokenPrefix(kind))}${UUID}`,
 ).join("|")})`;
 
 /**
@@ -94,13 +99,20 @@ const RECORD_MENTION_TOKEN = new RegExp(
 /** The whole of a string being exactly one token, for a link's own address. */
 const WHOLE_TOKEN = new RegExp(`^${TOKEN_BODY}$`);
 
-function targetOf(match: RegExpMatchArray): RecordMentionTarget {
+/**
+ * The record a matched token names. A token is one kind's prefix (matched
+ * case-sensitively) followed by the id, so the prefix it starts with is its
+ * kind. `null` only if that ever stops holding, so a reader's chat list draws
+ * the text as it is rather than failing the screen.
+ */
+function targetOf(token: string): RecordMentionTarget | null {
   for (const kind of RECORD_MENTION_KINDS) {
-    const id = match.groups?.[kind];
-    if (id) return { kind, id: id.toLowerCase() };
+    const prefix = tokenPrefix(kind);
+    if (token.startsWith(prefix)) {
+      return { kind, id: token.slice(prefix.length).toLowerCase() };
+    }
   }
-  // Unreachable: the pattern matches only through one kind's group.
-  throw new Error("A record token matched no kind");
+  return null;
 }
 
 /** The token that mentions a record. */
@@ -113,8 +125,8 @@ export function recordMentionToken(
 
 /** The record an address names, when the address is exactly a mention. */
 export function recordOfMentionHref(href: string): RecordMentionTarget | null {
-  const match = WHOLE_TOKEN.exec(href.trim());
-  return match ? targetOf(match) : null;
+  const trimmed = href.trim();
+  return WHOLE_TOKEN.test(trimmed) ? targetOf(trimmed) : null;
 }
 
 /** Where one token sits in a string. */
@@ -127,10 +139,12 @@ export interface RecordMentionSpan extends RecordMentionTarget {
 export function findRecordMentionSpans(text: string): RecordMentionSpan[] {
   const spans: RecordMentionSpan[] = [];
   for (const match of text.matchAll(RECORD_MENTION_TOKEN)) {
+    const target = targetOf(match[0]);
+    if (!target) continue;
     spans.push({
       start: match.index,
       end: match.index + match[0].length,
-      ...targetOf(match),
+      ...target,
     });
   }
   return spans;
