@@ -19,7 +19,7 @@
  */
 
 import type { Db } from "./db.js";
-import { dayIn, dayStart } from "./day.js";
+import { dayIn, dayStartsFor } from "./day.js";
 import { isLimited, type AnyKind } from "./starts.js";
 
 /** The days a strip shows, today included. */
@@ -63,15 +63,7 @@ const tenths = (hours: number) => Math.round(hours * 10) / 10;
  * The midnights the seven days begin at, oldest first. Each one is worked
  * out from the day itself, so a day the clocks change is 23 or 25 hours long.
  */
-export function dayStarts(now: Date): Date[] {
-  const starts = [dayStart(now)];
-  while (starts.length < USAGE_DAYS) {
-    const later = starts[0] as Date;
-    // Noon of the day before is inside that day, whatever the clocks did.
-    starts.unshift(dayStart(new Date(later.getTime() - 12 * 3_600_000)));
-  }
-  return starts;
-}
+export const dayStarts = (now: Date): Date[] => dayStartsFor(now, USAGE_DAYS);
 
 /** A limit reported with no reset time is shown as current this long, the shortest window Claude's limits reset in; after it, as last hit. */
 export const NO_RESET_HOURS = 5;

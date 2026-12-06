@@ -114,6 +114,9 @@ function kit(over: Partial<RowKit> = {}): RowKit {
     toggleReaction: vi.fn(),
     retry: vi.fn(),
     discard: vi.fn(),
+    nameOf: (id) => `Person ${id}`,
+    act: vi.fn(),
+    memberCount: 47,
     ...over,
   };
 }

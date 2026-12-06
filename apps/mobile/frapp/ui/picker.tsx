@@ -121,6 +121,12 @@ type PickerProps<T extends string> = {
   label: string;
   size?: PickerSize;
   disabled?: boolean;
+  /**
+   * What the pill says for the picked option, where it isn't the option's
+   * own words, as web's `says`: a search's From reads "From: Jordan" on the
+   * pill and "Jordan" in the list.
+   */
+  says?: (option: PickerOption<T>) => string;
 };
 
 /**
@@ -141,13 +147,14 @@ export function Picker<T extends string>({
   label,
   size: step = "small",
   disabled = false,
+  says,
 }: PickerProps<T>) {
   const [open, setOpen] = useState(false);
   const current = options.find((option) => option.value === value) ?? null;
   return (
     <>
       <PickerPill
-        shown={current?.label ?? null}
+        shown={current ? (says?.(current) ?? current.label) : null}
         placeholder={placeholder}
         label={label}
         size={step}

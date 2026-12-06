@@ -31,6 +31,11 @@ import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
+import { metricsPage } from "./metrics-pages.js";
+import { periodOf, readMetrics, type Metrics, type Period } from "../metrics.js";
+
+/** How long Metrics reuses a period's numbers. */
+const METRICS_FRESH_MS = 30_000;
 import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
@@ -538,6 +543,17 @@ export function createApp(options: AppOptions) {
     }
   }
 
+  // Metrics redraws whenever an agent works (every page listens for "agents"), and its numbers are counts by the day: one read per period serves them for a while.
+  const metricsRead = new Map<Period, { at: number; metrics: Metrics }>();
+  async function metricsNow(period: Period): Promise<Metrics> {
+    const at = now().getTime();
+    const kept = metricsRead.get(period);
+    if (kept && at - kept.at >= 0 && at - kept.at < METRICS_FRESH_MS) return kept.metrics;
+    const metrics = await readMetrics(db, period, now());
+    metricsRead.set(period, { at, metrics });
+    return metrics;
+  }
+
   async function route(request: IncomingMessage, response: ServerResponse) {
     const method = request.method ?? "GET";
     const url = new URL(request.url ?? "/", config.publicUrl);
@@ -633,6 +649,7 @@ export function createApp(options: AppOptions) {
     // The Hub is the #dev channel (#6948). The old landing's "Show all" links (`/?show=triage`, `/hub?show=triage`) go where that kind now lives.
     if (path === "/" || path === "/hub") return redirect(response, shownAt(url.searchParams.get("show")) ?? (path === "/" ? "/hub" : hubChannelPath(CHANNELS[0] as string)));
     if (WORK_PATH.test(path)) return work(response, session, url);
+    if (path === "/metrics") return send(response, 200, metricsPage(session, await metricsNow(periodOf(url.searchParams.get("days")))));
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
     const section = { path } as const;
     const data: PageData = {
