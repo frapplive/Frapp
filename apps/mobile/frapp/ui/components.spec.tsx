@@ -5,6 +5,7 @@ import {
   FlatList,
   Keyboard,
   Platform,
+  Switch as NativeSwitch,
   Text,
 } from "react-native";
 import * as Haptics from "expo-haptics";
@@ -58,6 +59,7 @@ import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
 import { Sheet } from "@/frapp/ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "@/frapp/ui/states";
 import { StatusSymbol } from "@/frapp/ui/status-symbol";
+import { Switch } from "@/frapp/ui/switch";
 import { dismissToast, toast, Toaster } from "@/frapp/ui/toast";
 import { DraftRestored } from "@/frapp/ui/unsaved-guard";
 import { PHONE_WORDS } from "@/frapp/ui/words";
@@ -1018,6 +1020,54 @@ describe("a date and a time", () => {
     expect(onChange).toHaveBeenCalledWith("07:05");
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toEqual([]);
+  });
+});
+
+describe("a switch", () => {
+  it("is named for its row, and a press is the commit, felt", async () => {
+    const onCheckedChange = vi.fn();
+    await draw(
+      <Switch
+        label="Pinned to the top of your list"
+        checked={false}
+        onCheckedChange={onCheckedChange}
+      />,
+    );
+    const drawn = tree!.root.findByType(NativeSwitch);
+    expect(drawn.props.accessibilityRole).toBe("switch");
+    expect(drawn.props.accessibilityLabel).toBe(
+      "Pinned to the top of your list",
+    );
+    expect(drawn.props.accessibilityState).toEqual({
+      checked: false,
+      disabled: false,
+    });
+    act(() => drawn.props.onValueChange(true));
+    expect(onCheckedChange).toHaveBeenCalledWith(true);
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("on wears the chapter's colour, and off is a quiet track", async () => {
+    await draw(<Switch label="Pin" checked onCheckedChange={vi.fn()} />);
+    const on = tree!.root.findByType(NativeSwitch);
+    expect(on.props.trackColor).toEqual({
+      true: accent.primary,
+      false: color.fillActive,
+    });
+    expect(on.props.thumbColor).toBe(accent.onPrimary);
+    await draw(
+      <Switch label="Pin" checked={false} onCheckedChange={vi.fn()} />,
+    );
+    const off = tree!.root.findByType(NativeSwitch);
+    expect(off.props.thumbColor).toBe(color.textMuted);
+    expect(off.props.ios_backgroundColor).toBe(color.fillActive);
+  });
+
+  it("held, it takes no press", async () => {
+    await draw(
+      <Switch label="Pin" checked={false} disabled onCheckedChange={vi.fn()} />,
+    );
+    expect(tree!.root.findByType(NativeSwitch).props.disabled).toBe(true);
   });
 });
 

@@ -21,6 +21,14 @@ export type ScreenChannel = {
   id: string;
   name: string;
   type: string;
+  /** What a channel's details say of it (#7038), as web's `ChatChannel`. */
+  description?: string | null;
+  category_id?: string | null;
+  created_by?: string | null;
+  created_at?: string;
+  /** Who may read it and post in it; `null` is everyone. */
+  who_can_see?: string[] | null;
+  who_can_post?: string[] | null;
   can_post?: boolean;
   is_read_only?: boolean;
   is_audit_log?: boolean;

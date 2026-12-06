@@ -119,8 +119,9 @@ function pinnedRow(onSelect: () => void): MenuEntry {
  * A channel's More holds only its pinned messages (#6993): web gives a
  * channel a Pinned symbol of its own, and the phone's header keeps to
  * search and More, as Slack's and Discord's phone headers do (note 107 on
- * #6993). The channel's details join it in step 4d2. `null`, while the
- * conversation isn't known, has no rows and nothing to draw.
+ * #6993). Its details need no row here: the title, with its chevron, opens
+ * them at the top of Members (#7038). `null`, while the conversation isn't
+ * known, has no rows and nothing to draw.
  */
 export function useConversationMenu(
   conversation: {
