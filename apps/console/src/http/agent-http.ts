@@ -17,6 +17,7 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import {
+  accountNames,
   approve,
   authorizationServer,
   callerFor,
@@ -51,6 +52,7 @@ import { connectPage, connectedPage, nextLabel } from "./agent-pages.js";
 import { createAgentViews } from "./agent-view-http.js";
 import { createCallLog } from "./call-http.js";
 import { cookie, parseCookies } from "./cookies.js";
+import { setAccountMarks } from "./marks.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
 
@@ -415,6 +417,8 @@ export function createDoor(host: DoorHost) {
         return true;
       }
       const code = await approve(db, session, label, found.client, found.request, now());
+      // Its calls reach an open call log before any page is drawn again, so its mark is handed out now (marks.ts).
+      setAccountMarks(await accountNames(db));
       await audit(db, "agent_connected", session, { label, client: found.client.name });
       // The person is told it was made before their browser goes back to Claude, on a page of its own (see `made`).
       const key = randomBytes(32).toString("base64url");

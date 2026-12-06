@@ -135,6 +135,15 @@ describe("Picker", () => {
     );
     const pill = screen.getByRole("button", { name: "Role, Add a role" });
     expect(pill).toHaveAttribute("data-empty");
+    // The same pill as a filled one, dashed, with its chevron: the boards'
+    // `.chip.pk.mty`, and the phone's (#6681).
+    expect(pill).toHaveClass(
+      "fr:border-dashed",
+      "fr:border-field-edge",
+      "fr:bg-fill-field",
+      "fr:text-text-muted",
+    );
+    expect(pill.querySelector("svg")).not.toBeNull();
   });
 
   it(`shows a search line past ${PICKER_SEARCH_PAST} options, and one line when nothing matches`, async () => {

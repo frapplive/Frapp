@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { movedFrom } from "./http/server.js";
+import { icon } from "./http/pages.js";
+import { STYLES } from "./http/styles.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 let running: Running | undefined;
@@ -55,13 +57,59 @@ describe("the sidebar", () => {
     expect(placesOf(html)).toEqual(["/needs-you", "/hub", "/issues", "/roadmap", "/pulls", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
-    expect([...menu.matchAll(/<a class="mi" href="([^"]+)"[^>]*>([^<]+)</g)].map((match) => [match[1], match[2]])).toEqual([
-      ["/settings", "Settings"],
-      ["/settings/gateway", "MCP gateway"],
-      ["/playbook", "Playbook"],
+    // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
+    expect([...menu.matchAll(/<a class="mi" href="([^"]+)"[^>]*>(<svg[^>]*><path d="[^"]+"\/><\/svg>)?([^<]+)<\/a>/g)].map((match) => [match[1], !!match[2], match[3]])).toEqual([
+      ["/settings", true, "Settings"],
+      ["/settings/gateway", true, "MCP gateway"],
+      ["/playbook", true, "Playbook"],
     ]);
+    expect(menu).toContain(`href="/settings">${icon("settings")}Settings<`);
+    expect(menu).toContain(`href="/settings/gateway">${icon("gateway")}MCP gateway<`);
+    expect(menu).toContain(`href="/playbook">${icon("playbook")}Playbook<`);
+    expect(menu).not.toContain("Sign out");
+    expect(menu).not.toContain("/auth/logout");
     // Settings has one way in: the menu.
     expect(placesOf(html)).not.toContain("/settings");
+  });
+
+  it("signs out from the last row of Settings, as a form posting to /auth/logout with the session's token", async () => {
+    const { browser } = await signedIn();
+    const html = await (await browser.get("/settings")).text();
+    const pane = /<main[\s\S]*<\/main>/.exec(html)?.[0] ?? "";
+    const form = /<form method="post" action="\/auth\/logout">[\s\S]*?<\/form>/.exec(pane)?.[0] ?? "";
+    expect(form).toMatch(/<input type="hidden" name="csrf" value="[^"]+">/);
+    expect(form).toContain(`${icon("signout")}<span class="bx tt">Sign out</span>`);
+    // The gateway has one symbol, in the menu and on Settings alike.
+    expect(pane).toContain(`<a class="r t" href="/settings/gateway">${icon("gateway")}`);
+    expect(textOf(form)).toContain(OWNER.login);
+    // Last on the page.
+    expect(pane.lastIndexOf("</section>")).toBeGreaterThan(pane.indexOf(form));
+    expect(pane.slice(pane.indexOf(form) + form.length)).not.toContain("<section");
+  });
+
+  it("scrolls only the agents: their rows sit in the list, under its heading", async () => {
+    const { db, browser } = await signedIn();
+    await agent(db, "Burner Account", sessionId("a"), "working", 5, 6861);
+    const side = sidebarOf(await (await browser.get("/hub")).text());
+    const list = /<div class="sbl">([\s\S]*?)<\/div><\/div><\/div>/.exec(side)?.[1] ?? "";
+    expect(list).toContain(`href="/agents/${sessionId("a")}"`);
+    expect(list).not.toContain('class="sbh');
+    expect(side.indexOf('class="sbh')).toBeLessThan(side.indexOf('class="sbl"'));
+  });
+
+  it("lets the sidebar itself never scroll, the agents list scroll with no bar, and a dialog's scroller keep a thin one", () => {
+    const rule = (selector: string) => new RegExp(`(?:^|\\n)${selector.replace(/\./g, "\\.")}\\{([^}]*)\\}`).exec(STYLES)?.[1] ?? "";
+    expect(rule(".sd")).toContain("flex-direction:column");
+    expect(rule(".sd")).not.toContain("overflow");
+    expect(rule(".sbl")).toContain("overflow-y:auto");
+    expect(rule(".sbl")).toContain("scrollbar-width:none");
+    expect(rule(".pop.wide,.dbd,.cg")).toContain("scrollbar-width:thin");
+    // Between the places and the account row, the list takes the room left and shrinks into it.
+    expect(rule(".nv")).toContain("flex:1 1 auto;min-height:0");
+    expect(rule(".sba")).toContain("flex:1;min-height:0");
+    expect(rule(".sbp")).toContain("flex:none");
+    // On a phone the account row is at the top, so its menu opens down, onto the screen.
+    expect(STYLES).toContain(".me .menu.up .pop{top:calc(100% + 6px);bottom:auto}");
   });
 
   it("marks the place a page belongs to", async () => {

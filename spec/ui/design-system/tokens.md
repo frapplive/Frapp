@@ -56,8 +56,9 @@ Each was lifted onto a scale; anything within a pixel or two of a step took the 
 | Type 13.5 (links, segment labels, small buttons) | `label` 14 | These are pressed, so they take the larger neighbour. |
 | Type 12.5 (counts, timestamps, group labels) | `small` 12 | Keeps a visible step below the 13 meta line. |
 | Type 10.5 (tab labels) | `caption` 11 | |
-| Titles 27 (a pane), 30 (an event's page), 33 (a phone screen), 23 (a dialog) | `display` 28, `display-large` 32, `display-large` 32, `display-small` 24 | Three display sizes on a 4px rhythm, all light. |
+| Titles 27 (a pane), 30 (an event's page), 33 (a phone screen), 23 (a panel dialog: R4's access and link dialogs; R15's first-time intro draws 24) | `display` 28, `display-large` 32, `display-large` 32, `display-small` 24 | Three display sizes on a 4px rhythm, all light. `display-small` is also the title of a phone form opened with a close button. |
 | Lead rows 21 and 22 | `heading` 22 | |
+| Dialog titles 20 semibold (the confirm and short-question dialogs on R9b and R15, web and phone) | `heading` 22 | The `Dialog` component in both apps sets its title in `heading` (#6677). These dialogs override the base `.dlg h2` rule in `app.css` (23 light). The panel dialogs above keep it, and are not built yet. |
 | Line heights 21 and 23 on 15px text | 22 | One line height per size. |
 | Weight 800 (the chapter's mark) | `bold` 700 | One heavy weight; the phone registers one face per weight. |
 | Radius 22 and 24 (a dialog, a large window) | `pane` 20 | A dialog is a pane that floats. |

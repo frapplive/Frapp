@@ -193,6 +193,7 @@ export * from "./member-nudge";
 // since mentions override a per-channel mute in the push rules and a
 // client-supplied list would be forgeable.
 export * from "./mentions";
+export * from "./menu-order";
 export * from "./message-link";
 export * from "./message-text";
 // The minutes' section editor, shared by the web and the phone (#4412).

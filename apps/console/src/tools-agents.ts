@@ -12,7 +12,7 @@ import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { isLimited, NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
-import { tool, type Tool, type ToolContext } from "./tool-kit.js";
+import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
 
@@ -97,6 +97,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
   }),
   tool({
     name: "start_agent",
+    keyed: true,
     title: "Start an agent on an issue",
     description:
       'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". Leave "account" out to use the account whose agents are at work on the fewest issues.',
@@ -114,6 +115,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       const found = await target(context, args.issue);
       const refusal = notStartable(found);
       if (refusal) throw new NotStarted(refusal);
+      // A start needs the App's key to open its stored token: while the console is starting, the agent is told to come back.
+      notWhileStarting(await context.writing());
       if (args.kind === "build" && !args.plan) {
         const waiting = await desk.planFor(args.issue);
         if (!waiting) throw new NotStarted(`No plan is waiting on #${args.issue}. Start with a plan.`);
@@ -149,6 +152,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
   }),
   tool({
     name: "post_plan",
+    keyed: true,
     title: "Post your plan for an issue",
     description:
       'For an agent that was started to plan: post the plan as a comment on the issue, and record that it waits for a yes. Say what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. The plan reaches a person as a card they answer in one press, so give the choices you see as "options" (2 to 4, such as "Build it as written", "Build step 1 only", "Hold: needs a decision on X"), one of them recommended, with "recommended_because", and "builds" true on each one that is a yes. Leave them out and the card offers "Build it" and "Hold". A person can always type their own answer. Then check in as waiting_for_review and stop: a build is started separately, by a person or the session they speak to.',

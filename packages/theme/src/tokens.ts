@@ -710,9 +710,9 @@ export const type = {
   displayLarge: { size: 32, lineHeight: 40, weight: "light", tracking: -0.025 },
   /** A pane's title on web. */
   display: { size: 28, lineHeight: 36, weight: "light", tracking: -0.02 },
-  /** A dialog's title. */
+  /** The title of a phone form opened with a close button, and of a panel dialog (R4's access and link dialogs). */
   displaySmall: { size: 24, lineHeight: 30, weight: "light", tracking: -0.015 },
-  /** The lead row of a page: what is on now, what is next. */
+  /** The lead row of a page (what is on now, what is next), and a dialog's title. */
   heading: { size: 22, lineHeight: 28, weight: "semibold", tracking: -0.01 },
   /** A file's or a card's name, a figure. */
   title: { size: 17, lineHeight: 24, weight: "semibold", tracking: 0 },

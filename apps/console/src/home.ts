@@ -23,6 +23,9 @@
  *   no activity for the flag time) waits on the person whose account last
  *   held it, who releases it or starts another agent on it; on the owner
  *   when no account is known.
+ * - An error Sentry opened today, or that came back today (sentry.ts), with
+ *   no GitHub issue holding it yet, waits on the owner, to whom Sentry's
+ *   own emails go, until someone files or links it.
  * - A decision card (cards.ts) waits on whoever may answer it; Home draws
  *   those itself, above these, and names their issues here so an agent
  *   waiting on the same answer is not counted a second time.
@@ -33,10 +36,11 @@ import { rowsOf, withWork, type WorkingAgent } from "./agent-talk.js";
 import type { ConsoleConfig } from "./config.js";
 import type { Db } from "./db.js";
 import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
+import { newTodayUnfiled, type SentryError } from "./sentry.js";
 import { stalledNow, stallWaitsOn, type Stall } from "./stalls.js";
 import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
-export const WAITING_KINDS = ["merge", "agents", "gaps", "stalled", "incidents", "by_hand", "triage"] as const;
+export const WAITING_KINDS = ["merge", "agents", "gaps", "stalled", "errors", "incidents", "by_hand", "triage"] as const;
 export type WaitingKind = (typeof WAITING_KINDS)[number];
 
 /** What each kind is called, on the page and to an agent. */
@@ -45,6 +49,7 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
   agents: "Agents",
   gaps: "Can't reach",
   stalled: "Stalled",
+  errors: "New errors",
   incidents: "Incidents",
   by_hand: "By hand",
   triage: "Triage, no priority",
@@ -91,6 +96,7 @@ export interface Waiting {
   agents: Group<WorkingAgent>;
   gaps: Group<Gap>;
   stalled: Group<Stall>;
+  errors: Group<SentryError>;
   incidents: Group<IssueRow>;
   by_hand: Group<IssueRow>;
   triage: Group<IssueRow>;
@@ -103,13 +109,14 @@ export interface Waiting {
  * `alone` names one kind to read at length.
  */
 export async function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind, carded: ReadonlySet<number> = new Set()): Promise<Waiting> {
-  const [issues, pulls, agents, read, gaps, stalls] = await Promise.all([
+  const [issues, pulls, agents, read, gaps, stalls, errors] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
     copyRead(db),
     openGaps(db).then((all) => all.filter((one) => waitsOnPerson(one, person))),
     stalledNow(db).then((all) => all.filter((one) => stallWaitsOn(one, person))),
+    person.owner ? newTodayUnfiled(db, now) : Promise.resolve([] as SentryError[]),
   ]);
   const login = person.login.toLowerCase();
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
@@ -129,6 +136,7 @@ export async function waitingOn(db: Db, person: Person, now: Date, alone?: Waiti
     ),
     gaps: group("gaps", gaps),
     stalled: group("stalled", stalls),
+    errors: group("errors", errors),
     incidents: group("incidents", mine.filter((issue) => issue.incident).sort(byChange)),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
     by_hand: group("by_hand", mine.filter((issue) => issue.byHand && !issue.incident && issue.state !== "parked").sort(byPriorityThenChange)),

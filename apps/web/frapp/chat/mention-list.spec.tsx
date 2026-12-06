@@ -65,11 +65,13 @@ const MENTIONS: ComposerMentions = {
 function Harness({
   onSend = vi.fn(),
   onSaveEdit = vi.fn(async () => undefined),
+  onForward,
   target = null,
   initialDraft = "",
 }: {
   onSend?: (...args: unknown[]) => void;
   onSaveEdit?: (...args: unknown[]) => Promise<void>;
+  onForward?: (...args: unknown[]) => Promise<void>;
   target?: ComposerTarget | null;
   initialDraft?: string;
 }) {
@@ -83,6 +85,7 @@ function Harness({
       onCancelTarget={() => undefined}
       onSend={onSend}
       onSaveEdit={onSaveEdit}
+      onForward={onForward}
       onTyping={() => undefined}
       mentions={MENTIONS}
     />
@@ -158,6 +161,32 @@ describe("the composer's @ list (R6Composer)", () => {
       [],
       [{ user_id: "u2", label: "Ben Castillo" }],
     );
+  });
+
+  it("works in a forward's note, and the person picked goes with the forward (#6524)", async () => {
+    const onForward = vi.fn(async () => undefined);
+    const onSend = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Harness
+        onSend={onSend}
+        onForward={onForward}
+        target={{
+          kind: "forward",
+          messageId: "m7",
+          name: "Maya Kim",
+          text: "the van leaves at six",
+        }}
+      />,
+    );
+    await user.type(field(), "@be");
+    await user.keyboard("{Enter}");
+    expect(field()).toHaveValue("@Ben Castillo ");
+    await user.type(field(), "see this{Enter}");
+    expect(onForward).toHaveBeenCalledWith("m7", "@Ben Castillo see this", [
+      { user_id: "u2", label: "Ben Castillo" },
+    ]);
+    expect(onSend).not.toHaveBeenCalled();
   });
 
   it("picks a role with a click, which keeps the cursor in the field and sends no person", async () => {

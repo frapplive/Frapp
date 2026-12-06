@@ -6,18 +6,23 @@ import { fileURLToPath } from "node:url";
 import { sweepDoor } from "./agent-door.js";
 import { sweepTalk } from "./agent-talk.js";
 import { backUpIfDue, restoreDatabase, storeFor } from "./backup.js";
+import { closeIncluded } from "./close-included.js";
 import { closeOnMerge } from "./close-on-merge.js";
 import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
 import { createActs, type Acts } from "./github-act.js";
 import { createGithubApp, type GithubApp } from "./github-app.js";
 import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
+import { BOOT_WAIT_MS, createGithubLink } from "./github-link.js";
+import { drainable } from "./drain.js";
+import { sweepKeys } from "./tool-keys.js";
 import { createGithub, REPOSITORY } from "./github.js";
 import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadSecrets } from "./secrets.js";
+import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets } from "./secrets.js";
+import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
 import { sweepStalls } from "./stalls.js";
@@ -56,10 +61,32 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const github = createGithub({ loaded: () => announce(live, ["health"]) });
   // The console's copy of GitHub, once its App's three values are stored.
   // Until then the console runs without it, and looks again every few
-  // minutes, so storing them needs no restart.
-  let copy: { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null = null;
+  // minutes, so storing them needs no restart (github-link.ts).
+  const link = createGithubLink({
+    load: () => loadGithubSecrets({ projectId: config.gcpProjectId, env }),
+    // Throws for a private key Node cannot read.
+    make: (found) => {
+      const app = createGithubApp({ secrets: found, repository: REPOSITORY });
+      // What the copy stores reaches the open pages that show it (changes.ts).
+      const changed = ({ items }: { items: boolean }) => {
+        announce(live, areasForCopy(items));
+        // A pull request that merged may have left its issue open, and the pull requests it included open.
+        if (items) {
+          void closeMerged();
+          void closeIncludedPulls();
+        }
+      };
+      acts = createActs({ db, app, log: (line) => console.error(line) });
+      startKey = sealKey(found.privateKey);
+      return { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app, changed }), app };
+    },
+    log: (line) => (line.includes("blocked") ? console.error(line) : console.log(line)),
+  });
+  const copyNow = (): { webhookSecret: string; copy: GithubCopy; app: GithubApp } | null => link.current();
   // What the console does to GitHub by itself: closing an issue its merged pull request did not (close-on-merge.ts).
   let acts: Acts | null = null;
+  // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
+  let startKey: Buffer | null = null;
   let closing = false;
   const closeMerged = async () => {
     if (!acts || closing) return;
@@ -76,10 +103,37 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       closing = false;
     }
   };
+  // What the console closes by itself after a merge: the open pull requests the merge already included (close-included.ts).
+  // A merge that arrives while a sweep runs is swept straight after it, not left for the next change.
+  let sweeping = false;
+  let sweepAgain = false;
+  const closeIncludedPulls = async () => {
+    const copy = copyNow();
+    if (!acts || !copy) return;
+    if (sweeping) {
+      sweepAgain = true;
+      return;
+    }
+    sweeping = true;
+    try {
+      do {
+        sweepAgain = false;
+        const swept = await closeIncluded({ db, app: copy.app, acts, now: new Date(), log: (line) => console.error(line) });
+        if (swept.length) {
+          for (const { merged, closed } of swept) console.log(JSON.stringify({ event: "closed_included", merged, pulls: closed }));
+          announce(live, ["pulls", "issues", "agents"]);
+        }
+      } while (sweepAgain);
+    } catch (error) {
+      console.error(JSON.stringify({ event: "close_included_failed", reason: error instanceof Error ? error.message : String(error) }));
+    } finally {
+      sweeping = false;
+    }
+  };
   // Claims nobody works on any more are flagged, then given back to the board (stalls.ts). Without GitHub it only flags.
   const stalls = async () => {
     try {
-      const app = copy?.app ?? null;
+      const app = copyNow()?.app ?? null;
       const pushedAt = app
         ? async (branch: string) => {
             const { body } = await app.get<{ commit?: { commit?: { committer?: { date?: string } } } }>(`/branches/${encodeURIComponent(branch)}`);
@@ -96,16 +150,38 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       console.error(JSON.stringify({ event: "stall_sweep_failed", reason: error instanceof Error ? error.message : String(error) }));
     }
   };
-  // Why it could not be started although something is stored for it; Health shows this.
-  let copyBlocked: string | null = null;
-  // The key start tokens are sealed with (starts.ts), made from the App's private key once that is stored.
-  let startKey: Buffer | null = null;
+  // The manager's Anthropic key (#6877), held in memory only; null keeps the manager off. Its first use is step 2.
+  let managerKey: string | null = null;
+  let managerBlocked: string | null = null;
+  // The reader of Sentry (sentry.ts), once its token is stored, and why it could not be read when that failed.
+  let sentry: Sentry | null = null;
+  let sentryBlocked: string | null = null;
   const server = createServer(
-    createApp({ config, secrets, db, databaseVerified, font, github, backups: store !== null, copy: () => copy, copyBlocked: () => copyBlocked, startKey: () => startKey, live }),
+    createApp({
+      config,
+      secrets,
+      db,
+      databaseVerified,
+      font,
+      github,
+      backups: store !== null,
+      copy: copyNow,
+      copyBlocked: () => link.blocked(),
+      githubState: () => link.state(),
+      startKey: () => startKey,
+      manager: () => ({ on: managerKey !== null, blocked: managerBlocked }),
+      live,
+      sentry: () => sentry,
+      sentryBlocked: () => sentryBlocked,
+    }),
   );
+  const stopping = drainable(server);
   // A slow or silent client must not hold a connection open for long.
   server.requestTimeout = 30_000;
   server.headersTimeout = 15_000;
+  // Ready means able to write: until the App is connected (or found not to be
+  // stored), nothing listens, and Caddy holds the requests that arrive.
+  await link.connectWithin(BOOT_WAIT_MS);
   server.listen(config.port, "127.0.0.1", () => {
     console.log(JSON.stringify({ event: "listening", port: config.port, release: config.release }));
     // Read GitHub once now, so the first person to open Health does not wait for it.
@@ -122,6 +198,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepDoor(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepStarts(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepTalk(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await sweepKeys(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await stalls();
     if (!store) return;
     try {
@@ -138,32 +215,11 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // bring the copy up to date. Deliveries from GitHub do the same within
   // seconds; this is for the ones that never arrived.
   const keepCopy = async () => {
-    if (!copy) {
-      try {
-        const found = await loadGithubSecrets({ projectId: config.gcpProjectId, env });
-        copyBlocked = null;
-        if (!found) return;
-        // Throws for a private key Node cannot read.
-        const app = createGithubApp({ secrets: found, repository: REPOSITORY });
-        // What the copy stores reaches the open pages that show it (changes.ts).
-        const changed = ({ items }: { items: boolean }) => {
-          announce(live, areasForCopy(items));
-          // A pull request that merged may have left its issue open.
-          if (items) void closeMerged();
-        };
-        copy = { webhookSecret: found.webhookSecret, copy: createGithubCopy({ db, app, changed }), app };
-        acts = createActs({ db, app, log: (line) => console.error(line) });
-        startKey = sealKey(found.privateKey);
-        console.log(JSON.stringify({ event: "github_app_configured" }));
-      } catch (error) {
-        // The reasons name a secret and what was wrong with it, never a value.
-        copyBlocked = reason(error).slice(0, 300);
-        console.error(JSON.stringify({ event: "github_copy_blocked", reason: copyBlocked }));
-        return;
-      }
-    }
+    await link.connect();
+    const connected = link.current();
+    if (!connected) return;
     try {
-      await copy.copy.refresh();
+      await connected.copy.refresh();
     } catch (error) {
       // Already written to the journal and to Health by the copy itself.
       console.error(JSON.stringify({ event: "github_copy_waiting", reason: reason(error) }));
@@ -172,15 +228,57 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   setTimeout(() => void keepCopy(), 5_000).unref();
   setInterval(() => void keepCopy(), 300_000).unref();
 
+  // The manager's key is looked for every five minutes too, on a timer of its
+  // own so a long copy of GitHub never holds it up: storing or removing it
+  // needs no restart. A refused read keeps the key held before, and Health
+  // shows the refusal beside the spend.
+  const keepManagerKey = async () => {
+    try {
+      const found = await loadManagerKey({ projectId: config.gcpProjectId, env });
+      if ((found !== null) !== (managerKey !== null)) console.log(JSON.stringify({ event: found ? "manager_key_stored" : "manager_key_removed" }));
+      managerKey = found;
+      managerBlocked = null;
+    } catch (error) {
+      // The reason names the secret and the refusal, never a value.
+      managerBlocked = reason(error).slice(0, 300);
+      console.error(JSON.stringify({ event: "manager_key_blocked", reason: managerBlocked }));
+    }
+  };
+  setTimeout(() => void keepManagerKey(), 5_000).unref();
+  setInterval(() => void keepManagerKey(), 300_000).unref();
+  // Sentry: look for its token every five minutes until it is stored, so storing it needs no restart; once
+  // connected, read every minute (every five where it sends a webhook, which is checked here every minute too).
+  let sentryLookedAt = -Infinity;
+  let sentrySecrets: SentrySecrets | null = null;
+  const keepSentry = async () => {
+    // Looked for again every five minutes even once connected, so a client secret stored after the token, or a
+    // rotated value, is taken without a restart.
+    if (Date.now() - sentryLookedAt >= 300_000) {
+      sentryLookedAt = Date.now();
+      try {
+        const found = await loadSentrySecrets({ projectId: config.gcpProjectId, env });
+        sentryBlocked = null;
+        const same = found && sentrySecrets && found.apiToken === sentrySecrets.apiToken && found.clientSecret === sentrySecrets.clientSecret;
+        if (found && !same) {
+          sentrySecrets = found;
+          sentry = createSentry({ db, secrets: found, changed: () => announce(live, ["errors", "health"]), log: (line) => console.error(line) });
+          console.log(JSON.stringify({ event: "sentry_configured", webhook: found.clientSecret !== null }));
+        }
+      } catch (error) {
+        // The reasons name a secret and what was wrong with it, never a value.
+        sentryBlocked = reason(error).slice(0, 300);
+        console.error(JSON.stringify({ event: "sentry_blocked", reason: sentryBlocked }));
+      }
+    }
+    await sentry?.tick().catch((error: unknown) => console.error(JSON.stringify({ event: "sentry_read_failed", reason: reason(error) })));
+  };
+  setTimeout(() => void keepSentry(), 10_000).unref();
+  setInterval(() => void keepSentry(), 60_000).unref();
+
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));
-    // A page's stream would hold the server open; each browser comes back to the next process by itself.
-    live.close();
-    server.close(() => {
-      db.close().finally(() => process.exit(0));
-    });
-    // Whatever is still open after ten seconds is cut off.
-    setTimeout(() => process.exit(0), 10_000).unref();
+    // Calls in flight are answered; new ones wait at Caddy for the next process (drain.ts).
+    stopping.drain({ before: () => live.close(), after: () => db.close(), exit: (code) => process.exit(code) });
   };
   process.on("SIGTERM", () => stop("SIGTERM"));
   process.on("SIGINT", () => stop("SIGINT"));

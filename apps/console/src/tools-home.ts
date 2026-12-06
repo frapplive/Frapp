@@ -9,6 +9,7 @@ import { gapSentence } from "./gaps.js";
 import { NotValid } from "./github-act.js";
 import { githubUrl } from "./github.js";
 import { personFor, waitingOn, WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type WaitingKind } from "./home.js";
+import { errorOf } from "./tools-errors.js";
 import { hrefOf, type IssueRow } from "./work.js";
 
 /** What the tool needs of a call's context. */
@@ -26,7 +27,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
     name: "waiting_on",
     title: "Read what waits on a person",
     description:
-      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), what their accounts' agents reported they could not reach (a connector, a permission, a host), open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
+      "What is waiting on one person now, and nothing else: pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), what their accounts' agents reported they could not reach (a connector, a permission, a host), for the owner the errors Sentry opened today that no issue holds yet, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
@@ -80,6 +81,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
           pull_request: stall.pull,
           ...link(stall.number, false),
         })),
+        errors: waiting.errors.rows.map((error) => errorOf(error, context.publicUrl)),
         incidents: waiting.incidents.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),
         by_hand: waiting.by_hand.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),
         triage: waiting.triage.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),

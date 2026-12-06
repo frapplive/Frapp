@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "../theme";
+import { touchReach } from "./touch";
 
 /**
  * The boards' segment (`.seg`), in its three jobs, named as web names them.
@@ -28,6 +29,19 @@ export type SegmentOption<T extends string> = {
   tone?: SegmentTone;
   disabled?: boolean;
 };
+
+/** What the track's edge and padding take from its height, top and bottom. */
+const TRACK_EDGE = 1;
+const TRACK_PAD = space[0.5];
+const segmentHeight = (track: number) => track - 2 * (TRACK_EDGE + TRACK_PAD);
+/**
+ * A segment fills what the track leaves (38 of 44, 30 of 36); a touch
+ * answers across 44, up and down only, so it never takes its neighbour's.
+ */
+const SEGMENT_REACH = {
+  base: touchReach(segmentHeight(size.controlLarge)),
+  small: touchReach(segmentHeight(size.control)),
+} as const;
 
 const HELD_INK: Record<SegmentTone, string> = {
   plain: color.text,
@@ -86,8 +100,7 @@ function Segments<T extends string>({
                 : { checked: held, disabled: option.disabled }
             }
             disabled={option.disabled}
-            // The track is 44 or 36 tall: the slop makes up the touch size.
-            hitSlop={{ top: space[2], bottom: space[2] }}
+            hitSlop={SEGMENT_REACH[step]}
             onPress={() => {
               if (held) return;
               selectionHaptic();
@@ -234,9 +247,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "stretch",
     height: size.controlLarge,
-    padding: space[0.5],
+    padding: TRACK_PAD,
     borderRadius: radius.button,
-    borderWidth: 1,
+    borderWidth: TRACK_EDGE,
     borderColor: color.line,
     backgroundColor: color.fillHover,
   },

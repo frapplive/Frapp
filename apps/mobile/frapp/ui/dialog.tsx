@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.raised,
     ...elevation("dialog"),
   },
-  title: { ...text("title"), color: color.text },
+  title: { ...text("heading"), color: color.text },
   line: { ...text("label"), color: color.textMuted, marginTop: space[1] },
   body: { marginTop: space[3] },
   actions: {

@@ -10,8 +10,9 @@ import type { ConsoleConfig } from "./config.js";
 import type { AgentSession, Caller } from "./agent-door.js";
 import type { Cards } from "./cards.js";
 import type { Db } from "./db.js";
-import { NotValid, type Acts, type Asker } from "./github-act.js";
-import type { Starts } from "./starts.js";
+import { NotAllowed, NotValid, type Acts, type Asker } from "./github-act.js";
+import { NotStarted, type Starts } from "./starts.js";
+import { KEY_ADVICE, KEY_FIELD, onceForKey } from "./tool-keys.js";
 
 // ── What a tool takes ────────────────────────────────────────────────────────
 
@@ -133,8 +134,8 @@ export interface ToolContext {
   people: ConsoleConfig["allowlist"];
   /** The same acts the console's buttons call; null while the console is not connected to GitHub. */
   acts: Acts | null;
-  /** Whether a change can be made now, and if not, why. */
-  writing(): Promise<{ can: boolean; why: string }>;
+  /** Whether a change can be made now, and if not, why. `starting`: only because the console has just started and is still connecting to GitHub. */
+  writing(): Promise<{ can: boolean; why: string; starting?: boolean }>;
   /** An item's comments, read through the console's GitHub App; null when they cannot be read. */
   comments(number: number, total: number): Promise<{ comments: ToolComment[]; more: boolean } | null>;
   /** Called after a comment is added, so the next read shows it. */
@@ -148,6 +149,33 @@ export interface ToolContext {
 /** A change cannot be made: the console may not write. The message is the reason, for the agent. */
 export class ReadOnly extends Error {}
 
+/** A change cannot be made yet: the console has just started and is still connecting to GitHub. Sending it again in a few seconds works. */
+export class NotReady extends Error {}
+
+const NOT_READY_WORDS = `The console is not ready to write yet: it has just started, or GitHub has not answered. Nothing was changed: send this again in 5 seconds (with the same key, if you gave one).`;
+
+/** Throws the reason a change cannot be made now, when it cannot. */
+export function mustWrite(write: { can: boolean; why: string; starting?: boolean }): void {
+  if (write.can) return;
+  if (write.starting) throw new NotReady(NOT_READY_WORDS);
+  throw new ReadOnly(`${write.why || "The console is not connected to GitHub"}. Nothing was changed.`);
+}
+
+/** For a write that needs the console connected to GitHub but not GitHub's permission to write (starting an agent): refuses it only while the console is starting. */
+export function notWhileStarting(write: { starting?: boolean }): void {
+  if (write.starting) throw new NotReady(NOT_READY_WORDS);
+}
+
+/**
+ * The refusals a keyed tool raises before its first write: checks of what
+ * was sent, of who may, of whether the console can write now, and a start
+ * refused before Anthropic was asked. Anything else (GitHub refusing or
+ * timing out, the database failing) can come after a write has been made,
+ * so it leaves the key's outcome unknown (tool-keys.ts).
+ */
+const refusedBeforeWriting = (error: unknown) =>
+  error instanceof NotValid || error instanceof NotAllowed || error instanceof ReadOnly || error instanceof NotReady || (error instanceof NotStarted && !error.failed);
+
 interface ToolAnswer {
   result: unknown;
   /** The issue or pull request the call was about, for the log. */
@@ -160,6 +188,8 @@ export interface Tool {
   description: string;
   /** False for a tool that only reads. */
   writes: boolean;
+  /** True for a tool whose texts are what people wrote (the Hub's): the call log keeps none of them. */
+  private?: boolean;
   inputSchema: ReturnType<typeof schemaOf>;
   /** The number a call is about, read from its arguments without running it. */
   targetOf(sent: unknown): number | null;
@@ -173,25 +203,37 @@ export function tool<const S extends Shape>(definition: {
   title: string;
   description: string;
   writes: boolean;
+  /** The call log keeps none of the texts this tool is sent or answers. */
+  private?: true;
   input: S;
   /** The argument that names the issue the call is about. */
   about?: keyof S & string;
+  /** True for a write an agent may send again with the same `key` (tool-keys.ts): the change is made once. */
+  keyed?: true;
   run(context: ToolContext, args: Parsed<S>): Promise<unknown>;
 }): Tool {
-  const { input, about, run, ...rest } = definition;
+  const { input: own, about, run, keyed, description, ...rest } = definition;
+  const input = (keyed ? { ...own, key: KEY_FIELD } : own) as S;
   const targetOf = (sent: unknown): number | null => {
     const value = about && typeof sent === "object" && sent !== null ? (sent as Record<string, unknown>)[about] : null;
     return typeof value === "number" && Number.isSafeInteger(value) && value > 0 && value < 1_000_000_000 ? value : null;
   };
+  const answer = async (context: ToolContext, sent: unknown, args: Parsed<S>): Promise<ToolAnswer> => {
+    const result = await run(context, args);
+    // A tool that makes an issue says its number in what it answers.
+    const made = typeof result === "object" && result !== null ? (result as { number?: unknown }).number : null;
+    return { result, target: targetOf(sent) ?? (typeof made === "number" ? made : null) };
+  };
   return {
     ...rest,
+    description: keyed ? description + KEY_ADVICE : description,
     inputSchema: schemaOf(input),
     targetOf,
     async run(context, sent) {
-      const result = await run(context, parseArguments(input, sent));
-      // A tool that makes an issue says its number in what it answers.
-      const made = typeof result === "object" && result !== null ? (result as { number?: unknown }).number : null;
-      return { result, target: targetOf(sent) ?? (typeof made === "number" ? made : null) };
+      const parsed = parseArguments(input, sent);
+      const { key, ...args } = parsed as Parsed<S> & { key?: string };
+      if (!keyed || key === undefined) return answer(context, sent, parsed);
+      return onceForKey(context.db, { connectionId: context.caller.connectionId, tool: definition.name, key, args, now: context.now, beforeAnyWrite: refusedBeforeWriting }, () => answer(context, sent, args as Parsed<S>));
     },
   };
 }

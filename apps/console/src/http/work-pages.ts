@@ -70,6 +70,8 @@ const TAB_TITLE: Record<Tab, string> = { issues: "Issues", roadmap: "Roadmap", p
 export interface Writing {
   can: boolean;
   why: string;
+  /** Only because the console has just started and is still connecting to GitHub (github-link.ts). */
+  starting?: boolean;
 }
 
 /** What went wrong with the last thing asked, said once at the top of what it was asked on. */

@@ -6,7 +6,9 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
+import { markOf } from "./marks.js";
 import type { Session } from "../sessions.js";
+import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
@@ -57,7 +59,10 @@ const ICONS = {
   hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
   playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
   health: "M3 12h4l2.5-6 4 12 2.5-6h5",
-  settings: "M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4",
+  settings:
+    "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z",
+  gateway: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
+  signout: "M10 4H6a1 1 0 00-1 1v14a1 1 0 001 1h4M15 8l4 4-4 4M19 12H10",
   mark: "M6 8l4 4-4 4M13 16h5",
   find: "M17.5 11a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0zM16 16l4.5 4.5",
   filter: "M4 6h16M7 12h10M10 18h4",
@@ -101,9 +106,9 @@ type SectionPath = (typeof SECTIONS)[number]["path"];
 
 /** The pages that sit in the user's menu, in its order. */
 const MENU = [
-  { path: "/settings", title: "Settings" },
-  { path: "/settings/gateway", title: "MCP gateway" },
-  { path: "/playbook", title: "Playbook" },
+  { path: "/settings", title: "Settings", icon: "settings" },
+  { path: "/settings/gateway", title: "MCP gateway", icon: "gateway" },
+  { path: "/playbook", title: "Playbook", icon: "playbook" },
 ] as const;
 
 /**
@@ -147,16 +152,22 @@ export type Viewer = Session & { sidebar?: Sidebar };
 /**
  * The same face colour for the same name, every time. A circle is a person,
  * with the first letter of their name. A rounded square is an agent's
- * account, with the first letter of its name's last word: accounts are named
- * alike up to there ("Account A" and "Account B", "Paul Personal" and "Paul
- * Work"), so that word is what tells them apart.
+ * account, with two letters from its name that tell it from the other
+ * connected accounts (marks.ts): "Burner Account" is BA and "Frapp Devs
+ * Admin" is FD. The square carries the account's full name as its title.
+ * `alone` is for a square with no name written beside it: the name is then
+ * also what a screen reader says, where otherwise it would be said twice.
  */
-export function face(name: string, small = true, square = false): string {
+export function face(name: string, small = true, square = false, alone = false): string {
   let sum = 0;
   for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
-  const from = square ? (name.trim().split(/\s+/).at(-1) ?? "") : name;
-  return `<span class="av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}" aria-hidden="true">${escapeHtml([...from].slice(0, 1).join("").toUpperCase())}</span>`;
+  const classes = `av${small ? " s2" : ""}${square ? " sq" : ""} c${sum + 1}`;
+  if (square) return `<span class="${classes}" ${alone ? `role="img" aria-label="${escapeHtml(name)}"` : 'aria-hidden="true"'} title="${escapeHtml(name)}">${escapeHtml(markOf(name))}</span>`;
+  return `<span class="${classes}" aria-hidden="true">${escapeHtml([...name].slice(0, 1).join("").toUpperCase())}</span>`;
 }
+
+/** "start 14 · ", leading the row of an agent the console started: the number a person can say (#6880). Nothing for a session it did not start. */
+export const startLead = (agent: { start: number | null }) => (agent.start === null ? "" : `start ${agent.start} · `);
 
 export type Symbol = "ok" | "wt" | "bad" | "run" | "idle" | "dr" | "mg" | "off";
 
@@ -237,7 +248,7 @@ const LIVE_STATE =
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead.
-const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls"] as const;
+const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -272,11 +283,11 @@ function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
   const listed =
     `<div class="sba"><a class="sbh${current.startsWith("/agents") ? " on" : ""}" href="/agents"${current === "/agents" ? ' aria-current="page"' : ""}>Agents` +
     (sidebar ? ` <span class="n">${agents.length + sidebar.moreAgents}</span>` : "") +
-    `</a>` +
+    `</a><div class="sbl">` +
     agents.map((agent) => agentRow(agent, current)).join("") +
     (sidebar && sidebar.moreAgents > 0 ? `<a class="sbr more" href="/agents"><span class="mu">${sidebar.moreAgents} more</span></a>` : "") +
     (sidebar && agents.length === 0 ? `<span class="sbr mu">None running</span>` : "") +
-    `</div>`;
+    `</div></div>`;
   return `<div class="nv" data-sidebar><div class="sbp">${places}</div>${listed}</div>`;
 }
 
@@ -289,13 +300,12 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
   // With something drawn over the window, what is behind it takes no click and no key.
   const behind = over ? " inert" : "";
   const nav = sidebarNav(current, session.sidebar);
-  const signOut = post(session, "/auth/logout", `<button class="mi" type="submit">Sign out</button>`);
   // The pane fetches itself again when something it shows changes (changes.ts, script.ts). Not under a dialog,
   // which is a form being filled in.
   const place = current.startsWith("/agents/") ? "/agents" : current;
   const live = over ? "" : ` data-live-areas="${[...new Set([...areasForPage(place), ...SIDEBAR_AREAS])].join(",")}"`;
   const mine = MENU.map(
-    (item) => `<a class="mi" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${item.title}</a>`,
+    (item) => `<a class="mi" href="${item.path}"${item.path === current ? ' aria-current="page"' : ""}>${icon(item.icon)}${item.title}</a>`,
   ).join("");
   return document(
     `${pageTitle} · Frapp Console`,
@@ -304,7 +314,7 @@ export function shell(current: Where, session: Viewer, pageTitle: string, header
       `<div class="mid acts"><a class="fld" href="/find" data-find="all">${icon("find")}<span class="fx">Find</span><span class="kbd" aria-hidden="true">/</span></a></div>` +
       nav +
       `<div class="mid me">${face(session.login, false)}<div class="bx"><div class="tt el">${escapeHtml(session.login)}</div></div>` +
-      menu("Your menu", icon("more", "dots"), mine + signOut, { up: true }) +
+      menu("Your menu", icon("more", "dots"), mine, { up: true }) +
       `</div></nav>` +
       `<main class="pane"${behind}${live}><div class="hd">${header}${live ? LIVE_STATE : ""}</div><div class="col">${body}</div></main>` +
       over +
@@ -352,7 +362,14 @@ interface HealthView {
   incidentsCopied: ReadonlySet<number>;
   /** What GitHub granted the console's App; null when it is not connected or GitHub has not said. */
   granted: Granted | null;
+  /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
+  manager: ManagerHealth | null;
+  /** Sentry's lines under This console, and the "New errors" group, already drawn (error-pages.ts). */
+  sentry?: string;
+  errors?: string;
 }
+
+type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);
 
 const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
 
@@ -372,6 +389,21 @@ function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
   if (!lastBackup) return line(status("wt", "None yet"), "Last backup", "None yet");
   const late = now.getTime() - lastBackup.getTime() > BACKUP_LATE_HOURS * 3_600_000;
   return line(late ? status("bad", "Late") : status("ok", "Made"), "Last backup", escapeHtml(writtenDate(lastBackup)));
+}
+
+/** The manager's spend against its cap, or why it is off. A refused read while a key is held is said beside the spend. */
+function managerLine(manager: ManagerHealth): string {
+  if (!manager.on) {
+    return manager.blocked
+      ? line(status("bad", "Can't read key"), "Manager", `Off: ${escapeHtml(manager.blocked)}`)
+      : line(status("idle", "Off"), "Manager", "Off (no key stored)");
+  }
+  // Whole cents rounded down by Postgres from the exact sum: $39.999 reads $39.99, never a $40.00 that is not yet the cap.
+  const dollars = `${Math.floor(manager.spentCents / 100)}.${String(manager.spentCents % 100).padStart(2, "0")}`;
+  const spent = `$${dollars} of $${MONTHLY_CAP_USD} this month · <span class="num">${manager.calls}</span> ${manager.calls === 1 ? "call" : "calls"}`;
+  const refused = manager.blocked ? `. Can't re-read the key, still using the one read before: ${escapeHtml(manager.blocked)}` : "";
+  if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}`);
+  return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused) : line(status("ok", "On"), "Manager", spent);
 }
 
 /** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
@@ -447,6 +479,8 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     backupLine(health.lastBackup, now) +
     copyLines(health.copy, now, health.copyBlocked) +
     (health.copy ? grantedLine(health.granted) : "") +
+    (health.manager ? managerLine(health.manager) : "") +
+    (health.sentry ?? "") +
     line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
 
   const incidents = repo
@@ -468,6 +502,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
   return (
     `<div class="g21"><div class="stack">` +
     section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
+    (health.errors ?? "") +
     section("This console", consoleRows) +
     `</div><div class="stack">` +
     section("Deploys", deploys) +
@@ -518,13 +553,19 @@ function settingsBody(session: Session, config: ConsoleConfig, connections: numb
     `</div><div class="stack">` +
     section(
       "Agents",
-      `<a class="r t" href="/settings/gateway">${icon("agents")}<div class="bx"><div class="tt">MCP gateway</div>` +
+      `<a class="r t" href="/settings/gateway">${icon("gateway")}<div class="bx"><div class="tt">MCP gateway</div>` +
         `<div class="mt el">${connections === 1 ? "1 Claude account connected" : `${connections} Claude accounts connected`}</div></div>${icon("open")}</a>` +
         `<a class="r t" href="/settings/accounts">${icon("agents")}<div class="bx"><div class="tt">Starting agents</div>` +
         `<div class="mt el">${startable === 1 ? "1 Claude account can be started" : `${startable} Claude accounts can be started`}</div></div>${icon("open")}</a>`,
     ) +
     stalls +
-    `</div></div>`
+    `</div></div>` +
+    // Signing out is rare, so it is the page's last row and no button; it is how a phone signs out too.
+    `<section class="st">${post(
+      session,
+      "/auth/logout",
+      `<div class="grp"><button class="r t so" type="submit">${icon("signout")}<span class="bx tt">Sign out</span><span class="mt el">${escapeHtml(session.login)}</span></button></div>`,
+    )}</section>`
   );
 }
 
