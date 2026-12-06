@@ -20,7 +20,7 @@
 
 import type { Db } from "./db.js";
 import { dayIn, dayStartsFor } from "./day.js";
-import { isLimited, type AnyKind } from "./starts.js";
+import { isLimited, NEVER_PICKED_UP, type AnyKind } from "./starts.js";
 
 /** The days a strip shows, today included. */
 export const USAGE_DAYS = 7;
@@ -165,7 +165,8 @@ export async function accountUsage(db: Db, now: Date): Promise<Map<string, Accou
   // Starts, counted the way an account's hour counts them (starts.ts `COUNTED`): one Anthropic turned away is a failure, one that never answered may have started.
   for (const row of starts.rows) {
     const account = entry(row.account_github_id, row.account_label);
-    const failed = row.outcome === "failed" && row.reason !== "no_answer";
+    // A build given back for never checking in (#7087) did start: it counts as its kind here, though not against the hour.
+    const failed = row.outcome === "failed" && row.reason !== "no_answer" && row.reason !== NEVER_PICKED_UP;
     const today = dayOf(new Date(row.created_at)) === todayIndex;
     for (const window of today ? [account.today, account.lastSevenDays] : [account.lastSevenDays]) {
       if (failed) window.starts.failed += 1;

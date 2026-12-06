@@ -18,7 +18,7 @@ The owner runs several Claude accounts, each in its own organization, and wants 
 
 The owner's own Claude organization runs short of usage first (owner, 2026-12-05), so a chat there plans and writes briefs, and agents in the other connected accounts do the coding.
 
-1. **Pick the account.** `list_accounts` shows which can be started and what their agents are on. Leave `account` out and the console picks the least busy one. Name one when the work is already claimed by an account's `claimed:account-…` label, or belongs to that person.
+1. **Pick the account.** `list_accounts` shows which can be started and what their agents are on. Leave `account` out and the console picks one ([`developer-console.md` § Starting agents](developer-console.md#starting-agents), Which account): the admin account first, never one at its usage limit or not picking up starts (`silent_since`). Name one when the work is already claimed by an account's `claimed:account-…` label, or belongs to that person.
 2. **Write the issue so it stands alone.** File it with `create_issue`; its body carries the what, the acceptance criteria and an `Agent brief` section ([§ What a brief holds](#what-a-brief-holds)). The started agent reads the issue and nothing from the chat that started it.
 3. **Start a plan.** `start_agent` kind `plan`. Watch with `list_calls` (by `connection`) and `list_accounts` until the plan is under `plans_waiting`, then read it with `get_plan`.
 4. **Ask the person.** Show them the plan's gist and wait for their yes in their own chat. An agent's say-so is never the yes.

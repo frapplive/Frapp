@@ -23,6 +23,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
 import type { Actor } from "./audit.js";
+import { ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
@@ -90,6 +91,7 @@ export function failureWords(reason: string): string {
   if (reason === "no_answer") return "Anthropic did not answer, so it is not known whether a session started.";
   if (reason === "bad_address") return "The stored address is not a task's start address.";
   if (reason === "token_unreadable") return "The stored token can no longer be read. Store it again.";
+  if (reason === NEVER_PICKED_UP) return `Never checked in within ${GIVE_BACK_MINUTES} minutes, so it was given back.`;
   return `Anthropic answered ${reason.replace(/^http_/, "HTTP ")}. No session was started.`;
 }
 
@@ -177,6 +179,39 @@ export const WORK_NOT_OVER =
   `and not (not exists (select 1 from ${BRANCH_PULL}) ` +
   "and not exists (select 1 from console.github_items o where o.is_pull and o.state = 'open' and o.closes @> to_jsonb(array[g.working_on])) " +
   "and exists (select 1 from console.github_items m where m.is_pull and m.merged_at >= g.started_at and m.closes @> to_jsonb(array[g.working_on])))";
+
+/**
+ * How long a start may go untaken (its session never called get_start or
+ * checked in with its link) before its account counts as not picking up
+ * starts (#7087), unless something from the account checked in since.
+ */
+export const SILENT_MINUTES = 10;
+/** How long a build start may go untaken, with nothing from its account checking in since, before its plan is given back. */
+export const GIVE_BACK_MINUTES = 15;
+/** A build untaken for longer than this is left as it is: its plan has long been planned again, or forgotten. */
+const GIVE_BACK_HOURS = 24;
+/** An account with a check-in this recent is ordered before the ones without (`choose`). */
+const RECENT_CHECK_IN_MINUTES = 60;
+/** The reason a build start that never checked in was given back. */
+export const NEVER_PICKED_UP = "never_picked_up";
+
+/**
+ * The accounts a start goes to first, in this order, when one is not named
+ * (Paul, 2026-12-05: "We should be starting most agents on the admin
+ * account"). Connection names, not people. One list in one place, which #7018
+ * makes editable.
+ */
+export const ACCOUNT_ORDER: readonly string[] = ["Frapp Devs Admin"];
+
+/** True while a start made in the account has gone untaken past SILENT_MINUTES with nothing from it checking in since (#7087). The one rule for it. */
+export const isSilent = (account: Pick<Account, "silentSince">) => account.silentSince !== null;
+
+/** "Burner Account has not picked up a start since December 6 at 11:20 AM.": the one sentence for a silent account, in the owner's time zone as every page writes it. */
+export const silentWords = (account: Pick<Account, "label" | "silentSince">) =>
+  `${account.label} has not picked up a start since ${account.silentSince ? SINCE.format(account.silentSince) : "a while"}.`;
+const SINCE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: ZONE });
+/** A start older than this says nothing about whether the account picks them up now: its task may have been fixed since without a start to show it. */
+const SILENT_HOURS = 24;
 
 /** True while someone has said the account is at its usage limit and when that lifts, and it has not yet (usage.ts). The one rule for it. */
 export const isLimited = (account: Pick<Account, "limitUntil">, now: Date) => account.limitUntil !== null && account.limitUntil.getTime() > now.getTime();
@@ -305,6 +340,10 @@ export interface Account {
   promptSeenAt: Date | null;
   /** The newest prompt version a start made since the address was stored reported on get_start; null until then. */
   promptVersion: number | null;
+  /** When a session of the account last checked in, on any of its connections, ended ones included; null when none has. */
+  lastCheckInAt: Date | null;
+  /** When the oldest start it has not picked up was made (`isSilent`); null while it picks them up. */
+  silentSince: Date | null;
 }
 
 export interface StartRow {
@@ -410,7 +449,7 @@ export interface StartAsk {
   issue: number | null;
   /** For an answer: the Hub message it answers. */
   message?: number | null;
-  /** The account to start in; null picks the one with the most room. */
+  /** The account to start in; null lets `choose` pick (ACCOUNT_ORDER, then the newest check-in, then the most room). */
   account: { githubId: number; label: string } | null;
   by: Actor;
   /** Set when an agent asks through a tool. */
@@ -581,7 +620,10 @@ export const TASK_PROMPT = [
   "If the console's tools are missing, the payload names no kind, or get_start has no such start, say so in one line and stop.",
 ].join("\n");
 
-/** What counts against an account's hour: a start that reached Anthropic, or may have. One Anthropic turned away, or that never left, does not. */
+/**
+ * What counts against an account's hour: a start that reached Anthropic, or may have. One Anthropic turned away, or that never left, does
+ * not; nor does a build given back for never checking in (`giveBack`, #7087), though Anthropic started it, so the plan can be built again at once.
+ */
 export const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
 
 /**
@@ -601,9 +643,16 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
     last_start: Stamp | null;
     working: (number | null)[] | null;
     limit_until: Stamp | null;
+    last_check_in: Stamp | null;
+    silent_since: Stamp | null;
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
-    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, " +
+    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, ci.at as last_check_in, " +
+      // Not picking up starts (#7087): the oldest start no session has taken, made SILENT_MINUTES ago or more, with nothing from the account checked in since it.
+      // A build given back for never checking in (`giveBack`) still says so, though it no longer counts against the hour.
+      "(select min(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
+      `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
+      "and s.created_at <= $3 and s.created_at > $4 and (ci.at is null or s.created_at > ci.at)) as silent_since, " +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
       "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
@@ -613,8 +662,10 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
       "from (select distinct github_id, github_login, label from console.agent_connections where revoked_at is null) c " +
       "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
+      // The account's newest check-in, over every connection it has had: a session of a connection ended since still checked in.
+      "left join lateral (select max(g.checked_in_at) as at from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id where k.github_id = c.github_id and k.label = c.label) ci on true " +
       "order by c.github_login, c.label",
-    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000)],
+    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000)],
   );
   return rows.map((row) => {
     const started = Number(row.started);
@@ -632,6 +683,8 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
       limitUntil: row.limit_until ? date(row.limit_until) : null,
       promptSeenAt: row.prompt_seen_at ? date(row.prompt_seen_at) : null,
       promptVersion: row.prompt_version ?? null,
+      lastCheckInAt: row.last_check_in ? date(row.last_check_in) : null,
+      silentSince: row.silent_since ? date(row.silent_since) : null,
     };
   });
 }
@@ -655,6 +708,27 @@ export async function stalePrompts(from: Db, githubId: number): Promise<PromptAc
     .filter((account) => !promptCurrent(account).current);
 }
 
+/**
+ * The order accounts are chosen in when none is named (#7087): ACCOUNT_ORDER's, in its order; then one with a check-in in the last
+ * hour, the most recent first; then the rest, which `choose` breaks by room. The old "fewest at work" order sent every start to an
+ * account whose task had stopped running, since nothing of it was ever at work.
+ */
+export function byOrder(a: Pick<Account, "label" | "lastCheckInAt">, b: Pick<Account, "label" | "lastCheckInAt">, now: Date): number {
+  const listed = (account: Pick<Account, "label">) => {
+    const at = ACCOUNT_ORDER.indexOf(account.label);
+    return at < 0 ? ACCOUNT_ORDER.length : at;
+  };
+  if (listed(a) !== listed(b)) return listed(a) - listed(b);
+  const recent = (account: Pick<Account, "lastCheckInAt">) =>
+    account.lastCheckInAt !== null && account.lastCheckInAt.getTime() >= now.getTime() - RECENT_CHECK_IN_MINUTES * 60_000 ? account.lastCheckInAt.getTime() : null;
+  const ra = recent(a);
+  const rb = recent(b);
+  if (ra !== null && rb !== null) return rb - ra;
+  if (ra !== null) return -1;
+  if (rb !== null) return 1;
+  return 0;
+}
+
 /** The few words a started session is handed. It names the work; it carries no instruction and nothing secret. */
 export const startText = (start: { id: number; kind: string; issue: number | null; plan: number | null; account: string; by: string }) =>
   JSON.stringify({ from: "frapp-console", start: start.id, kind: start.kind, issue: start.issue, plan: start.plan, account: start.account, started_by: start.by });
@@ -670,8 +744,10 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
   const limited = (account: Account) => isLimited(account, now());
 
   /**
-   * The account a start goes to: the one named, or the ready one whose agents are at work on the fewest issues, then the one with the most room.
-   * An account at its usage limit is passed over, and refused when named.
+   * The account a start goes to: the one named, or the first of ACCOUNT_ORDER that can take it, then one that checked in within the last
+   * hour (the most recent first), then the rest by room and the oldest last start. An account at its usage limit, or not picking up
+   * starts (`isSilent`, #7087), is passed over, and refused when named; a test still goes to a silent one, which is how its person
+   * proves its task runs again.
    */
   async function choose(ask: StartAsk, from: Db): Promise<Account> {
     const all = await accounts(from);
@@ -684,18 +760,24 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       if (!roomFor(named, ask.kind)) throw new NotStarted(reserveWords(named.label));
       // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
       if (ask.kind !== "test" && limited(named)) throw new NotStarted(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
+      if (ask.kind !== "test" && isSilent(named)) throw new NotStarted(`${silentWords(named)} Start in another account, or send a test from Settings.`);
       return named;
     }
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
     const startable = all.filter((account) => account.ready && (!STEPS_ONLY(ask.kind) || promptCurrent(account).current));
     if (!startable.length)
       throw new NotStarted(STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
-    const ready = startable.filter((account) => !limited(account));
-    if (!ready.length) throw new NotStarted("Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.");
+    const ready = startable.filter((account) => !limited(account) && (ask.kind === "test" || !isSilent(account)));
+    if (!ready.length)
+      throw new NotStarted(
+        startable.some((account) => !limited(account))
+          ? "Every Claude account that can be started is at its usage limit or not picking up starts. Starting agents shows which."
+          : "Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.",
+      );
     const room = (account: Account) => roomFor(account, ask.kind);
     const preferred = ask.prefer ? ready.find((account) => account.githubId === ask.prefer?.githubId && account.label === ask.prefer.label && room(account) > 0) : undefined;
     if (preferred) return preferred;
-    const open = ready.filter((account) => room(account) > 0).sort((a, b) => a.working.length - b.working.length || room(b) - room(a) || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));
+    const open = ready.filter((account) => room(account) > 0).sort((a, b) => byOrder(a, b, now()) || room(b) - room(a) || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));
     const first = open[0];
     if (!first) {
       // Said as the reserve when that is all that stands in the way: some account still has room, but only for answers.
@@ -901,13 +983,17 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           may_queue: boolean | null;
           by_session: string | null;
           session_id: string | null;
+          given_back_at: Stamp | null;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id from console.agent_starts where id = $1 for update",
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, given_back_at from console.agent_starts where id = $1 for update",
           [id],
         );
         const row = rows[0];
         // Another account's start is not told apart from none: its number says nothing about what it is.
         if (!row || Number(row.account_github_id) !== caller.githubId || row.account_label !== caller.label) throw new NotValid(`No start ${id} was made in this account.`);
+        // A session that wakes after its build was given back would build a plan that waits again, or was built since (#7087).
+        if (row.given_back_at) throw new NotValid(`Start ${id} was given back at ${date(row.given_back_at).toISOString()} because it never checked in; its plan waits again. Stop.`);
+        await tx.query("update console.agent_starts set taken_at = $2 where id = $1 and taken_at is null", [id, now()]);
         if (row.kind === "answer") {
           if (!session) throw new NotValid("This call carries no session, so it cannot take an answer. Start the connection again.");
           if (row.bound_session && row.bound_session !== session) throw new NotValid(`Start ${id} was already taken by another session.`);
@@ -975,11 +1061,55 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
   };
 }
 
-/** Removes the start address of a connection name its person no longer has open, closes a start left as asked, and removes starts older than the log's keep. */
+/**
+ * Gives back each build start that never checked in (#7087): made GIVE_BACK_MINUTES ago or more (and less than GIVE_BACK_HOURS),
+ * never taken, with nothing from its account checking in since. The start becomes failed, `never_picked_up`, so it no longer counts
+ * against its account's hour, and get_start refuses it from then on. Its plan waits again, and the plan's card opens again naming
+ * the start, unless a newer plan was posted on the issue since: then that one is the plan to answer. Answers the starts given back.
+ */
+export async function giveBack(db: Db, now = new Date()): Promise<{ start: number; issue: number | null; plan: number | null }[]> {
+  return db.transaction(async (tx) => {
+    await tx.query("select pg_advisory_xact_lock($1::bigint)", [START_LOCK]);
+    const { rows: gone } = await tx.query<{ id: string | number; issue: number | null }>(
+      "update console.agent_starts s set outcome = 'failed', reason = $1, given_back_at = $2 " +
+        "where s.kind = 'build' and s.outcome = 'started' and s.taken_at is null and s.created_at <= $3 and s.created_at > $4 " +
+        // Only where the task runs the current prompt: an older one builds from get_plan without calling get_start, so a session that woke late
+        // would not be refused, and the plan would be built twice.
+        "and exists (select 1 from console.agent_start_addresses a where a.github_id = s.account_github_id and a.label = s.account_label and a.prompt_version >= $5) " +
+        "and not exists (select 1 from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
+        "where k.github_id = s.account_github_id and k.label = s.account_label and g.checked_in_at >= s.created_at) returning s.id, s.issue",
+      [NEVER_PICKED_UP, now, new Date(now.getTime() - GIVE_BACK_MINUTES * 60_000), new Date(now.getTime() - GIVE_BACK_HOURS * 3_600_000), PROMPT_VERSION],
+    );
+    const given: { start: number; issue: number | null; plan: number | null }[] = [];
+    for (const row of gone) {
+      const start = Number(row.id);
+      const { rows: plans } = await tx.query<{ id: string | number }>(
+        "update console.agent_plans p set state = 'waiting', build_start_id = null, decided_by_login = null, decided_at = null " +
+          "where p.build_start_id = $1 and p.state = 'built' and not exists (select 1 from console.agent_plans n where n.issue = p.issue and n.posted_at > p.posted_at and n.id <> p.id) returning p.id",
+        [start],
+      );
+      const plan = plans[0] ? Number(plans[0].id) : null;
+      if (plan !== null) {
+        await tx.query(
+          "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, returned_start = $2 " +
+            "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
+            // Only a card whose answer was this yes: an option that builds, or none (the yes given from the issue's page or a tool). A "Hold", or words typed, stays.
+            "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",
+          [plan, start],
+        );
+      }
+      given.push({ start, issue: row.issue, plan });
+    }
+    return given;
+  });
+}
+
+/** Removes the start address of a connection name its person no longer has open, closes a start left as asked, gives back a build that never checked in, and removes starts older than the log's keep. */
 export async function sweepStarts(db: Db, now = new Date(), keptDays = 180): Promise<void> {
   await db.query(
     "delete from console.agent_start_addresses a where not exists (select 1 from console.agent_connections c where c.github_id = a.github_id and c.label = a.label and c.revoked_at is null)",
   );
   await db.query("update console.agent_starts set outcome = 'failed', reason = 'no_answer' where outcome = 'asked' and created_at < $1", [new Date(now.getTime() - ASKED_SECONDS * 1000)]);
+  await giveBack(db, now);
   await db.query("delete from console.agent_starts where created_at < $1", [new Date(now.getTime() - keptDays * 86_400_000)]);
 }

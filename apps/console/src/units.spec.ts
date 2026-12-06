@@ -229,6 +229,7 @@ describe("migrations", () => {
         "console.settings",
         "console.stalls",
         "console.tool_keys",
+        "console.uptime_checks",
         "console_meta.migrations",
       ]);
       for (const row of rows) {

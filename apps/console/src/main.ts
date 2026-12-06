@@ -23,9 +23,10 @@ import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets } from "./secrets.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
-import { sealKey, sweepStarts } from "./starts.js";
+import { giveBack, sealKey, sweepStarts } from "./starts.js";
 import { sweepSessions } from "./sessions.js";
 import { sweepStalls } from "./stalls.js";
+import { probePass, pruneUptime } from "./uptime.js";
 
 /**
  * Boot: read the build's config, fetch the two secrets it cannot run without, bring the database
@@ -199,6 +200,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepStarts(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepTalk(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepKeys(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await pruneUptime(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await stalls();
     if (!store) return;
     try {
@@ -210,6 +212,17 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void hourly(), 60_000).unref();
   setInterval(() => void hourly(), 3_600_000).unref();
+  // A build that never checked in gives its plan back within a few minutes of GIVE_BACK_MINUTES (#7087), not at the next hour.
+  const giveBackNow = () =>
+    void giveBack(db)
+      .then((given) => {
+        if (!given.length) return;
+        console.log(JSON.stringify({ event: "starts_given_back", starts: given.map((one) => one.start) }));
+        // A plan waits again and its card is open again: open pages and the sidebar's counts draw it.
+        announce(live, ["cards", "plans", "agents", "issues"]);
+      })
+      .catch((error: unknown) => console.error(JSON.stringify({ event: "give_back_failed", reason: reason(error) })));
+  setInterval(giveBackNow, 300_000).unref();
 
   // Every five minutes: connect to GitHub if that has become possible, then
   // bring the copy up to date. Deliveries from GitHub do the same within
@@ -274,6 +287,35 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   };
   setTimeout(() => void keepSentry(), 10_000).unref();
   setInterval(() => void keepSentry(), 60_000).unref();
+
+  // Every minute: check the console, the production API and the web app (uptime.ts, #7071), production every
+  // minute and web staging every 15. A changed state reaches an open Health page.
+  const lastUp = new Map<string, boolean>();
+  const keepUptime = async () => {
+    try {
+      let changed = false;
+      for (const check of await probePass(db)) {
+        if (lastUp.get(check.target) !== check.up) changed = true;
+        lastUp.set(check.target, check.up);
+      }
+      if (changed) announce(live, ["health"]);
+    } catch (error) {
+      console.error(JSON.stringify({ event: "uptime_failed", reason: reason(error) }));
+    }
+  };
+  // On the minute, so a 15-minute target falls on its quarter hour: each pass sets the next for the next minute's
+  // start, so the timer never drifts across a minute (`dueAt` takes the nearest minute for the same reason).
+  // A timer that fired just before the minute has already done that minute's pass, so the next waits for the one after.
+  const untilNextMinute = () => {
+    const wait = 60_000 - (Date.now() % 60_000);
+    return wait < 1_000 ? wait + 60_000 : wait;
+  };
+  const nextUptime = () =>
+    setTimeout(() => {
+      nextUptime();
+      void keepUptime();
+    }, untilNextMinute()).unref();
+  nextUptime();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

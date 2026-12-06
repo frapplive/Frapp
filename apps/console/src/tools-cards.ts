@@ -30,6 +30,8 @@ const cardOf = (card: Card, context: ToolContext) => ({
   state: card.state,
   asked: card.askedAt.toISOString(),
   you_can_answer: card.state === "open" && mayAnswer(card, personFor({ allowlist: context.people }, context.caller)) && !(context.session?.id && context.session.id === card.bySession),
+  // A card opened again because its build never checked in (#7087): which start that was, so the next yes is not taken for a second build.
+  ...(card.returned && card.state === "open" ? { given_back: { start: card.returned.start, account: card.returned.account } } : {}),
   ...(card.state === "answered" ? { answer: { ...answerOf(card), by: card.answeredBy, at: card.answeredAt?.toISOString() ?? null } } : {}),
 });
 

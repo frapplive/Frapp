@@ -25,7 +25,7 @@
 import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
-import { promptCurrent, promptWords, type PromptAccount } from "../starts.js";
+import { GIVE_BACK_MINUTES, promptCurrent, promptWords, type PromptAccount } from "../starts.js";
 import type { InboxKind, Waiting } from "../home.js";
 import { hrefOf, type PullRow } from "../work.js";
 import { githubUrl } from "../github.js";
@@ -46,6 +46,12 @@ interface Drawn {
 }
 
 const issueLink = (card: Card) => `<a href="${hrefOf({ isPull: false, number: card.issue })}">Issue <span class="mono">#${card.issue}</span></a>${card.title ? ` · ${escapeHtml(card.title)}` : ""}`;
+
+/** On a card opened again because its build never checked in (#7087, starts.ts `giveBack`): what happened, so a press is not taken for a second build. */
+export const returnedNote = (card: Pick<Card, "returned" | "state">) =>
+  card.returned && card.state === "open"
+    ? `<div class="mid gap" role="note">${status("wt", "Given back")}<span class="fx">Build ${card.returned.start} never ran${card.returned.account ? ` in ${escapeHtml(card.returned.account)}` : ""} (no check-in in ${GIVE_BACK_MINUTES} min). The plan waits again.</span></div>`
+    : "";
 
 /** One card that waits: the question, the answers, then who asked and the plan. */
 function openCard(card: Card, drawn: Drawn): string {
@@ -78,6 +84,7 @@ function openCard(card: Card, drawn: Drawn): string {
     `<article class="cd" id="card-${card.id}" aria-labelledby="card-q-${card.id}">` +
     `<h2 class="cq" id="card-q-${card.id}">${escapeHtml(card.question)}</h2>` +
     problem +
+    returnedNote(card) +
     answers +
     `<p class="mt">Recommended because: ${escapeHtml(card.reason)}</p>` +
     `<div class="mt mid gap">${status("wt", "Waiting for an answer")}<span class="who">${face(card.byLabel, true, true, true)}</span>` +
@@ -193,6 +200,7 @@ function factCard(card: Card, drawn: Drawn): string {
     // 2. What is true after, not a question. The question stays as its accessible description.
     `<h2 class="cq" id="card-q-${card.id}" title="${escapeHtml(card.question)}">${escapeHtml(card.facts.outcome ?? card.question)}</h2>` +
     problem +
+    returnedNote(card) +
     facts +
     changes +
     see +

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { barsByDay, type DayValues, barsInline, dayWord, lineByDay, meter, niceTop, seriesOf, stackedByDay, statTile, tickDays, TICKS_MOST } from "./http/charts.js";
+import { barsByDay, type DayValues, barsInline, cellBar, dropWord, funnel, dayWord, lineByDay, meter, niceTop, seriesOf, stackedByDay, statTile, tickDays, TICKS_MOST } from "./http/charts.js";
 
 /**
  * The chart kit (#6949): each kind drawn from fixed rows, and the rules it
@@ -97,5 +97,34 @@ describe("the chart kit", () => {
     const inline = barsInline(days([0, 2]), { word: "tool calls", className: "ubar" });
     expect(inline).toContain('aria-label="2 tool calls over 2 days; most on Dec 2 (2)"');
     expect(inline).toContain('<tr><th scope="row">Dec 2</th><td>2</td></tr>');
+  });
+
+  it("draws a funnel in its account's colour, with the change written between steps", () => {
+    const steps = [
+      { word: "Plans", value: 10 },
+      { word: "Approved", value: 6 },
+      { word: "Merged", value: 0 },
+    ];
+    const html = funnel(steps, { name: "Burner Account" });
+    expect(html).toContain('role="img" aria-label="Burner Account: 10 plans, 6 approved, 0 merged; 0% of plans reached merged"');
+    expect(heights(html, "k2")).toEqual([100, 60]);
+    expect(html).toContain("<span>−40%</span>");
+    expect(html).toContain("<span>−100%</span>");
+    expect(html).toContain('<div class="vh"><table><caption>Burner Account</caption>');
+    expect(html).toMatchSnapshot();
+    expect([dropWord(0, 3), dropWord(4, 4), dropWord(4, 5)]).toEqual(["—", "0%", "+25%"]);
+  });
+
+  it("draws an empty funnel as No data yet", () => {
+    const html = funnel([{ word: "Plans", value: 0 }], { name: "Shawn" });
+    expect(html).toContain('aria-label="Shawn: no data yet"');
+    expect(html).toContain("No data yet");
+    expect(html).not.toContain("<rect");
+  });
+
+  it("draws a count as a bar in its cell, against the most in the column", () => {
+    const html = cellBar(3, 4, { name: "Frapp Devs Admin" });
+    expect(html).toBe('<span class="mcb"><span class="num">3</span><svg viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true"><rect class="k1" x="0" y="0" width="75.00" height="5"/></svg></span>');
+    expect(cellBar(0, 0, { name: "Shawn", text: "—" })).not.toContain("<rect");
   });
 });
