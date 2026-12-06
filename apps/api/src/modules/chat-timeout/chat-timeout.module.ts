@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { ChatTimeoutService } from '../../application/services/chat-timeout.service';
 import { ChatMuteService } from '../../application/services/chat-mute.service';
 import { SupabaseChatMuteRepository } from '../../infrastructure/supabase/repositories/supabase-chat-mute.repository';
@@ -25,6 +26,8 @@ import { ChannelAccessModule } from '../channel-access/channel-access.module';
  */
 @Module({
   imports: [
+    // ScheduledWorkModule → the every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
     ChapterModule,
     ChapterConfigModule,
     RbacModule,

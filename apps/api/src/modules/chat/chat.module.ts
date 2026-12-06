@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { TaskMentionService } from '../../application/services/task-mention.service';
 import { TaskAudienceService } from '../../application/services/task-audience.service';
 import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface';
@@ -109,6 +110,8 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
   // that module's docblock — and a second provider would be a second instance
   // of a safety boundary.
   imports: [
+    // The every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
     NotificationModule,
     ChannelAccessModule,
     RbacModule,

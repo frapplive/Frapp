@@ -4,7 +4,7 @@ import type {
   ScheduledWorkKey,
 } from '#domain/repositories/scheduled-work.repository.interface';
 import { MAX_LINK_TITLE_ATTEMPTS } from '#domain/repositories/chat-message-link.repository.interface';
-import { currentCorpusFingerprint } from '../services/corpus/corpus-ingest.service';
+import { currentCorpusFingerprint } from '#domain/utils/corpus-ranking';
 
 const NOW = Date.parse('2026-12-06T12:00:00.000Z');
 
@@ -14,9 +14,8 @@ function build(due: ScheduledWorkKey[] | Error) {
       ? Promise.reject(due)
       : Promise.resolve(new Set<ScheduledWorkKey>(due)),
   );
-  const probe = new ScheduledWorkProbe({
-    findDue,
-  } as IScheduledWorkRepository);
+  const repo: IScheduledWorkRepository = { findDue };
+  const probe = new ScheduledWorkProbe(repo);
   return { probe, findDue };
 }
 

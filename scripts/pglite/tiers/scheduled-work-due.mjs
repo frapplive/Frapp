@@ -1,6 +1,8 @@
 import { db, miss } from "../harness.mjs";
 
-console.log("\n=== Functional: scheduled_work_due names each every-minute job with work due (#6061) ===");
+console.log(
+  "\n=== Functional: scheduled_work_due names each every-minute job with work due (#6061) ===",
+);
 {
   // `scheduled_work_due` (20261206223750) copies each every-minute job's own
   // read or claim, and the API skips a job whose name it leaves out. A check
@@ -100,16 +102,32 @@ console.log("\n=== Functional: scheduled_work_due names each every-minute job wi
     const cases = [
       ["nothing due", "select 1;", []],
       // ChatTimeoutSweepService
-      ["a chat timeout that ended a minute ago", timeout("-1 minute"), ["chat_timeouts"]],
+      [
+        "a chat timeout that ended a minute ago",
+        timeout("-1 minute"),
+        ["chat_timeouts"],
+      ],
       ["a chat timeout that ends in a minute", timeout("1 minute"), []],
       // LinkTitleSweepService
       ["a link posted yesterday with no title", link(), ["link_titles"]],
       ["a link that has its title", link(", title", ", 'T'"), []],
       ["a link that used its three tries", link(", title_attempts", ", 3"), []],
       ["a link taken out of its message", link(", removed_at", ", now()"), []],
-      ["a link posted 31 days ago", link().replace(at("-1 day"), at("-31 days")), []],
-      ["a link whose last read failed 10 minutes ago", link(", title_checked_at", `, ${at("-10 minutes")}`), []],
-      ["a link whose last read failed 2 hours ago", link(", title_checked_at", `, ${at("-2 hours")}`), ["link_titles"]],
+      [
+        "a link posted 31 days ago",
+        link().replace(at("-1 day"), at("-31 days")),
+        [],
+      ],
+      [
+        "a link whose last read failed 10 minutes ago",
+        link(", title_checked_at", `, ${at("-10 minutes")}`),
+        [],
+      ],
+      [
+        "a link whose last read failed 2 hours ago",
+        link(", title_checked_at", `, ${at("-2 hours")}`),
+        ["link_titles"],
+      ],
       // MeetingDateReminderSweepService
       [
         "a meeting-date reminder due a minute ago",
@@ -124,21 +142,57 @@ console.log("\n=== Functional: scheduled_work_due names each every-minute job wi
         [],
       ],
       // ChatReminderSweepService
-      ["a chat reminder due a minute ago", chatReminder("-1 minute"), ["chat_reminders"]],
+      [
+        "a chat reminder due a minute ago",
+        chatReminder("-1 minute"),
+        ["chat_reminders"],
+      ],
       ["a chat reminder already fired", chatReminder("-1 minute", "now()"), []],
       ["a chat reminder due in a minute", chatReminder("1 minute"), []],
       // ChatScheduledMessageSweepService
-      ["a scheduled message due a minute ago", scheduled("-1 minute"), ["chat_scheduled_messages"]],
+      [
+        "a scheduled message due a minute ago",
+        scheduled("-1 minute"),
+        ["chat_scheduled_messages"],
+      ],
       ["a scheduled message due in a minute", scheduled("1 minute"), []],
-      ["a scheduled message that failed for good", scheduled("-1 minute", "failed"), []],
-      ["a scheduled message another replica holds", scheduled("-1 minute", "pending", at("1 minute")), []],
-      ["a scheduled message whose lease ran out", scheduled("-1 minute", "pending", at("-1 minute")), ["chat_scheduled_messages"]],
+      [
+        "a scheduled message that failed for good",
+        scheduled("-1 minute", "failed"),
+        [],
+      ],
+      [
+        "a scheduled message another replica holds",
+        scheduled("-1 minute", "pending", at("1 minute")),
+        [],
+      ],
+      [
+        "a scheduled message whose lease ran out",
+        scheduled("-1 minute", "pending", at("-1 minute")),
+        ["chat_scheduled_messages"],
+      ],
       // GoogleCalendarSyncSweepService: the claim, and the sign-in reap
-      ["a calendar due to sync", calendar("active", "-1 minute"), ["google_calendar"]],
+      [
+        "a calendar due to sync",
+        calendar("active", "-1 minute"),
+        ["google_calendar"],
+      ],
       ["a calendar not yet due", calendar("active", "1 minute"), []],
-      ["a calendar due but held by another replica", calendar("active", "-1 minute", at("5 minutes")), []],
-      ["a calendar waiting to reconnect", calendar("needs_reconnect", "-1 minute"), []],
-      ["a calendar being disconnected, not yet due", calendar("disconnecting", "1 hour"), ["google_calendar"]],
+      [
+        "a calendar due but held by another replica",
+        calendar("active", "-1 minute", at("5 minutes")),
+        [],
+      ],
+      [
+        "a calendar waiting to reconnect",
+        calendar("needs_reconnect", "-1 minute"),
+        [],
+      ],
+      [
+        "a calendar being disconnected, not yet due",
+        calendar("disconnecting", "1 hour"),
+        ["google_calendar"],
+      ],
       [
         "a Google sign-in expired two days ago",
         `insert into google_calendar_oauth_states (chapter_id, user_id, return_to, code_verifier, expires_at)
@@ -152,26 +206,78 @@ console.log("\n=== Functional: scheduled_work_due names each every-minute job wi
         [],
       ],
       // GoogleDriveSyncSweepService: folders, then linked files
-      ["a Drive folder due to sync", folder("active", "-1 minute"), ["google_drive_folders"]],
-      ["a Drive folder with no access, due", folder("no_access", "-1 minute"), ["google_drive_folders"]],
+      [
+        "a Drive folder due to sync",
+        folder("active", "-1 minute"),
+        ["google_drive_folders"],
+      ],
+      [
+        "a Drive folder with no access, due",
+        folder("no_access", "-1 minute"),
+        ["google_drive_folders"],
+      ],
       ["a Drive folder not yet due", folder("active", "1 minute"), []],
-      ["a Drive folder being disconnected", folder("disconnecting", "1 hour"), ["google_drive_folders"]],
-      ["a Drive folder held by another replica", folder("disconnecting", "1 hour", at("5 minutes")), []],
-      ["a linked Drive file due", driveLink("-1 minute"), ["google_drive_links"]],
+      [
+        "a Drive folder being disconnected",
+        folder("disconnecting", "1 hour"),
+        ["google_drive_folders"],
+      ],
+      [
+        "a Drive folder held by another replica",
+        folder("disconnecting", "1 hour", at("5 minutes")),
+        [],
+      ],
+      [
+        "a linked Drive file due",
+        driveLink("-1 minute"),
+        ["google_drive_links"],
+      ],
       ["a linked Drive file not yet due", driveLink("1 minute"), []],
-      ["a linked Drive file held by another replica", driveLink("-1 minute", at("5 minutes")), []],
+      [
+        "a linked Drive file held by another replica",
+        driveLink("-1 minute", at("5 minutes")),
+        [],
+      ],
       // DiscordImportWorkerService
       ["a Discord import ready to run", discord("ready"), ["discord_imports"]],
-      ["a Discord import running on a lapsed lease", discord("running", at("-1 minute")), ["discord_imports"]],
-      ["a Discord import held by a live lease", discord("running", at("1 minute")), []],
-      ["a Discord import being purged", discord("purging"), ["discord_imports"]],
+      [
+        "a Discord import running on a lapsed lease",
+        discord("running", at("-1 minute")),
+        ["discord_imports"],
+      ],
+      [
+        "a Discord import held by a live lease",
+        discord("running", at("1 minute")),
+        [],
+      ],
+      [
+        "a Discord import being purged",
+        discord("purging"),
+        ["discord_imports"],
+      ],
       ["a Discord draft", discord("draft"), []],
       ["a finished Discord import", discord("completed"), []],
       // CorpusIndexSweepService
-      ["a corpus source waiting to index", corpus("pending", "null", "-1 minute"), ["corpus_index"]],
-      ["a corpus source waiting on its retry", corpus("pending", "null", "1 minute"), []],
-      ["a source indexed under this fingerprint", corpus("indexed", `'${FINGERPRINT}'`, "-1 minute"), []],
-      ["a source indexed under an older fingerprint", corpus("indexed", "'model.768.p1'", "-1 minute"), ["corpus_index"]],
+      [
+        "a corpus source waiting to index",
+        corpus("pending", "null", "-1 minute"),
+        ["corpus_index"],
+      ],
+      [
+        "a corpus source waiting on its retry",
+        corpus("pending", "null", "1 minute"),
+        [],
+      ],
+      [
+        "a source indexed under this fingerprint",
+        corpus("indexed", `'${FINGERPRINT}'`, "-1 minute"),
+        [],
+      ],
+      [
+        "a source indexed under an older fingerprint",
+        corpus("indexed", "'model.768.p1'", "-1 minute"),
+        ["corpus_index"],
+      ],
       [
         "a skipped source never indexed",
         `insert into corpus_sources (chapter_id, source_type, source_id, status, skip_reason, index_fingerprint, next_attempt_at)
@@ -186,11 +292,20 @@ console.log("\n=== Functional: scheduled_work_due names each every-minute job wi
       } catch (e) {
         got = String(e?.message ?? e).split("\n")[0];
       }
-      const ok = Array.isArray(got) && JSON.stringify(got) === JSON.stringify(expected);
-      check(`${name}: ${expected.length ? expected.join(", ") : "nothing due"}`, ok, { got });
+      const ok =
+        Array.isArray(got) && JSON.stringify(got) === JSON.stringify(expected);
+      check(
+        `${name}: ${expected.length ? expected.join(", ") : "nothing due"}`,
+        ok,
+        { got },
+      );
     }
   } catch (e) {
-    check("scheduled-work-due scenario ran", false, String(e?.message ?? e).split("\n")[0]);
+    check(
+      "scheduled-work-due scenario ran",
+      false,
+      String(e?.message ?? e).split("\n")[0],
+    );
   } finally {
     await db.exec("rollback;").catch(() => {});
   }
@@ -200,7 +315,9 @@ console.log("\n=== Functional: scheduled_work_due names each every-minute job wi
       console.log(`OK    ${r.name}`);
     } else {
       miss();
-      console.log(`MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`);
+      console.log(
+        `MISS  ${r.name}\n        ↳ ${JSON.stringify(r.detail ?? null).slice(0, 300)}`,
+      );
     }
   }
 }

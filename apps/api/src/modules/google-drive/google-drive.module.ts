@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { GoogleDriveService } from '../../application/services/google-drive/google-drive.service';
 import { GoogleDriveSyncService } from '../../application/services/google-drive/google-drive-sync.service';
 import { GoogleDriveLinkService } from '../../application/services/google-drive/google-drive-link.service';
@@ -30,7 +31,14 @@ import { RbacModule } from '../rbac/rbac.module';
   // ChapterDocumentModule → ChapterDocumentService (who-can-see lists, a
   // held copy's open-up); ChapterModule
   // and RbacModule → the guards.
-  imports: [AuthModule, ChapterDocumentModule, ChapterModule, RbacModule],
+  imports: [
+    AuthModule,
+    ChapterDocumentModule,
+    ChapterModule,
+    RbacModule,
+    // The every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
+  ],
   controllers: [GoogleDriveController, GoogleDriveLinkController],
   providers: [
     GoogleDriveService,

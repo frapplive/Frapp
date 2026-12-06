@@ -6,7 +6,7 @@ import {
 } from '#domain/repositories/scheduled-work.repository.interface';
 import { MAX_LINK_TITLE_ATTEMPTS } from '#domain/repositories/chat-message-link.repository.interface';
 import { ACTIVITY_LINK_WINDOW_DAYS } from '../services/activity-link.service';
-import { currentCorpusFingerprint } from '../services/corpus/corpus-ingest.service';
+import { currentCorpusFingerprint } from '#domain/utils/corpus-ranking';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { DiscordImportController } from '../../interface/controllers/discord-import.controller';
 import { DiscordConnectionController } from '../../interface/controllers/discord-connection.controller';
 import { DiscordAuthorLinkController } from '../../interface/controllers/discord-author-link.controller';
@@ -70,7 +71,13 @@ import {
   // when an officer deletes one (#2905).
   // NotificationModule → NotificationService: the worker tells whoever
   // started an import that it finished.
-  imports: [RbacModule, ChannelCacheModule, NotificationModule],
+  imports: [
+    RbacModule,
+    ChannelCacheModule,
+    NotificationModule,
+    // The every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
+  ],
   controllers: [
     DiscordImportController,
     DiscordConnectionController,

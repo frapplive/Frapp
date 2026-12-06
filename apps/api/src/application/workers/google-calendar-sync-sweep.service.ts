@@ -110,7 +110,9 @@ export class GoogleCalendarSyncSweepService {
     }
 
     await this.repo
-      .deleteExpiredStates(new Date(now.getTime() - GOOGLE_CALENDAR_STATE_KEEP_MS))
+      .deleteExpiredStates(
+        new Date(now.getTime() - GOOGLE_CALENDAR_STATE_KEEP_MS),
+      )
       .catch((error: unknown) =>
         this.logger.warn(
           `Could not drop expired Google sign-ins: ${toReportableError(error).message}`,
