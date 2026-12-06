@@ -1,15 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ChatChannel } from "@/lib/chat/chat-channel";
-import {
-  conversationState,
-  orderConversations,
-  redirectTarget,
-} from "./chat-pages";
+import { conversationState, redirectTarget } from "./chat-pages";
 
 /**
- * Which conversation `/chat` and `/messages` show for their address, and
- * the order Messages lists them in (#6450's first slice). Both keep today's
- * rules: the landing helpers are `@repo/hooks`' own, specified there.
+ * Which conversation `/chat` and `/messages` show for their address
+ * (#6450's first slice). It keeps today's rules: the landing helpers are
+ * `@repo/hooks`' own, specified there.
  */
 
 function channel(
@@ -163,43 +159,5 @@ describe("redirectTarget", () => {
   it("leaves the address alone otherwise", () => {
     expect(redirectTarget({ kind: "waiting" }, "channels", named)).toBeNull();
     expect(redirectTarget({ kind: "checking" }, "channels", named)).toBeNull();
-  });
-});
-
-describe("orderConversations", () => {
-  type Row = { id: string; at?: string; title: string; pinned?: boolean };
-  const by = {
-    latestAt: (row: Row) => row.at,
-    title: (row: Row) => row.title,
-    pinned: (row: Row) => !!row.pinned,
-  };
-
-  it("lists the newest first, and pinned ones ahead of the rest", () => {
-    const rows: Row[] = [
-      { id: "old", at: "2026-12-01T10:00:00Z", title: "Ada" },
-      { id: "new", at: "2026-12-03T10:00:00Z", title: "Bo" },
-      {
-        id: "pinned-old",
-        at: "2026-11-01T10:00:00Z",
-        title: "Cy",
-        pinned: true,
-      },
-      { id: "quiet", title: "Di" },
-    ];
-    expect(orderConversations(rows, by).map((row) => row.id)).toEqual([
-      "pinned-old",
-      "new",
-      "old",
-      "quiet",
-    ]);
-  });
-
-  it("leaves the list it was given as it was", () => {
-    const rows: Row[] = [
-      { id: "a", at: "2026-12-01T10:00:00Z", title: "Ada" },
-      { id: "b", at: "2026-12-02T10:00:00Z", title: "Bo" },
-    ];
-    orderConversations(rows, by);
-    expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
   });
 });

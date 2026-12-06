@@ -1,12 +1,17 @@
 import {
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useState,
 } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
+import {
+  NavigationContext,
+  NavigationRouteContext,
+} from "expo-router/react-navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
@@ -21,6 +26,7 @@ import {
 } from "@repo/chat-core/join-denied";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
+  conversationTitle,
   resolveAuthorAvatar,
   resolveAuthorLabel,
   useChannelMembers,
@@ -32,6 +38,7 @@ import {
   useHolidayFlair,
   useMemberDisplayNames,
   useMentionRoles,
+  useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
@@ -41,13 +48,16 @@ import {
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
   isDirectChannel,
+  MESSAGES_PAGE_WORDS,
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
+import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
+import type { TabKey } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
@@ -55,6 +65,7 @@ import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
+import { useConversationMenu } from "./conversation-menu";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { Timeline } from "./timeline";
@@ -67,10 +78,12 @@ type ScreenChannel = {
   is_read_only?: boolean;
   is_audit_log?: boolean;
   archived_at?: string | null;
-  /** A direct conversation's people. */
-  member_ids?: string[] | null;
   /** Always formal (#3787): everyone sees it in Cozy. */
   display_locked?: boolean | null;
+  /** A direct conversation's people, which name it. */
+  member_ids?: string[] | null;
+  /** A direct conversation the member hid from Messages. */
+  hidden?: boolean;
 };
 
 /**
@@ -91,6 +104,11 @@ type ScreenChannel = {
  * The channel's background, or the chapter's, sits behind the messages
  * only, never the header or the composer (`ChatBackground`; Paul's pick of
  * 2026-12-03 on #6450 keeps today's backgrounds in the new look).
+ *
+ * A direct conversation opens here too, pushed over Messages (#6981): its
+ * name is the one Messages shows (`conversationTitle`), its way back is to
+ * Messages, and its header has the conversation's own three dots
+ * (`useConversationMenu`).
  */
 export function ChannelScreen({ channelId }: { channelId: string }) {
   const channels = useChannels();
@@ -101,7 +119,20 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
       ) ?? null,
     [channels.data, channelId],
   );
-  const name = channel?.name ?? "";
+  const viewerId = useViewerUserId();
+  const { byId } = useMemberDisplayNames();
+  const direct = channel !== null && isDirectChannel(channel);
+  // A direct conversation goes by the name Messages shows it by.
+  const backTo = useBackTo(direct);
+  const name = channel
+    ? direct
+      ? conversationTitle(channel, viewerId, byId)
+      : channel.name
+    : "";
+  // A direct conversation's own three dots; a channel has none here.
+  const menu = useConversationMenu(
+    channel && direct ? { ...channel, title: name } : null,
+  );
   // Which channels are Always formal, for the density every row reads
   // (`resolveChannelDensity`). Today's chat copies them from its own list.
   useEffect(() => {
@@ -112,14 +143,21 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
       header={
         <Header
           lead="back"
-          backTo={CHANNEL_LIST_WORDS.list}
+          backTo={backTo}
           title={name}
           thing={name || undefined}
+          more={menu.entries}
         />
       }
     >
+      {menu.node}
       {channel ? (
-        <Conversation key={channel.id} channel={channel} />
+        <Conversation
+          key={channel.id}
+          channel={channel}
+          title={name}
+          direct={direct}
+        />
       ) : channels.data === undefined ? (
         channels.isError ? (
           <View style={styles.inset}>
@@ -138,6 +176,30 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
       )}
     </ConversationFrame>
   );
+}
+
+/**
+ * What the way back names: the tab under this screen, read off the stack,
+ * since a link tapped in a message replaces the conversation in front and
+ * can open a direct one over Chat or a channel over Messages. Chat's list is
+ * "Channels" and Messages' is "Messages"; any other screen under it is
+ * plain "Back". With no stack to read (a spec), the tab its kind opens
+ * from.
+ */
+function useBackTo(direct: boolean): string | undefined {
+  const navigation = useContext(NavigationContext);
+  const route = useContext(NavigationRouteContext);
+  const fromKind = direct ? MESSAGES_PAGE_WORDS.title : CHANNEL_LIST_WORDS.list;
+  if (!navigation || !route) return fromKind;
+  const state = navigation.getState() as
+    { type?: string; routes: readonly StackRoute[] } | undefined;
+  if (!state || state.type !== "stack") return fromKind;
+  const below = screenBelowName(state.routes, route.key);
+  // The tabs' route names are their keys in `places.ts`.
+  const tab = below as TabKey | null;
+  if (tab === "messages") return MESSAGES_PAGE_WORDS.title;
+  if (tab === "chat") return CHANNEL_LIST_WORDS.list;
+  return undefined;
 }
 
 /**
@@ -173,7 +235,16 @@ function Waiting() {
   );
 }
 
-function Conversation({ channel }: { channel: ScreenChannel }) {
+function Conversation({
+  channel,
+  title,
+  direct,
+}: {
+  channel: ScreenChannel;
+  /** Its name: a channel's own, or a direct conversation's as Messages shows it. */
+  title: string;
+  direct: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const chat = useChatChannel(channel.id);
@@ -198,7 +269,6 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   } = chat;
   // Who can read the conversation, for a poll's "24 of 47 voted": a
   // channel's readers, a direct conversation's own people, as on web.
-  const direct = isDirectChannel(channel);
   const members = useChannelMembers(channel.id, { enabled: !direct });
   const memberCount = direct
     ? (channel.member_ids?.length ?? null)
@@ -392,7 +462,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
       <MentionChipTargetsContext.Provider value={mentionTargets}>
         <Timeline
           channelId={channel.id}
-          name={channel.name}
+          name={title}
           rows={rows}
           heldCount={thread.heldCount}
           kit={kit}
@@ -426,7 +496,11 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
           <Text style={styles.refusal}>{refusal}</Text>
         ) : (
           <Composer
-            placeholder={COMPOSER_WORDS.channelPlaceholder(channel.name)}
+            placeholder={
+              direct
+                ? COMPOSER_WORDS.personPlaceholder(title)
+                : COMPOSER_WORDS.channelPlaceholder(title)
+            }
             draft={chat.draft}
             onDraft={chat.setDraft}
             onSend={sendDraft}
