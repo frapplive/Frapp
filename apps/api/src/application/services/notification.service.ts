@@ -57,6 +57,7 @@ const USER_SETTINGS_DEFAULTS: UserSettingsValues = {
   custom_status_expires_at: null,
   read_receipts: true,
   autoplay_gifs: true,
+  shape: 'soft',
   desktop_app_windows: false,
   desktop_app_mac: false,
 };
@@ -92,6 +93,7 @@ function toUserSettingsValues(
       : (row.custom_status_expires_at ?? null),
     read_receipts: row.read_receipts ?? true,
     autoplay_gifs: row.autoplay_gifs ?? true,
+    shape: row.shape ?? 'soft',
     desktop_app_windows: row.desktop_app_windows ?? false,
     desktop_app_mac: row.desktop_app_mac ?? false,
   };
@@ -1230,6 +1232,7 @@ export class NotificationService {
         | 'custom_status_expires_at'
         | 'read_receipts'
         | 'autoplay_gifs'
+        | 'shape'
         | 'desktop_app_windows'
         | 'desktop_app_mac'
       >
@@ -1266,6 +1269,8 @@ export class NotificationService {
     // The same for the read-receipts switch: NOT NULL, so null is not a clear.
     if (data.read_receipts != null) write.read_receipts = data.read_receipts;
     if (data.autoplay_gifs != null) write.autoplay_gifs = data.autoplay_gifs;
+    // The corners-and-spacing set (#6720): NOT NULL too.
+    if (data.shape != null) write.shape = data.shape;
     if (data.desktop_app_windows != null) {
       write.desktop_app_windows = data.desktop_app_windows;
     }

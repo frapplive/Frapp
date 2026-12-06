@@ -3,6 +3,7 @@
   "accounts": [
     { "id": 187889249, "login": "pdcarlson", "name": "Paul" },
     { "id": 237316848, "login": "shawnatomklein-eng", "name": "Shawn" },
-    { "id": 283750429, "login": "gampheadband", "name": "Winston" }
+    { "id": 283750429, "login": "gampheadband", "name": "Winston" },
+    { "id": 365358589, "login": "etan-code", "name": "Ethan" }
   ]
 }

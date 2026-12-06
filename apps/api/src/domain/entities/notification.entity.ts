@@ -65,6 +65,19 @@ export const THEMES = ['light', 'dark', 'system'] as const;
 export type Theme = (typeof THEMES)[number];
 
 /**
+ * Every corners-and-spacing set a member can pick (#6720), as
+ * `user_settings.shape`'s check constraint lists them. `soft` is the default
+ * and the new look as it is drawn. The settings DTOs take their published
+ * enum and their validation from this one list. The constraint is a second
+ * copy, and moves in a migration; the sets' values are the clients' own
+ * (`shapeSets` in `packages/theme/src/tokens.ts`), which stop compiling
+ * against the contract when the names differ.
+ */
+export const SHAPES = ['soft', 'balanced', 'crisp'] as const;
+
+export type Shape = (typeof SHAPES)[number];
+
+/**
  * Every status a member can pick (#3845), as `user_settings.status`'s check
  * constraint lists them. `online` is the default and what an expired status
  * reads as. The constraint is the other copy, and moves in a migration.
@@ -115,6 +128,11 @@ export interface UserSettings {
    */
   autoplay_gifs?: boolean;
   /**
+   * The member's corners-and-spacing set in the new look (#6720). Optional so
+   * fixtures that predate it still type-check; the column defaults to `soft`.
+   */
+  shape?: Shape;
+  /**
    * The member has run the Windows (or Mac) desktop app signed in. The app
    * sets its own flag; the web "Get the desktop app" bar reads both, to offer
    * Open where a web page can't tell an app is installed. Optional so
@@ -151,6 +169,7 @@ export type UserSettingsValues = Pick<
       | 'custom_status_expires_at'
       | 'read_receipts'
       | 'autoplay_gifs'
+      | 'shape'
       | 'desktop_app_windows'
       | 'desktop_app_mac'
     >

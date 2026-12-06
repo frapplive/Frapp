@@ -45,7 +45,8 @@ export function ProfileTab() {
       icon: "filter",
       onSelect: () => open(SHELL_PATHS.glassTest),
     },
-    // Preview only, until Paul picks a set (#6720).
+    // The member's own setting (#6720). Here until Settings has its
+    // Appearance page.
     shape.entry,
     "separator",
     {

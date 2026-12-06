@@ -34,6 +34,9 @@ files:
   - dist/**/*
   - package.json
   - "!**/node_modules/**/*"
+# Also what lets tools/desktop-release override tar to 8 (#6569): node-gyp,
+# which a rebuild would run, streams tar.extract(), and tar 8 breaks that.
+# Turning this on needs that override revisited (docs/ops/deployment/desktop-releases.md).
 npmRebuild: false
 asar: true
 

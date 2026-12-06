@@ -1,0 +1,128 @@
+"use client";
+
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useUpdateUserSettings, useUserSettings } from "@repo/hooks";
+import {
+  DEFAULT_SHAPE,
+  parseShape,
+  shapeOverrides,
+  type ShapeSetName,
+} from "@repo/theme/tokens";
+import { SHAPE_WORDS } from "@repo/validation";
+import { toast } from "./ui/toast";
+
+/**
+ * A member's corners-and-spacing set on web and the desktop app (#6720).
+ * The pick lives on their account (`GET` and `PATCH /v1/settings`,
+ * `shape`), so it follows them to every device.
+ *
+ * Every class in the new tree reads its radius and spacing from the
+ * stylesheet's variables (`fr:rounded-pane` is
+ * `border-radius: var(--fr-radius-pane)`), so one style element over the
+ * root changes every screen, every menu and every dialog at once, with no
+ * reload.
+ *
+ * This browser also keeps a copy in local storage. It is only a cache: the
+ * preview gate can open the page before the settings read has answered, and
+ * without the copy a member on a tighter set would see Soft first on every
+ * load. (The server sends no page under the gate, so nothing is painted
+ * before this runs.) The account's answer always wins, and rewrites the
+ * copy.
+ */
+
+export const SHAPE_STORAGE_KEY = "frapp_shape";
+
+/** Told to every subscriber in this tab when the copy changes here. */
+const CHANGED = "frapp-shape";
+
+/** `windowInset` → `window-inset`, as the generated stylesheet names it. */
+const kebab = (key: string) =>
+  key.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+
+/**
+ * The variables a set writes over the root, as one rule. Empty for Soft,
+ * whose values are already the stylesheet's own.
+ */
+export function shapeCss(set: ShapeSetName): string {
+  if (set === DEFAULT_SHAPE) return "";
+  const { radius, size } = shapeOverrides(set);
+  const lines = [
+    ...Object.entries(radius).map(
+      ([key, value]) => `--fr-radius-${kebab(key)}: ${value}px;`,
+    ),
+    ...Object.entries(size).map(
+      ([key, value]) => `--fr-spacing-${kebab(key)}: ${value}px;`,
+    ),
+  ];
+  // Unlayered, and after the stylesheet, so it beats the theme layer's own
+  // declarations of the same variables.
+  return `:root { ${lines.join(" ")} }`;
+}
+
+function readCopy(): string | null {
+  try {
+    return window.localStorage.getItem(SHAPE_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeCopy(set: ShapeSetName): void {
+  try {
+    window.localStorage.setItem(SHAPE_STORAGE_KEY, set);
+  } catch {
+    // Storage refused (a private window): the next load draws Soft until
+    // the settings read answers.
+  }
+  window.dispatchEvent(new Event(CHANGED));
+}
+
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(CHANGED, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(CHANGED, onChange);
+  };
+}
+
+/**
+ * The member's set, and a way to change it. The account's value once the
+ * settings read has answered; this browser's copy until then.
+ *
+ * A pick is optimistic (`useUpdateUserSettings` draws it at once and takes
+ * it back if the save fails), and a failed save says so.
+ */
+export function useShape(): [ShapeSetName, (next: ShapeSetName) => void] {
+  const saved = useUserSettings().data?.shape;
+  const { mutate } = useUpdateUserSettings();
+  // The server has no copy and draws Soft.
+  const copy = useSyncExternalStore(subscribe, readCopy, () => null);
+  const set = parseShape(saved ?? copy);
+
+  // Only when the account's value changes here, never because the copy
+  // did. Another tab's write arrives as a `storage` event, and a tab that
+  // answered it by writing its own (older) settings read back would have
+  // the two tabs overwriting each other without end.
+  useEffect(() => {
+    if (saved && saved !== readCopy()) writeCopy(saved);
+  }, [saved]);
+
+  const choose = useCallback(
+    (next: ShapeSetName) => {
+      mutate(
+        { shape: next },
+        { onError: () => toast({ line: SHAPE_WORDS.notSaved }) },
+      );
+    },
+    [mutate],
+  );
+  return [set, choose];
+}
+
+/** Mounted once in the new tree's root: the member's set over the tokens. */
+export function ShapeStyle() {
+  const [set] = useShape();
+  const css = shapeCss(set);
+  return css ? <style data-shape="">{css}</style> : null;
+}

@@ -4,7 +4,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { isSupportedTimeZone } from '@repo/validation';
 import { LIST_QUERY_LIMIT_MAX } from '#domain/constants/list-query-limits';
-import { THEMES } from '#domain/entities/notification.entity';
+import { SHAPES, THEMES } from '#domain/entities/notification.entity';
 import { VALIDATION_PIPE_OPTIONS } from '../pipes/validation-pipe.options';
 import {
   ListNotificationPreferencesQueryDto,
@@ -135,6 +135,28 @@ describe('UpdateUserSettingsDto — quiet_hours_tz zone validation (#687)', () =
     expect(await failingProps({ quiet_hours_tz: 'A'.repeat(101) })).toContain(
       'quiet_hours_tz',
     );
+  });
+});
+
+// `SHAPES` is the one list the published enum and this validation read
+// (#6720), as `THEMES` is below.
+describe('UpdateUserSettingsDto — shape', () => {
+  it.each(SHAPES)('accepts %s', async (shape) => {
+    expect(await failingProps({ shape })).not.toContain('shape');
+  });
+
+  it("rejects a set outside the list, the preview's dropped ones included", async () => {
+    expect(await failingProps({ shape: 'bubbly' })).toContain('shape');
+    expect(await failingProps({ shape: 'flat' })).toContain('shape');
+    expect(await failingProps({ shape: 'tighter' })).toContain('shape');
+  });
+
+  it('rejects a non-string', async () => {
+    expect(await failingProps({ shape: 2 })).toContain('shape');
+  });
+
+  it('accepts an omitted shape', async () => {
+    expect(await failingProps({ theme: 'dark' })).not.toContain('shape');
   });
 });
 
