@@ -5,7 +5,7 @@ import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
 import { answeringAccount, NO_ACCOUNT } from "./http/hub-http.js";
 import { asksClaude, message, postMessage, readChannel, readThread } from "./hub.js";
-import { createStarts, NotStarted, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
@@ -79,7 +79,7 @@ async function desk() {
   /** A test start on Account A whose agent called get_start: the account now runs the current prompt. */
   const proven = async () => {
     const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await run("get_start", "tester", { start: test.id });
+    await run("get_start", "tester", { start: test.id, prompt_version: PROMPT_VERSION });
   };
   return { db, starts, fired, connectionId, context, run, proven, tick: (seconds: number) => (clock = new Date(clock.getTime() + seconds * 1000)) };
 }
@@ -219,6 +219,7 @@ describe("the account an @Claude runs in", () => {
     working: [],
     limitUntil: null,
     promptSeenAt: at,
+    promptVersion: 1,
     ...more,
   });
 
@@ -233,18 +234,23 @@ describe("the account an @Claude runs in", () => {
 });
 
 describe("the saved prompt", () => {
-  it("names get_start for any other kind, and has a test call it", () => {
-    expect(TASK_PROMPT).toContain("For any other kind, call get_start with the payload's start number and follow the steps it answers.");
-    expect(TASK_PROMPT).toContain('If kind is "test": call whoami, then get_start');
-    expect(TASK_PROMPT).toContain("When the payload names an issue, call get_issue");
+  it("names no kind: every kind's steps come from get_start, with the prompt's version", () => {
+    expect(TASK_PROMPT).toContain(`Call get_start with the payload's start number and "prompt_version": ${PROMPT_VERSION}. Follow the steps it answers.`);
+    expect(TASK_PROMPT).toContain(`version ${PROMPT_VERSION}.`);
+    for (const word of ['"build"', '"test"', '"answer"', "kind is", "get_plan", "post_plan", "get_issue", "Never merge", "whoami"]) expect(TASK_PROMPT).not.toContain(word);
+    // "plan" is there once, as a key of the payload, and in no step.
+    expect(TASK_PROMPT.match(/plan/g)).toHaveLength(1);
+    for (const word of ["check_in", "get_start", "report_gap", '"connectors"', "limit_hit", "routine-fire-payload"]) expect(TASK_PROMPT).toContain(word);
+    expect(START_STEPS.test).toContain("Call whoami, then check_in");
   });
 
   it("is proved again after the address is stored again", async () => {
     const { starts, proven } = await desk();
     await proven();
+    expect((await starts.accounts())[0]).toMatchObject({ promptVersion: PROMPT_VERSION });
     expect((await starts.accounts())[0]?.promptSeenAt).not.toBeNull();
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-    expect((await starts.accounts())[0]?.promptSeenAt).toBeNull();
+    expect((await starts.accounts())[0]).toMatchObject({ promptSeenAt: null, promptVersion: null });
   });
 });
 
@@ -254,12 +260,13 @@ describe("a test start", () => {
     const old = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
     tick(60);
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-    await run("get_start", "tester", { start: old.id });
-    expect((await starts.accounts())[0]?.promptSeenAt).toBeNull();
+    await run("get_start", "tester", { start: old.id, prompt_version: PROMPT_VERSION });
+    expect((await starts.accounts())[0]).toMatchObject({ promptSeenAt: null, promptVersion: null });
     // A test made since is the proof.
     const fresh = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await run("get_start", "tester", { start: fresh.id });
+    await run("get_start", "tester", { start: fresh.id, prompt_version: PROMPT_VERSION });
     expect((await starts.accounts())[0]?.promptSeenAt).not.toBeNull();
+    expect((await starts.accounts())[0]?.promptVersion).toBe(PROMPT_VERSION);
   });
 });
 
@@ -350,8 +357,12 @@ describe("the #dev page", () => {
     const owners = running.browser();
     await owners.signIn(OWNER);
     expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Store the new prompt, then run a test");
+    // A test from a prompt that reports no version proves it calls get_start, not that it is the current one.
+    const old = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(old.id, { githubId: OWNER.id, label: "Account A" }, "tester");
+    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Store the new prompt, then run a test");
     const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester");
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
     expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Runs the current prompt");
     const firedBefore = fake.fired.length;
 

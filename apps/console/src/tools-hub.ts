@@ -83,13 +83,14 @@ export const HUB_TOOLS: Tool[] = [
     name: "get_start",
     title: "Read what your start asks of you",
     description:
-      "The start this session was begun with, by the number in its payload: its kind, the console's fixed steps for that kind, and the ids it carries (a Hub channel and message for an answer). Follow those steps. Refused for a start made in another account.",
+      "The start this session was begun with, by the number in its payload: its kind, the console's fixed steps for that kind, and the ids it carries (its issue, or a Hub channel and message for an answer). Follow those steps. Pass the saved prompt's version as \"prompt_version\": it tells the console which prompt this account's task runs. Refused for a start made in another account.",
     writes: true,
     input: {
       start: { type: "integer", description: "The start's number, from the payload.", min: 1 },
+      prompt_version: { type: "integer", description: "The version your saved prompt names.", min: 1, max: 1000, optional: true },
     },
     async run(context, args) {
-      const found = await desk(context).steps(args.start, context.caller, context.session?.id ?? null);
+      const found = await desk(context).steps(args.start, context.caller, context.session?.id ?? null, args.prompt_version ?? null);
       return { start: found.start, kind: found.kind, steps: found.steps, issue: found.issue, channel: found.channel, message: found.message };
     },
   }),
