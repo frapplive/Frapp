@@ -24,13 +24,14 @@ export interface IChapterDocumentFolderRepository {
     chapterId: string,
   ): Promise<ChapterDocumentFolder | null>;
   /**
-   * The chapter's folders among `names`; names no folder holds are left out.
-   * One request, so the caller keeps `names` short (#7112).
+   * The name and who-can-see list of each of the chapter's folders that has
+   * a list (#7112): all `hasVisible` needs, since a folder without one is
+   * open, as a name no folder holds is. Narrow rows, no name filter, read in
+   * pages.
    */
-  findByNames(
+  findRestrictedLists(
     chapterId: string,
-    names: readonly string[],
-  ): Promise<ChapterDocumentFolder[]>;
+  ): Promise<Pick<ChapterDocumentFolder, 'name' | 'who_can_see'>[]>;
   /**
    * Chapter-first, matching `IBackworkProfessorRepository.findByName` and the
    * other chapter-scoped lookups. Both args are `string`; transposing them is

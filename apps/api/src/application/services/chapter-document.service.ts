@@ -100,11 +100,6 @@ import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
  */
 const HAS_VISIBLE_FIRST_PAGE = 100;
 const HAS_VISIBLE_PAGE = 1000;
-/**
- * Folder names `hasVisible` reads by name in one request. A page naming more
- * reads every folder once instead, which also keeps the request's URL short.
- */
-const FOLDER_NAMES_PER_READ = 50;
 
 /** Ids one `GET /documents/previews` may sign (#4647). */
 const MAX_PREVIEW_IDS = 100;
@@ -389,14 +384,15 @@ export class ChapterDocumentService {
    *
    * It decides each file as `findByChapter` does with no folder, search or
    * minutes (`canSeeDocument`, files only), so the two never disagree on
-   * "none": it walks the files in id order and stops at the first one the
-   * member sees, reading only the folders those files name. The Drive-copy
-   * rewrite in `seen` changes what a row shows, never whether it is shown,
-   * so it has no part here.
+   * "none": it walks the files in id order (narrow rows) and stops at the
+   * first one the member sees. Of the folders it reads only those with a
+   * list, name and list alone, and only once a page has no file that is
+   * plainly open. The Drive-copy rewrite in `seen` changes what a row shows,
+   * never whether it is shown, so it has no part here.
    */
   async hasVisible(chapterId: string, userId: string): Promise<boolean> {
-    const lists = new Map<string, readonly string[] | null>();
-    let allFolders = false;
+    // Read once, and only when a page has no file that is plainly open.
+    let lists: ReadonlyMap<string, readonly string[] | null> | null = null;
     let viewer: { value: DocumentViewer; groups: boolean } | null = null;
     let after: string | null = null;
     let limit = HAS_VISIBLE_FIRST_PAGE;
@@ -406,40 +402,27 @@ export class ChapterDocumentService {
         after,
         limit,
       );
+      // Only an empty page ends the walk: a server row cap below `limit`
+      // makes every page short (`fetchAllById`).
       if (page.length === 0) return false;
-      if (page.some((doc) => isOwnUpload(doc, userId))) return true;
-
-      const unread = allFolders
-        ? []
-        : [
-            ...new Set(
-              page.flatMap((doc) =>
-                doc.folder !== null && !lists.has(doc.folder)
-                  ? [doc.folder]
-                  : [],
-              ),
-            ),
-          ];
-      if (unread.length > FOLDER_NAMES_PER_READ) {
-        for (const folder of await this.folderRepo.findByChapter(chapterId)) {
-          lists.set(folder.name, folder.who_can_see ?? null);
-        }
-        allFolders = true;
-      } else if (unread.length > 0) {
-        // A name no folder holds reads as open, as `folderListsByName` has it.
-        for (const name of unread) lists.set(name, null);
-        for (const folder of await this.folderRepo.findByNames(
-          chapterId,
-          unread,
-        )) {
-          lists.set(folder.name, folder.who_can_see ?? null);
-        }
+      if (
+        page.some(
+          (doc) =>
+            isOwnUpload(doc, userId) ||
+            (doc.folder === null && doc.who_can_see === null),
+        )
+      ) {
+        return true;
       }
 
+      lists ??= folderListsByName(
+        await this.folderRepo.findRestrictedLists(chapterId),
+      );
+      const known = lists;
       const inPlay = listsInPlay([
         ...page.map((doc) => doc.who_can_see),
         ...page.map((doc) =>
-          doc.folder !== null ? lists.get(doc.folder) : null,
+          doc.folder !== null ? known.get(doc.folder) : null,
         ),
       ]);
       if (!inPlay.any) return true;
@@ -452,12 +435,11 @@ export class ChapterDocumentService {
       const seer = viewer.value;
       if (
         page.some((doc) =>
-          canSeeDocument(doc, lists, seer, NO_READABLE_MINUTES),
+          canSeeDocument(doc, known, seer, NO_READABLE_MINUTES),
         )
       ) {
         return true;
       }
-      if (page.length < limit) return false;
       after = page[page.length - 1].id;
       limit = HAS_VISIBLE_PAGE;
     }

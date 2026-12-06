@@ -153,6 +153,42 @@ describe('SupabaseChapterDocumentFolderRepository — tenant scope', () => {
     expect(folder?.id).toBe(FOLDER_B);
   });
 
+  it('findRestrictedLists reads only the caller chapter folders that have a list (#7112)', async () => {
+    harness = createTenantHarness({
+      tables: {
+        chapter_document_folders: [
+          ...seed().chapter_document_folders.map((row) => ({
+            ...row,
+            who_can_see: ['role:exec'],
+          })),
+          inA({
+            id: '0a000000-0000-4000-8000-0000000000b1',
+            name: 'Open',
+            sort_order: 2,
+            who_can_see: null,
+            created_at: '2026-01-01T00:00:00.000Z',
+          }),
+          inB({
+            id: '0b000000-0000-4000-8000-0000000000b1',
+            name: 'Open',
+            sort_order: 2,
+            who_can_see: null,
+            created_at: '2026-01-01T00:00:00.000Z',
+          }),
+        ],
+      },
+    });
+    repo = new SupabaseChapterDocumentFolderRepository(harness.client);
+
+    const lists = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findRestrictedLists(CHAPTER_B),
+    );
+
+    expect(lists).toEqual([
+      expect.objectContaining({ name: 'Bylaws', who_can_see: ['role:exec'] }),
+    ]);
+  });
+
   it('update leaves another chapter folder untouched', async () => {
     await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.update(FOLDER_B, CHAPTER_B, { name: 'Governing documents' }),

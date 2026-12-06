@@ -169,7 +169,7 @@ describe('ChapterDocumentService', () => {
       findByChapter: jest.fn().mockResolvedValue([]),
       findById: jest.fn(),
       findByName: jest.fn().mockResolvedValue(null),
-      findByNames: jest.fn().mockResolvedValue([]),
+      findRestrictedLists: jest.fn().mockResolvedValue([]),
       create: jest.fn().mockResolvedValue(baseFolder),
       update: jest.fn(),
       rename: jest.fn(),
@@ -985,6 +985,11 @@ describe('ChapterDocumentService', () => {
       ...over,
     });
     const EXEC_ONLY = ['role:exec'];
+    const EXEC_FOLDER = { name: 'Exec', who_can_see: EXEC_ONLY };
+    const page = (prefix: string, length: number, over = {}) =>
+      Array.from({ length }, (_, i) =>
+        facts(`${prefix}-${String(i).padStart(3, '0')}`, over),
+      );
 
     it('is false for a chapter with no files, after one read', async () => {
       await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(false);
@@ -995,41 +1000,44 @@ describe('ChapterDocumentService', () => {
         100,
       );
       expect(mockDocumentRepo.findByChapter).not.toHaveBeenCalled();
+      expect(mockFolderRepo.findRestrictedLists).not.toHaveBeenCalled();
     });
 
-    it('is true on the first page without reading later pages or every folder', async () => {
-      mockDocumentRepo.findFilePage.mockResolvedValueOnce(
-        Array.from({ length: 100 }, (_, i) =>
-          facts(`d-${String(i).padStart(3, '0')}`, { folder: 'Governance' }),
-        ),
-      );
-      mockFolderRepo.findByNames.mockResolvedValueOnce([baseFolder]);
+    it('is true on the first page for an open file at the top level, reading no folder', async () => {
+      mockDocumentRepo.findFilePage.mockResolvedValueOnce([
+        ...page('a', 99, { folder: 'Exec' }),
+        facts('b'),
+      ]);
 
       await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
       expect(mockDocumentRepo.findFilePage).toHaveBeenCalledTimes(1);
-      expect(mockFolderRepo.findByNames).toHaveBeenCalledWith('ch-1', [
-        'Governance',
-      ]);
+      expect(mockFolderRepo.findRestrictedLists).not.toHaveBeenCalled();
       expect(mockFolderRepo.findByChapter).not.toHaveBeenCalled();
-      // No list in play: the viewer is never resolved.
+    });
+
+    it('is true on the first page when no folder in play has a list, resolving no viewer', async () => {
+      // Hundreds of folders, none with a list: only the restricted ones are read.
+      mockDocumentRepo.findFilePage.mockResolvedValueOnce(
+        Array.from({ length: 100 }, (_, i) =>
+          facts(`d-${String(i).padStart(3, '0')}`, { folder: `Folder ${i}` }),
+        ),
+      );
+
+      await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
+      expect(mockDocumentRepo.findFilePage).toHaveBeenCalledTimes(1);
+      expect(mockFolderRepo.findRestrictedLists).toHaveBeenCalledWith('ch-1');
+      expect(mockFolderRepo.findByChapter).not.toHaveBeenCalled();
       expect(mockRbac.getChannelAccessHolder).not.toHaveBeenCalled();
     });
 
-    it('moves on to the next page when the whole first page is in a folder hidden from the viewer', async () => {
-      const hidden = Array.from({ length: 100 }, (_, i) =>
-        facts(`a-${String(i).padStart(3, '0')}`, { folder: 'Exec' }),
-      );
+    it('moves on to the next page when the whole first page is hidden, reading folders and the viewer once', async () => {
       mockDocumentRepo.findFilePage
-        .mockResolvedValueOnce(hidden)
+        .mockResolvedValueOnce(page('a', 100, { folder: 'Exec' }))
         .mockResolvedValueOnce([
           facts('b-000', { folder: 'Exec' }),
           facts('b-001', { folder: 'Governance' }),
         ]);
-      mockFolderRepo.findByNames
-        .mockResolvedValueOnce([
-          { ...baseFolder, id: 'f-exec', name: 'Exec', who_can_see: EXEC_ONLY },
-        ])
-        .mockResolvedValueOnce([baseFolder]);
+      mockFolderRepo.findRestrictedLists.mockResolvedValueOnce([EXEC_FOLDER]);
 
       await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
       expect(mockDocumentRepo.findFilePage).toHaveBeenNthCalledWith(
@@ -1038,26 +1046,39 @@ describe('ChapterDocumentService', () => {
         'a-099',
         1000,
       );
-      // Exec's list was read once and kept; only the new name is read.
-      expect(mockFolderRepo.findByNames).toHaveBeenNthCalledWith(2, 'ch-1', [
-        'Governance',
-      ]);
-      // The viewer is resolved once for both pages.
+      expect(mockFolderRepo.findRestrictedLists).toHaveBeenCalledTimes(1);
       expect(mockRbac.getChannelAccessHolder).toHaveBeenCalledTimes(1);
     });
 
-    it('is false when every file is hidden from the viewer', async () => {
-      mockDocumentRepo.findFilePage.mockResolvedValueOnce([
-        facts('a', { folder: 'Exec' }),
-        facts('b', { who_can_see: EXEC_ONLY }),
-      ]);
-      mockFolderRepo.findByNames.mockResolvedValueOnce([
-        { ...baseFolder, name: 'Exec', who_can_see: EXEC_ONLY },
-      ]);
+    it('is false when every file is hidden, and only an empty page ends the walk', async () => {
+      // A short page isn't the last: a server cap below the asked-for size
+      // makes every page short (`fetchAllById`).
+      mockDocumentRepo.findFilePage
+        .mockResolvedValueOnce([
+          facts('a', { folder: 'Exec' }),
+          facts('b', { who_can_see: EXEC_ONLY }),
+        ])
+        .mockResolvedValueOnce([facts('c', { folder: 'Exec' })])
+        .mockResolvedValueOnce([]);
+      mockFolderRepo.findRestrictedLists.mockResolvedValueOnce([EXEC_FOLDER]);
 
       await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(false);
-      // A short page is the last one.
-      expect(mockDocumentRepo.findFilePage).toHaveBeenCalledTimes(1);
+      expect(mockDocumentRepo.findFilePage).toHaveBeenCalledTimes(3);
+      expect(mockDocumentRepo.findFilePage).toHaveBeenNthCalledWith(
+        2,
+        'ch-1',
+        'b',
+        1000,
+      );
+    });
+
+    it('finds a visible file on a short page after a short page', async () => {
+      mockDocumentRepo.findFilePage
+        .mockResolvedValueOnce([facts('a', { folder: 'Exec' })])
+        .mockResolvedValueOnce([facts('b', { folder: 'Open' })]);
+      mockFolderRepo.findRestrictedLists.mockResolvedValueOnce([EXEC_FOLDER]);
+
+      await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
     });
 
     it('admits a viewer the list names', async () => {
@@ -1065,40 +1086,38 @@ describe('ChapterDocumentService', () => {
       mockDocumentRepo.findFilePage.mockResolvedValueOnce([
         facts('a', { folder: 'Exec' }),
       ]);
-      mockFolderRepo.findByNames.mockResolvedValueOnce([
-        { ...baseFolder, name: 'Exec', who_can_see: EXEC_ONLY },
-      ]);
+      mockFolderRepo.findRestrictedLists.mockResolvedValueOnce([EXEC_FOLDER]);
 
       await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
     });
 
-    it("counts the viewer's own upload in a folder they can't see", async () => {
+    it('resolves the viewer again with groups when a later page names a group', async () => {
+      const GROUP = ['group:crew'];
+      mockRbac.getChannelAccessHolder.mockImplementation(
+        async (_chapter: string, _member: unknown, withGroups: boolean) =>
+          holder(withGroups ? GROUP : []),
+      );
+      mockDocumentRepo.findFilePage
+        .mockResolvedValueOnce(page('a', 100, { folder: 'Exec' }))
+        .mockResolvedValueOnce([facts('b', { who_can_see: GROUP })]);
+      mockFolderRepo.findRestrictedLists.mockResolvedValueOnce([EXEC_FOLDER]);
+
+      await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
+      expect(mockRbac.getChannelAccessHolder).toHaveBeenCalledTimes(2);
+      expect(mockRbac.getChannelAccessHolder).toHaveBeenLastCalledWith(
+        'ch-1',
+        null,
+        true,
+      );
+    });
+
+    it("counts the viewer's own upload in a folder they can't see, reading no folder", async () => {
       mockDocumentRepo.findFilePage.mockResolvedValueOnce([
         facts('a', { folder: 'Exec', uploaded_by: 'user-1' }),
       ]);
 
       await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(true);
-      expect(mockFolderRepo.findByNames).not.toHaveBeenCalled();
-    });
-
-    it('reads every folder once when a page names more than a short read holds', async () => {
-      mockDocumentRepo.findFilePage.mockResolvedValueOnce(
-        Array.from({ length: 60 }, (_, i) =>
-          facts(`d-${i}`, { folder: `Folder ${i}` }),
-        ),
-      );
-      mockFolderRepo.findByChapter.mockResolvedValueOnce(
-        Array.from({ length: 60 }, (_, i) => ({
-          ...baseFolder,
-          id: `f-${i}`,
-          name: `Folder ${i}`,
-          who_can_see: EXEC_ONLY,
-        })),
-      );
-
-      await expect(service.hasVisible('ch-1', 'user-1')).resolves.toBe(false);
-      expect(mockFolderRepo.findByChapter).toHaveBeenCalledTimes(1);
-      expect(mockFolderRepo.findByNames).not.toHaveBeenCalled();
+      expect(mockFolderRepo.findRestrictedLists).not.toHaveBeenCalled();
     });
 
     it('agrees with findByChapter on the same files', async () => {
@@ -1107,15 +1126,18 @@ describe('ChapterDocumentService', () => {
         { ...theirs, id: 'a', folder: 'Exec' },
         { ...theirs, id: 'b', folder: null, who_can_see: EXEC_ONLY },
       ];
-      const exec = { ...baseFolder, name: 'Exec', who_can_see: EXEC_ONLY };
+      const exec = { ...baseFolder, ...EXEC_FOLDER };
       mockDocumentRepo.findByChapter.mockResolvedValue(rows);
       mockFolderRepo.findByChapter.mockResolvedValue([exec]);
-      mockDocumentRepo.findFilePage.mockResolvedValue(
-        rows.map(({ id, folder, who_can_see, uploaded_by }) =>
-          facts(id, { folder, who_can_see, uploaded_by }),
-        ),
+      mockDocumentRepo.findFilePage.mockImplementation(
+        async (_chapter: string, after: string | null) =>
+          after === null
+            ? rows.map(({ id, folder, who_can_see, uploaded_by }) =>
+                facts(id, { folder, who_can_see, uploaded_by }),
+              )
+            : [],
       );
-      mockFolderRepo.findByNames.mockResolvedValue([exec]);
+      mockFolderRepo.findRestrictedLists.mockResolvedValue([EXEC_FOLDER]);
 
       const answers: boolean[] = [];
       for (const entries of [[], EXEC_ONLY]) {
