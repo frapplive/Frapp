@@ -7,6 +7,7 @@ import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
 import { storeItems } from "./github-copy.js";
 import { asksClaude, FOLLOW_MINUTES, followsAnswer, markAnswer, message, postMessage, readChannel, readThread, waitingAnswer, type Thread } from "./hub.js";
 import { channelPage, foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
+import { issueAgents } from "./http/start-pages.js";
 import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
 import { ANSWER_MOST, ANSWER_RESERVE, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
@@ -781,6 +782,18 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toBeNull();
   });
 
+  it("counts only what was written since the answer, and shows what a follow-up follows to the answering agent", async () => {
+    const { db, connectionId, run } = await desk();
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
+    // Someone else wrote while Claude was still answering: before the reply, so the window still opens.
+    await postMessage(db, other, { channel: "dev", text: "Meanwhile" }, minutes(0.5));
+    await answered(db, connectionId, asked.id);
+    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toMatchObject({ follows: asked.id });
+    const followUp = await postMessage(db, owner, { channel: "dev", text: "and then?", follows: asked.id }, minutes(5));
+    const read = await run("read_channel", "answerer", { message: followUp.id });
+    expect(read.message).toMatchObject({ follows: asked.id });
+  });
+
   it("does not take a message as a follow-up while the writer's account cannot answer", async () => {
     const { db, connectionId } = await desk();
     // Account A's task has not proved it runs a prompt that calls get_start, so @Claude cannot answer.
@@ -890,6 +903,50 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     expect(closed).not.toContain("<form");
     expect(closed.match(/>Open<\/a>/g)).toHaveLength(2);
     expect(html + closed).not.toMatch(/value="build"/);
+  });
+
+  it("says Not answered under a follow-up whose start was never recorded, as under an @Claude", () => {
+    const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
+    const followUp: Thread = { id: 3, channel: "dev", text: "and then?", replyTo: null, githubId: OWNER.id, login: OWNER.login, label: null, at: NOON, answer: null, needsYou: null, details: null, startId: null, follows: 1, next: null, replies: [] };
+    const html = messagesHtml({ channel: "dev", threads: [followUp], answers: new Map(), linked: new Map(), people: new Set(), cannot: null, now: minutes(5) }, viewer as never);
+    expect(textOf(html)).toContain("Not answered");
+    expect(html).toContain("/hub/dev/3/ask");
+    expect(textOf(messagesHtml({ channel: "dev", threads: [{ ...followUp, follows: null }], answers: new Map(), linked: new Map(), people: new Set(), cannot: null, now: minutes(5) }, viewer as never))).not.toContain("Not answered");
+  });
+
+  it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
+    const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
+    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: 7, room: 3, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION });
+    const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
+    expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
+    expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);
+  });
+
+  it("draws an answer's next steps on the channel page with the issue's title, and what each card may offer read from the copy", async () => {
+    let clock = NOON;
+    const db = await testDatabase();
+    open.push(db);
+    const connectionId = await connection(db, OWNER, "Account A");
+    await storeItems(db, [issue(6948, { title: "The Hub is the chat" }), issue(7000, { title: "Closed one", state: "closed" }), issue(7001, { title: "Has a plan" })], NOON);
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    await starts.planPosted(7001, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: null });
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude next?" }, NOON);
+    await postMessage(
+      db,
+      { login: OWNER.login, connectionId, label: "Account A", sessionId: "s" },
+      { channel: "dev", text: "Three things.", replyTo: asked.id, next: [{ issue: 6948, why: "First." }, { issue: 7000, why: "Done." }, { issue: 7001, why: "Planned." }] },
+      NOON,
+    );
+    clock = minutes(1);
+    running = await start({ db, now: () => clock, allowlist: [OWNER], fire: fakeFire().fire, startKey: () => KEY });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const cards = (await (await browser.get("/hub/dev")).text()).split('<div class="nx">').slice(1);
+    expect(cards).toHaveLength(3);
+    expect(cards[0]).toContain("The Hub is the chat");
+    expect(cards[0]).toContain('action="/issues/6948/start"');
+    expect(cards[1]).not.toContain("<form");
+    expect(cards[2]).toContain('href="/issues/7001#agents">Read the plan</a>');
   });
 
   it("draws the composer's follow-up mark only while the window is open", () => {
