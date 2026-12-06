@@ -1,0 +1,406 @@
+/**
+ * The Roadmap (#7068): the epics something moved under in the last week,
+ * how far along each one is, and the one thing to do next on it.
+ *
+ * The page it replaces drew every open epic on an eight-week chart, each bar
+ * from its oldest issue, so 48 epics filled the whole track and none said
+ * what to do. This reads the same tree, and beside it the pull requests that
+ * close an issue in it, the agents checked in on one, the plans waiting and
+ * the stalled claims, all from the console's own tables: nothing here asks
+ * GitHub anything.
+ *
+ * An epic is active when, in the last `ACTIVE_DAYS`, an issue under it
+ * closed, a pull request closing one was opened, changed (GitHub's
+ * `updated_at`: a push, and also a comment or a review) or merged, or an
+ * agent checked in on one. Every other open epic is quiet. An epic its owner
+ * has parked is on neither list.
+ */
+
+import { LIVE_MINUTES } from "./agent-state.js";
+import { AGENTS_SEEN_HOURS } from "./agent-talk.js";
+import type { Db } from "./db.js";
+import { dayIn, dayStartsFor } from "./day.js";
+import { once } from "./timing.js";
+import { stalledNow } from "./stalls.js";
+import { notStartable } from "./starts.js";
+import { FACT_COLUMNS, factsOf, isByHand, plainTitle, readinessOf, stateOf, type FactRecord, type Label, type WorkState } from "./work.js";
+
+/** How far back something has to have moved for its epic to be active. */
+export const ACTIVE_DAYS = 7;
+/** The days the finished-issues line on each card covers. */
+export const SPARK_DAYS = 14;
+/** How many cards and quiet rows the page draws before "Show all". */
+export const CARDS_MOST = 12;
+export const QUIET_MOST = 20;
+/** The finished epics listed, newest first. */
+export const FINISHED_MOST = 50;
+
+const DAY_MS = 86_400_000;
+
+/** One day's count, the shape the chart kit draws (http/charts.ts `DayValue`). */
+export interface DayCount {
+  day: string;
+  value: number;
+}
+
+/** The issues under an epic that are work, by where they stand. Those closed as not planned are in none; triage and parked count in `total` only. */
+export interface EpicCounts {
+  done: number;
+  review: number;
+  building: number;
+  ready: number;
+  total: number;
+}
+
+/** The one thing to do next on an epic, in the order the Roadmap picks it. */
+export type NextStep =
+  /** Pull requests ready to land. */
+  | { kind: "queue"; pulls: number[] }
+  /** A plan waits for a person's answer; `card` is its card in Inbox, when it has one. */
+  | { kind: "review"; issue: number; card: number | null }
+  /** A pull request something has to be done to before it can land (`readinessOf` says it is stopped): a conflict, a failed check, changes asked for. */
+  | { kind: "fix"; pull: number; why: string }
+  /** The first issue ready to start: nobody on it, no plan waiting, not held. */
+  | { kind: "start"; issue: number; title: string }
+  | { kind: "none" };
+
+export interface EpicSummary {
+  number: number;
+  title: string;
+  counts: EpicCounts;
+  /** Issues under it finished each day, oldest first, `SPARK_DAYS` of them. */
+  finished: DayCount[];
+  /** Finished in the last seven of those days. */
+  thisWeek: number;
+  /** The account of each agent at work on an issue under it now, one per session. */
+  agents: string[];
+  /** Open pull requests that close an issue under it. */
+  pulls: number;
+  /** Pull requests stopped from landing (a conflict, a failed check, changes asked for), and claims flagged as stalled. */
+  stuck: number;
+  /** How many things moved under it in the last `ACTIVE_DAYS`. */
+  moved: number;
+  /**
+   * When something last moved under it, as far as the console reads: issues closing at any time, and pull
+   * requests and check-ins from the last `SPARK_DAYS`. The epic's own opening when nothing ever has.
+   */
+  lastMovedAt: Date;
+  next: NextStep;
+}
+
+export interface FinishedEpic {
+  number: number;
+  title: string;
+  closedAt: Date | null;
+}
+
+export interface RoadmapTiles {
+  /** Active epics, and how many things moved under them each of the last seven days. */
+  moving: number;
+  movingDays: DayCount[];
+  /** One account name per agent at work under an active epic. */
+  agents: string[];
+  /** Pull requests ready to land under an active epic. */
+  ready: number[];
+  stuck: number;
+  /** Where the stuck tile's Fix goes: the first pull request that needs fixing, when there is one. */
+  firstStuckPull: number | null;
+}
+
+export interface Roadmap {
+  /** Most moved first, cut to `CARDS_MOST` unless all were asked for. */
+  active: EpicSummary[];
+  activeTotal: number;
+  /** Most recently moved first, cut to `QUIET_MOST` unless all were asked for. */
+  quiet: EpicSummary[];
+  quietTotal: number;
+  finished: FinishedEpic[];
+  finishedTotal: number;
+  tiles: RoadmapTiles;
+}
+
+interface TreeRecord {
+  number: number;
+  title: string;
+  state: string;
+  state_reason: string | null;
+  labels: Label[];
+  assignees: string[];
+  parent_number: number | null;
+  created_at: Date | string;
+  closed_at: Date | string | null;
+}
+
+interface PullRecord extends FactRecord {
+  number: number;
+  state: string;
+  draft: boolean;
+  closes: number[];
+  created_at: Date | string;
+  updated_at: Date | string;
+  merged_at: Date | string | null;
+}
+
+interface SessionRecord {
+  working_on: number;
+  state: string | null;
+  last_seen_at: Date | string;
+  label: string;
+}
+
+interface Pull {
+  number: number;
+  open: boolean;
+  draft: boolean;
+  closes: number[];
+  times: Date[];
+  ready: boolean;
+  /** Why it has to be fixed before it can land (readinessOf's first reason); null when nothing has to be. */
+  broken: string | null;
+}
+
+const PRIORITY = /^P[1-4]$/;
+const priorityOf = (labels: readonly string[]) => labels.find((label) => PRIORITY.test(label)) ?? "P9";
+/** A session's own word that its work is over: it is not on the issue any more. */
+const OVER = new Set(["done", "limit_hit"]);
+
+const pullOf = (record: PullRecord): Pull => {
+  const open = record.state === "open";
+  const facts = factsOf(record);
+  const readiness = open && !record.draft ? readinessOf(facts) : null;
+  const ready = readiness?.state === "ready";
+  // The same verdict the Pull requests page draws in red, in its words.
+  const broken = readiness?.stopped ? `#${record.number}: ${readiness.reasons[0] ?? "Stopped"}` : null;
+  // Opening and a merge also change `updated_at`: the same moment is one event, not two.
+  const times = [...new Set([record.created_at, record.updated_at, record.merged_at].filter((at): at is Date | string => at !== null).map((at) => new Date(at).getTime()))].map((at) => new Date(at));
+  return {
+    number: record.number,
+    open,
+    draft: record.draft,
+    closes: record.closes,
+    times,
+    ready,
+    broken,
+  };
+};
+
+/** What the Roadmap shows, read in one go. `all` lifts the caps on cards and quiet rows. */
+export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolean } = {}): Promise<Roadmap> {
+  const since = new Date(now.getTime() - ACTIVE_DAYS * DAY_MS);
+  // Sessions and pull requests older than the sparkline are not read: what moved before then is in the closing dates.
+  const reach = new Date(now.getTime() - SPARK_DAYS * DAY_MS);
+  const seenSince = now.getTime() - AGENTS_SEEN_HOURS * 3_600_000;
+  const [{ rows }, { rows: pullRows }, { rows: sessionRows }, { rows: planRows }, { rows: startRows }, stalls] = await Promise.all([
+    db.query<TreeRecord>(
+      "select i.number, i.title, i.state, i.state_reason, i.labels, i.assignees, i.parent_number, i.created_at, i.closed_at from console.github_items i " +
+        "where not i.is_pull and (i.parent_number is not null or exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull))",
+    ),
+    db.query<PullRecord>(
+      `select i.number, i.state, i.draft, i.closes, i.created_at, i.updated_at, i.merged_at, ${FACT_COLUMNS} ` +
+        "from console.github_items i left join console.github_pulls p on p.number = i.number " +
+        "where i.is_pull and i.closes <> '[]'::jsonb and (i.state = 'open' or i.updated_at > $1)",
+      [reach],
+    ),
+    db.query<SessionRecord>(
+      "select s.working_on, s.state, s.last_seen_at, c.label from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id " +
+        "where s.working_on is not null and s.last_seen_at > $1",
+      [reach],
+    ),
+    db.query<{ issue: number; card: string | number | null }>(
+      "select distinct on (p.issue) p.issue, c.id as card from console.agent_plans p " +
+        "left join console.agent_cards c on c.plan_id = p.id and c.state = 'open' where p.state = 'waiting' order by p.issue, p.posted_at desc, c.id desc",
+    ),
+    // A plan or build start made in the last LIVE_MINUTES, not failed, whose session may not have checked in yet: the issue
+    // is taken, as the issue page's live line (issue-now.ts) and the start route's second-press refusal say.
+    db.query<{ issue: number }>("select distinct issue from console.agent_starts where issue is not null and kind in ('plan', 'build') and outcome <> 'failed' and created_at > $1", [
+      new Date(now.getTime() - LIVE_MINUTES * 60_000),
+    ]),
+    // The sidebar and the Inbox read the same stalls in one request (timing.ts).
+    once("stalledNow", () => stalledNow(db)),
+  ]);
+
+  const byNumber = new Map(rows.map((row) => [row.number, row]));
+  const childrenOf = new Map<number, TreeRecord[]>();
+  for (const row of rows) {
+    if (row.parent_number === null || !byNumber.has(row.parent_number)) continue;
+    const list = childrenOf.get(row.parent_number);
+    if (list) list.push(row);
+    else childrenOf.set(row.parent_number, [row]);
+  }
+
+  const pullsOn = new Map<number, Pull[]>();
+  for (const record of pullRows) {
+    const pull = pullOf(record);
+    for (const issue of pull.closes) {
+      const list = pullsOn.get(issue);
+      if (list) list.push(pull);
+      else pullsOn.set(issue, [pull]);
+    }
+  }
+  const sessionsOn = new Map<number, SessionRecord[]>();
+  for (const session of sessionRows) {
+    const list = sessionsOn.get(session.working_on);
+    if (list) list.push(session);
+    else sessionsOn.set(session.working_on, [session]);
+  }
+  const plans = new Map(planRows.map((row) => [Number(row.issue), row.card === null ? null : Number(row.card)]));
+  const stalled = new Set(stalls.map((stall) => stall.number));
+  const starting = new Set(startRows.map((row) => Number(row.issue)));
+
+  const starts = dayStartsFor(now, SPARK_DAYS);
+  const days = starts.map((start) => dayIn(start));
+  const sparkFrom = (starts[0] as Date).getTime();
+  /** The day a moment fell on, worked out only for one inside the sparkline: formatting a date is the slow part of this page. */
+  const dayOf = (at: Date) => (at.getTime() >= sparkFrom && at <= now ? dayIn(at) : null);
+  const week = new Set(days.slice(-7));
+
+  /** Every issue under an epic at any depth. GitHub refuses a sub-issue loop, but a copy read in the middle of a move could hold one. */
+  const under = (epic: number): TreeRecord[] => {
+    const found = new Map<number, TreeRecord>();
+    const walk = [epic];
+    while (walk.length) {
+      for (const child of childrenOf.get(walk.pop() as number) ?? []) {
+        if (child.number === epic || found.has(child.number)) continue;
+        found.set(child.number, child);
+        walk.push(child.number);
+      }
+    }
+    return [...found.values()];
+  };
+
+  const summarise = (epic: TreeRecord): { summary: EpicSummary; events: Date[]; ready: number[]; firstBroken: number | null } => {
+    const rowsUnder = under(epic.number);
+    const counts: EpicCounts = { done: 0, review: 0, building: 0, ready: 0, total: 0 };
+    const finished = new Map(days.map((day) => [day, 0]));
+    const times: Date[] = [];
+    const pulls = new Map<number, Pull>();
+    const agents: string[] = [];
+    let stuck = 0;
+    const candidates: { number: number; title: string; priority: string }[] = [];
+    const reviews: { issue: number; card: number | null; priority: string }[] = [];
+
+    for (const row of rowsUnder) {
+      const state: WorkState = stateOf(row);
+      const labels = row.labels.map((label) => label.name);
+      if (row.closed_at) times.push(new Date(row.closed_at));
+      for (const pull of pullsOn.get(row.number) ?? []) pulls.set(pull.number, pull);
+      const live = (sessionsOn.get(row.number) ?? []).filter((session) => !OVER.has(session.state ?? ""));
+      for (const session of sessionsOn.get(row.number) ?? []) times.push(new Date(session.last_seen_at));
+      const on = live.filter((session) => new Date(session.last_seen_at).getTime() > seenSince);
+      for (const session of on) agents.push(session.label);
+      if (stalled.has(row.number)) stuck += 1;
+      const plan = plans.has(row.number) && row.state === "open" ? plans.get(row.number) ?? null : undefined;
+      if (plan !== undefined) reviews.push({ issue: row.number, card: plan, priority: priorityOf(labels) });
+
+      // Only issues with nothing under them are steps; an epic inside an epic is counted through its own.
+      if (childrenOf.has(row.number)) continue;
+      if (state === "dropped") continue;
+      counts.total += 1;
+      if (state === "done") {
+        counts.done += 1;
+        const day = row.closed_at ? dayOf(new Date(row.closed_at)) : null;
+        if (day !== null && finished.has(day)) finished.set(day, (finished.get(day) ?? 0) + 1);
+      } else if (state === "in_review") counts.review += 1;
+      else if (state === "in_progress") counts.building += 1;
+      else if (state === "backlog") {
+        counts.ready += 1;
+        const free =
+          row.assignees.length === 0 &&
+          !labels.some((label) => label.startsWith("claimed:")) &&
+          plan === undefined &&
+          on.length === 0 &&
+          !starting.has(row.number) &&
+          !(pullsOn.get(row.number) ?? []).some((pull) => pull.open) &&
+          notStartable({ number: row.number, isPull: false, state, labels, byHand: isByHand(row.title, labels) }) === null;
+        if (free) candidates.push({ number: row.number, title: plainTitle(row.title), priority: priorityOf(labels) });
+      }
+    }
+
+    const open = [...pulls.values()].filter((pull) => pull.open);
+    const ready = open.filter((pull) => pull.ready).map((pull) => pull.number).sort((a, b) => a - b);
+    const broken = open.filter((pull) => pull.broken !== null).sort((a, b) => a.number - b.number);
+    stuck += broken.length;
+    for (const pull of pulls.values()) times.push(...pull.times);
+
+    const byPriority = <T extends { priority: string; n: number }>(a: T, b: T) => a.priority.localeCompare(b.priority) || a.n - b.n;
+    const review = reviews.map((one) => ({ ...one, n: one.issue })).sort(byPriority)[0];
+    const start = candidates.map((one) => ({ ...one, n: one.number })).sort(byPriority)[0];
+    const fix = broken[0];
+    const next: NextStep = ready.length
+      ? { kind: "queue", pulls: ready }
+      : review
+        ? { kind: "review", issue: review.issue, card: review.card }
+        : fix
+          ? { kind: "fix", pull: fix.number, why: fix.broken ?? "" }
+          : start
+            ? { kind: "start", issue: start.number, title: start.title }
+            : { kind: "none" };
+
+    const events = times.filter((at) => at > since && at <= now);
+    const latest = times.filter((at) => at <= now).reduce<Date | null>((most, at) => (!most || at > most ? at : most), null);
+    const series = days.map((day) => ({ day, value: finished.get(day) ?? 0 }));
+    return {
+      summary: {
+        number: epic.number,
+        title: plainTitle(epic.title),
+        counts,
+        finished: series,
+        thisWeek: series.filter((one) => week.has(one.day)).reduce((sum, one) => sum + one.value, 0),
+        agents,
+        pulls: open.length,
+        stuck,
+        moved: events.length,
+        lastMovedAt: latest ?? new Date(epic.created_at),
+        next,
+      },
+      events,
+      ready,
+      firstBroken: fix?.number ?? null,
+    };
+  };
+
+  const tops = rows.filter((row) => childrenOf.has(row.number) && (row.parent_number === null || !byNumber.has(row.parent_number)));
+  const parked = (row: TreeRecord) => row.labels.some((label) => label.name === "parked");
+  const openTops = tops.filter((row) => row.state === "open" && !parked(row));
+  const closedTops = tops.filter((row) => row.state !== "open");
+
+  const summaries = openTops.map(summarise);
+  const active = summaries
+    .filter((one) => one.summary.moved > 0)
+    .sort((a, b) => b.summary.moved - a.summary.moved || b.summary.lastMovedAt.getTime() - a.summary.lastMovedAt.getTime() || a.summary.number - b.summary.number);
+  const quiet = summaries
+    .filter((one) => one.summary.moved === 0)
+    .sort((a, b) => b.summary.lastMovedAt.getTime() - a.summary.lastMovedAt.getTime() || a.summary.number - b.summary.number);
+
+  const weekDays = days.slice(-7);
+  const moves = new Map(weekDays.map((day) => [day, 0]));
+  for (const one of active) {
+    for (const at of one.events) {
+      const day = dayOf(at);
+      if (day !== null && moves.has(day)) moves.set(day, (moves.get(day) ?? 0) + 1);
+    }
+  }
+  const movingDays = weekDays.map((day) => ({ day, value: moves.get(day) ?? 0 }));
+  // Finished is done: an epic closed as not planned or a duplicate is not something that shipped.
+  const finished = closedTops
+    .filter((row) => stateOf(row) === "done")
+    .map((row) => ({ number: row.number, title: plainTitle(row.title), closedAt: row.closed_at ? new Date(row.closed_at) : null }))
+    .sort((a, b) => (b.closedAt?.getTime() ?? 0) - (a.closedAt?.getTime() ?? 0) || b.number - a.number);
+
+  return {
+    active: (all ? active : active.slice(0, CARDS_MOST)).map((one) => one.summary),
+    activeTotal: active.length,
+    quiet: (all ? quiet : quiet.slice(0, QUIET_MOST)).map((one) => one.summary),
+    quietTotal: quiet.length,
+    finished: finished.slice(0, FINISHED_MOST),
+    finishedTotal: finished.length,
+    tiles: {
+      moving: active.length,
+      movingDays,
+      agents: active.flatMap((one) => one.summary.agents),
+      ready: [...new Set(active.flatMap((one) => one.ready))].sort((a, b) => a - b),
+      stuck: active.reduce((sum, one) => sum + one.summary.stuck, 0),
+      firstStuckPull: active.map((one) => one.firstBroken).find((pull) => pull !== null) ?? null,
+    },
+  };
+}
