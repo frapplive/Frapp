@@ -205,8 +205,7 @@ export interface AgentViewData {
   /** The other sessions on the same issue in the same account, newest first: its plan session before its build. */
   earlier?: readonly WorkingAgent[];
   now: Date;
-  /** What went wrong with the message just written, and what was typed. */
-  problem?: string;
+  /** What was typed in a message that was refused; why is the frame's notice line (notice.ts). */
   draft?: string;
 }
 
@@ -220,8 +219,7 @@ export function agentViewPage(session: Session, data: AgentViewData): string {
   const form = post(
     session,
     `${agentHref(agent)}/message`,
-    (data.problem ? `<p class="say" role="alert">${status("bad", "Not sent")}<span>${escapeHtml(data.problem)}</span></p>` : "") +
-      `<textarea class="ta" name="text" rows="3" data-send-keys required maxlength="${TEXT_MOST}" placeholder="Message ${escapeHtml(agent.label)}" aria-label="Message ${escapeHtml(agent.label)}">${escapeHtml(data.draft ?? "")}</textarea>` +
+    `<textarea class="ta" name="text" rows="3" data-send-keys required maxlength="${TEXT_MOST}" placeholder="Message ${escapeHtml(agent.label)}" aria-label="Message ${escapeHtml(agent.label)}">${escapeHtml(data.draft ?? "")}</textarea>` +
       `<div class="mid"><span class="fx"></span><button class="btn sm" type="submit">Send</button></div>`,
     ' class="cmf" data-once',
   );

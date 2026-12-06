@@ -5,7 +5,7 @@ import { isViewableImage } from "@repo/chat-core/attachments";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatBytes } from "@repo/formatting";
 import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
-import { webSize } from "@repo/theme/tokens";
+import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -105,7 +105,7 @@ function Photo({ photo, alone }: { photo: MessageAttachment; alone: boolean }) {
   // is a square, as the board draws them.
   const box =
     alone && photo.width && photo.height
-      ? fit(photo.width, photo.height, webSize.photoAlone)
+      ? fit(photo.width, photo.height, size.photoAlone)
       : null;
   return (
     <a

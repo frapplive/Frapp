@@ -53,7 +53,7 @@ const SEGMENT_HELD_CLASSES = {
 } as const;
 
 type SegmentTone = keyof typeof SEGMENT_HELD_CLASSES;
-/** A switch's track is a button's height: `base` (32 on web), or `small` (28). */
+/** A switch's track is a button's height: `base` (36), or `small` (32). */
 export type SegmentSize = Extract<ControlSize, "base" | "small">;
 
 export type SegmentOption<T extends string> = {

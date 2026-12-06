@@ -37,9 +37,9 @@ const CHIP_PICKED_CLASS =
 export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
 /**
- * A picked chip's X is drawn one symbol big (18 on web) inside a 24 chip, under the
+ * A picked chip's X is drawn one symbol big (20) inside a 26 chip, under the
  * smallest control. A box that draws nothing takes the press across the
- * smallest control's size (28), and across the touch size (44) where the
+ * smallest control's size (32), and across the touch size (44) where the
  * pointer is a finger. The box is the button's own `::before`, so a press on
  * it is a press on the X.
  *

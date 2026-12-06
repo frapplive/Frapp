@@ -105,7 +105,7 @@ describe("a new issue", () => {
     const { post, page, sent, issues, audited } = await signedIn([issue(5, { title: "[Epic] Chat" }), issue(6, { parent: 5, labelled: ["area:chat"] })]);
     const filed = await post("/issues/new", { ...NEW, area: "area:chat", epic: "5" });
     expect(filed.status).toBe(303);
-    expect(filed.location).toBe("/issues/7");
+    expect(filed.location).toBe("/issues/7?done=filed&n=7");
     expect(sent[0]).toEqual({
       method: "POST",
       path: "/issues",
@@ -170,7 +170,8 @@ describe("a new issue", () => {
     const { post, sent } = await signedIn([issue(1)]);
     const first = await post("/issues/new", NEW);
     const second = await post("/issues/new", NEW);
-    expect(second.location).toBe(first.location);
+    // The second press is the console's own catch (no one-time value here): the same issue, said as already filed.
+    expect(second.location).toBe(`${first.location}&again=1`);
     expect(sent.filter((call) => call.path === "/issues")).toHaveLength(1);
   });
 
@@ -186,8 +187,8 @@ describe("a new issue", () => {
     const second = post("/issues/new", NEW);
     await new Promise((resolve) => setTimeout(resolve, 50));
     answer();
-    expect((await first).location).toBe("/issues/2");
-    expect((await second).location).toBe("/issues/2");
+    expect((await first).location).toBe("/issues/2?done=filed&n=2");
+    expect((await second).location).toBe("/issues/2?done=filed&n=2&again=1");
     expect(sent.filter((call) => call.path === "/issues")).toHaveLength(1);
   });
 
@@ -196,10 +197,10 @@ describe("a new issue", () => {
     // The audit log cannot be written: the issue is on GitHub all the same, and saying "it may not have worked" would get it filed twice.
     await db.query("alter table console.audit_log rename to audit_log_away");
     const filed = await post("/issues/new", NEW);
-    expect(filed.location).toBe("/issues/2");
+    expect(filed.location).toBe("/issues/2?done=filed&n=2");
     expect(issues.has(2)).toBe(true);
     expect(logs.some((line) => line.includes('"event":"audit_failed"') && line.includes("issue_created"))).toBe(true);
-    expect((await post("/issues/new", NEW)).location).toBe("/issues/2");
+    expect((await post("/issues/new", NEW)).location).toBe("/issues/2?done=filed&n=2&again=1");
     expect(issues.size).toBe(2);
   });
 
@@ -230,7 +231,7 @@ describe("a new issue", () => {
     const send = app.send.bind(app);
     app.send = (method, path, body) => (path.endsWith("/sub_issues") ? Promise.reject(new GithubRefused(422, "POST sub_issues")) : send(method, path, body));
     const filed = await post("/issues/new", { ...NEW, epic: "5" });
-    expect(filed.location).toBe("/issues/7");
+    expect(filed.location).toBe("/issues/7?done=filed&n=7");
     expect(issues.get(7)?.body).toContain("Epic: #5");
     expect((await audited()).map((row) => row.action)).toEqual(["issue_created", "issue_not_put_under_epic"]);
   });
@@ -247,7 +248,7 @@ describe("what can be done to an issue", () => {
   it("takes a comment, signs it, and shows it as the person's", async () => {
     const { post, page, sent, audited } = await signedIn([issue(3)]);
     const said = await post("/issues/3/comment", { text: "Also in the member list.\r\nSecond line." });
-    expect(said.location).toBe("/issues/3#comments");
+    expect(said.location).toBe("/issues/3?done=commented&n=3#comments");
     expect(sent).toEqual([{ method: "POST", path: "/issues/3/comments", body: { body: "Also in the member list.\nSecond line.\n\n_octo-owner, from the Frapp console_" } }]);
     const shown = await page("/issues/3");
     expect(shown.text).toContain("Comments 1");
@@ -277,7 +278,7 @@ describe("what can be done to an issue", () => {
 
   it("takes a comment on a pull request, and nothing else there", async () => {
     const { post, sent } = await signedIn([issue(8, { pull_request: {}, title: "Pull 8" })]);
-    expect((await post("/pulls/8/comment", { text: "Looks right." })).location).toBe("/pulls/8#comments");
+    expect((await post("/pulls/8/comment", { text: "Looks right." })).location).toBe("/pulls/8?done=commented&n=8#comments");
     expect((await post("/pulls/8/close", { reason: "completed" })).status).toBe(404);
     expect((await post("/issues/8/close", { reason: "completed" })).status).toBe(404);
     expect(sent.map((call) => call.path)).toEqual(["/issues/8/comments"]);

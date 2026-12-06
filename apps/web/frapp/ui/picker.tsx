@@ -37,7 +37,7 @@ const PILL_SIZE_CLASSES = {
   chip: "fr:h-chip fr:pr-2 fr:pl-2.5 fr:text-meta",
 } as const satisfies Record<PickerSize, string>;
 
-/** A picker pill is `small` (28 on web), or `chip` (24) in a dense row. */
+/** A picker pill is `small` (32), or `chip` (26) in a dense row. */
 export type PickerSize = Extract<ControlSize, "chip" | "small">;
 
 export type PickerPillProps = Omit<ComponentPropsWithRef<"button">, "value"> & {

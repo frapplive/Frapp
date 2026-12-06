@@ -1,0 +1,445 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { createCards } from "./cards.js";
+import type { Db } from "./db.js";
+import { reportGap } from "./gaps.js";
+import { createGithubCopy, storeItems } from "./github-copy.js";
+import { again, done, noticeOf, NOTICES, type NoticeCode } from "./http/notice.js";
+import { noticeLine } from "./http/pages.js";
+import { ADDRESS_PATH, REMOVE_PATH } from "./http/start-pages.js";
+import { LIMIT_CLEAR_PATH, LIMIT_PATH } from "./http/usage-pages.js";
+import { claimOnce, newOnce, ONCE_KEPT_MS, OutcomeUnknown, outcomeOf, Replayed, StillWorking } from "./once.js";
+import { PENDING_GIVEN_UP_MS } from "./tool-keys.js";
+import { addLesson } from "./playbook.js";
+import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
+import { markAnswer, postMessage } from "./hub.js";
+import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
+import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+
+/**
+ * Every write a person presses says how it ended, and the same press
+ * received twice does its work once (#7027): the notice codes a redirect
+ * carries (http/notice.ts), the line the frame draws from them, and the
+ * one-time value every form carries (once.ts).
+ */
+
+const NOON = new Date("2026-12-04T17:00:00Z");
+const URL_A = "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOPQRSTUVW/fire";
+const TOKEN_A = "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const KEY = sealKey("a secret only the machine holds");
+const AGENT = "a".repeat(43);
+
+const open: Db[] = [];
+let running: Running | undefined;
+afterEach(async () => {
+  await running?.stop();
+  running = undefined;
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+
+describe("the notice codes", () => {
+  it("add the code and its numbers to a location, keeping its query and its # part", () => {
+    expect(done("/issues/12#comments", "commented", { n: 12 })).toBe("/issues/12?done=commented&n=12#comments");
+    expect(done("/settings/accounts/setup?label=Burner+Account&step=4", "address_stored")).toBe("/settings/accounts/setup?label=Burner+Account&step=4&done=address_stored");
+    expect(done("/needs-you?done=answered&n=3", "released", { n: 4 })).toBe("/needs-you?done=released&n=4");
+    expect(again("/needs-you?done=answered")).toBe("/needs-you?done=answered&again=1");
+    expect(again("/hub/dev#m4")).toBe("/hub/dev#m4");
+  });
+
+  it("draw nothing for a code the console does not know, and print nothing written in the address", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    expect(await noticeOf(db, new URLSearchParams("done=<script>"))).toBeNull();
+    expect(await noticeOf(db, new URLSearchParams("done=constructor"))).toBeNull();
+    // A number that is not one is left out; nothing else from the address reaches the words.
+    expect(await noticeOf(db, new URLSearchParams("done=released&n=<b>hi</b>"))).toEqual({ kind: "ok", words: "Released" });
+    expect(await noticeOf(db, new URLSearchParams("done=answered&again=1&words=Hacked"))).toEqual({ kind: "ok", words: "Already answered" });
+  });
+
+  it("look a start up to say what was started, where, and link its issue", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Burner Account', 'plan', 6948, $1, $2, 'started')",
+      [OWNER.id, OWNER.login],
+    );
+    expect(await noticeOf(db, new URLSearchParams("done=started&start=1"))).toEqual({
+      kind: "ok",
+      words: "Started a plan agent on #6948 in Burner Account",
+      link: { href: "/issues/6948", text: "#6948" },
+    });
+    expect(await noticeOf(db, new URLSearchParams("done=started&start=99"))).toEqual({ kind: "ok", words: "Started an agent" });
+  });
+
+  it("draw one line with its symbol, its words escaped and the thing as a link, and a close mark", () => {
+    const html = noticeLine({ kind: "ok", words: "Released #6720 <now>", link: { href: "/issues/6720", text: "#6720" } });
+    expect(html).toContain('role="status"');
+    expect(html).toContain('data-notice="go"');
+    expect(html).toContain('Released <a href="/issues/6720">#6720</a> &lt;now&gt;');
+    expect(html).toContain('aria-label="Close"');
+    const refused = noticeLine({ kind: "bad", words: "GitHub did not answer." });
+    expect(refused).toContain('data-notice="stay"');
+    expect(refused).toContain('class="s bad"');
+    expect(noticeLine(null)).toBe("");
+  });
+});
+
+describe("a form's one-time value", () => {
+  it("runs the first post, hands a second the first's answer, and frees a refused one", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const value = newOnce();
+    const first = await claimOnce(db, OWNER.id, value, () => NOON);
+    expect(first).not.toBeNull();
+    // Still running: the second waits, then is told so.
+    await expect(claimOnce(db, OWNER.id, value, () => NOON, 0)).rejects.toBeInstanceOf(StillWorking);
+    await first?.finish({ kept: "/issues/1?done=commented&n=1" });
+    await expect(claimOnce(db, OWNER.id, value, () => NOON)).rejects.toEqual(new Replayed("/issues/1?done=commented&n=1"));
+    // Another person's value of the same text is theirs.
+    expect(await claimOnce(db, OWNER.id + 1, value, () => NOON)).not.toBeNull();
+
+    const refused = newOnce();
+    await (await claimOnce(db, OWNER.id, refused, () => NOON))?.finish("refused");
+    expect(await claimOnce(db, OWNER.id, refused, () => NOON)).not.toBeNull();
+  });
+
+  it("never runs a value again whose first post failed partway, or never came back, and says to look first", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const failedPartway = newOnce();
+    await (await claimOnce(db, OWNER.id, failedPartway, () => NOON))?.finish("unknown");
+    await expect(claimOnce(db, OWNER.id, failedPartway, () => NOON)).rejects.toBeInstanceOf(OutcomeUnknown);
+    // A post whose process stopped stays pending; past two minutes a repeat is told to look, not made to wait.
+    const stopped = newOnce();
+    await claimOnce(db, OWNER.id, stopped, () => NOON);
+    await expect(claimOnce(db, OWNER.id, stopped, () => new Date(NOON.getTime() + PENDING_GIVEN_UP_MS + 1))).rejects.toBeInstanceOf(OutcomeUnknown);
+  });
+
+  it("is settled by how the post was answered: kept, refused, or unknown", () => {
+    expect(outcomeOf({ headersSent: true, status: 303, location: "/issues/1?done=commented&n=1" })).toEqual({ kept: "/issues/1?done=commented&n=1" });
+    expect(outcomeOf({ headersSent: true, status: 201, location: "/hub/dev#m4" })).toEqual({ kept: "/hub/dev#m4" });
+    expect(outcomeOf({ headersSent: true, status: 422, location: null })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 303, location: "https://claude.ai/back" })).toBe("refused");
+    expect(outcomeOf({ headersSent: true, status: 201, location: null })).toBe("unknown");
+    expect(outcomeOf({ headersSent: true, status: 502, location: null })).toBe("unknown");
+    expect(outcomeOf({ headersSent: false, status: 200, location: null })).toBe("unknown");
+  });
+
+  it("waits for a first post still running, and goes where it went", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const value = newOnce();
+    const first = await claimOnce(db, OWNER.id, value, () => NOON);
+    const second = claimOnce(db, OWNER.id, value, () => NOON);
+    await first?.finish({ kept: "/needs-you?done=answered" });
+    await expect(second).rejects.toEqual(new Replayed("/needs-you?done=answered"));
+  });
+
+  it("runs a form with no value, or one of the wrong shape, as before, and forgets values after ten minutes", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    expect(await claimOnce(db, OWNER.id, null, () => NOON)).toBeNull();
+    expect(await claimOnce(db, OWNER.id, "short", () => NOON)).toBeNull();
+    const value = newOnce();
+    await (await claimOnce(db, OWNER.id, value, () => NOON))?.finish({ kept: "/" });
+    expect(await claimOnce(db, OWNER.id, value, () => new Date(NOON.getTime() + ONCE_KEPT_MS + 1))).not.toBeNull();
+  });
+});
+
+/** A console with everything a person can press: issues on GitHub, an account that can be started, a plan's card, a gap, a lesson, an agent, a connection and a new error. */
+async function desk() {
+  const items: Stored[] = [issue(1), issue(2, { labelled: ["P2"] }), issue(3, { labelled: ["triage", "P2"] }), issue(4, { labelled: ["P2"] })];
+  const db = await testDatabase();
+  open.push(db);
+  await storeItems(db, items, NOON);
+  await db.query("update console.github_sync set last_read_at = $1", [NOON]);
+  const github = fakeGithub(items);
+  const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
+  const { rows } = await db.query<{ id: string | number }>(
+    "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values ($1, $2, 'Account A', 'frapp-console', 'Claude', $3) returning id",
+    [OWNER.id, OWNER.login, NOON],
+  );
+  const connection = Number(rows[0]?.id);
+  await db.query(
+    "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, 'claude', $3, $3, 1, 'working', $3)",
+    [AGENT, connection, NOON],
+  );
+  await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, $2, 'tools/call', 'check_in', 'ok')", [NOON, AGENT]);
+  const fired: string[] = [];
+  const fire: Fire = (_url, _token, text) => {
+    fired.push(text);
+    return Promise.resolve({ ok: true, sessionId: `session_${fired.length}`, sessionUrl: `https://claude.ai/code/session_${fired.length}` });
+  };
+  const starts = createStarts({ db, fire, key: () => KEY, now: () => NOON });
+  await starts.setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", URL_A, TOKEN_A);
+  // Its task is proven to call get_start, so an @Claude can be asked again in it.
+  const tested = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: { githubId: OWNER.id, login: OWNER.login } });
+  await starts.steps(tested.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
+  const asked = await postMessage(db, { githubId: OWNER.id, login: OWNER.login }, { channel: "dev", text: "@Claude asked while the prompt was old" }, NOON);
+  await markAnswer(db, asked.id, { problem: "Account A's task runs an older prompt." });
+  createCards({ db, starts, now: () => NOON });
+  const card = { question: "Build the plan for #4?", options: [{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }], reason: "" };
+  await starts.planPosted(4, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" }, card);
+  const { gap } = await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "reading errors", couldGoOn: true, issue: 1 }, NOON);
+  const { id: lesson } = await addLesson(db, { githubId: OWNER.id, login: OWNER.login }, { whatHappened: "A thing happened.", doNext: "Do the other thing." }, NOON);
+  await db.query(
+    "insert into console.sentry_errors (sentry_id, short_id, title, project, level, status, first_seen, last_seen, events, users, web_url, seen_new_at, updated_at) values ('4242', 'CONSOLE-1', 'TypeError: x is undefined', 'console', 'error', 'unresolved', $1, $1, 3, 1, 'https://frapp-live.sentry.io/issues/4242/', $1, $1)",
+    [NOON],
+  );
+
+  running = await start({ db, now: () => NOON, copy: () => ({ webhookSecret: "secret", copy, app: github.app }), fire, startKey: () => KEY });
+  const browser = running.browser();
+  await browser.signIn(OWNER);
+  const csrf = await browser.csrf();
+  const post = async (path: string, form: Record<string, string>, once = newOnce()) => {
+    const response = await browser.post(path, { csrf, once, ...form });
+    const html = await response.text();
+    return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
+  };
+  return { db, github, browser, post, fired, gap: gap.id, lesson, connection, asked: asked.id, csrf };
+}
+
+/** The code a location carries, and whether the frame knows it. */
+const codeOf = (location: string | null) => new URL(location ?? "/", "http://console").searchParams.get("done");
+const known = (code: string | null): code is NoticeCode => code !== null && Object.hasOwn(NOTICES, code);
+
+describe("every POST route a person presses", () => {
+  /**
+   * Each route, in an order that leaves the next one something to do, with the
+   * code its redirect carries. Sign out is left out: it lands on the sign-in page.
+   */
+  const ROUTES = (ids: { gap: number; lesson: number; connection: number; asked: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
+    { name: "file an issue", path: "/issues/new", form: { title: "A new one", text: "", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" }, code: "filed" },
+    { name: "comment", path: "/issues/1/comment", form: { text: "Seen." }, code: "commented" },
+    { name: "set the priority", path: "/issues/1/priority", form: { priority: "P1" }, code: "priority_set" },
+    { name: "move to the Backlog", path: "/issues/3/backlog", form: {}, code: "to_backlog" },
+    { name: "close", path: "/issues/2/close", form: { reason: "completed" }, code: "closed" },
+    { name: "reopen", path: "/issues/2/reopen", form: {}, code: "reopened" },
+    { name: "file a new error", path: "/errors/4242/file", form: {}, code: "error_filed" },
+    { name: "ask @Claude again", path: `/hub/dev/${ids.asked}/ask`, form: {}, code: "asked_again" },
+    { name: "save the stall settings", path: "/settings/stalls", form: { flag_hours: "6", release_hours: "24" }, code: "settings_saved" },
+    { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },
+    { name: "start a test agent", path: "/settings/accounts/test", form: { label: "Account A" }, code: "test_started" },
+    { name: "start an agent on an issue", path: "/issues/2/start", form: { kind: "plan", account: `${OWNER.id}:Account A` }, code: "started" },
+    { name: "answer a card", path: "/needs-you/1/answer", form: { option: "2" }, code: "answered" },
+    { name: "mark a gap granted", path: `/needs-you/gaps/${ids.gap}/granted`, form: {}, code: "granted" },
+    { name: "mark an account at its limit", path: LIMIT_PATH, form: { label: "Account A", hours: "1" }, code: "limit_marked" },
+    { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
+    { name: "write in the Hub", path: "/hub/dev", form: { text: "Hello" }, code: "message_sent" },
+    // No claim is stalled here, so it was already given back: still a line, saying so.
+    { name: "release a stalled claim", path: "/needs-you/stalls/1/release", form: {}, code: "released" },
+    { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
+    { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
+    { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },
+    { name: "mark a lesson moved", path: `/playbook/${ids.lesson}/moved`, form: { where: "AGENTS.md" }, code: "lesson_moved" },
+    { name: "mark it not moved", path: `/playbook/${ids.lesson}/not-moved`, form: {}, code: "lesson_not_moved" },
+    { name: "retire a lesson", path: `/playbook/${ids.lesson}/retire`, form: {}, code: "lesson_retired" },
+    { name: "bring it back", path: `/playbook/${ids.lesson}/bring-back`, form: {}, code: "lesson_back" },
+    { name: "remove a start address", path: REMOVE_PATH, form: { label: "Account A", typed: "Account A" }, code: "address_removed" },
+    { name: "end a connection", path: `/settings/connections/${ids.connection}/end`, form: {}, code: "connection_ended" },
+  ];
+
+  it("redirects with a code the frame knows, and the page it lands on draws its line", async () => {
+    const made = await desk();
+    const ended: string[] = [];
+    for (const route of ROUTES(made)) {
+      const answer = await made.post(route.path, route.form);
+      // A refusal is drawn as a page with the notice line in its bad state; a write that worked redirects with its code.
+      if (answer.status !== 303) {
+        expect(answer.html, `${route.name}: ${answer.status} ${answer.text.slice(0, 300)}`).toContain('class="ntc bad"');
+        ended.push(`${route.name}: refused`);
+        continue;
+      }
+      const code = codeOf(answer.location);
+      expect(known(code), `${route.name}: ${answer.location}`).toBe(true);
+      expect(code, route.name).toBe(route.code);
+      const landed = await (await made.browser.get(answer.location ?? "/")).text();
+      expect(landed, route.name).toContain('<div class="ntc" role="status"');
+      ended.push(`${route.name}: ${code}`);
+    }
+    // Each route ended in its own code: none of them was refused on the way.
+    expect(ended).toEqual(ROUTES(made).map((route) => `${route.name}: ${route.code}`));
+  }, 60_000);
+
+  it("puts what was not done in the same line, in its bad state, keeping what was typed", async () => {
+    const { post } = await desk();
+    const refused = await post("/issues/1/priority", { priority: "P9" });
+    expect(refused.status).toBe(422);
+    expect(refused.html).toContain('<div class="ntc bad" role="alert" data-notice="stay">');
+    expect(refused.text).toContain("That priority is not one the tracker has.");
+    const unsent = await post(`/agents/${AGENT}/message`, { text: "" });
+    expect(unsent.html).toContain('class="ntc bad"');
+  });
+});
+
+describe("the same press received twice", () => {
+  it("adds one comment, and sends the second where the first went, saying it was already done", async () => {
+    const { post, github } = await desk();
+    const value = newOnce();
+    const first = await post("/issues/1/comment", { text: "Seen." }, value);
+    const second = await post("/issues/1/comment", { text: "Seen." }, value);
+    expect(first.location).toBe("/issues/1?done=commented&n=1#comments");
+    expect(second.location).toBe("/issues/1?done=commented&n=1&again=1#comments");
+    expect(github.sent.filter((call) => call.method === "POST" && call.path.endsWith("/comments"))).toHaveLength(1);
+  });
+
+  it("files one issue, starts one agent, and answers a card once", async () => {
+    const { post, fired, db } = await desk();
+    const filing = newOnce();
+    const form = { title: "Twice", text: "", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" };
+    const [a, b] = [await post("/issues/new", form, filing), await post("/issues/new", form, filing)];
+    expect(codeOf(b.location)).toBe("filed");
+    expect(new URL(b.location ?? "", "http://c").searchParams.get("again")).toBe("1");
+    expect(new URL(a.location ?? "", "http://c").pathname).toBe(new URL(b.location ?? "", "http://c").pathname);
+
+    const starting = newOnce();
+    await post("/issues/2/start", { kind: "plan", account: `${OWNER.id}:Account A` }, starting);
+    await post("/issues/2/start", { kind: "plan", account: `${OWNER.id}:Account A` }, starting);
+    const testing = newOnce();
+    await post("/settings/accounts/test", { label: "Account A" }, testing);
+    await post("/settings/accounts/test", { label: "Account A" }, testing);
+    // After the desk's own proven test: one plan and one test, each sent twice.
+    expect((await db.query("select kind from console.agent_starts order by id offset 1")).rows).toEqual([{ kind: "plan" }, { kind: "test" }]);
+
+    // A card answered twice, even from two pages (two values): one answer, one start, and the second says so.
+    const firstAnswer = await post("/needs-you/1/answer", { option: "1" });
+    const secondAnswer = await post("/needs-you/1/answer", { option: "1" });
+    expect(firstAnswer.location).toBe("/needs-you?done=answered");
+    expect(secondAnswer.location).toBe("/needs-you?done=answered&again=1");
+    expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
+    expect(textOf(await (await (await desk()).browser.get("/needs-you?done=answered&again=1")).text())).toContain("Already answered");
+  }, 30_000);
+
+  it("keeps one message in the Hub, one to an agent, and one lesson", async () => {
+    const { post, db } = await desk();
+    for (const [path, form] of [
+      ["/hub/dev", { text: "Hello" }],
+      [`/agents/${AGENT}/message`, { text: "Look at #1." }],
+      ["/playbook/new", { whatHappened: "Once.", doNext: "Only once.", area: "", tool: "", issue: "" }],
+    ] as const) {
+      const value = newOnce();
+      await post(path, form, value);
+      const second = await post(path, form, value);
+      expect(second.status, path).toBe(303);
+      expect(second.location, path).toContain("again=1");
+    }
+    // The desk's own @Claude, and the one sent twice.
+    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 2 }]);
+    expect((await db.query("select count(*)::int as n from console.agent_messages")).rows).toEqual([{ n: 1 }]);
+    expect((await db.query("select count(*)::int as n from console.lessons")).rows).toEqual([{ n: 2 }]);
+  });
+
+  it("answers the Hub's composer with the first message's id, as JSON, and keeps one", async () => {
+    const { browser, db } = await desk();
+    const csrf = await browser.csrf();
+    const value = newOnce();
+    const send = () => browser.post("/hub/dev", { csrf, once: value, text: "From the composer" }, { Origin: running?.origin ?? "", Accept: "application/json" });
+    const first = await send();
+    expect(first.status).toBe(201);
+    const id = ((await first.json()) as { id: number }).id;
+    const second = await send();
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ again: true, href: `/hub/dev#m${id}`, id });
+    // The desk's own @Claude, and the one sent twice.
+    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 2 }]);
+  });
+
+  it("ends in the same state for close, reopen, priority, backlog, the limit, the gap and the stall settings", async () => {
+    const { post, github, db, gap } = await desk();
+    const twice = async (path: string, form: Record<string, string>) => {
+      const value = newOnce();
+      const first = await post(path, form, value);
+      const second = await post(path, form, value);
+      expect([first.status, second.status], path).toEqual([303, 303]);
+      expect(second.location, path).toContain("again=1");
+    };
+    const before = github.sent.length;
+    await twice("/issues/2/close", { reason: "completed" });
+    await twice("/issues/2/reopen", {});
+    await twice("/issues/1/priority", { priority: "P1" });
+    await twice("/issues/3/backlog", {});
+    // Each was made once on GitHub, and none wrote a comment.
+    const writes = github.sent.slice(before).filter((call) => call.method !== "GET");
+    expect(writes.filter((call) => call.path.endsWith("/comments"))).toEqual([]);
+    expect(writes.filter((call) => call.method === "PATCH" && call.path === "/issues/2")).toHaveLength(2);
+
+    await twice(LIMIT_PATH, { label: "Account A", hours: "1" });
+    await twice(`/needs-you/gaps/${gap}/granted`, {});
+    await twice("/settings/stalls", { flag_hours: "6", release_hours: "24" });
+    expect((await db.query("select count(*)::int as n from console.access_gaps where cleared_at is not null")).rows).toEqual([{ n: 1 }]);
+  });
+
+  it("runs a press once though the browser gave up on the first post while its work went on", async () => {
+    const { github, csrf, browser } = await desk();
+    const value = newOnce();
+    let release = () => {};
+    github.state.hold = new Promise<void>((resolve) => (release = resolve));
+    // A comment, which nothing but the one-time value keeps from being made twice.
+    const form = new URLSearchParams({ csrf, once: value, text: "Held by GitHub." }).toString();
+    const headers = { Cookie: [...browser.cookies].map(([name, cookie]) => `${name}=${cookie}`).join("; "), "Content-Type": "application/x-www-form-urlencoded", Origin: running?.origin ?? "" };
+    // The first tap's request is dropped by the browser for the second, while GitHub is still taking the comment.
+    const leaving = new AbortController();
+    const first = fetch(`${running?.origin}/issues/1/comment`, { method: "POST", redirect: "manual", headers, body: form, signal: leaving.signal }).catch(() => null);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    leaving.abort();
+    await first;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const second = fetch(`${running?.origin}/issues/1/comment`, { method: "POST", redirect: "manual", headers, body: form });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    const answered = await second;
+    expect(answered.status).toBe(303);
+    expect(answered.headers.get("location")).toContain("again=1");
+    expect(github.sent.filter((call) => call.method === "POST" && call.path.endsWith("/comments"))).toHaveLength(1);
+  });
+
+  it("releases a claim once, and stores or removes an address to the same end", async () => {
+    const { post, db } = await desk();
+    const twice = async (path: string, form: Record<string, string>) => {
+      const value = newOnce();
+      const first = await post(path, form, value);
+      const second = await post(path, form, value);
+      expect([first.status, second.status], path).toEqual([303, 303]);
+      expect(second.location, path).toContain("again=1");
+      return [first, second];
+    };
+    const [released] = await twice("/needs-you/stalls/1/release", {});
+    expect(codeOf(released?.location ?? null)).toBe("released");
+    // Two pages, two values: the second release finds it no longer held, and says so.
+    expect((await post("/needs-you/stalls/1/release", {})).location).toBe("/needs-you?done=released&n=1&again=1");
+
+    const audits = async () => (await db.query<{ n: number }>("select count(*)::int as n from console.audit_log where action like 'agent_start_address_%'")).rows[0]?.n;
+    const before = await audits();
+    await twice(ADDRESS_PATH, { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" });
+    await twice(REMOVE_PATH, { label: "Account A", typed: "Account A" });
+    expect((await audits()) ?? 0).toBe((before ?? 0) + 2);
+    expect((await db.query("select count(*)::int as n from console.agent_start_addresses")).rows).toEqual([{ n: 0 }]);
+  });
+
+  it("frees a refused press, so sending the same form again really sends", async () => {
+    const { post, github } = await desk();
+    const value = newOnce();
+    const refused = await post("/issues/1/comment", { text: "" }, value);
+    expect(refused.status).toBe(422);
+    const sent = await post("/issues/1/comment", { text: "Now with words." }, value);
+    expect(sent.location).toBe("/issues/1?done=commented&n=1#comments");
+    expect(github.sent.filter((call) => call.method === "POST" && call.path.endsWith("/comments"))).toHaveLength(1);
+  });
+
+  it("still takes a form from a page opened before the value existed", async () => {
+    const { browser, github } = await desk();
+    const csrf = await browser.csrf();
+    const answer = await browser.post("/issues/1/comment", { csrf, text: "No value." });
+    expect(answer.status).toBe(303);
+    expect(github.sent.filter((call) => call.method === "POST" && call.path.endsWith("/comments"))).toHaveLength(1);
+  });
+
+  it("draws a fresh value into every form, each time the page is drawn", async () => {
+    const { browser } = await desk();
+    const values = async () => [...(await (await browser.get("/issues/1")).text()).matchAll(/name="once" value="([^"]+)"/g)].map((found) => found[1]);
+    const [first, second] = [await values(), await values()];
+    expect(first.length).toBeGreaterThan(2);
+    expect(new Set(first).size).toBe(first.length);
+    expect(first.some((value) => second.includes(value))).toBe(false);
+  });
+});

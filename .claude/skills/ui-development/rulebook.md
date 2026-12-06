@@ -333,9 +333,6 @@ These cause most of the iterations, so they come first.
   scale above is the legacy UI's. The new tree's sizes, radii and type come from the picked boards
   (sidebar rows 40, channel rows 36, body text 15, panes rounded 20) through the new design system's
   tokens (cutover Stage 1); compact still holds, and lint rejects a literal size in the new tree.*
-  *Changed (2026-12-06, #7025, Paul: "the whole UI needs to be zoomed out by 10%"): those are the
-  tokens' values, which the phone draws; web and the desktop app draw every size, radius and type
-  role at 90% of them ([`tokens.md` § Web's base scale](../../../spec/ui/design-system/tokens.md#webs-base-scale)).*
 - **Section titles are small, muted and in sentence case**, with a fold chevron after the name: "Pinned ⌄",
   as Claude and Discord draw them. Never bold capitals or letter-spacing. `EYEBROW` in `text-muted` on
   web, `eyebrowStyle` in `muted` on the phone. "can we make the section titles smaller? more like claude

@@ -78,7 +78,7 @@ const BUTTON_SIZE_CLASSES = {
 } as const satisfies Record<ButtonSize, string>;
 
 type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
-/** A button is `base` (32 on web), or `small` (28). */
+/** A button is `base` (36), or `small` (32). */
 type ButtonSize = Extract<ControlSize, "base" | "small">;
 
 export type ButtonProps = ComponentPropsWithRef<"button"> & {

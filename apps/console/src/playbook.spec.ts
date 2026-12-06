@@ -349,7 +349,7 @@ describe("the playbook's pages", () => {
     expect((await browser.post("/playbook/new", { csrf, doNext: "Do.", whatHappened: "It happened.", area: "", tool: "", issue: "twelve" })).status).toBe(422);
 
     const added = await browser.post("/playbook/new", { csrf, doNext: "Do the thing.", whatHappened: "It happened.", area: "dx", tool: "check_in", issue: "#1" });
-    expect(added.headers.get("location")).toBe("/playbook/1");
+    expect(added.headers.get("location")).toBe("/playbook/1?done=lesson_added");
     // A person's lesson has no connection: it is theirs.
     expect(await readLesson(db, 1)).toMatchObject({ label: null, login: OWNER.login, area: "dx", tool: "check_in", issue: 1 });
     // The same advice a second time adds nothing, and says so with what was typed still there.
@@ -359,13 +359,13 @@ describe("the playbook's pages", () => {
     expect((await db.query("select 1 from console.lessons")).rows).toHaveLength(1);
 
     expect(await (await browser.get("/playbook/1/edit")).text()).toContain(">Do the thing.</textarea>");
-    expect((await browser.post("/playbook/1/edit", { csrf, doNext: "Do the other thing.", whatHappened: "It happened twice.", area: "", tool: "", issue: "" })).headers.get("location")).toBe("/playbook/1");
+    expect((await browser.post("/playbook/1/edit", { csrf, doNext: "Do the other thing.", whatHappened: "It happened twice.", area: "", tool: "", issue: "" })).headers.get("location")).toBe("/playbook/1?done=lesson_saved");
     expect(await readLesson(db, 1)).toMatchObject({ doNext: "Do the other thing.", area: null, tool: null, issue: null, editedBy: OWNER.login });
     const secret = await browser.post("/playbook/1/edit", { csrf, doNext: `Use ghp_${"a".repeat(36)}`, whatHappened: "It happened.", area: "", tool: "", issue: "" });
     expect(secret.status).toBe(422);
     expect(textOf(await secret.text())).toContain("A lesson never holds one");
 
-    expect((await browser.post("/playbook/1/retire", { csrf })).headers.get("location")).toBe("/playbook/1");
+    expect((await browser.post("/playbook/1/retire", { csrf })).headers.get("location")).toBe("/playbook/1?done=lesson_retired");
     expect(await readLesson(db, 1)).toMatchObject({ standing: "retired", retiredBy: OWNER.login });
     expect(textOf(await (await browser.get("/playbook?shelf=retired")).text())).toContain("Retired 1");
     expect(await lessonsAtStart(db, { issue: null })).toEqual([]);
