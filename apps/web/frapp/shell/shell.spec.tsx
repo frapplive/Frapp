@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
 import { NEW_FRAPP_ROUTES } from "../preview.js";
-import { splitByDay } from "./bell";
-import { moreUnreadLabel, showAllLabel } from "./channel-list";
+import {
+  NOTIFICATION_PLACE,
+  type NotificationKind,
+} from "@repo/hooks/notification-rows";
+import { kindPage } from "./bell";
 import { chapterMenuEntries } from "./chapter-button";
 import { countLabel } from "./count";
-import { askAboutLabel } from "./find-dialog";
-import { hasShellPlace, SHELL_PLACES } from "@repo/validation";
+import {
+  SHELL_PLACE_NAMES,
+  SHELL_PLACES,
+  SHELL_WORDS,
+  hasShellPlace,
+} from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
 import {
   CHAT_PATH,
@@ -144,6 +151,16 @@ describe("the shell's pages", () => {
     expect(stays.sort()).toEqual([CHAT_PATH, "/messages"].sort());
     expect(() => shellPage("/nowhere")).toThrow();
   });
+
+  it("titles every page with a shared word the phone shows too (#6671)", () => {
+    const shared = new Set<string>([
+      ...Object.values(SHELL_WORDS),
+      ...Object.values(SHELL_PLACE_NAMES),
+    ]);
+    for (const page of SHELL_PAGES) {
+      expect([page.path, shared.has(page.title)]).toEqual([page.path, true]);
+    }
+  });
 });
 
 /**
@@ -189,39 +206,38 @@ describe("the shell's small words", () => {
     expect(countLabel(99)).toBe("99");
     expect(countLabel(100)).toBe("99+");
   });
-
-  it("says what is unread further down, and how to see everything again", () => {
-    expect(moreUnreadLabel(1)).toBe("1 more unread");
-    expect(showAllLabel(61)).toBe("Show all 61");
-  });
-
-  it("hands the typed words to Frapp Intelligence", () => {
-    expect(askAboutLabel(" banquet ")).toBe(
-      'Ask Frapp Intelligence about "banquet"',
-    );
-  });
 });
 
-describe("the notifications panel's days", () => {
-  const entry = (createdAt: string) => ({
-    key: createdAt,
-    lead: { id: createdAt, created_at: createdAt },
-    rows: [],
-    messageCount: 0,
-    bundled: false,
-    unreadIds: [],
-  });
+/**
+ * Where each kind of notice opens, read from the shared rule
+ * (`NOTIFICATION_PLACE`) since #6671: the same pages the bell's own table
+ * named before it.
+ */
+describe("the notifications panel's pages, by kind", () => {
+  // The bell's own table before #6671, which every kind still lands on.
+  const before: Record<NotificationKind, string | null> = {
+    mention: "/chat",
+    channel: "/chat",
+    chat: "/chat",
+    announcement: "/chat",
+    dm: "/messages",
+    group: "/messages",
+    join: "/members",
+    tasks: "/events",
+    events: "/events",
+    service: "/profile",
+    points: "/profile",
+    recap: "/chat",
+    billing: null,
+    reports: null,
+    import: null,
+    other: null,
+  };
 
-  it("puts today's first under Today and the rest under Earlier, in the order given", () => {
-    const now = new Date(2026, 11, 2, 20, 0);
-    const morning = new Date(2026, 11, 2, 8, 5).toISOString();
-    const yesterday = new Date(2026, 11, 1, 23, 0).toISOString();
-    const lastWeek = new Date(2026, 10, 25, 12, 0).toISOString();
-    const { today, earlier } = splitByDay(
-      [entry(morning), entry(yesterday), entry(lastWeek)],
-      now,
-    );
-    expect(today.map((row) => row.key)).toEqual([morning]);
-    expect(earlier.map((row) => row.key)).toEqual([yesterday, lastWeek]);
+  it("opens every kind where it opened before", () => {
+    const kinds = Object.keys(NOTIFICATION_PLACE) as NotificationKind[];
+    expect(kinds.sort()).toEqual(Object.keys(before).sort());
+    for (const kind of kinds)
+      expect([kind, kindPage(kind)]).toEqual([kind, before[kind]]);
   });
 });
