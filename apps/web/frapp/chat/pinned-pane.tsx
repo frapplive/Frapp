@@ -16,6 +16,7 @@ import {
   moreLabel,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
+import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { HoverWord } from "../ui/hover-word";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
@@ -177,7 +178,7 @@ function PinnedMessage({
           size="small"
         />
         <span className="fr:min-w-0 fr:truncate fr:text-label fr:font-semibold">
-          {author}
+          <EmojiText text={author} />
         </span>
         <HoverWord word={formatTimestampFull(message.created_at) ?? undefined}>
           <time

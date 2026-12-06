@@ -50,6 +50,8 @@ export const SHELL_WORDS = {
   notifications: "Notifications",
   profile: "Profile",
   settings: "Settings",
+  /** Your own look: the page that holds corners and spacing (#6720). */
+  appearance: "Appearance",
   whatsNew: "What's new",
   signOut: "Sign out",
   /** The phone's tab for channels; web has the channel list in its place. */
@@ -259,16 +261,22 @@ export const SHAPE_WORDS = {
     balanced: "Balanced",
     crisp: "Crisp",
   },
+  /**
+   * A set's line under its name, beside its drawing. What it looks like in
+   * plain words: a member doesn't read a token's number.
+   */
+  lines: {
+    soft: "Round and roomy",
+    balanced: "A little tighter",
+    crisp: "Squared and compact",
+  },
+  /** On the phone, under the sets: what a pick there does. */
+  restarts: "Frapp restarts to show a new pick.",
   /** The phone saved the pick but couldn't start itself again. */
   restartYourself: "Saved. Close Frapp and open it again to see it.",
   /** The pick didn't reach the account. */
   notSaved: "That didn't save. Try again.",
 } as const;
-
-/** A set's line under its name: its corners, from the set. */
-export function shapeSetDetail(pane: number, control: number): string {
-  return `Panes ${pane}, controls ${control}`;
-}
 
 /**
  * The phone's plus sheet (R10Phones, "The plus"): the line that opens Frapp

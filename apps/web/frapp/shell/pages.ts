@@ -65,6 +65,11 @@ export const PAGE_PATHS = {
   ask: "/ask",
   profile: "/profile",
   settings: PLACE_PATHS.chapterSettings,
+  /**
+   * A page of Settings with an address of its own (#6720): your menu opens
+   * it until Settings' window is built and holds it (#6456).
+   */
+  appearance: "/settings/appearance",
   whatsNew: "/whats-new",
 } as const;
 
@@ -115,6 +120,12 @@ export const SHELL_PAGES: readonly ShellPage[] = [
     closes: true,
   },
   {
+    path: PAGE_PATHS.appearance,
+    title: SHELL_WORDS.appearance,
+    row: null,
+    closes: true,
+  },
+  {
     path: PAGE_PATHS.whatsNew,
     title: SHELL_WORDS.whatsNew,
     row: null,
@@ -122,12 +133,18 @@ export const SHELL_PAGES: readonly ShellPage[] = [
   },
 ];
 
-/** The page a path belongs to: itself, or the page it sits under. */
+/**
+ * The page a path belongs to: itself, or the page it sits under. Where two
+ * pages hold it (`/settings` and `/settings/appearance`), the nearer one.
+ */
 export function shellPageFor(pathname: string): ShellPage | null {
-  return (
-    SHELL_PAGES.find(
-      (page) => pathname === page.path || pathname.startsWith(`${page.path}/`),
-    ) ?? null
+  return SHELL_PAGES.reduce<ShellPage | null>(
+    (nearest, page) =>
+      (pathname === page.path || pathname.startsWith(`${page.path}/`)) &&
+      page.path.length > (nearest?.path.length ?? 0)
+        ? page
+        : nearest,
+    null,
   );
 }
 

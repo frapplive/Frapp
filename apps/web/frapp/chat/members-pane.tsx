@@ -5,6 +5,7 @@ import { channelMemberTitle, useChannelMemberGroups } from "@repo/hooks";
 import { SIDE_PANE_WORDS } from "@repo/validation";
 import { awayWordOf } from "@repo/hooks/presence-status";
 import { useChapterPresenceContext } from "@/lib/providers/chapter-presence-provider";
+import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Pane } from "../ui/pane";
@@ -109,7 +110,7 @@ export function MembersPane({
                           />
                           <div className="fr:min-w-0">
                             <p className="fr:m-0 fr:truncate fr:text-body fr:text-text">
-                              {row.name}
+                              <EmojiText text={row.name} />
                             </p>
                             {title ? (
                               <p className="fr:m-0 fr:truncate fr:text-meta fr:text-text-muted">

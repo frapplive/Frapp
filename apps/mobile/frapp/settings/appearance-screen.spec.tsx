@@ -1,0 +1,283 @@
+import {
+  act,
+  create,
+  type ReactTestInstance,
+  type ReactTestRenderer,
+} from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StyleSheet, Text } from "react-native";
+
+const state = vi.hoisted(() => ({
+  /** What the account holds; undefined until the settings read answers. */
+  account: "soft" as string | undefined,
+  /** This phone's copy, and the set this run was drawn with. */
+  kept: "soft",
+  inForce: "soft",
+  outcome: "restarting" as "restarting" | "saved" | "notSaved",
+  /** Held open by a test that presses twice before the first pick ends. */
+  hold: null as Promise<void> | null,
+  choose: vi.fn(),
+  save: vi.fn<(body: object) => Promise<undefined>>(async () => undefined),
+  toast: vi.fn(),
+  back: vi.fn(),
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("expo-router", () => ({ useRouter: () => ({ back: state.back }) }));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useUserSettings: () => ({
+    data: state.account ? { shape: state.account } : undefined,
+  }),
+  useUpdateUserSettings: () => ({ mutateAsync: state.save }),
+}));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/frapp/ui/toast", () => ({ toast: state.toast }));
+vi.mock("@/frapp/shape", () => ({
+  readShape: () => state.kept,
+  get SHAPE_IN_FORCE() {
+    return state.inForce;
+  },
+  chooseShape: async (set: string, save: (set: string) => Promise<unknown>) => {
+    state.choose(set);
+    if (state.hold) await state.hold;
+    if (state.outcome !== "notSaved") await save(set);
+    return state.outcome;
+  },
+}));
+
+import { shapeSets } from "@repo/theme/tokens";
+import { SHAPE_WORDS } from "@repo/validation";
+import { AppearanceScreen } from "@/frapp/settings/appearance-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+
+const NAMES = {
+  soft: "Soft, Round and roomy",
+  balanced: "Balanced, A little tighter",
+  crisp: "Crisp, Squared and compact",
+} as const;
+
+// Appearance on the phone: a member's own corners and spacing (#6720).
+describe("the phone's Appearance screen", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    state.account = "soft";
+    state.kept = "soft";
+    state.inForce = "soft";
+    state.outcome = "restarting";
+    state.hold = null;
+    state.choose.mockClear();
+    state.save.mockClear();
+    state.toast.mockClear();
+    state.back.mockClear();
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <AppearanceScreen />
+        </FrappUi>,
+      );
+    });
+  };
+  const rows = () =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityRole === "button" &&
+        Object.values(NAMES).includes(node.props.accessibilityLabel),
+    );
+  const row = (startsWith: string) =>
+    rows().find((node) =>
+      String(node.props.accessibilityLabel).startsWith(startsWith),
+    )!;
+  const press = async (node: ReactTestInstance) => {
+    await act(async () => (node.props.onPress as () => void)());
+  };
+  const picked = () =>
+    rows()
+      .filter((node) => node.props.accessibilityState?.selected === true)
+      .map((node) => node.props.accessibilityLabel);
+
+  it("is named Appearance once, with a way back", async () => {
+    await draw();
+    const titles = tree!.root
+      .findAllByType(Text)
+      .map((node) => [node.props.children].flat().join(""));
+    expect(titles.filter((words) => words === "Appearance")).toHaveLength(1);
+    await press(
+      tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          node.props.accessibilityLabel === "Back",
+      ),
+    );
+    expect(state.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists the three sets under their heading, each with its line, and says a pick restarts Frapp", async () => {
+    await draw();
+    expect(rows().map((node) => node.props.accessibilityLabel)).toEqual(
+      Object.values(NAMES),
+    );
+    const words = tree!.root
+      .findAllByType(Text)
+      .map((node) => [node.props.children].flat().join(""));
+    expect(words).toContain(SHAPE_WORDS.title);
+    expect(words).toContain(SHAPE_WORDS.restarts);
+  });
+
+  it("draws each set in its own corners and spacing, whatever set is in force", async () => {
+    state.account = "crisp";
+    state.inForce = "crisp";
+    await draw();
+    const widths = new Set<unknown>();
+    for (const set of ["soft", "balanced", "crisp"] as const) {
+      const preview = tree!.root.find(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.testID === `shape-preview-${set}`,
+      );
+      const { radius, size } = shapeSets[set];
+      const style = StyleSheet.flatten(preview.props.style);
+      expect(style).toMatchObject({
+        borderRadius: radius.pane,
+        padding: size.screenInset,
+      });
+      widths.add(style.width);
+      const [button, field] = preview.children as ReactTestInstance[];
+      expect(StyleSheet.flatten(button!.props.style).borderRadius).toBe(
+        radius.button,
+      );
+      expect(StyleSheet.flatten(field!.props.style).borderRadius).toBe(
+        radius.field,
+      );
+    }
+    // One width, so the three names start on one edge.
+    expect(widths.size).toBe(1);
+  });
+
+  it("saves a picked set to the account and starts the app again", async () => {
+    await draw();
+    await press(row("Balanced"));
+    expect(state.choose).toHaveBeenCalledWith("balanced");
+    expect(state.save).toHaveBeenCalledWith({ shape: "balanced" });
+    expect(state.toast).not.toHaveBeenCalled();
+  });
+
+  it("does nothing for the set already the account's and drawn", async () => {
+    await draw();
+    await press(row("Soft"));
+    expect(state.choose).not.toHaveBeenCalled();
+  });
+
+  it("takes one pick at a time while a save is in flight", async () => {
+    let release = () => {};
+    state.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await draw();
+    await press(row("Balanced"));
+    await press(row("Crisp"));
+    expect(state.choose.mock.calls).toEqual([["balanced"]]);
+    await act(async () => release());
+    // Once it has ended, a pick is taken again.
+    state.hold = null;
+    await press(row("Crisp"));
+    expect(state.choose.mock.calls).toEqual([["balanced"], ["crisp"]]);
+  });
+
+  it("marks the account's set, not this phone's copy", async () => {
+    state.account = "crisp";
+    await draw();
+    expect(picked()).toEqual([NAMES.crisp]);
+  });
+
+  it("draws one check, on the member's pick", async () => {
+    state.account = "balanced";
+    await draw();
+    const checks = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props.testID === "shape-picked",
+    );
+    expect(checks).toHaveLength(1);
+    // It is the picked row's own: the row after Soft's, before Crisp's.
+    const order = tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          (node.props.testID === "shape-picked" ||
+            String(node.props.testID).startsWith("shape-preview-")),
+      )
+      .map((node) => node.props.testID);
+    expect(order).toEqual([
+      "shape-preview-soft",
+      "shape-preview-balanced",
+      "shape-picked",
+      "shape-preview-crisp",
+    ]);
+  });
+
+  it("marks this phone's copy until the settings read answers", async () => {
+    state.account = undefined;
+    state.kept = "balanced";
+    await draw();
+    expect(picked()).toEqual([NAMES.balanced]);
+  });
+
+  it("draws a set picked on another device when it is picked here too", async () => {
+    // The account has Crisp; this run was built in Soft.
+    state.account = "crisp";
+    await draw();
+    await press(row("Crisp"));
+    expect(state.choose).toHaveBeenCalledWith("crisp");
+  });
+
+  it("saves the set in force when the account holds another", async () => {
+    // Drawn in Soft; the account went to Crisp on another device. Picking
+    // Soft here is a real pick, not the one already made.
+    state.account = "crisp";
+    await draw();
+    await press(row("Soft"));
+    expect(state.choose).toHaveBeenCalledWith("soft");
+    expect(state.save).toHaveBeenCalledWith({ shape: "soft" });
+  });
+
+  it("saves a pick made before the settings read answers, even this phone's own set", async () => {
+    state.account = undefined;
+    await draw();
+    await press(row("Soft"));
+    expect(state.choose).toHaveBeenCalledWith("soft");
+  });
+
+  it("reads a set this build doesn't know as Soft", async () => {
+    state.account = "sharp";
+    await draw();
+    expect(picked()).toEqual([NAMES.soft]);
+  });
+
+  it("says to reopen Frapp when it couldn't start itself again", async () => {
+    state.outcome = "saved";
+    await draw();
+    await press(row("Crisp"));
+    expect(state.toast).toHaveBeenCalledWith({
+      line: SHAPE_WORDS.restartYourself,
+    });
+  });
+
+  it("says when a pick didn't save, and leaves the account's marked", async () => {
+    state.outcome = "notSaved";
+    await draw();
+    await press(row("Crisp"));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledWith({ line: SHAPE_WORDS.notSaved });
+    expect(picked()).toEqual([NAMES.soft]);
+  });
+});

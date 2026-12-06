@@ -7,6 +7,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { CHAT_CARD_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The event, poll and task cards in a conversation (R6Cards), drawn by the
@@ -747,5 +748,37 @@ describe("every other card", () => {
     expect(
       within(row).queryByRole("button", { name: /, \d+ votes?$/ }),
     ).toBeNull();
+  });
+});
+
+describe("emoji in people's names (#6796)", () => {
+  it("draws a task's assignee in Noto, keeping the characters", () => {
+    data.task = liveTask({ assignee_id: "sam" });
+    draw(
+      message({
+        kind: "task",
+        payload: {
+          ...TASK_PAYLOAD,
+          assignee_user_id: "sam",
+          assignee_name: "Sam 🏈",
+        },
+      }),
+    );
+    const line = screen.getByText(/Sam/);
+    expect(line).toHaveTextContent("Sam 🏈");
+    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+  });
+
+  it("draws an audit line's actor in Noto, keeping the characters", () => {
+    draw(
+      message({
+        kind: "system_audit",
+        payload: { action: "chapter.updated", actor_user_id: "🏈", diff: {} },
+      }),
+    );
+    // The mocked name is "Person <id>", so this actor reads "Person 🏈".
+    const line = screen.getByText(/^Person/, { selector: "p" });
+    expect(line).toHaveTextContent("Person 🏈");
+    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
   });
 });

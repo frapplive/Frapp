@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  FOLD_ALL_LABEL,
+  HIDE_MUTED_LABEL,
+  UNFOLD_ALL_LABEL,
+  UNREAD_ONLY_LABEL,
   arrangeChannelSidebar,
+  channelListFilterMenu,
   compareLatestFirst,
   countsLookUnread,
   foldAllWrites,
@@ -15,6 +20,7 @@ import {
   channelsWithUnreadThreads,
   withUnreadThreadChannels,
 } from "./channel-sidebar";
+import type { SidebarSectionKey } from "@repo/validation";
 import { groupChannelsByCategory } from "./channel-sections";
 
 interface Row {
@@ -649,6 +655,111 @@ describe("Fold all (#6053)", () => {
   it("names the heading's own fold by its state", () => {
     expect(foldSectionLabel("Committees", false)).toBe("Fold Committees");
     expect(foldSectionLabel("Committees", true)).toBe("Unfold Committees");
+  });
+});
+
+describe("the channel list's filter menu (#6670, #6980)", () => {
+  const off = { unreadOnly: false, hideMuted: false };
+  const menu = (
+    drawn: { key: SidebarSectionKey; collapsed: boolean }[],
+    filters = off,
+    all: { key: SidebarSectionKey }[] = drawn,
+  ) => {
+    const setFilter = vi.fn();
+    const setCollapsed = vi.fn();
+    const result = channelListFilterMenu({
+      drawn,
+      all,
+      collapsed: new Set(
+        drawn.filter((section) => section.collapsed).map((s) => s.key),
+      ),
+      filters,
+      setFilter,
+      setCollapsed,
+    });
+    const labels = result.entries.map((entry) =>
+      entry === "separator" ? entry : entry.label,
+    );
+    const pick = (label: string) => {
+      const entry = result.entries.find(
+        (each) => each !== "separator" && each.label === label,
+      );
+      if (!entry || entry === "separator") throw new Error(`no ${label}`);
+      entry.onSelect();
+    };
+    return { ...result, labels, pick, setFilter, setCollapsed };
+  };
+
+  it("lists Unread only, Hide muted, a line and Fold all, in that order", () => {
+    const m = menu([
+      { key: "channels", collapsed: false },
+      { key: CATEGORY_KEY, collapsed: false },
+    ]);
+    expect(m.labels).toEqual([
+      UNREAD_ONLY_LABEL,
+      HIDE_MUTED_LABEL,
+      "separator",
+      FOLD_ALL_LABEL,
+    ]);
+    expect(m.filtersOn).toBe(false);
+    m.pick(FOLD_ALL_LABEL);
+    expect(m.setCollapsed.mock.calls).toEqual([
+      [{ sectionKey: "channels", collapsed: true }],
+      [{ sectionKey: CATEGORY_KEY, collapsed: true }],
+    ]);
+  });
+
+  it("offers Fold all only with more than one heading, Pinned not counted", () => {
+    expect(
+      menu([
+        { key: "pinned", collapsed: false },
+        { key: "channels", collapsed: false },
+      ]).labels,
+    ).toEqual([UNREAD_ONLY_LABEL, HIDE_MUTED_LABEL]);
+  });
+
+  it("toggles each filter, checks the one on and lights the symbol", () => {
+    const m = menu([{ key: "channels", collapsed: false }], {
+      unreadOnly: false,
+      hideMuted: true,
+    });
+    expect(m.filtersOn).toBe(true);
+    expect(
+      m.entries.map((entry) => (entry === "separator" ? null : entry.checked)),
+    ).toEqual([false, true]);
+    m.pick(UNREAD_ONLY_LABEL);
+    m.pick(HIDE_MUTED_LABEL);
+    expect(m.setFilter.mock.calls).toEqual([
+      [{ unread_only: true }],
+      [{ hide_muted: false }],
+    ]);
+  });
+
+  it("offers Unfold all once every heading is folded, and unfolds hidden ones too", () => {
+    const drawn = [
+      { key: "channels" as const, collapsed: true },
+      { key: CATEGORY_KEY, collapsed: true },
+    ];
+    const setFilter = vi.fn();
+    const setCollapsed = vi.fn();
+    const { entries } = channelListFilterMenu({
+      drawn,
+      all: [...drawn, { key: "system" }],
+      collapsed: new Set(["channels", CATEGORY_KEY, "system"]),
+      filters: off,
+      setFilter,
+      setCollapsed,
+    });
+    const last = entries.at(-1);
+    if (!last || last === "separator") throw new Error("no fold entry");
+    expect(last.label).toBe(UNFOLD_ALL_LABEL);
+    expect(last.kind).toBe("unfold_all");
+    last.onSelect();
+    expect(setCollapsed.mock.calls.map(([write]) => write.sectionKey)).toEqual([
+      "channels",
+      CATEGORY_KEY,
+      "system",
+    ]);
   });
 });
 

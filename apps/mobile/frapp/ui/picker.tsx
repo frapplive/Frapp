@@ -171,7 +171,7 @@ export function Picker<T extends string>({
 }
 
 /** A picker's list: the options, the check, and the search line past eight. */
-export function PickerList<T extends string>({
+function PickerList<T extends string>({
   value,
   options,
   onPick,
