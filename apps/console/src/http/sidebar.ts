@@ -6,11 +6,13 @@
  * database: no GitHub call holds a page for it.
  */
 
+import { LIVE_MINUTES } from "../agent-state.js";
 import { agentsAtWork, rowsOf } from "../agent-talk.js";
 import type { Cards } from "../cards.js";
 import { CARDS_MOST } from "./card-http.js";
 import type { Db } from "../db.js";
 import { waitingOn, type Person } from "../home.js";
+import { waitingAnswer } from "../hub.js";
 import { pullBoard } from "../work.js";
 import { SIDEBAR_AGENTS, type Sidebar, type SidebarAgent } from "./pages.js";
 
@@ -27,7 +29,13 @@ export interface SidebarSource {
  */
 export async function readSidebar({ db, cards }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
   // Anyone but the owner reads the board for what waits to be merged; it needs nothing else here, so it is read alongside.
-  const [open, seen, board] = await Promise.all([cards.open(CARDS_MOST, person), agentsAtWork(db, now), person.owner ? null : pullBoard(db, now)]);
+  const live = LIVE_MINUTES * 60_000;
+  const [open, seen, board, asked] = await Promise.all([
+    cards.open(CARDS_MOST, person),
+    agentsAtWork(db, now),
+    person.owner ? null : pullBoard(db, now),
+    waitingAnswer(db, person.githubId, new Date(now.getTime() - live)),
+  ]);
   // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once.
   const waiting = await waitingOn(db, person, now, undefined, new Set(open.map((card) => card.issue)));
   // For the owner, what waits to be merged is every pull request ready to merge (home.ts).
@@ -48,6 +56,8 @@ export async function readSidebar({ db, cards }: SidebarSource, person: Person, 
     // by-hand issues and unranked triage that wait on them (card-pages.ts).
     needsYou: open.length + waiting.gaps.total + waiting.stalled.total + waiting.prompt.total + waiting.incidents.total + waiting.by_hand.total + waiting.triage.total,
     hub: waiting.total + open.length,
+    // Until the newest start stops counting as on its way, when the row's symbol stops turning by itself (script.ts `data-until`).
+    hubAnswering: asked ? new Date(asked.getTime() + live) : null,
     pulls,
     agents: running.slice(0, SIDEBAR_AGENTS),
     moreAgents: Math.max(0, running.length - SIDEBAR_AGENTS),

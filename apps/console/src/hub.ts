@@ -23,7 +23,8 @@ export const CHANNEL_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
  * True when a message asks Claude: `@Claude` as a word, in any case. Not
  * inside an e-mail address or a longer name (`@Claudette`).
  */
-export const asksClaude = (text: string) => /(?:^|[^\w@.])@claude(?![\w-])/i.test(text);
+export const ASKS_CLAUDE = /(?:^|[^\w@.])@claude(?![\w-])/i;
+export const asksClaude = (text: string) => ASKS_CLAUDE.test(text);
 
 /** Who wrote a message: a person on a page, or an agent for its person. */
 export type Author = { githubId: number; login: string } | { login: string; connectionId: number; label: string; sessionId: string | null };
@@ -41,6 +42,12 @@ export interface HubMessage {
   at: Date;
   /** For a message that asked `@Claude`: the start made for it, or why none was. */
   answer: { startId: number | null; problem: string | null } | null;
+  /** For an agent's answer (#7024): what the asker has to decide or do, at most three lines; null when it named none, and on a person's message. */
+  needsYou: string[] | null;
+  /** For an agent's answer: the rest of it, drawn folded under the answer; null when there is none. */
+  details: string | null;
+  /** For an agent's answer: the answer start it was written for; null on a person's message. */
+  startId: number | null;
 }
 
 /** A top-level message with the replies under it, oldest first. */
@@ -58,10 +65,13 @@ interface MessageRecord {
   label: string | null;
   answer_start_id: string | number | null;
   answer_problem: string | null;
+  needs_you: string[] | null;
+  details: string | null;
+  start_id: string | number | null;
   created_at: Date | string;
 }
 
-const COLUMNS = "id, channel, body, reply_to, github_id, github_login, label, answer_start_id, answer_problem, created_at";
+const COLUMNS = "id, channel, body, reply_to, github_id, github_login, label, answer_start_id, answer_problem, needs_you, details, start_id, created_at";
 
 const toMessage = (row: MessageRecord): HubMessage => ({
   id: Number(row.id),
@@ -73,7 +83,16 @@ const toMessage = (row: MessageRecord): HubMessage => ({
   label: row.label,
   at: new Date(row.created_at),
   answer: row.answer_start_id === null && row.answer_problem === null ? null : { startId: row.answer_start_id === null ? null : Number(row.answer_start_id), problem: row.answer_problem },
+  needsYou: row.needs_you?.length ? row.needs_you : null,
+  details: row.details,
+  startId: row.start_id === null ? null : Number(row.start_id),
 });
+
+/** The most lines an answer's "Needs you" holds, and how long each may be (#7024). */
+export const NEEDS_YOU_MOST = 3;
+export const NEEDS_YOU_LINE = 160;
+/** The most an answer's folded details hold. */
+export const DETAILS_MOST = 4_000;
 
 /** The Hub's channels. Step 1 has one; the channel list, and a channel per epic, come later. */
 export const CHANNELS: readonly string[] = ["dev"];
@@ -93,10 +112,15 @@ export async function message(db: Db, id: number): Promise<HubMessage | null> {
 export async function postMessage(
   db: Db,
   author: Author,
-  said: { channel: string; text: string; replyTo?: number | null; startId?: number | null },
+  said: { channel: string; text: string; replyTo?: number | null; startId?: number | null; needsYou?: readonly string[] | null; details?: string | null },
   now = new Date(),
 ): Promise<HubMessage> {
   const text = readText(said.text);
+  // An answer's other parts pass the same secret check as its text; an empty one is left out rather than stored.
+  const needsYou = (said.needsYou ?? []).filter((one) => one.trim()).map(readText);
+  if (needsYou.length > NEEDS_YOU_MOST) throw new NotValid(`"needs_you" holds at most ${NEEDS_YOU_MOST} lines.`);
+  if (needsYou.some((one) => one.length > NEEDS_YOU_LINE)) throw new NotValid(`A "needs_you" line is at most ${NEEDS_YOU_LINE} characters: say what to do and name its one issue.`);
+  const details = said.details?.trim() ? readText(said.details) : null;
   if (!channelExists(said.channel)) throw new NotValid(`There is no channel named "${said.channel.slice(0, 40)}".`);
   if (said.replyTo != null) {
     const under = await message(db, said.replyTo);
@@ -105,8 +129,8 @@ export async function postMessage(
   }
   const person = "githubId" in author;
   const { rows } = await db.query<MessageRecord>(
-    "insert into console.hub_messages (channel, body, reply_to, github_id, github_login, connection_id, label, session_id, start_id, created_at) " +
-      `values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning ${COLUMNS}`,
+    "insert into console.hub_messages (channel, body, reply_to, github_id, github_login, connection_id, label, session_id, start_id, needs_you, details, created_at) " +
+      `values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) returning ${COLUMNS}`,
     [
       said.channel,
       text,
@@ -117,6 +141,8 @@ export async function postMessage(
       person ? null : author.label,
       person ? null : author.sessionId,
       said.startId ?? null,
+      needsYou.length ? needsYou : null,
+      details,
       now,
     ],
   );
@@ -153,4 +179,22 @@ export async function readThread(db: Db, id: number): Promise<Thread | null> {
   if (!top) return null;
   const { rows } = await db.query<MessageRecord>(`select ${COLUMNS} from console.hub_messages where reply_to = $1 order by id`, [top.id]);
   return { ...top, replies: rows.map(toMessage) };
+}
+
+/**
+ * When the newest answer start for one of this person's own `@Claude`
+ * messages was made, while it can still be on its way: started or being
+ * asked, made since `since` (the caller passes LIVE_MINUTES ago, as the
+ * channel's own Answering line does), with no agent's reply under it yet. The sidebar's Hub row turns while there is one. Null
+ * when nothing of theirs waits on an answer.
+ */
+export async function waitingAnswer(db: Db, githubId: number, since: Date): Promise<Date | null> {
+  const { rows } = await db.query<{ at: Date | string | null }>(
+    // Read from the starts, by agent_starts_message_idx: only the few answer starts of the last minutes, each joined to its message by its key.
+    "select max(s.created_at) as at from console.agent_starts s join console.hub_messages m on m.id = s.message and m.answer_start_id = s.id " +
+      "where s.kind = 'answer' and s.message is not null and s.created_at >= $2 and s.outcome in ('asked', 'started') and m.github_id = $1 and m.reply_to is null " +
+      "and not exists (select 1 from console.hub_messages r where r.reply_to = m.id and r.label is not null)",
+    [githubId, since],
+  );
+  return rows[0]?.at ? new Date(rows[0].at) : null;
 }

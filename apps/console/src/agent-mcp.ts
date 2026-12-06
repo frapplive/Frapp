@@ -104,6 +104,12 @@ async function inboxBlock(host: McpHost, session: AgentSession | null, tool: str
   }
 }
 
+/** The keys a private tool carries what was written under: a message's text, and an answer's other parts (#7024). */
+const WRITTEN = new Set(["text", "needs_you", "details"]);
+
+/** A written value blanked: a text, or each text of a list of them. */
+const blanked = (one: unknown): unknown => (typeof one === "string" ? NOT_RECORDED : Array.isArray(one) ? one.map(blanked) : one);
+
 /**
  * What the log keeps of a private tool's arguments or answer (tool-kit.ts
  * `private`): its shape and ids, with every text a person or an agent wrote
@@ -113,7 +119,7 @@ export function withoutTexts(value: unknown, depth = 0): unknown {
   if (depth > 8) return NOT_RECORDED;
   if (Array.isArray(value)) return value.map((one) => withoutTexts(one, depth + 1));
   if (typeof value !== "object" || value === null) return value;
-  return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, key === "text" && typeof one === "string" ? NOT_RECORDED : withoutTexts(one, depth + 1)]));
+  return Object.fromEntries(Object.entries(value).map(([key, one]) => [key, WRITTEN.has(key) ? blanked(one) : withoutTexts(one, depth + 1)]));
 }
 
 /** True when a tools/call names a private tool. */

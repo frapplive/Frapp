@@ -934,7 +934,18 @@ export function createApp(options: AppOptions) {
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
   });
 
-  const hubRoutes = createHubRoutes({ db, starts, now, send, redirect, requireCsrf, people: () => config.allowlist.map((account) => account.login), changed: () => announce(live, ["talk"]), log });
+  const hubRoutes = createHubRoutes({
+    db,
+    starts,
+    now,
+    send,
+    redirect,
+    requireCsrf,
+    people: () => config.allowlist.map((account) => account.login),
+    // "agents" too: the sidebar's Hub row turns while the person's own answer start is on its way (#7024), and every page's sidebar listens for agents.
+    changed: () => announce(live, ["talk", "agents"]),
+    log,
+  });
 
   const cardRoutes = createCardRoutes({
     config,

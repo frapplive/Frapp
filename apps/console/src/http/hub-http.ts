@@ -94,7 +94,8 @@ export function createHubRoutes(host: HubHost) {
 
   async function show(response: ServerResponse, session: Viewer, channel: string, status = 200, said: { problem?: string; draft?: string } = {}) {
     const threads = await readChannel(db, channel);
-    const numbers = threads.flatMap((thread) => [thread, ...thread.replies].flatMap((one) => numbersIn(one.text)));
+    // Every part a reference can be written in: the text, and an answer's Needs you and Details (#7024).
+    const numbers = threads.flatMap((thread) => [thread, ...thread.replies].flatMap((one) => [one.text, ...(one.needsYou ?? []), one.details ?? ""].flatMap(numbersIn)));
     const [answers, linked, accounts] = await Promise.all([
       starts.forMessages(threads.filter((thread) => thread.answer?.startId != null).map((thread) => thread.id)),
       linkedMany(db, numbers),

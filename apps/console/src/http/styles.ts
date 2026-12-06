@@ -279,12 +279,32 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .fail .ml{opacity:.7}
 .mn{color:var(--acc);background:var(--acc-bg);border-radius:4px}
 .hb-tx .mn{padding:0 2px;font-weight:600}
-.pil{display:inline-flex;align-items:center;gap:5px;max-width:min(280px,100%);height:20px;padding:0 7px;vertical-align:-4px;border:1px solid var(--line2);border-radius:6px;font-size:12.5px;font-weight:600;color:inherit}
-.pil:hover{border-color:var(--acc-bd);color:inherit}
-.pil>*{flex:none}
-.pil{white-space:nowrap}
-.pil .s{transform:scale(.8)}
-.pil .el{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400;color:var(--mut)}
+/* A #number inside a sentence is small, on the text's own line (#7024); one alone on its line is a row with its title. */
+.ref{white-space:nowrap;font-weight:600;color:inherit;text-decoration:none}
+.ref:hover{color:var(--acc)}
+.ref .s{display:inline-grid;width:12px;height:12px;margin:-2px 3px 0 0;vertical-align:middle}
+.ref .mono{font-size:13px}
+.ref-row{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;padding:2px 0;font-size:13.5px;color:inherit;text-decoration:none}
+.ref-row:hover .mono{color:var(--acc)}
+.ref-row .mono{flex:none;font-weight:600}
+.ref-row .el{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut)}
+.tx{flex:1;min-width:0}
+.more>summary,.hb-dt>summary{cursor:pointer;width:max-content;font-size:12.5px;font-weight:600;color:var(--acc)}
+.more[open]>summary{display:none}
+.hb-nd{margin-top:8px}
+.hb-lb{font-size:12px;font-weight:600;color:var(--mut2)}
+.hb-nd ul{margin:2px 0 0;padding-left:18px;font-size:14px;line-height:20px}
+.hb-dt{margin-top:8px;font-size:13px;line-height:19px;color:var(--mut)}
+.hb-dt>summary{color:var(--mut2)}
+.hb-dt>summary:before{content:"";display:inline-block;width:0;height:0;margin-right:6px;vertical-align:1px;border:4px solid transparent;border-left:5px solid currentColor;border-right-width:0}
+.hb-dt[open]>summary:before{transform:rotate(90deg)}
+.hb-dt[open]>summary{margin-bottom:4px}
+.hb-dt .hb-tx{font-size:13px;line-height:19px}
+.hb-dt .hb-tx+.hb-tx,.hb-dt ul+.hb-tx,.hb-dt ol+.hb-tx{margin-top:6px}
+.hb-dt ul,.hb-dt ol{margin:4px 0;padding-left:18px}
+.hb-dt li>.ref-row{font-size:13px}
+.hb-dt li:has(>.ref-row:only-child){list-style:none;margin-left:-18px}
+.clk{font-variant-numeric:tabular-nums}
 .lk{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc);cursor:pointer}
 .inl{display:inline}
 .hb-why{margin:0 0 6px;padding:0 4px;font-size:12.5px}

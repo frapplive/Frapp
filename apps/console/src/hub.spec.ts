@@ -5,9 +5,11 @@ import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
 import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
 import { storeItems } from "./github-copy.js";
-import { asksClaude, markAnswer, message, postMessage, readChannel, readThread } from "./hub.js";
+import { asksClaude, markAnswer, message, postMessage, readChannel, readThread, waitingAnswer, type Thread } from "./hub.js";
+import { foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
+import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
-import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { behindSettled } from "./drain.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -277,6 +279,7 @@ describe("the call log", () => {
   it("keeps none of what a Hub tool was sent or answered", () => {
     expect(toolNamed("read_channel")?.private).toBe(true);
     expect(toolNamed("post_reply")?.private).toBe(true);
+    expect(withoutTexts({ message: 3, text: "Short.", needs_you: ["Review #1"], details: "- #1" })).toEqual({ message: 3, text: NOT_RECORDED, needs_you: [NOT_RECORDED], details: NOT_RECORDED });
     expect(withoutTexts({ message: 3, text: "a question" })).toEqual({ message: 3, text: NOT_RECORDED });
     expect(withoutTexts({ channel: "dev", messages: [{ id: 1, text: "hi", replies: [{ id: 2, text: "hello" }] }] })).toEqual({
       channel: "dev",
@@ -319,8 +322,10 @@ describe("the #dev page", () => {
     const id = Number(/#m(\d+)$/.exec(asked.headers.get("location") ?? "")?.[1]);
     let shown = await (await browser.get("/hub/dev")).text();
     expect(shown).toContain("Morning, all &lt;b&gt;bold&lt;/b&gt;");
-    expect(textOf(shown)).toContain("Answering · Account A");
+    expect(textOf(shown)).toContain("Answering · Account A · 0:00");
     expect(shown).toContain('<span class="mn">@Claude</span>');
+    // The Hub's row in the sidebar turns while the writer's own question waits on its answer (#7024).
+    expect(shown).toContain('aria-label="Claude is answering you"');
 
     const made = await starts.forMessages([id]);
     const startId = made.get(id)?.id as number;
@@ -349,6 +354,7 @@ describe("the #dev page", () => {
     expect(textOf(shown)).toContain("Two console pull requests merged.");
     expect(textOf(shown)).toContain("answered in 83 s");
     expect(textOf(shown)).not.toContain("Answering");
+    expect(shown).not.toContain('aria-label="Claude is answering you"');
   });
 
   it("never starts an @Claude in someone else's account, and Settings says whether a task runs the current prompt", async () => {
@@ -486,19 +492,35 @@ describe("the Hub as a chat (#6948)", () => {
     expect(textOf(page)).not.toContain("starts an agent in your own Claude account");
   });
 
-  it("draws @Claude and a known login as mentions, and a #number the copy knows as a pill, all after escaping", async () => {
+  it("draws @Claude and a known login as mentions, and a #number the copy knows as a small reference, all after escaping", async () => {
     const { db, browser } = await proven(fakeFire().fire);
     await storeItems(db, [issue(6948, { title: "Console Hub: the Hub is the chat" })], NOON);
     await postMessage(db, owner, { channel: "dev", text: `see #6948 and #999999, @${STRANGER.login} and @nobody, <b>&#6948;</b> a@claude.ai` }, NOON);
     const page = await (await browser.get("/hub/dev")).text();
-    expect(page).toContain('<a class="pil" href="/issues/6948"');
-    expect(page).toContain('<span class="mono">#6948</span><span class="el">Console Hub: the Hub is the chat</span></a>');
+    expect(page).toContain('<a class="ref" href="/issues/6948" title="Backlog: Console Hub: the Hub is the chat" aria-label="#6948, Backlog: Console Hub: the Hub is the chat">');
+    expect(page).toContain('<span class="mono">#6948</span></a>');
+    expect(page).not.toContain('<span class="el">Console Hub: the Hub is the chat</span>');
     expect(page).toContain("#999999");
     expect(page).not.toContain('href="/issues/999999"');
     expect(page).toContain(`<span class="mn">@${STRANGER.login}</span>`);
     expect(page).not.toContain('<span class="mn">@nobody</span>');
     expect(page).toContain("&lt;b&gt;&amp;#6948;&lt;/b&gt;");
     expect(page).not.toContain('<span class="mn">@claude');
+  });
+
+  it("draws a #number written only in an answer's Needs you or Details as a reference, read with the rest (#7024)", async () => {
+    const { db, browser } = await proven(fakeFire().fire);
+    await storeItems(db, [issue(6948, { title: "Console Hub: the Hub is the chat" }), issue(7024, { title: "Answers read at a glance" })], NOON);
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what next?" }, NOON);
+    await postMessage(
+      db,
+      { login: OWNER.login, connectionId: 1, label: "Account A", sessionId: "answerer" },
+      { channel: "dev", text: "Short.", replyTo: asked.id, needsYou: ["Review #7024"], details: "- #6948" },
+      NOON,
+    );
+    const page = await (await browser.get("/hub/dev")).text();
+    expect(page).toContain('<a class="ref" href="/issues/7024"');
+    expect(page).toContain('<a class="ref-row" href="/issues/6948"');
   });
 
   it("offers Ask again to the writer once their account can answer, and starts it once", async () => {
@@ -613,5 +635,124 @@ describe("why @Claude cannot answer", () => {
     expect(cannotAnswer([account({ limitUntil: new Date("2026-12-08T14:00:00Z") })], owner, NOON)?.words).toMatch(/until December 8(,| at) 9:00 AM: Account A is at its usage limit\./);
     expect(cannotAnswer([account({ room: 0 })], owner, NOON)?.words).toBe("@Claude can't answer you this hour: Account A has made its most starts for the hour.");
     expect(cannotAnswer([account({ promptSeenAt: null })], owner, NOON)?.href).toMatch(/^\/settings\/accounts#account-/);
+  });
+});
+
+describe("an answer that reads at a glance (#7024)", () => {
+  const known = (number: number, title: string, state: Linked["state"] = "backlog"): [number, Linked] => [number, { number, title, isPull: false, state }];
+  const said = { linked: new Map([known(6948, "The Hub is the chat"), known(7024, "Answers read at a glance", "in_progress")]), people: new Set<string>() };
+  const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
+  const thread = (id: number, text: string, more: Partial<Thread> = {}): Thread => ({
+    id,
+    channel: "dev",
+    text,
+    replyTo: null,
+    githubId: OWNER.id,
+    login: OWNER.login,
+    label: null,
+    at: NOON,
+    answer: null,
+    needsYou: null,
+    details: null,
+    startId: null,
+    replies: [],
+    ...more,
+  });
+  const page = (threads: Thread[], more: Partial<ChannelData> = {}) =>
+    messagesHtml({ channel: "dev", threads, answers: new Map(), linked: said.linked, people: said.people, cannot: null, now: NOON, ...more }, viewer as never);
+
+  it("draws a #number inside a sentence small, and one alone on its line, or a list line, as a row with its title", () => {
+    const inline = words("see #6948 before #7024.", said);
+    expect(inline.match(/class="ref"/g)).toHaveLength(2);
+    expect(inline).not.toContain("ref-row");
+    expect(inline).not.toContain("The Hub is the chat</span>");
+    expect(inline).toContain('aria-label="#7024, In progress: Answers read at a glance"');
+
+    const rows = words("Next:\n- #6948\n1. #7024.\n#999999", said);
+    expect(rows.match(/class="ref-row"/g)).toHaveLength(2);
+    expect(rows).toContain('<span class="mono">#6948</span><span class="el">The Hub is the chat</span></a>');
+    // A row is a block, so the line breaks around it are not drawn too; an unknown number stays text.
+    expect(rows).toMatch(/^Next:<a class="ref-row"/);
+    expect(rows.endsWith("</a>#999999")).toBe(true);
+  });
+
+  it("refuses an answer over its limit with what to move, writes nothing, then takes it shortened with its parts", async () => {
+    const { db, starts, run, proven } = await desk();
+    await proven();
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
+    const made = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await run("get_start", "answerer", { start: made.id });
+
+    const long = "x".repeat(ANSWER_MOST + 1);
+    expect(await refusal(run("post_reply", "answerer", { message: asked.id, text: long }))).toBe(
+      "text is 401 characters; the most is 400. Keep the answer itself in text, in at most three sentences, and move the rest (lists, steps, what you read) to details, then send it again.",
+    );
+    expect(await refusal(run("post_reply", "answerer", { message: asked.id, text: "Short.", needs_you: ["a", "b", "c", "d"] }))).toMatch(/needs_you/);
+    expect((await db.query("select 1 from console.hub_messages where reply_to is not null")).rows).toEqual([]);
+
+    const replied = await run("post_reply", "answerer", { message: asked.id, text: "Merge #6948 first.", needs_you: ["Review #6948"], details: "- #6948\n- #7024\nI read list_pulls." });
+    expect(replied).toMatchObject({ replied: true });
+    expect(await message(db, replied.id as number)).toMatchObject({ text: "Merge #6948 first.", needsYou: ["Review #6948"], details: "- #6948\n- #7024\nI read list_pulls." });
+    const read = await run("read_channel", "answerer", { message: asked.id });
+    expect((read.message as { replies: unknown[] }).replies).toMatchObject([{ needs_you: ["Review #6948"], details: "- #6948\n- #7024\nI read list_pulls." }]);
+  });
+
+  it("draws an answer's parts in order: the answer, Needs you, then Details folded shut, with its list lines as rows", () => {
+    const reply = thread(2, "Merge #6948 first.", { replyTo: 1, githubId: null, label: "Account A", needsYou: ["Review #7024"], details: "Order:\n- #6948\n- #7024\nI read list_pulls." });
+    const html = page([thread(1, "@Claude what next?", { replies: [reply] })]);
+    const [answer, needs, details] = ["Merge ", "Needs you", "<details class=\"hb-dt\">"].map((part) => html.indexOf(part));
+    expect(answer).toBeGreaterThan(0);
+    expect(needs).toBeGreaterThan(answer as number);
+    expect(details).toBeGreaterThan(needs as number);
+    expect(html).not.toContain("<details class=\"hb-dt\" open");
+    expect(html).toMatch(/<summary>Details<\/summary><p class="hb-tx">Order:<\/p><ul><li><a class="ref-row" href="\/issues\/6948"/);
+    expect(html).toContain("I read list_pulls.");
+  });
+
+  it("folds an old long reply, and a long message from a person, behind Show more", () => {
+    const refs = Array.from({ length: 40 }, (_, index) => `#${6900 + index}`).join(", ");
+    const old = `The next steps are these: ${refs}.\n\nThen the second part, which is long too. ${"More words here. ".repeat(40)}`;
+    expect(foldAt(old)).not.toBeNull();
+    expect(foldAt("A short answer.")).toBeNull();
+    // Over eight lines, short as they are: the first eight show, the rest fold.
+    const lines = Array.from({ length: 9 }, (_, index) => `line ${index + 1}`).join("\n");
+    expect(foldAt(Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join("\n"))).toBeNull();
+    expect(lines.slice(0, foldAt(lines) ?? 0)).toBe(Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join("\n"));
+    const html = page([thread(1, old, { replies: [thread(2, old, { replyTo: 1, githubId: null, label: "Account A" })] })]);
+    expect(html.match(/<details class="more"><summary>Show more<\/summary>/g)).toHaveLength(2);
+    // Cut at the paragraph break, so the first part ends where the first paragraph does.
+    expect(html).toMatch(/#6939\.<\/p><details class="more">/);
+  });
+
+  it("counts answered in from the answer's start, not from when the question was written", () => {
+    const asked = new Date(NOON.getTime() - 3 * 3_600_000);
+    const reply = thread(2, "Done.", { replyTo: 1, githubId: null, label: "Account A", at: NOON, startId: 9 });
+    const start = { id: 9, account: "Account A", accountLogin: OWNER.login, kind: "answer" as const, issue: null, message: 1, title: null, by: OWNER.login, byAgent: null, outcome: "started" as const, reason: null, sessionUrl: null, at: new Date(NOON.getTime() - 42_000) };
+    const html = page([thread(1, "@Claude hi", { at: asked, answer: { startId: 9, problem: null }, replies: [reply] })], { answers: new Map([[1, start]]) });
+    expect(textOf(html)).toContain("answered in 42 s");
+    // With no start to count from, or when the reply came from an older start than the newest (Ask again), it says nothing about how long.
+    expect(textOf(page([thread(1, "@Claude hi", { at: asked, replies: [reply] })]))).not.toContain("answered in");
+    expect(textOf(page([thread(1, "@Claude hi", { at: asked, replies: [{ ...reply, startId: 8 }] })], { answers: new Map([[1, start]]) }))).not.toContain("answered in");
+  });
+
+  it("says which of a person's own questions waits on its answer, until it is answered", async () => {
+    const { db, starts, run, proven } = await desk();
+    await proven();
+    const since = new Date(NOON.getTime() - 10 * 60_000);
+    expect(await waitingAnswer(db, OWNER.id, since)).toBeNull();
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude hi" }, NOON);
+    const made = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await markAnswer(db, asked.id, { startId: made.id });
+    expect(await waitingAnswer(db, OWNER.id, since)).toEqual(NOON);
+    expect(await waitingAnswer(db, STRANGER.id, since)).toBeNull();
+    expect(await waitingAnswer(db, OWNER.id, new Date(NOON.getTime() + 1))).toBeNull();
+    await run("get_start", "answerer", { start: made.id });
+    await run("post_reply", "answerer", { message: asked.id, text: "Hello." });
+    expect(await waitingAnswer(db, OWNER.id, since)).toBeNull();
+  });
+
+  it("asks an answer for its three parts in the steps every answer start reads", () => {
+    for (const word of ["post_reply", "three parts", "at most three sentences", "no more than three issues", "needs_you", "details", "400 characters"]) expect(START_STEPS.answer).toContain(word);
+    expect(START_STEPS.answer).not.toContain("Keep it short");
   });
 });
