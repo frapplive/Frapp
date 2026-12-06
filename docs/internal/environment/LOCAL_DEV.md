@@ -16,16 +16,16 @@ Bootstrap Supabase + deps: [`scripts/local-dev-setup.sh`](../../../scripts/local
 
 ## Infisical (primary path)
 
-Root scripts wrap apps with `npx infisical run --env=dev --path=/` so secrets come from Infisical’s **`dev`** environment (shown as “Development” in the UI) — no committed `.env.local` files.
+Root scripts wrap apps with `node scripts/infisical.mjs run --env=dev --path=/` (a wrapper that downloads the pinned Infisical CLI on first use and checks its hash; `npm run infisical -- <args>` runs it by hand) so secrets come from Infisical’s **`dev`** environment (shown as “Development” in the UI) — no committed `.env.local` files.
 
-1. **One-time CLI auth:** `npx infisical login` (from repo root is fine).
+1. **One-time CLI auth:** `npm run infisical -- login` (from repo root is fine).
 2. **Populate `dev` in Infisical** with values that match local Supabase (`npm run -s supabase -- status -o env`) plus Stripe/Sentry and other keys listed in [`ENV_REFERENCE.md`](./ENV_REFERENCE.md). Full setup: [`SECRETS_MANAGEMENT.md`](./SECRETS_MANAGEMENT.md).
 
 If `infisical run` fails (no session, wrong project, or API key without `dev` access), use the **fallback** below.
 
 ### Git Bash on Windows
 
-Git Bash rewrites an argument that looks like a POSIX path into a Windows path before `npx` sees it, and `--path=/` qualifies. A command you type, such as `npx infisical run --env=prod --path=/ -- …`, then fails with `Invalid secret path` and `secretPath=C:/Program Files/Git/` in the request. Prefix it with `MSYS_NO_PATHCONV=1`. A value passed on the command line needs the prefix too: `infisical secrets set NAME=$(openssl rand -base64 48)` can produce a value starting with `/`, which would be rewritten without an error. The root `npm run dev:*` scripts are unaffected, because npm runs scripts through `cmd.exe` on Windows by default.
+Git Bash rewrites an argument that looks like a POSIX path into a Windows path before the Infisical CLI sees it, and `--path=/` qualifies. A command you type, such as `npm run infisical -- run --env=prod --path=/ -- …`, then fails with `Invalid secret path` and `secretPath=C:/Program Files/Git/` in the request. Prefix it with `MSYS_NO_PATHCONV=1`. A value passed on the command line needs the prefix too: `infisical secrets set NAME=$(openssl rand -base64 48)` can produce a value starting with `/`, which would be rewritten without an error. The root `npm run dev:*` scripts are unaffected, because npm runs scripts through `cmd.exe` on Windows by default.
 
 ## Ports and URLs
 
