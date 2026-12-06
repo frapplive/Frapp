@@ -2,6 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
 import {
+  LINK_TITLE_RETRY_AFTER_MS,
+  ScheduledWorkProbe,
+} from './scheduled-work-probe.service';
+import {
   CHAT_MESSAGE_LINK_REPOSITORY,
   type IChatMessageLinkRepository,
   type LinkTitleCandidate,
@@ -21,8 +25,6 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * a chapter's: 600 links an hour, shared by every chapter.
  */
 export const LINK_TITLE_BATCH = 10;
-/** How long a read that failed on the way waits before it is tried again. */
-const LINK_TITLE_RETRY_AFTER_MS = 60 * 60 * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -51,10 +53,13 @@ export class LinkTitleSweepService {
     private readonly linkRepo: IChatMessageLinkRepository,
     @Inject(LINK_TITLE_FETCHER)
     private readonly fetcher: ILinkTitleFetcher,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleLinkTitleSweep(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('link_titles'))) return;
     if (this.running) return;
     this.running = true;
     try {

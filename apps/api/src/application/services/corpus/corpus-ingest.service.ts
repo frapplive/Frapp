@@ -47,6 +47,16 @@ import {
 
 const CORPUS_INDEX_RUN_KIND = 'corpus_index';
 const EMBED_TASK = 'corpus.embed';
+
+/**
+ * The fingerprint sources are indexed under now. Also read by
+ * `ScheduledWorkProbe`, which asks whether any source is stale under it.
+ */
+export function currentCorpusFingerprint(): string {
+  const entry = AI_MODEL_CATALOG[EMBED_TASK];
+  return corpusFingerprint(entry.model, entry.dimensions);
+}
+
 /** Stamped on the ledger row of every indexing embed call. */
 const CORPUS_INDEX_PROMPT_VERSION = 'corpus.index@v1';
 
@@ -132,8 +142,7 @@ export class CorpusIngestService implements AiRunHandler, OnModuleInit {
 
   /** What this build's passages are made with. */
   fingerprint(): string {
-    const entry = AI_MODEL_CATALOG[EMBED_TASK];
-    return corpusFingerprint(entry.model, entry.dimensions);
+    return currentCorpusFingerprint();
   }
 
   /**

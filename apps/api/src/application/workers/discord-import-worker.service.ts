@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 import { randomUUID } from 'node:crypto';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -274,6 +275,7 @@ export class DiscordImportWorkerService {
     // Tells the admin who set an import up that it ended: a large server
     // takes hours, and the page says they will hear.
     private readonly notifications: NotificationService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   /**
@@ -326,6 +328,8 @@ export class DiscordImportWorkerService {
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleImportSweep(): Promise<void> {
     try {
+      // One shared read a tick says whether anything is due (#6061).
+      if (!(await this.work.isDue('discord_imports'))) return;
       await this.sweepImports(new Date());
     } catch (error) {
       reportCaughtFailure(this.logger, {

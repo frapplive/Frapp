@@ -2,6 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
 import {
+  GOOGLE_CALENDAR_STATE_KEEP_MS,
+  ScheduledWorkProbe,
+} from './scheduled-work-probe.service';
+import {
   GOOGLE_CALENDAR_REPOSITORY,
   type IGoogleCalendarRepository,
 } from '#domain/repositories/google-calendar.repository.interface';
@@ -22,8 +26,6 @@ const CONCURRENCY = 4;
  * pathological case), so two replicas never write one calendar at once.
  */
 const LEASE_SECONDS = 20 * 60;
-/** Sign-ins kept this long after they expire, then dropped. */
-const STATE_KEEP_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Keeps members' Google Calendars up to date (#3322, step 2;
@@ -48,10 +50,13 @@ export class GoogleCalendarSyncSweepService {
     @Inject(GOOGLE_CALENDAR_REPOSITORY)
     private readonly repo: IGoogleCalendarRepository,
     private readonly sync: GoogleCalendarSyncService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleGoogleCalendarSync(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('google_calendar'))) return;
     if (this.running) return;
     this.running = true;
     try {
@@ -105,7 +110,7 @@ export class GoogleCalendarSyncSweepService {
     }
 
     await this.repo
-      .deleteExpiredStates(new Date(now.getTime() - STATE_KEEP_MS))
+      .deleteExpiredStates(new Date(now.getTime() - GOOGLE_CALENDAR_STATE_KEEP_MS))
       .catch((error: unknown) =>
         this.logger.warn(
           `Could not drop expired Google sign-ins: ${toReportableError(error).message}`,

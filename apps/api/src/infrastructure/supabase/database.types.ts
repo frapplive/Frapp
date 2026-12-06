@@ -1770,6 +1770,21 @@ export interface Database {
         Returns: ChatFormResponse;
       };
       /**
+       * `20261206223750` (#6061). Which every-minute jobs have anything due,
+       * by name (`ScheduledWorkKey`). Read-only; service role only.
+       */
+      scheduled_work_due: {
+        Args: {
+          p_now: string;
+          p_link_title_since: string;
+          p_link_title_retry_before: string;
+          p_link_title_max_attempts: number;
+          p_google_calendar_states_before: string;
+          p_corpus_fingerprint: string;
+        };
+        Returns: string[];
+      };
+      /**
        * `20261106190000` (#585). Backwork search over title, course,
        * department, professor and tags, with trigram typo tolerance, ranked
        * word matches first. One chapter only; at most 50 rows.
