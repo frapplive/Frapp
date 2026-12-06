@@ -246,7 +246,7 @@ A message thread (#3785) opened from the channel shows the same background behin
 - **DMs and group DMs** are always plain.
 - **Choices:** the built-ins Plain, Gold glow, Midnight, Game day, Letters (the chapter's letters, else its initials, as a faint tile) and Holiday (deep evergreen, a soft cranberry glow and light snow, #6149), or an uploaded photo.
   Any of them can be picked by hand at any time of year.
-  Their looks live in `@repo/theme/chat-backgrounds`; the keys are `CHAT_BACKGROUND_KEYS` in `@repo/validation`.
+  Their looks live in `@repo/chat-core/chat-backgrounds`, one set of paints for the legacy look and the new one (the legacy look reads them through `@repo/theme/chat-backgrounds`, bound to its own ground); the keys are `CHAT_BACKGROUND_KEYS` in `@repo/validation`.
 - **Photos** use the `image` upload allowlist and the private `branding` bucket, as the logo does.
   They are not plan-gated: photo upload is a candidate "Frat Max" feature, and `ChatBackgroundService.assertPhotoBackgroundAllowed` is the one hook to gate it once Paul defines that plan.
 - **Reporting is quiet.**
@@ -259,6 +259,8 @@ A message thread (#3785) opened from the channel shows the same background behin
   Every thread text token stays AA over every background.
   Built-ins are measured at their brightest pixel; a photo is blurred and sits under the thread's `--background` at a fixed opacity, chosen for the worst pixel a photo can hold (pure white), so no upload can drop text below AA.
   The guard is `apps/web/components/chat/chat-background-contrast.spec.ts`.
+  The new look keeps backgrounds behind messages (Paul, 2026-12-03, [#6450](https://github.com/frapplive/Frapp/issues/6450)) and has its own guard, `apps/mobile/frapp/chat/chat-background-contrast.spec.ts`, since its text tokens differ.
+  There, the faint text a conversation draws straight on a background (a message's time, a day's line, a deleted message's words) is drawn in the muted text colour instead whenever a background other than Plain shows: the faint colour measures 4.28:1 on Holiday's brightest pixel and 4.30:1 on Hanukkah's.
 - **Always formal** channels (#3787) get no exception: a channel shows its own background or the chapter default either way.
 - **The Holiday season** ([#6149](https://github.com/pdcarlson/Frapp/issues/6149), asked by Winston, 2026-11-26).
   From December 1 to December 26, and on Hanukkah's dates (below), in the viewer's own local date, a channel that shows the chapter default while that default is Plain shows Holiday instead.

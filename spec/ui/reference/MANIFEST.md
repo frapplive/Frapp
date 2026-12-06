@@ -819,6 +819,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 >
 > The wallpaper no longer sits behind the words.
 >
+> *Changed 2026-12-03 by Paul's pick on #6450: backgrounds stay behind messages, as today.* (Drawn on the phone's new chat in #6851, step 4a3b.)
+>
 > Nothing here changes who can see or post in a channel.
 
 **Paul's words and picks** (canvas note `s-r6-scale`)

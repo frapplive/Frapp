@@ -256,6 +256,10 @@ the gate's baseline can't record one.
   The Holiday season's glyphs (a hat, holly, a menorah, each with its own fixed paints) are
   `@repo/chat-core/holiday-flair`: they moved out of `@repo/theme` on 2026-12-05 with the phone's
   new chat (#6851 step 4a2), which draws them, as today's chat on both apps still does.
+  The chat backgrounds' paints are `@repo/chat-core/chat-backgrounds` for the same reason, since
+  2026-12-06 (#6851 step 4a3b): a background is what a chapter picked, so both looks draw the same
+  paints, and each hands in its own ground for the two values that belong to a look (Plain, and the
+  scrim over a photo). `@repo/theme/chat-backgrounds` is those paints bound to the legacy ground.
 
 **Not caught:**
 
@@ -268,7 +272,8 @@ the gate's baseline can't record one.
 - A raw colour written as data in a shared package: the role palette and the event-type hues in
   `@repo/validation` and the accent presets in `@repo/hooks` are stored values (a role's colour, a
   chapter's seed), which is why they are there. So are the Holiday season's glyphs in
-  `@repo/chat-core/holiday-flair`, whose paints the phone's new chat draws as they are (#6851). Whether the new tree draws with them is each family
+  `@repo/chat-core/holiday-flair` and the chat backgrounds in `@repo/chat-core/chat-backgrounds`,
+  whose paints the phone's new chat draws as they are (#6851). Whether the new tree draws with them is each family
   brief's to settle; the token lint holds the new tree's own files, not a value a package hands it.
 
 *Changed 2026-12-02 ([#6447](https://github.com/frapplive/Frapp/issues/6447)): until then web's

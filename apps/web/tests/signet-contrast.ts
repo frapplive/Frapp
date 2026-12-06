@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { applyAlpha, contrastRatio, mixHex, parseHex } from "@repo/color";
 import {
+  CHAPTER_SEED_CORPUS,
   deriveChapterPalette,
   HOUSE_SEED,
   legacyAccentSemanticVars,
@@ -28,37 +29,10 @@ import { ACCENT_SUBTLE_HOVER_MIX, signetDarkTokens } from "@repo/theme/signet";
 
 /**
  * Every distinct color the chapter directory seed has carried, plus the house
- * default.
- *
- * Frozen in code rather than read from `supabase/seed/chapter_directory.csv`.
- * `packages/chapter-theme/src/engine.spec.ts` owns the canonical copy and gives
- * the reasoning: the seed file is real production data that gets edited (it was
- * repaired wholesale in #903), and a suite that read it would change what it
- * asserts whenever that data moved. #1225 is the case in point — it dropped the
- * dead `default_colors.dark` half, which is where 13 of these 18 came from, so
- * a list read from the CSV would now be 5 colors long.
+ * default: `CHAPTER_SEED_CORPUS` in `@repo/chapter-theme`, the one list the
+ * engine's own suite and both looks' guards read (it says why it is frozen).
  */
-export const SEEDS = [
-  "#000000",
-  "#003087",
-  "#006400",
-  "#1F1A15",
-  "#1F4E79",
-  "#472B62",
-  "#4B0082",
-  "#4B1A7E",
-  "#4B2E2E",
-  "#800000",
-  "#8B0000",
-  "#8B4513",
-  "#BF0A30",
-  "#C0C0C0",
-  "#C9A56F",
-  "#CC0000",
-  "#FF69B4",
-  "#FFFFFF",
-  HOUSE_SEED,
-] as const;
+export const SEEDS = CHAPTER_SEED_CORPUS;
 
 /**
  * The fixed half of the palette, read from the token source rather than

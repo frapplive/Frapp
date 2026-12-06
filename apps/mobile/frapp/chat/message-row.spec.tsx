@@ -79,6 +79,7 @@ function kit(over: Partial<RowKit> = {}): RowKit {
   return {
     viewerId: "u2",
     density: "cozy",
+    overBackground: false,
     authorOf: () => ({
       name: "Jordan Ellis",
       src: null,
@@ -343,6 +344,25 @@ describe("a message on the phone, in the new look", () => {
     expect(body.children[at - 1]).toBe("\n");
   });
 
+  it("draws its faint words in muted over a chat background, where faint is too dim", () => {
+    const at = formatClockShort("2026-12-04T18:00:00Z");
+    const plain = draw(message("**gone**", { is_deleted: true }));
+    expect(styleOf(plain, at).color).toBe(color.textFaint);
+    expect(styleOf(plain, MESSAGE_WORDS.deleted).color).toBe(color.textFaint);
+
+    const over = { overBackground: true };
+    const deleted = draw(message("**gone**", { is_deleted: true }), over);
+    expect(styleOf(deleted, at).color).toBe(color.textMuted);
+    expect(styleOf(deleted, MESSAGE_WORDS.deleted).color).toBe(color.textMuted);
+    const edited = draw(
+      message("moved to 7", { edited_at: "2026-12-04T18:02:00Z" }),
+      over,
+    );
+    expect(styleOf(edited, ` ${MESSAGE_WORDS.edited}`).color).toBe(
+      color.textMuted,
+    );
+  });
+
   it("keeps a deleted message's place as plain quiet words", () => {
     const drawn = draw(message("**gone**", { is_deleted: true }));
     expect(screenText(drawn)).toContain(MESSAGE_WORDS.deleted);
@@ -517,7 +537,12 @@ describe("a message on the phone, in the new look", () => {
       expect(rowStyle(last).paddingVertical).toBe(0);
 
       // The first of a longer stack: name above, no face yet, bottom tucked.
-      const first = draw(message("Count me in"), { density: "bubbles" }, true, false);
+      const first = draw(
+        message("Count me in"),
+        { density: "bubbles" },
+        true,
+        false,
+      );
       expect(first.root.findAllByType(Face)).toHaveLength(0);
       const firstCorners = styleOfNode(bubble(first, "bubble-theirs")[0]!);
       expect(firstCorners.borderTopLeftRadius).toBe(radius.bubble);
@@ -613,7 +638,9 @@ describe("a message on the phone, in the new look", () => {
         }),
       });
       expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
-      expect(drawn.root.findAllByProps({ testID: "flair-holly" })).not.toHaveLength(0);
+      expect(
+        drawn.root.findAllByProps({ testID: "flair-holly" }),
+      ).not.toHaveLength(0);
       // The hat rides the face's own box, which sits at the gutter's foot,
       // so it stays on the face rather than at the gutter's top.
       const [hat] = drawn.root.findAll(

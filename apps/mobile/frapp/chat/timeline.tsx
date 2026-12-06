@@ -202,7 +202,10 @@ export function Timeline({
       return (
         <View>
           {item.startsDay ? (
-            <DayLine label={dayDividerLabel(item.row.message.created_at)} />
+            <DayLine
+              label={dayDividerLabel(item.row.message.created_at)}
+              overBackground={kit.overBackground}
+            />
           ) : null}
           {dividerKey === key ? <NewLine /> : null}
           <MessageRow
@@ -234,11 +237,12 @@ export function Timeline({
 
   // The top of the inverted list: older history's state, then what is
   // held back from blocked members.
+  const faint = [styles.faint, kit.overBackground && styles.overBackground];
   const top = (
     <View style={styles.top}>
       {olderError ? (
         <View style={styles.olderFailed}>
-          <Text style={styles.faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
+          <Text style={faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
           <Button
             size="small"
             variant="quiet"
@@ -248,7 +252,7 @@ export function Timeline({
         </View>
       ) : null}
       {heldCount > 0 ? (
-        <Text style={[styles.faint, styles.centred]}>
+        <Text style={[faint, styles.centred]}>
           {MESSAGE_WORDS.hiddenCount(heldCount)}
         </Text>
       ) : null}
@@ -289,12 +293,21 @@ export function Timeline({
   );
 }
 
-function DayLine({ label }: { label: string }) {
+function DayLine({
+  label,
+  overBackground,
+}: {
+  label: string;
+  /** `RowKit.overBackground`: faint words step up to muted. */
+  overBackground: boolean;
+}) {
   if (!label) return null;
   return (
     <View style={styles.line} accessibilityRole="header">
       <View style={styles.rule} />
-      <Text style={styles.lineWords}>{label}</Text>
+      <Text style={[styles.lineWords, overBackground && styles.overBackground]}>
+        {label}
+      </Text>
       <View style={styles.rule} />
     </View>
   );
@@ -389,6 +402,8 @@ const styles = StyleSheet.create({
   },
   ruleStrong: { backgroundColor: color.lineStrong },
   lineWords: { ...text("small", "semibold"), color: color.textFaint },
+  /** Faint words over a chat background (`RowKit.overBackground`). */
+  overBackground: { color: color.textMuted },
   lineNew: { color: color.text },
   pill: {
     position: "absolute",
