@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
@@ -34,7 +27,6 @@ import {
 import { Button } from "../ui/button";
 import { Symbol } from "../ui/symbol";
 import { MessageRow, type RowKit } from "./message-row";
-import { OverBackgroundContext } from "./over-background";
 
 type Item = DecoratedRow<ThreadRow>;
 
@@ -242,13 +234,11 @@ export function Timeline({
 
   // The top of the inverted list: older history's state, then what is
   // held back from blocked members.
-  const overBackground = useContext(OverBackgroundContext);
-  const faint = [styles.faint, overBackground && styles.overBackground];
   const top = (
     <View style={styles.top}>
       {olderError ? (
         <View style={styles.olderFailed}>
-          <Text style={faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
+          <Text style={styles.faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
           <Button
             size="base"
             variant="quiet"
@@ -258,7 +248,7 @@ export function Timeline({
         </View>
       ) : null}
       {heldCount > 0 ? (
-        <Text style={[faint, styles.centred]}>
+        <Text style={[styles.faint, styles.centred]}>
           {MESSAGE_WORDS.hiddenCount(heldCount)}
         </Text>
       ) : null}
@@ -300,14 +290,11 @@ export function Timeline({
 }
 
 function DayLine({ label }: { label: string }) {
-  const overBackground = useContext(OverBackgroundContext);
   if (!label) return null;
   return (
     <View style={styles.line} accessibilityRole="header">
       <View style={styles.rule} />
-      <Text style={[styles.lineWords, overBackground && styles.overBackground]}>
-        {label}
-      </Text>
+      <Text style={styles.lineWords}>{label}</Text>
       <View style={styles.rule} />
     </View>
   );
@@ -402,8 +389,6 @@ const styles = StyleSheet.create({
   },
   ruleStrong: { backgroundColor: color.lineStrong },
   lineWords: { ...text("small", "semibold"), color: color.textFaint },
-  /** Faint words over a chat background (`OverBackgroundContext`). */
-  overBackground: { color: color.textMuted },
   lineNew: { color: color.text },
   pill: {
     position: "absolute",
