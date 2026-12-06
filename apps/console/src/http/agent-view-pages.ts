@@ -34,7 +34,7 @@ const callsHref = (agent: Pick<WorkingAgent, "id">) => `/settings/gateway?sessio
 
 /** What is true of the agent's work, and its symbol: one sentence, made in agent-state.ts. */
 const stateWord = (agent: WorkingAgent) => agent.summary.words;
-const stateSymbol = (agent: WorkingAgent) => status(agent.summary.symbol, stateWord(agent));
+const stateSymbol = (agent: WorkingAgent) => status(agent.summary.symbol, stateWord(agent), agent.summary.until);
 
 /** Where a row opens: a plan waiting for a yes opens its card in the "Needs you" inbox, which is where it is answered; anything else the agent's page. */
 const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card ? `${CARDS_PATH}#card-${agent.planWaiting.card}` : agentHref(agent));

@@ -9,6 +9,7 @@
  * What people wrote is shown as plain text, escaped, never as markdown.
  */
 
+import { isLive } from "../agent-state.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import { ZONE } from "../day.js";
 import type { HubMessage, Thread } from "../hub.js";
@@ -42,6 +43,9 @@ function answerLine(one: Thread, start: StartRow | undefined, now: Date): string
   if (one.answer.problem) return `<div class="hb-st" role="status">${status("bad", "Not asked")}<span>${escapeHtml(one.answer.problem)}</span></div>`;
   if (!start) return "";
   if (start.outcome === "failed") return `<div class="hb-st" role="status">${status("bad", "Not started")}<span>${escapeHtml(failureWords(start.reason ?? "no_answer"))}</span></div>`;
+  // It spins only while an answer can still be on its way (#6950): past that it is said as waiting, not as work.
+  if (!isLive(start.at, now))
+    return `<div class="hb-st" role="status">${status("wt", "No answer yet")}<span>No answer yet, asked ${escapeHtml(clock(start.at))} in ${escapeHtml(start.account)}</span>${stamp(start.at, now)}</div>`;
   return (
     `<div class="hb-st" role="status">${status("run", "Answering")}<span>Claude is on it, asked ${escapeHtml(clock(start.at))} in ${escapeHtml(start.account)}</span>` +
     `${stamp(start.at, now)}</div>`

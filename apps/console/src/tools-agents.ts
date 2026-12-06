@@ -7,8 +7,9 @@
  * other accounts. An agent that was started uses `post_plan`, and stops.
  */
 
+import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
 import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
-import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, WHAT_MOST } from "./gaps.js";
+import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
 import { isLimited, NotStarted, notStartable, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
@@ -100,7 +101,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     keyed: true,
     title: "Start an agent on an issue",
     description:
-      'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". Leave "account" out to use the account whose agents are at work on the fewest issues.',
+      'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". Leave "account" out to use the account whose agents are at work on the fewest issues. ' +
+      'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stalled claim is not live.',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -108,6 +110,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       plan: { type: "integer", description: "For a build: the number of the plan the person said yes to, as list_accounts gives it. A build is refused when another plan waits by then.", min: 1, optional: true },
       account: { type: "string", description: "The account's name, as list_accounts gives it. Leave out to let the console choose.", max: 40, optional: true },
       person: { type: "string", description: "The GitHub login of the account's person, when two people use the same account name.", max: 40, optional: true },
+      again: { type: "boolean", description: "True to start even though an agent is live on the issue. Leave out otherwise: the start is then refused, naming who is on it.", optional: true },
     },
     about: "issue",
     async run(context, args) {
@@ -122,6 +125,13 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         if (!waiting) throw new NotStarted(`No plan is waiting on #${args.issue}. Start with a plan.`);
         throw new NotValid(`A build names the plan it is the yes to. Plan ${waiting.id} waits on #${args.issue}: get_plan reads it, and its number goes in "plan" once a person has said yes to it.`);
       }
+      // An agent live on it makes a second start deliberate (#6950), the same test the issue's page asks with.
+      if (!args.again) {
+        const live = await liveOn(context.db, desk, args.issue, context.now, context.session?.id ?? null);
+        // A start of the same kind still on its way is refused as a second press anyway (starts.ts), with its own reason.
+        if (live.length && !sameKindOnItsWay(live, args.kind))
+          throw new NotStarted(`${liveWords(live, context.now)}, on #${args.issue}. Ask the person you act for; if they want a second agent on it, send again: true.`);
+      }
       const account = args.account ? named(await desk.accounts(), args.account, args.person, context.caller) : null;
       const started = await desk.start({
         kind: args.kind,
@@ -135,7 +145,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       // The start has been made by now, so nothing read for the warning may turn it into a failed call.
       const warnings = await (async () => {
         const plan = args.kind === "build" && args.plan ? await desk.plan(args.plan) : await desk.planFor(args.issue).then((waiting) => (waiting ? desk.plan(waiting.id) : null));
-        return startWarnings(await readKnown(context.db), { githubId: started.accountGithubId, label: started.account }, started.issue ?? args.issue, startWords(found, plan?.body ?? null));
+        return warningLines(startWarnings(await readKnown(context.db), { githubId: started.accountGithubId, label: started.account }, startWords(found, plan?.body ?? null))).map(warningSentence);
       })().catch(() => [] as string[]);
       return {
         start: started.id,

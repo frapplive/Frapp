@@ -39,6 +39,7 @@ export async function readSidebar({ db, cards }: SidebarSource, person: Person, 
     on: agent.workingOn === null ? "No issue named" : `#${agent.workingOn}${agent.title ? ` ${agent.title}` : ""}`,
     words: agent.summary.words,
     symbol: agent.summary.symbol,
+    until: agent.summary.until,
     // Only someone who can act on it is told: the owner answers anyone's and merges, everyone else their own accounts' (cards.ts `mayAnswer`).
     needsPerson: agent.summary.who === "owner" ? person.owner : agent.summary.who === "person" && (person.owner || agent.githubId === person.githubId),
   }));

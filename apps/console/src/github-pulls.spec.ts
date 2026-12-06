@@ -718,7 +718,7 @@ describe("the Pull requests tab and a pull request's page", () => {
 
     // The symbol says which, and for one that is not ready, why; a failure reads differently from a wait.
     expect(html).toContain('<a class="tb" href="/pulls/40"><span class="s ok" role="img" aria-label="Ready to merge" title="Ready to merge"></span>');
-    expect(html).toContain('<a class="tb" href="/pulls/41"><span class="s run" role="img" aria-label="In the merge queue"');
+    expect(html).toContain('<a class="tb" href="/pulls/41"><span class="s wt" role="img" aria-label="In the merge queue"');
     expect(html).toContain('<a class="tb" href="/pulls/42"><span class="s bad" role="img" aria-label="Not ready: 1 of 30 checks failed"');
     expect(html).toContain('<a class="tb" href="/pulls/44"><span class="s wt" role="img" aria-label="Not ready: Checks running, 21 of 30 passed"');
     expect(html).toContain('<span class="x-rv el bad">Conflicts with main</span>');

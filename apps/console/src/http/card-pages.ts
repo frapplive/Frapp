@@ -16,7 +16,7 @@ import type { Stall } from "../stalls.js";
 import { hrefOf } from "../work.js";
 import { stallWords } from "./home-pages.js";
 import { markdown } from "./markdown.js";
-import { releaseWords } from "./work-pages.js";
+import { releaseWords } from "../issue-now.js";
 import { agoInline, count, emptyRow, escapeHtml, face, heading, post, shell, status } from "./pages.js";
 
 export const CARDS_PATH = "/needs-you";

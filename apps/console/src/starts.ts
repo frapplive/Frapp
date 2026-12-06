@@ -232,6 +232,8 @@ export interface Plan {
   bySession: string | null;
   postedAt: Date;
   state: "waiting" | "built" | "replaced";
+  /** Its open decision card, if it has one (cards.ts). */
+  card: number | null;
 }
 
 /**
@@ -336,6 +338,8 @@ export interface Starts {
   planPosted(issue: number, body: string, by: { githubId: number; login: string; label: string; session: string | null }, card?: PlanCard): Promise<number>;
   plansWaiting(limit?: number): Promise<Plan[]>;
   planFor(issue: number): Promise<Plan | null>;
+  /** When the newest plan on an issue was posted, whatever became of it: a plan start posted before then has done its work (issue-now.ts). */
+  lastPlanAt(issue: number): Promise<Date | null>;
   /** One plan by its number, with its words, whatever became of it. */
   plan(id: number): Promise<PlanText | null>;
   /**
@@ -401,8 +405,11 @@ interface PlanRecord {
   by_session: string | null;
   posted_at: Stamp;
   state: Plan["state"];
+  card: string | number | null;
 }
-const PLAN_COLUMNS = "p.id, p.issue, i.title, p.by_login, p.by_label, p.by_session, p.posted_at, p.state";
+const PLAN_COLUMNS =
+  "p.id, p.issue, i.title, p.by_login, p.by_label, p.by_session, p.posted_at, p.state, " +
+  "(select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card";
 const PLAN_FROM = "from console.agent_plans p left join console.github_items i on i.number = p.issue ";
 const PLAN_SELECT = `select ${PLAN_COLUMNS} ${PLAN_FROM}`;
 const toPlan = (row: PlanRecord): Plan => ({
@@ -414,6 +421,7 @@ const toPlan = (row: PlanRecord): Plan => ({
   bySession: row.by_session,
   postedAt: date(row.posted_at),
   state: row.state,
+  card: row.card === null || row.card === undefined ? null : Number(row.card),
 });
 
 /**
@@ -689,6 +697,11 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       return rows.map(toPlan);
     },
     planFor: (issue) => planFor(issue),
+    async lastPlanAt(issue) {
+      const { rows } = await db.query<{ at: Date | string | null }>("select max(posted_at) as at from console.agent_plans where issue = $1", [issue]);
+      const at = rows[0]?.at ?? null;
+      return at === null ? null : new Date(at);
+    },
     async steps(id, caller, session) {
       return db.transaction(async (tx) => {
         const { rows } = await tx.query<{ kind: AnyKind; issue: number | null; message: string | number | null; account_github_id: string | number; account_label: string; bound_session: string | null; created_at: Stamp }>(

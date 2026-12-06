@@ -383,6 +383,7 @@ export const SCRIPT = `(() => {
       const next = held;
       held = null;
       swap(next);
+      lapses();
     };
     const load = async () => {
       if (loading) {
@@ -416,6 +417,16 @@ export const SCRIPT = `(() => {
       window.clearTimeout(wait);
       wait = window.setTimeout(load, 250);
     };
+    // A running symbol is true only until a time (pages.ts, status with until): an agent that goes quiet announces nothing,
+    // so the page fetches itself again when the soonest one lapses, and the spinner it drew stops.
+    let lapse = 0;
+    const lapses = () => {
+      window.clearTimeout(lapse);
+      const times = [...document.querySelectorAll("[data-until]")].map((node) => Number(node.dataset.until)).filter((at) => at > 0);
+      if (!times.length) return;
+      lapse = window.setTimeout(refresh, Math.min(2147483000, Math.max(1000, Math.min(...times) - Date.now() + 1000)));
+    };
+    lapses();
     // What was held for the person is put in once they are done with it.
     for (const name of ["focusout", "input", "toggle", "close", "click", "keyup"]) document.addEventListener(name, () => window.setTimeout(settle, 0), true);
     // Quiet while live. The stream is ended every few minutes and comes straight back, so a drop is said only once

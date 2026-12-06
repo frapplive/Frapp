@@ -42,7 +42,7 @@ const pullRow = (pull: PullRow, now: Date) =>
 function agentRow(agent: WorkingAgent, now: Date): string {
   const word = agent.summary.words;
   return (
-    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.summary.symbol, word)}` +
+    `<a class="r t" href="${agent.workingOn === null ? "/agents" : hrefOf({ isPull: false, number: agent.workingOn })}">${status(agent.summary.symbol, word, agent.summary.until)}` +
     `<div class="bx"><div class="ttl"><span class="tt el${agent.workingOn === null ? " mu" : ""}">${escapeHtml(agent.workingOn === null ? "No issue named" : (agent.title ?? `Issue ${agent.workingOn}`))}</span></div>` +
     `<div class="mt mid gap"><span class="who">${face(agent.label, true, true)}</span><span class="el">${escapeHtml(agent.label)} · ${startLead(agent)}${escapeHtml(word)}` +
     (agent.workingOn === null ? "" : ` · ${number(agent.workingOn)}`) +

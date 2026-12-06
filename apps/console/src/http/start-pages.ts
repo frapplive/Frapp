@@ -8,8 +8,8 @@
  */
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
-import { isQuiet, sessionKey } from "../agent-state.js";
-import type { Gap, Reach } from "../gaps.js";
+import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
+import { warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import { failureWords, isLimited, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
@@ -17,7 +17,7 @@ import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
 import { usageOf, type AccountUsage } from "../usage.js";
-import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, startLead, status } from "./pages.js";
+import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, startLead, status, type Symbol } from "./pages.js";
 
 export const ACCOUNTS_PATH = "/settings/accounts";
 export const ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
@@ -25,6 +25,8 @@ export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
 export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
 export const REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
 const labelLink = (path: string, label: string) => escapeHtml(`${path}?${new URLSearchParams({ label }).toString()}`);
+/** The id of an account's row on Starting agents, so a warning elsewhere can link to it. */
+export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
 /** Where a person makes the scheduled task, in their own Claude account. */
 const TASKS_URL = "https://claude.ai/code/routines";
 
@@ -40,36 +42,53 @@ const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan"
 
 /**
  * A start's mark follows the work, not the call (#6875 item 11): Anthropic
- * taking the start is not the plan being done. A start whose session has not
- * checked in is "Starting", and plainly "Started" once it is long past.
- * Once its session checks in, its issue's page shows that session's own row
- * instead. A test start is done when it is started.
+ * taking the start is not the plan being done. It spins only while it can
+ * still be on its way (#6950): asked, or started with its session not yet
+ * checked in, for at most `LIVE_MINUTES`. After that a start no session has
+ * answered "Did not check in". Long past the quiet hours, what became of it
+ * is no longer known here (its session may have aged off the page), so it is
+ * plainly "Started". Once its session checks in, its issue's page shows that
+ * session's own row instead. A test start is done when it is started.
  */
-function startMark(start: StartRow, now: Date): string {
-  if (start.outcome === "failed") return status("bad", "Not started");
-  if (start.outcome === "asked") return status("run", "Starting");
+export function startState(start: StartRow, now: Date, sessionsKnown = false): { symbol: Symbol; word: string; said: boolean } {
+  if (start.outcome === "failed") return { symbol: "bad", word: "Not started", said: false };
+  if (start.outcome === "asked") return isLive(start.at, now) ? { symbol: "run", word: "Starting", said: false } : { symbol: "bad", word: "No answer from Anthropic", said: true };
   // A test and an answer have no issue page to say more: once started, that is all there is to show here.
-  if (start.kind === "test" || start.kind === "answer") return status("ok", "Started");
-  // Long since started with no session on the page: whatever it did is no longer known here, so it is neither working nor done.
-  return isQuiet(start.at, now) ? status("idle", "Started") : status("run", "Starting");
+  if (start.kind === "test" || start.kind === "answer") return { symbol: "ok", word: "Started", said: false };
+  if (isLive(start.at, now)) return { symbol: "run", word: "Starting", said: false };
+  // Only where the page holds the sessions on the issue (its Agents section, where a start with a session is that session's row) is "did not check in" known.
+  if (!sessionsKnown || isQuiet(start.at, now)) return { symbol: "idle", word: "Started", said: false };
+  return { symbol: "bad", word: "Did not check in", said: true };
 }
 
 /** One start, as a row: its number (the one a person says, and `list_starts` answers), what it was for, where, who asked, and how far it got. */
-function startRow(session: Session, start: StartRow, now: Date, { withIssue = true }: { withIssue?: boolean } = {}): string {
+function startRow(
+  session: Session,
+  start: StartRow,
+  now: Date,
+  { withIssue = true, sessionsKnown = false, answered = null }: { withIssue?: boolean; sessionsKnown?: boolean; answered?: "plan" | "session" | null } = {},
+): string {
   const what =
     withIssue && start.issue !== null
       ? `<a class="tt el" href="${hrefOf({ isPull: false, number: start.issue })}">${escapeHtml(start.title ?? `Issue ${start.issue}`)}</a><span class="mono mu">#${start.issue}</span>`
       : `<span class="tt el">${KIND_WORD[start.kind]}</span>`;
   const by = start.byAgent ? `${start.by} (${start.byAgent})` : start.by;
   const lead = withIssue && start.issue !== null ? `${KIND_WORD[start.kind]} · ` : "";
-  const failed = start.outcome === "failed" ? ` · ${failureWords(start.reason ?? "")}` : "";
+  // A plan start whose plan was posted did its work; one whose session has left the issue did check in, so neither spins nor "did not check in".
+  const state =
+    answered === "plan"
+      ? ({ symbol: "ok", word: "Plan posted", said: true } as const)
+      : answered === "session"
+        ? ({ symbol: "idle", word: "Checked in, since left this issue", said: true } as const)
+        : startState(start, now, sessionsKnown);
+  const failed = start.outcome === "failed" ? ` · ${failureWords(start.reason ?? "")}` : state.said ? ` · ${state.word}` : "";
   // A session's page opens only for the Claude account it runs in, so only that account's person is given the link.
   const open =
     start.sessionUrl && start.accountLogin === session.login
       ? `<a class="btn gh sm op" href="${escapeHtml(start.sessionUrl)}" rel="noreferrer" title="Open session">${icon("out")}<span class="x-lbl">Open session</span></a>`
       : "";
   return (
-    `<div class="r t sr">${startMark(start, now)}` +
+    `<div class="r t sr">${status(state.symbol, state.word, state.symbol === "run" ? new Date(start.at.getTime() + LIVE_MINUTES * 60_000) : null)}` +
     `<div class="bx"><div class="ttl">${what}</div>` +
     // What Anthropic answered is read whole, so a failed start's line is not cut short.
     `<div class="mt${failed ? "" : " el"}">${startLead({ start: start.id })}${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
@@ -150,7 +169,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       const stored = account.setAt ? ` · Address stored ${agoInline(account.setAt, data.now)}` : "";
       return (
         // A row with a button gives its words the whole width on a phone, and its controls the line under them (styles.ts `.ac`).
-        `<div class="r t us${onRow ? " ac" : ""}">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
+        `<div class="r t us${onRow ? " ac" : ""}" id="${escapeHtml(accountAnchor(account))}">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
         `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>${account.ready ? promptLine(account) : ""}${reachLines(account, data)}` +
         // Its usage, and for its own person the control that marks it at its limit (a person marks no one else's).
         `${usage ? usageLines(usage, data.now) : ""}${usage && own ? limitControl(session, account.label, usage, data.now) : ""}</div>` +
@@ -364,17 +383,13 @@ export interface IssueAgents {
   plan: Plan | null;
   /** The sessions at work on it (on an epic, on anything under it), started from the console or checked in by themselves. */
   agents: readonly WorkingAgent[];
-  /** What an account that could be started is said to lack for this issue (gaps.ts `startWarnings`): said before a press, never a refusal. */
-  warnings?: readonly string[];
+  /** What the accounts that could be started are said to lack for this issue (gaps.ts `startWarnings`), once per connector: said before a press, never a refusal. */
+  warnings?: readonly WarningLine[];
+  /** Who is live on it now (issue-now.ts `liveWords`), when someone is: a start then asks first. */
+  live?: string | null;
+  /** Starts that reached a session since gone from the issue, or whose plan was posted (issue-now.ts `answeredStarts`). */
+  answered?: ReadonlyMap<number, "plan" | "session">;
 }
-
-/**
- * Whether a start made this session: by the link Anthropic answered with,
- * else by its account and issue for a session that began after the start
- * was made.
- */
-const madeBy = (start: StartRow, agent: WorkingAgent) =>
-  start.sessionUrl && agent.sessionLink ? sessionKey(start.sessionUrl) === sessionKey(agent.sessionLink) : agent.label === start.account && agent.workingOn === start.issue && agent.startedAt >= start.at;
 
 /**
  * An issue's one Agents section (#6875 item 3): a row for each agent on it,
@@ -392,6 +407,8 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;
+  // While an agent is live on it, a press asks first (start-http.ts), and the menu says so before the press (#6950).
+  const asks = data.live ? " (asks first)" : "";
   const verb = kind === "build" ? "Build the plan" : "Plan it";
   const control = data.refusal
     ? ""
@@ -403,12 +420,12 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
           `<input type="hidden" name="kind" value="${kind}">` +
             // The yes is to the plan on this page: a newer one posted since is not built by this press.
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
-            choice("", `${verb}, any free account`, ready.every(full)) +
-            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${isLimited(account, now) ? " (at its limit)" : ""}`, full(account))).join(""),
+            choice("", `${verb}, any free account${asks}`, ready.every(full)) +
+            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${isLimited(account, now) ? " (at its limit)" : asks}`, full(account))).join(""),
           " data-once",
         ) +
         // A plan can be asked for again while one waits: the new one replaces it.
-        (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", "Plan it again", ready.every(full))}`, " data-once") : "") +
+        (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", `Plan it again${asks}`, ready.every(full))}`, " data-once") : "") +
         `</div></details>`
       : `<a class="btn gh sm off" href="${ACCOUNTS_PATH}" title="No Claude account can be started yet">Start an agent</a>`;
   // A session tied to its start only by its account and issue (it checked in with no link, or Anthropic answered with none)
@@ -424,9 +441,14 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
         `<div class="mt el">${escapeHtml(data.plan.byLabel)} · ${escapeHtml(agoInline(data.plan.postedAt, now))}</div></div></div>`
       : "";
   const total = agents.length + loose.length + (plan ? 1 : 0);
-  const rows = plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false })).join("");
+  const rows = plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
+  // A guess from the issue's words, said as one, with each account linked to its row in Settings, where its connectors are listed.
+  const linked = (line: WarningLine) =>
+    warningParts(line, (account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`).join("; ");
   const warned = data.warnings?.length
-    ? `<div class="grp">${data.warnings.map((words) => `<div class="r" role="note">${status("wt", "Before you start")}<span class="fx">${escapeHtml(words)}</span></div>`).join("")}</div>`
+    ? `<div class="grp">${data.warnings
+        .map((line) => `<div class="r" role="note">${status("wt", "Before you start")}<span class="fx">${escapeHtml(warningLead(line))} ${linked(line)}.</span></div>`)
+        .join("")}</div>`
     : "";
-  return `<section class="st"><div class="sec">Agents${total ? ` <span class="n">${total}</span>` : ""}<span class="tail mid">${control}</span></div>${warned}<div class="grp">${rows || emptyRow("None started.")}</div></section>`;
+  return `<section class="st" id="agents"><div class="sec">Agents${total ? ` <span class="n">${total}</span>` : ""}<span class="tail mid">${control}</span></div>${warned}<div class="grp">${rows || emptyRow("None started.")}</div></section>`;
 }
