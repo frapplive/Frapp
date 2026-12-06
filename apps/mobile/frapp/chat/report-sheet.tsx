@@ -18,7 +18,7 @@ import { Button } from "../ui/button";
 import { TextArea } from "../ui/field";
 import { Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { toast } from "../ui/toast";
+import { toast, toastLine } from "../ui/toast";
 
 type ChatReportReason = (typeof REPORT_REASON_OPTIONS)[number]["reason"];
 
@@ -106,11 +106,6 @@ export function ReportSheet({
       </ScrollView>
     </Sheet>
   );
-}
-
-/** A title and its line as one toast line, as web's `toastLine` joins them. */
-function toastLine(title: string, body: string): string {
-  return /[.!?]$/.test(title) ? `${title} ${body}` : `${title}. ${body}`;
 }
 
 const styles = StyleSheet.create({

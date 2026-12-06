@@ -143,29 +143,34 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
   const frequent = useFrequentEmoji();
   const tone = useSkinTone();
   const list = useRef<SectionList<Line, Section>>(null);
-  const sections = useMemo(
-    () => pickerLines(emojiPickerSections(search, { frequent, tone })),
-    [search, frequent, tone],
-  );
-  const layout = useMemo(() => pickerLayout(sections), [sections]);
+  // What the catalogue's search reads: words of only spaces are no search.
+  const searching = search.trim() !== "";
   // The browsing sections, for the symbols row, kept while a search is
   // typed: a symbol pressed then clears the search and lands on its section.
   const browsing = useMemo(
     () => emojiPickerSections("", { frequent, tone }),
     [frequent, tone],
   );
+  const sections = useMemo(
+    () =>
+      pickerLines(
+        searching ? emojiPickerSections(search, { frequent, tone }) : browsing,
+      ),
+    [searching, search, frequent, tone, browsing],
+  );
+  const layout = useMemo(() => pickerLayout(sections), [sections]);
   // The symbol of the section at the top of the list wears the colour. The
   // list refuses a new callback once mounted, so one reads the latest
   // search and sections through a ref.
-  const latest = useRef({ search, browsing });
+  const latest = useRef({ searching, browsing });
   useEffect(() => {
-    latest.current = { search, browsing };
-  }, [search, browsing]);
+    latest.current = { searching, browsing };
+  }, [searching, browsing]);
   const [onViewable] = useState(
     () =>
       ({ viewableItems }: { viewableItems: ViewToken<Line>[] }) => {
         const first = viewableItems[0]?.section as Section | undefined;
-        if (latest.current.search || !first) return;
+        if (latest.current.searching || !first) return;
         const at = latest.current.browsing.findIndex(
           (section) => section.key === first.key,
         );
@@ -179,8 +184,9 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
     requestAnimationFrame(() =>
       list.current?.scrollToLocation({
         sectionIndex,
+        // Item 0 is the section's name itself, so this sets the name at
+        // the top with no offset of its own.
         itemIndex: 0,
-        viewOffset: HEADER_HEIGHT,
         animated: false,
       }),
     );
@@ -310,7 +316,7 @@ function EmojiGrid({ onPick }: { onPick: (emoji: string) => void }) {
             size="base"
             symbol={SECTION_SYMBOL[section.name] ?? "smileys"}
             label={section.name}
-            tone={!search && index === topSection ? "on" : "plain"}
+            tone={!searching && index === topSection ? "on" : "plain"}
             onPress={() => jump(index)}
           />
         ))}

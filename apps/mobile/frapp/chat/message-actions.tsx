@@ -29,7 +29,7 @@ import { recordEmojiUse } from "@/lib/chat/emoji-choices";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { toast } from "../ui/toast";
+import { toast, toastLine } from "../ui/toast";
 import { EmojiPicker } from "./emoji-picker";
 import {
   MessageSheet,
@@ -70,8 +70,9 @@ export type MessageActionsInput = {
  * realtime are untouched.
  *
  * Reply and Edit need the new composer to stage a reply or an edit, which
- * it doesn't yet; their rows come with it (#6990). Reply in a
- * thread, Remind me, Forward and Close poll come with their screens.
+ * it doesn't yet; their rows come with it (#6990). Reply in a thread waits
+ * for 4c, Remind me for 4d, Forward for 4i, and Close poll for the poll
+ * card and its plus (4f, 4g).
  */
 export function useMessageActions(input: MessageActionsInput): {
   openActions: (message: ChatMessage) => void;
@@ -152,7 +153,7 @@ export function useMessageActions(input: MessageActionsInput): {
     });
     const id = acting.id;
     const failed = (title: string) => (error: unknown) =>
-      toast({ line: `${title}. ${errorCopy(error)}` });
+      toast({ line: toastLine(title, errorCopy(error)) });
     const copy = (text: string, done: string) =>
       void Clipboard.setStringAsync(text).then(
         () => toast({ line: done }),
@@ -250,7 +251,10 @@ export function useMessageActions(input: MessageActionsInput): {
                 if (id) {
                   void remove(id).catch((error: unknown) =>
                     toast({
-                      line: `${DELETE_MESSAGE_FAILED_TITLE}. ${errorCopy(error)}`,
+                      line: toastLine(
+                        DELETE_MESSAGE_FAILED_TITLE,
+                        errorCopy(error),
+                      ),
                     }),
                   );
                 }

@@ -102,11 +102,20 @@ function frequentSnapshot(): readonly string[] {
   return ranked.list;
 }
 
+/**
+ * How many emoji the phone's press-and-hold row offers before its +: up to
+ * six of the member's frequent emoji (Paul's pick on #6735, 2026-12-03;
+ * web's hover toolbar keeps four). A new member sees the four defaults.
+ */
+export const PHONE_QUICK_ROW = 6;
+
 let quick: { from: readonly string[]; list: readonly string[] } | null = null;
 
 function quickSnapshot(): readonly string[] {
   const from = frequentSnapshot();
-  if (quick?.from !== from) quick = { from, list: quickReactionsFrom(from) };
+  if (quick?.from !== from) {
+    quick = { from, list: quickReactionsFrom(from, PHONE_QUICK_ROW) };
+  }
   return quick.list;
 }
 
@@ -115,7 +124,10 @@ export function useFrequentEmoji(): readonly string[] {
   return useSyncExternalStore(subscribe, frequentSnapshot, frequentSnapshot);
 }
 
-/** The quick reactions: the member's top four, else the four defaults. */
+/**
+ * The press-and-hold row's quick reactions: the member's top six, topped up
+ * from the four defaults while they have fewer (`PHONE_QUICK_ROW`).
+ */
 export function useQuickReactions(): readonly string[] {
   return useSyncExternalStore(subscribe, quickSnapshot, quickSnapshot);
 }

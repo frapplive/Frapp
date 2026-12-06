@@ -12,6 +12,7 @@ import {
 } from "@repo/chat-core/emoji-recent";
 import { SKIN_TONE_STORAGE_KEY } from "@repo/chat-core/emoji-skin";
 import {
+  PHONE_QUICK_ROW,
   chooseSkinTone,
   recordEmojiUse,
   resetEmojiChoicesForTests,
@@ -88,8 +89,9 @@ describe("the member's emoji choices on the phone", () => {
       [SKIN_TONE_STORAGE_KEY]: "3",
     });
     const seen = await readHooks();
+    // Up to six on the phone's row: the two of theirs, then the defaults.
     expect(seen.quick.slice(0, 2)).toEqual(["🎉", "😂"]);
-    expect(seen.quick).toHaveLength(QUICK_REACTIONS.length);
+    expect(seen.quick).toHaveLength(PHONE_QUICK_ROW);
     expect(seen.tone).toBe(3);
   });
 

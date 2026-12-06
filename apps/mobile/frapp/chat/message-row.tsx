@@ -1,5 +1,6 @@
 import { memo, useContext, useMemo, type ReactNode } from "react";
 import {
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -346,6 +347,9 @@ export const MessageRow = memo(function MessageRow({
   return (
     <Pressable
       accessible
+      // The row takes the touch now, so the list under it no longer closes
+      // the keyboard on a tap: it does that itself, as it did before.
+      onPress={dismissKeyboard}
       onLongPress={
         opens
           ? () => {
@@ -404,6 +408,8 @@ export const MessageRow = memo(function MessageRow({
     </Pressable>
   );
 });
+
+const dismissKeyboard = () => Keyboard.dismiss();
 
 /** One emoji's reaction on a message: who reacted, in stored order. */
 type ReactionEntry = {

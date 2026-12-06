@@ -6,7 +6,7 @@ import {
 } from "@repo/chat-core/message-menu";
 import { CHAT_PICKER_WORDS, MESSAGE_MENU_WORDS } from "@repo/validation";
 import { useQuickReactions } from "@/lib/chat/emoji-choices";
-import { color, radius, size, text } from "../theme";
+import { color, radius, size, space, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { type MenuEntry, MenuSheet } from "../ui/menu";
 import { useAccent } from "../ui/provider";
@@ -33,8 +33,8 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
 
 /**
  * What each row does on the phone. A row whose screen hasn't landed in the
- * new chat yet has no handler and isn't drawn, so no dead row ships (#6978:
- * Reply in a thread waits for 4c, Remind me for 4d, Forward for 4i).
+ * new chat yet has no handler and isn't drawn, so no dead row ships (#6978;
+ * which rows wait, and for what: `useMessageActions`).
  */
 export type MessageSheetHandlers = Partial<Record<MessageMenuRowId, () => void>>;
 
@@ -72,9 +72,9 @@ export function messageSheetEntries(
 /**
  * A message's press-and-hold sheet on the phone (#6978, R6Phones): web's
  * message menu as a sheet that stands where the keyboard would, so the
- * message stays in view, lit, above it. The reactions sit at its head: the
- * member's four most used emoji (or the four defaults), each one press, then
- * the picker; under them the rows, with the rare ones a scroll away and
+ * message stays in view, lit, above it. The reactions sit at its head: up
+ * to six of the member's most used emoji (or the four defaults), each one
+ * press, then the picker; under them the rows, with the rare ones a scroll away and
  * Report last. A screen reader's escape, a tap outside or a drag down
  * closes it.
  */
@@ -126,7 +126,8 @@ export function MessageSheet({
 
 /**
  * The sheet's head: the quick reactions in Noto, then the picker's way in,
- * as round buttons a thumb can reach across the sheet (R6Phones).
+ * as round buttons a thumb can reach across the sheet (R6Phones). Seven
+ * fit across a phone; on a narrow one they shrink alike, never wrap.
  */
 function QuickReactions({
   mine,
@@ -179,10 +180,15 @@ function QuickReactions({
 
 const styles = StyleSheet.create({
   // The sheet's head already sits inside the screen's inset.
-  row: { flexDirection: "row", justifyContent: "space-between" },
+  row: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: space[1],
+  },
   reaction: {
-    width: size.controlLarge,
-    height: size.controlLarge,
+    flex: 1,
+    maxWidth: size.controlLarge,
+    aspectRatio: 1,
     borderRadius: radius.full,
     alignItems: "center",
     justifyContent: "center",
