@@ -8,7 +8,7 @@ import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } f
 import { MARK_PNG_SIZE } from "../mark-raster.js";
 import { meter } from "./charts.js";
 import { markOf } from "./marks.js";
-import type { InvestigateView } from "../investigations.js";
+import type { InvestigateView } from "../investigate-view.js";
 import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";

@@ -29,7 +29,7 @@ import { PRIORITY_WORD } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { releaseWords } from "../issue-now.js";
 import { agoInline, count, emptyRow, escapeHtml, face, findingHref, heading, icon, investigateParts, post, shell, status } from "./pages.js";
-import type { InvestigateView } from "../investigations.js";
+import type { InvestigateView } from "../investigate-view.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 import { splitMeter } from "./charts.js";
 import type { Symbol } from "./pages.js";

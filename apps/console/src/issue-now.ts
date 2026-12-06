@@ -11,7 +11,7 @@
 import { isLive, LIVE_MINUTES, madeBy, openPullState, QUIET_HOURS, sessionKey, type Who } from "./agent-state.js";
 import { agentsOn, type WorkingAgent } from "./agent-talk.js";
 import type { Db } from "./db.js";
-import type { InvestigateView } from "./investigations.js";
+import type { InvestigateView } from "./investigate-view.js";
 import type { Symbol } from "./http/pages.js";
 import type { StartRow, Starts } from "./starts.js";
 import type { Stall } from "./stalls.js";
