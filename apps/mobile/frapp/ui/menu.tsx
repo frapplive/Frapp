@@ -204,7 +204,7 @@ export function Menu({ at, entries, onClose }: MenuProps) {
       <Animated.View
         entering={FadeIn.duration(motion.micro.duration)}
         exiting={FadeOut.duration(motion.micro.duration)}
-        style={[styles.menu, { maxWidth: widest }, place]}
+        style={[styles.surface, styles.menu, { maxWidth: widest }, place]}
         accessibilityRole="menu"
         accessibilityViewIsModal
         onAccessibilityEscape={onClose}
@@ -430,15 +430,17 @@ export function LongPress({
 }
 
 const styles = StyleSheet.create({
-  menu: {
-    position: "absolute",
-    minWidth: size.menu,
+  surface: {
     padding: space[1.5],
     borderRadius: radius.pane,
     borderWidth: 1,
     borderColor: color.lineStrong,
     backgroundColor: color.float,
     ...elevation("float"),
+  },
+  menu: {
+    position: "absolute",
+    minWidth: size.menu,
   },
   row: {
     flexDirection: "row",
@@ -474,3 +476,15 @@ const styles = StyleSheet.create({
   },
   held: { backgroundColor: color.fillHover },
 });
+
+/**
+ * The menu's own surface, row and line, for a list that floats like a menu
+ * but isn't one: the composer's `@` and `+` list (#6996), the twin of web's,
+ * whose rows are web's menu rows.
+ */
+export const menuParts = {
+  surface: styles.surface,
+  row: styles.row,
+  rowHeld: styles.rowHeld,
+  line: styles.line,
+};

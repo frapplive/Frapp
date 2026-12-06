@@ -51,6 +51,7 @@ const GLYPH = {
   hours: "clock",
   upload: "upload",
   minutes: "file-text",
+  document: "file-text",
   photo: "image",
   poll: "bar-chart-2",
   invite: "user-plus",

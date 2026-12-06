@@ -1,8 +1,25 @@
+import { useRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { COMPOSER_WORDS } from "@repo/validation";
+import {
+  COMPOSER_WORDS,
+  type DraftPicks,
+  type MentionPick,
+} from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
+import { MentionList } from "./mention-list";
+import { type ComposerMentions, useMentionList } from "./use-mention-list";
+
+/** What a send hands the channel: the body, and what the `@` and `+` wrote. */
+export type ComposerSend = {
+  /** The words, each `+` label picked as its record's token. */
+  body: string;
+  /** The people picked with `@` that the words still name (#3835). */
+  mentionPicks: MentionPick[];
+  /** The words as typed, for the draft if the send can't be queued. */
+  restoreText: string;
+};
 
 /**
  * The one-row composer on the phone (#6851, the phone's half of
@@ -11,8 +28,12 @@ import { Symbol } from "../ui/symbol";
  * (`useChatChannel().draft`), so it survives leaving and coming back.
  *
  * Offline it stays open: a message goes to the outbox and is sent when the
- * connection is back (realtime-resilience rule 6). The plus, `@` and `+`
- * come in their own steps (4g, 4h).
+ * connection is back (realtime-resilience rule 6).
+ *
+ * `@` mentions a person or a role and `+` links an event, task or document
+ * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
+ * picks live in the channel's draft with its words (#6844). The plus comes
+ * in its own step (4g).
  */
 export function Composer({
   placeholder,
@@ -21,19 +42,46 @@ export function Composer({
   onSend,
   canSend,
   error,
+  mentions,
+  draftPicks,
+  onDraftPicksChange,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
   draft: string;
   onDraft: (body: string) => void;
   /** Sends the draft; the channel's hook empties it once queued. */
-  onSend: () => void;
+  onSend: (send: ComposerSend) => void;
   /** False until chat is ready on this phone (the viewer resolving). */
   canSend: boolean;
   /** A send the outbox refused, in plain words. */
   error: string | null;
+  /** Who `@` offers here (`useComposerMentions`). */
+  mentions: ComposerMentions | null | undefined;
+  /** The draft's `@` and `+` picks, kept with its words. */
+  draftPicks?: DraftPicks;
+  onDraftPicksChange?: (change: (held: DraftPicks) => DraftPicks) => void;
 }) {
   const accent = useAccent();
+  const field = useRef<TextInput>(null);
+  const list = useMentionList({
+    field,
+    text: draft,
+    write: onDraft,
+    mentions,
+    draftPicks,
+    onDraftPicksChange,
+  });
+  const send = () => {
+    // As web's: the words trimmed, then each `+` label as its token.
+    const shown = draft.trim();
+    onSend({
+      body: list.bodyFor(shown),
+      mentionPicks: list.picksFor(shown),
+      restoreText: shown,
+    });
+    list.clearPicks();
+  };
   const empty = draft.trim().length === 0;
   const ready = canSend && !empty;
   return (
@@ -43,10 +91,14 @@ export function Composer({
           {error}
         </Text>
       ) : null}
+      {list.open ? (
+        <MentionList rows={list.rows} mentions={mentions} onPick={list.pick} />
+      ) : null}
       <View style={styles.bar}>
         <TextInput
+          ref={field}
           value={draft}
-          onChangeText={onDraft}
+          {...list.fieldProps}
           placeholder={placeholder}
           placeholderTextColor={color.textFaint}
           accessibilityLabel={placeholder}
@@ -59,7 +111,7 @@ export function Composer({
           accessibilityHint={empty ? COMPOSER_WORDS.nothingToSend : undefined}
           accessibilityState={{ disabled: !ready }}
           disabled={!ready}
-          onPress={onSend}
+          onPress={send}
           style={[
             styles.send,
             { backgroundColor: ready ? accent.primary : color.fillField },

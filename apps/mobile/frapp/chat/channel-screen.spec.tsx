@@ -21,6 +21,10 @@ const state = vi.hoisted(() => ({
     unblocked: new Set<string>(),
     cleared: new Set<string>(),
   },
+  /** Draws the conversation again, as `useChatChannel`'s state would. */
+  rerender: (() => undefined) as () => void,
+  /** Who the composer's `@` offers (`useMentionPickerSources`). */
+  pickerMembers: [] as { user_id: string; display_name: string }[],
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
 }));
@@ -74,6 +78,18 @@ vi.mock("@repo/hooks", async () => {
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
     useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
+    useMentionPickerSources: () => ({
+      members: state.pickerMembers,
+      roles: [],
+    }),
+    useChannelMembers: () => ({ data: [] }),
+    useRecordMentionsOn: () => ({
+      tasks: false,
+      events: false,
+      documents: false,
+      any: false,
+    }),
+    useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -112,9 +128,18 @@ vi.mock("@/frapp/ui/toast", async () => ({
   )),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
-vi.mock("@/lib/chat/use-chat-channel", () => ({
-  useChatChannel: () => state.chat,
-}));
+vi.mock("@/lib/chat/use-chat-channel", async () => {
+  const { useReducer } = await import("react");
+  return {
+    // Draws again when a test's stand-in changes the channel's state, as
+    // the hook's own state would.
+    useChatChannel: () => {
+      const [, bump] = useReducer((count: number) => count + 1, 0);
+      state.rerender = bump;
+      return state.chat;
+    },
+  };
+});
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
     thread: {
@@ -206,6 +231,7 @@ describe("a channel on the phone", () => {
     state.roleColors = {};
     state.toasts = [];
     state.background = {};
+    state.pickerMembers = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -224,6 +250,8 @@ describe("a channel on the phone", () => {
       canSend: true,
       draft: "",
       setDraft: vi.fn(),
+      draftPicks: { people: [], links: [] },
+      setDraftPicks: vi.fn(),
       send: vi.fn(async () => true),
       sendError: null,
       connection: "live",
@@ -342,7 +370,50 @@ describe("a channel on the phone", () => {
     await draw();
     expect(send().props.disabled).toBe(false);
     await press(COMPOSER_WORDS.send);
-    expect(state.chat.send).toHaveBeenCalledWith("On my way");
+    expect(state.chat.send).toHaveBeenCalledWith("On my way", {
+      mentionPicks: null,
+      restoreText: "On my way",
+    });
+  });
+
+  it("keeps an @ pick in the channel's draft and sends it beside the words (#6996)", async () => {
+    state.pickerMembers = [{ user_id: "u1", display_name: "Jordan Ellis" }];
+    // The channel's draft, as `useChatChannel` keeps it (#6844).
+    state.chat = {
+      ...state.chat,
+      setDraft: vi.fn((body: string) => {
+        state.chat = { ...state.chat, draft: body };
+        state.rerender();
+      }),
+      setDraftPicks: vi.fn((change: (held: unknown) => unknown) => {
+        state.chat = {
+          ...state.chat,
+          draftPicks: change(state.chat.draftPicks),
+        };
+        state.rerender();
+      }),
+    };
+    await draw();
+    const field = () =>
+      tree!.root.find((node) => (node.type as unknown) === "TextInput");
+    await act(async () => field().props.onFocus());
+    await act(async () => field().props.onChangeText("ride? @jo"));
+    const row = tree!.root.find(
+      (node) =>
+        node.props.testID === "mention-row-member-u1" &&
+        (node.type as unknown) === "Pressable",
+    );
+    await act(async () => row.props.onPress());
+    expect(state.chat.draft).toBe("ride? @Jordan Ellis ");
+    expect(state.chat.draftPicks).toEqual({
+      people: [{ user_id: "u1", label: "Jordan Ellis" }],
+      links: [],
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(state.chat.send).toHaveBeenCalledWith("ride? @Jordan Ellis", {
+      mentionPicks: [{ user_id: "u1", label: "Jordan Ellis" }],
+      restoreText: "ride? @Jordan Ellis",
+    });
   });
 
   it("names the channel in the composer's placeholder", async () => {

@@ -1,0 +1,494 @@
+import { useState } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  DocumentMentionOption,
+  EventMentionOption,
+  TaskMentionOption,
+} from "@repo/hooks";
+
+const state = vi.hoisted(() => ({
+  tasksOn: true,
+  eventsOn: false,
+  documentsOn: false,
+  tasks: [] as TaskMentionOption[],
+  events: [] as EventMentionOption[],
+  documents: [] as DocumentMentionOption[],
+  now: new Date("2026-11-28T12:00:00"),
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async () => {
+  const { taskMentionFacts } = await vi.importActual<
+    typeof import("@repo/hooks/task-mentions")
+  >("@repo/hooks/task-mentions");
+  const { recordMentionFact } = await vi.importActual<
+    typeof import("@repo/hooks/record-mentions")
+  >("@repo/hooks/record-mentions");
+  const { recordMentionSuggestions, taskMentionSuggestions } =
+    await vi.importActual<typeof import("@repo/validation")>(
+      "@repo/validation",
+    );
+  return {
+    taskMentionFacts,
+    recordMentionFact,
+    useChapterAccent: () => null,
+    useNowDate: () => state.now,
+    useRecordMentionsOn: () => ({
+      tasks: state.tasksOn,
+      events: state.eventsOn,
+      documents: state.documentsOn,
+      any: state.tasksOn || state.eventsOn || state.documentsOn,
+    }),
+    useRecordMentionOptions: (query: string | null, now: Date) => ({
+      options:
+        query === null
+          ? []
+          : recordMentionSuggestions(
+              {
+                tasks: state.tasksOn
+                  ? taskMentionSuggestions(state.tasks, query)
+                  : [],
+                events: state.eventsOn ? state.events : [],
+                documents: state.documentsOn ? state.documents : [],
+              },
+              query,
+              now,
+            ),
+      isLoading: false,
+    }),
+  };
+});
+
+import {
+  COMPOSER_WORDS,
+  mentionRoleHint,
+  NO_DRAFT_PICKS,
+  recordMentionToken,
+  taskMentionToken,
+  type DraftPicks,
+} from "@repo/validation";
+import { Composer, type ComposerSend } from "@/frapp/chat/composer";
+import type { ComposerMentions } from "@/frapp/chat/use-mention-list";
+import { menuParts } from "@/frapp/ui/menu";
+import { FrappUi } from "@/frapp/ui/provider";
+import { drawnText } from "@/test/screen-text";
+
+/**
+ * The phone composer's `@` and `+` lists, step 4h of #6851 (#6996), the
+ * twin of web's (`apps/web/frapp/chat/mention-list.spec.tsx` and
+ * `task-links.spec.tsx`): the same rows in the same order, the same text a
+ * pick writes, and the same send. Which rows and the label and token rules
+ * are `@repo/validation`'s, specced there; this is the list around them.
+ */
+
+const RIDE = "11111111-1111-4111-8111-111111111111";
+const RISK = "22222222-2222-4222-8222-222222222222";
+const MEETING = "33333333-3333-4333-8333-333333333333";
+const POLICY = "44444444-4444-4444-8444-444444444444";
+
+const task = (
+  id: string,
+  title: string,
+  extra: Partial<TaskMentionOption> = {},
+): TaskMentionOption => ({
+  id,
+  title,
+  done: false,
+  due_date: null,
+  due_at: null,
+  status: "TODO",
+  assignee_id: null,
+  assignee_name: null,
+  ...extra,
+});
+
+const MENTIONS: ComposerMentions = {
+  members: [
+    { user_id: "u1", display_name: "Cole Hartman", avatar_url: null },
+    { user_id: "u2", display_name: "Ben Castillo", avatar_url: null },
+    { user_id: "u3", display_name: "Maya Kim", avatar_url: null },
+  ],
+  roles: [
+    { role_id: "r1", name: "Cabinet", mentionable: true, member_count: 6 },
+    { role_id: "r3", name: "Alumni", mentionable: false, member_count: 40 },
+    // The whole channel says who it reaches, never a count.
+    { role_id: "r4", name: "everyone", mentionable: true, member_count: 26 },
+  ],
+  spacedNames: ["Cole Hartman", "Ben Castillo", "Maya Kim"],
+  titleOf: (id) => (id === "u1" ? "Recruitment Chair" : null),
+  avatarFor: () => null,
+  avatarTintFor: () => ({ fill: "#333", text: "#eee" }),
+};
+
+/**
+ * Where the channel keeps the draft (`useChatChannel().draft` and
+ * `draftPicks`, #6844): it outlives a composer, as the stored draft
+ * outlives the screen.
+ */
+let kept: { draft: string; picks: DraftPicks };
+
+function Harness({ onSend }: { onSend: (send: ComposerSend) => void }) {
+  const [draft, setDraft] = useState(kept.draft);
+  const [picks, setPicks] = useState(kept.picks);
+  return (
+    <FrappUi>
+      <Composer
+        placeholder="Message # general"
+        draft={draft}
+        onDraft={(body) => {
+          kept.draft = body;
+          setDraft(body);
+          if (!body) {
+            kept.picks = NO_DRAFT_PICKS;
+            setPicks(NO_DRAFT_PICKS);
+          }
+        }}
+        onSend={(send) => {
+          onSend(send);
+          // The channel empties the draft and its picks once queued.
+          kept = { draft: "", picks: NO_DRAFT_PICKS };
+          setDraft("");
+          setPicks(NO_DRAFT_PICKS);
+        }}
+        canSend
+        error={null}
+        mentions={MENTIONS}
+        draftPicks={picks}
+        onDraftPicksChange={(change) => {
+          kept.picks = change(kept.picks);
+          setPicks(kept.picks);
+        }}
+      />
+    </FrappUi>
+  );
+}
+
+let tree: ReactTestRenderer | undefined;
+const onSend = vi.fn();
+
+beforeEach(() => {
+  kept = { draft: "", picks: NO_DRAFT_PICKS };
+  onSend.mockReset();
+  state.tasksOn = true;
+  state.eventsOn = false;
+  state.documentsOn = false;
+  state.now = new Date("2026-11-28T12:00:00");
+  state.events = [
+    {
+      id: MEETING,
+      name: "Risk committee meeting",
+      start_time: "2026-12-01T19:00:00",
+    },
+  ];
+  state.documents = [
+    { id: POLICY, title: "Risk management policy", created_at: null },
+  ];
+  state.tasks = [
+    task(RIDE, "Ride list for formal", { assignee_name: "Cole Hartman" }),
+    task(RISK, "Risk policy sign-off", { done: true }),
+  ];
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+const draw = async () => {
+  await act(async () => {
+    tree = create(<Harness onSend={onSend} />);
+  });
+};
+const field = () =>
+  tree!.root.find((node) => (node.type as unknown) === "TextInput");
+const focus = async () => act(async () => field().props.onFocus());
+const blur = async () => act(async () => field().props.onBlur());
+/** Typing: the keyboard writes the words, the caret at their end. */
+const type = async (words: string) => {
+  await act(async () => {
+    field().props.onChangeText(words);
+    field().props.onSelectionChange({
+      nativeEvent: { selection: { start: words.length, end: words.length } },
+    });
+  });
+};
+const list = () =>
+  tree!.root.findAll((node) => node.props.testID === "mention-list")[0] ?? null;
+const rows = () =>
+  tree!.root.findAll(
+    (node) =>
+      typeof node.props.testID === "string" &&
+      node.props.testID.startsWith("mention-row-") &&
+      (node.type as unknown) === "Pressable",
+  );
+const options = () => rows().map((row) => drawnText(row));
+const pickRow = async (index: number) =>
+  act(async () => rows()[index]!.props.onPress());
+const send = async () => {
+  const button = tree!.root.find(
+    (node) =>
+      (node.type as unknown) === "Pressable" &&
+      node.props.accessibilityLabel === COMPOSER_WORDS.send,
+  );
+  await act(async () => button.props.onPress());
+};
+
+describe("the phone composer's @ list (R6Composer)", () => {
+  it("lists people first with their titles, then the roles that can be pinged with how many each reaches", async () => {
+    await draw();
+    await focus();
+    await type("@");
+    expect(list()!.props.accessibilityLabel).toBe(COMPOSER_WORDS.mentionList);
+    expect(options()).toEqual([
+      "CHCole HartmanRecruitment Chair",
+      "BCBen Castillo",
+      "MKMaya Kim",
+      "Cabinet6 people",
+    ]);
+    // A line between the people and the roles, and nowhere else.
+    const lines = list()!.findAll(
+      (node) => node.props.style === menuParts.line,
+    );
+    expect(lines).toHaveLength(1);
+    // A role the member may not ping is never offered.
+    expect(options().some((row) => row.includes("Alumni"))).toBe(false);
+  });
+
+  it("says who @everyone reaches rather than counting it", async () => {
+    await draw();
+    await focus();
+    await type("@ev");
+    expect(options()).toEqual([`everyone${mentionRoleHint("everyone")}`]);
+  });
+
+  it("narrows as the name is typed, and isn't drawn when nothing matches", async () => {
+    await draw();
+    await focus();
+    await type("ride with @be");
+    expect(options()).toEqual(["BCBen Castillo"]);
+    await type("ride with @zz");
+    expect(list()).toBeNull();
+  });
+
+  it("writes the name picked and sends the person beside the words", async () => {
+    await draw();
+    await focus();
+    await type("ride with @be");
+    await pickRow(0);
+    expect(field().props.value).toBe("ride with @Ben Castillo ");
+    expect(list()).toBeNull();
+    await type("ride with @Ben Castillo tomorrow");
+    await send();
+    expect(onSend).toHaveBeenCalledWith({
+      body: "ride with @Ben Castillo tomorrow",
+      mentionPicks: [{ user_id: "u2", label: "Ben Castillo" }],
+      restoreText: "ride with @Ben Castillo tomorrow",
+    });
+  });
+
+  it("picks a role, which sends no person", async () => {
+    await draw();
+    await focus();
+    await type("@cab");
+    await pickRow(0);
+    expect(field().props.value).toBe("@Cabinet ");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "@Cabinet", mentionPicks: [] }),
+    );
+  });
+
+  it("drops a pick whose name was taken back out of the words", async () => {
+    await draw();
+    await focus();
+    await type("@be");
+    await pickRow(0);
+    await type("never mind");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "never mind", mentionPicks: [] }),
+    );
+  });
+
+  it("doesn't open on a draft that came back, or while the field isn't focused", async () => {
+    kept.draft = "ask @be";
+    await draw();
+    await focus();
+    expect(list()).toBeNull();
+    await blur();
+    await type("ask @ben");
+    expect(list()).toBeNull();
+  });
+
+  it("sends the person picked in a draft that came back (#6844)", async () => {
+    await draw();
+    await focus();
+    await type("@co");
+    await pickRow(0);
+    act(() => tree!.unmount());
+    expect(kept.picks.people).toEqual([
+      { user_id: "u1", label: "Cole Hartman" },
+    ]);
+
+    await draw();
+    expect(field().props.value).toBe("@Cole Hartman ");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mentionPicks: [{ user_id: "u1", label: "Cole Hartman" }],
+      }),
+    );
+  });
+
+  it("isn't offered inside an email address", async () => {
+    await draw();
+    await focus();
+    await type("mail cole@ma");
+    expect(list()).toBeNull();
+  });
+});
+
+describe("the phone composer's + list (R6Composer)", () => {
+  it("lists the tasks the member can see, open ones first, each with who has it or Done", async () => {
+    await draw();
+    await focus();
+    await type("+");
+    expect(list()!.props.accessibilityLabel).toBe("Tasks to link");
+    expect(options()).toEqual([
+      "Ride list for formalCole Hartman",
+      "Risk policy sign-offDone",
+    ]);
+  });
+
+  it("opens on a + that starts a word only, and never beside an open @ list", async () => {
+    await draw();
+    await focus();
+    await type("2 +1 a+b ");
+    expect(list()).toBeNull();
+    // An @ list stands alone: the + list never opens beside it.
+    await type("@maya");
+    expect(list()!.props.accessibilityLabel).toBe(COMPOSER_WORDS.mentionList);
+    expect(options()).toEqual(["MKMaya Kim"]);
+  });
+
+  it("is never offered while the chapter has every kind off", async () => {
+    state.tasksOn = false;
+    await draw();
+    await focus();
+    await type("+");
+    expect(list()).toBeNull();
+  });
+
+  it("writes + and the title, and sends the task's token in its place", async () => {
+    await draw();
+    await focus();
+    await type("read this before saturday +ri");
+    await pickRow(0);
+    expect(field().props.value).toBe(
+      "read this before saturday +Ride list for formal ",
+    );
+    expect(list()).toBeNull();
+    // Typing on after a pick never reopens the list on the pick's `+`.
+    await type("read this before saturday +Ride list for formal list");
+    expect(list()).toBeNull();
+    await send();
+    expect(onSend).toHaveBeenCalledWith({
+      body: `read this before saturday ${taskMentionToken(RIDE)} list`,
+      mentionPicks: [],
+      restoreText: "read this before saturday +Ride list for formal list",
+    });
+  });
+
+  it("leaves a label the member changed as their words, which link nothing", async () => {
+    await draw();
+    await focus();
+    await type("+ri");
+    await pickRow(0);
+    await type("+Ride list for formals");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: "+Ride list for formals" }),
+    );
+  });
+
+  it("sends the task's token for a draft that came back (#6844)", async () => {
+    await draw();
+    await focus();
+    await type("+rid");
+    await pickRow(0);
+    act(() => tree!.unmount());
+    expect(kept.picks.links).toEqual([
+      { kind: "task", id: RIDE, label: "+Ride list for formal" },
+    ]);
+
+    await draw();
+    expect(field().props.value).toBe("+Ride list for formal ");
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: taskMentionToken(RIDE) }),
+    );
+    // Sent: the words and the picks are both spent.
+    expect(kept).toEqual({ draft: "", picks: NO_DRAFT_PICKS });
+  });
+
+  it("spends the picks with the send: the same words typed again link nothing", async () => {
+    await draw();
+    await focus();
+    await type("+ri");
+    await pickRow(0);
+    await send();
+    await type("+Ride list for formal");
+    await send();
+    expect(onSend).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: "+Ride list for formal" }),
+    );
+  });
+});
+
+describe("events and documents in the phone's + list (#6843)", () => {
+  beforeEach(() => {
+    state.eventsOn = true;
+    state.documentsOn = true;
+  });
+
+  it("lists an event with its day, then tasks, then a document, as the board does", async () => {
+    await draw();
+    await focus();
+    await type("read this before saturday +ri");
+    expect(list()!.props.accessibilityLabel).toBe(
+      "Events, tasks and documents to link",
+    );
+    expect(options()).toEqual([
+      "Risk committee meetingTuesday, December 1",
+      "Ride list for formalCole Hartman",
+      "Risk policy sign-offDone",
+      "Risk management policyDocument",
+    ]);
+  });
+
+  it("writes + and the name for each pick, and sends each record's own token", async () => {
+    await draw();
+    await focus();
+    await type("+risk c");
+    await pickRow(0);
+    expect(field().props.value).toBe("+Risk committee meeting ");
+    await type("+Risk committee meeting see +risk man");
+    await pickRow(0);
+    expect(field().props.value).toBe(
+      "+Risk committee meeting see +Risk management policy ",
+    );
+    await send();
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: `${recordMentionToken("event", MEETING)} see ${recordMentionToken("document", POLICY)}`,
+      }),
+    );
+  });
+});
