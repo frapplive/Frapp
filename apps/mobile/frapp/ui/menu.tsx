@@ -251,7 +251,13 @@ type MenuSheetProps = {
    * The thing the menu is for, at the head of the sheet: a file's row, a
    * message's reactions (R4Phones2, R6Phones).
    */
-  head: ReactNode;
+  head?: ReactNode;
+  /**
+   * In the head's place, where the rows are one row's own choices: what is
+   * being chosen, with Done beside it ("Remind me", where web opens a
+   * submenu).
+   */
+  title?: string;
   /** What the sheet is, for a screen reader: the thing's name. */
   label: string;
   /** How tall the sheet stands (`Sheet`'s `height`). */
@@ -268,12 +274,19 @@ export function MenuSheet({
   entries,
   onClose,
   head,
+  title,
   label,
   height = "fit",
 }: MenuSheetProps) {
   return (
-    <Sheet open={open} onClose={onClose} label={label} height={height}>
-      <View style={styles.sheetHead}>{head}</View>
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={title}
+      label={label}
+      height={height}
+    >
+      {title ? null : <View style={styles.sheetHead}>{head}</View>}
       <ScrollView
         accessibilityRole="menu"
         indicatorStyle={scrollbar.indicatorOnPhone}
