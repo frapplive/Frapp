@@ -189,6 +189,8 @@
   --radius-mark: 6px;
   --radius-bar: 3px;
   --radius-sheet: 30px;
+  --radius-bubble: 18px;
+  --radius-bubble-tucked: 6px;
   --radius-button: 9999px;
   --radius-field: 9999px;
   --radius-full: 9999px;
@@ -265,6 +267,7 @@
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;
   --opacity-pressed: 0.6;
+  --opacity-in-flight: 0.6;
 
   /* Motion: the four classes. A bare `transition` is the micro class */
   --transition-duration-micro: 120ms;
