@@ -173,7 +173,7 @@ export function ChannelList({
       <View style={styles.rule} />
       <IconButton
         symbol="filter"
-        size="small"
+        size="base"
         label={filtersOn ? FILTER_CHANNELS_ON_LABEL : FILTER_CHANNELS_LABEL}
         tone={filtersOn ? "on" : "plain"}
         held={filterMenu.at !== null}
