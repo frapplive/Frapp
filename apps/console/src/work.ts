@@ -12,7 +12,7 @@
 import type { Db } from "./db.js";
 import { once } from "./timing.js";
 
-type Label = { name: string; color: string };
+export type Label = { name: string; color: string };
 
 /** Where an issue stands. The first five are open; the last two are closed. */
 export type WorkState = "in_review" | "in_progress" | "backlog" | "triage" | "parked" | "done" | "dropped";
@@ -56,6 +56,8 @@ const pullStateOf = (row: { state: string; draft: boolean; merged_at: unknown })
 const epicName = (title: string) => title.replace(/^\s*(?:\[epic\]|epic:)\s*/i, "");
 
 const HUMAN = /^\s*(?:\[[^\]]*\]\s*)*\[human\]\s*/i;
+/** An issue's title as a page writes it: without an "[Epic]" lead or a `[human]` tag. */
+export const plainTitle = (title: string) => epicName(title).replace(HUMAN, "");
 
 /** A `[human]` issue is done by a person, by hand; the tag is shown as a chip, not in the title. */
 const byHand = (title: string, labels: readonly Label[]) => isByHand(title, names(labels));
@@ -364,101 +366,8 @@ export async function issueChoices(db: Db): Promise<IssueChoices> {
         "where not i.is_pull and i.state = 'open' group by i.number, i.title order by count(*) filter (where c.state = 'open') desc, i.number limit 60",
     ),
   ]);
-  return { areas: areas.map((row) => row.name), epics: epics.map((row) => ({ number: row.number, title: epicName(row.title).replace(HUMAN, "") })) };
+  return { areas: areas.map((row) => row.name), epics: epics.map((row) => ({ number: row.number, title: plainTitle(row.title) })) };
 }
-
-// ── Roadmap ──────────────────────────────────────────────────────────────────
-
-export interface RoadmapNode {
-  number: number;
-  title: string;
-  state: WorkState;
-  /** An epic: an issue with issues under it. */
-  children: RoadmapNode[];
-  /** Issues under this one at any depth that are finished, and all of them; ones closed as not planned are in neither. */
-  done: number;
-  total: number;
-  /** When work on it started and, once nothing under it is open, when it ended. */
-  startedAt: Date;
-  endedAt: Date | null;
-}
-
-export interface Roadmap {
-  /** Open epics that are under no other epic, the ones with work under way first. */
-  epics: RoadmapNode[];
-  /** How many epics are finished, which the page counts and does not list. */
-  finished: number;
-}
-
-interface TreeRecord {
-  number: number;
-  title: string;
-  state: string;
-  state_reason: string | null;
-  labels: Label[];
-  parent_number: number | null;
-  created_at: Date | string;
-  closed_at: Date | string | null;
-}
-
-const ACTIVE: ReadonlySet<WorkState> = new Set<WorkState>(["in_review", "in_progress"]);
-/** Unfinished work first, the furthest along at the top; then what is done. */
-const STATE_ORDER: Record<WorkState, number> = { in_review: 0, in_progress: 1, backlog: 2, triage: 3, parked: 4, done: 5, dropped: 6 };
-
-export async function roadmap(db: Db): Promise<Roadmap> {
-  const { rows } = await db.query<TreeRecord>(
-    "select i.number, i.title, i.state, i.state_reason, i.labels, i.parent_number, i.created_at, i.closed_at from console.github_items i " +
-      "where not i.is_pull and (i.parent_number is not null or exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull))",
-  );
-  const byNumber = new Map(rows.map((row) => [row.number, row]));
-  const childrenOf = new Map<number, TreeRecord[]>();
-  for (const row of rows) {
-    if (row.parent_number === null || !byNumber.has(row.parent_number)) continue;
-    const list = childrenOf.get(row.parent_number);
-    if (list) list.push(row);
-    else childrenOf.set(row.parent_number, [row]);
-  }
-
-  // GitHub refuses a sub-issue loop, but a copy read in the middle of a move could hold one.
-  const build = (row: TreeRecord, above: ReadonlySet<number>): RoadmapNode => {
-    const state = stateOf(row);
-    const path = new Set(above).add(row.number);
-    const children = (childrenOf.get(row.number) ?? [])
-      .filter((child) => !path.has(child.number))
-      .map((child) => build(child, path))
-      .sort((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state] || a.number - b.number);
-    let done = 0;
-    let total = 0;
-    let startedAt = new Date(row.created_at);
-    let endedAt: Date | null = row.closed_at ? new Date(row.closed_at) : null;
-    let open = row.state === "open";
-    for (const child of children) {
-      if (child.children.length > 0) {
-        done += child.done;
-        total += child.total;
-      } else if (child.state !== "dropped") {
-        total += 1;
-        if (child.state === "done") done += 1;
-      }
-      if (child.startedAt < startedAt) startedAt = child.startedAt;
-      if (child.endedAt === null) open = open || child.state !== "dropped";
-      else if (!endedAt || child.endedAt > endedAt) endedAt = child.endedAt;
-    }
-    return { number: row.number, title: epicName(row.title).replace(HUMAN, ""), state, children, done, total, startedAt, endedAt: open ? null : endedAt };
-  };
-
-  const tops = rows.filter((row) => childrenOf.has(row.number) && (row.parent_number === null || !byNumber.has(row.parent_number)));
-  const built = tops.map((row) => build(row, new Set()));
-  const active = (node: RoadmapNode): boolean => ACTIVE.has(node.state) || node.children.some(active);
-  const open = built.filter((node) => node.state !== "done" && node.state !== "dropped");
-  return {
-    epics: open.sort((a, b) => Number(active(b)) - Number(active(a)) || b.total - b.done - (a.total - a.done) || a.number - b.number),
-    finished: built.length - open.length,
-  };
-}
-
-/** True when an epic, or anything under it, is being worked on now. */
-export const underWay = (node: RoadmapNode): boolean => ACTIVE.has(node.state) || node.children.some(underWay);
 
 // ── Pull requests ────────────────────────────────────────────────────────────
 
@@ -565,11 +474,11 @@ export interface PullBoard {
 }
 
 /** The columns of `console.github_pulls` a page reads, for a query that joins it as `p`. All null when there is no row. */
-const FACT_COLUMNS =
+export const FACT_COLUMNS =
   "p.head_ref, p.base_ref, p.additions, p.deletions, p.changed_files, p.mergeable, p.mergeable_state, p.auto_merge, " +
   "p.checks_total, p.checks_passed, p.checks_failed, p.checks_running, p.failed_checks, p.review, p.in_queue, p.read_at as facts_read_at";
 
-interface FactRecord {
+export interface FactRecord {
   head_ref: string | null;
   base_ref: string | null;
   additions: number | null;
@@ -588,7 +497,7 @@ interface FactRecord {
   facts_read_at: Date | string | null;
 }
 
-const factsOf = (record: FactRecord): PullFacts | null =>
+export const factsOf = (record: FactRecord): PullFacts | null =>
   record.facts_read_at === null
     ? null
     : {
@@ -760,7 +669,7 @@ const LINKED_COLUMNS = "number, title, is_pull, state, state_reason, draft, merg
 
 const toLinked = (record: LinkedRecord): Linked => ({
   number: record.number,
-  title: record.is_pull ? record.title : epicName(record.title).replace(HUMAN, ""),
+  title: record.is_pull ? record.title : plainTitle(record.title),
   isPull: record.is_pull,
   state: record.is_pull ? pullStateOf(record) : stateOf(record),
 });
@@ -784,6 +693,8 @@ export async function startFacts(db: Db, numbers: readonly number[]): Promise<Ma
   );
 }
 
+/** Unfinished work first, the furthest along at the top; then what is done. */
+const STATE_ORDER: Record<WorkState, number> = { in_review: 0, in_progress: 1, backlog: 2, triage: 3, parked: 4, done: 5, dropped: 6 };
 const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);
 
 export async function item(db: Db, number: number): Promise<Item | null> {

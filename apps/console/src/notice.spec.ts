@@ -228,6 +228,7 @@ describe("every POST route a person presses", () => {
     { name: "write in the Hub", path: "/hub/dev", form: { text: "Hello" }, code: "message_sent" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
     { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
+    { name: "park an epic on the Roadmap", path: "/roadmap/3/park", form: { back: "/roadmap?tab=quiet" }, code: "parked" },
     { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
     { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
     { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },

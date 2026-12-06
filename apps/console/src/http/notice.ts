@@ -49,6 +49,7 @@ export const NOTICES = {
   limit_cleared: { done: "Limit cleared", again: "Limit already cleared" },
   answered: { done: "Answer sent", again: "Already answered" },
   released: { done: "Released #N", again: "#N was already released" },
+  parked: { done: "Parked #N", again: "#N is already parked" },
   granted: { done: "Marked granted", again: "Already marked granted" },
   message_sent: { done: "Message sent", again: "Message already sent" },
   asked_again: { done: "Asked @Claude again", again: "Already asked again" },
