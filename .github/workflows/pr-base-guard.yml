@@ -14,14 +14,17 @@ name: PR base guard
 # PR that would otherwise have zero checks now has exactly one, and that one
 # turns red the moment the base is not `main`.
 #
-# Since #1340 there is exactly one legal base. `production` used to be the
-# second, and this guard is MORE necessary now, not less: with a single base
-# there is no longer a legitimate reason to retarget a PR, so any base that is
-# not `main` is a mistake by definition.
+# Since #1340 `main` is the only long-lived branch. Since #7032 a PR may also
+# be stacked: its base is the head branch of another OPEN PR, and it waits there
+# until that PR merges and GitHub retargets it to `main`
+# (AGENTS.md § Stacked pull requests). Such a PR passes this job with a notice
+# saying it runs no CI and must not be queued until it targets `main`. Any
+# other base is still a mistake by definition, and still red.
 #
 # Deliberately minimal action surface, matching ci-wake.yml and
-# pr-base-sync.yml: no checkout, no npm, no third-party action. It reads one
-# field off the event payload, so it cannot be taken down by the runner-setup
+# pr-base-sync.yml: no checkout, no npm, no third-party action. It reads the
+# base off the event payload and, only when that is not `main`, makes one
+# read-only `gh api` call, so it cannot be taken down by the runner-setup
 # infra failures the other watchdogs exist to absorb.
 
 on:
@@ -33,6 +36,8 @@ on:
 
 permissions:
   contents: read
+  # One read of the open PRs, to tell a stacked PR from a mistargeted one.
+  pull-requests: read
 
 concurrency:
   group: pr-base-guard-${{ github.event.pull_request.number }}
@@ -43,22 +48,39 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Reject a base that is not main
+      - name: Reject a base that is not main or an open PR's branch
         env:
           # Through env, never inlined into the script: a branch name is
           # attacker-controlled text on a fork PR.
           BASE_REF: ${{ github.event.pull_request.base.ref }}
+          REPO: ${{ github.repository }}
+          OWNER: ${{ github.repository_owner }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          below=""
+          if [ "$BASE_REF" != "main" ]; then
+            # The open PR whose head is this PR's base, if there is one. A
+            # failed read leaves `below` empty, which keeps the job red: the
+            # guard fails closed.
+            below=$(gh api -X GET "repos/$REPO/pulls" -f state=open \
+              -f head="$OWNER:$BASE_REF" --jq '.[0].number // empty' || true)
+          fi
           case "$BASE_REF" in
             main)
               echo "Base branch is 'main' — CI, Docs checks, and Links all run on this PR."
               ;;
             *)
+              if [ -n "$below" ]; then
+                echo "::notice title=Stacked on #$below::Base is #$below's branch. CI, Docs checks and Links do not run until #$below merges and GitHub retargets this PR to main. Never queue it before then."
+                echo "Stacked on #$below. See AGENTS.md § Stacked pull requests."
+                exit 0
+              fi
               echo "::error title=PR targets the wrong base::Base is '$BASE_REF', not 'main'."
               cat <<'MSG'
 
-          This PR does not target `main`, so CI, Docs checks, and Links are
+          This PR does not target `main`, and its base is not the branch of an
+          open PR (a stacked PR's base is), so CI, Docs checks, and Links are
           ALL skipped on it — their `on.pull_request.branches` filter matches the
           PR base, and `main` is the only base in that list.
 
@@ -66,14 +88,14 @@ jobs:
           MERGED. The commits would land only on the base feature branch. They
           would NOT reach `main`, and no CI would ever have run on them.
 
-          Fix: retarget this PR's base to `main` (Edit -> base branch). If it is a
-          stacked slice, rebase or cherry-pick the slice onto current `origin/main`
-          and open it against `main` instead. `main` is the only sanctioned base:
-          the `production` branch was retired in #1340, and production is now
-          deployed from `main` by the `Deploy production` workflow.
+          Fix: retarget this PR's base to `main` (Edit -> base branch), or to
+          the branch of the open PR it is stacked on. If the PR below it was
+          closed without merging, retarget to `main` and merge `main` in. The
+          `production` branch was retired in #1340, and production is deployed
+          from `main` by the `Deploy production` workflow.
 
           Background: docs/ci-cd/pr-babysitting.md
-          § "CI branch filters: never target a feature branch"
+          § "CI branch filters: a PR runs CI only against main"
           MSG
               exit 1
               ;;

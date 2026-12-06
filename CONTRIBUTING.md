@@ -26,11 +26,10 @@ feature/xyz ──PR──▶ main (staging) ──manual dispatch──▶ prod
 
 - **Never commit directly** to `main`. All changes go through PRs.
 - **Feature branches** are created from `main` and target `main` via PR.
-- **`main` is the only legal PR base** (enforced by `pr-base-guard.yml`). Never target another
-  feature branch: `pull_request.branches` is only `[main]`, so a stacked PR skips CI, and a
-  squash-merge can show MERGED while `origin/main` never receives the work. Re-land by
-  cherry-picking onto `origin/main`. Playbook:
-  [`pr-babysitting.md`](docs/ci-cd/pr-babysitting.md#ci-branch-filters-never-target-a-feature-branch)
+- **A PR's base is `main`, or the branch of the open PR it is stacked on** (enforced by
+  `pr-base-guard.yml`). A stacked PR runs no CI and is never merged until GitHub retargets it
+  to `main`: [`AGENTS.md` § Stacked pull requests](AGENTS.md#stacked-pull-requests). Why:
+  [`pr-babysitting.md`](docs/ci-cd/pr-babysitting.md#ci-branch-filters-a-pr-runs-ci-only-against-main)
   (incidents #1120, #1123–#1125).
 - **Production is deployed by naming a commit**, not by merging a branch — run the
   **Deploy production** workflow with the SHA you want live. It refuses any commit that

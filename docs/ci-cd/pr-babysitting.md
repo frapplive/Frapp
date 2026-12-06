@@ -8,7 +8,7 @@ runner setup ("Failed to resolve action download info. Error: Service Unavailabl
 step was "Set up job"), six sibling jobs were cancelled without ever getting a runner, and the
 watching session was never woken — the PR sat silent for ~2h until a human noticed.
 
-## CI branch filters: never target a feature branch
+## CI branch filters: a PR runs CI only against main
 
 `on.pull_request.branches` on `ci.yml`, `docs.yml`, and `links.yml` is `[main]`.
 GitHub matches that list against the PR **base**, not the head. A PR whose base is another
@@ -21,24 +21,28 @@ Incidents: #1120 and #1123–#1125 were squash-merged into stacked feature branc
 marked each MERGED; none reached `main`; CI never ran. Recovery is cherry-pick onto current
 `origin/main` and a new PR whose base **is** `main` (the #1122 / #1127 / #1128 pattern).
 
+Since #7032 stacking is the default for overlapping work, and the rule that makes it safe is
+that a stacked PR waits, without CI, until the PR below it merges and GitHub retargets it to
+`main`: [`AGENTS.md` § Stacked pull requests](../../AGENTS.md#stacked-pull-requests).
+
 **Playbook** (GitHub MCP down, opening area PRs, or any PR-opening path):
 
-1. **Never open a PR whose base is not `main`.** Since #1340 `main` is the only long-lived
-   branch, so it is also the only legal base — there is no promotion PR any more, and no
-   sanctioned second base. Production is reached by dispatching **Deploy production** with
-   a SHA, not by opening a PR.
-2. **Never squash-merge into a feature branch** to "land" a stacked slice. GitHub's MERGED
-   badge is not evidence the work is on `main`.
+1. **A PR's base is `main`, or the head branch of the open PR it is stacked on.** Nothing
+   else: there is no promotion PR and no second long-lived branch. Production is reached by
+   dispatching **Deploy production** with a SHA, not by opening a PR.
+2. **Never merge, queue, or turn on auto-merge for a PR whose base is not `main`.** GitHub's
+   MERGED badge is not evidence the work is on `main`.
 3. **If it already happened:** cherry-pick the slice onto current `origin/main` and open a
-   new PR targeting `main`. Do not restack onto another feature branch. Confirm the new PR
-   actually runs CI (required checks present, not all skipped or missing).
+   new PR targeting `main`. Confirm the new PR actually runs CI (required checks present,
+   not all skipped or missing).
 
 **The mechanism (2026-08-20): `pr-base-guard.yml`.** The playbook above is a rule agents
 must remember, and #1124 and #1125 landed the same way #1120 and #1123 did *after* the
 first two were noticed — so the rule alone demonstrably does not hold. The guard is a
 single job on `on: pull_request` with **no** `branches:` filter, which is what lets it see
-the PRs every other workflow is blind to. It passes on `main` and fails otherwise, with the
-retarget instructions in the log.
+the PRs every other workflow is blind to. It passes on `main`; on the head branch of an open
+PR (a stacked PR, since #7032) it passes with a notice that the PR runs no CI and must not be
+queued; and it fails otherwise, with the retarget instructions in the log.
 
 Why this and not the alternatives:
 

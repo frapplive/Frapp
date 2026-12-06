@@ -46,7 +46,7 @@ GitHub Issues (canonical: planning, status, Triage intake)
   semantics when the code still reaches `main` via a parent. Squash-merging a PR whose base is
   a feature branch is a **different, worse bug**: CI never runs (`pull_request.branches` is
   `[main]`) and the work never reaches `main` even though GitHub shows MERGED.
-  Playbook: [`pr-babysitting.md`](pr-babysitting.md#ci-branch-filters-never-target-a-feature-branch)
+  Playbook: [`pr-babysitting.md`](pr-babysitting.md#ci-branch-filters-a-pr-runs-ci-only-against-main)
   (incidents #1120, #1123–#1125). Agents may also close an issue directly when it's done,
   obsolete, or a duplicate — see the state table below.
 - **Epics are parent issues with native sub-issues** (`sub_issue_write` /
