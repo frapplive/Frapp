@@ -86,6 +86,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "form_once",
   // How far each person has read the Hub (hub.ts `markRead`): without it a restored console counts a day back, and opening a channel sets it again.
   "hub_reads",
+  // Up to 31 days of uptime checks, about 140,000 rows (uptime.ts): a restored console starts its strips again.
+  "uptime_checks",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

@@ -13,6 +13,8 @@ import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 import type { Timings } from "../timing.js";
+import type { UptimeRow } from "../uptime.js";
+import { statusChips, uptimeSection } from "./uptime-pages.js";
 import { newOnce } from "../once.js";
 import type { Notice } from "./notice.js";
 
@@ -440,13 +442,15 @@ interface HealthView {
   granted: Granted | null;
   /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
   manager: ManagerHealth | null;
-  /** Sentry's lines under This console, and the "New errors" group, already drawn (error-pages.ts). */
+  /** Sentry's lines under the Console chip, and the "New errors" group, already drawn (error-pages.ts). */
   sentry?: string;
   errors?: string;
   /** Where requests' time went since this process started (timing.ts); only Health reads it. */
   speed?: Speed;
   /** A line for each Claude account not picking up starts (#7087), already drawn (start-pages.ts `silentLines`). */
   silent?: string;
+  /** Each service's uptime (#7071, uptime.ts), for the chips and the Uptime card; left out, the console's chip alone is drawn, grey. */
+  uptime?: readonly UptimeRow[];
 }
 
 type Speed = ReturnType<Timings["read"]>;
@@ -641,11 +645,14 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, s
     ? line(CHECK_SYMBOL[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
     : emptyRow(repo ? "No run found." : "Not loaded.");
 
+  // The console's rows fold into its chip at the top (#7071); an amber or red one opens it (`status` writes every symbol).
+  const top = statusChips(health.uptime ?? [], consoleRows, { trouble: /class="s (?:bad|wt)"/.test(consoleRows) });
   return (
+    top +
     `<div class="g21"><div class="stack">` +
+    (health.uptime ? uptimeSection(health.uptime) : "") +
     section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
     (health.errors ?? "") +
-    section("This console", consoleRows) +
     `</div><div class="stack">` +
     section("Deploys", deploys) +
     section("Builds", builds) +

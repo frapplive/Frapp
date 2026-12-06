@@ -159,7 +159,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/pulls": 27,
   "/agents": 34,
   // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
-  "/health": 33,
+  // One more for Health's chips and Uptime card (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
+  "/health": 34,
 };
 
 describe("the meter", () => {

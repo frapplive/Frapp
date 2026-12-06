@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
 import { dayStartsFor } from "./day.js";
-import { periodOf, readMetrics } from "./metrics.js";
+import { periodOf, readByAccount, readMetrics } from "./metrics.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
@@ -150,5 +150,146 @@ describe("the Metrics page's numbers", () => {
     expect(html).toContain('<h2 class="mh"><b>2</b>issues closed, 3 opened</h2>');
     // Fourteen days when the address asks for something else.
     expect(await (await browser.get("/metrics?days=9")).text()).toContain('<a class="chip on" href="/metrics?days=14" aria-current="page">14 days</a>');
+  });
+
+  it("leads By account with each account's usage window", async () => {
+    running = await start({ db: await seeded(), now: () => NOON });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const html = await (await browser.get("/metrics?days=7")).text();
+    // Funnels for the two accounts that planned or built in the 7 days, in colour order.
+    expect(html.match(/<figure class="mfn"/g)?.length).toBe(2);
+    expect(html.indexOf("Frapp Devs Admin: 0 plans")).toBeLessThan(html.indexOf("Burner Account: 0 plans"));
+    const text = textOf(html);
+    expect(text).toContain("open, waiting longest");
+    expect(text).toContain("#23");
+  });
+});
+
+/** A plan posted by an account, built or not, and its card, answered or not. */
+async function planRow(db: Db, label: string, issue: number, posted: string, { built, answered }: { built?: string; answered?: string } = {}) {
+  const { rows } = await db.query<{ id: string | number }>(
+    "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, posted_at, state, decided_at) values ($1, 'Plan', 1, 'octo', $2, $3, $4, $5) returning id",
+    [issue, label, new Date(posted), built ? "built" : "waiting", built ? new Date(built) : null],
+  );
+  await db.query(
+    "insert into console.agent_cards (issue, by_github_id, by_login, by_label, plan_id, question, options, reason, state, answered_at, created_at) values ($1, 1, 'octo', $2, $3, 'Build it?', $4, 'Why', $5, $6, $7)",
+    [issue, label, rows[0]?.id, JSON.stringify([{ label: "Build it", effect: "x", recommended: true, builds: true }, { label: "Hold", effect: "y", recommended: false, builds: false }]), answered ? "answered" : "open", answered ? new Date(answered) : null, new Date(posted)],
+  );
+}
+
+async function limitRow(db: Db, label: string, hit: string, until: string | null) {
+  await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login, by_agent) values (1, $1, $2, $3, 'octo', true)", [label, new Date(hit), until ? new Date(until) : null]);
+}
+
+describe("the Metrics page by account", () => {
+  async function seededByAccount(): Promise<Db> {
+    const db = await seeded();
+    // Admin: a plan start at 08:00, its plan posted at 09:00, a yes at 09:30 (the build at 10:00 is seeded above), a plan replaced, and one before the period.
+    await startRow(db, "Frapp Devs Admin", "plan", "2026-12-10T08:00:00Z", 10);
+    await planRow(db, "Frapp Devs Admin", 10, "2026-12-10T09:00:00Z", { built: "2026-12-10T09:30:00Z", answered: "2026-12-10T09:30:00Z" });
+    await planRow(db, "Frapp Devs Admin", 30, "2026-12-11T09:00:00Z");
+    await db.query("update console.agent_plans set state = 'replaced', decided_at = $1 where issue = 30", [new Date("2026-12-11T10:00:00Z")]);
+    await planRow(db, "Frapp Devs Admin", 31, "2026-12-01T09:00:00Z", { built: "2026-12-01T10:00:00Z", answered: "2026-12-01T10:00:00Z" });
+    // Burner: its plan on #11, answered after two hours.
+    await planRow(db, "Burner Account", 11, "2026-12-12T07:30:00Z", { built: "2026-12-12T09:30:00Z", answered: "2026-12-12T09:30:00Z" });
+    // An open pull request closing nobody's build, one idle since October, one of Admin's closed unmerged, and the sizes of the two merged.
+    await item(db, 24, { pull: true, created: "2026-12-13T12:00:00Z", closes: [99] });
+    await item(db, 26, { pull: true, created: "2026-10-01T12:00:00Z", closes: [98] });
+    await item(db, 27, { pull: true, created: "2026-12-11T15:00:00Z", closed: "2026-12-12T15:00:00Z", closes: [10] });
+    // A later plan start on #10 is not the one that wrote the plan posted before it.
+    await startRow(db, "Frapp Devs Admin", "plan", "2026-12-10T09:30:00Z", 10);
+    await db.query("insert into console.github_pulls (number, head_sha, additions, deletions, item_updated_at, read_at) values (20, 'a', 120, 30, now(), now()), (21, 'b', 40, 5, now(), now())");
+    // Limits: Shawn at its limit until 3:40 PM, Burner hit two hours ago with no reset time.
+    await callRow(db, "Burner Account", "2026-12-14T16:00:00Z");
+    await limitRow(db, "Shawn", "2026-12-14T16:00:00Z", "2026-12-14T20:40:00Z");
+    await limitRow(db, "Burner Account", "2026-12-14T15:00:00Z", null);
+    return db;
+  }
+
+  it("counts each account's funnel, stage medians and lines, and lists the worst pull requests", async () => {
+    const data = await readByAccount(await seededByAccount(), 7, NOON);
+    const admin = data.accounts.find((one) => one.label === "Frapp Devs Admin");
+    const burner = data.accounts.find((one) => one.label === "Burner Account");
+    // Two plans posted in the 7 days; the replaced one is no yes, and the one before the period is not counted.
+    // #27 opened and was closed unmerged: still opened.
+    expect(admin?.funnel).toEqual({ plans: 2, approved: 1, builds: 1, opened: 2, merged: 1 });
+    expect(admin?.starts).toEqual({ plan: 2, build: 1 });
+    // Planning an hour, the card half an hour, building the median of 1 and 29 hours, review three hours.
+    expect(admin?.stages).toEqual({ planning: 1, waiting: 0.5, building: 15, review: 3 });
+    expect(admin?.lines).toEqual({ added: 120, removed: 30 });
+    expect(admin?.startToMerge).toBe(4);
+    // Burner planned half an hour (07:00 to 07:30); its failed build is not one.
+    expect(burner?.funnel).toEqual({ plans: 1, approved: 1, builds: 1, opened: 1, merged: 1 });
+    expect(burner?.stages).toEqual({ planning: 0.5, waiting: 2, building: 4, review: 15 });
+    // Shawn built only the week before: not in the 7 days.
+    expect(data.accounts.find((one) => one.label === "Shawn")).toBeUndefined();
+    // The one idle since October leads, though nothing touched it in the lookback.
+    expect(data.waiting.map((one) => [one.number, one.account])).toEqual([
+      [26, null],
+      [24, null],
+      [23, null],
+    ]);
+    expect([data.openTotal, data.mergedTotal]).toEqual([3, 2]);
+    expect(data.slowest.map((one) => [one.number, one.account, one.hours])).toEqual([
+      [21, "Burner Account", 15],
+      [20, "Frapp Devs Admin", 3],
+    ]);
+    // The usage windows: every account with an open connection.
+    expect(data.windows.map((one) => one.label).sort()).toEqual(["Burner Account", "Frapp Devs Admin", "Shawn"]);
+  });
+
+  it("bounds every read by a date", async () => {
+    const db = await seededByAccount();
+    const asked: string[] = [];
+    const watched: Db = { ...db, query: (text, params) => (asked.push(text), db.query(text, params)) };
+    await readByAccount(watched, 30, NOON);
+    const own = asked.filter((text) => /agent_plans|agent_cards|github_items i/.test(text) || /kind in \('plan', 'build'\)/.test(text));
+    expect(own.length).toBe(5);
+    // The open pull requests are read through the open index, with no date: the one idle longest is the one to see.
+    const [openRead, ...dated] = [own.find((text) => /where i\.state = 'open' and i\.is_pull$/.test(text)), ...own.filter((text) => !/where i\.state = 'open' and i\.is_pull$/.test(text))];
+    expect(openRead).toBeDefined();
+    expect(dated.length).toBe(4);
+    for (const text of dated) expect(text).toMatch(/(posted_at|answered_at|created_at|updated_at) >= \$1 /);
+  });
+
+  it("shows each account's limit as a chip, a meter for the hour, and a table sorted by merged", async () => {
+    running = await start({ db: await seededByAccount(), now: () => NOON });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const html = await (await browser.get("/metrics?days=7")).text();
+    const text = textOf(html);
+    expect(text).toContain("Shawn At limit until Dec 14, 15:40");
+    expect(text).toContain("Burner Account Limit hit 2h ago");
+    expect(text).toContain("Frapp Devs Admin Clear");
+    expect(html).toContain('aria-label="Shawn: 0 of 10 starts this hour, 10 left"');
+    expect(text).toContain("3 accounts, 1 at the limit now");
+    expect(text).toContain("2 merged from 3 plans");
+    // Tiles in colour order, though the accounts are read by name.
+    expect(html.indexOf("Frapp Devs Admin: 0 of 10")).toBeLessThan(html.indexOf("Burner Account: 0 of 10"));
+    expect(html.indexOf("Burner Account: 0 of 10")).toBeLessThan(html.indexOf("Shawn: 0 of 10"));
+    // Both merged one, so the table falls back to colour order; each account keeps its colour.
+    const table = /<table class="mtb" aria-label="Plans, builds[^"]*">(.*?)<\/table>/s.exec(html)?.[1] ?? "";
+    expect(table.indexOf("Frapp Devs Admin")).toBeLessThan(table.indexOf("Burner Account"));
+    expect(table).toContain('<i class="sw k1" aria-hidden="true"></i>Frapp Devs Admin');
+    expect(table).toContain("+120 −30");
+    expect(text).toContain("Burner Account · 15 h");
+  });
+
+  it("sorts the table by merged, and lists five of each problem", async () => {
+    const db = await seededByAccount();
+    // Burner merges a second pull request on #11, so it leads the table; and seven more open pull requests.
+    await item(db, 25, { pull: true, created: "2026-12-12T13:00:00Z", merged: "2026-12-13T12:00:00Z", closes: [11] });
+    for (let number = 40; number < 47; number++) await item(db, number, { pull: true, created: `2026-12-0${number - 39}T12:00:00Z` });
+    const data = await readByAccount(db, 7, NOON);
+    expect(data.waiting.length).toBe(5);
+    expect(data.openTotal).toBe(10);
+    running = await start({ db, now: () => NOON });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const html = await (await browser.get("/metrics?days=7")).text();
+    const table = /<table class="mtb" aria-label="Plans, builds[^"]*">(.*?)<\/table>/s.exec(html)?.[1] ?? "";
+    expect(table.indexOf("Burner Account")).toBeLessThan(table.indexOf("Frapp Devs Admin"));
+    expect(textOf(html)).toContain("10 open, waiting longest");
   });
 });

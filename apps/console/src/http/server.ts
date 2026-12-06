@@ -36,7 +36,7 @@ import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { metricsPage } from "./metrics-pages.js";
-import { periodOf, readMetrics, type Metrics, type Period } from "../metrics.js";
+import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
 
 /** How long Metrics reuses a period's numbers. */
 const METRICS_FRESH_MS = 30_000;
@@ -72,6 +72,7 @@ import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
+import { uptimeView } from "../uptime.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -557,14 +558,15 @@ export function createApp(options: AppOptions) {
   }
 
   // Metrics redraws whenever an agent works (every page listens for "agents"), and its numbers are counts by the day: one read per period serves them for a while.
-  const metricsRead = new Map<Period, { at: number; metrics: Metrics }>();
-  async function metricsNow(period: Period): Promise<Metrics> {
+  const metricsRead = new Map<Period, { at: number; metrics: Metrics; byAccount: ByAccount }>();
+  async function metricsNow(period: Period): Promise<{ metrics: Metrics; byAccount: ByAccount }> {
     const at = now().getTime();
     const kept = metricsRead.get(period);
-    if (kept && at - kept.at >= 0 && at - kept.at < METRICS_FRESH_MS) return kept.metrics;
-    const metrics = await readMetrics(db, period, now());
-    metricsRead.set(period, { at, metrics });
-    return metrics;
+    if (kept && at - kept.at >= 0 && at - kept.at < METRICS_FRESH_MS) return kept;
+    const [metrics, byAccount] = await Promise.all([readMetrics(db, period, now()), readByAccount(db, period, now())]);
+    const read = { at, metrics, byAccount };
+    metricsRead.set(period, read);
+    return read;
   }
 
   async function route(request: IncomingMessage, response: ServerResponse) {
@@ -664,7 +666,10 @@ export function createApp(options: AppOptions) {
     // The Hub is the #dev channel (#6948). The old landing's "Show all" links (`/?show=triage`, `/hub?show=triage`) go where that kind now lives.
     if (path === "/" || path === "/hub") return redirect(response, shownAt(url.searchParams.get("show")) ?? (path === "/" ? "/hub" : hubChannelPath(CHANNELS[0] as string)));
     if (WORK_PATH.test(path)) return work(response, session, url);
-    if (path === "/metrics") return send(response, 200, metricsPage(session, await metricsNow(periodOf(url.searchParams.get("days")))));
+    if (path === "/metrics") {
+      const { metrics, byAccount } = await metricsNow(periodOf(url.searchParams.get("days")));
+      return send(response, 200, metricsPage(session, metrics, byAccount, now()));
+    }
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
     const section = { path } as const;
     const data: PageData = {
@@ -698,7 +703,7 @@ export function createApp(options: AppOptions) {
       const manager = options.manager?.() ?? { on: false, blocked: null };
       const sentry = options.sentry?.() ?? null;
       const all = url.searchParams.get("errors") === "all";
-      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts] = await Promise.all([
+      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime] = await Promise.all([
         healthSoon(),
         options.backups ? lastBackupAt(db) : ("off" as const),
         connected ? copyState(db) : null,
@@ -708,6 +713,7 @@ export function createApp(options: AppOptions) {
         newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST),
         writing(),
         starts.accounts(),
+        uptimeView(db, now()),
       ]);
       // A line for each account not picking up starts (#7087).
       data.health.silent = silentLines(accounts);
@@ -723,6 +729,7 @@ export function createApp(options: AppOptions) {
       data.health.sentry = sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now());
       data.health.errors = errorsSection(session, errors, write, now(), all, state !== null);
       data.health.speed = timings.read();
+      data.health.uptime = uptime;
     }
     return send(response, 200, sectionPage(section.path, session, config, data));
   }
