@@ -11,6 +11,7 @@ import {
   useSetChannelPinned,
   useSidebarPinsKnown,
   useSidebarPreferences,
+  useNotificationLevel,
 } from "@repo/hooks";
 import {
   CHANNEL_ACCESS_MODE_LABELS,
@@ -29,7 +30,6 @@ import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
-import { useNotificationLevel } from "./notification-level";
 
 /** How many faces stand for the members before "and 41 more". */
 const FACES_SHOWN = 6;
@@ -75,7 +75,9 @@ export function DetailsPane({
   const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
 
   // How it notifies you.
-  const notify = useNotificationLevel(channelId);
+  const notify = useNotificationLevel(channelId, () =>
+    toast({ line: SIDE_PANE_WORDS.notificationsFailed }),
+  );
 
   // Whether it is pinned to the top of your list.
   const { pinnedIds } = useSidebarPreferences();

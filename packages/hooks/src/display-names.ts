@@ -400,3 +400,42 @@ export function resolveAuthorLabel(
   if (author.sender_id) return memberFallbackLabel(author.sender_id);
   return UNKNOWN_MEMBER;
 }
+
+/**
+ * A direct conversation's name: the other person, or the people in a
+ * group (`directChannelDisplayName`). One function for a conversation's
+ * header, Messages' rows and a search result's place, on the web and the
+ * phone, so one conversation never reads two ways. A channel keeps its name.
+ */
+export function conversationTitle(
+  channel: { name: string; type: string; member_ids?: string[] | null },
+  viewerId: string | null,
+  names: DisplayNameMap,
+): string {
+  return directChannelDisplayName(
+    {
+      name: channel.name,
+      type: channel.type,
+      member_ids: channel.member_ids ?? [],
+    },
+    viewerId,
+    names,
+  );
+}
+
+/**
+ * How a conversation's last line names people, bound to the chapter's
+ * names: the shape `channelPreviewLine` (`@repo/chat-core/channel-preview`)
+ * takes, so Messages on the web and the phone read one line the same way.
+ * A resolved name (`resolveAuthorName`), else what the thread prints for
+ * someone it can't name (`resolveAuthorLabel` with no viewer).
+ */
+export function previewNames(nameFor: NameResolver): {
+  nameOf: (author: MessageAuthor) => string | null;
+  fallbackLabel: (author: MessageAuthor) => string;
+} {
+  return {
+    nameOf: (author) => resolveAuthorName(author, nameFor),
+    fallbackLabel: (author) => resolveAuthorLabel(author, nameFor, null),
+  };
+}

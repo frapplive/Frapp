@@ -15,6 +15,7 @@ import type { Session } from "../sessions.js";
 import { failureWords, isLimited, PROMPT_VERSION, promptCurrent, promptWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
+import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
 import { usageOf, type AccountUsage } from "../usage.js";
 import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, startLead, status, type Symbol } from "./pages.js";
@@ -25,10 +26,6 @@ export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
 export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
 export const REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
 const labelLink = (path: string, label: string) => escapeHtml(`${path}?${new URLSearchParams({ label }).toString()}`);
-/** The id of an account's row on Starting agents, so a warning elsewhere can link to it. */
-export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
-/** Where a person makes the scheduled task, in their own Claude account. */
-export const TASKS_URL = "https://claude.ai/code/routines";
 
 /** The setup's steps, in order, as its progress names them. */
 const SETUP_STEPS = ["Task", "Trigger", "Start address", "Test"] as const;
@@ -97,10 +94,6 @@ function startRow(
 
 /** Said wherever a token would be stored, while the console holds no key to seal one with. */
 const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
-
-/** The one control that copies the saved prompt: on the prompt's heading, and on every row that says an account's prompt is out of date. */
-export const copyPrompt = (extra = "") =>
-  `<button class="ib cp${extra}" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button>`;
 
 /** The prompt a person saves on the scheduled task, under a heading that holds its copy button. */
 const promptSection = (title: string, frame: (code: string) => string) =>

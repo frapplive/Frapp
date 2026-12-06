@@ -26,6 +26,11 @@ const GLYPH = {
   open: "chevron-right",
   expand: "chevron-down",
   check: "check",
+  /**
+   * Unread only, in the channel list's filters. Web draws its unread dot
+   * there; Feather's ring is the nearest glyph (#6980).
+   */
+  unread: "circle",
   /** Leaves the app: a link that opens somewhere else. */
   opens: "arrow-up-right",
 
@@ -70,6 +75,11 @@ const GLYPH = {
   link: "link",
   remind: "clock",
   pin: "bookmark",
+  /** Your own list's order, not a message's pin (web's `list-start`, `list-x`). */
+  pinToTop: "chevrons-up",
+  unpinFromTop: "chevrons-down",
+  /** A conversation leaves your own list; nothing is deleted. */
+  hide: "eye-off",
   report: "flag",
   delete: "trash-2",
   retry: "refresh-cw",

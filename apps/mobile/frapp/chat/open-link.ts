@@ -6,13 +6,16 @@ import { webLinkTarget } from "@/lib/links/web-address-link";
 import { asRoute } from "@/lib/href";
 import { SHELL_PATHS, channelPath } from "../shell/places";
 
-/** The dashboard page a channel's link is on (`web-addresses.ts`). */
-const CHAT_PAGE = "/chat";
+/**
+ * The dashboard pages a conversation's link is on (`web-addresses.ts`): a
+ * channel's, and a direct conversation's.
+ */
+const CONVERSATION_PAGES: readonly string[] = ["/chat", "/messages"];
 
 /**
- * Where a chat link leads in the new look (#6851): the channel's own screen,
- * `/x/channel?channel=…&message=…`, or `null` for any link that isn't one
- * to a channel. Read through the same table every link on the phone is
+ * Where a chat link leads in the new look (#6851): the conversation's own
+ * screen, `/x/channel?channel=…&message=…`, or `null` for any link that
+ * isn't one to a conversation. Read through the same table every link on the phone is
  * (`webLinkTarget`), so only this build's own dashboard links count.
  *
  * The message a link names rides in the path, but the screen doesn't jump
@@ -20,18 +23,16 @@ const CHAT_PAGE = "/chat";
  * built (step 4d). A link into a thread carries the message the thread
  * hangs from, until threads have their own pushed screen (step 4c).
  *
- * A link to a direct conversation (`/messages?channel=…`) is not one: the
- * table sends it to the same screen of today's app, but the channel screen
- * is a channel's, and direct conversations arrive with the Messages tab
- * (step 4e). It opens as any other link does.
+ * A link to a direct conversation (`/messages?channel=…`) opens the same
+ * screen (step 4e, #6981), which draws a direct conversation as Messages
+ * names it.
  */
 export function channelLinkPath(href: string): string | null {
   const target = webLinkTarget(href);
   if (target?.pathname !== "/chat-thread") return null;
   // `webLinkTarget` answered, so the address parses.
-  if (webAddressRow(new URL(href.trim()).pathname)?.path !== CHAT_PAGE) {
-    return null;
-  }
+  const page = webAddressRow(new URL(href.trim()).pathname)?.path;
+  if (!page || !CONVERSATION_PAGES.includes(page)) return null;
   const { channelId, threadRootId, focusMessageId } = target.params ?? {};
   if (!channelId) return null;
   const messageId = threadRootId ?? focusMessageId;

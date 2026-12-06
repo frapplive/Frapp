@@ -2,6 +2,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { NO_DRAFT_PICKS, type DraftPicks } from "@repo/validation";
 import type { ChatDraftScope } from "./chat-scope";
 
 /**
@@ -12,7 +13,9 @@ import type { ChatDraftScope } from "./chat-scope";
  */
 const SCOPE: ChatDraftScope = { userId: "auth-alice" };
 
-const { clearDraft, loadDraft, saveDraft, scope } = vi.hoisted(() => ({
+const { clearDraft, loadDraft, saveDraft, scope, savedPicks } = vi.hoisted(() => ({
+  /** The picks a channel's stored draft holds, beside `loadDraft`'s words. */
+  savedPicks: new Map<string, unknown>(),
   clearDraft: vi.fn(async () => undefined),
   loadDraft: vi.fn<
     (scope: { userId: string }, channelId: string) => Promise<string>
@@ -22,7 +25,16 @@ const { clearDraft, loadDraft, saveDraft, scope } = vi.hoisted(() => ({
     userId: "auth-alice",
   })),
 }));
-vi.mock("./offline-queue", () => ({ clearDraft, loadDraft, saveDraft }));
+vi.mock("./offline-queue", () => ({
+  clearDraft,
+  saveDraft,
+  // The store answers the words and their picks as one record; the specs set
+  // the words on `loadDraft` and the picks in `savedPicks`.
+  loadDraft: async (draftScope: { userId: string }, channelId: string) => ({
+    body: await loadDraft(draftScope, channelId),
+    picks: savedPicks.get(channelId) ?? { people: [], links: [] },
+  }),
+}));
 vi.mock("./chat-scope", () => ({ useChatDraftScope: scope }));
 
 import { useChannelDraft } from "./use-channel-draft";
@@ -33,6 +45,7 @@ describe("useChannelDraft", () => {
     saveDraft.mockClear();
     loadDraft.mockReset();
     loadDraft.mockResolvedValue("");
+    savedPicks.clear();
     scope.mockReturnValue(SCOPE);
   });
 
@@ -281,6 +294,7 @@ describe("useChannelDraft", () => {
           SCOPE,
           "chan-1",
           "does anyone have the recording",
+          NO_DRAFT_PICKS,
         ),
       );
     });
@@ -298,7 +312,12 @@ describe("useChannelDraft", () => {
 
       act(() => void vi.advanceTimersByTime(400));
       expect(saveDraft).toHaveBeenCalledTimes(1);
-      expect(saveDraft).toHaveBeenCalledWith(SCOPE, "chan-1", "hel");
+      expect(saveDraft).toHaveBeenCalledWith(
+        SCOPE,
+        "chan-1",
+        "hel",
+        NO_DRAFT_PICKS,
+      );
     });
 
     it("keeps unscoped text with its own channel, not the next one (#2226)", async () => {
@@ -338,6 +357,7 @@ describe("useChannelDraft", () => {
         SCOPE,
         "chan-2",
         expect.stringContaining("see you at 8"),
+        expect.anything(),
       );
     });
 
@@ -485,6 +505,161 @@ describe("useChannelDraft", () => {
 
       await waitFor(() => expect(console.warn).toHaveBeenCalled());
       expect(result.current.draft).toBe("");
+    });
+  });
+
+  describe("the picks ride with the words (#6844)", () => {
+    const PICKS: DraftPicks = {
+      people: [{ user_id: "u-riley", label: "Riley Park" }],
+      links: [{ kind: "task" as const, id: "task-1", label: "+Book the venue" }],
+    };
+
+    it("starts with nothing picked", () => {
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+      expect(result.current.picks).toBe(NO_DRAFT_PICKS);
+    });
+
+    it("saves the picks in the same write as the words", () => {
+      vi.useFakeTimers();
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+
+      act(() => result.current.setPicks(PICKS));
+      act(() => result.current.setDraft("+Book the venue "));
+      act(() => void vi.advanceTimersByTime(400));
+
+      expect(saveDraft).toHaveBeenCalledTimes(1);
+      expect(saveDraft).toHaveBeenCalledWith(
+        SCOPE,
+        "chan-1",
+        "+Book the venue ",
+        PICKS,
+      );
+    });
+
+    it("saves a pick that changed no text", () => {
+      // Confirming a handle already written picks a member and writes
+      // nothing, so no keystroke follows to carry the pick to the row.
+      vi.useFakeTimers();
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+      act(() => result.current.setDraft("@Riley Park "));
+      act(() => void vi.advanceTimersByTime(400));
+      saveDraft.mockClear();
+
+      act(() => result.current.setPicks(PICKS));
+      act(() => void vi.advanceTimersByTime(400));
+
+      expect(saveDraft).toHaveBeenCalledWith(
+        SCOPE,
+        "chan-1",
+        "@Riley Park ",
+        PICKS,
+      );
+    });
+
+    it("restores a stored draft's picks together with its words", async () => {
+      loadDraft.mockResolvedValue("+Book the venue by Friday");
+      savedPicks.set("chan-1", PICKS);
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+
+      await waitFor(() =>
+        expect(result.current.draft).toBe("+Book the venue by Friday"),
+      );
+      expect(result.current.picks).toEqual(PICKS);
+    });
+
+    it("takes up the next channel's picks, not the last one's", async () => {
+      loadDraft.mockImplementation(async (_s, id: string) =>
+        id === "chan-1" ? "+Book the venue" : "plain words",
+      );
+      savedPicks.set("chan-1", PICKS);
+      const { result, rerender } = renderHook(({ id }) => useChannelDraft(id), {
+        initialProps: { id: "chan-1" },
+      });
+      await waitFor(() => expect(result.current.picks).toEqual(PICKS));
+
+      rerender({ id: "chan-2" });
+
+      await waitFor(() => expect(result.current.draft).toBe("plain words"));
+      expect(result.current.picks).toEqual({ people: [], links: [] });
+    });
+
+    it("keeps a saved draft's picks through the shell settle", async () => {
+      // The saved words are kept whole ahead of what was typed into the
+      // shell, so the picks in them are kept, and written back with them.
+      loadDraft.mockResolvedValue("+Book the venue");
+      savedPicks.set("chan-1", PICKS);
+      const { result, rerender } = renderHook(({ id }) => useChannelDraft(id), {
+        initialProps: { id: null as string | null },
+      });
+      act(() => result.current.setDraft("x"));
+      rerender({ id: "chan-1" });
+
+      await waitFor(() =>
+        expect(result.current.draft).toBe("+Book the venue\nx"),
+      );
+      expect(result.current.picks).toEqual(PICKS);
+      expect(saveDraft).toHaveBeenCalledWith(
+        SCOPE,
+        "chan-1",
+        "+Book the venue\nx",
+        PICKS,
+      );
+    });
+
+    it("clears the picks with the words once a send commits", async () => {
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+      act(() => result.current.setDraft("+Book the venue"));
+      act(() => result.current.setPicks(PICKS));
+
+      await act(async () => {
+        await result.current.clearAfterSend("+Book the venue");
+      });
+
+      expect(result.current.draft).toBe("");
+      expect(result.current.picks).toBe(NO_DRAFT_PICKS);
+      expect(clearDraft).toHaveBeenCalledWith(SCOPE, "chan-1");
+    });
+
+    it("leaves the picks of a message typed while the send was out (#4141)", async () => {
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+      act(() => result.current.setDraft("first message"));
+      act(() => result.current.setDraft(""));
+      act(() => result.current.setDraft("+Book the venue"));
+      act(() => result.current.setPicks(PICKS));
+
+      await act(async () => {
+        await result.current.clearAfterSend("first message");
+      });
+
+      expect(result.current.draft).toBe("+Book the venue");
+      expect(result.current.picks).toEqual(PICKS);
+      expect(clearDraft).not.toHaveBeenCalled();
+    });
+
+    it("spends the picks when the draft is emptied, whatever emptied it", () => {
+      const { result } = renderHook(() => useChannelDraft("chan-1"));
+      act(() => result.current.setDraft("+Book the venue"));
+      act(() => result.current.setPicks(PICKS));
+
+      act(() => result.current.setDraft(""));
+      expect(result.current.picks).toBe(NO_DRAFT_PICKS);
+
+      // The same words typed by hand afterwards pick nothing.
+      act(() => result.current.setDraft("+Book the venue"));
+      expect(result.current.picks).toBe(NO_DRAFT_PICKS);
+    });
+
+    it("shows no picks while there is no channel to own them", async () => {
+      loadDraft.mockResolvedValue("+Book the venue");
+      savedPicks.set("chan-1", PICKS);
+      const { result, rerender } = renderHook(({ id }) => useChannelDraft(id), {
+        initialProps: { id: "chan-1" as string | null },
+      });
+      await waitFor(() => expect(result.current.picks).toEqual(PICKS));
+
+      rerender({ id: null });
+
+      expect(result.current.picks).toBe(NO_DRAFT_PICKS);
     });
   });
 });

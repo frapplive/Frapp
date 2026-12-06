@@ -28,12 +28,14 @@ import {
   mentionPickerRows,
   mentionPicksIn,
   mentionRoleHint,
+  NO_DRAFT_PICKS,
   peopleCountLabel,
   recordPickLabel,
   reservedMentionName,
   withMentionPick,
   withNewRecordPick,
   withRecordPicksApplied,
+  type DraftPicks,
   type MentionCandidate,
   type MentionPick,
   type MentionPickerRow,
@@ -133,29 +135,11 @@ const rowKey = (row: Row) =>
         ? `${row.kind}-${recordOf(row).id}`
         : "ask";
 
-/** The picks a field holds, by scope (`DRAFT_SCOPE`, or an edit's). */
-type Held<T> = Record<string, T[]>;
-
 /**
- * A draft's picks, by its `draftKey`, for as long as the page is open: the
- * draft's words outlive the composer (a channel's draft, a thread's), so its
- * picks do too, or a `+` label coming back would send as plain words that
- * link nothing. An edit's picks end with the edit, so only the draft's are
- * kept.
+ * The picks a field holds itself, by scope: an edit's, and a new message's
+ * where nothing outside keeps its draft (`draftPicks`).
  */
-const heldDrafts = new Map<
-  string,
-  { people: MentionPick[]; tasks: RecordMentionPick[] }
->();
-
-/** The draft picks `draftKey` holds, as a scope's state starts them. */
-function heldFor<T>(
-  draftKey: string | null | undefined,
-  read: (held: { people: MentionPick[]; tasks: RecordMentionPick[] }) => T[],
-): Held<T> {
-  const held = draftKey ? heldDrafts.get(draftKey) : undefined;
-  return held && read(held).length > 0 ? { [DRAFT_SCOPE]: read(held) } : {};
-}
+type Held<T> = Record<string, T[]>;
 
 /** `held` without `scope`'s picks. */
 function without<T>(held: Held<T>, scope: string): Held<T> {
@@ -177,7 +161,8 @@ export function useMentionList({
   mentions,
   scope,
   seed = null,
-  draftKey = null,
+  draftPicks,
+  onDraftPicksChange,
 }: {
   field: RefObject<HTMLTextAreaElement | null>;
   text: string;
@@ -195,10 +180,14 @@ export function useMentionList({
    */
   seed?: { scope: string; tasks: RecordMentionPick[] } | null;
   /**
-   * Whose draft this is (a channel, a thread), where the draft's words are
-   * kept beyond this composer: its picks are kept with them.
+   * The new message's picks, where its words are kept beyond this composer
+   * (a channel's draft, a thread's): whatever keeps the words keeps the picks
+   * in the same record, so a `+` label coming back after a reload still sends
+   * its task (#6844). Given with `onDraftPicksChange`. Without them the picks
+   * live and end with this composer, as an edit's always do.
    */
-  draftKey?: string | null;
+  draftPicks?: DraftPicks;
+  onDraftPicksChange?: (picks: DraftPicks) => void;
 }) {
   const linksOn = useRecordMentionsOn().any;
   const now = useNowDate();
@@ -211,30 +200,15 @@ export function useMentionList({
   // The `@` whose list Escape closed: it stays closed until another starts.
   const [dismissed, setDismissed] = useState<number | null>(null);
   const [highlight, setHighlight] = useState(0);
-  const [picks, setPicks] = useState<Held<MentionPick>>(() =>
-    heldFor(draftKey, (held) => held.people),
-  );
-  const [taskPicks, setTaskPicks] = useState<Held<RecordMentionPick>>(() =>
-    heldFor(draftKey, (held) => held.tasks),
-  );
-  // Another draft in the same composer takes up its own picks.
-  const [draftKeyWas, setDraftKeyWas] = useState(draftKey);
-  if (draftKey !== draftKeyWas) {
-    setDraftKeyWas(draftKey);
-    setPicks(heldFor(draftKey, (held) => held.people));
-    setTaskPicks(heldFor(draftKey, (held) => held.tasks));
-  }
-  const draftPeople = picks[DRAFT_SCOPE];
-  const draftTasks = taskPicks[DRAFT_SCOPE];
-  useEffect(() => {
-    if (!draftKey || draftKey !== draftKeyWas) return;
-    if (draftPeople?.length || draftTasks?.length) {
-      heldDrafts.set(draftKey, {
-        people: draftPeople ?? [],
-        tasks: draftTasks ?? [],
-      });
-    } else heldDrafts.delete(draftKey);
-  }, [draftKey, draftKeyWas, draftPeople, draftTasks]);
+  const [picks, setPicks] = useState<Held<MentionPick>>({});
+  const [taskPicks, setTaskPicks] = useState<Held<RecordMentionPick>>({});
+  // The draft's picks are the keeper's when there is one.
+  const kept =
+    scope === DRAFT_SCOPE && draftPicks && onDraftPicksChange
+      ? { picks: draftPicks, change: onDraftPicksChange }
+      : null;
+  const scopePeople = kept ? kept.picks.people : (picks[scope] ?? []);
+  const scopeTasks = kept ? kept.picks.links : (taskPicks[scope] ?? []);
   // An edit's picks end with it, saved or not: a later edit of the same
   // message starts with none but its seed. The draft's wait for it.
   const [scopeWas, setScopeWas] = useState(scope);
@@ -270,7 +244,6 @@ export function useMentionList({
       ? activeMentionQuery(text, at, mentions.spacedNames)
       : null;
   // A `+` list only while no `@` one is open, so the two never both open.
-  const scopeTasks = taskPicks[scope] ?? [];
   const taskActive =
     typing && linksOn && !active
       ? activeTaskMentionQuery(
@@ -320,10 +293,17 @@ export function useMentionList({
       // One per pick, in the order made (`withRecordPicksApplied`); a label
       // erased since leaves its pick behind (`withNewRecordPick`), as the
       // phone's does.
-      setTaskPicks((held) => ({
-        ...held,
-        [scope]: withNewRecordPick(held[scope] ?? [], text, linkPick),
-      }));
+      if (kept) {
+        kept.change({
+          ...kept.picks,
+          links: withNewRecordPick(kept.picks.links, text, linkPick),
+        });
+      } else {
+        setTaskPicks((held) => ({
+          ...held,
+          [scope]: withNewRecordPick(held[scope] ?? [], text, linkPick),
+        }));
+      }
     } else {
       if (!active) return;
       // The text a pick writes, the same on the phone.
@@ -331,10 +311,17 @@ export function useMentionList({
     }
     if (row.kind === "member") {
       const pick = { user_id: row.member.user_id, label: row.label };
-      setPicks((held) => ({
-        ...held,
-        [scope]: withMentionPick(held[scope] ?? [], pick),
-      }));
+      if (kept) {
+        kept.change({
+          ...kept.picks,
+          people: withMentionPick(kept.picks.people, pick),
+        });
+      } else {
+        setPicks((held) => ({
+          ...held,
+          [scope]: withMentionPick(held[scope] ?? [], pick),
+        }));
+      }
     }
     setCaret(next.caret);
     if (next.text === text) {
@@ -363,7 +350,7 @@ export function useMentionList({
     activeRow: open ? (rows[current] ?? null) : null,
     pick,
     /** The picks `content` still writes, for its send (`mentionPicksIn`). */
-    picksFor: (content: string) => mentionPicksIn(content, picks[scope] ?? []),
+    picksFor: (content: string) => mentionPicksIn(content, scopePeople),
     /**
      * The body `content` sends: each `+` label picked here, where it still
      * stands whole, as its record's token (`withRecordPicksApplied`).
@@ -371,6 +358,10 @@ export function useMentionList({
     bodyFor: (content: string) => withRecordPicksApplied(content, scopeTasks),
     /** After a send or a save: this scope's picks are spent. */
     clearPicks: () => {
+      if (kept) {
+        kept.change(NO_DRAFT_PICKS);
+        return;
+      }
       setPicks((held) => without(held, scope));
       setTaskPicks((held) => without(held, scope));
     },
