@@ -22,12 +22,12 @@ import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { afterAnswer } from "../drain.js";
 import { NotValid } from "../github-act.js";
-import { asksClaude, channelExists, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
+import { asksClaude, channelExists, followsAnswer, markAnswer, message, postMessage, readChannel, readThread } from "../hub.js";
 import type { Session } from "../sessions.js";
-import { isLimited, NotStarted, promptCurrent, promptWords, type Account, type StartRow, type Starts } from "../starts.js";
-import { linkedMany } from "../work.js";
+import { isLimited, NotStarted, notStartable, promptCurrent, promptWords, type Account, type StartRow, type Starts } from "../starts.js";
+import { linkedMany, startFacts } from "../work.js";
 import { accountAnchor } from "./prompt-pages.js";
-import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer } from "./hub-pages.js";
+import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer, type NextIssue } from "./hub-pages.js";
 import type { Viewer } from "./pages.js";
 import { done, refusedFor } from "./notice.js";
 
@@ -98,14 +98,34 @@ export function createHubRoutes(host: HubHost) {
     const session: Viewer = refusedFor(viewer, problem);
     const threads = await readChannel(db, channel);
     // Every part a reference can be written in: the text, and an answer's Needs you and Details (#7024).
-    const numbers = threads.flatMap((thread) => [thread, ...thread.replies].flatMap((one) => [one.text, ...(one.needsYou ?? []), one.details ?? ""].flatMap(numbersIn)));
-    const [answers, linked, accounts] = await Promise.all([
+    const all = threads.flatMap((thread) => [thread, ...thread.replies]);
+    // The issues an answer offers as next steps (part 2 of #7024): their titles and states, and what their cards may offer.
+    const offered = [...new Set(all.flatMap((one) => (one.next ?? []).flatMap((step) => ("issue" in step ? [step.issue] : []))))];
+    const numbers = [...all.flatMap((one) => [one.text, ...(one.needsYou ?? []), one.details ?? ""].flatMap(numbersIn)), ...offered];
+    const [answers, linked, accounts, follow, nextFor] = await Promise.all([
       starts.forMessages(threads.filter((thread) => thread.answer?.startId != null).map((thread) => thread.id)),
       linkedMany(db, numbers),
       starts.accounts(),
+      followsAnswer(db, session.githubId, channel, now()),
+      nextIssues(offered),
     ]);
     const people = new Set(host.people().map((login) => login.toLowerCase()));
-    send(response, status, channelPage(session, { channel, threads, answers, linked, people, cannot: cannotAnswer(accounts, session, now()), now: now(), ...said }));
+    const cannot = cannotAnswer(accounts, session, now());
+    // The composer marks a follow-up only while one would be answered, as it marks an @Claude.
+    const followLeft = follow && !cannot ? Math.max(0, Math.ceil((follow.until.getTime() - now().getTime()) / 1000)) : null;
+    send(response, status, channelPage(session, { channel, threads, answers, linked, people, cannot, followLeft, nextFor, now: now(), ...said }));
+  }
+
+  /**
+   * What each issue offered as a next step may offer on its card: why no
+   * agent can be started on it (starts.ts `notStartable`, the issue page's
+   * own rule), and the plan waiting on it, if any. An issue the console's
+   * copy of GitHub does not have is left out, and its card offers only Open.
+   */
+  async function nextIssues(numbers: readonly number[]): Promise<Map<number, NextIssue>> {
+    // Two reads for every card on the page, whatever their number: a channel can hold 150 of them.
+    const [facts, plans] = await Promise.all([startFacts(db, numbers), starts.plansWaitingOn(numbers)]);
+    return new Map([...facts].map(([number, one]) => [number, { refusal: notStartable(one), plan: plans.get(number) ?? null }]));
   }
 
   /** Starts the answer to a message that asked `@Claude`, and records on the message what came of it. */
@@ -149,6 +169,19 @@ export function createHubRoutes(host: HubHost) {
     );
   };
 
+  /** Each person's writes, chained, so the next waits for the one before it is kept. */
+  const writing = new Map<number, Promise<unknown>>();
+  function oneAtATime<T>(githubId: number, work: () => Promise<T>): Promise<T> {
+    const before = writing.get(githubId) ?? Promise.resolve();
+    const mine = before.catch(() => undefined).then(work);
+    const settled = mine.catch(() => undefined);
+    writing.set(githubId, settled);
+    void settled.then(() => {
+      if (writing.get(githubId) === settled) writing.delete(githubId);
+    });
+    return mine;
+  }
+
   const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
   /** `location` is where the message is: said on a created answer, and kept with the form's one-time value (once.ts). */
   const json = (response: ServerResponse, status: number, body: unknown, location?: string) =>
@@ -158,8 +191,16 @@ export function createHubRoutes(host: HubHost) {
     const form = await host.requireCsrf(request, session, MAX_MESSAGE_BYTES);
     const typed = form.get("text") ?? "";
     let id: number;
+    let follow: Awaited<ReturnType<typeof followsAnswer>> = null;
     try {
-      id = (await postMessage(db, { githubId: session.githubId, login: session.login }, { channel, text: typed }, now())).id;
+      // One person's messages are kept one at a time, so two sent together cannot both follow the same answer.
+      id = await oneAtATime(session.githubId, async () => {
+        // A message right after Claude answered this person is answered too, with no @Claude (part 2 of #7024), but only
+        // while their account can answer: the page then marks it, and a plain note is never stamped Not answered.
+        follow = asksClaude(typed) || !channelExists(channel) ? null : await followsAnswer(db, session.githubId, channel, now());
+        if (follow && cannotAnswer(await starts.accounts(), session, now())) follow = null;
+        return (await postMessage(db, { githubId: session.githubId, login: session.login }, { channel, text: typed, follows: follow?.follows ?? null }, now())).id;
+      });
     } catch (error) {
       if (!(error instanceof NotValid)) throw error;
       if (wantsJson(request)) return json(response, 422, { problem: error.message });
@@ -169,16 +210,16 @@ export function createHubRoutes(host: HubHost) {
     const href = `${hubChannelPath(channel)}#m${id}`;
     if (wantsJson(request)) json(response, 201, { id, href }, href);
     else redirect(response, done(href, "message_sent"));
-    if (asksClaude(typed)) void askAfter(session, id);
+    if (asksClaude(typed) || follow) void askAfter(session, id);
   }
 
-  /** "Ask again" on a message whose `@Claude` was not answered: its writer, once their account can answer, and not while an answer is on its way. */
+  /** "Ask again" on a message whose `@Claude`, or follow-up, was not answered: its writer, once their account can answer, and not while an answer is on its way. */
   async function askAgain(request: IncomingMessage, response: ServerResponse, session: Viewer, channel: string, id: number) {
     await host.requireCsrf(request, session);
     const found = await message(db, id);
     const back = `${hubChannelPath(channel)}#m${id}`;
     const refuse = (problem: string) => (wantsJson(request) ? json(response, 409, { problem }) : show(response, session, channel, 409, { problem }));
-    if (!found || found.channel !== channel || found.replyTo !== null || !asksClaude(found.text)) return refuse("That message did not ask @Claude.");
+    if (!found || found.channel !== channel || found.replyTo !== null || !(asksClaude(found.text) || found.follows !== null)) return refuse("That message did not ask @Claude.");
     if (found.githubId !== session.githubId) return refuse("Only the person who wrote it asks again.");
     const thread = await readThread(db, id);
     if (thread?.replies.some((reply) => reply.label !== null)) return refuse("Claude has already answered it.");

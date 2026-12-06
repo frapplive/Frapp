@@ -769,6 +769,18 @@ export async function linkedMany(db: Db, numbers: readonly number[]): Promise<Ma
   return new Map(rows.map((row) => [row.number, toLinked(row)]));
 }
 
+/**
+ * What starts.ts `notStartable` reads of each item, for many at once (a Hub
+ * answer's next steps, part 2 of #7024): one query, as linkedMany.
+ */
+export async function startFacts(db: Db, numbers: readonly number[]): Promise<Map<number, { number: number; isPull: boolean; state: string; labels: string[]; byHand: boolean }>> {
+  if (!numbers.length) return new Map();
+  const { rows } = await db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [[...new Set(numbers)]]);
+  return new Map(
+    rows.map((row) => [row.number, { number: row.number, isPull: row.is_pull, state: toLinked(row).state, labels: names(row.labels), byHand: !row.is_pull && byHand(row.title, row.labels) }]),
+  );
+}
+
 const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);
 
 export async function item(db: Db, number: number): Promise<Item | null> {

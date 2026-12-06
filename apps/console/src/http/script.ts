@@ -47,6 +47,34 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     const scroller = chatScroller();
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }
+  // A follow-up (part 2 of #7024): while the reader's next message would follow Claude's answer to them, the server says for how
+  // many seconds more (data-follow-left on the composer), and the composer shows its Claude mark and "Reply to Claude". The window
+  // is kept on this browser's own clock, and every live swap says it again, so a message from someone else shuts it at once.
+  const chatTo = composer ? composer.querySelector("[data-chat-to]") : null;
+  let followUntil = 0;
+  // Follow-ups still being sent: the window reads as shut meanwhile, and a swap drawn before one was kept cannot open it again.
+  let followSending = 0;
+  function followSet(left) {
+    followUntil = left ? Date.now() + Number(left) * 1000 : 0;
+    followMark();
+  }
+  function followOpen() {
+    return !followSending && Date.now() < followUntil;
+  }
+  // The mark shows while the typed text asks @Claude or the window is open: then the message will be answered.
+  function followMark() {
+    if (!field) return;
+    const open = followOpen();
+    if (chatTo) chatTo.hidden = !(open || new RegExp(CHAT_ASKS, "i").test(field.value));
+    const resting = field.dataset.placeholder || field.placeholder;
+    const wanted = open ? "Reply to Claude" : resting;
+    if (field.placeholder !== wanted) field.placeholder = wanted;
+  }
+  if (composer) {
+    followSet(composer.dataset.followLeft);
+    if (field) field.addEventListener("input", followMark);
+    window.setInterval(followMark, 1000);
+  }
   // A field in the composer never holds the page's live refresh back: the log is swapped around it (chatSwap).
   function inComposer(node) {
     return !!(composer && node && composer.contains(node));
@@ -71,6 +99,8 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
     const why = chat.querySelector("[data-chat-why]");
     const nextWhy = next.querySelector("[data-chat-why]");
     if (why && nextWhy && !why.isEqualNode(nextWhy)) why.replaceChildren(...nextWhy.childNodes);
+    const nextComposer = next.querySelector("form[data-chat-composer]");
+    if (composer && nextComposer && !followSending) followSet(nextComposer.dataset.followLeft);
     if (follow) chatToBottom();
     else if (scroller) scroller.scrollTop = top;
     return true;
@@ -336,7 +366,12 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
       words.textContent = text;
       line.append(words);
       body.append(by, line);
-      if (new RegExp(CHAT_ASKS, "i").test(text)) body.append(askingLine());
+      // A follow-up is answered as an @Claude is, so it says so at once too. Once it is kept the window shuts until Claude answers
+      // again; a send that is refused or lost leaves it as it was, since the server would still answer the next one.
+      const following = followOpen();
+      if (new RegExp(CHAT_ASKS, "i").test(text) || following) body.append(askingLine());
+      if (following) followSending += 1;
+      followMark();
       item.append(face, body);
       const none = chatLog.querySelector(".hb-none");
       if (none) none.remove();
@@ -353,8 +388,12 @@ const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
         if (!response.ok) return failed(item, answer.problem || "The console could not keep it. Try again.", text, value);
         item.classList.remove("pend");
         item.dataset.id = String(answer.id);
+        if (following) followUntil = 0;
       } catch (error) {
         failed(item, "No connection. Check the network and try again.", text, value);
+      } finally {
+        if (following) followSending -= 1;
+        followMark();
       }
     };
     const submit = () => {
