@@ -724,7 +724,7 @@ export class ChapterConfigService {
     }
 
     // Workflows are persisted to their own table (chapter_workflows). Incoming
-    // keys are validated against the chapter catalog (from getConfig) so an
+    // keys are validated against the chapter catalog (the leading read) so an
     // unknown key can never write a row, and only changed rows are upserted.
     const workflowUpserts: ChapterWorkflowUpsert[] = [];
     if (dto.workflows !== undefined) {
@@ -919,7 +919,7 @@ export class ChapterConfigService {
     }
 
     // Trailing re-read is best-effort freshness, not part of the write.
-    // The leading `getConfig` above *must* fail closed (#1626): it is the
+    // The leading `readConfigSources` above *must* fail closed (#1626): it is the
     // prior state this method merges onto and upserts as a whole row. This
     // one runs after the chapters update, the singleton upserts, the audit
     // insert, and activation.record have already committed. Letting it throw

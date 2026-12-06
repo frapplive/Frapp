@@ -188,6 +188,8 @@ function makeRepos(
     chapterRowOverride?: null;
     // The branding a chapters read returns (default `{}`).
     chapterBranding?: Record<string, unknown>;
+    // The archetype the chapters read returns (default `ifc`).
+    orgArchetype?: string;
     // Whether the seed-guarded palette write lands (#1165). `false` is a lost
     // compare-and-set: the accent changed after it was read.
     paletteWritten?: boolean;
@@ -223,7 +225,7 @@ function makeRepos(
   };
   const chapterRow = {
     id: CHAPTER_ID,
-    org_archetype: 'ifc',
+    org_archetype: options.orgArchetype ?? 'ifc',
     enabled_modules: enabledModules,
     vocabulary: {},
     branding: options.chapterBranding ?? {},
@@ -2218,28 +2220,18 @@ describe('ChapterConfigService — trailing getConfig cannot fail a committed PA
       });
 
       // The same response a successful re-read of what was written gives.
-      const repos2 = makeRepos(
-        [
-          { key: 'wf_task_confirm', enabled: false, threshold: null },
-          { key: 'wf_budget_approval', enabled: false, threshold: 500 },
-        ],
-        CONFIGURED_DUES,
-        {},
-      );
-      const reread = await buildService(repos2);
-      repos2.chapterRepo.findById.mockImplementation(() =>
-        Promise.resolve({
-          id: CHAPTER_ID,
-          org_archetype: 'nphc',
-          enabled_modules: {},
-          vocabulary: {},
-          branding: {},
-          theme_palette: {},
-          beta_config: { enabled: true, style: 'sidebar_pill' },
-          analytics_opt_out: false,
-          default_invite_role_id: null,
-          birthday_channel_id: null,
-        }),
+      const reread = await buildService(
+        makeRepos(
+          [
+            { key: 'wf_task_confirm', enabled: false, threshold: null },
+            { key: 'wf_budget_approval', enabled: false, threshold: 500 },
+          ],
+          CONFIGURED_DUES,
+          {},
+          null,
+          null,
+          { orgArchetype: 'nphc' },
+        ),
       );
       const fresh = await reread.getConfig(CHAPTER_ID);
       expect(result.workflows).toEqual(fresh.workflows);
@@ -2247,6 +2239,34 @@ describe('ChapterConfigService — trailing getConfig cannot fail a committed PA
     } finally {
       seedMock.mockImplementation(ifcSeed);
     }
+  });
+
+  // #1981: the fallback carries every chapter-row field through the committed
+  // `update`, so none snaps back to its pre-PATCH value on a failed re-read.
+  it('returns every committed chapter-row field when the trailing chapters read fails', async () => {
+    const repos = makeRepos([], CONFIGURED_DUES, {}, null, null, {
+      readErrorOnCall: { chapters: 2 },
+      trailingReadError: TRAILING,
+    });
+    const service = await buildService(repos);
+
+    const result = await service.patchConfig(CHAPTER_ID, 'user-1', {
+      enabled_modules: { events: false },
+      vocabulary: { class: 'Line' },
+      beta_config: { enabled: false },
+      analytics_opt_out: true,
+      members_can_change_name: true,
+    });
+
+    expect(repos.chapterUpdate).toHaveBeenCalledTimes(1);
+    expect(result.enabled_modules).toMatchObject({ events: false });
+    expect(result.vocabulary).toMatchObject({
+      recruitment: 'Rush',
+      class: 'Line',
+    });
+    expect(result.beta_config).toMatchObject({ enabled: false });
+    expect(result.analytics_opt_out).toBe(true);
+    expect(result.members_can_change_name).toBe(true);
   });
 
   it('still fails closed when the first dues read fails (call 1)', async () => {
