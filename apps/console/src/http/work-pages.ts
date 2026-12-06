@@ -513,7 +513,7 @@ export interface Comment {
 }
 
 /** An item's comments, or why there are none to show. */
-export type Comments = { comments: Comment[]; more: boolean } | { problem: string };
+export type Comments = { comments: Comment[]; more: boolean } | { problem: string } | { loading: true };
 
 const linkedRow = (linked: Linked) =>
   `<a class="r d" href="${hrefOf(linked)}">${stateSymbol(linked)}<span class="fx el">${escapeHtml(linked.title)}</span><span class="mono mu">#${linked.number}</span></a>`;
@@ -546,8 +546,10 @@ function commentsSection(item: Item, comments: Comments | null, now: Date, acts:
   const rows =
     comments === null
       ? emptyRow("The console is not connected to GitHub, so comments are not shown.")
-      : "problem" in comments
-        ? emptyRow(`Comments could not be read just now: ${comments.problem}`)
+      : "loading" in comments
+        ? emptyRow("Loading comments.")
+        : "problem" in comments
+          ? emptyRow(`Comments could not be read just now: ${comments.problem}`)
         : comments.comments
             .map(
               (comment) =>

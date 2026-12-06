@@ -10,6 +10,7 @@
  */
 
 import type { Db } from "./db.js";
+import { once } from "./timing.js";
 
 type Label = { name: string; color: string };
 
@@ -674,7 +675,12 @@ async function toPulls(db: Db, records: readonly PullRecord[]): Promise<PullRow[
   });
 }
 
-export async function pullBoard(db: Db, now: Date): Promise<PullBoard> {
+export function pullBoard(db: Db, now: Date): Promise<PullBoard> {
+  // The sidebar, "For you" and the Pull requests page each read it; one page reads it once (timing.ts).
+  return once("pullBoard", () => readPullBoard(db, now));
+}
+
+async function readPullBoard(db: Db, now: Date): Promise<PullBoard> {
   const since = new Date(now.getTime() - MERGED_DAYS * 86_400_000);
   const [{ rows: open }, { rows: merged }, { rows: count }, read] = await Promise.all([
     db.query<PullRecord>(`${PULLS} and i.state = 'open' order by i.updated_at desc`),
