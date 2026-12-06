@@ -1,7 +1,13 @@
 "use client";
 
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { createContext, useContext, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from "react";
 import { float, timing } from "@repo/theme/tokens";
 import { useLayerHost } from "./layer-host";
 
@@ -65,32 +71,62 @@ export function HoverWord({
 }) {
   const provided = useContext(HoverWordsContext);
   const host = useLayerHost();
+  // A steady word is always controlled, by its caller or here: a Root that
+  // switched between the two would keep a stale "open" from before its word
+  // cleared and show it, unasked, when the word came back.
+  const [own, setOwn] = useState(false);
+  if (own && !word) setOwn(false);
   if (!word && !steady) return children;
-  const tip = !word ? (
-    // The same tree with nothing in it to show, held shut.
-    <Tooltip.Root open={false}>
-      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-    </Tooltip.Root>
-  ) : (
-    <Tooltip.Root open={open} onOpenChange={onOpenChange}>
-      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
-      <Tooltip.Portal container={host}>
-        <Tooltip.Content
-          side={side}
-          sideOffset={float.offset}
-          collisionPadding={float.hoverWordEdge}
-          className="fr:pointer-events-none fr:z-toast fr:max-w-hover-word fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-3 fr:py-2 fr:font-sans fr:text-meta fr:font-semibold fr:text-text fr:shadow-bar"
-        >
-          {word}
-          {detail ? (
-            <span className="fr:block fr:text-small fr:font-regular fr:text-text-muted">
-              {detail}
-            </span>
-          ) : null}
-        </Tooltip.Content>
-      </Tooltip.Portal>
+  const controlled = open !== undefined;
+  const root = !steady
+    ? { open, onOpenChange }
+    : {
+        open: word ? (controlled ? open : own) : false,
+        onOpenChange: (next: boolean) => {
+          if (!word) return;
+          if (!controlled) setOwn(next);
+          onOpenChange?.(next);
+        },
+      };
+  const tip = (
+    <Tooltip.Root {...root}>
+      <Tooltip.Trigger
+        asChild
+        // With no word, hover and focus don't reach the tooltip at all, so
+        // it neither counts as open in the window (skipping the next word's
+        // delay) nor closes another word that is showing.
+        onPointerMove={word ? undefined : held}
+        onFocus={word ? undefined : held}
+      >
+        {children}
+      </Tooltip.Trigger>
+      {word ? (
+        <Tooltip.Portal container={host}>
+          <Tooltip.Content
+            side={side}
+            sideOffset={float.offset}
+            collisionPadding={float.hoverWordEdge}
+            className="fr:pointer-events-none fr:z-toast fr:max-w-hover-word fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-3 fr:py-2 fr:font-sans fr:text-meta fr:font-semibold fr:text-text fr:shadow-bar"
+          >
+            {word}
+            {detail ? (
+              <span className="fr:block fr:text-small fr:font-regular fr:text-text-muted">
+                {detail}
+              </span>
+            ) : null}
+          </Tooltip.Content>
+        </Tooltip.Portal>
+      ) : null}
     </Tooltip.Root>
   );
   // A control drawn outside a Window (a test, a story) still gets its word.
   return provided ? tip : <Tooltip.Provider>{tip}</Tooltip.Provider>;
+}
+
+/**
+ * Stops the trigger's own open on hover or focus: Radix skips its handler
+ * for an event already marked handled. The control's own handlers have run.
+ */
+function held(event: SyntheticEvent) {
+  event.preventDefault();
 }

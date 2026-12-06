@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -9,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
-import { HoverWords } from "./hover-word";
+import { HoverWord, HoverWords } from "./hover-word";
 
 afterEach(cleanup);
 
@@ -225,6 +226,45 @@ describe("a greyable button whose reason comes or goes", () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     expect(button).not.toHaveAccessibleDescription();
+  });
+
+  it("met, doesn't close another word that is showing", async () => {
+    render(
+      <HoverWords>
+        <Button variant="main" unmet={REASON}>
+          Create event
+        </Button>
+        <Button unmet={null}>Save draft</Button>
+      </HoverWords>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Create event" }));
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(REASON);
+    // A met button opened an empty tooltip on focus, and an opening tooltip
+    // closes every other one in the window.
+    act(() => screen.getByRole("button", { name: "Save draft" }).focus());
+    expect(screen.getByRole("tooltip")).toHaveTextContent(REASON);
+  });
+
+  it("a word left open when it cleared doesn't come back on its own", async () => {
+    const user = userEvent.setup();
+    function Send({ reason }: { reason: string | null }) {
+      return (
+        <HoverWords>
+          <HoverWord word={reason} steady>
+            <button type="button">Send</button>
+          </HoverWord>
+          <p>the conversation</p>
+        </HoverWords>
+      );
+    }
+    const { rerender } = render(<Send reason="Nothing to send" />);
+    await user.hover(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
+    rerender(<Send reason={null} />);
+    await user.unhover(screen.getByRole("button", { name: "Send" }));
+    await user.hover(screen.getByText("the conversation"));
+    rerender(<Send reason="Nothing to send" />);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
   });
 
   it("a button that is never greyed carries no tooltip", () => {
