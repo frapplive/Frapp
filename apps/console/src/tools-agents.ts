@@ -16,6 +16,8 @@ import { ANSWER_RESERVE, isLimited, NotStarted, notStartable, promptFields, STAR
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
+import { FIX_LABEL } from "./fix-jobs.js";
+import { startFix } from "./fixes.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
 interface Kit {
@@ -160,6 +162,39 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         ...(started.sessionUrl && started.accountGithubId === context.caller.githubId ? { session_url: started.sessionUrl } : {}),
         ...(warnings.length ? { warnings } : {}),
         next: started.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
+      };
+    },
+  }),
+  tool({
+    name: "fix_conflicts",
+    keyed: true,
+    title: "Fix a pull request's conflicts or failed checks",
+    description:
+      'Start an agent on an open pull request that conflicts with its base or has failed checks, the same as a person pressing "Fix conflicts" or "Fix CI" on it (#7052). There is no plan and no card: it merges main and settles the conflicts, or triages and fixes the failed checks, or both (conflicts first), pushes, waits for green, and queues the pull request only when the person you act for opened it. ' +
+      "Call it only when the person you act for asked for it: it pushes to the branch, and a page's press is that person's own yes. " +
+      "Refused for a draft, a merged or closed pull request, one that neither conflicts nor has failed checks (or whose only other blocker is changes asked for), one opened by someone with no Claude connection to the console (an outside pull request's code is not run), one that closes a parked issue, one another agent is live on (your own session does not count), and a second fix on it within ten minutes. The account is the one whose agent worked on its branch when it has room, else the one the console would choose.",
+    writes: true,
+    input: { pull: { type: "integer", description: "The pull request's number.", min: 1 } },
+    about: "pull",
+    async run(context, args) {
+      const desk = starts(context);
+      // A start needs the App's key to open its stored token: while the console is starting, the agent is told to come back.
+      notWhileStarting(await context.writing());
+      const { started, job, mayQueue } = await startFix(context.db, desk, args.pull, { githubId: context.caller.githubId, login: context.caller.login }, context.now, {
+        connectionId: context.caller.connectionId,
+        label: context.caller.label,
+        session: context.session?.id ?? null,
+      });
+      return {
+        start: started.id,
+        pull: args.pull,
+        job,
+        doing: FIX_LABEL[job],
+        may_queue: mayQueue,
+        account: started.account,
+        person: started.accountLogin,
+        ...(started.sessionUrl && started.accountGithubId === context.caller.githubId ? { session_url: started.sessionUrl } : {}),
+        next: "The agent checks in on the pull request, pushes the fix and stops. Its row reads Fixing until it pushes.",
       };
     },
   }),

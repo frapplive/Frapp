@@ -132,7 +132,16 @@ export const HUB_TOOLS: Tool[] = [
     },
     async run(context, args) {
       const found = await desk(context).steps(args.start, context.caller, context.session?.id ?? null, args.prompt_version ?? null);
-      return { start: found.start, kind: found.kind, steps: found.steps, issue: found.issue, channel: found.channel, message: found.message };
+      return {
+        start: found.start,
+        kind: found.kind,
+        steps: found.steps,
+        issue: found.issue,
+        channel: found.channel,
+        message: found.message,
+        // A fix (#7052): its pull request, its job, and whether it may queue. Its steps name these three.
+        ...(found.pull !== undefined ? { pull: found.pull, job: found.job, may_queue: found.may_queue } : {}),
+      };
     },
   }),
 ];

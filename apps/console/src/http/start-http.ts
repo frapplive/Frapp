@@ -22,6 +22,7 @@ import { isLimited, NotStarted, notStartable, START_KINDS, type StartKind, type 
 import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
+import { startFix } from "../fixes.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { CARDS_PATH } from "./card-pages.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
@@ -232,6 +233,27 @@ export function createStartRoutes(host: StartHost) {
           // Its row is this person's newest test in that account.
           const row = await starts.lastTest(session, label);
           redirect(response, done(back, "test_failed", row ? { start: row.id } : {}));
+        }
+        return true;
+      }
+
+      // "Fix conflicts" / "Fix CI" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
+      const fixing = posting ? /^\/pulls\/(\d{1,9})\/fix$/.exec(path) : null;
+      if (fixing) {
+        const form = await host.requireCsrf(request, session);
+        const number = Number(fixing[1]);
+        // Back to the page the press was made on: the Pull requests page, the pull request's own, or an issue's strip.
+        const asked = form.get("back") ?? "";
+        const back = /^\/(?:pulls|issues)(?:\/\d{1,9})?$/.test(asked) ? asked : `/pulls/${number}`;
+        try {
+          const { started, job } = await startFix(db, starts, number, session, now());
+          await audit(db, "agent_started", session, { start: started.id, kind: "chore", job, issue: number, account: started.account });
+          redirect(response, done(back, "fix_started", { start: started.id }));
+        } catch (error) {
+          if (!(error instanceof NotStarted)) throw error;
+          const found = await readItem(db, number);
+          if (!found) return false;
+          await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
         }
         return true;
       }

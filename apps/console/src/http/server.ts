@@ -27,6 +27,7 @@ import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
+import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
@@ -942,12 +943,16 @@ export function createApp(options: AppOptions) {
   const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
     const session: Viewer = refusedFor(viewer, problem);
     // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws.
-    const [talk, comments, write, stall] = await Promise.all([
+    const [talk, comments, write, stall, fixes] = await Promise.all([
       itemTalk(db, found, now()),
       // A page that answers a form does not fetch itself again (`send`), so it waits for its comments as before.
       found.comments > 0 ? (response.req.method === "GET" ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
       writing(),
       found.isPull ? null : stallOf(db, found.number),
+      // "Fix conflicts" / "Fix CI" (#7052): on a pull request's own page, and on an issue's pull request strip.
+      found.isPull
+        ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
+        : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
     ]);
     // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts),
     // and the line at the top that says what is happening now (issue-now.ts), read with it.
@@ -961,6 +966,7 @@ export function createApp(options: AppOptions) {
         agents: agents?.html ?? "",
         now: agents?.now ?? null,
         stall,
+        fixes,
       }),
     );
   };
@@ -1106,7 +1112,12 @@ export function createApp(options: AppOptions) {
       const [map, read] = await Promise.all([roadmap(db), copyRead(db)]);
       return send(response, 200, roadmapPage(session, map, read.readAt, moment));
     }
-    if (path === "/pulls") return send(response, 200, pullsPage(session, await pullBoard(db, moment), moment));
+    if (path === "/pulls") {
+      const board = await pullBoard(db, moment);
+      // Which open pull requests draw "Fix conflicts" or "Fix CI", and which are being fixed (#7052).
+      const fixes = await fixViews(db, board.open.map(fixPullOf), moment);
+      return send(response, 200, pullsPage(session, board, moment, fixes));
+    }
     if (path === "/find" || path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
       const asked = url.searchParams.get("kind");

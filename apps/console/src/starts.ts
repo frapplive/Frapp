@@ -24,6 +24,7 @@ import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:cr
 
 import type { Actor } from "./audit.js";
 import type { Db } from "./db.js";
+import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
@@ -178,8 +179,8 @@ export const isLimited = (account: Pick<Account, "limitUntil">, now: Date) => ac
 
 export const START_KINDS = ["plan", "build"] as const;
 export type StartKind = (typeof START_KINDS)[number];
-/** Every kind a start can be: the two on an issue, a test from Settings, and an answer to a Hub message. */
-export type AnyKind = "test" | "answer" | StartKind;
+/** Every kind a start can be: the two on an issue, a test from Settings, an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
+export type AnyKind = "test" | "answer" | "chore" | StartKind;
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -253,6 +254,15 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "4. When there is something to do next, give up to three options in next: an issue that is next, with one line on why, or a question worth asking next. You start nothing yourself.",
     "Change no file, push nothing, file nothing, comment nowhere and start no agent.",
     'Then call check_in with state "done", and stop.',
+  ].join("\n"),
+  chore: [
+    'This is a chore start: a person pressed "Fix conflicts" or "Fix CI" on a pull request, and that press is the yes. There is no plan. The answer names the pull request ("pull"), the job ("fix_conflicts", "fix_ci" or "fix_both", which is conflicts first, then CI) and "may_queue".',
+    '1. Call get_issue for the pull request and read its "merging": what conflicts, which checks failed. If it no longer conflicts and no check failed, say so with check_in state "done", and stop.',
+    "2. Check out the pull request's head branch. A conflict: run `npm run merge:main` and settle every conflict keeping what both sides meant to do; a console migration on the branch takes the next free number on main. Then run the type check, lint and tests of what the conflict touched.",
+    "3. Failed checks: read the failed jobs' logs first, and triage as AGENTS.md (Autonomous PR lifecycle, step 3) says. A job that died before its first repository step is Actions infrastructure: re-run it with `gh api -X POST repos/frapplive/Frapp/actions/runs/<run_id>/rerun-failed-jobs` and patch nothing. Otherwise fix the cause on the branch and run that check locally where you can.",
+    '4. If settling a conflict or a failure needs a product or design decision, push nothing: comment the question on the pull request (add_comment), check_in with state "blocked" and a note naming it, and stop.',
+    '5. Push to the head branch (a later push needs no review marker), and wait for its checks. When they are green and nothing conflicts: if "may_queue" is true, add it to the merge queue with `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that is refused; if false, leave it for its owner. Then check_in with state "done", and stop.',
+    "Change nothing the job does not need: no new feature, no rewrite. Never merge by hand, and never queue a pull request when may_queue is false.",
   ].join("\n"),
   test: 'This is a test start: it proves this account\'s task runs the current prompt. Call whoami, then check_in with state "done", and stop.',
 };
@@ -356,7 +366,7 @@ export function notStartable(item: { number: number; isPull: boolean; state: str
   return null;
 }
 
-interface StartAsk {
+export interface StartAsk {
   kind: AnyKind;
   issue: number | null;
   /** For an answer: the Hub message it answers. */
@@ -370,9 +380,12 @@ interface StartAsk {
   prefer?: { githubId: number; label: string } | null;
   /** For a build: the plan the asker read. A build is refused when another plan waits by then. */
   plan?: number | null;
+  /** For a chore: its job, and whether its agent may queue the pull request (fixes.ts). `issue` is the pull request's number. */
+  job?: FixJob | null;
+  mayQueue?: boolean;
 }
 
-interface Started {
+export interface Started {
   id: number;
   account: string;
   accountGithubId: number;
@@ -391,6 +404,10 @@ export interface StartSteps {
   issue: number | null;
   channel: string | null;
   message: number | null;
+  /** For a chore: the pull request, its job, and whether its agent may queue it. */
+  pull?: number;
+  job?: FixJob;
+  may_queue?: boolean;
 }
 
 export interface Starts {
@@ -630,8 +647,10 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       if (ask.kind !== "test" && limited(named)) throw new NotStarted(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
       return named;
     }
-    const startable = all.filter((account) => account.ready);
-    if (!startable.length) throw new NotStarted("No Claude account can be started yet. A start address is stored in Settings.");
+    // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
+    const startable = all.filter((account) => account.ready && (ask.kind !== "chore" || promptCurrent(account).current));
+    if (!startable.length)
+      throw new NotStarted(ask.kind === "chore" ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
     const ready = startable.filter((account) => !limited(account));
     if (!ready.length) throw new NotStarted("Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.");
     const room = (account: Account) => roomFor(account, ask.kind);
@@ -674,17 +693,18 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
         ]);
         if (rows.length) throw new NotStarted(`An answer was asked for that message in the last ${SAME_START_MINUTES} minutes.`);
       }
+      if (ask.kind === "chore" && (ask.issue === null || !ask.job)) throw new NotStarted("A fix is started for one pull request, with its job.");
       if (ask.kind !== "test" && ask.issue !== null) {
         // One that got no answer counts too: Anthropic may have started it.
         const { rows } = await tx.query(
           `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3 limit 1`,
           [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000)],
         );
-        if (rows.length) throw new NotStarted(`A ${ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
+        if (rows.length) throw new NotStarted(`A ${ask.kind === "chore" ? "fix" : ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
       const account = await choose(ask, tx);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
-      if (ask.kind === "answer" && !account.promptSeenAt) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
+      if ((ask.kind === "answer" && !account.promptSeenAt) || (ask.kind === "chore" && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
       const { rows: stored } = await tx.query<{ url: string; token_sealed: Buffer }>(
         "select url, token_sealed from console.agent_start_addresses where github_id = $1 and label = $2",
         [account.githubId, account.label],
@@ -694,8 +714,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       const token = unseal(sealing, boundTo(account.githubId, account.label, address.url), Buffer.from(address.token_sealed));
       // Written before the call, so the session can be told its own number, and a start that never answers still leaves a trace.
       const { rows: made } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning id",
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id",
         [
           account.githubId,
           account.login,
@@ -710,6 +730,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           token ? "asked" : "failed",
           token ? null : "token_unreadable",
           now(),
+          ask.kind === "chore" ? (ask.job ?? null) : null,
+          ask.kind === "chore" ? (ask.mayQueue ?? false) : null,
         ],
       );
       return { id: Number(made[0]?.id), account, url: address.url, token, waiting };
@@ -818,8 +840,18 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     },
     async steps(id, caller, session, promptVersion = null) {
       return db.transaction(async (tx) => {
-        const { rows } = await tx.query<{ kind: AnyKind; issue: number | null; message: string | number | null; account_github_id: string | number; account_label: string; bound_session: string | null; created_at: Stamp }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at from console.agent_starts where id = $1 for update",
+        const { rows } = await tx.query<{
+          kind: AnyKind;
+          issue: number | null;
+          message: string | number | null;
+          account_github_id: string | number;
+          account_label: string;
+          bound_session: string | null;
+          created_at: Stamp;
+          job: FixJob | null;
+          may_queue: boolean | null;
+        }>(
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue from console.agent_starts where id = $1 for update",
           [id],
         );
         const row = rows[0];
@@ -848,6 +880,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           issue: row.issue,
           channel,
           message: messageId,
+          ...(row.kind === "chore" && row.issue !== null && row.job ? { pull: row.issue, job: row.job, may_queue: row.may_queue === true } : {}),
         };
       });
     },
