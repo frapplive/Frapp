@@ -61,4 +61,4 @@ Full, Attach gives way to "Holds 10 attachments." Each row an editor sees ends w
 
 - **Warning when an assignee can't open a record** attached to their task. The recommended answer, waiting on Paul, is to warn and never widen access.
 - **Ask** attaching the docs a member names, and offering suggested ones to add with a tap.
-- **Copy link** on a record, links pasted in chat drawn as cards, and the composer's **+** mentioning documents and events. Tasks have it since #6485 ([`chat/README.md` § Mentioning a task](chat/README.md#mentioning-a-task)): a pasted task link of the mention's exact shape draws the task chip.
+- **Copy link** on a record, and links pasted in chat drawn as cards. The composer's **+** mentions tasks since #6485 (a chip named by `GET /v1/tasks/mentions`), and in the new chat events and documents since #6843, each a pill named by this resolve ([`chat/README.md` § Mentioning a task, an event or a document](chat/README.md#mentioning-a-task-an-event-or-a-document)). A pasted link of a mention's exact shape draws the same chip or pill: a task's everywhere, an event's or a document's in the new chat only.

@@ -158,7 +158,7 @@ export function PaneHeader({
         {search && searchOpen ? (
           <>
             <SearchField
-              size="small"
+              size="base"
               // Opened by its symbol, it takes the focus; narrowed with a
               // query already in it, it leaves the focus where it was.
               autoFocus={searching}
@@ -247,7 +247,7 @@ export function PaneHeader({
                 </IconButton>
               ) : (
                 <SearchField
-                  size="small"
+                  size="base"
                   value={search.value}
                   onChange={search.onChange}
                   placeholder={search.placeholder}

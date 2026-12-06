@@ -202,7 +202,7 @@ function MakeAlbumForm({
       ) : null}
       <Field label={PHOTOS_COPY.albumTitle}>
         <TextField
-          size="small"
+          size="base"
           value={title}
           maxLength={ALBUM_TITLE_MAX_LENGTH}
           placeholder={PHOTOS_COPY.titlePlaceholder}

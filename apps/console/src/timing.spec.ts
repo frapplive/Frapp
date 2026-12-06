@@ -123,7 +123,7 @@ function timingOf(response: Response) {
 }
 
 const PAGES = [
-  "/hub",
+  "/hub/dev",
   "/needs-you",
   "/issues",
   "/issues/1",
@@ -137,7 +137,8 @@ const PAGES = [
  * A page that grows past its number fails here: look at what it reads before raising it.
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
-  "/hub": 31,
+  // The Hub's channel (#6948), measured when it replaced the old landing.
+  "/hub/dev": 26,
   "/needs-you": 30,
   "/issues": 30,
   "/issues/1": 42,

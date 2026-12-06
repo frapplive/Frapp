@@ -2,6 +2,7 @@
 
 import type { ComponentPropsWithRef } from "react";
 import { cn } from "./cn";
+import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
@@ -38,7 +39,10 @@ const ICON_BUTTON_EDGE_CLASSES = {
 const ICON_BUTTON_SIZE_CLASSES = {
   base: "fr:size-control",
   small: "fr:size-control-small",
-} as const;
+} as const satisfies Record<IconButtonSize, string>;
+
+/** An icon button is as tall as a button: `base` (36), or `small` (32). */
+type IconButtonSize = Extract<ControlSize, "base" | "small">;
 
 export type IconButtonProps = Omit<
   ComponentPropsWithRef<"button">,
@@ -46,7 +50,7 @@ export type IconButtonProps = Omit<
 > & {
   /** What it does, in a word or two: "Close", "More for Calendar". */
   label: string;
-  size?: keyof typeof ICON_BUTTON_SIZE_CLASSES;
+  size?: IconButtonSize;
   tone?: keyof typeof ICON_BUTTON_TONE_CLASSES;
   /** Don't show the word on hover: for a control whose word is beside it. */
   quietLabel?: boolean;

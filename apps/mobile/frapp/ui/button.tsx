@@ -8,6 +8,7 @@ import {
 import { newThingLabel } from "@repo/validation";
 import { commitHaptic } from "@/lib/haptics";
 import { color, radius, size, space, text } from "../theme";
+import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
 import { useHoverWord } from "./hover-word";
 import { useAccent } from "./provider";
@@ -33,10 +34,10 @@ export type ButtonProps = {
    */
   variant?: ButtonVariant;
   /**
-   * `base` is 44 tall, `small` 36: a header, a dialog, a row. The small one
-   * still answers a touch across 44.
+   * `large` is 44 tall; `base` is 36: a header, a dialog, a row. The base
+   * one still answers a touch across 44.
    */
-  size?: "base" | "small";
+  size?: Extract<ControlSize, "base" | "large">;
   symbol?: SymbolName;
   /** Shown after the words: how many filters are on. */
   count?: number;
@@ -53,8 +54,8 @@ export type ButtonProps = {
 };
 
 /** A small control is drawn 36 and answers a touch across 44. */
-const SMALL_REACH = touchReach(size.control);
-const SMALL_ICON_REACH = touchReach(size.control, { width: size.control });
+const BASE_REACH = touchReach(size.control);
+const BASE_ICON_REACH = touchReach(size.control, { width: size.control });
 
 const FILLED: Record<ButtonVariant, boolean> = {
   main: true,
@@ -77,7 +78,7 @@ export function Button({
   label,
   onPress,
   variant = "quiet",
-  size: step = "base",
+  size: step = "large",
   symbol,
   count,
   accessibilityLabel,
@@ -126,11 +127,11 @@ export function Button({
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
         accessibilityState={{ disabled: held, busy: pending }}
-        hitSlop={step === "small" ? SMALL_REACH : undefined}
+        hitSlop={step === "base" ? BASE_REACH : undefined}
         onPress={press}
         style={({ pressed }) => [
           styles.button,
-          step === "small" && styles.small,
+          step === "base" && styles.buttonBase,
           !filled && styles.quiet,
           held
             ? filled
@@ -153,7 +154,7 @@ export function Button({
         {symbol ? <Symbol name={symbol} size="small" tint={ink} /> : null}
         <Text
           style={[
-            step === "small" ? styles.labelSmall : styles.label,
+            step === "base" ? styles.labelBase : styles.label,
             { color: ink },
           ]}
           numberOfLines={1}
@@ -161,7 +162,7 @@ export function Button({
           {label}
         </Text>
         {count === undefined ? null : (
-          <Text style={[styles.labelSmall, styles.count, { color: ink }]}>
+          <Text style={[styles.labelBase, styles.count, { color: ink }]}>
             {count}
           </Text>
         )}
@@ -204,11 +205,11 @@ type IconButtonProps = {
   /** Its menu or panel is open. */
   held?: boolean;
   /**
-   * `base` is the touch size, 44. `small` is 36, for a row's own control;
+   * `large` is the touch size, 44. `base` is 36, for a row's own control;
    * its touch area still reaches 44. `bar` is the tab bar's plus, the size
    * of the bar it sits beside.
    */
-  size?: "base" | "small" | "bar";
+  size?: Extract<ControlSize, "base" | "large"> | "bar";
 };
 
 /** A round button that is only a symbol everyone reads the same (principle 18). */
@@ -220,14 +221,14 @@ export function IconButton({
   surface = "plain",
   tone = "plain",
   held = false,
-  size: step = "base",
+  size: step = "large",
 }: IconButtonProps) {
   const accent = useAccent();
   const shape =
     step === "bar"
       ? styles.iconBar
-      : step === "small"
-        ? styles.iconSmall
+      : step === "base"
+        ? styles.iconBase
         : styles.icon;
   const tint =
     tone === "on"
@@ -241,7 +242,7 @@ export function IconButton({
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{ expanded: held || undefined }}
-      hitSlop={step === "small" ? SMALL_ICON_REACH : undefined}
+      hitSlop={step === "base" ? BASE_ICON_REACH : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         shape,
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[5],
     borderRadius: radius.button,
   },
-  small: { height: size.control, paddingHorizontal: space[3.5] },
+  buttonBase: { height: size.control, paddingHorizontal: space[3.5] },
   main: { backgroundColor: color.mainButton },
   mainPressed: { backgroundColor: color.mainButtonPressed },
   danger: { backgroundColor: color.bad },
@@ -280,10 +281,10 @@ const styles = StyleSheet.create({
   filledHeld: { backgroundColor: color.mainButtonOff },
   quietHeld: { borderColor: color.lineStrong },
   label: { ...text("body", "bold") },
-  labelSmall: { ...text("label", "bold") },
+  labelBase: { ...text("label", "bold") },
   count: { fontVariant: ["tabular-nums"] },
   icon: { width: size.touch, height: size.touch, borderRadius: radius.button },
-  iconSmall: {
+  iconBase: {
     width: size.control,
     height: size.control,
     borderRadius: radius.button,

@@ -27,9 +27,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useGifAvailability: () => ({ available: false, provider: "" }),
   // The `+` list's reads (#6450 step 3e), which need a query client.
-  useTaskMentionsOn: () => false,
-  useTaskMentionOptions: () => ({ options: [], isLoading: false }),
-  useTaskMentionLabelFor: () => taskLabelForStub,
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+  useRecordMentionLabelFor: () => taskLabelForStub,
   useRefreshTaskMentionsAfterSend: () => refreshTaskMentionsStub,
   useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useUploadSignedUrl: () => ({ mutateAsync: vi.fn() }),

@@ -15,6 +15,7 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useChapterScope } from "./chapter-scope";
 import { useCurrentChapter } from "./use-chapters";
 import { taskDueLine } from "./task-card";
+import { createTickBatcher } from "./tick-batch";
 import { useMemberDisplayNames } from "./use-members";
 import { taskKeys, useTasks, type TaskStatus } from "./use-tasks";
 
@@ -38,84 +39,22 @@ export const taskMentionKeys = {
 type Client = ReturnType<typeof useFrappClient>;
 
 /**
- * Chips that mount together ask together: every id asked for in the same tick
- * goes out in one `GET /v1/tasks/mentions` per client (chunked at
- * {@link TASK_MENTION_RESOLVE_MAX}), so a channel that mentions fifteen tasks
- * sends one read, not fifteen. Each chip still caches under its own key.
+ * Chips that mount together ask together (`createTickBatcher`): one
+ * `GET /v1/tasks/mentions` per client for every id asked for in the same
+ * tick, chunked at {@link TASK_MENTION_RESOLVE_MAX}.
  */
-interface Waiter {
-  resolve: (row: TaskMention | null) => void;
-  reject: (error: unknown) => void;
-  signal: AbortSignal | undefined;
-}
-
-const pending = new Map<Client, Map<string, Waiter[]>>();
-
-/**
- * One chip's read, joined to the tick's batch. Its `signal` (TanStack's)
- * takes this chip out: the chip's promise rejects at once, and the shared
- * request is aborted only once every chip waiting on it has gone, so one
- * unmounting chip never cancels the others' read.
- */
-function readBatched(
-  client: Client,
-  taskId: string,
-  signal: AbortSignal | undefined,
-): Promise<TaskMention | null> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    let batch = pending.get(client);
-    if (!batch) {
-      batch = new Map();
-      pending.set(client, batch);
-      setTimeout(() => void flush(client), 0);
-    }
-    const waiters = batch.get(taskId) ?? [];
-    waiters.push({ resolve, reject, signal });
-    batch.set(taskId, waiters);
-  });
-}
-
-async function flush(client: Client): Promise<void> {
-  const batch = pending.get(client);
-  pending.delete(client);
-  if (!batch) return;
-  const ids = [...batch.keys()];
-  for (let i = 0; i < ids.length; i += TASK_MENTION_RESOLVE_MAX) {
-    const chunk = ids.slice(i, i + TASK_MENTION_RESOLVE_MAX);
-    const waiters = chunk.flatMap((id) => batch.get(id) ?? []);
-    const controller = new AbortController();
-    let live = waiters.length;
-    for (const waiter of waiters) {
-      waiter.signal?.addEventListener(
-        "abort",
-        () => {
-          waiter.reject(waiter.signal?.reason);
-          live -= 1;
-          if (live === 0) controller.abort();
-        },
-        { once: true },
-      );
-    }
-    try {
-      const { data, error } = await client.GET("/v1/tasks/mentions", {
-        params: { query: { ids: chunk.join(",") } },
-        signal: controller.signal,
-      });
-      if (error) throw error;
-      const rows = new Map((data ?? []).map((row) => [row.task_id, row]));
-      for (const id of chunk) {
-        for (const waiter of batch.get(id) ?? [])
-          waiter.resolve(rows.get(id) ?? null);
-      }
-    } catch (error) {
-      for (const waiter of waiters) waiter.reject(error);
-    }
-  }
-}
+const readBatched = createTickBatcher<Client, string, TaskMention>({
+  max: TASK_MENTION_RESOLVE_MAX,
+  keyOf: (taskId) => taskId,
+  read: async (client, ids, signal) => {
+    const { data, error } = await client.GET("/v1/tasks/mentions", {
+      params: { query: { ids: ids.join(",") } },
+      signal,
+    });
+    if (error) throw error;
+    return new Map((data ?? []).map((row) => [row.task_id, row]));
+  },
+});
 
 /**
  * One mentioned task, as the viewer may see it: `ok` with its title, `hidden`

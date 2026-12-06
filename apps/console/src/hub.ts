@@ -33,6 +33,8 @@ export interface HubMessage {
   channel: string;
   text: string;
   replyTo: number | null;
+  /** The person who wrote it, by GitHub id; null for an agent. */
+  githubId: number | null;
   login: string;
   /** The connection's name when an agent wrote it, else null: a person. */
   label: string | null;
@@ -51,6 +53,7 @@ interface MessageRecord {
   channel: string;
   body: string;
   reply_to: string | number | null;
+  github_id: string | number | null;
   github_login: string;
   label: string | null;
   answer_start_id: string | number | null;
@@ -58,13 +61,14 @@ interface MessageRecord {
   created_at: Date | string;
 }
 
-const COLUMNS = "id, channel, body, reply_to, github_login, label, answer_start_id, answer_problem, created_at";
+const COLUMNS = "id, channel, body, reply_to, github_id, github_login, label, answer_start_id, answer_problem, created_at";
 
 const toMessage = (row: MessageRecord): HubMessage => ({
   id: Number(row.id),
   channel: row.channel,
   text: row.body,
   replyTo: row.reply_to === null ? null : Number(row.reply_to),
+  githubId: row.github_id === null ? null : Number(row.github_id),
   login: row.github_login,
   label: row.label,
   at: new Date(row.created_at),

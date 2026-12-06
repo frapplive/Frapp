@@ -237,3 +237,143 @@ describe("a form that asks for a name first", () => {
     expect(parts().button.disabled).toBe(false);
   });
 });
+
+describe("the Hub's channel (#6948)", () => {
+  const channel = (log: string) =>
+    page(
+      `<div class="chat" data-chat><div class="chat-log" data-chat-log>${log}</div><div data-chat-why></div>` +
+        `<form method="post" action="/hub/dev" class="cmp" data-chat-composer data-people="octo-owner octo-other"><input type="hidden" name="csrf" value="t">` +
+        `<div class="cmp-box"><textarea class="cmp-in" name="text"></textarea><button class="cmp-go" type="submit">Send</button></div><div class="cmp-menu" hidden></div></form></div>`,
+      "#dev",
+    );
+  const field = () => doc.querySelector("textarea") as HTMLTextAreaElement;
+  const key = (init: KeyboardEventInit) => field().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+  const type = (value: string) => {
+    field().value = value;
+    field().setSelectionRange(value.length, value.length);
+    field().dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  /** What the console answers a post with, and every request the page made. */
+  let posted: { url: string; body: string }[] = [];
+  let reply: { status: number; json: unknown } = { status: 201, json: { id: 7, href: "/hub/dev#m7" } };
+  beforeEach(() => {
+    posted = [];
+    reply = { status: 201, json: { id: 7, href: "/hub/dev#m7" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, options?: { method?: string; body?: URLSearchParams }) => {
+        if (options?.method === "POST") {
+          posted.push({ url, body: String(options.body) });
+          return { status: reply.status, ok: reply.status < 400, redirected: false, json: async () => reply.json };
+        }
+        if (url.startsWith("/find.json")) {
+          posted.push({ url, body: "" });
+          return { status: 200, ok: true, json: async () => ({ results: [{ number: 6948, title: "The Hub is the chat", symbol: "idle", word: "Backlog" }] }) };
+        }
+        return { status: answer.status, ok: answer.status < 400, redirected: false, text: async () => `<!doctype html><html><head><title>New</title></head><body>${answer.html}</body></html>` };
+      }),
+    );
+  });
+
+  it("sends on Enter, Ctrl+Enter and Cmd+Enter, breaks a line on Shift+Enter, and leaves a word being composed alone", async () => {
+    run(channel(""));
+    type("first line");
+    expect(key({ key: "Enter", shiftKey: true })).toBe(true);
+    expect(key({ key: "Enter", isComposing: true })).toBe(true);
+    expect(posted).toHaveLength(0);
+    expect(key({ key: "Enter" })).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    type("second");
+    key({ key: "Enter", ctrlKey: true });
+    type("third");
+    key({ key: "Enter", metaKey: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posted.map((one) => new URLSearchParams(one.body).get("text"))).toEqual(["first line", "second", "third"]);
+    expect(posted.every((one) => one.url.endsWith("/hub/dev") && new URLSearchParams(one.body).get("csrf") === "t")).toBe(true);
+    // An empty box sends nothing.
+    key({ key: "Enter" });
+    expect(posted).toHaveLength(3);
+  });
+
+  it("draws a message at once, quiet until it is kept, and keeps a failed one with Retry and Delete", async () => {
+    run(channel(`<p class="hb-none">No messages yet.</p>`));
+    type("hello there");
+    key({ key: "Enter" });
+    const item = doc.querySelector("[data-local]") as HTMLElement;
+    expect(item.textContent).toContain("hello there");
+    expect(item.classList.contains("pend")).toBe(true);
+    expect(doc.querySelector(".hb-none")).toBeNull();
+    expect(field().value).toBe("");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(item.classList.contains("pend")).toBe(false);
+    expect(item.dataset.id).toBe("7");
+
+    reply = { status: 422, json: { problem: "That looks like it holds a token or a key." } };
+    type("my key");
+    key({ key: "Enter" });
+    await vi.advanceTimersByTimeAsync(0);
+    const failed = [...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement;
+    expect(failed.classList.contains("fail")).toBe(true);
+    expect(failed.textContent).toContain("Not sent: That looks like it holds a token or a key.");
+    expect(field().value).toBe("my key");
+    reply = { status: 201, json: { id: 8 } };
+    (failed.querySelector("button") as HTMLButtonElement).click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posted.map((one) => new URLSearchParams(one.body).get("text"))).toEqual(["hello there", "my key", "my key"]);
+    expect(field().value).toBe("");
+    expect(doc.querySelectorAll(".fail")).toHaveLength(0);
+  });
+
+  it("swaps in new messages while something is typed, and keeps the draft and a message still being sent", async () => {
+    const source = run(channel(`<div class="ml" id="m1">old</div>`));
+    source.emit("open", {}, 1);
+    await settle();
+    let hold: (value: unknown) => void = () => {};
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => (hold = resolve)) as never);
+    type("on its way");
+    key({ key: "Enter" });
+    type("half typed");
+    field().focus();
+    answer.html = channel(`<div class="ml" id="m1">old</div><div class="ml" id="m2">from someone else</div>`);
+    source.emit("changed", { areas: ["talk"] });
+    await settle();
+    const log = doc.querySelector("[data-chat-log]") as HTMLElement;
+    expect(log.textContent).toContain("from someone else");
+    expect(log.textContent).toContain("on its way");
+    expect(field().value).toBe("half typed");
+    hold({ status: 201, ok: true, redirected: false, json: async () => ({ id: 3 }) });
+  });
+
+  it("offers Claude and the people on @, and issues on # from the console's copy only after a pause", async () => {
+    run(channel(""));
+    type("hey @cl");
+    const menu = doc.querySelector(".cmp-menu") as HTMLElement;
+    expect(menu.hidden).toBe(false);
+    expect(menu.textContent).toContain("@Claude");
+    key({ key: "Tab" });
+    expect(field().value).toBe("hey @Claude ");
+    type("see #69");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(posted).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(60);
+    expect(posted.map((one) => one.url)).toEqual(["/find.json?q=69&kind=all"]);
+    expect(menu.textContent).toContain("#6948");
+    key({ key: "Enter" });
+    expect(field().value).toBe("see #6948 ");
+    // Enter picked from the list; it sent nothing.
+    expect(posted.filter((one) => one.body)).toHaveLength(0);
+  });
+
+  it("sends a longer box on Ctrl+Enter or Cmd+Enter, where Enter breaks a line", () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
+    run(page(`<form method="post" action="/issues/6/comment"><textarea name="text" data-send-keys></textarea></form>`));
+    key({ key: "Enter" });
+    expect(submit).not.toHaveBeenCalled();
+    // Each run of the script in this file adds its listener to the one document, so only whether it was sent is counted.
+    key({ key: "Enter", ctrlKey: true });
+    expect(submit).toHaveBeenCalled();
+    submit.mockClear();
+    key({ key: "Enter", metaKey: true });
+    expect(submit).toHaveBeenCalled();
+  });
+});

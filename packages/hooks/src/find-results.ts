@@ -1,5 +1,5 @@
 import { formatDay, formatDayTime } from "@repo/formatting";
-import { backworkCourseCode, plainTaskMentions } from "@repo/validation";
+import { backworkCourseCode, plainRecordMentions } from "@repo/validation";
 import { memberLabel } from "./display-names";
 import { jumpableChannels, rankChannelMatches } from "./channel-jump";
 import type { SettingMatch } from "./settings-search";
@@ -122,8 +122,9 @@ const MESSAGE_PREVIEW_CHARS = 120;
  * replacement glyph at the end of the row.
  */
 function preview(raw: string): string {
-  // A task mention reads "a task", never its address or title (#6485).
-  const content = plainTaskMentions(raw);
+  // A mentioned record reads "a task", "an event" or "a document", never
+  // its address or name (#6485, #6843).
+  const content = plainRecordMentions(raw);
   if (content.length <= MESSAGE_PREVIEW_CHARS) return content;
   return Array.from(content).slice(0, MESSAGE_PREVIEW_CHARS).join("");
 }

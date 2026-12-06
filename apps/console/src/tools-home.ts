@@ -1,5 +1,5 @@
 /**
- * The tool that answers what Home shows (src/home.ts). It is written as what
+ * The tool that answers what waits on a person (src/home.ts). It is written as what
  * the registry's `tool` takes, and `tools.ts` makes the tool from it, so this
  * file imports nothing from the registry.
  */

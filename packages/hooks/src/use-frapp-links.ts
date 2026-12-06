@@ -6,6 +6,7 @@ import {
   frappLinkKey,
   frappLinkTarget,
   isFrappRecordLink,
+  nameHoldsEveryWord,
   FRAPP_LINKS_RESOLVE_MAX,
   type FrappLink,
   type FrappLinkResolved,
@@ -95,11 +96,7 @@ export function useFrappLinkCandidates(
   const meetings = useMeetings({ enabled: options.enabled });
   const events = useEvents({ enabled: options.enabled });
   const candidates = useMemo(() => {
-    const words = search.toLowerCase().split(/\s+/).filter(Boolean);
-    const matches = (name: string) => {
-      const lower = name.toLowerCase();
-      return words.every((word) => lower.includes(word));
-    };
+    const matches = (name: string) => nameHoldsEveryWord(name, search);
     const docs: FrappLinkCandidate[] = (
       withDocuments ? (documents.data ?? []) : []
     )

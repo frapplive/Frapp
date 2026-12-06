@@ -512,41 +512,25 @@ describe("the Needs you page", () => {
     const pressed = await teammate?.post("/needs-you/1/answer", { csrf: (await teammate?.csrf()) ?? "", option: "1" });
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
-    // "For you" and the sidebar count only what the reader can answer.
-    const hub = (await (await teammate?.get("/hub"))?.text()) ?? "";
+    // The sidebar counts only what the reader can answer.
+    const hub = (await (await teammate?.get("/hub/dev"))?.text()) ?? "";
     expect(textOf(hub.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Needs you");
     expect(hub).toContain('<a class="rw" href="/needs-you"><svg');
     expect(hub).toContain('<span class="el">Needs you</span></a>');
   });
 
-  it("puts the reader's cards at the top of Home, answerable there, and counts them in what waits", async () => {
-    const { db, run, browser, fired } = await app();
-    expect(textOf(await (await browser.get("/hub")).text())).toContain("Nothing is waiting on you.");
+  it("answers a card on Needs you, also from a page drawn while Home still had cards, and counts the reader's cards in the sidebar", async () => {
+    const { run, browser, fired } = await app();
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
-    const html = await (await browser.get("/hub")).text();
-    const text = textOf(html);
-    expect(text).toContain("For you 2");
-    expect(text).toContain("Needs you 2");
-    expect(text).not.toContain("Nothing is waiting on you.");
-    expect(html.indexOf('id="card-2"')).toBeLessThan(html.indexOf("All of Health"));
-    expect(html).toContain('<a href="/needs-you">Answered ones</a>');
-    // The agent that posted a plan and waits for its yes is that plan's card: one thing waiting, counted once.
-    await db.query(
-      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at) select 'planner-1', id, 'claude', $1, $1, 1, 'waiting_for_review', $1 from console.agent_connections where label = 'Account A'",
-      [clock],
-    );
-    expect(textOf(await (await browser.get("/hub")).text())).toContain("For you 2");
-    // One kind read at length is only that kind.
-    expect(await (await browser.get("/?show=triage")).text()).not.toContain('class="cd"');
-
+    const html = await (await browser.get("/needs-you")).text();
+    expect(html).toMatch(/<span class="el">Needs you<\/span><span class="ct"[^>]*>2<\/span>/);
+    // The Hub is the channel now (#6948): an answer sent from a page Home drew before lands on Needs you.
     const pressed = await browser.post("/needs-you/2/answer", { csrf: csrfOf(html), from: "home", option: "1" });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/hub"]);
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/needs-you"]);
     expect(fired).toHaveLength(1);
-    expect(textOf(await (await browser.get("/hub")).text())).toContain("Needs you 1");
-    // A refusal from Home is shown on Home.
     const wrong = await browser.post("/needs-you/1/answer", { csrf: csrfOf(html), from: "home", option: "9" });
     expect(wrong.status).toBe(409);
-    expect(textOf(await wrong.text())).toContain("For you 1");
+    expect(textOf(await wrong.text())).toContain("Waiting for an answer 1");
   });
 
   it("tells the open pages when a card is posted or answered, so they update without a reload", async () => {
@@ -554,7 +538,7 @@ describe("the Needs you page", () => {
     // A tool that posts or answers a card names the cards among what it changed, and both pages listen for them.
     expect(areasForTool("post_plan")).toContain("cards");
     expect(areasForTool("answer_card")).toEqual(expect.arrayContaining(["cards", "plans"]));
-    expect(areasForPage("/hub")).toContain("cards");
+    expect(areasForPage("/needs-you")).toContain("cards");
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
     const html = await (await browser.get("/needs-you")).text();
     expect(html).toMatch(/<main class="pane" data-live-areas="[a-z,]*cards[a-z,]*">/);
