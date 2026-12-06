@@ -33,6 +33,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
+import { EmojiText } from "../ui/emoji";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
@@ -513,7 +514,7 @@ export function ThreadPane({
           aria-live="polite"
           className="fr:m-0 fr:h-5 fr:truncate fr:pl-14 fr:text-small fr:text-text-faint"
         >
-          {typing ?? ""}
+          {typing ? <EmojiText text={typing} /> : null}
         </p>
       </div>
     );

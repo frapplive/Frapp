@@ -125,6 +125,17 @@ describe("notificationLook", () => {
 });
 
 describe("titleAroundName", () => {
+  it("never cuts an emoji: a name that is the start of a longer one isn't found (#6796)", () => {
+    // A renamed member ("Sam 👍") against an older title ("Sam 👍🏽 …").
+    expect(titleAroundName("Sam 👍🏽 in #general", "Sam 👍")).toBeNull();
+    expect(titleAroundName("Family from 👨‍👩‍👧", "👩‍👧")).toBeNull();
+    expect(titleAroundName("Sam 🏈 in #general", "Sam 🏈")).toEqual({
+      before: "",
+      name: "Sam 🏈",
+      after: " in #general",
+    });
+  });
+
   it("splits the title around the person's name", () => {
     expect(
       titleAroundName("Ryan Castellano in #general", "Ryan Castellano"),
