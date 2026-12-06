@@ -22,6 +22,8 @@ import { isLimited, NotStarted, notStartable, START_KINDS, type StartKind, type 
 import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
+import { startFix } from "../fixes.js";
+import { incidentFacts, investigateView, startInvestigation } from "../investigations.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { CARDS_PATH } from "./card-pages.js";
 import { isRoadmapBack } from "./roadmap-pages.js";
@@ -113,6 +115,9 @@ export function createStartRoutes(host: StartHost) {
       // Starts that reached a session since gone from the issue are neither on their way nor "did not check in".
       const { answered, planAt } = await answeredStarts(db, starts, found.number, agents, made, at);
       const live = liveWork(found.number, agents, made, at, planAt, answered);
+      // An open incident (#7059): "Investigate", its investigation under way, or its finding, by the one rule the Inbox draws with.
+      const incident = found.labels.includes("incident") && !found.isPull && !["done", "dropped"].includes(found.state);
+      const investigate = incident ? investigateView({ number: found.number, incident, open: true }, (await incidentFacts(db, [found.number], at)).get(found.number)) : null;
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,
       // never a refusal: read once for every account, and a failure to read it shows the page without it.
       const ready = accounts.filter((account) => account.ready && !isLimited(account, at));
@@ -129,10 +134,12 @@ export function createStartRoutes(host: StartHost) {
           state: found.state,
           pulls: found.pulls,
           live,
-          plan: plan ? { id: plan.id, card: plan.card } : null,
+          // On an incident the finding is the plan that matters, and only while its card is open (`investigate` below).
+          plan: plan && !incident ? { id: plan.id, card: plan.card } : null,
           stall,
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
+          ...(investigate ? { investigate } : {}),
         },
         at,
       );
@@ -239,6 +246,48 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
+      // "Fix conflicts" / "Fix CI" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
+      const fixing = posting ? /^\/pulls\/(\d{1,9})\/fix$/.exec(path) : null;
+      if (fixing) {
+        const form = await host.requireCsrf(request, session);
+        const number = Number(fixing[1]);
+        // Back to the page the press was made on: the Pull requests page, the pull request's own, or an issue's strip.
+        const asked = form.get("back") ?? "";
+        const back = /^\/(?:pulls|issues)(?:\/\d{1,9})?$/.test(asked) ? asked : `/pulls/${number}`;
+        try {
+          const { started, job } = await startFix(db, starts, number, session, now());
+          await audit(db, "agent_started", session, { start: started.id, kind: "chore", job, issue: number, account: started.account });
+          redirect(response, done(back, "fix_started", { start: started.id }));
+        } catch (error) {
+          if (!(error instanceof NotStarted)) throw error;
+          const found = await readItem(db, number);
+          if (!found) return false;
+          await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
+        }
+        return true;
+      }
+
+      // "Investigate" on an incident (#7059): the press is the yes to look, so there is no plan and no confirm.
+      const investigating = posting ? /^\/issues\/(\d{1,9})\/investigate$/.exec(path) : null;
+      if (investigating) {
+        const form = await host.requireCsrf(request, session);
+        const number = Number(investigating[1]);
+        // Back to the page the press was made on: the Inbox, the dashboard, or the incident's own page.
+        const asked = form.get("back") ?? "";
+        const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
+        try {
+          const started = await startInvestigation(db, starts, number, session, now());
+          await audit(db, "agent_started", session, { start: started.id, kind: "investigate", issue: number, account: started.account });
+          redirect(response, done(back, "investigate_started", { start: started.id }));
+        } catch (error) {
+          if (!(error instanceof NotStarted)) throw error;
+          const found = await readItem(db, number);
+          if (!found) return false;
+          await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
+        }
+        return true;
+      }
+
       // A page opened before the addresses moved (#6861) still sends to the old one.
       const starting = /^(?:\/work)?\/issues\/(\d{1,9})\/start$/.exec(path);
       if (!starting || !posting) return false;
@@ -252,7 +301,7 @@ export function createStartRoutes(host: StartHost) {
       const back = isRoadmapBack(form.get("back") ?? "") ? (form.get("back") as string) : null;
       try {
         if (!isKind(kind)) throw new NotStarted("That is not a kind of start.");
-        const refusal = notStartable(found);
+        const refusal = notStartable(found, kind);
         if (refusal) throw new NotStarted(refusal);
         // An agent live on it (issue-now.ts) makes a second start a deliberate second press (#6950): the page asks, naming it,
         // and sends the same start again with `again`. The server holds this, so it holds with no script too. A stalled claim is not live.

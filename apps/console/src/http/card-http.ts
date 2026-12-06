@@ -12,6 +12,7 @@ import type { Db } from "../db.js";
 import { gap, grantGap, mayGrant, openGaps } from "../gaps.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { personFor, waitingOn } from "../home.js";
+import { investigateViews } from "../investigations.js";
 import { once } from "../timing.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
@@ -45,7 +46,9 @@ export function createCardRoutes(host: CardHost) {
     const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), [...ISSUE_KINDS, "prompt"])]);
     // What was not done outside one card is the frame's notice line (notice.ts); a card's own refusal is said on the card.
     const viewer: Viewer = refusedFor(session, said);
-    send(response, status, inboxPage(viewer, { open, answered, gaps, stalls, prompts: waiting.prompt.rows, waiting }, { person, now: now(), problem }));
+    // Every open incident in the Inbox can be investigated from its row (#7059).
+    const investigations = await investigateViews(db, waiting.incidents.rows.map((issue) => ({ number: issue.number, incident: true, open: true })), now());
+    send(response, status, inboxPage(viewer, { open, answered, gaps, stalls, prompts: waiting.prompt.rows, waiting, investigations }, { person, now: now(), problem }));
   };
 
   return {

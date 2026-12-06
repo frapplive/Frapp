@@ -52,6 +52,8 @@ vi.mock("@repo/hooks", () => ({
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
   // The `@` and `+` list (4h), closed here.
+  // An edit's `+` links read as the label a pick writes (#6990).
+  useRecordMentionLabelFor: () => () => "+Ride list",
   useNowDate: () => new Date("2026-12-05T12:00:00Z"),
   useRecordMentionsOn: () => ({
     tasks: false,
@@ -82,7 +84,15 @@ vi.mock("@/frapp/ui/toast", async () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
 
-import { COMPOSER_WORDS, GIF_PICKER_WORDS } from "@repo/validation";
+import {
+  CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+  COMPOSER_WORDS,
+  GIF_PICKER_WORDS,
+  taskMentionToken,
+  tooLongRefusal,
+} from "@repo/validation";
+import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
+import { screenText } from "@/test/screen-text";
 import { opacity } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
@@ -338,8 +348,17 @@ describe("what the plus adds (useComposerAttach)", () => {
   type Chat = Parameters<typeof useComposerAttach>[0];
   let seen: ComposerAttach | null = null;
   let tree: ReactTestRenderer | undefined;
-  function Probe({ chat, onSent }: { chat: Chat; onSent?: () => void }) {
-    seen = useComposerAttach(chat, "ch1", onSent);
+  type TakeReply = Parameters<typeof useComposerAttach>[3];
+  function Probe({
+    chat,
+    onSent,
+    takeReply,
+  }: {
+    chat: Chat;
+    onSent?: () => void;
+    takeReply?: TakeReply;
+  }) {
+    seen = useComposerAttach(chat, "ch1", onSent, takeReply);
     return null;
   }
   const chatOf = (over: Partial<Chat> = {}): Chat => ({
@@ -412,6 +431,39 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(state.picks).toEqual([]);
   });
 
+  it("sends a GIF as the reply staged above the field (#6990)", async () => {
+    const giveBack = vi.fn();
+    const takeReply = vi.fn(() => ({ replyToId: "root1", giveBack }));
+    const chat = chatOf();
+    await act(async () => {
+      tree = create(<Probe chat={chat} takeReply={takeReply} />);
+    });
+    await act(async () => seen!.gif!.send({ id: "g1" } as never));
+    expect(chat.sendGif).toHaveBeenCalledWith(
+      { id: "g1", provider: "KLIPY" },
+      { replyToId: "root1" },
+    );
+    expect(giveBack).not.toHaveBeenCalled();
+  });
+
+  it("gives the reply back when its GIF couldn't queue (#6990)", async () => {
+    const giveBack = vi.fn();
+    const chat = chatOf({
+      sendGif: vi.fn(async () => ({ ok: false as const, error: "No room." })),
+    });
+    await act(async () => {
+      tree = create(
+        <Probe
+          chat={chat}
+          takeReply={() => ({ replyToId: "root1", giveBack })}
+        />,
+      );
+    });
+    await act(async () => seen!.gif!.send({ id: "g1" } as never));
+    expect(giveBack).toHaveBeenCalledOnce();
+    expect(state.toasts).toEqual(["No room."]);
+  });
+
   it("tells the screen as a GIF goes, so the list goes to the newest", async () => {
     const onSent = vi.fn();
     await act(async () => {
@@ -432,7 +484,429 @@ describe("what the plus adds (useComposerAttach)", () => {
     });
     const attach = await mount(chat);
     await act(async () => attach.gif!.send({ id: "g1" } as never));
-    expect(chat.sendGif).toHaveBeenCalledWith({ id: "g1", provider: "KLIPY" });
+    expect(chat.sendGif).toHaveBeenCalledWith(
+      { id: "g1", provider: "KLIPY" },
+      { replyToId: null },
+    );
     expect(state.toasts).toEqual(["No room."]);
+  });
+});
+
+/**
+ * A message waiting to be forwarded (#7028), as web's Forward cases
+ * (`conversation.spec`, #6524): it waits in a strip above the field with a
+ * remove, the note is the field's own words, and Send forwards the two.
+ */
+describe("a message waiting to be forwarded on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const TARGET = {
+    kind: "forward" as const,
+    messageId: "m1",
+    name: "Maya Kim",
+    text: "Rides leave at six",
+  };
+  const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) => {
+    const ui = (
+      <FrappUi>
+        <Composer
+          placeholder="Message # Brothers"
+          draft=""
+          onDraft={vi.fn()}
+          onSend={vi.fn()}
+          canSend
+          error={null}
+          mentions={null}
+          target={TARGET}
+          onCancelTarget={vi.fn()}
+          onForward={vi.fn(async () => undefined)}
+          {...props}
+        />
+      </FrappUi>
+    );
+    await act(async () => {
+      if (tree) tree.update(ui);
+      else tree = create(ui);
+    });
+  };
+  const byLabel = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props.accessibilityLabel === label,
+    );
+  const press = async (label: string) => {
+    const [node] = byLabel(label);
+    expect(node, label).toBeDefined();
+    await act(async () => node!.props.onPress?.({ nativeEvent: {} }));
+  };
+  const sendButton = () => byLabel(COMPOSER_WORDS.send)[0]!;
+  const field = () => byLabel("Message # Brothers")[0]!;
+  const said = () => screenText(tree!);
+
+  it("names who wrote it and its one line, in the shared words", async () => {
+    await draw();
+    expect(said()).toContain(COMPOSER_WORDS.forwardingFrom);
+    expect(said()).toContain("Maya Kim");
+    expect(said()).toContain("Rides leave at six");
+    // Where its author can't be named, the strip doesn't try.
+    await draw({ target: { ...TARGET, name: null } });
+    expect(said()).toContain(COMPOSER_WORDS.forwarding);
+    expect(said()).not.toContain(COMPOSER_WORDS.forwardingFrom);
+  });
+
+  it("draws no strip with nothing waiting", async () => {
+    await draw({ target: null });
+    expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(0);
+    expect(sendButton().props.disabled).toBe(true);
+  });
+
+  it("is removed by its own button, and nothing is forwarded", async () => {
+    const onCancelTarget = vi.fn();
+    const onForward = vi.fn(async () => undefined);
+    await draw({ onCancelTarget, onForward });
+    await press(COMPOSER_WORDS.stopForwarding);
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    expect(onForward).not.toHaveBeenCalled();
+  });
+
+  it("goes with no note at all", async () => {
+    const onForward = vi.fn(async () => undefined);
+    const onSend = vi.fn();
+    const onCancelTarget = vi.fn();
+    await draw({ onForward, onSend, onCancelTarget });
+    expect(sendButton().props.disabled).toBe(false);
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledWith("m1", "", []);
+    // Never as a message of its own.
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("sends the draft as its note, then empties it", async () => {
+    const onForward = vi.fn(async () => undefined);
+    const onDraft = vi.fn();
+    await draw({ draft: "  For Friday  ", onForward, onDraft });
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledWith("m1", "For Friday", []);
+    expect(onDraft).toHaveBeenCalledWith("");
+  });
+
+  it("steps the plus aside, and keeps waiting photos out of the forward", async () => {
+    const attach = attachOf({ photos: [photo("a", "uploading")] });
+    await draw({ attach });
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)))).toHaveLength(
+      0,
+    );
+    // A photo still going up doesn't hold a forward, which carries none.
+    expect(sendButton().props.disabled).toBe(false);
+    // Drawn again once nothing waits.
+    await draw({ attach, target: null });
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+  });
+
+  it("stays waiting with its note when it fails, and says why in the picker's words", async () => {
+    const onCancelTarget = vi.fn();
+    const onDraft = vi.fn();
+    const onForward = vi.fn(async () => {
+      throw Object.assign(new Error("gone"), { status: 404 });
+    });
+    await draw({ draft: "For Friday", onForward, onCancelTarget, onDraft });
+    await press(COMPOSER_WORDS.send);
+    expect(said()).toContain(FORWARD_UNAVAILABLE_BODY);
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(1);
+    // Send again tries again.
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledTimes(2);
+    // The line goes once the note changes.
+    await act(async () => field().props.onChangeText("For Saturday"));
+    expect(said()).not.toContain(FORWARD_UNAVAILABLE_BODY);
+  });
+
+  it("holds the field and the remove while it is on its way", async () => {
+    let land = () => undefined as void;
+    const onForward = vi.fn(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    await draw({ onForward, onCancelTarget });
+    await press(COMPOSER_WORDS.send);
+    expect(field().props.editable).toBe(false);
+    expect(sendButton().props.disabled).toBe(true);
+    const [remove] = byLabel(COMPOSER_WORDS.stopForwarding);
+    let holder = remove!.parent;
+    while (holder && holder.props.pointerEvents === undefined) {
+      holder = holder.parent;
+    }
+    expect(holder?.props.pointerEvents).toBe("none");
+    // Out of a screen reader's reach too, and deaf to a press that gets
+    // through anyway.
+    expect(holder?.props.accessibilityElementsHidden).toBe(true);
+    expect(holder?.props.importantForAccessibility).toBe("no-hide-descendants");
+    await act(async () => remove!.props.onPress?.({ nativeEvent: {} }));
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    await act(async () => land());
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    expect(field().props.editable).toBe(true);
+  });
+
+  it("sends the people picked in the note with it", async () => {
+    const onForward = vi.fn(async () => undefined);
+    const pick = { user_id: "u7", label: "Maya Kim" };
+    await draw({
+      draft: "For @Maya Kim",
+      draftPicks: { people: [pick], links: [] },
+      onDraftPicksChange: vi.fn(),
+      onForward,
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).toHaveBeenCalledWith("m1", "For @Maya Kim", [pick]);
+  });
+
+  it("keeps a message picked while another was on its way", async () => {
+    let land = () => undefined as void;
+    const onForward = vi.fn(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    const onDraft = vi.fn();
+    await draw({ draft: "For Friday", onForward, onCancelTarget, onDraft });
+    await press(COMPOSER_WORDS.send);
+    // Another message is picked for this conversation before the answer.
+    await draw({
+      draft: "For Friday",
+      onForward,
+      onCancelTarget,
+      onDraft,
+      target: { ...TARGET, messageId: "m2", text: "Bring cones" },
+    });
+    await act(async () => land());
+    // The note went with the first; the second still waits.
+    expect(onDraft).toHaveBeenCalledWith("");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(said()).toContain("Bring cones");
+  });
+
+  it("holds a note past a message's limit with the API's own line, before anything is sent", async () => {
+    const onForward = vi.fn(async () => undefined);
+    await draw({
+      draft: "a".repeat(CHAT_MESSAGE_CONTENT_MAX_LENGTH + 1),
+      onForward,
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(onForward).not.toHaveBeenCalled();
+    expect(said()).toContain(
+      tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
+    );
+  });
+
+  it("waits offline with the line that says a forward has no outbox", async () => {
+    const onForward = vi.fn(async () => undefined);
+    await draw({ onForward, hold: COMPOSER_WORDS.forwardOffline });
+    expect(said()).toContain(COMPOSER_WORDS.forwardOffline);
+    expect(sendButton().props.disabled).toBe(true);
+    // The strip and its remove stay.
+    expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(1);
+  });
+});
+
+/**
+ * #6990: a reply or an edit picked from a message's sheet waits in the
+ * strip Forward uses, in web's words.
+ */
+describe("a reply or an edit waiting above the field on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const REPLY = {
+    kind: "reply" as const,
+    messageId: "m1",
+    name: "Maya Kim",
+    text: "Rides leave at six",
+  };
+  const EDIT = {
+    kind: "edit" as const,
+    messageId: "m2",
+    text: "Count me in",
+  };
+  const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) => {
+    const ui = (
+      <FrappUi>
+        <Composer
+          placeholder="Message # Brothers"
+          draft=""
+          onDraft={vi.fn()}
+          onSend={vi.fn()}
+          canSend
+          error={null}
+          mentions={null}
+          target={REPLY}
+          onCancelTarget={vi.fn()}
+          onSaveEdit={vi.fn(async () => undefined)}
+          attach={attachOf()}
+          {...props}
+        />
+      </FrappUi>
+    );
+    await act(async () => {
+      if (tree) tree.update(ui);
+      else tree = create(ui);
+    });
+  };
+  const byLabel = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" && node.props.accessibilityLabel === label,
+    );
+  const press = async (label: string) => {
+    const [node] = byLabel(label);
+    expect(node, label).toBeDefined();
+    await act(async () => node!.props.onPress?.({ nativeEvent: {} }));
+  };
+  const field = () => byLabel("Message # Brothers")[0]!;
+  const type = async (words: string) =>
+    act(async () => field().props.onChangeText(words));
+  const said = () => screenText(tree!);
+
+  it("names who is replied to and their one line, with its own remove", async () => {
+    const onCancelTarget = vi.fn();
+    await draw({ onCancelTarget });
+    expect(said()).toContain(COMPOSER_WORDS.replyingTo);
+    expect(said()).toContain("Maya Kim");
+    expect(said()).toContain("Rides leave at six");
+    // A reply still takes photos and a GIF.
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(1);
+    await press(COMPOSER_WORDS.stopReplying);
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("sends the draft as an ordinary send, the screen carrying the reply", async () => {
+    const onSend = vi.fn();
+    await draw({ draft: "On my way", onSend });
+    await press(COMPOSER_WORDS.send);
+    expect(onSend).toHaveBeenCalledWith({
+      body: "On my way",
+      mentionPicks: [],
+      restoreText: "On my way",
+    });
+  });
+
+  it("fills the field with the message's words, and Send becomes Save", async () => {
+    await draw({ target: EDIT, draft: "Half a thought" });
+    expect(said()).toContain(COMPOSER_WORDS.editing);
+    expect(field().props.value).toBe("Count me in");
+    expect(byLabel(COMPOSER_WORDS.saveEdit)).toHaveLength(1);
+    expect(byLabel(COMPOSER_WORDS.send)).toHaveLength(0);
+    // The plus steps aside, as it does for a forward.
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.stopEditing)).toHaveLength(1);
+  });
+
+  it("saves the change, leaves the draft alone, and closes", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    const onDraft = vi.fn();
+    await draw({
+      target: EDIT,
+      draft: "Half a thought",
+      onSaveEdit,
+      onCancelTarget,
+      onDraft,
+    });
+    await type("Count me in, with a car");
+    expect(onDraft).not.toHaveBeenCalled();
+    await press(COMPOSER_WORDS.saveEdit);
+    expect(onSaveEdit).toHaveBeenCalledWith("m2", "Count me in, with a car", []);
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    // The draft comes back when the edit has gone.
+    await draw({ target: null, draft: "Half a thought", onDraft });
+    expect(field().props.value).toBe("Half a thought");
+  });
+
+  it("closes an unchanged save without a request", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    await draw({ target: EDIT, onSaveEdit, onCancelTarget });
+    await type("  Count me in ");
+    await press(COMPOSER_WORDS.saveEdit);
+    expect(onSaveEdit).not.toHaveBeenCalled();
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("holds an emptied edit and says why on a press", async () => {
+    const onSaveEdit = vi.fn(async () => undefined);
+    await draw({ target: EDIT, onSaveEdit });
+    await type("   ");
+    const save = byLabel(COMPOSER_WORDS.saveEdit)[0]!;
+    expect(save.props.accessibilityState.disabled).toBe(true);
+    expect(save.props.accessibilityHint).toBe(COMPOSER_WORDS.nothingToSend);
+    await press(COMPOSER_WORDS.saveEdit);
+    expect(onSaveEdit).not.toHaveBeenCalled();
+    expect(said()).toContain(COMPOSER_WORDS.nothingToSend);
+  });
+
+  it("stays open with why when the save is refused", async () => {
+    const onSaveEdit = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    const onCancelTarget = vi.fn();
+    await draw({ target: EDIT, onSaveEdit, onCancelTarget });
+    await type("Count me out");
+    await press(COMPOSER_WORDS.saveEdit);
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(said()).toContain(COMPOSER_WORDS.editing);
+    expect(field().props.value).toBe("Count me out");
+    expect(byLabel(COMPOSER_WORDS.saveEdit)[0]!.props.accessibilityState).toEqual(
+      { disabled: false },
+    );
+    expect(said()).toMatch(/try again/i);
+  });
+
+  it("shows a linked task as its label, and saves it as its token", async () => {
+    const TASK = "11111111-1111-4111-8111-111111111111";
+    const onSaveEdit = vi.fn(async () => undefined);
+    await draw({
+      target: { ...EDIT, text: `see ${taskMentionToken(TASK)}` },
+      onSaveEdit,
+    });
+    expect(field().props.value).toBe("see +Ride list");
+    await type("see +Ride list, today");
+    await press(COMPOSER_WORDS.saveEdit);
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      `see ${taskMentionToken(TASK)}, today`,
+      [],
+    );
+  });
+
+  it("keeps an edit's picks apart from the draft's", async () => {
+    const onDraftPicksChange = vi.fn();
+    const onSaveEdit = vi.fn(async () => undefined);
+    const draftPick = { user_id: "u7", label: "Maya Kim" };
+    await draw({
+      target: EDIT,
+      draft: "For @Maya Kim",
+      draftPicks: { people: [draftPick], links: [] },
+      onDraftPicksChange,
+      onSaveEdit,
+    });
+    await type("Count me in, @Maya Kim");
+    await press(COMPOSER_WORDS.saveEdit);
+    // The draft's pick of Maya isn't the edit's: nobody was picked here.
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      "Count me in, @Maya Kim",
+      [],
+    );
+    expect(onDraftPicksChange).not.toHaveBeenCalled();
   });
 });

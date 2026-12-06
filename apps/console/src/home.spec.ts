@@ -253,7 +253,9 @@ describe("the old Hub landing (#6948)", () => {
     const needs = await page("/inbox");
     expect(needs.html).toContain('<section class="st" id="incidents">');
     expect(needs.html).toContain('title="Open incident"');
-    expect(needs.html).toContain('<a class="r t" href="/issues/20">');
+    // An incident's row carries "Investigate" (#7059), so its title is the link.
+    expect(needs.html).toContain('<a class="tt el" href="/issues/20">');
+    expect(needs.html).toContain('action="/issues/20/investigate"');
     // The `[human]` tag is a symbol, not part of the title; only Urgent and High get a chip.
     expect(needs.text).toContain("Check on a phone Urgent");
     expect(needs.text).not.toContain("[human]");

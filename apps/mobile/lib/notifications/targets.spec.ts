@@ -156,9 +156,9 @@ describe("resolveNotificationTarget", () => {
     ).toEqual({ pathname: "/notifications" });
   });
 
-  it("ignores the burst-bundling extras the chat worker adds", () => {
-    // A bundled push carries `bundled` and `count` alongside the target; both
-    // are for copy, not routing.
+  it("ignores the burst-bundling extras on an older chat row", () => {
+    // A bundled push (sent until 2026-12-06) carries `bundled` and `count`
+    // alongside the target; both are for copy, not routing.
     expect(
       resolveNotificationTarget(
         payload(

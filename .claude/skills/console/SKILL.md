@@ -72,7 +72,8 @@ tracker's own ([`github-pm.md`](../../../docs/ci-cd/github-pm.md),
 - What you write is public: the repository is. No member's name, no secret.
 
 Give every write a `key` you make up once for that change (`post_plan`, `create_issue`,
-`add_comment`, `post_note`, `send_message`, `start_agent`). When a call's outcome is unknown (a 502,
+`add_comment`, `post_note`, `send_message`, `start_agent`,
+`fix_conflicts`, `investigate`). When a call's outcome is unknown (a 502,
 "Bad Gateway", a timeout, `not_ready`), send it again with the same key and the same arguments: a
 change already made is not made twice. If the answer says the first call stopped partway, look
 before you make the change again, with a new key.

@@ -3,12 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { randomClientId } from "@repo/api-sdk";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { mergeServerRow } from "@repo/chat-core/cache";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
+  forwardSendKey,
   forwardTargetLine,
+  forwardTargetNamesAuthor,
   forwardTargetOf,
+  type ForwardSendKey,
   type ForwardTarget,
 } from "@repo/chat-core/forward";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -20,6 +23,7 @@ import {
   copyableText,
   messageActionsFor,
   opensThread,
+  replyTargetId,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
@@ -121,7 +125,6 @@ import {
   Composer,
   ComposerClosed,
   type ComposerCreate,
-  type ComposerTarget,
 } from "./composer";
 import { useKeptCreateKinds } from "./create-drafts";
 import { CreatePane } from "./create-pane";
@@ -457,10 +460,9 @@ export function Conversation({
       kind: "forward",
       messageId: waiting.messageId,
       // A copy the member's block list hides isn't named either.
-      name:
-        waiting.hidden === null && (sender_id || author_name)
-          ? authorName({ sender_id, author_name })
-          : null,
+      name: forwardTargetNamesAuthor(waiting)
+        ? authorName({ sender_id, author_name })
+        : null,
       text: forwardTargetLine(waiting),
     });
   };
@@ -502,13 +504,14 @@ export function Conversation({
   // One key per forward as written, so Send again after a lost answer finds
   // the forward already made rather than posting a second.
   const forwardSend = useForwardMessage().mutateAsync;
-  const forwardKey = useRef<{ of: string; key: string } | null>(null);
+  const forwardKey = useRef<ForwardSendKey | null>(null);
 
   const startReply = useCallback(
     (message: ChatMessage) =>
       setTarget({
         kind: "reply",
-        messageId: message.id,
+        // A reply to a reply references its thread's root (#6990).
+        messageId: replyTargetId(message),
         name: authorName(message),
         text: replyPreviewText(message),
       }),
@@ -1171,10 +1174,11 @@ export function Conversation({
               chat.edit(messageId, text, null, mentionPicks)
             }
             onForward={async (messageId, note, mentionPicks) => {
-              const of = `${messageId}\u0000${note}`;
-              if (forwardKey.current?.of !== of) {
-                forwardKey.current = { of, key: randomClientId() };
-              }
+              forwardKey.current = forwardSendKey(
+                forwardKey.current,
+                messageId,
+                note,
+              );
               // A failure rejects: the composer keeps the message and the
               // note waiting, and says why under the field.
               const row = await forwardSend({

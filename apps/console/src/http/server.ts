@@ -29,6 +29,8 @@ import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
 import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
+import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
+import { investigateViews } from "../investigations.js";
 import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
@@ -68,7 +70,7 @@ import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines }
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
-import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
+import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -334,7 +336,10 @@ export function createApp(options: AppOptions) {
   async function sessionFor(request: IncomingMessage): Promise<{ id: string; session: Session } | "none" | "refused"> {
     const id = parseCookies(request.headers.cookie).get(SESSION_COOKIE);
     if (!id) return "none";
-    const session = await findSession(db, id, now());
+    // The once-a-minute `last_seen_at` write leaves the request's meter, and the page does not wait on it.
+    const session = await findSession(db, id, now(), (write) =>
+      void detached(write).catch((error: unknown) => log(JSON.stringify({ event: "session_seen_failed", reason: (error as Error).message }))),
+    );
     if (!session) return "none";
     if (!isAllowed(config, session.githubId)) {
       await endSessionsOf(db, session.githubId);
@@ -703,6 +708,8 @@ export function createApp(options: AppOptions) {
       ]);
       data.repo = repo;
       data.health.incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
+      // Every open incident the copy holds can be investigated from its row (#7059).
+      data.health.investigations = await investigateViews(db, [...data.health.incidentsCopied].map((number) => ({ number, incident: true, open: true })), now());
       data.health.lastBackup = lastBackup;
       data.health.copy = copied;
       data.health.granted = granted;
@@ -948,12 +955,16 @@ export function createApp(options: AppOptions) {
   const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
     const session: Viewer = refusedFor(viewer, problem);
     // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws.
-    const [talk, comments, write, stall] = await Promise.all([
+    const [talk, comments, write, stall, fixes] = await Promise.all([
       itemTalk(db, found, now()),
       // A page that answers a form does not fetch itself again (`send`), so it waits for its comments as before.
       found.comments > 0 ? (response.req.method === "GET" ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
       writing(),
       found.isPull ? null : stallOf(db, found.number),
+      // "Fix conflicts" / "Fix CI" (#7052): on a pull request's own page, and on an issue's pull request strip.
+      found.isPull
+        ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
+        : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
     ]);
     // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts),
     // and the line at the top that says what is happening now (issue-now.ts), read with it.
@@ -967,6 +978,7 @@ export function createApp(options: AppOptions) {
         agents: agents?.html ?? "",
         now: agents?.now ?? null,
         stall,
+        fixes,
       }),
     );
   };
@@ -1142,7 +1154,12 @@ export function createApp(options: AppOptions) {
       return newIssue(response, session, 200);
     }
     if (path === ROADMAP_PATH) return showRoadmap(response, session, 200, parseRoadmapView(url.searchParams));
-    if (path === "/pulls") return send(response, 200, pullsPage(session, await pullBoard(db, moment), moment));
+    if (path === "/pulls") {
+      const board = await pullBoard(db, moment);
+      // Which open pull requests draw "Fix conflicts" or "Fix CI", and which are being fixed (#7052).
+      const fixes = await fixViews(db, board.open.map(fixPullOf), moment);
+      return send(response, 200, pullsPage(session, board, moment, fixes));
+    }
     if (path === "/find" || path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
       const asked = url.searchParams.get("kind");
@@ -1192,6 +1209,9 @@ export function createApp(options: AppOptions) {
         send(response, 503, messagePage("Unavailable", "The console can't reach its database right now."));
       }
     }
+    // The request's split is read before the settle below: that write comes after the answer and is not the page's time.
+    const fields = logFields(meter);
+    const split = walls(meter);
     // The form's one-time value, settled now that its work has ended, however the answer reached the browser, or did not.
     const claimed = claims.get(request);
     if (claimed) {
@@ -1204,11 +1224,11 @@ export function createApp(options: AppOptions) {
     // A page fetched again because something changed says so (script.ts), so Health can tell it from a click.
     const live = request.headers["x-console-live"] === "1";
     const ms = Date.now() - started;
-    log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...logFields(meter), ...(live ? { live } : {}) }));
+    log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...fields, ...(live ? { live } : {}) }));
     // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
     if (meter.signedIn && meter.page && request.method === "GET" && !path.endsWith("/stream")) {
-      timings.record({ path: pathPattern(path), ms, queries: meter.queries, live });
+      timings.record({ path: pathPattern(path), ms, queries: meter.queries, waves: meter.waves, dbWallMs: split.db, otherMs: split.other, live });
     }
   }
 

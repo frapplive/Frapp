@@ -4,7 +4,9 @@ import type { BlockState } from "./blocks";
 import { TOMBSTONE_TEXT } from "./block-copy";
 import {
   forwardPreviewOf,
+  forwardSendKey,
   forwardTargetLine,
+  forwardTargetNamesAuthor,
   forwardTargetOf,
 } from "./forward";
 
@@ -140,5 +142,53 @@ describe("forwardTargetLine (#6524)", () => {
       VIEWER,
     )!;
     expect(forwardTargetLine(target)).toBe(TOMBSTONE_TEXT);
+  });
+});
+
+describe("forwardTargetNamesAuthor (#6524, #7028)", () => {
+  it("names who wrote a copy the viewer may see", () => {
+    const target = forwardTargetOf(message(), true, READY, VIEWER)!;
+    expect(forwardTargetNamesAuthor(target)).toBe(true);
+  });
+
+  it("never names the author of a copy the block list hides", () => {
+    const target = forwardTargetOf(
+      message({ content: "", forwarded_from: inner }),
+      true,
+      { ...READY, ids: new Set([BOB]) },
+      VIEWER,
+    )!;
+    expect(target.hidden).not.toBeNull();
+    expect(forwardTargetNamesAuthor(target)).toBe(false);
+  });
+
+  it("names nobody where there is nobody to name", () => {
+    const target = forwardTargetOf(message(), true, READY, VIEWER)!;
+    expect(
+      forwardTargetNamesAuthor({
+        ...target,
+        preview: { ...target.preview, sender_id: null, author_name: null },
+      } as typeof target),
+    ).toBe(false);
+  });
+});
+
+describe("forwardSendKey (#6524, #7028)", () => {
+  it("keeps one key for the same message and note, so Send again finds the forward already made", () => {
+    const first = forwardSendKey(null, "m1", "For Friday");
+    expect(first.key).toBeTruthy();
+    expect(forwardSendKey(first, "m1", "For Friday")).toBe(first);
+  });
+
+  it("draws a fresh key once the note or the message changes, or nothing is held", () => {
+    const first = forwardSendKey(null, "m1", "For Friday");
+    expect(forwardSendKey(first, "m1", "For Saturday").key).not.toBe(first.key);
+    expect(forwardSendKey(first, "m2", "For Friday").key).not.toBe(first.key);
+    expect(forwardSendKey(null, "m1", "For Friday").key).not.toBe(first.key);
+  });
+
+  it("doesn't confuse a note that ends one message's id with another's", () => {
+    const first = forwardSendKey(null, "m1", "2");
+    expect(forwardSendKey(first, "m12", "").key).not.toBe(first.key);
   });
 });

@@ -52,6 +52,12 @@ const state = vi.hoisted(() => ({
   pinToTop: vi.fn(),
   leave: vi.fn(),
   pickLevel: vi.fn(),
+  /** Forward (#7028): the request, the cache it merges into, the link. */
+  forwardSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
+  merged: [] as unknown[],
+  /** What the merge made of a loaded cache, and of none. */
+  mergedInto: [] as unknown[],
+  offline: false,
   /** Remind me (#7038): the write, which answers as `remindFails` says. */
   remindFails: false,
   setReminder:
@@ -114,6 +120,7 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: state.pinToTop }),
     useLeaveChannel: () => ({ mutate: state.leave }),
+    useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
     ...newMessages,
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
@@ -166,6 +173,7 @@ vi.mock("@repo/hooks", async () => {
       any: false,
     }),
     useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+    useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -195,6 +203,28 @@ vi.mock("@repo/hooks", async () => {
     useConversationOpenMark: () => state.mark,
   };
 });
+vi.mock("@tanstack/react-query", async () => ({
+  ...(await vi.importActual<typeof import("@tanstack/react-query")>(
+    "@tanstack/react-query",
+  )),
+  useQueryClient: () => ({
+    setQueryData: (key: unknown, update: (cache: unknown) => unknown) => {
+      state.merged.push(key);
+      state.mergedInto.push(update({ loaded: true }), update(undefined));
+    },
+  }),
+}));
+// The merge itself is chat-core's (`cache.spec`); here, that the forward's
+// row is handed to it.
+vi.mock("@repo/chat-core/cache", async () => ({
+  ...(await vi.importActual<typeof import("@repo/chat-core/cache")>(
+    "@repo/chat-core/cache",
+  )),
+  mergeServerRow: (cache: unknown, row: unknown) => ({ cache, row }),
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
+}));
 vi.mock("expo-clipboard", () => ({
   setStringAsync: async (text: string) => {
     state.copied.push(text);
@@ -321,6 +351,16 @@ import {
 } from "@repo/chat-core/join-denied";
 import { NEW_MESSAGES_DIVIDER_LABEL } from "@repo/hooks/new-messages";
 import { resetLockedChannelsForTests } from "@repo/chat-core/density";
+import {
+  stageForward,
+  takeStagedForward,
+} from "@repo/chat-core/staged-forward";
+import { chatMessagesKey } from "@repo/chat-core/types";
+import {
+  FORWARD_DONE_ANNOUNCEMENT,
+  FORWARD_SHEET_TITLE,
+  FORWARD_UNAVAILABLE_BODY,
+} from "@repo/hooks/forward-destinations";
 import { dayDividerLabel } from "@repo/chat-core/grouping";
 import {
   resetChatDensityForTests,
@@ -329,7 +369,11 @@ import {
 } from "@/lib/chat/chat-density";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
-import { channelPinnedPath, channelSearchPath } from "@/frapp/shell/places";
+import {
+  channelPath,
+  channelPinnedPath,
+  channelSearchPath,
+} from "@/frapp/shell/places";
 import {
   JUMP_MAX_OLDER_PAGES,
   JUMP_SEEKING_COPY,
@@ -337,8 +381,11 @@ import {
 } from "@repo/chat-core/jump";
 import { color, radius } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
+import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
+import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
+import { Timeline } from "./timeline";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -358,6 +405,7 @@ function message(
     client_message_id: `c${sequence}`,
     channel_id: "ch1",
     sender_id: sender,
+    kind: "text",
     content,
     created_at: at,
     updated_at: at,
@@ -394,6 +442,11 @@ describe("a channel on the phone", () => {
     state.flairOn = false;
     state.roleColors = {};
     state.toasts = [];
+    state.forwardSend = vi.fn(async () => ({ id: "f1" }));
+    state.merged = [];
+    state.mergedInto = [];
+    state.offline = false;
+    takeStagedForward("nowhere");
     state.setReminder.mockReset();
     state.background = {};
     state.pickerMembers = [];
@@ -630,6 +683,7 @@ describe("a channel on the phone", () => {
     expect(send().props.disabled).toBe(false);
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith("On my way", {
+      replyToId: null,
       mentionPicks: null,
       restoreText: "On my way",
     });
@@ -670,6 +724,7 @@ describe("a channel on the phone", () => {
     });
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith("ride? @Jordan Ellis", {
+      replyToId: null,
       mentionPicks: [{ user_id: "u1", label: "Jordan Ellis" }],
       restoreText: "ride? @Jordan Ellis",
     });
@@ -689,7 +744,7 @@ describe("a channel on the phone", () => {
     await press(COMPOSER_WORDS.send);
     expect(state.chat.send).toHaveBeenCalledWith(
       `see ${taskMentionToken(TASK)}`,
-      { mentionPicks: null, restoreText: "see +Ride list" },
+      { replyToId: null, mentionPicks: null, restoreText: "see +Ride list" },
     );
   });
 
@@ -856,7 +911,11 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       expect(rows()).toEqual([
+        // Reply first, as web's menu has it (#6990).
+        MESSAGE_MENU_WORDS.reply,
         MESSAGE_MENU_WORDS.replyInThread,
+        // The phone's place for Forward: after Reply in thread (#7028).
+        MESSAGE_MENU_WORDS.forward,
         MESSAGE_MENU_WORDS.copyText,
         MESSAGE_MENU_WORDS.save,
         MESSAGE_MENU_WORDS.remindMe,
@@ -873,7 +932,10 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Count me in");
       expect(rows()).toEqual([
+        // Edit on their own, where someone else's has Reply (#6990).
+        MESSAGE_MENU_WORDS.edit,
         MESSAGE_MENU_WORDS.replyInThread,
+        MESSAGE_MENU_WORDS.forward,
         MESSAGE_MENU_WORDS.copyText,
         MESSAGE_MENU_WORDS.saved,
         MESSAGE_MENU_WORDS.pin,
@@ -1218,6 +1280,462 @@ describe("a channel on the phone", () => {
     // The viewer (u2) sent "Count me in": their own bubble, on the right.
     expect(byTestID("bubble-own")).toHaveLength(1);
     expect(byTestID("bubble-theirs")).toHaveLength(2);
+  });
+
+  /**
+   * Forward (#7028), as web's Forward cases in `conversation.spec` (#6524):
+   * the sheet's row asks only where, and the message waits above the
+   * composer of the conversation picked.
+   */
+  /** #6990: Reply and Edit stage the message above the composer. */
+  describe("Reply and Edit from the sheet", () => {
+    const holdOn = async (words: string) => {
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(words),
+      );
+      if (!row) throw new Error(`No row holding "${words}"`);
+      await act(async () => row.props.onLongPress());
+    };
+    const field = () =>
+      tree!.root.find((node) => (node.type as unknown) === "TextInput");
+    beforeEach(() => {
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: true },
+      ];
+      state.chat = {
+        ...state.chat,
+        draft: "On my way",
+        edit: vi.fn(async () => undefined),
+      };
+    });
+
+    it("stages a reply, sends it at the thread's root, and closes the strip", async () => {
+      const messages = state.chat.messages as ChatMessage[];
+      // A reply to a reply goes to the message it answers.
+      messages.push(
+        message("u1", "Me too", "2026-12-04T18:06:00Z", {
+          reply_to_id: messages[0]!.id,
+        } as Partial<ChatMessage>),
+      );
+      await draw();
+      await holdOn("Me too");
+      await press(MESSAGE_MENU_WORDS.reply);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
+      expect(screenText(tree!)).toContain("Jordan Ellis");
+      await press(COMPOSER_WORDS.send);
+      expect(state.chat.send).toHaveBeenCalledWith("On my way", {
+        replyToId: messages[0]!.id,
+        mentionPicks: null,
+        restoreText: "On my way",
+      });
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
+    });
+
+    it("puts the reply back when the outbox refuses the send", async () => {
+      state.chat = { ...state.chat, send: vi.fn(async () => false) };
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.reply);
+      await press(COMPOSER_WORDS.send);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.replyingTo);
+    });
+
+    it("gives up a waiting forward when a reply is started", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.forwardingFrom);
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.reply);
+      const said = screenText(tree!);
+      expect(said).not.toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(said).toContain(COMPOSER_WORDS.replyingTo);
+      await press(COMPOSER_WORDS.send);
+      expect(state.forwardSend).not.toHaveBeenCalled();
+    });
+
+    it("lets a forward arriving replace a staged reply", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.reply);
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      const said = screenText(tree!);
+      expect(said).toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(said).not.toContain(COMPOSER_WORDS.replyingTo);
+    });
+
+    it("opens the viewer's own message for editing and saves through the channel", async () => {
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.edit);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("Count me in");
+      await act(async () => field().props.onChangeText("Count me out"));
+      await press(COMPOSER_WORDS.saveEdit);
+      const own = (state.chat.messages as ChatMessage[])[2]!;
+      expect(state.chat.edit).toHaveBeenCalledWith(own.id, "Count me out", []);
+      expect(state.chat.send).not.toHaveBeenCalled();
+      // The draft comes back once the edit has saved.
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("On my way");
+    });
+
+    it("gives up a waiting forward when an edit is started, and a forward arriving replaces the edit", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.edit);
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.editing);
+      await holdOn("I can take four");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.editing);
+      expect(field().props.value).toBe("On my way");
+    });
+
+    it("offers no Reply, Edit or Forward while a forward is on its way", async () => {
+      let land = () => undefined as void;
+      state.forwardSend = vi.fn(
+        () => new Promise<unknown>((resolve) => (land = () => resolve({ id: "f1" }))),
+      );
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.forward);
+      await press("#general");
+      await press(COMPOSER_WORDS.send);
+      await holdOn("I can take four");
+      const offered = pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+      expect(offered).not.toContain(MESSAGE_MENU_WORDS.reply);
+      expect(offered).not.toContain(MESSAGE_MENU_WORDS.forward);
+      expect(offered).toContain(MESSAGE_MENU_WORDS.copyText);
+      await act(async () => land());
+    });
+
+    it("keeps a message held near the foot above its sheet", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        await act(async () => {
+          tree = create(
+            <FrappUi>
+              <ChannelScreen channelId="ch1" />
+            </FrappUi>,
+            {
+              // The list fills the screen above the composer; every row is
+              // drawn low, where the sheet will stand.
+              createNodeMock: (element) => ({
+                scrollToIndex: vi.fn(),
+                measureInWindow: (
+                  done: (x: number, y: number, w: number, h: number) => void,
+                ) =>
+                  (element.props as { testID?: string }).testID === "timeline"
+                    ? done(0, 100, 402, 650)
+                    : done(0, 690, 402, 50),
+              }),
+            },
+          );
+        });
+        state.scrolledTo = [];
+        await holdOn("Count me in");
+        await act(async () => {
+          vi.advanceTimersByTime(timing.sheetSettle);
+        });
+        await act(async () => {
+          vi.advanceTimersByTime(1);
+        });
+        expect(
+          tree!.root.findAll((node) => node.props.testID === "held-room")
+            .length,
+        ).toBeGreaterThan(0);
+        const own = (state.chat.messages as ChatMessage[])[2]!;
+        expect(state.scrolledTo).toEqual([own.id]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("closes the strip when its message is deleted underneath it", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.reply);
+      const messages = state.chat.messages as ChatMessage[];
+      state.chat = {
+        ...state.chat,
+        messages: [
+          { ...messages[0]!, is_deleted: true } as ChatMessage,
+          ...messages.slice(1),
+        ],
+      };
+      await act(async () => state.rerender());
+      expect(screenText(tree!)).not.toContain(COMPOSER_WORDS.replyingTo);
+    });
+  });
+
+  describe("Forward from the sheet", () => {
+    const holdOn = async (words: string) => {
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(words),
+      );
+      if (!row) throw new Error(`No row holding "${words}"`);
+      await act(async () => row.props.onLongPress());
+    };
+    const rows = () =>
+      pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+    const push = () => vi.mocked(expoRouter.useRouter)().push;
+    const send = () =>
+      pressables().find(
+        (node) => node.props.accessibilityLabel === COMPOSER_WORDS.send,
+      )!;
+    const strip = () =>
+      pressables().filter(
+        (node) =>
+          node.props.accessibilityLabel === COMPOSER_WORDS.stopForwarding,
+      );
+    beforeEach(() => {
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: true },
+        { id: "ch2", name: "rides", type: "TEXT", can_post: true },
+      ];
+    });
+    const pickFor = async (words: string, destination: string) => {
+      await holdOn(words);
+      await press(MESSAGE_MENU_WORDS.forward);
+      expect(screenText(tree!)).toContain(FORWARD_SHEET_TITLE);
+      await press(destination);
+    };
+
+    it("offers no Forward on a message that can't be passed on", async () => {
+      const messages = state.chat.messages as ChatMessage[];
+      state.chat = {
+        ...state.chat,
+        messages: [
+          ...messages,
+          // An imported archive row: the API has nothing to forward.
+          message("u1", "From the old server", "2026-12-04T18:06:00Z", {
+            kind: "imported",
+          } as Partial<ChatMessage>),
+        ],
+      };
+      await draw();
+      await holdOn("From the old server");
+      expect(rows()).not.toContain(MESSAGE_MENU_WORDS.forward);
+    });
+
+    it("picked for this conversation, the message waits above the composer without leaving", async () => {
+      await draw();
+      await pickFor("Who's driving Friday?", "#general");
+      expect(push()).not.toHaveBeenCalled();
+      const said = screenText(tree!);
+      expect(said).toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(said).toContain("Jordan Ellis");
+      expect(strip()).toHaveLength(1);
+      // The picker has closed; nothing is sent until Send.
+      expect(said).not.toContain(FORWARD_SHEET_TITLE);
+      expect(state.forwardSend).not.toHaveBeenCalled();
+    });
+
+    it("is removed by its own button, and nothing is forwarded", async () => {
+      await draw();
+      await pickFor("Who's driving Friday?", "#general");
+      await press(COMPOSER_WORDS.stopForwarding);
+      expect(strip()).toHaveLength(0);
+      expect(state.forwardSend).not.toHaveBeenCalled();
+    });
+
+    it("picked for another conversation, that one is pushed and takes the message as it opens", async () => {
+      await draw();
+      await pickFor("Who's driving Friday?", "#rides");
+      expect(push()).toHaveBeenCalledWith(channelPath("ch2"));
+      // Not here: this conversation keeps its plain composer.
+      expect(strip()).toHaveLength(0);
+      act(() => tree?.unmount());
+
+      await draw({ channelId: "ch2" });
+      expect(strip()).toHaveLength(1);
+      expect(screenText(tree!)).toContain("Who's driving Friday?");
+      act(() => tree?.unmount());
+
+      // Taken once: opening it again finds nothing waiting.
+      await draw({ channelId: "ch2" });
+      expect(strip()).toHaveLength(0);
+    });
+
+    it("lets a forward go when a conversation it wasn't picked for opens", async () => {
+      await draw();
+      await pickFor("Who's driving Friday?", "#rides");
+      act(() => tree?.unmount());
+      await draw();
+      act(() => tree?.unmount());
+      await draw({ channelId: "ch2" });
+      expect(strip()).toHaveLength(0);
+    });
+
+    it("sends with the note through one request, joins the timeline and says Forwarded", async () => {
+      state.chat = { ...state.chat, draft: "For Friday" };
+      await draw();
+      await pickFor("Who's driving Friday?", "#general");
+      await press(COMPOSER_WORDS.send);
+      expect(state.forwardSend).toHaveBeenCalledTimes(1);
+      expect(state.forwardSend.mock.calls[0]![0]).toMatchObject({
+        messageId: "m1",
+        channelId: "ch1",
+        content: "For Friday",
+        mentionPicks: [],
+      });
+      // Never the outbox: a forward is its own request.
+      expect(state.chat.send).not.toHaveBeenCalled();
+      // The row the server answered joins a loaded timeline at once (and a
+      // conversation with nothing loaded is left for its own read), and
+      // the list goes to it.
+      expect(state.merged).toEqual([chatMessagesKey("ch1")]);
+      expect(state.mergedInto).toEqual([
+        { cache: { loaded: true }, row: { id: "f1" } },
+        undefined,
+      ]);
+      expect(tree!.root.findByType(Timeline).props.follow).toBe(1);
+      expect(state.toasts).toContain(FORWARD_DONE_ANNOUNCEMENT);
+      expect(state.chat.setDraft).toHaveBeenCalledWith("");
+      expect(strip()).toHaveLength(0);
+    });
+
+    it("stays waiting when it fails, and Send again reuses its key until the note changes", async () => {
+      state.forwardSend = vi.fn(async () => {
+        throw Object.assign(new Error("down"), { status: 503 });
+      });
+      state.chat = { ...state.chat, draft: "For Friday" };
+      await draw();
+      await pickFor("Who's driving Friday?", "#general");
+      await press(COMPOSER_WORDS.send);
+      await press(COMPOSER_WORDS.send);
+      expect(strip()).toHaveLength(1);
+      expect(state.merged).toEqual([]);
+      const keys = state.forwardSend.mock.calls.map(
+        ([input]) => input.clientMessageId,
+      );
+      expect(keys[0]).toBeTruthy();
+      expect(keys[1]).toBe(keys[0]);
+
+      state.chat = { ...state.chat, draft: "For Saturday" };
+      await act(async () => state.rerender());
+      await press(COMPOSER_WORDS.send);
+      expect(state.forwardSend.mock.calls[2]![0].clientMessageId).not.toBe(
+        keys[0],
+      );
+    });
+
+    it("forwards the same message with the same note again as a new forward, once the first has landed", async () => {
+      await draw();
+      await pickFor("Who's driving Friday?", "#general");
+      await press(COMPOSER_WORDS.send);
+      await pickFor("Who's driving Friday?", "#general");
+      await press(COMPOSER_WORDS.send);
+      const keys = state.forwardSend.mock.calls.map(
+        ([input]) => input.clientMessageId,
+      );
+      expect(keys).toHaveLength(2);
+      expect(keys[1]).not.toBe(keys[0]);
+    });
+
+    it("forwards nothing when the picker is closed without a pick", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.forward);
+      // The sheet's Done.
+      await press(PHONE_WORDS.done);
+      expect(screenText(tree!)).not.toContain(FORWARD_SHEET_TITLE);
+      expect(strip()).toHaveLength(0);
+      expect(push()).not.toHaveBeenCalled();
+      expect(takeStagedForward("ch2")).toBeNull();
+      expect(state.forwardSend).not.toHaveBeenCalled();
+    });
+
+    it("lets a forward go when its conversation never took it and this one comes back to the front", async () => {
+      await draw();
+      await pickFor("Who's driving Friday?", "#rides");
+      // The pushed conversation never drew (it didn't load); Back.
+      act(() => blur());
+      act(() => refocus());
+      expect(strip()).toHaveLength(0);
+      expect(takeStagedForward("ch2")).toBeNull();
+    });
+
+    it("doesn't name the author of a copy the member's block list hides", async () => {
+      stageForward("ch1", {
+        messageId: "m9",
+        preview: {
+          message_id: "m8",
+          channel_id: "ch2",
+          sender_id: "u3",
+          author_name: "Ava Stone",
+          content: "Rides leave at six",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-04T18:00:00Z",
+          deleted: false,
+          sender_blocked: false,
+        },
+        hidden: "Blocked message",
+      });
+      await draw();
+      const said = screenText(tree!);
+      expect(strip()).toHaveLength(1);
+      expect(said).toContain(COMPOSER_WORDS.forwarding);
+      expect(said).not.toContain(COMPOSER_WORDS.forwardingFrom);
+      expect(said).not.toContain("Ava Stone");
+      expect(said).toContain("Blocked message");
+      expect(said).not.toContain("Rides leave at six");
+    });
+
+    it("is held offline with a line saying so, since a forward has no outbox", async () => {
+      state.offline = true;
+      await draw();
+      await pickFor("Who's driving Friday?", "#general");
+      expect(screenText(tree!)).toContain(COMPOSER_WORDS.forwardOffline);
+      expect(send().props.disabled).toBe(true);
+    });
+
+    it("says so where the conversation has no composer for it to wait above", async () => {
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: false },
+      ];
+      await draw();
+      // The picker offers nowhere here, so the message arrives staged, as
+      // from a conversation whose list was a moment stale.
+      stageForward("ch1", {
+        messageId: "m9",
+        preview: {
+          message_id: "m9",
+          channel_id: "ch2",
+          sender_id: "u1",
+          author_name: null,
+          content: "Rides leave at six",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-04T18:00:00Z",
+          deleted: false,
+          sender_blocked: false,
+        },
+        hidden: null,
+      });
+      act(() => tree?.unmount());
+      await draw();
+      expect(state.toasts).toContain(FORWARD_UNAVAILABLE_BODY);
+      expect(strip()).toHaveLength(0);
+    });
   });
 
   describe("the channel's background", () => {

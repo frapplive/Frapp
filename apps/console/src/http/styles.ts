@@ -157,6 +157,13 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
 .pl{--cols:16px 52px minmax(0,1fr) 120px 128px 132px 112px 120px 76px}
 .why{display:none}
+/* A Pull requests row with a "Fix conflicts" or "Fix CI" button (#7052): the row's link spans the grid and the button sits at the end of the
+   title's column on a wide screen, under the title on a phone. A button can't sit inside the link. */
+.tbx{display:grid;grid-template-columns:var(--cols);column-gap:14px;align-items:center;padding:0 14px;border-top:1px solid var(--line)}
+.grp .tbx:first-child{border-top:0}
+.tbx>.tb{grid-column:1/-1;grid-row:1;margin:0 -14px;border-top:0}
+.tbx>.ra{grid-column:3;grid-row:1;justify-self:end;position:relative}
+.tbx .ttl{padding-right:176px}
 .bad{color:var(--bad)}.add{color:var(--ok)}.del{color:var(--bad)}
 .ttl{display:flex;align-items:center;gap:8px;min-width:0}
 .who{display:flex;align-items:center;gap:6px;min-width:0}
@@ -492,6 +499,8 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .pl .ttl{flex-direction:column;align-items:flex-start;gap:0}
   .pl .ttl>*{max-width:100%}
   .pl .why{display:block}
+  .tbx>.ra{grid-row:2;justify-self:start;padding-bottom:10px}
+  .tbx .ttl{padding-right:0}
   .pl .tt.el{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .sd .acts{padding:0;flex:1 1 100%;order:1}
   .sd .acts .fx{display:block}

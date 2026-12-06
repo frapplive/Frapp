@@ -16,6 +16,9 @@ import { ANSWER_RESERVE, isLimited, NotStarted, notStartable, promptFields, STAR
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
+import { FIX_LABEL } from "./fix-jobs.js";
+import { startFix } from "./fixes.js";
+import { investigatesIt, startInvestigation } from "./investigations.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
 interface Kit {
@@ -119,7 +122,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     async run(context, args) {
       const desk = starts(context);
       const found = await target(context, args.issue);
-      const refusal = notStartable(found);
+      const refusal = notStartable(found, args.kind);
       if (refusal) throw new NotStarted(refusal);
       // A start needs the App's key to open its stored token: while the console is starting, the agent is told to come back.
       notWhileStarting(await context.writing());
@@ -160,6 +163,69 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         ...(started.sessionUrl && started.accountGithubId === context.caller.githubId ? { session_url: started.sessionUrl } : {}),
         ...(warnings.length ? { warnings } : {}),
         next: started.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
+      };
+    },
+  }),
+  tool({
+    name: "fix_conflicts",
+    keyed: true,
+    title: "Fix a pull request's conflicts or failed checks",
+    description:
+      'Start an agent on an open pull request that conflicts with its base or has failed checks, the same as a person pressing "Fix conflicts" or "Fix CI" on it (#7052). There is no plan and no card: it merges main and settles the conflicts, or triages and fixes the failed checks, or both (conflicts first), pushes, waits for green, and queues the pull request only when the person you act for opened it. ' +
+      "Call it only when the person you act for asked for it: it pushes to the branch, and a page's press is that person's own yes. " +
+      "Refused for a draft, a merged or closed pull request, one that neither conflicts nor has failed checks (or whose only other blocker is changes asked for), one opened by someone with no Claude connection to the console (an outside pull request's code is not run), one that closes a parked issue, one another agent is live on (your own session does not count), and a second fix on it within ten minutes. The account is the one whose agent worked on its branch when it has room, else the one the console would choose.",
+    writes: true,
+    input: { pull: { type: "integer", description: "The pull request's number.", min: 1 } },
+    about: "pull",
+    async run(context, args) {
+      const desk = starts(context);
+      // A start needs the App's key to open its stored token: while the console is starting, the agent is told to come back.
+      notWhileStarting(await context.writing());
+      const { started, job, mayQueue } = await startFix(context.db, desk, args.pull, { githubId: context.caller.githubId, login: context.caller.login }, context.now, {
+        connectionId: context.caller.connectionId,
+        label: context.caller.label,
+        session: context.session?.id ?? null,
+      });
+      return {
+        start: started.id,
+        pull: args.pull,
+        job,
+        doing: FIX_LABEL[job],
+        may_queue: mayQueue,
+        account: started.account,
+        person: started.accountLogin,
+        ...(started.sessionUrl && started.accountGithubId === context.caller.githubId ? { session_url: started.sessionUrl } : {}),
+        next: "The agent checks in on the pull request, pushes the fix and stops. Its row reads Fixing until it pushes.",
+      };
+    },
+  }),
+  tool({
+    name: "investigate",
+    keyed: true,
+    title: "Investigate an incident",
+    description:
+      'Start an agent on an open incident, the same as a person pressing "Investigate" on it (#7059). There is no plan and no card first: it reads the incident, its alert history and linked runs, finds the root cause with evidence, and posts it as a plan whose card offers the kinds of fix, recommended first. It changes nothing itself, never closes the incident, and a code fix is built only on a person\'s pick. ' +
+      "Call it only when the person you act for asked for it. Refused for an issue that is not an open incident, one already being investigated or whose finding from the last 24 hours waits for an answer, one another agent is live on (your own session does not count), and a second investigation within ten minutes.",
+    writes: true,
+    input: { issue: { type: "integer", description: "The incident's number.", min: 1 } },
+    about: "issue",
+    async run(context, args) {
+      const desk = starts(context);
+      // A start needs the App's key to open its stored token: while the console is starting, the agent is told to come back.
+      notWhileStarting(await context.writing());
+      const started = await startInvestigation(context.db, desk, args.issue, { githubId: context.caller.githubId, login: context.caller.login }, context.now, {
+        connectionId: context.caller.connectionId,
+        label: context.caller.label,
+        session: context.session?.id ?? null,
+      });
+      return {
+        start: started.id,
+        kind: started.kind,
+        issue: args.issue,
+        account: started.account,
+        person: started.accountLogin,
+        ...(started.sessionUrl && started.accountGithubId === context.caller.githubId ? { session_url: started.sessionUrl } : {}),
+        next: "The agent checks in on the incident and posts its finding as a plan with a card. Its row reads Investigating until then, and Finding ready after.",
       };
     },
   }),
@@ -220,12 +286,14 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       const desk = starts(context);
       const acts = await writer(context);
       const found = await target(context, args.issue);
-      const refusal = notStartable(found);
+      // On an incident, only the session an investigation was started in posts a plan: its finding (#7059).
+      const investigating = found.labels.includes("incident") && (await investigatesIt(context.db, context.session?.id ?? null, found.number));
+      const refusal = investigating ? notStartable(found, "investigate") : notStartable(found);
       if (refusal) throw new NotStarted(refusal);
       if (!args.plan.trim()) throw new NotValid("The plan is empty.");
       const words = args.plan.trim();
       // Checked before the comment is made: a card that is refused leaves nothing behind on the issue.
-      const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because });
+      const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because }, { mayBuildNothing: investigating });
       const facts = planFacts({ outcome: args.outcome, changes: args.changes, you_will_see: args.you_will_see, pull: args.pull, size: args.size });
       await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);

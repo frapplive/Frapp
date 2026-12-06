@@ -1,0 +1,172 @@
+import { createElement } from "react";
+import { Keyboard } from "react-native";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+
+import {
+  HELD_CLEARANCE,
+  HELD_SETTLE_MS,
+  heldLift,
+  heldPlacement,
+  heldRoom,
+  useHeldInView,
+} from "./held-in-view";
+
+/** The stub's window: an iPhone 17's 874 points. The sheet's top, at 37%. */
+const SHEET_TOP = 874 * (1 - 0.37);
+const LIST = { top: 100, height: 650 };
+
+describe("how far a held message moves (#6990)", () => {
+  it("leaves a row already clear of the sheet", () => {
+    expect(heldLift(LIST, { top: 300, height: 60 }, SHEET_TOP)).toBe(0);
+  });
+
+  it("lifts a row under the sheet until its bottom clears it", () => {
+    const row = { top: 640, height: 60 };
+    expect(heldLift(LIST, row, SHEET_TOP)).toBe(
+      Math.round(700 - (SHEET_TOP - HELD_CLEARANCE)),
+    );
+  });
+
+  it("brings down a row hidden past the list's top", () => {
+    expect(heldLift(LIST, { top: 80, height: 60 }, SHEET_TOP)).toBe(-20);
+  });
+
+  it("brings a row too tall for the space in by its bottom edge", () => {
+    const row = { top: 0, height: 800 };
+    expect(heldLift(LIST, row, SHEET_TOP)).toBe(
+      Math.round(800 - (SHEET_TOP - HELD_CLEARANCE)),
+    );
+    // Its top hidden past the list's, its bottom already clear of the
+    // sheet: it stays by its bottom edge rather than coming down to its top.
+    const clear = { top: 0, height: 500 };
+    expect(heldLift(LIST, clear, SHEET_TOP)).toBe(
+      Math.round(500 - (SHEET_TOP - HELD_CLEARANCE)),
+    );
+    expect(heldLift(LIST, clear, SHEET_TOP)).toBeLessThan(0);
+  });
+
+  it("places a lifted row's bottom just above the sheet, and a hidden top at the top", () => {
+    expect(heldPlacement(LIST, { top: 640, height: 60 }, SHEET_TOP)).toEqual({
+      viewPosition: 0,
+      viewOffset: Math.round(750 - (SHEET_TOP - HELD_CLEARANCE)),
+    });
+    expect(heldPlacement(LIST, { top: 80, height: 60 }, SHEET_TOP)).toEqual({
+      viewPosition: 1,
+    });
+    expect(heldPlacement(LIST, { top: 300, height: 60 }, SHEET_TOP)).toBeNull();
+    // Too tall, top hidden: still by its bottom edge.
+    expect(heldPlacement(LIST, { top: 0, height: 500 }, SHEET_TOP)).toEqual({
+      viewPosition: 0,
+      viewOffset: Math.round(750 - (SHEET_TOP - HELD_CLEARANCE)),
+    });
+  });
+
+  it("makes room the height of what the sheet covers of the list", () => {
+    expect(heldRoom(LIST, SHEET_TOP)).toBe(Math.round(750 - SHEET_TOP));
+    expect(heldRoom({ top: 100, height: 300 }, SHEET_TOP)).toBe(0);
+  });
+});
+
+describe("the timeline keeping a held message in view (#6990)", () => {
+  let tree: ReactTestRenderer | undefined;
+  const reveal = vi.fn();
+  let rowTop = 640;
+  let seen: ReturnType<typeof useHeldInView> | null = null;
+
+  function Harness({ heldId }: { heldId: string | null }) {
+    const held = useHeldInView(heldId, reveal);
+    seen = held;
+    return createElement(
+      "View",
+      { ref: held.wrap, testID: "wrap" },
+      createElement("View", { ref: held.heldRow, testID: "row" }),
+    );
+  }
+  const draw = async (heldId: string | null) => {
+    const ui = createElement(Harness, { heldId });
+    await act(async () => {
+      if (tree) tree.update(ui);
+      else
+        tree = create(ui, {
+          createNodeMock: (element) => ({
+            measureInWindow: (
+              done: (x: number, y: number, w: number, h: number) => void,
+            ) =>
+              (element.props as { testID?: string }).testID === "wrap"
+                ? done(0, LIST.top, 402, LIST.height)
+                : done(0, rowTop, 402, 60),
+          }),
+        });
+    });
+  };
+  const settle = async () => {
+    await act(async () => {
+      vi.advanceTimersByTime(HELD_SETTLE_MS);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(32);
+    });
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reveal.mockReset();
+    vi.mocked(Keyboard.dismiss).mockClear();
+    rowTop = 640;
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    vi.useRealTimers();
+  });
+
+  it("closes the keyboard, then makes room and lifts a row near the foot once the sheet settles", async () => {
+    await draw("m1");
+    expect(Keyboard.dismiss).toHaveBeenCalled();
+    // Nothing is measured or moved before the sheet has come to rest.
+    expect(seen!.room).toBe(0);
+    expect(reveal).not.toHaveBeenCalled();
+    await settle();
+    expect(seen!.room).toBe(heldRoom(LIST, SHEET_TOP));
+    expect(reveal).toHaveBeenCalledWith("m1", {
+      viewPosition: 0,
+      viewOffset: Math.round(750 - (SHEET_TOP - HELD_CLEARANCE)),
+    });
+  });
+
+  it("brings a row hidden past the top down to it", async () => {
+    rowTop = 80;
+    await draw("m1");
+    await settle();
+    expect(reveal).toHaveBeenCalledWith("m1", { viewPosition: 1 });
+  });
+
+  it("leaves a row already in view where it is", async () => {
+    rowTop = 300;
+    await draw("m1");
+    await settle();
+    expect(reveal).not.toHaveBeenCalled();
+  });
+
+  it("gives the room back, and moves nothing, once the sheet closes first", async () => {
+    await draw("m1");
+    await draw(null);
+    await settle();
+    expect(seen!.room).toBe(0);
+    expect(reveal).not.toHaveBeenCalled();
+  });
+
+  it("gives the room back when the sheet closes after it settled", async () => {
+    await draw("m1");
+    await settle();
+    expect(seen!.room).toBeGreaterThan(0);
+    await draw(null);
+    expect(seen!.room).toBe(0);
+  });
+});

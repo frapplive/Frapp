@@ -801,8 +801,12 @@ describe("an open incident on Health", () => {
       { number: 14, title: "Sign-in is failing", labels: ["incident"] },
     ];
     const { html } = await page("/health");
-    expect(html).toContain('<a class="r t" href="/issues/13">');
+    // The copied one is a row with "Investigate" (#7059): its title is the link, the press beside it, never inside it.
+    expect(html).toMatch(/<div class="r t ac"><span class="s bad"[^>]*><\/span><div class="bx"><div class="tt el"><a href="\/issues\/13">Push is failing<\/a><\/div>[^]*?<div class="ra"><form method="post" action="\/issues\/13\/investigate"/);
+    expect(html).toContain('<input type="hidden" name="back" value="/health">');
+    // One the copy does not hold yet opens on GitHub, with no press: an investigation reads the copy.
     expect(html).toContain('<a class="r t" href="https://github.com/frapplive/Frapp/issues/14" rel="noreferrer">');
+    expect(html).not.toContain('action="/issues/14/investigate"');
   });
 });
 

@@ -1,3 +1,4 @@
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,7 +17,7 @@ import { toastLine } from "../root/toast-bridge";
 import { dismissToast } from "../ui/toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
-import { Composer, heldReason, type ComposerTarget } from "./composer";
+import { Composer, heldReason } from "./composer";
 import { messageMenu, type MessageMenuInput } from "./message-menu";
 
 // The composer's plus reads whether GIFs are set up and mints upload URLs;
@@ -546,6 +547,25 @@ describe("the composer", () => {
     );
     expect(onSaveEdit).toHaveBeenCalledWith("m2", "works for me too", []);
     await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+  });
+
+  it("closes an unchanged edit without saving, so it isn't marked edited (#6990)", async () => {
+    const user = userEvent.setup();
+    const onSaveEdit = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={{ kind: "edit", messageId: "m2", text: "works for me" }}
+        onSaveEdit={onSaveEdit}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await user.type(screen.getByRole("textbox"), " ");
+    await user.click(
+      screen.getByRole("button", { name: COMPOSER_WORDS.saveEdit }),
+    );
+    expect(onSaveEdit).not.toHaveBeenCalled();
+    expect(onCancelTarget).toHaveBeenCalledOnce();
   });
 
   it("holds a command or a question for Frapp with a line, never posting it as words", async () => {

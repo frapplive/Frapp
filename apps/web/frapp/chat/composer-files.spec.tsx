@@ -11,13 +11,14 @@ import userEvent from "@testing-library/user-event";
 import { useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GifResult } from "@repo/hooks";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import {
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
 } from "@repo/validation";
-import { Composer, type ComposerCreate, type ComposerTarget } from "./composer";
+import { Composer, type ComposerCreate } from "./composer";
 import { resetStagedFilesForTests } from "./staged-files";
 import { emojiSources, notoPath } from "@/tests/emoji";
 

@@ -9,6 +9,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import type {
   DocumentMentionOption,
   EventMentionOption,
@@ -26,7 +27,7 @@ import {
 } from "@repo/validation";
 import { loadDraft } from "@/lib/chat/offline-queue";
 import { useChannelDraft } from "@/lib/chat/use-channel-draft";
-import { Composer, type ComposerTarget } from "./composer";
+import { Composer } from "./composer";
 import type { ComposerMentions } from "./mention-list";
 import { MessageBody } from "./message-body";
 

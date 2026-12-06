@@ -817,6 +817,8 @@ export interface PullAt {
   /** The branch it is made from, when its details were ever read. */
   headRef: string | null;
   facts: PullFacts | null;
+  /** Who opened it: a GitHub login. */
+  author?: string;
 }
 
 /**
@@ -840,6 +842,7 @@ export async function pullsFor(db: Db, { issues = [], branches = [] }: { issues?
     mergedAt: row.merged_at ? new Date(row.merged_at) : null,
     headRef: row.head_ref,
     facts: factsOf(row),
+    author: row.author_login ?? "",
   }));
 }
 
