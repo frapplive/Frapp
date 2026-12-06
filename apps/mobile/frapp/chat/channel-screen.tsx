@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { FORMAL_CHAT_DENSITY } from "@repo/chat-core/density";
+import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -100,7 +101,8 @@ import { JumpLine, Timeline } from "./timeline";
  * A direct conversation opens here too, pushed over Messages (#6981): its
  * name is the one Messages shows (`conversationTitle`), its way back is to
  * Messages, and its header has the conversation's own three dots
- * (`useConversationMenu`).
+ * (`useConversationMenu`). One New message has just started sends the words
+ * written there as it opens (`takeFirstMessage`, #6989), as web's does.
  *
  * A channel's title is the door to its members, pushed over it (#6979), as
  * iMessage, WhatsApp and Slack open a conversation's people from its name
@@ -452,6 +454,20 @@ function Conversation({
     },
     [send],
   );
+  // The words New message was sent with: this conversation's first send,
+  // or its next, through the same outbox as any other. They weren't written
+  // in this composer, so a draft waiting in it is left alone. Taken once
+  // chat can send on this phone (the viewer resolved), so they are never
+  // taken and then dropped.
+  const canSend = chat.canSend;
+  useEffect(() => {
+    if (!canSend) return;
+    const first = takeFirstMessage(channelId);
+    if (!first) return;
+    void send(first, { keepDraft: true }).catch((error: unknown) =>
+      toast({ line: errorCopy(error) }),
+    );
+  }, [channelId, canSend, send]);
   const composerMentions = useComposerMentions(channel.id);
   // A GIF from the plus goes to the newest too.
   const followSend = useCallback(() => setFollow((count) => count + 1), []);

@@ -4,7 +4,8 @@
  * the conversation sends these words as it opens, through the one outbox
  * every send goes through, so the first message waits, fails and retries
  * exactly as any other does. Held in memory for the moment between the two
- * panes, and taken once.
+ * (web's panes, the phone's screens), and taken once. One module for both
+ * apps, so the rule is written once (#6989).
  *
  * Until the conversation takes them the words are still New message's kept
  * draft: `onTaken` is what lets that draft go, so a conversation that never

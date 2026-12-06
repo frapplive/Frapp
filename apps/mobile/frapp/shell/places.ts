@@ -90,6 +90,8 @@ export const SHELL_PATHS = {
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/x/channel-pinned",
+  /** A new message, pushed over Messages from its pencil (#6989). */
+  newMessage: "/x/new-message",
   notifications: "/x/notifications",
   ask: "/x/ask",
   settings: "/x/settings",

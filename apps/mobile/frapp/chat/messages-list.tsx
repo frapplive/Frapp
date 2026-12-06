@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   channelPreviewLine,
@@ -8,13 +8,20 @@ import {
   type ChannelLatestMessage,
 } from "@repo/chat-core/channel-preview";
 import {
+  hasNewMessageDraft,
+  subscribeNewMessageDrafts,
+} from "@repo/chat-core/first-message";
+import {
   conversationTitle,
   HIDDEN_CONVERSATIONS_LABEL,
+  MESSAGES_EMPTY_COPY,
+  NEW_MESSAGE_TITLE,
   orderConversations,
   otherMemberId,
   previewNames,
   sidebarUnreadCounts,
   unreadAnnouncement,
+  useActiveChapterId,
   useChannelLatestMessages,
   useChannels,
   useChannelUnreadCounts,
@@ -28,18 +35,20 @@ import {
   CONVERSATION_MENU_WORDS,
   isDirectChannel,
   MESSAGES_PAGE_WORDS,
+  NEW_MESSAGE_WORDS,
 } from "@repo/validation";
 import { color, size, space, text } from "../theme";
+import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
-import { channelPath } from "../shell/places";
+import { channelPath, SHELL_PATHS } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { ReadCheck } from "./read-check";
 import { UnreadDot } from "./unread-marks";
@@ -59,45 +68,62 @@ export type ListedConversation = {
  * conversation opens pushed over the tab, in the same screen a channel
  * does, with the way back to Messages.
  *
- * The pencil that starts a new message is the next step (#6981's 4e2);
- * until it is built the header has none, as a control that does nothing is
- * never shown.
+ * The pencil in its header starts a new message (#6989, step 4e2), pushed
+ * over the tab as its own screen (`NewMessageScreen`), as iMessage,
+ * WhatsApp and Signal open theirs from a pencil atop the list. While a
+ * message started earlier is still kept, the pencil wears the chapter's
+ * colour and says so (`NEW_MESSAGE_WORDS.draftKept`), as web's does.
  */
 export function MessagesTab() {
   const open = useShellNav();
+  const viewerId = useViewerUserId();
+  const chapterId = useActiveChapterId();
+  const draftKept = useSyncExternalStore(
+    subscribeNewMessageDrafts,
+    () => hasNewMessageDraft(viewerId, chapterId),
+    () => false,
+  );
+  const startNew = () => open(SHELL_PATHS.newMessage);
   return (
-    <Screen header={<Header title={MESSAGES_PAGE_WORDS.title} />}>
-      <MessagesList onOpen={(channelId) => open(channelPath(channelId))} />
+    <Screen
+      header={
+        <Header
+          title={MESSAGES_PAGE_WORDS.title}
+          action={
+            <IconButton
+              surface="glass"
+              symbol="compose"
+              label={
+                draftKept ? NEW_MESSAGE_WORDS.draftKept : NEW_MESSAGE_TITLE
+              }
+              tone={draftKept ? "on" : "plain"}
+              onPress={startNew}
+            />
+          }
+        />
+      }
+    >
+      <MessagesList
+        onOpen={(channelId) => open(channelPath(channelId))}
+        onNew={startNew}
+      />
     </Screen>
   );
 }
 
 /**
- * The member's direct conversations, as web's Messages lists them: pinned
- * first, then newest first (`orderConversations`, one rule for both apps),
- * each with its face, its name (`conversationTitle`), its last line
- * (`channelPreviewLine`) and, on your own last message, whether it was read
- * (`ReadCheck`). Something new in one is a dot. A search line narrows the
- * list by name.
- *
- * Conversations the member hid wait folded at the end, under Hidden
- * conversations; opening one reopens it, which brings it back to the list
- * (`spec/behavior/chat/README.md` § Direct Messages). A hidden one's last
- * line isn't read out: only its name.
+ * The member's direct conversations as Messages lists them: the ones shown,
+ * pinned first then newest first (`orderConversations`, one rule for both
+ * apps), the hidden ones apart, and each one's name and last line as its
+ * row says them. One read for the list and for New message's "A
+ * conversation you already have" (#6989).
  */
-export function MessagesList({
-  onOpen,
-}: {
-  onOpen: (channelId: string) => void;
-}) {
+export function useListedConversations() {
   const query = useChannels();
   const viewerId = useViewerUserId();
   const names = useMemberDisplayNames();
   const latest = useChannelLatestMessages();
-  const unread = useChannelUnreadCounts();
   const { pinnedIds } = useSidebarPreferences();
-  const [search, setSearch] = useState("");
-  const [hiddenFolded, setHiddenFolded] = useState(true);
 
   const { shown, hidden } = useMemo(() => {
     const direct = (
@@ -119,8 +145,6 @@ export function MessagesList({
       ),
     [latest.data],
   );
-  const titleOf = (channel: ListedConversation) =>
-    conversationTitle(channel, viewerId, names.byId);
   const ordered = useMemo(
     () =>
       orderConversations(shown, {
@@ -130,6 +154,51 @@ export function MessagesList({
       }),
     [shown, latestById, viewerId, names.byId, pinnedIds],
   );
+  const titleOf = (channel: ListedConversation) =>
+    conversationTitle(channel, viewerId, names.byId);
+  const previewOf = (channel: ListedConversation) => {
+    const row = latestById.get(channel.id);
+    return row
+      ? channelPreviewLine(row, {
+          isOneToOne: channel.type === "DM",
+          viewerId,
+          ...previewNames(names.nameFor),
+        })
+      : NO_MESSAGES_PREVIEW;
+  };
+  return { query, ordered, hidden, latestById, titleOf, previewOf };
+}
+
+/**
+ * The member's direct conversations, as web's Messages lists them: pinned
+ * first, then newest first (`orderConversations`, one rule for both apps),
+ * each with its face, its name (`conversationTitle`), its last line
+ * (`channelPreviewLine`) and, on your own last message, whether it was read
+ * (`ReadCheck`). Something new in one is a dot. A search line narrows the
+ * list by name.
+ *
+ * Conversations the member hid wait folded at the end, under Hidden
+ * conversations; opening one reopens it, which brings it back to the list
+ * (`spec/behavior/chat/README.md` § Direct Messages). A hidden one's last
+ * line isn't read out: only its name.
+ *
+ * With no conversation yet, the empty line offers New message (`onNew`).
+ */
+export function MessagesList({
+  onOpen,
+  onNew,
+}: {
+  onOpen: (channelId: string) => void;
+  /** Starts a new message: the empty list's one action. */
+  onNew?: () => void;
+}) {
+  const { query, ordered, hidden, latestById, titleOf, previewOf } =
+    useListedConversations();
+  const viewerId = useViewerUserId();
+  const names = useMemberDisplayNames();
+  const unread = useChannelUnreadCounts();
+  const [search, setSearch] = useState("");
+  const [hiddenFolded, setHiddenFolded] = useState(true);
   const searching = search.trim().length > 0;
   const matching = searching
     ? ordered.filter((channel) =>
@@ -146,17 +215,6 @@ export function MessagesList({
     onOpen,
     onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
   });
-
-  const previewOf = (channel: ListedConversation) => {
-    const row = latestById.get(channel.id);
-    return row
-      ? channelPreviewLine(row, {
-          isOneToOne: channel.type === "DM",
-          viewerId,
-          ...previewNames(names.nameFor),
-        })
-      : NO_MESSAGES_PREVIEW;
-  };
 
   const row = (channel: ListedConversation, kept: boolean) => {
     const other =
@@ -219,10 +277,15 @@ export function MessagesList({
   if (matching.length === 0 && (searching || hidden.length === 0)) {
     return (
       <View style={styles.list}>
-        {shown.length > 0 || hidden.length > 0 ? field : null}
+        {ordered.length > 0 || hidden.length > 0 ? field : null}
         <EmptyLine
           line={
             searching ? MESSAGES_PAGE_WORDS.noMatch : MESSAGES_PAGE_WORDS.none
+          }
+          action={
+            !searching && onNew ? (
+              <LinkButton label={MESSAGES_EMPTY_COPY.action} onPress={onNew} />
+            ) : undefined
           }
         />
       </View>

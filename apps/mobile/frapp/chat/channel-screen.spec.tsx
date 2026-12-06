@@ -253,6 +253,7 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
   }),
 }));
 
+import { stageFirstMessage } from "@repo/chat-core/first-message";
 import {
   backLabel,
   CHANNEL_DEFAULT_LEVEL_LABELS,
@@ -667,6 +668,36 @@ describe("a channel on the phone", () => {
       `see ${taskMentionToken(TASK)}`,
       { mentionPicks: null, restoreText: "see +Ride list" },
     );
+  });
+
+  it("sends the words New message was sent with as it opens, once, and leaves the draft (#6989)", async () => {
+    stageFirstMessage("ch1", "Rides at six?");
+    state.chat = { ...state.chat, draft: "Half a thought" };
+    await draw();
+    expect(state.chat.send).toHaveBeenCalledTimes(1);
+    expect(state.chat.send).toHaveBeenCalledWith("Rides at six?", {
+      keepDraft: true,
+    });
+    expect(state.chat.setDraft).not.toHaveBeenCalled();
+    // Drawn again, or opened again: they were handed over once.
+    await act(async () => state.rerender());
+    act(() => tree?.unmount());
+    await draw();
+    expect(state.chat.send).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds New message's words until chat can send here, and says when they couldn't be queued (#6989)", async () => {
+    stageFirstMessage("ch1", "Rides at six?");
+    const send = vi.fn(async () => {
+      throw new Error("full");
+    });
+    state.chat = { ...state.chat, canSend: false, send };
+    await draw();
+    expect(send).not.toHaveBeenCalled();
+    state.chat = { ...state.chat, canSend: true };
+    await act(async () => state.rerender());
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(state.toasts).toHaveLength(1);
   });
 
   it("names the channel in the composer's placeholder", async () => {

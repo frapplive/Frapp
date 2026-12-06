@@ -55,7 +55,7 @@ import {
   keepNewMessageDraft,
   readNewMessageDraft,
   stageFirstMessage,
-} from "./first-message";
+} from "@repo/chat-core/first-message";
 import { lit, matchWords } from "./search-pane";
 
 /** How many conversations sit over the people: they come first, not instead. */
@@ -119,7 +119,7 @@ export function NewMessagePane({
   const startDm = useGetOrCreateDm({ awaitRefetch: false }).mutateAsync;
   const startGroup = useCreateGroupDm().mutateAsync;
 
-  // Opens on what was left the last time (`first-message.ts`), kept under
+  // Opens on what was left the last time (`@repo/chat-core/first-message`), kept under
   // the id the pencil reads it by: the one known from the last visit until
   // the live read answers.
   const draftOwner = useChatViewerId();

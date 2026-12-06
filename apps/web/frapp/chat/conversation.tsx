@@ -128,7 +128,7 @@ import { CreatePane } from "./create-pane";
 import { conversationMenu, LeaveConversationDialog } from "./conversation-menu";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
-import { takeFirstMessage } from "./first-message";
+import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";

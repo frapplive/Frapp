@@ -350,7 +350,7 @@ export interface NewMessageSearchResult<C> {
 /**
  * New message's "To" field in the new look (R15Messages, "A new message";
  * #6450), where people are picked one after another and the message is
- * written in the same pane. Web runs it; the phone's follows.
+ * written in the same pane. Web's pane and the phone's screen (#6989) both run it.
  *
  * - **A conversation you already have** comes first. With nothing typed it
  *   is the one with exactly the people picked. With a name typed it is every

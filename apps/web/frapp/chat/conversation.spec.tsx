@@ -47,7 +47,7 @@ import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
-import { stageFirstMessage } from "./first-message";
+import { stageFirstMessage } from "@repo/chat-core/first-message";
 import type { RowKit } from "./message-row";
 import type { ThreadTools } from "./thread-pane";
 import { emojiSources, notoPath } from "@/tests/emoji";

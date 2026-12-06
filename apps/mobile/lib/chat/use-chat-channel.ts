@@ -220,6 +220,15 @@ export interface SendOptions {
    * tokens (#6485). Absent, the body itself.
    */
   restoreText?: string;
+  /**
+   * The words were not written in this channel's composer (a new message
+   * written in New message, #6989): they are sent as their own message, and
+   * the composer's draft, picks and staged photos stay as they are, as web's
+   * `keepDraft` leaves them. Unlike a composer send, this one rejects when
+   * the message can't be queued, since there is no draft to put it back in:
+   * the caller says so.
+   */
+  keepDraft?: boolean;
 }
 
 /**
@@ -300,7 +309,8 @@ export interface UseChatChannelResult {
    * Resolves `true` once the message is in the outbox, `false` when nothing
    * was queued (an empty body, an earlier send still in flight, no runtime, or an
    * outbox that refused the row), so a caller holding state for this send (a
-   * staged reply) can keep it. Never rejects.
+   * staged reply) can keep it. Never rejects, except with `keepDraft`
+   * (words written elsewhere), which has no draft to restore into.
    *
    * Photos still uploading do not hold the send: the message goes up at once
    * with the sender's own pictures, and its outbox write waits for the
@@ -1103,6 +1113,19 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // Snapshotted before the await, and cleared by identity afterwards: a
       // photo that finishes uploading while this send is in flight must not be
       // cleared as though it had been claimed.
+      if (options?.keepDraft) {
+        if (!channelId || !ctx || !body) return false;
+        const result = await sendMessage(ctx, {
+          channelId,
+          content: body,
+          replyToId: options.replyToId ?? null,
+          mentionPicks: options.mentionPicks ?? null,
+          keepDraft: true,
+        });
+        // A send confirmed live may have a hint for its sender (#6299).
+        if (result.sent) void askChatHint(apiClient, result.sent);
+        return true;
+      }
       const staged = photos;
       // `sendingRef`, not state: this guards re-entry within a single tick, and
       // a state flag would not be visible to a second tap landing before the
