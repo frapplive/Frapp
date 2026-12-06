@@ -27,7 +27,7 @@ import {
   type CalculateViewLocation,
   type GroupedVirtuosoHandle,
 } from "react-virtuoso";
-import { webSpace, webType } from "@repo/theme/tokens";
+import { space, type as typeRoles } from "@repo/theme/tokens";
 import {
   EMOJI_COLUMNS,
   FREQUENT_EMOJI_HEADING,
@@ -123,7 +123,7 @@ function layout(sections: { emojis: string[] }[]) {
  * what draws the name in `groupContent` below (its `fr:pt-2`, a caption's
  * line, its `fr:pb-1`): change one, change the other.
  */
-const SECTION_NAME_HEIGHT = webSpace[2] + webType.caption.lineHeight + webSpace[1];
+const SECTION_NAME_HEIGHT = space[2] + typeRoles.caption.lineHeight + space[1];
 
 const belowSectionName: CalculateViewLocation = ({
   itemTop,

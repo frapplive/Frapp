@@ -5,7 +5,6 @@ import { useUpdateUserSettings, useUserSettings } from "@repo/hooks";
 import {
   DEFAULT_SHAPE,
   parseShape,
-  scaleForWeb,
   shapeOverrides,
   type ShapeSetName,
 } from "@repo/theme/tokens";
@@ -42,19 +41,17 @@ const kebab = (key: string) =>
 
 /**
  * The variables a set writes over the root, as one rule. Empty for Soft,
- * whose values are already the stylesheet's own. A set's values are drawn
- * at web's base scale, as the stylesheet's are (#7025), so a tighter set
- * stays tighter than Soft and never undoes the scale.
+ * whose values are already the stylesheet's own.
  */
 export function shapeCss(set: ShapeSetName): string {
   if (set === DEFAULT_SHAPE) return "";
   const { radius, size } = shapeOverrides(set);
   const lines = [
     ...Object.entries(radius).map(
-      ([key, value]) => `--fr-radius-${kebab(key)}: ${scaleForWeb(value)}px;`,
+      ([key, value]) => `--fr-radius-${kebab(key)}: ${value}px;`,
     ),
     ...Object.entries(size).map(
-      ([key, value]) => `--fr-spacing-${kebab(key)}: ${scaleForWeb(value)}px;`,
+      ([key, value]) => `--fr-spacing-${kebab(key)}: ${value}px;`,
     ),
   ];
   // Unlayered, and after the stylesheet, so it beats the theme layer's own

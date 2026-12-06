@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
-import { timing, webFloat } from "@repo/theme/tokens";
+import { float, timing } from "@repo/theme/tokens";
 import { useLayerHost } from "./layer-host";
 
 /**
@@ -104,8 +104,8 @@ export function HoverWord({
         <Tooltip.Portal container={host}>
           <Tooltip.Content
             side={side}
-            sideOffset={webFloat.offset}
-            collisionPadding={webFloat.hoverWordEdge}
+            sideOffset={float.offset}
+            collisionPadding={float.hoverWordEdge}
             className="fr:pointer-events-none fr:z-toast fr:max-w-hover-word fr:rounded-control fr:border fr:border-line-strong fr:bg-float fr:px-3 fr:py-2 fr:font-sans fr:text-meta fr:font-semibold fr:text-text fr:shadow-bar"
           >
             {word}
