@@ -49,6 +49,7 @@ import type { Db } from "../db.js";
 import type { Acts } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import type { Cards } from "../cards.js";
+import type { Queue } from "../queue.js";
 import type { Starts } from "../starts.js";
 import { connectPage, connectedPage, nextLabel } from "./agent-pages.js";
 import { createAgentViews } from "./agent-view-http.js";
@@ -84,6 +85,8 @@ export interface DoorHost {
   askerName(account: { githubId: number; login: string }): Promise<string>;
   /** Starting agents (starts.ts), for the tools that do. */
   starts: Starts;
+  /** The start queue (queue.ts), for the tools that start agents. */
+  queue: Queue;
   /** Decision cards (cards.ts), for the tools that list and answer them. */
   cards: Cards;
   /** The stream open pages listen to. */
@@ -136,6 +139,7 @@ export function createDoor(host: DoorHost) {
         comments,
         commented: host.commented,
         starts: host.starts,
+        queue: host.queue,
         cards: host.cards,
       };
     },

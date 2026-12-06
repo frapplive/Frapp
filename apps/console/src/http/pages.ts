@@ -11,7 +11,7 @@ import { markOf } from "./marks.js";
 import type { InvestigateView } from "../investigate-view.js";
 import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
-import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
+import { AT_A_TIME_LEAST, AT_A_TIME_MOST, HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 import type { Timings } from "../timing.js";
 import type { UptimeRow } from "../uptime.js";
 import { statusChips, uptimeSection } from "./uptime-pages.js";
@@ -685,6 +685,20 @@ function stallSettingsSection(session: Session, settings: StallSettings | undefi
   return `<section class="st" id="stalls"><div class="sec">Stalled claims</div><div class="grp pad">${inner}</div></section>`;
 }
 
+export const QUEUE_SETTINGS_PATH = "/settings/queue";
+
+/** "Start queue": how many agents run at once across every account (queue.ts, #7018), which the owner sets here and everyone else reads. */
+function queueSettingsSection(session: Session, atATime: number, owner: boolean): string {
+  const field =
+    `<div class="fd"><label class="lbl" for="at_a_time">At a time</label>` +
+    `<span class="fld"><input id="at_a_time" name="at_a_time" type="number" inputmode="numeric" min="${AT_A_TIME_LEAST}" max="${AT_A_TIME_MOST}" step="1" required value="${atATime}"${owner ? "" : " disabled"}></span>` +
+    `<p class="note">How many agents run at once across every account. Every other start waits in line and starts on its own when one finishes. The hour's limit of each account still applies.</p></div>`;
+  const inner = owner
+    ? post(session, QUEUE_SETTINGS_PATH, `<div class="dbd">${field}</div><div class="ft"><span class="fx"></span><button class="btn" type="submit">Save</button></div>`, " data-once")
+    : `<div class="dbd">${field}<p class="note">Only the owner changes this.</p></div>`;
+  return `<section class="st" id="queue"><div class="sec">Start queue</div><div class="grp pad">${inner}</div></section>`;
+}
+
 function settingsBody(session: Session, config: ConsoleConfig, connections: number, startable: number, stalls: string): string {
   return (
     `<div class="g21"><div class="stack">` +
@@ -726,7 +740,7 @@ export interface PageData {
   /** How many Claude accounts are connected, for Settings. */
   connections?: number;
   /** The stalled-claim rule's two times, for Settings, whether the reader may change them, and why a change was refused. */
-  stalls?: { settings: StallSettings; owner: boolean };
+  stalls?: { settings: StallSettings; owner: boolean; atATime: number };
 }
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
@@ -734,6 +748,6 @@ const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 /** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Metrics in `metrics-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now, session));
-  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner) : "";
+  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner) + queueSettingsSection(session, data.stalls.atATime, data.stalls.owner) : "";
   return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0, stalls));
 }

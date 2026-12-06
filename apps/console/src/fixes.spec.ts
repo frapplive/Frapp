@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards } from "./cards.js";
+import { createQueue, type Placed } from "./queue.js";
 import type { Db } from "./db.js";
 import { fixFacts, fixView, fixViews, jobOf, startFix, type FixPull } from "./fixes.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
-import { createStarts, NotStarted, sealKey, START_STEPS, type Fire } from "./starts.js";
+import { createStarts, NotStarted, sealKey, START_STEPS, type Fire, type Started } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -52,6 +53,12 @@ const facts = (over: Partial<PullFacts> = {}): PullFacts => ({
 const CONFLICT: Partial<PullFacts> = { mergeable: false, mergeableState: "dirty" };
 const RED: Partial<PullFacts> = { checks: { total: 9, passed: 8, failed: 1, running: 0, failedNames: ["lint"] } };
 const pullOf = (over: Partial<FixPull> = {}, with_: Partial<PullFacts> = {}): FixPull => ({ number: 40, state: "open", facts: facts(with_), ...over });
+
+/** The start a queue made at once; a start left waiting fails the test. */
+function made(placed: Placed): Started {
+  if (placed.state !== "started") throw new Error(`Waiting in line: ${placed.reason ?? ""}`);
+  return placed.started;
+}
 
 describe("which pull requests need a fix", () => {
   it("is a conflict, failed checks, or both, conflicts first", () => {
@@ -210,7 +217,8 @@ describe("a press", () => {
     // Account B's agent worked on its branch an hour ago (no longer live), so the fix goes back there.
     await session(db, b, "b".repeat(43), 2, { at: minutesAgo(60), branch: "claude/40", state: "waiting_for_review" });
 
-    const { started, job, mayQueue } = await startFix(db, starts, 40, { githubId: OWNER.id, login: OWNER.login }, NOON);
+    const { placed, job, mayQueue } = await startFix(db, createQueue({ db, starts, now: () => NOON }), 40, { githubId: OWNER.id, login: OWNER.login }, NOON);
+    const started = made(placed);
     expect(job).toBe("fix_both");
     expect(mayQueue).toBe(true);
     expect(started).toMatchObject({ kind: "chore", issue: 40, account: "Account B" });
@@ -222,7 +230,7 @@ describe("a press", () => {
     expect((await db.query("select 1 from console.agent_cards")).rows).toHaveLength(0);
 
     // A second press, from the page or the tool, starts nothing.
-    const again = await startFix(db, starts, 40, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
+    const again = await startFix(db, createQueue({ db, starts, now: () => NOON }), 40, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
       () => null,
       (error: unknown) => error,
     );
@@ -248,11 +256,11 @@ describe("a press", () => {
       );
     // B built #2's work, with no session on the branch: the fix goes to B.
     await built(2);
-    expect((await startFix(db, starts, 40, { githubId: OWNER.id, login: OWNER.login }, NOON)).started.account).toBe("Account B");
+    expect((await startFix(db, createQueue({ db, starts, now: () => NOON }), 40, { githubId: OWNER.id, login: OWNER.login }, NOON)).placed).toMatchObject({ state: "started", started: { account: "Account B" } });
     // B built #3's work too, but its task now runs an older prompt: passed over, not refused.
     await built(3);
     await db.query("update console.agent_start_addresses set prompt_version = null where label = 'Account B'");
-    expect((await startFix(db, starts, 41, { githubId: OWNER.id, login: OWNER.login }, NOON)).started.account).toBe("Account A");
+    expect((await startFix(db, createQueue({ db, starts, now: () => NOON }), 41, { githubId: OWNER.id, login: OWNER.login }, NOON)).placed).toMatchObject({ state: "started", started: { account: "Account A" } });
   });
 
   it("is refused for a draft, a clean pull request, an outsider's, one closing a parked issue, one an agent is live on, and an issue", async () => {
@@ -275,7 +283,7 @@ describe("a press", () => {
     await ready(db, starts, "Account A");
     await session(db, a, "a".repeat(43), 2);
     const said = (number: number) =>
-      startFix(db, starts, number, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
+      startFix(db, createQueue({ db, starts, now: () => NOON }), number, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
         () => "started",
         (error: unknown) => (error instanceof NotStarted ? error.message : String(error)),
       );
@@ -296,8 +304,8 @@ describe("a press", () => {
     await connection(db, OWNER, "Account A");
     await connection(db, { id: 77, login: "teammate" }, "Teammate");
     await ready(db, starts, "Account A");
-    expect((await startFix(db, starts, 40, { githubId: OWNER.id, login: OWNER.login }, NOON)).mayQueue).toBe(false);
-    expect((await startFix(db, starts, 41, { githubId: OWNER.id, login: OWNER.login }, NOON)).mayQueue).toBe(true);
+    expect((await startFix(db, createQueue({ db, starts, now: () => NOON }), 40, { githubId: OWNER.id, login: OWNER.login }, NOON)).mayQueue).toBe(false);
+    expect((await startFix(db, createQueue({ db, starts, now: () => NOON }), 41, { githubId: OWNER.id, login: OWNER.login }, NOON)).mayQueue).toBe(true);
   });
 });
 
@@ -311,6 +319,7 @@ describe("the tools", () => {
     const connectionId = await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
     const acts = createActs({ db, app: fakeGithub(items).app, now: () => NOON });
+    const queue = createQueue({ db, starts, now: () => NOON });
     const context = (sessionId: string, workingOn: number | null = null): ToolContext => ({
       db,
       caller: { githubId: OWNER.id, login: OWNER.login, connectionId, label: "Account A" },
@@ -324,7 +333,8 @@ describe("the tools", () => {
       comments: () => Promise.resolve(null),
       commented: () => {},
       starts,
-      cards: createCards({ db, starts, now: () => NOON }),
+      queue,
+      cards: createCards({ db, queue, now: () => NOON }),
     });
     const run = async (name: string, sessionId: string, args: Record<string, unknown>, workingOn: number | null = null) =>
       (await toolNamed(name)?.run(context(sessionId, workingOn), args))?.result as Record<string, unknown>;

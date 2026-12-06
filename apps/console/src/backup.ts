@@ -48,8 +48,8 @@ const SCHEMA = "console";
  * a restored connection gets new ones when its person connects again, and
  * the call log and its sessions are too large to build in memory (keeping
  * them longer, and outside the database, is #6820). Of starting agents'
- * tables (src/starts.ts) the starts and the plans are copied, and the start
- * addresses are not: each holds a token, sealed, and its person stores it
+ * tables (src/starts.ts) the starts, the plans and the start queue (src/queue.ts)
+ * are copied, and the start addresses are not: each holds a token, sealed, and its person stores it
  * again in a restored console. Decision cards (src/cards.ts) are copied
  * with the plans they ask about. The console's settings (src/settings.ts)
  * are copied; its stalled claims (src/stalls.ts) are not, since they are
