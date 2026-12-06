@@ -47,8 +47,9 @@
  * 6. **The realtime attach waits on `bootChatAdapters()`** and on the viewer;
  *    the comment on that effect has the ordering it protects.
  * 7. **Surface-only members.** Mobile has `reload`, `canSend` and `viewerId`
- *    for s05; web has `loadNewer` for jump-to-message and keeps the channel's
- *    tail on disk for its first paint.
+ *    for s05; web keeps the channel's tail on disk for its first paint. Both
+ *    have `loadNewer` for jump-to-message, but mobile's re-reads the newest
+ *    page where web's reads forward from its newest row.
  *
  * Imports stay subpath-only for the same reason the runtime's do.
  */
@@ -269,6 +270,15 @@ export interface UseChatChannelResult {
    * Resolves what it did (`LoadOlderResult`, `@repo/chat-core/history`).
    */
   loadOlder: () => Promise<LoadOlderResult>;
+  /**
+   * Reads what arrived after the newest loaded message, for a jump to one
+   * message (#6993, `frapp/chat/message-jump.ts`): a target may be newer than
+   * the cache as easily as older. The phone reads the newest page again,
+   * folded into the cache (`readNewestPage`), where web reads forward from
+   * its newest row; older pages it didn't re-read go, and paging back brings
+   * them again. Resolves `null` when the read failed, as web's does.
+   */
+  loadNewer: () => Promise<number | null>;
   /** `null` until the viewer's app user resolves; own-message styling keys off it. */
   viewerId: string | null;
   /** False while `ctx` is null — the composer must disable rather than no-op silently. */
@@ -571,6 +581,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       channelId ? pager.loadOlder(channelId) : Promise.resolve("start"),
     [channelId, pager],
   );
+
+  const loadNewer = useCallback(async (): Promise<number | null> => {
+    if (!channelId) return 0;
+    const result = await refetch();
+    return result.isError ? null : 0;
+  }, [channelId, refetch]);
 
   // Ref-counted realtime attach. `useChatRuntime` configures the manager but
   // deliberately does not subscribe — the screen owns its own pair, and the
@@ -1677,6 +1693,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     isReloading: query.isFetching,
     ...olderHistoryView(pagerState, channelId, query.data),
     loadOlder,
+    loadNewer,
     viewerId,
     canSend: !!ctx && !!channelId,
     send,

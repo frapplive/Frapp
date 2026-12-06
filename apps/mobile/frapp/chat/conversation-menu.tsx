@@ -38,6 +38,8 @@ type ConversationMenuInput = {
   /** Pinned to the top of the member's list, `null` until their pins are read. */
   pinnedToTop: boolean | null;
   on: {
+    /** Pushes the conversation's pinned messages. */
+    pinned: () => void;
     /** Opens the sheet of levels. */
     notify: () => void;
     pinToTop: (pinned: boolean) => void;
@@ -49,19 +51,20 @@ type ConversationMenuInput = {
 /**
  * A direct conversation's own menu on the phone, in the order web's
  * `conversationMenu` lists it (R15Messages, "A group conversation"; R6DMs):
- * how it notifies you with what that is now, whether it sits at the top of
- * your list, then the way out under a line. A group is left, in red,
- * because nobody can be added back; a one-to-one is only hidden from your
- * own list.
+ * its pinned messages (#6993), how it notifies you with what that is now,
+ * whether it sits at the top of your list, then the way out under a line. A
+ * group is left, in red, because nobody can be added back; a one-to-one is
+ * only hidden from your own list.
  *
- * Web's first two rows, People and Pinned messages, open screens the phone
- * builds in later steps (4c and 4d of #6851), so they aren't offered until
- * then: a row that opens nothing is never shown. Notifications opens a
- * sheet of its levels, where web opens a submenu.
+ * Web's first row for a group, People, isn't offered yet: the phone's
+ * Members screen lists a channel's readers, and a row that opens nothing is
+ * never shown. Notifications opens a sheet of its levels, where web opens a
+ * submenu.
  */
 function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
   const { group, notify, on } = input;
   const rows: MenuEntry[] = [
+    pinnedRow(on.pinned),
     {
       label: SIDE_PANE_WORDS.notifications,
       icon: "notifications",
@@ -98,12 +101,26 @@ function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
   return rows;
 }
 
+/** The row that pushes a conversation's pinned messages, as web's menu names it. */
+function pinnedRow(onSelect: () => void): MenuEntry {
+  return {
+    label: CONVERSATION_MENU_WORDS.pinnedMessages,
+    icon: "pin",
+    onSelect,
+  };
+}
+
 /**
- * A direct conversation's menu, wired: its rows for the header's More, and
- * what they open (the sheet of notification levels, the question before it
+ * A conversation's menu, wired: its rows for the header's More, and what
+ * they open (the sheet of notification levels, the question before it
  * leaves the list) to draw beside the screen. Leaving goes back to
- * Messages, as web's does. A channel (`null`) has none: no rows, and
- * nothing to draw.
+ * Messages, as web's does.
+ *
+ * A channel's More holds only its pinned messages (#6993): web gives a
+ * channel a Pinned symbol of its own, and the phone's header keeps to
+ * search and More, as Slack's and Discord's phone headers do (note 107 on
+ * #6993). The channel's details join it in step 4d2. `null`, while the
+ * conversation isn't known, has no rows and nothing to draw.
  */
 export function useConversationMenu(
   conversation: {
@@ -112,9 +129,14 @@ export function useConversationMenu(
     hidden?: boolean;
     /** As Messages names it: the other person, or the group. */
     title: string;
+    /** A direct conversation, which has the whole menu; a channel has Pinned. */
+    direct: boolean;
   } | null,
+  onPinned: () => void,
 ): { entries: MenuEntry[]; node: React.ReactNode } {
-  const channel = conversation ?? { id: "", type: "", title: "" };
+  // Only a direct conversation reads what its menu's other rows need.
+  const direct = conversation?.direct === true ? conversation : null;
+  const channel = direct ?? { id: "", type: "", title: "", hidden: false };
   const channelId = channel.id;
   const group = channel.type === "GROUP_DM";
   const notify = useNotificationLevel(channelId, () =>
@@ -131,17 +153,20 @@ export function useConversationMenu(
 
   const entries = !conversation
     ? []
-    : conversationMenu({
-        group,
-        hidden: channel.hidden === true,
-        notify,
-        pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
-        on: {
-          notify: () => setPicking(true),
-          pinToTop: (pinned) => pinToTop({ channelId, pinned }),
-          leave: () => setLeaving(true),
-        },
-      });
+    : !direct
+      ? [pinnedRow(onPinned)]
+      : conversationMenu({
+          group,
+          hidden: channel.hidden === true,
+          notify,
+          pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
+          on: {
+            pinned: onPinned,
+            notify: () => setPicking(true),
+            pinToTop: (pinned) => pinToTop({ channelId, pinned }),
+            leave: () => setLeaving(true),
+          },
+        });
 
   const leaveNow = () =>
     leave(channelId, {
@@ -209,5 +234,5 @@ export function useConversationMenu(
       />
     </>
   );
-  return { entries, node: conversation ? node : null };
+  return { entries, node: direct ? node : null };
 }

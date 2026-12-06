@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import type { ThreadRow } from "@repo/chat-core/blocks";
 import { dayDividerLabel, type DecoratedRow } from "@repo/chat-core/grouping";
 import {
@@ -12,7 +19,11 @@ import {
   type NewMessagesMark,
   type NewMessagesRow,
 } from "@repo/hooks";
-import { CHANNEL_VIEW_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import {
+  CHANNEL_VIEW_WORDS,
+  CONTROL_WORDS,
+  MESSAGE_WORDS,
+} from "@repo/validation";
 import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
 import { useJumpToMessage } from "@/lib/chat/use-jump-to-message";
 import {
@@ -24,8 +35,9 @@ import {
   space,
   text,
 } from "../theme";
-import { Button } from "../ui/button";
+import { Button, IconButton } from "../ui/button";
 import { Symbol } from "../ui/symbol";
+import type { JumpLanding, JumpNotice } from "./message-jump";
 import { MessageRow, type RowKit } from "./message-row";
 
 type Item = DecoratedRow<ThreadRow>;
@@ -66,6 +78,8 @@ export function Timeline({
   olderError,
   loadOlder,
   follow,
+  landing = null,
+  jumping = false,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -94,6 +108,16 @@ export function Timeline({
    * so their own message never lands out of sight, as today's chat does.
    */
   follow: number;
+  /**
+   * The message a jump reached (#6993, `useMessageJump`): scrolled to once
+   * for each `key`, and lit while it is here.
+   */
+  landing?: JumpLanding | null;
+  /**
+   * A jump is under way or has just landed: it owns where the list opens, so
+   * the "New" line isn't scrolled to over it.
+   */
+  jumping?: boolean;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
@@ -139,7 +163,17 @@ export function Timeline({
     scrollToRow,
     loadOlder,
     onMarkRead,
+    holdLanding: jumping,
   });
+
+  // A jump's landing: once for each jump, to the row in the middle of the
+  // screen, as web's lands it. A list drawn afresh under the same jump isn't
+  // pulled back to the row while it is lit.
+  const landingKey = landing?.key ?? null;
+  const landingId = landing?.id ?? null;
+  useEffect(() => {
+    if (landingKey !== null && landingId !== null) jumpToMessage(landingId);
+  }, [landingKey, landingId, jumpToMessage]);
 
   // The rows on screen, oldest first. FlatList refuses a new
   // `onViewableItemsChanged` after mount, so the pair is made once and
@@ -211,11 +245,12 @@ export function Timeline({
             endsRun={endsRun}
             tombstone={item.row.visibility === "tombstone"}
             kit={kit}
+            lit={item.row.message.id === landingId}
           />
         </View>
       );
     },
-    [dividerKey, items, kit],
+    [dividerKey, items, kit, landingId],
   );
 
   // The member sent: back to the newest, at once, before their message
@@ -284,6 +319,40 @@ export function Timeline({
           onJump={unread.jump}
           onMarkRead={unread.markRead}
         />
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * What a jump that hasn't landed says (#6993), floating over the top of the
+ * messages so nothing moves, as web's `JumpLine`: that it is looking, or why
+ * it couldn't get there, with a way to stop. Each new line is said to a
+ * screen reader, by hand, since iOS has no live region.
+ */
+export function JumpLine({
+  notice,
+  onDismiss,
+}: {
+  notice: JumpNotice | null;
+  onDismiss: () => void;
+}) {
+  const line = notice?.line ?? null;
+  useEffect(() => {
+    if (line) AccessibilityInfo.announceForAccessibility(line);
+  }, [line]);
+  return (
+    <View pointerEvents="box-none" style={styles.jump}>
+      {notice ? (
+        <View style={styles.jumpNotice}>
+          <Text style={styles.jumpWords}>{notice.line}</Text>
+          <IconButton
+            size="base"
+            symbol="close"
+            label={CONTROL_WORDS.dismiss}
+            onPress={onDismiss}
+          />
+        </View>
       ) : null}
     </View>
   );
@@ -420,4 +489,28 @@ const styles = StyleSheet.create({
   pillWords: { ...text("small", "semibold"), color: color.text },
   pillMuted: { color: color.textMuted },
   arrowUp: { transform: [{ rotate: "180deg" }] },
+  jump: {
+    position: "absolute",
+    top: space[2],
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    paddingHorizontal: size.screenInset,
+    zIndex: 1,
+  },
+  jumpNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    maxWidth: "100%",
+    gap: space[2],
+    paddingVertical: space[1],
+    paddingRight: space[1],
+    paddingLeft: space[3.5],
+    borderRadius: radius.group,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    backgroundColor: color.float,
+    ...elevation("bar"),
+  },
+  jumpWords: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
 });

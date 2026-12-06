@@ -351,6 +351,7 @@ function channelState(
     isLoadingOlder: false,
     olderError: false,
     loadOlder: vi.fn(async () => "loaded" as const),
+    loadNewer: vi.fn(async () => 0),
     viewerId: VIEWER,
     canSend: true,
     send: vi.fn(async () => true),
