@@ -234,13 +234,13 @@ export function useMessageActions(input: MessageActionsInput): {
           <>
             <Button
               variant="quiet"
-              size="small"
+              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setDeleting(null)}
             />
             <Button
               variant="danger"
-              size="small"
+              size="base"
               label={DELETE_MESSAGE_CONFIRM_LABEL}
               onPress={() => {
                 const id = deleting;
