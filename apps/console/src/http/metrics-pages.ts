@@ -5,12 +5,11 @@
  * charts, each headed by its one number.
  */
 
-import { ZONE } from "../day.js";
 import { PERIODS, type AccountMetrics, type AccountWindow, type ByAccount, type Metrics, type ProblemPull } from "../metrics.js";
-import { atLimit, recentNoReset, type UsageWindow } from "../usage.js";
+import { atLimit, recentNoReset, usageKey } from "../usage.js";
 import { barsByDay, barsInline, cellBar, funnel, meter, seriesOf, stackedByDay, statTile } from "./charts.js";
 import { agoInline, count, escapeHtml, heading, shell, type Viewer } from "./pages.js";
-import { hours } from "./usage-pages.js";
+import { clock, hours, startsIn } from "./usage-pages.js";
 
 /** The page's own rules, added to the console's one stylesheet (styles.ts). */
 export const METRICS_STYLES = `
@@ -103,28 +102,24 @@ export function metricsPage(session: Viewer, metrics: Metrics, byAccount: ByAcco
 const span = (value: number) => (value < 48 ? hours(Math.round(value * 10) / 10) : `${(Math.round((value / 24) * 10) / 10).toLocaleString("en-US")} d`);
 const spanOrNone = (value: number | null) => (value === null ? "—" : span(value));
 
-/** A time in the owner's zone, as "3:40 PM". */
-const timeOfDay = (date: Date) => new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hour: "numeric", minute: "2-digit" }).format(date);
 
 /** Accounts in colour order (Admin, Burner, Shawn, then the rest by name), so each sits in the same place on every part. */
 const byColour = <T extends { label: string }>(rows: readonly T[]) => [...rows].sort((a, b) => seriesOf(a.label) - seriesOf(b.label) || a.label.localeCompare(b.label));
 
 const swatch = (label: string) => `<i class="sw k${seriesOf(label)}" aria-hidden="true"></i>`;
 
-const startsIn = (window: UsageWindow) => window.starts.plan + window.starts.build + window.starts.test + window.starts.answer + window.starts.chore + window.starts.investigate;
 
-/** The usage window's state, as one chip: at its limit and until when, hit lately, or clear. */
+/** The usage window's state, as one chip: at its limit and until when (written as the Agents page writes it), hit in the last 7 days, or clear. */
 function limitChip(window: AccountWindow, now: Date): string {
   const limit = window.usage.limit;
-  if (limit && atLimit(limit, now) && limit.until) return `<span class="chip lb">At limit until ${escapeHtml(timeOfDay(limit.until))}</span>`;
+  if (limit && atLimit(limit, now) && limit.until) return `<span class="chip lb">At limit until ${escapeHtml(clock(limit.until))}</span>`;
   if (limit && (recentNoReset(limit, now) || now.getTime() - limit.hitAt.getTime() < 7 * 86_400_000)) return `<span class="chip lw">Limit hit ${escapeHtml(agoInline(limit.hitAt, now))}</span>`;
   return `<span class="chip">Clear</span>`;
 }
 
 /** One account's usage window: its chip, the hour's starts against the most, today and 7 days, and 7 days of hours. */
 function usageTile(window: AccountWindow, now: Date): string {
-  const { usage, startedLastHour, hourMost } = window;
-  const left = Math.max(0, hourMost - startedLastHour);
+  const { usage, startedLastHour, hourMost, room: left } = window;
   return (
     `<div class="grp mtl"><div class="uh">${swatch(window.label)}<b>${escapeHtml(window.label)}</b>${limitChip(window, now)}</div>` +
     meter({ used: startedLastHour, of: hourMost, said: `${window.label}: ${startedLastHour} of ${hourMost} starts this hour, ${left} left` }) +
@@ -162,11 +157,10 @@ function accountTable(accounts: readonly AccountMetrics[], windows: readonly Acc
   const sorted = [...accounts].sort((a, b) => b.funnel.merged - a.funnel.merged || seriesOf(a.label) - seriesOf(b.label) || a.label.localeCompare(b.label));
   const most = Math.max(0, ...sorted.map((one) => one.funnel.merged));
   const startsMost = Math.max(0, ...sorted.map((one) => one.starts.plan + one.starts.build));
-  const windowOf = (label: string) => windows.find((one) => one.label === label);
+  const open = new Set(windows.map((one) => usageKey(one)));
   const rows = sorted
     .map((one) => {
-      const window = windowOf(one.label);
-      const limit = window?.usage.limit;
+      const limit = one.usage.limit;
       return (
         `<tr>${cell("Account", `${swatch(one.label)}${escapeHtml(one.label)}`, "an")}` +
         cell("Starts", cellBar(one.starts.plan + one.starts.build, startsMost, { name: one.label, text: `${count(one.starts.plan)} plan · ${count(one.starts.build)} build` })) +
@@ -174,7 +168,7 @@ function accountTable(accounts: readonly AccountMetrics[], windows: readonly Acc
         cell("Start to merge", escapeHtml(spanOrNone(one.startToMerge))) +
         cell("Lines", `<span class="num">+${count(one.lines.added)} −${count(one.lines.removed)}</span>`) +
         cell("Last limit", escapeHtml(limit ? agoInline(limit.hitAt, now) : "Never")) +
-        cell("Hours, 7 d", escapeHtml(window ? hours(window.usage.lastSevenDays.hours) : "—")) +
+        cell("Hours, 7 d", escapeHtml(open.has(usageKey(one)) || one.usage.lastSevenDays.hours ? hours(one.usage.lastSevenDays.hours) : "—")) +
         `</tr>`
       );
     })
@@ -221,7 +215,8 @@ const problemList = (pulls: readonly ProblemPull[], empty: string) =>
 /** "By account": usage windows, then the funnel, where the time goes, the table and the problem lists. */
 function byAccountSection(data: ByAccount, now: Date): string {
   const atNow = data.windows.filter((one) => atLimit(one.usage.limit, now)).length;
-  const active = byColour(data.accounts.filter((one) => one.funnel.plans + one.funnel.builds + one.funnel.merged + one.starts.plan > 0));
+  // Any account with something in the period: a step of its funnel, a plan start, or a card answered.
+  const active = byColour(data.accounts.filter((one) => Object.values(one.funnel).some((value) => value > 0) || one.starts.plan > 0 || one.stages.waiting !== null));
   const merged = data.accounts.reduce((sum, one) => sum + one.funnel.merged, 0);
   const plans = data.accounts.reduce((sum, one) => sum + one.funnel.plans, 0);
   const usage = byColour(data.windows);
@@ -235,8 +230,8 @@ function byAccountSection(data: ByAccount, now: Date): string {
     (active.length
       ? `<section class="st"><h2 class="mh">Where the time goes</h2>${stageTable(active)}</section>` + `<section class="st"><h2 class="mh">By account</h2>${accountTable(active, data.windows, now)}</section>`
       : "") +
-    `<div class="cg2"><section class="st"><h2 class="mh"><b>${count(data.waiting.length)}</b>open, waiting longest</h2>${problemList(data.waiting, "No pull request is open")}</section>` +
-    `<section class="st"><h2 class="mh"><b>${count(data.slowest.length)}</b>slowest merges</h2>${problemList(data.slowest, "No data yet")}</section></div>`
+    `<div class="cg2"><section class="st"><h2 class="mh"><b>${count(data.openTotal)}</b>open, waiting longest</h2>${problemList(data.waiting, "No pull request is open")}</section>` +
+    `<section class="st"><h2 class="mh"><b>${count(data.mergedTotal)}</b>merged, slowest first</h2>${problemList(data.slowest, "No data yet")}</section></div>`
   );
 }
 

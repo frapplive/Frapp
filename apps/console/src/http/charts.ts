@@ -14,6 +14,13 @@
  * table (a meter says its one value in the label). The marks stretch
  * to the width they are given at a fixed height, and the words sit in HTML
  * beside them, so nothing is squashed and nothing scrolls sideways.
+ *
+ * Two kinds are not day charts and keep only some of these rules. A funnel
+ * has no value axis (each step's count is written under its bar) and draws
+ * "No data yet" in place of its bars when every step is zero; it is still
+ * `role="img"` with its fact and a hidden table. A cell bar sits inside a
+ * table cell beside its number: the table is what a screen reader walks, so
+ * the bar is drawn for the eye only.
  */
 
 import { count, escapeHtml } from "./text.js";

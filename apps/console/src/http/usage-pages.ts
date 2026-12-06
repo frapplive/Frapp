@@ -39,14 +39,17 @@ const plural = (value: number, one: string, many = `${one}s`) => `${count(value)
 export const hours = (value: number) => `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })} h`;
 
 /** "2 starts · 3 sessions · 140 calls · 1.5 h", with the failed starts named when there are any. */
+/** The starts a window made, every kind but the failed. */
+export const startsIn = (window: UsageWindow) => window.starts.plan + window.starts.build + window.starts.test + window.starts.answer + window.starts.chore + window.starts.investigate;
+
 function windowLine(window: UsageWindow): string {
-  const started = window.starts.plan + window.starts.build + window.starts.test + window.starts.answer + window.starts.chore + window.starts.investigate;
+  const started = startsIn(window);
   const failed = window.starts.failed ? ` (${count(window.starts.failed)} not started)` : "";
   return `${plural(started, "start")}${failed} · ${plural(window.sessions, "session")} · ${plural(window.calls, "call")} · ${hours(window.hours)}`;
 }
 
 /** A time in the owner's zone, as "Dec 5, 18:00". */
-const clock = (date: Date) =>
+export const clock = (date: Date) =>
   new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
 
 /** What is known of the account's usage limit, in a sentence; empty when nothing was ever said. */

@@ -24,7 +24,7 @@ import { dayIn, dayStartsFor, ZONE } from "./day.js";
 import type { DayValue, DayValues } from "./http/charts.js";
 import { readAccounts, STARTS_AN_HOUR } from "./starts.js";
 import { median } from "./timing.js";
-import { accountUsage, usageOf, type AccountUsage } from "./usage.js";
+import { accountUsage, usageKey, usageOf, type AccountUsage } from "./usage.js";
 
 /** The periods the page offers, in days; the first time it opens, the middle one. */
 export const PERIODS = [7, 14, 30] as const;
@@ -178,7 +178,14 @@ export async function readMetrics(db: Db, period: Period, now: Date): Promise<Me
  * building (a build start to its pull request opening) and in review
  * (opened to merged). A plan's `decided_at` is not used: it is written in the
  * same moment as its build start (starts.ts), so that stage would always read
- * zero.
+ * zero. A plan start is matched to the plan it posted only within
+ * `PLAN_MATCH_HOURS`, so a plan posted from some other session never takes
+ * an old start's time.
+ *
+ * Plans and cards are read by date: plans by `posted_at`, which has no index
+ * of its own yet (PR 2's migration adds one), so that read scans a table of a
+ * few hundred rows. Open pull requests are read through the open index with
+ * no date, so the one waiting longest is never left out.
  */
 
 /** One account's plans-to-merged funnel over the period. */
@@ -218,6 +225,8 @@ export interface AccountMetrics {
   lines: { added: number; removed: number };
   /** Median hours from a build start to its merged pull request. */
   startToMerge: number | null;
+  /** What usage.ts holds for it: its limit and its hours, whether or not its connection is still open. */
+  usage: AccountUsage;
 }
 
 /** An account with an open connection, and where its usage window stands now. */
@@ -225,35 +234,54 @@ export interface AccountWindow {
   githubId: number;
   label: string;
   usage: AccountUsage;
-  /** Starts in the last hour, of the most it may make (STARTS_AN_HOUR). */
+  /** Starts in the last hour, of the most it may make (STARTS_AN_HOUR), and the room left (starts.ts). */
   startedLastHour: number;
   hourMost: number;
+  room: number;
 }
 
 export interface ByAccount {
   period: Period;
   accounts: AccountMetrics[];
   windows: AccountWindow[];
-  /** The five open pull requests waiting longest, and the five slowest merges in the period. */
+  /** The five open pull requests waiting longest, and the five slowest merges in the period, with how many there were of each. */
   waiting: ProblemPull[];
   slowest: ProblemPull[];
+  openTotal: number;
+  mergedTotal: number;
 }
 
 /** How many a problem list shows. */
 export const PROBLEMS_MOST = 5;
 
-const accountKey = (githubId: number | string, label: string) => `${Number(githubId)}\n${label}`;
+/** How long before its plan a plan start may be and still be the one that wrote it. */
+export const PLAN_MATCH_HOURS = 12;
 const hoursBetween = (from: Date, to: Date) => (to.getTime() - from.getTime()) / 3_600_000;
 
+interface PullRow {
+  number: number;
+  title: string;
+  state: string;
+  created_at: Date | string;
+  merged_at: Date | string | null;
+  closes: unknown;
+  additions: number | null;
+  deletions: number | null;
+}
+
+const PULL_COLUMNS = "i.number, i.title, i.state, i.created_at, i.merged_at, i.closes, p.additions, p.deletions";
+
 /**
- * Reads "By account" for `period` at `now`: four reads, each bounded by a
- * date, beside the usage windows the Agents page reads (usage.ts, starts.ts).
+ * Reads "By account" for `period` at `now`: plans, cards, starts and the
+ * period's pull requests, each bounded by a date, the open pull requests
+ * through their index, and the usage windows the Agents page reads
+ * (usage.ts, starts.ts).
  */
 export async function readByAccount(db: Db, period: Period, now: Date): Promise<ByAccount> {
   const since = dayStartsFor(now, period)[0] as Date;
   const lookback = new Date(since.getTime() - BUILD_LOOKBACK_DAYS * 86_400_000);
 
-  const [plans, cards, starts, pulls, usage, open] = await Promise.all([
+  const [plans, cards, starts, pulls, openPulls, usage, open] = await Promise.all([
     db.query<{ by_github_id: string | number; by_label: string; issue: number; posted_at: Date | string; state: string; decided_at: Date | string | null }>(
       "select by_github_id, by_label, issue, posted_at, state, decided_at from console.agent_plans where posted_at >= $1 and posted_at <= $2",
       [lookback, now],
@@ -267,20 +295,21 @@ export async function readByAccount(db: Db, period: Period, now: Date): Promise<
         "where created_at >= $1 and created_at <= $2 and outcome <> 'failed' and kind in ('plan', 'build')",
       [lookback, now],
     ),
-    // Open pull requests touched since the lookback, and those merged in the period, with their size where the copy holds it.
-    db.query<{ number: number; title: string; state: string; created_at: Date | string; merged_at: Date | string | null; closes: unknown; additions: number | null; deletions: number | null }>(
-      "select i.number, i.title, i.state, i.created_at, i.merged_at, i.closes, p.additions, p.deletions from console.github_items i " +
-        "left join console.github_pulls p on p.number = i.number " +
-        "where i.updated_at >= $1 and i.is_pull and (i.state = 'open' or (i.merged_at >= $2 and i.merged_at <= $3))",
-      [lookback, since, now],
+    // Pull requests opened or merged in the period, with their size where the copy holds it.
+    db.query<PullRow>(
+      `select ${PULL_COLUMNS} from console.github_items i left join console.github_pulls p on p.number = i.number ` +
+        "where i.updated_at >= $1 and i.is_pull and ((i.created_at >= $1 and i.created_at <= $2) or (i.merged_at >= $1 and i.merged_at <= $2))",
+      [since, now],
     ),
+    // Every open pull request, through the open index: the set is small, and one idle for months is the one to see.
+    db.query<PullRow>(`select ${PULL_COLUMNS} from console.github_items i left join console.github_pulls p on p.number = i.number where i.state = 'open' and i.is_pull`),
     accountUsage(db, now),
     readAccounts(db, now),
   ]);
 
   const accounts = new Map<string, AccountMetrics & { toMerge: number[]; planning: number[]; waiting: number[]; building: number[]; review: number[] }>();
   const entry = (githubId: number | string, label: string) => {
-    const key = accountKey(githubId, label);
+    const key = usageKey({ githubId: Number(githubId), label });
     let found = accounts.get(key);
     if (!found) {
       found = {
@@ -291,6 +320,7 @@ export async function readByAccount(db: Db, period: Period, now: Date): Promise<
         starts: { plan: 0, build: 0 },
         lines: { added: 0, removed: 0 },
         startToMerge: null,
+        usage: usageOf(usage, { githubId: Number(githubId), label }, now),
         toMerge: [],
         planning: [],
         waiting: [],
@@ -321,7 +351,15 @@ export async function readByAccount(db: Db, period: Period, now: Date): Promise<
       account.funnel.plans += 1;
       // The plan start that wrote it: the latest on its issue, in its account, before it was posted.
       const wrote = startRows
-        .filter((row) => row.kind === "plan" && row.issue === plan.issue && Number(row.account_github_id) === Number(plan.by_github_id) && row.account_label === plan.by_label && row.at <= posted)
+        .filter(
+          (row) =>
+            row.kind === "plan" &&
+            row.issue === plan.issue &&
+            Number(row.account_github_id) === Number(plan.by_github_id) &&
+            row.account_label === plan.by_label &&
+            row.at <= posted &&
+            posted.getTime() - row.at.getTime() <= PLAN_MATCH_HOURS * 3_600_000,
+        )
         .reduce<Date | null>((latest, row) => (!latest || row.at > latest ? row.at : latest), null);
       if (wrote) account.planning.push(hoursBetween(wrote, posted));
     }
@@ -334,7 +372,10 @@ export async function readByAccount(db: Db, period: Period, now: Date): Promise<
   const builds = startRows.filter((row) => row.kind === "build" && row.issue !== null);
   const waiting: ProblemPull[] = [];
   const slowest: ProblemPull[] = [];
-  for (const pull of pulls.rows) {
+  const seen = new Set<number>();
+  for (const pull of [...pulls.rows, ...openPulls.rows]) {
+    if (seen.has(pull.number)) continue;
+    seen.add(pull.number);
     const opened = new Date(pull.created_at);
     const closes = Array.isArray(pull.closes) ? (pull.closes as unknown[]).map(Number) : [];
     const build = builds
@@ -348,7 +389,7 @@ export async function readByAccount(db: Db, period: Period, now: Date): Promise<
       account.funnel.opened += 1;
       account.building.push(hoursBetween(build.at, opened));
     }
-    if (pull.merged_at) {
+    if (pull.merged_at && inPeriod(new Date(pull.merged_at))) {
       const merged = new Date(pull.merged_at);
       slowest.push({ number: pull.number, title: pull.title, account: account?.label ?? null, hours: hoursBetween(opened, merged) });
       if (account && build) {
@@ -375,7 +416,10 @@ export async function readByAccount(db: Db, period: Period, now: Date): Promise<
       usage: usageOf(usage, account, now),
       startedLastHour: account.startedLastHour,
       hourMost: STARTS_AN_HOUR,
+      room: account.room,
     })),
+    openTotal: waiting.length,
+    mergedTotal: slowest.length,
     waiting: worstFirst(waiting),
     slowest: worstFirst(slowest),
   };
