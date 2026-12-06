@@ -1,5 +1,6 @@
 import { CARD_STYLES } from "./card-styles.js";
 import { CHART_STYLES } from "./charts.js";
+import { ROADMAP_STYLES } from "./roadmap-pages.js";
 import { METRICS_STYLES } from "./metrics-pages.js";
 import { USAGE_STYLES } from "./usage-pages.js";
 import { PLAYBOOK_STYLES } from "./playbook-styles.js";
@@ -11,9 +12,8 @@ import { NOTICE_STYLES, PRESS_STYLES } from "./press-styles.js";
  * solid panes, a white main button, gold as the accent, a code face for ids).
  * The canvas drew a fixed 1440 by 900 window; here the same parts flow to the
  * browser's size. No page carries a `style` attribute, because the content
- * security policy allows styles from this file alone; where the canvas set a
- * position inline (a roadmap bar), a page names one of the whole-percent
- * classes made at the end of this file.
+ * security policy allows styles from this file alone; a length drawn from data
+ * (a progress bar) is an SVG attribute, never a style.
  */
 const BASE = `
 @font-face{font-family:Figtree;src:url(/assets/figtree.woff2) format("woff2");font-weight:300 900;font-display:swap}
@@ -216,29 +216,8 @@ a.btn:hover{color:#0b0a0d}a.btn.gh:hover{color:#f5f5f5}
 .kv dd{min-width:0;display:flex;flex-wrap:wrap;gap:6px 10px}
 .lk2{min-width:0}
 
-.rm{overflow:hidden}
-.tlh,.tlr{display:grid;grid-template-columns:minmax(300px,38%) minmax(0,1fr)}
-.tlr .mt a{font-weight:400;color:inherit}
-.tlr .mt a:hover{color:var(--acc)}
-.tlh{font-size:12.5px;color:var(--mut2)}
-.tlh .nm{padding:8px 14px}
-.wks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}
-.wks span{padding:8px 4px 8px 8px;border-left:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wks .wh{font-weight:600}
-.tlr{min-height:46px;align-items:center;border-top:1px solid var(--line);font-weight:400;color:inherit}
-.tlr .nm{padding:0 14px;min-width:0;display:flex;align-items:center;gap:8px}
-summary.tlr:hover,a.tlr:hover{background:var(--held);color:inherit}
 .cv{width:16px;height:16px;color:var(--mut2);transition:transform .12s}
 details[open]>summary .cv{transform:rotate(90deg)}
-.tlr.sub{min-height:38px;font-size:13.5px}
-.tlr.sub .nm{padding-left:38px}
-.trk{position:relative;height:46px;align-self:stretch;background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 12.5%)}
-.sub .trk{height:auto;min-height:38px}
-.bar{position:absolute;top:14px;height:18px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden}
-.sub .bar{top:13px;height:12px;border-radius:4px}
-.bar.cut{border-top-left-radius:0;border-bottom-left-radius:0}
-.bar i{display:block;height:100%;background:rgba(255,255,255,.62)}
-.today{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--acc-solid)}
 
 .by1{gap:8px;font-size:13px;padding:0 4px;color:var(--mut);min-width:0}
 .by1 .wh{font-weight:600}
@@ -477,7 +456,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .wk .x-epic,.wk .x-pr,.wk .x-ask{display:none}
   .pl{--cols:16px 52px minmax(0,1fr) 128px 132px 76px}
   .pl .x-on,.pl .x-ch,.pl .x-ask{display:none}
-  .tlh,.tlr{grid-template-columns:240px minmax(0,1fr)}
   .g21{grid-template-columns:minmax(0,1fr)}
   .lg{--cols:176px minmax(0,130px) minmax(0,1fr) 80px minmax(0,1fr)}
   .lg .x-ms{display:none}
@@ -530,8 +508,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd .acts .fx{display:block}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}
   .seg{margin-left:0;order:3;max-width:100%;overflow:auto}
-  .tlr{grid-template-columns:minmax(0,1fr)}
-  .tlh,.trk{display:none}
   .dlg.find{margin-top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
   .cft .el{display:none}
   .lg{--cols:minmax(0,140px) 20px minmax(0,1fr) 16px}
@@ -566,7 +542,4 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 }
 `;
 
-/** `.l37{left:37%}` and `.w37{width:37%}` for every whole percent: where a roadmap bar starts and how long it is. */
-const PLACES = Array.from({ length: 101 }, (_, percent) => `.l${percent}{left:${percent}%}.w${percent}{width:${percent}%}`).join("");
-
-export const STYLES = BASE + PLACES + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + METRICS_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
+export const STYLES = BASE + ROADMAP_STYLES + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + METRICS_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
