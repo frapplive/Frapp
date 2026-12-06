@@ -785,6 +785,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 | [R6DMs](app/R6DMs.html) · [PNG](app/R6DMs.png) | Messages and chat | **picked** | Web | Messages: direct conversations |
 | [R6Phones](app/R6Phones.html) · [PNG](app/R6Phones.png) | Messages and chat | **picked** | Phone | Messages and chat on the phone |
 
+*Changed 2026-12-06 in #6993 (Paul's design review, notes 107 and 113 on the console): the phone's channel header has no Members symbol. The channel's title opens its members (#6979), and a right chevron after it says so, as Discord marks "# intros >". The header keeps search and More, and Pinned is inside More, as web's direct conversations hold it.*
+
 **Paul's words and picks** (canvas note `s-r6-fb`)
 
 > Paul, November 29, 7:51 PM, on the phone's press and hold sheet

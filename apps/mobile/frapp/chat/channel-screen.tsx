@@ -46,8 +46,15 @@ import { useChatDensity } from "@/lib/chat/chat-density";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
-import { membersPath, threadPath, type TabKey } from "../shell/places";
+import {
+  channelPinnedPath,
+  channelSearchPath,
+  membersPath,
+  threadPath,
+  type TabKey,
+} from "../shell/places";
 import { color, size, space, text } from "../theme";
+import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
@@ -55,7 +62,9 @@ import { ChatBackground, useConversationBackground } from "./chat-background";
 import { Composer } from "./composer";
 import { useComposerAttach } from "./composer-attach";
 import { useConversationMenu } from "./conversation-menu";
+import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
+import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
@@ -66,7 +75,7 @@ import {
   useScreenChannel,
   Waiting,
 } from "./screen-channel";
-import { Timeline } from "./timeline";
+import { JumpLine, Timeline } from "./timeline";
 
 /**
  * One channel on the phone (#6851, the phone's half of R6Chat), pushed over
@@ -95,9 +104,26 @@ import { Timeline } from "./timeline";
  * A channel's title is the door to its members, pushed over it (#6979), as
  * iMessage, WhatsApp and Slack open a conversation's people from its name
  * (Paul's pick; web has a Members button beside the pane). A direct
- * conversation's title opens nothing, as web offers it no Members.
+ * conversation's title opens nothing, as web offers it no Members. The
+ * title's right chevron says it is a door (#6993, as Discord marks it).
+ *
+ * The header's search pushes a search inside the conversation, and its More
+ * holds the pinned messages (#6993): web's Search and Pinned panes, as
+ * screens. A message the route names (`message=`), or one a pin or a search
+ * hit asks for from a screen over this one (`jump-request.ts`), is gone to
+ * by web's rules (`useMessageJump`).
  */
-export function ChannelScreen({ channelId }: { channelId: string }) {
+export function ChannelScreen({
+  channelId,
+  messageId = null,
+  onMessageSettled,
+}: {
+  channelId: string;
+  /** The message the route names, to go to as the conversation opens. */
+  messageId?: string | null;
+  /** Takes `message=` off the route once its jump is over. */
+  onMessageSettled?: () => void;
+}) {
   const router = useRouter();
   const { channel, channels } = useScreenChannel(channelId);
   const viewerId = useViewerUserId();
@@ -110,9 +136,10 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
       ? conversationTitle(channel, viewerId, byId)
       : channel.name
     : "";
-  // A direct conversation's own three dots; a channel has none here.
+  // A direct conversation's own three dots; a channel's hold its pins.
   const menu = useConversationMenu(
-    channel && direct ? { ...channel, title: name } : null,
+    channel ? { ...channel, title: name, direct } : null,
+    () => router.push(channelPinnedPath(channelId)),
   );
   const hasMembers = channel !== null && !direct;
   return (
@@ -123,11 +150,22 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
           backTo={backTo}
           title={name}
           thing={name || undefined}
+          search={
+            channel ? (
+              <IconButton
+                surface="glass"
+                symbol="search"
+                label={SIDE_PANE_WORDS.search}
+                onPress={() => router.push(channelSearchPath(channelId))}
+              />
+            ) : undefined
+          }
           more={menu.entries}
           onTitle={
             hasMembers ? () => router.push(membersPath(channelId)) : undefined
           }
           titleLabel={SIDE_PANE_WORDS.members}
+          titleCue="open"
         />
       }
     >
@@ -138,6 +176,8 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
           channel={channel}
           title={name}
           direct={direct}
+          messageId={messageId}
+          onMessageSettled={onMessageSettled}
         />
       ) : (
         <ChannelMissing channels={channels} />
@@ -174,11 +214,15 @@ function Conversation({
   channel,
   title,
   direct,
+  messageId,
+  onMessageSettled,
 }: {
   channel: ScreenChannel;
   /** Its name: a channel's own, or a direct conversation's as Messages shows it. */
   title: string;
   direct: boolean;
+  messageId: string | null;
+  onMessageSettled?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -270,8 +314,7 @@ function Conversation({
 
   // What a press and hold on a message offers (#6978), as web's menu does.
   const permissions = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   const toggleReaction = useMemo(
     () => reactionToggle(viewerId, react, unreact),
     [viewerId, react, unreact],
@@ -345,8 +388,38 @@ function Conversation({
 
   const mentionTargets = useMentionTargets();
 
-  const { loadOlder: pageOlder } = chat;
+  const { loadOlder: pageOlder, loadNewer } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
+
+  // Going to one message (#6993): the one the route names as the
+  // conversation opens, or a pin or a search hit asked for from a screen
+  // pushed over this one. The live read of who is signed in, as web's
+  // waits for: until it answers, the rows may be the screenful kept from
+  // the last visit.
+  const liveViewerId = useViewerUserId();
+  const drawnIds = useMemo(
+    () => new Set(thread.rows.map((row) => row.message.id)),
+    [thread.rows],
+  );
+  const consumeNamed = useCallback(
+    () => onMessageSettled?.(),
+    [onMessageSettled],
+  );
+  const jumping = useMessageJump({
+    named: messageId,
+    ready: liveViewerId !== null,
+    messages: chat.messages,
+    drawnIds,
+    isLoading: chat.isLoading,
+    loadError: Boolean(chat.loadError),
+    hasOlder: chat.hasOlder,
+    isLoadingOlder: chat.isLoadingOlder,
+    olderError: chat.olderError,
+    loadOlder: pageOlder,
+    loadNewer,
+    consumeNamed,
+  });
+  useJumpRequests(channel.id, jumping.jumpTo, focused);
 
   // A loaded window whose every message was deleted draws no rows, so no
   // list is there to reach its end and ask for older ones: ask here, page by
@@ -424,6 +497,8 @@ function Conversation({
           olderError={chat.olderError}
           loadOlder={loadOlder}
           follow={follow}
+          landing={jumping.landing}
+          jumping={jumping.active}
         />
       </MentionChipTargetsContext.Provider>
     );
@@ -435,6 +510,7 @@ function Conversation({
         <OverBackgroundContext.Provider value={background !== null}>
           {body}
         </OverBackgroundContext.Provider>
+        <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       </View>
       {messageActions.node}
       <View style={{ paddingBottom: insets.bottom }}>

@@ -95,6 +95,7 @@ export const MessageRow = memo(function MessageRow({
   endsRun,
   tombstone,
   kit,
+  lit = false,
 }: {
   message: ChatMessage;
   /** The first of a run of one sender's messages: face and name. */
@@ -104,6 +105,8 @@ export const MessageRow = memo(function MessageRow({
   /** A blocked member's message, held to one line. */
   tombstone: boolean;
   kit: RowKit;
+  /** A jump just landed here (#6993): lit for a moment, so the eye finds it. */
+  lit?: boolean;
 }) {
   const accent = useAccent();
   const failed = message._status === "failed";
@@ -416,6 +419,7 @@ export const MessageRow = memo(function MessageRow({
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
         sending && !bubbles && styles.sending,
+        lit && styles.lit,
         held && styles.held,
       ]}
     >
@@ -676,6 +680,8 @@ const styles = StyleSheet.create({
   stacked: { marginTop: space[0.5] },
   sending: { opacity: opacity.disabled },
   held: { backgroundColor: color.held },
+  // Web's lit row (`fr:bg-fill-active`).
+  lit: { backgroundColor: color.fillActive },
   lead: { width: size.face },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },

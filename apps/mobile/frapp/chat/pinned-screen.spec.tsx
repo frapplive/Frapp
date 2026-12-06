@@ -1,0 +1,253 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * A conversation's pinned messages on the phone (#6993): web's
+ * `PinnedPane` (`apps/web/frapp/chat/pinned-pane.spec.tsx`) as a pushed
+ * screen. Every pin the conversation has, whole, with a way to its message,
+ * and Unpin for whoever may pin.
+ */
+const state = vi.hoisted(() => ({
+  pins: undefined as unknown[] | undefined,
+  isError: false,
+  refetch: vi.fn(),
+  permissions: [] as string[],
+  channel: { id: "c1", name: "general", type: "TEXT" } as Record<
+    string,
+    unknown
+  >,
+  setPinned: vi.fn(async () => undefined),
+  invalidate: vi.fn(),
+  toasts: [] as string[],
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@tanstack/react-query", async () => ({
+  ...(await vi.importActual<typeof import("@tanstack/react-query")>(
+    "@tanstack/react-query",
+  )),
+  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
+}));
+vi.mock("@repo/hooks", async () => {
+  const names = await vi.importActual<
+    typeof import("@repo/hooks/display-names")
+  >("@repo/hooks/display-names");
+  return {
+    ...names,
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: undefined }),
+    useChannels: () => ({
+      data: [state.channel],
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }),
+    usePinnedMessages: () => ({
+      data: state.pins,
+      isError: state.isError,
+      isFetching: false,
+      error: state.isError ? { status: 503 } : null,
+      refetch: state.refetch,
+    }),
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useMemberDisplayNames: () => ({
+      nameFor: (id: string) => `Person ${id}`,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+    }),
+  };
+});
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
+vi.mock("@repo/hooks/mention-chips", () => ({
+  useMentionChips: () => () => false,
+}));
+vi.mock("@repo/chat-core/chat-client", () => ({
+  setMessagePinned: state.setPinned,
+}));
+vi.mock("@/lib/chat/use-chat-runtime", () => ({
+  useChatActionContext: () => ({ ctx: { apiClient: {} } }),
+}));
+vi.mock("@/lib/chat/use-chat-channel", () => ({
+  withFailureMessage: (run: (onError: () => void) => Promise<void>) =>
+    run(() => undefined),
+}));
+
+import { useRouter } from "expo-router";
+import { MemberFacingError } from "@repo/hooks/error-copy";
+import {
+  MESSAGE_MENU_WORDS,
+  moreLabel,
+  SIDE_PANE_WORDS,
+} from "@repo/validation";
+import { resetJumpRequests, useJumpRequests } from "@/frapp/chat/jump-request";
+import { PinnedScreen } from "@/frapp/chat/pinned-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+function pin(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    channel_id: "c1",
+    sender_id: "u2",
+    content: `pinned ${id}`,
+    created_at: "2026-11-22T19:02:00Z",
+    is_pinned: true,
+    pinned_at: "2026-11-23T08:00:00Z",
+    attachment_count: 0,
+    ...overrides,
+  };
+}
+
+describe("a conversation's pinned messages on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.pins = [];
+    state.isError = false;
+    state.permissions = [];
+    state.channel = { id: "c1", name: "general", type: "TEXT" };
+    state.toasts = [];
+    resetJumpRequests();
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <PinnedScreen channelId="c1" />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const press = async (label: string) => {
+    const node = pressables().find(
+      (each) => each.props.accessibilityLabel === label,
+    );
+    if (!node) throw new Error(`No button "${label}"`);
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+  const menuRows = () =>
+    pressables()
+      .filter((node) => node.props.accessibilityRole === "menuitem")
+      .map((node) => node.props.accessibilityLabel as string);
+
+  it("draws each pin whole, with who wrote it and when it was pinned", async () => {
+    state.pins = [pin("a"), pin("b")];
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(SIDE_PANE_WORDS.pinned);
+    expect(text).toContain("Person u2");
+    expect(text).toContain("pinned a");
+    expect(text).toContain("pinned b");
+    expect(text).toContain(SIDE_PANE_WORDS.pinnedOn("November 23"));
+  });
+
+  it("goes back to the conversation and its message, from a press or its menu", async () => {
+    state.pins = [pin("a")];
+    const jumped: string[] = [];
+    function Listener() {
+      useJumpRequests("c1", (id) => jumped.push(id), true);
+      return null;
+    }
+    await draw();
+    await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
+    expect(menuRows()).toEqual([SIDE_PANE_WORDS.goToMessage]);
+    await press(SIDE_PANE_WORDS.goToMessage);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      create(<Listener />);
+    });
+    expect(jumped).toEqual(["a"]);
+  });
+
+  it("unpins for someone who can pin, and reads the list again", async () => {
+    state.pins = [pin("a")];
+    state.permissions = ["channels:manage"];
+    await draw();
+    await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
+    expect(menuRows()).toEqual([
+      SIDE_PANE_WORDS.goToMessage,
+      MESSAGE_MENU_WORDS.unpin,
+    ]);
+    await press(MESSAGE_MENU_WORDS.unpin);
+    expect(state.setPinned).toHaveBeenCalledWith(expect.anything(), {
+      channelId: "c1",
+      messageId: "a",
+      pinned: false,
+    });
+    expect(state.invalidate).toHaveBeenCalledWith({
+      queryKey: ["channels", "c1", "pins"],
+    });
+  });
+
+  it("offers Unpin in the audit log too, as the shared rule and the server allow", async () => {
+    state.pins = [pin("a")];
+    state.permissions = ["channels:manage"];
+    state.channel = { ...state.channel, is_audit_log: true };
+    await draw();
+    await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
+    expect(menuRows()).toEqual([
+      SIDE_PANE_WORDS.goToMessage,
+      MESSAGE_MENU_WORDS.unpin,
+    ]);
+  });
+
+  it("says the server's reason when an unpin is refused", async () => {
+    state.pins = [pin("a")];
+    state.permissions = ["channels:manage"];
+    state.setPinned.mockImplementationOnce(async () => {
+      throw new MemberFacingError("You can't unpin in this channel.");
+    });
+    await draw();
+    await press(moreLabel(SIDE_PANE_WORDS.pinOf("Person u2")));
+    await press(MESSAGE_MENU_WORDS.unpin);
+    expect(state.toasts).toEqual(["You can't unpin in this channel."]);
+  });
+
+  it("leaves out a blocked member's pin and a deleted one, and counts only the first", async () => {
+    state.pins = [
+      pin("a"),
+      pin("b", { sender_blocked: true }),
+      pin("c", { is_deleted: true }),
+    ];
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain("pinned a");
+    expect(text).not.toContain("pinned b");
+    expect(text).not.toContain("pinned c");
+    expect(text).toContain(SIDE_PANE_WORDS.pinsHidden(1));
+  });
+
+  it("says nothing is pinned yet in one line", async () => {
+    await draw();
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.noPins);
+  });
+
+  it("says when the list didn't load", async () => {
+    state.pins = undefined;
+    state.isError = true;
+    await draw();
+    expect(screenText(tree!)).toContain(SIDE_PANE_WORDS.pinnedFailed);
+  });
+});

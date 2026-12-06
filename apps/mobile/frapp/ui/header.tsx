@@ -43,6 +43,13 @@ type HeaderProps = {
   onTitle?: () => void;
   titleLabel?: string;
   /**
+   * The chevron after a title that is a door: `expand` (down, the default)
+   * as the board draws it after the chapter's name atop Chat (R10Phones);
+   * `open` (right) after a conversation's title, which pushes its members
+   * (#6993, as Discord marks "# intros >").
+   */
+  titleCue?: "expand" | "open";
+  /**
    * In the title's place, on a screen that is a search: its `SearchField`,
    * beside the way back (R10Phones, "Search"). `thing` still names the
    * screen for its buttons.
@@ -80,6 +87,7 @@ export function Header({
   onLead,
   onTitle,
   titleLabel,
+  titleCue = "expand",
   field,
   views,
   search,
@@ -149,7 +157,7 @@ export function Header({
                 onPress={onTitle}
                 hitSlop={SMALL_SYMBOL_REACH}
               >
-                <Symbol name="expand" size="small" tint={color.textMuted} />
+                <Symbol name={titleCue} size="small" tint={color.textMuted} />
               </Pressable>
             </Pressable>
           </View>

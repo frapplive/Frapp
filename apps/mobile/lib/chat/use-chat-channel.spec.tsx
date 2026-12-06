@@ -1611,6 +1611,77 @@ describe("older history (#2772)", () => {
     expect(result.current.olderError).toBe(false);
   });
 
+  /** The API's read over `server`, with `since` too: the rows after it. */
+  function serveSince(server: RawChatMessage[]) {
+    return vi.fn(
+      async (
+        _path: string,
+        init: {
+          params: { query: { limit: number; before?: string; since?: string } };
+        },
+      ) => {
+        const { limit, before, since } = init.params.query;
+        const cutoff = before ? Date.parse(before) : Infinity;
+        const pivot = since ? server.find((r) => r.id === since) : undefined;
+        const after = pivot ? Date.parse(pivot.created_at) : -Infinity;
+        const data = server
+          .filter((r) => {
+            const at = Date.parse(r.created_at);
+            return at < cutoff && at > after;
+          })
+          .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+          .slice(0, limit);
+        return { data, error: null };
+      },
+    );
+  }
+
+  it("reads forward for a jump and keeps the older pages already loaded (#6993)", async () => {
+    const server = history(1, 120);
+    const GET = serveSince(server);
+    const { result } = renderChannel(createClient(GET));
+    await waitFor(() => expect(result.current.messages).toHaveLength(50));
+    await act(async () => {
+      await result.current.loadOlder();
+    });
+    expect(result.current.messages).toHaveLength(120);
+    // Five arrive that this thread never heard of.
+    server.push(...history(121, 125));
+    let added: number | null = null;
+    await act(async () => {
+      added = await result.current.loadNewer();
+    });
+    expect(added).toBe(5);
+    expect(result.current.messages.map((m) => m.id)).toEqual(
+      history(1, 125).map((r) => r.id),
+    );
+    expect(GET).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        params: expect.objectContaining({
+          query: expect.objectContaining({ since: `${CHANNEL}-m120` }),
+        }),
+      }),
+    );
+  });
+
+  it("says a failed forward read failed, and leaves the channel's own load alone (#6993)", async () => {
+    const GET = serveSince(history(1, 120));
+    const { result } = renderChannel(createClient(GET));
+    await waitFor(() => expect(result.current.messages).toHaveLength(50));
+    GET.mockImplementationOnce(async () => ({
+      data: undefined as never,
+      error: new Error("offline") as never,
+    }));
+    let added: number | null = 0;
+    await act(async () => {
+      added = await result.current.loadNewer();
+    });
+    expect(added).toBeNull();
+    expect(result.current.loadError).toBeNull();
+    expect(result.current.messages).toHaveLength(50);
+  });
+
   it("keeps each channel's status its own when a read settles after a switch", async () => {
     const OTHER = "channel-2";
     const GET = vi.fn(
