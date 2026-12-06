@@ -72,6 +72,7 @@ import {
 } from '#domain/adapters/storage.interface';
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import {
   DOCUMENTS_BUCKET,
@@ -1547,11 +1548,26 @@ export class ChapterDocumentService {
       throw new ConflictException(MINUTES_ARE_THE_MEETINGS);
     }
 
-    await this.storageProvider.deleteFile(
-      DOCUMENTS_BUCKET,
-      document.storage_path,
-    );
+    // The row goes first, then its file (#3526). The other order, on a row
+    // delete that fails after the file is gone, leaves the file listed with
+    // every download pointing at nothing; this order leaves at worst an
+    // unlisted object, which the orphan sweeps already accept.
     await this.documentRepo.delete(id, chapterId);
+    try {
+      await this.storageProvider.deleteFile(
+        DOCUMENTS_BUCKET,
+        document.storage_path,
+      );
+    } catch (error) {
+      // Reported, not only logged: the row is gone, so nothing in the app
+      // can retry, and an officer may have deleted it to take the file down.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'document-file-delete',
+        message: `Document delete ${id}: couldn't delete ${document.storage_path}`,
+        error,
+      });
+    }
   }
 
   // ---------------------------------------------------------------------------
