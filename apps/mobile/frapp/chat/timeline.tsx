@@ -190,8 +190,15 @@ export function Timeline({
 
   const dividerKey = unread.dividerKey;
   const renderItem = useCallback(
-    ({ item }: { item: Item }) => {
+    ({ item, index }: { item: Item; index: number }) => {
       const key = item.row.message.client_message_id;
+      // The "New" line starts a run under it, so the row above it ends one.
+      // Newest first: the row drawn below this one is the one before it.
+      const newer = items[index - 1];
+      const endsRun =
+        item.endsRun ||
+        (newer !== undefined &&
+          newer.row.message.client_message_id === dividerKey);
       return (
         <View>
           {item.startsDay ? (
@@ -201,13 +208,14 @@ export function Timeline({
           <MessageRow
             message={item.row.message}
             startsRun={item.startsRun || dividerKey === key}
+            endsRun={endsRun}
             tombstone={item.row.visibility === "tombstone"}
             kit={kit}
           />
         </View>
       );
     },
-    [dividerKey, kit],
+    [dividerKey, items, kit],
   );
 
   // The member sent: back to the newest, at once, before their message

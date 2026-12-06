@@ -1,6 +1,8 @@
+import { useContext } from "react";
 import { StyleSheet, Text } from "react-native";
 import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
 import { color, font } from "../theme";
+import { OnAccentContext } from "./on-accent";
 
 /**
  * A task a message links, in its words where the token was (#6485; web's
@@ -20,10 +22,15 @@ export function TaskPill({ taskId }: { taskId: string }) {
   const read = useTaskMention(taskId);
   // The shared clock, so a due turns overdue while the channel stays open.
   const shown = taskMentionShown(read.data, useNowDate());
+  const onAccent = useContext(OnAccentContext);
   return (
     <Text
       testID="task-pill"
-      style={[styles.pill, (shown.muted || shown.done) && styles.muted]}
+      style={[
+        styles.pill,
+        onAccent && styles.onAccent,
+        (shown.muted || shown.done) && styles.muted,
+      ]}
     >
       {/* "a task" and the other muted labels never split across lines. */}
       {shown.muted ? shown.title.replace(/ /g, "\u00a0") : shown.title}
@@ -48,6 +55,8 @@ const styles = StyleSheet.create({
     backgroundColor: color.fillActive,
     color: color.text,
   },
+  // On the viewer's own bubble: an opaque fill, never one over the accent.
+  onAccent: { backgroundColor: color.raised },
   muted: { color: color.textMuted },
   fact: { fontFamily: font.regular, color: color.textFaint },
   overdue: { color: color.bad },
