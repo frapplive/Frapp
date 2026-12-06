@@ -3,7 +3,6 @@ import type {
   IScheduledWorkRepository,
   ScheduledWorkKey,
 } from '#domain/repositories/scheduled-work.repository.interface';
-import { MAX_LINK_TITLE_ATTEMPTS } from '#domain/repositories/chat-message-link.repository.interface';
 import { currentCorpusFingerprint } from '#domain/utils/corpus-ranking';
 
 const NOW = Date.parse('2026-12-06T12:00:00.000Z');
@@ -33,7 +32,7 @@ describe('ScheduledWorkProbe (#6061 step 5)', () => {
     expect(findDue).toHaveBeenCalledTimes(1);
   });
 
-  it('passes each job read’s own inputs: the link title window and retry, the sign-in keep, the corpus fingerprint', async () => {
+  it('passes each job read’s own inputs: the link title sweep’s window, the sign-in keep, the corpus fingerprint', async () => {
     const { probe, findDue } = build([]);
 
     await probe.isDue('link_titles', NOW);
@@ -42,7 +41,6 @@ describe('ScheduledWorkProbe (#6061 step 5)', () => {
       now: new Date(NOW),
       linkTitleSince: new Date('2026-11-06T12:00:00.000Z'),
       linkTitleRetryBefore: new Date('2026-12-06T11:00:00.000Z'),
-      linkTitleMaxAttempts: MAX_LINK_TITLE_ATTEMPTS,
       googleCalendarStatesBefore: new Date('2026-12-05T12:00:00.000Z'),
       corpusFingerprint: currentCorpusFingerprint(),
     });

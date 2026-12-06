@@ -154,6 +154,10 @@ export class SupabaseChapterDriveRepository implements IChapterDriveRepository {
     return (data ?? []).length > 0;
   }
 
+  /**
+   * Copied by `scheduled_work_due` (google_drive_folders): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async claim(
     now: Date,
     limit: number,

@@ -1778,7 +1778,6 @@ export interface Database {
           p_now: string;
           p_link_title_since: string;
           p_link_title_retry_before: string;
-          p_link_title_max_attempts: number;
           p_google_calendar_states_before: string;
           p_corpus_fingerprint: string;
         };

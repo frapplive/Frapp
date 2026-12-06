@@ -4,7 +4,6 @@ import {
   type IScheduledWorkRepository,
   type ScheduledWorkKey,
 } from '#domain/repositories/scheduled-work.repository.interface';
-import { MAX_LINK_TITLE_ATTEMPTS } from '#domain/repositories/chat-message-link.repository.interface';
 import { ACTIVITY_LINK_WINDOW_DAYS } from '../services/activity-link.service';
 import { currentCorpusFingerprint } from '#domain/utils/corpus-ranking';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
@@ -12,7 +11,22 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A link whose title read failed is read again after this long. */
-export const LINK_TITLE_RETRY_AFTER_MS = 60 * 60 * 1000;
+const LINK_TITLE_RETRY_AFTER_MS = 60 * 60 * 1000;
+
+/**
+ * Which links the link title sweep reads at `now`: posted inside Activity's
+ * window, and not read in the last hour. The sweep and the probe both take it
+ * from here, so the probe never asks about a narrower set than the sweep reads.
+ */
+export function linkTitleWindow(now: number): {
+  since: Date;
+  retryBefore: Date;
+} {
+  return {
+    since: new Date(now - ACTIVITY_LINK_WINDOW_DAYS * DAY_MS),
+    retryBefore: new Date(now - LINK_TITLE_RETRY_AFTER_MS),
+  };
+}
 
 /** An expired Google sign-in is kept this long past its expiry. */
 export const GOOGLE_CALENDAR_STATE_KEEP_MS = DAY_MS;
@@ -28,8 +42,8 @@ type Answer = Set<ScheduledWorkKey> | 'all';
 /**
  * Tells each every-minute job whether it has anything due, from one read a
  * tick (#6061 step 5). Before this, each job read its own table every minute
- * on every replica, about ten calls an idle minute; now an idle minute costs
- * one.
+ * on every replica, about eleven calls an idle minute; now those jobs cost one.
+ * (The AI run worker's 30-second tick, with its own wake, is not one of them.)
  *
  * A job asks in its cron handler, before its sweep, and returns when nothing
  * is due. When the read fails the answer is "everything is due", so a failed
@@ -57,11 +71,11 @@ export class ScheduledWorkProbe {
 
   private async read(now: number): Promise<Answer> {
     try {
+      const links = linkTitleWindow(now);
       return await this.repo.findDue({
         now: new Date(now),
-        linkTitleSince: new Date(now - ACTIVITY_LINK_WINDOW_DAYS * DAY_MS),
-        linkTitleRetryBefore: new Date(now - LINK_TITLE_RETRY_AFTER_MS),
-        linkTitleMaxAttempts: MAX_LINK_TITLE_ATTEMPTS,
+        linkTitleSince: links.since,
+        linkTitleRetryBefore: links.retryBefore,
         googleCalendarStatesBefore: new Date(
           now - GOOGLE_CALENDAR_STATE_KEEP_MS,
         ),

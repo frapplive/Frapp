@@ -23,21 +23,50 @@ console.log(
 
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
-  // The API's inputs (ScheduledWorkProbe): the link title window is 30 days,
-  // a failed read waits an hour, three tries; sign-ins are kept a day.
+  // The API's inputs (ScheduledWorkProbe): the link title window is 30 days
+  // and a failed read waits an hour; sign-ins are kept a day.
   const due = async () =>
     (
       await db.query(
         `select public.scheduled_work_due(
-           timestamptz '${NOW}', ${at("-30 days")}, ${at("-1 hour")}, 3, ${at("-1 day")}, '${FINGERPRINT}'
+           timestamptz '${NOW}', ${at("-30 days")}, ${at("-1 hour")}, ${at("-1 day")}, '${FINGERPRINT}'
          ) as due`,
       )
     ).rows[0].due;
+  // The four jobs that claim through a SQL function: each one runs beside
+  // the check on every case, so a claim that would take a row the check
+  // leaves out (the probe then skips the job, and the row waits for good)
+  // fails here, whichever case seeded it.
+  const CLAIMS = [
+    [
+      "google_calendar",
+      `select count(*)::int as n from public.claim_google_calendar_syncs(timestamptz '${NOW}', 100, 60)`,
+    ],
+    [
+      "google_drive_folders",
+      `select count(*)::int as n from public.claim_chapter_drive_syncs(timestamptz '${NOW}', 100, 60)`,
+    ],
+    [
+      "google_drive_links",
+      `select count(*)::int as n from public.claim_chapter_drive_links(timestamptz '${NOW}', 100, 60)`,
+    ],
+    [
+      "corpus_index",
+      `select count(*)::int as n from public.claim_corpus_sources('${FINGERPRINT}', timestamptz '${NOW}', 100)`,
+    ],
+  ];
+  // Run `sql`, read the check, then each claim (they write, so after the
+  // check), and undo it all, so each case starts empty.
   const dueWith = async (sql) => {
     await db.exec("savepoint c;");
     try {
       await db.exec(sql);
-      return await due();
+      const answer = await due();
+      const claimed = [];
+      for (const [key, claim] of CLAIMS) {
+        if ((await db.query(claim)).rows[0].n > 0) claimed.push(key);
+      }
+      return { answer, claimed };
     } finally {
       await db.exec("rollback to savepoint c;");
     }
@@ -273,8 +302,15 @@ console.log(
         corpus("indexed", `'${FINGERPRINT}'`, "-1 minute"),
         [],
       ],
+      // Both sides of the fingerprint test: '…p1' sorts below '…p2' (a
+      // pipeline bump), 'model.768…' above it.
       [
-        "a source indexed under an older fingerprint",
+        "a source indexed under the previous pipeline",
+        corpus("indexed", "'model.1536.p1'", "-1 minute"),
+        ["corpus_index"],
+      ],
+      [
+        "a source indexed under another model",
         corpus("indexed", "'model.768.p1'", "-1 minute"),
         ["corpus_index"],
       ],
@@ -287,8 +323,9 @@ console.log(
     ];
     for (const [name, sql, expected] of cases) {
       let got;
+      let claimed = [];
       try {
-        got = await dueWith(sql);
+        ({ answer: got, claimed } = await dueWith(sql));
       } catch (e) {
         got = String(e?.message ?? e).split("\n")[0];
       }
@@ -299,6 +336,17 @@ console.log(
         ok,
         { got },
       );
+      // A claim that takes a row names its job. (Google Calendar's name can
+      // also come from an expired sign-in alone, so only this direction.)
+      const missed = claimed.filter(
+        (key) => !(Array.isArray(got) && got.includes(key)),
+      );
+      if (missed.length > 0) {
+        check(`${name}: every claim that takes a row is named`, false, {
+          claimed,
+          got,
+        });
+      }
     }
   } catch (e) {
     check(

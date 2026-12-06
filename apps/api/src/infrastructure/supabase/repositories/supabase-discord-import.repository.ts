@@ -525,6 +525,10 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
 
   // ── the worker's lease ────────────────────────────────────────────────────
 
+  /**
+   * Copied by `scheduled_work_due` (discord_imports): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async claimNextRunnable(
     now: Date,
     leaseMs: number,

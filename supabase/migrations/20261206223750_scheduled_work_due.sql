@@ -1,15 +1,17 @@
 -- One read that says which every-minute jobs have anything to do (#6061 step 5).
 --
 -- Each of the API's every-minute jobs used to read its own table on every
--- tick, on every replica, whether or not anything was due: about ten calls an
--- idle minute. `ScheduledWorkProbe` now calls this once a tick and each job
+-- tick, on every replica, whether or not anything was due: about eleven calls
+-- an idle minute. `ScheduledWorkProbe` now calls this once a tick and each job
 -- reads its table only when its name comes back.
 --
--- Each predicate is copied from the job's own read or claim, so a name comes
--- back exactly when that read would find something. A predicate here that is
--- narrower than its job's read would leave that work waiting, so a change to
--- one of those reads changes its line here too. The API names each read next
--- to its key (`scheduled-work.ts`).
+-- Each predicate is copied from the job's own read or claim, named in the
+-- comment above it, so a name comes back exactly when that read would find
+-- something. A predicate here that is narrower than its job's read would leave
+-- that work waiting, so a change to one of those reads changes its line here
+-- too: each of those reads carries a comment pointing here, and
+-- scripts/pglite/tiers/scheduled-work-due.mjs runs the four claim functions
+-- beside this one on every case.
 --
 -- Read-only and stable: it claims nothing; the jobs' own claims still decide
 -- who does the work.
@@ -18,7 +20,6 @@ create or replace function public.scheduled_work_due(
   p_now timestamptz,
   p_link_title_since timestamptz,
   p_link_title_retry_before timestamptz,
-  p_link_title_max_attempts integer,
   p_google_calendar_states_before timestamptz,
   p_corpus_fingerprint text
 )
@@ -36,11 +37,15 @@ as $$
          and m.chat_timeout_until <= p_now
     ) then 'chat_timeouts' end,
 
-    -- SupabaseChatMessageLinkRepository.findTitlePending
+    -- SupabaseChatMessageLinkRepository.findTitlePending. The 3 is
+    -- MAX_LINK_TITLE_ATTEMPTS, written out so the plan can use the partial
+    -- index idx_chat_message_links_title_pending, whose condition holds the
+    -- same 3: a parameter there leaves Postgres 17 scanning every link of the
+    -- last 30 days.
     case when exists (
       select 1 from public.chat_message_links l
        where l.title is null
-         and l.title_attempts < p_link_title_max_attempts
+         and l.title_attempts < 3
          and l.removed_at is null
          and l.posted_at > p_link_title_since
          and (l.title_checked_at is null
@@ -119,5 +124,5 @@ as $$
 $$;
 
 revoke execute on function public.scheduled_work_due(
-  timestamptz, timestamptz, timestamptz, integer, timestamptz, text
+  timestamptz, timestamptz, timestamptz, timestamptz, text
 ) from public, anon, authenticated;

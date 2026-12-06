@@ -62,6 +62,10 @@ export class SupabaseCorpusRepository implements ICorpusRepository {
     @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
   ) {}
 
+  /**
+   * Copied by `scheduled_work_due` (corpus_index): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async claimSources(
     fingerprint: string,
     now: Date,

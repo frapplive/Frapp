@@ -212,6 +212,10 @@ export class SupabaseMemberRepository implements IMemberRepository {
     return data;
   }
 
+  /**
+   * Copied by `scheduled_work_due` (chat_timeouts): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async findEndedChatTimeouts(at: string, limit: number): Promise<Member[]> {
     const { data, error } = await this.supabase
       .from('members')

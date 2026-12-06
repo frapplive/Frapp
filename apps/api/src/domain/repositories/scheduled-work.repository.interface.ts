@@ -2,8 +2,9 @@ export const SCHEDULED_WORK_REPOSITORY = 'SCHEDULED_WORK_REPOSITORY';
 
 /**
  * The every-minute jobs `scheduled_work_due` answers for (#6061 step 5). Each
- * key's predicate in that function is copied from the job's own read, which
- * the migration names next to it.
+ * key's predicate in that function (20261206223750_scheduled_work_due.sql) is
+ * copied from the job's own read or claim, which the function names above it;
+ * each of those reads points back at the function.
  */
 export const SCHEDULED_WORK_KEYS = [
   'chat_timeouts',
@@ -25,7 +26,6 @@ export interface ScheduledWorkQuery {
   now: Date;
   linkTitleSince: Date;
   linkTitleRetryBefore: Date;
-  linkTitleMaxAttempts: number;
   googleCalendarStatesBefore: Date;
   corpusFingerprint: string;
 }

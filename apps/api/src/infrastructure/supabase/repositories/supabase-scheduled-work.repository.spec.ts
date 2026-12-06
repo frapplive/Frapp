@@ -14,7 +14,6 @@ const QUERY = {
   now: new Date('2026-12-06T12:00:00.000Z'),
   linkTitleSince: new Date('2026-11-06T12:00:00.000Z'),
   linkTitleRetryBefore: new Date('2026-12-06T11:00:00.000Z'),
-  linkTitleMaxAttempts: 3,
   googleCalendarStatesBefore: new Date('2026-12-05T12:00:00.000Z'),
   corpusFingerprint: 'model.1536.p2',
 };
@@ -44,7 +43,6 @@ describe('SupabaseScheduledWorkRepository (#6061)', () => {
           p_now: '2026-12-06T12:00:00.000Z',
           p_link_title_since: '2026-11-06T12:00:00.000Z',
           p_link_title_retry_before: '2026-12-06T11:00:00.000Z',
-          p_link_title_max_attempts: 3,
           p_google_calendar_states_before: '2026-12-05T12:00:00.000Z',
           p_corpus_fingerprint: 'model.1536.p2',
         },
