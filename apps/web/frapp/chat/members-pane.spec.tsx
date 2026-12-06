@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SIDE_PANE_WORDS, closeLabel } from "@repo/validation";
 import { MembersPane } from "./members-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The members beside a channel (#6450's second slice, R6Chat). The grouping
@@ -141,8 +142,6 @@ describe("emoji in people's names (#6796)", () => {
     render(<MembersPane channelId="c1" onClose={vi.fn()} />);
     const name = screen.getByText(/^Sam/, { selector: "p" });
     expect(name).toHaveTextContent(sam);
-    expect(
-      [...name.querySelectorAll("img")].map((img) => img.getAttribute("src")),
-    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
 });

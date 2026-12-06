@@ -50,6 +50,7 @@ import { Conversation } from "./conversation";
 import { stageFirstMessage } from "./first-message";
 import type { RowKit } from "./message-row";
 import type { ThreadTools } from "./thread-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The conversation's own wiring (#6450): which symbols its header draws and
@@ -1423,8 +1424,6 @@ describe("emoji in people's names (#6796)", () => {
     render(<Conversation channel={CHANNEL} />);
     const line = screen.getByText(/is typing/);
     expect(line).toHaveTextContent("Person 🏈 is typing…");
-    expect(
-      [...line.querySelectorAll("img")].map((img) => img.getAttribute("src")),
-    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
   });
 });

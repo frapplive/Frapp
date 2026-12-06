@@ -14,6 +14,7 @@ import {
   takeFirstMessage,
 } from "./first-message";
 import { NewMessagePane } from "./new-message-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * A new message (R15Messages, #6450): who it is to, what a name finds, and
@@ -224,9 +225,7 @@ describe("who a new message is to", () => {
         name: NEW_MESSAGE_WORDS.remove("Ravi 🏈"),
       }).parentElement!;
       expect(chip).toHaveTextContent("Ravi 🏈");
-      expect(
-        [...chip.querySelectorAll("img")].map((img) => img.getAttribute("src")),
-      ).toContain("/emoji/16.0.0/1f3c8.png");
+      expect(emojiSources(chip)).toContain(notoPath("🏈"));
     } finally {
       NAMES.ravi = before;
     }

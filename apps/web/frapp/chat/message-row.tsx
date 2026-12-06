@@ -390,7 +390,7 @@ function AuditLine({ message, kit }: { message: ChatMessage; kit: RowKit }) {
     <div role="listitem" className={cn(ROW_CLASS, "fr:py-1")}>
       <span className="fr:w-face-large fr:shrink-0" />
       <p className="fr:m-0 fr:min-w-0 fr:text-meta fr:text-text-muted">
-        {actor ? `${actor} ${phrase}` : phrase}
+        <EmojiText text={actor ? `${actor} ${phrase}` : phrase} />
         {detail ? `: ${detail}` : null}
         <span className="fr:ml-2 fr:text-small fr:text-text-faint">
           {formatClockShort(message.created_at)}

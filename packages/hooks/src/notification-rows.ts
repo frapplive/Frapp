@@ -279,11 +279,25 @@ export function titleAroundName(
   if (!name) return null;
   // A whole word only: "Ann" must not take the start of "Announcement".
   const wordChar = /[\p{L}\p{N}\p{M}_]/u;
-  if (title.startsWith(name) && !wordChar.test(title.charAt(name.length))) {
-    return { before: "", name, after: title.slice(name.length) };
+  // Nor half an emoji: "Sam 👍" must not take the start of "Sam 👍🏽" (a
+  // renamed member, an older title), which would draw a bare skin tone.
+  const joins =
+    /^[\u200D\uFE0E\uFE0F\u20E3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/u;
+  const after = title.slice(name.length);
+  if (
+    title.startsWith(name) &&
+    !wordChar.test(after.charAt(0)) &&
+    !joins.test(after)
+  ) {
+    return { before: "", name, after };
   }
   const start = title.length - name.length;
-  if (title.endsWith(name) && !wordChar.test(title.charAt(start - 1))) {
+  if (
+    title.endsWith(name) &&
+    !wordChar.test(title.charAt(start - 1)) &&
+    title.charAt(start - 1) !== "\u200D" &&
+    !joins.test(name)
+  ) {
     return {
       before: title.slice(0, title.length - name.length),
       name,

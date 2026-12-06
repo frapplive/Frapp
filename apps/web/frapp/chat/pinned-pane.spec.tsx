@@ -7,6 +7,7 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { PinnedPane } from "./pinned-pane";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The pinned list beside a channel (#6450's third slice, R15Messages): every
@@ -171,8 +172,6 @@ describe("emoji in people's names (#6796)", () => {
     const article = screen.getByRole("article");
     const author = within(article).getByText(/^Person/);
     expect(author).toHaveTextContent("Person 🏈");
-    expect(
-      [...author.querySelectorAll("img")].map((img) => img.getAttribute("src")),
-    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+    expect(emojiSources(author)).toEqual([notoPath("🏈")]);
   });
 });

@@ -37,6 +37,7 @@ vi.mock("@repo/hooks", () => ({
 }));
 
 import { Bell, entryAddress } from "./bell";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 const now = new Date().toISOString();
 const row = (id: string, readAt: string | null): Row => ({
@@ -134,9 +135,35 @@ describe("the bell", () => {
     const { panel } = await openBell("Notifications, 1 unread");
     const name = within(panel).getByText(/^Sam/, { selector: "b" });
     expect(name).toHaveTextContent("Sam 🏈");
-    expect(name.querySelector("img")?.getAttribute("src")).toBe(
-      "/emoji/16.0.0/1f3c8.png",
-    );
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
+  });
+
+  it("draws emoji in a title with no name in it as Noto's (#6796)", async () => {
+    state.rows = [
+      { ...row("1", null), title: "Social 🎉 has a new event", body: null },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const entry = within(panel).getByRole("button", { name: /Social/ });
+    expect(entry).toHaveTextContent("Social 🎉 has a new event");
+    expect(emojiSources(entry)).toEqual([notoPath("🎉")]);
+  });
+
+  it("draws emoji around the name in a row's title as Noto's (#6796)", async () => {
+    state.names = { sam: "Sam" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Sam in #Social 🎉",
+        body: null,
+        data: { target: { screen: "chat" }, senderId: "sam" },
+      },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    const entry = within(panel).getByRole("button", { name: /Social/ });
+    expect(
+      within(entry).getByText("Sam", { selector: "b" }),
+    ).toBeInTheDocument();
+    expect(emojiSources(entry)).toEqual([notoPath("🎉")]);
   });
 
   it("filters to unread, and offers the way back when nothing is", async () => {

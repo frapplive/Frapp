@@ -19,6 +19,7 @@ import {
 } from "@repo/validation";
 import { Composer, type ComposerCreate, type ComposerTarget } from "./composer";
 import { resetStagedFilesForTests } from "./staged-files";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The composer's plus, step 3b of #6450 (R6Composer): Photo and GIF, the
@@ -593,8 +594,6 @@ describe("emoji in people's names (#6796)", () => {
     );
     const name = screen.getByText(/^Sam/, { selector: "span" });
     expect(name).toHaveTextContent("Sam 🏈");
-    expect(
-      [...name.querySelectorAll("img")].map((img) => img.getAttribute("src")),
-    ).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
 });

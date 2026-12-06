@@ -8,6 +8,7 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import { CHAT_PICKER_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
+import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
  * The toolbar's quick reactions (#6735, direction A): the member's own most
@@ -206,8 +207,6 @@ describe("the toolbar's quick reactions", () => {
 
 describe("emoji in people's names (#6796)", () => {
   const SAM = `Sam ${String.fromCodePoint(0x1f3c8)}`;
-  const srcs = (element: HTMLElement) =>
-    [...element.querySelectorAll("img")].map((img) => img.getAttribute("src"));
 
   it("draw the author's name over a run in Noto, keeping the characters", () => {
     draw(message(), {
@@ -215,7 +214,7 @@ describe("emoji in people's names (#6796)", () => {
     });
     const name = screen.getByText(/^Sam/, { selector: "span.fr\\:truncate" });
     expect(name).toHaveTextContent(SAM);
-    expect(srcs(name)).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+    expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
 
   it("draw the name in a reply's quote line in Noto", () => {
@@ -224,6 +223,6 @@ describe("emoji in people's names (#6796)", () => {
     });
     const quote = screen.getByRole("button", { name: /see you there/ });
     expect(quote).toHaveTextContent(SAM);
-    expect(srcs(quote)).toEqual(["/emoji/16.0.0/1f3c8.png"]);
+    expect(emojiSources(quote)).toEqual([notoPath("🏈")]);
   });
 });
