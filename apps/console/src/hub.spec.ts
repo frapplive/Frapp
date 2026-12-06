@@ -7,7 +7,7 @@ import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
 import { storeItems } from "./github-copy.js";
 import { asksClaude, FOLLOW_MINUTES, followsAnswer, markAnswer, markRead, message, postMessage, readChannel, readThread, UNMARKED_HOURS, unreadForYou, waitingAnswer, type Thread } from "./hub.js";
 import { channelPage, foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
-import { issueAgents } from "./http/start-pages.js";
+import { issueAgents, silentLines } from "./http/start-pages.js";
 import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
 import { ANSWER_MOST, ANSWER_RESERVE, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
@@ -227,6 +227,8 @@ describe("the account an @Claude runs in", () => {
     limitUntil: null,
     promptSeenAt: at,
     promptVersion: 1,
+    lastCheckInAt: null,
+    silentSince: null,
     ...more,
   });
 
@@ -237,6 +239,13 @@ describe("the account an @Claude runs in", () => {
     expect(answeringAccount([limited, account("Account B")], { githubId: OWNER.id }, new Date("2026-12-05T19:00:00Z"))?.label).toBe("Account A");
     // With nothing else, the limited one is still named, so the start says why it was refused.
     expect(answeringAccount([limited], { githubId: OWNER.id }, at)?.label).toBe("Account A");
+  });
+
+  it("passes over an account not picking up starts, and says so when it is the only one (#7087)", () => {
+    const silent = account("Account A", { silentSince: new Date("2026-12-05T14:00:00Z") });
+    expect(answeringAccount([silent, account("Account B")], { githubId: OWNER.id }, at)?.label).toBe("Account B");
+    expect(cannotAnswer([silent, account("Account B")], { githubId: OWNER.id }, at)).toBeNull();
+    expect(cannotAnswer([silent], { githubId: OWNER.id }, at)?.words).toBe("@Claude can't answer you: Account A has not picked up a start since December 5 at 9:00 AM.");
   });
 });
 
@@ -628,6 +637,8 @@ describe("why @Claude cannot answer", () => {
     limitUntil: null,
     promptSeenAt: NOON,
     promptVersion: PROMPT_VERSION,
+    lastCheckInAt: null,
+    silentSince: null,
     ...over,
   });
   it("names each reason once, with where it is put right, and the day a limit lifts when it is not today", () => {
@@ -916,10 +927,17 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
 
   it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
     const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: 7, room: 3, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION });
+    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: 7, room: 3, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null });
     const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
     expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
     expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);
+    // Not picking up starts (#7087): greyed out and said so, and Health draws a line for it.
+    const silent = { ...account(5), silentSince: NOON };
+    const greyed = issueAgents(session as never, 6948, { refusal: null, accounts: [silent], starts: [], plan: null, agents: [] }, NOON);
+    expect(greyed).toMatch(/value="\d+:Account A" disabled>/);
+    expect(textOf(greyed)).toContain("Plan it in Account A (not picking up)");
+    expect(textOf(silentLines([silent, account(5)]))).toContain("Account A has not picked up a start since");
+    expect(silentLines([account(5), { ...silent, ready: false }])).toBe("");
   });
 
   it("draws an answer's next steps on the channel page with the issue's title, and what each card may offer read from the copy", async () => {

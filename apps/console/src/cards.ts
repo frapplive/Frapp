@@ -242,6 +242,8 @@ export interface Card {
   facts: PlanFacts;
   /** The pull request it is about: the one its plan named, else the newest open one that closes its issue. */
   pull: CardPull | null;
+  /** The build that never checked in, when the card was opened again because of it (#7087, starts.ts `giveBack`). */
+  returned: { start: number; account: string | null } | null;
 }
 
 /** Who is answering: a person, whether they are the owner, and the session when it is an agent's. */
@@ -314,13 +316,17 @@ interface CardRecord {
   pr_additions: number | null;
   pr_deletions: number | null;
   pr_files: number | null;
+  returned_start: string | number | null;
+  returned_account: string | null;
 }
 
 const CARD_SELECT =
   "select c.id, c.issue, i.title, c.by_github_id, c.by_login, c.by_label, c.by_session, c.plan_id, p.body as plan_body, c.question, c.options, c.reason, c.state, " +
   "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
-  "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files " +
+  "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
+  "c.returned_start, rs.account_label as returned_account " +
   "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id " +
+  "left join console.agent_starts rs on rs.id = c.returned_start " +
   // The pull request: the one the plan named, else the newest open one whose body says it closes the issue.
   "left join lateral (select q.number, q.state, q.merged_at is not null as merged, g.additions, g.deletions, g.changed_files from console.github_items q " +
   "left join console.github_pulls g on g.number = q.number where q.is_pull and (q.number = c.pull or (c.pull is null and q.state = 'open' and q.closes @> jsonb_build_array(c.issue))) " +
@@ -353,6 +359,7 @@ const toCard = (row: CardRecord): Card => ({
     row.pr_number === null
       ? null
       : { number: row.pr_number, state: row.pr_state ?? "open", merged: row.pr_merged === true, additions: row.pr_additions, deletions: row.pr_deletions, files: row.pr_files },
+  returned: row.returned_start === null || row.returned_start === undefined ? null : { start: Number(row.returned_start), account: row.returned_account },
 });
 
 export function createCards({ db, starts, now = () => new Date() }: { db: Db; starts: Pick<Starts, "start">; now?: () => Date }): Cards {
@@ -415,8 +422,8 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
       let started: Answered["started"] = null;
       if (builds) {
         try {
-          // In the account that wrote the plan when it can be started now, else the one the console would choose, as the
-          // issue's page does for "any free account": one press should not fail on which account is free.
+          // In the account that wrote the plan when it can be started now (not at its limit, and picking up starts: #7087), else the one
+          // the console would choose, as the issue's page does for "any free account": one press should not fail on which account is free.
           const made = await starts.start({
             kind: "build",
             issue: card.issue,

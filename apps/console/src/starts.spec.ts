@@ -6,8 +6,10 @@ import { createCards } from "./cards.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
-import { setupDialog } from "./http/start-pages.js";
-import { ANSWER_RESERVE, createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { returnedNote } from "./http/card-pages.js";
+import { setupDialog, startState } from "./http/start-pages.js";
+import { checkIn } from "./agent-door.js";
+import { ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -270,7 +272,7 @@ describe("the call that starts a session", () => {
 });
 
 describe("starting", () => {
-  it("goes to the account whose agents are on the fewest issues, then the most room, and stops at the hour's limit", async () => {
+  it("goes first to the account that checked in most lately, then the most room, and stops at the hour's limit", async () => {
     const db = await database();
     const a = await connection(db, OWNER, "Account A");
     const b = await connection(db, OWNER, "Account B");
@@ -284,12 +286,14 @@ describe("starting", () => {
     expect((await refusal(starts.start({ kind: "plan", issue: 1, account: { githubId: STRANGER.id, label: "Shawn" }, by: owner }))).message).toContain("no start address");
     expect((await refusal(starts.start({ kind: "plan", issue: 1, account: { githubId: OWNER.id, label: "Nobody" }, by: owner }))).message).toContain("No connected Claude account");
 
-    // A has an agent at work, so the start goes to B.
+    // A has an agent at work; B's session checked in a minute later, so the start goes to B (#7087: the order is by check-in, not by who is idle).
     await session(db, a, "s".repeat(43), 2);
+    clock = new Date(NOON.getTime() + 60_000);
     // A session that has stopped, or has not checked in for 45 minutes, is not at work.
     await session(db, b, "d".repeat(43), 5, "done");
     await session(db, b, "w".repeat(43), 6, "waiting_for_review");
     await db.query("insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, 'claude', $3, $3, 7, 'working', $3)", ["o".repeat(43), b, new Date(NOON.getTime() - 46 * 60_000)]);
+    clock = NOON;
     expect((await starts.accounts()).map((account) => [account.label, account.working])).toEqual([
       ["Account A", [2]],
       ["Account B", []],
@@ -395,6 +399,173 @@ describe("starting", () => {
   });
 });
 
+describe("an account that does not pick up starts (#7087)", () => {
+  const ADMIN = "Frapp Devs Admin";
+  /** A start Anthropic took that no session has picked up, made `minutes` before the clock. */
+  async function untaken(db: Db, label: string, minutes: number, kind = "plan", issue: number | null = 2) {
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, $3, $4, $5, $1, $2, 'started', $6)",
+      [OWNER.id, OWNER.login, label, kind, issue, new Date(clock.getTime() - minutes * 60_000)],
+    );
+  }
+  async function three() {
+    const db = await database();
+    const ids = { admin: await connection(db, OWNER, ADMIN), a: await connection(db, OWNER, "Account A"), burner: await connection(db, OWNER, "Burner") };
+    const { fire, fired } = fakeFire();
+    const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
+    for (const label of [ADMIN, "Account A", "Burner"]) await starts.setAddress(owner, label, label === "Account A" ? URL_B : URL_A, TOKEN_A);
+    // Every task runs the current prompt, as a give-back needs (its late session must meet get_start's refusal).
+    await db.query("update console.agent_start_addresses set prompt_version = $1", [PROMPT_VERSION]);
+    return { db, ids, starts, fired };
+  }
+  const burner = { githubId: OWNER.id, label: "Burner" };
+
+  it("goes to the admin account first, passes over a silent one, refuses it when named except for a test, and clears on a check-in", async () => {
+    const { db, ids, starts } = await three();
+    // Nothing named, nobody has checked in: the admin account, whatever the others' room.
+    expect((await starts.start({ kind: "plan", issue: 1, account: null, by: owner })).account).toBe(ADMIN);
+    // A start Burner never picked up, younger than SILENT_MINUTES: not silent yet, and a card's preference still goes there.
+    await untaken(db, "Burner", SILENT_MINUTES - 1);
+    expect((await starts.accounts()).find((one) => one.label === "Burner")?.silentSince).toBeNull();
+    clock = new Date(clock.getTime() + 2 * 60_000);
+    const silent = (await starts.accounts()).find((one) => one.label === "Burner");
+    expect(silent?.silentSince).toEqual(new Date(clock.getTime() - (SILENT_MINUTES + 1) * 60_000));
+    // Preferred (the plan's author), it is passed over for the admin account.
+    expect((await starts.start({ kind: "plan", issue: 2, account: null, prefer: burner, by: owner })).account).toBe(ADMIN);
+    // Named, a plan is refused with when it stopped; a test still goes, so its person can prove the task runs again.
+    expect((await refusal(starts.start({ kind: "investigate", issue: 1, account: burner, by: owner }))).message).toBe(
+      "Burner has not picked up a start since December 4 at 11:51 AM. Start in another account, or send a test from Settings.",
+    );
+    expect((await starts.start({ kind: "test", issue: null, account: burner, by: owner })).account).toBe("Burner");
+    // The starts made above were never picked up either: ten minutes on, the admin account and Burner are both silent, and the start goes to the one left.
+    clock = new Date(NOON.getTime() + 13 * 60_000);
+    expect((await starts.accounts()).filter((one) => one.silentSince).map((one) => one.label)).toEqual(["Burner", ADMIN]);
+    expect((await starts.start({ kind: "plan", issue: 1, account: null, by: owner })).account).toBe("Account A");
+    // Any check-in from Burner clears it, and then the preference holds again.
+    await session(db, ids.burner, "b".repeat(43), null, "done");
+    expect((await starts.accounts()).find((one) => one.label === "Burner")?.silentSince).toBeNull();
+    clock = new Date(clock.getTime() + 11 * 60_000);
+    expect((await starts.start({ kind: "plan", issue: 2, account: null, prefer: burner, by: owner })).account).toBe("Burner");
+    // Every account silent: said as that, not as the limit.
+    clock = new Date(clock.getTime() + 11 * 60_000);
+    expect((await refusal(starts.start({ kind: "plan", issue: 1, account: null, by: owner }))).message).toContain("usage limit or not picking up starts");
+  });
+
+  it("orders the others by their newest check-in within the hour", async () => {
+    const { db, ids, starts } = await three();
+    // The admin account is passed over (silent), so the order among the rest shows.
+    await untaken(db, ADMIN, SILENT_MINUTES + 1);
+    await session(db, ids.a, "a".repeat(43), null, "done");
+    clock = new Date(NOON.getTime() + 5 * 60_000);
+    await session(db, ids.burner, "b".repeat(43), null, "done");
+    expect((await starts.start({ kind: "plan", issue: 1, account: null, by: owner })).account).toBe("Burner");
+    // An hour later neither is recent: room, then the oldest last start, decides.
+    clock = new Date(NOON.getTime() + 2 * 3_600_000);
+    expect((await starts.start({ kind: "plan", issue: 2, account: null, by: owner })).account).toBe("Account A");
+  });
+
+  it("marks a start taken by get_start, or by a check-in whose link names its session", async () => {
+    const { db, ids, starts } = await three();
+    const made = await starts.start({ kind: "plan", issue: 1, account: null, by: owner });
+    const taken = async () => (await db.query<{ taken_at: Date | null }>("select taken_at from console.agent_starts where id = $1", [made.id])).rows[0]?.taken_at ?? null;
+    expect(await taken()).toBeNull();
+    // A check-in from another account naming the same session takes nothing.
+    await session(db, ids.a, "x".repeat(43), 1, "starting");
+    await checkIn(db, "x".repeat(43), { issue: 1, branch: null, sessionLink: "https://claude.ai/code/session_01", state: "starting" }, clock);
+    expect(await taken()).toBeNull();
+    await session(db, ids.admin, "y".repeat(43), 1, "starting");
+    await checkIn(db, "y".repeat(43), { issue: 1, branch: null, sessionLink: "https://claude.ai/code/session_01", state: "starting" }, clock);
+    expect(await taken()).toEqual(clock);
+    // get_start takes one too.
+    clock = new Date(NOON.getTime() + 11 * 60_000);
+    const second = await starts.start({ kind: "plan", issue: 2, account: null, by: owner });
+    await starts.steps(second.id, { githubId: OWNER.id, label: ADMIN }, "z".repeat(43));
+    expect((await db.query<{ taken_at: Date | null }>("select taken_at from console.agent_starts where id = $1", [second.id])).rows[0]?.taken_at).toEqual(clock);
+  });
+
+  it("gives back a build that never checked in: its plan waits again, its card opens naming it, and its session is refused", async () => {
+    const { db, ids, starts } = await three();
+    const cards = createCards({ db, starts, now: () => clock });
+    const plan = await starts.planPosted(1, "The plan.", { ...owner, label: "Burner", session: "planner" }, { question: "Build it?", options: [{ label: "Build it", effect: "Builds.", recommended: true, builds: true }, { label: "Hold", effect: "Nothing.", recommended: false, builds: false }], reason: "Why not." });
+    const card = (await cards.forPlan(plan))?.id ?? 0;
+    const pressed = await cards.answer(card, { option: 0 }, { ...owner, owner: true });
+    // A card's press goes to the plan's own account while it picks up starts.
+    expect(pressed.started?.account).toBe("Burner");
+    const build = pressed.started?.id ?? 0;
+    expect((await starts.accounts()).find((one) => one.label === "Burner")?.startedLastHour).toBe(1);
+
+    // Not yet at GIVE_BACK_MINUTES.
+    clock = new Date(NOON.getTime() + (GIVE_BACK_MINUTES - 1) * 60_000);
+    expect(await giveBack(db, clock)).toEqual([]);
+    clock = new Date(NOON.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, clock)).toEqual([{ start: build, issue: 1, plan }]);
+    expect((await starts.forIssue(1))[0]).toMatchObject({ id: build, outcome: "failed", reason: "never_picked_up" });
+    expect(await starts.planFor(1)).toMatchObject({ id: plan, state: "waiting", card });
+    expect(await cards.get(card)).toMatchObject({ state: "open", answerOption: null, answeredBy: null, returned: { start: build, account: "Burner" } });
+    // The card says what happened, and the start's row says it was never picked up, not that it never started.
+    const reopened = await cards.get(card);
+    expect(reopened && textOf(returnedNote(reopened))).toContain(`Build ${build} never ran in Burner (no check-in in ${GIVE_BACK_MINUTES} min). The plan waits again.`);
+    const row = (await starts.forIssue(1)).find((one) => one.id === build);
+    expect(row && startState(row, clock, true)).toMatchObject({ word: "Never picked up" });
+    // It no longer counts against the hour, and a session that wakes now cannot build it.
+    // Burner still counts as not picking up starts: the build it never took is what says so.
+    expect((await starts.accounts()).find((one) => one.label === "Burner")).toMatchObject({ startedLastHour: 0, silentSince: NOON });
+    await expect(starts.steps(build, { githubId: OWNER.id, label: "Burner" }, "late")).rejects.toThrow(/was given back at .* because it never checked in; its plan waits again\. Stop\./);
+    // Done once: a second sweep finds nothing.
+    expect(await giveBack(db, clock)).toEqual([]);
+    // Only a build is given back: an untaken plan start as old is left as it is, and so is a build older than a day.
+    await untaken(db, "Burner", GIVE_BACK_MINUTES + 1, "plan", 2);
+    await untaken(db, "Burner", 25 * 60, "build", 2);
+    expect(await giveBack(db, clock)).toEqual([]);
+    expect((await starts.forIssue(2)).map((one) => one.outcome)).toEqual(["started", "started"]);
+
+    // The card is answered again, and that starts a new build of the same plan, in the admin account this time.
+    const again = await cards.answer(card, { option: 0 }, { ...owner, owner: true });
+    expect(again.started).toMatchObject({ account: ADMIN });
+    expect(await starts.plan(plan)).toMatchObject({ state: "built" });
+
+    // Not given back when its account checked in since it was made.
+    clock = new Date(clock.getTime() + 60_000);
+    await session(db, ids.admin, "c".repeat(43), null, "done");
+    clock = new Date(clock.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, clock)).toEqual([]);
+  });
+
+  it("leaves a Hold in place, and never gives back a build in an account on an older prompt", async () => {
+    const { db, starts } = await three();
+    const cards = createCards({ db, starts, now: () => clock });
+    const plan = await starts.planPosted(1, "The plan.", { ...owner, label: ADMIN, session: "planner" }, { question: "Build it?", options: [{ label: "Build it", effect: "Builds.", recommended: true, builds: true }, { label: "Hold", effect: "Nothing.", recommended: false, builds: false }], reason: "Why not." });
+    const card = (await cards.forPlan(plan))?.id ?? 0;
+    await cards.answer(card, { option: 1 }, { ...owner, owner: true });
+    // Built later from the issue's page: the card keeps its Hold.
+    const build = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    clock = new Date(NOON.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, clock)).toEqual([{ start: build.id, issue: 1, plan }]);
+    expect(await cards.get(card)).toMatchObject({ state: "answered", answerOption: 1, returned: null });
+    expect(await starts.planFor(1)).toMatchObject({ id: plan });
+
+    // An account whose task runs an older prompt builds without get_start, so its build is left alone.
+    await db.query("update console.agent_start_addresses set prompt_version = null");
+    const again = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    clock = new Date(clock.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, clock)).toEqual([]);
+    expect((await starts.forIssue(1)).find((one) => one.id === again.id)).toMatchObject({ outcome: "started" });
+  });
+
+  it("does not bring back a plan that was posted again since", async () => {
+    const { db, starts } = await three();
+    const first = await starts.planPosted(1, "The first plan.", { ...owner, label: ADMIN, session: "one" });
+    const build = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan: first });
+    clock = new Date(NOON.getTime() + 5 * 60_000);
+    const second = await starts.planPosted(1, "The second plan.", { ...owner, label: ADMIN, session: "two" });
+    clock = new Date(NOON.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    // The start is still given back, so it no longer counts; the first plan stays built and the second is the one that waits.
+    expect(await giveBack(db, clock)).toEqual([{ start: build.id, issue: 1, plan: null }]);
+    expect(await starts.plan(first)).toMatchObject({ state: "built" });
+    expect(await starts.planFor(1)).toMatchObject({ id: second });
+  });
+});
+
 describe("a plan comes before a build", () => {
   it("refuses a build until a plan waits, and not from the session that wrote it", async () => {
     const db = await database();
@@ -425,6 +596,8 @@ describe("a plan comes before a build", () => {
     const { rows: decided } = await db.query<{ state: string; build_start_id: string | number; decided_by_login: string }>("select state, build_start_id, decided_by_login from console.agent_plans");
     expect(decided.map((row) => [row.state, Number(row.build_start_id), row.decided_by_login])).toEqual([["built", built.id, OWNER.login]]);
     expect(await starts.forIssue(1)).toMatchObject([{ kind: "build", byAgent: "Account A", outcome: "started" }]);
+    // Its session picks it up (otherwise, ten minutes on, the account would count as not picking up starts: #7087).
+    await starts.steps(built.id, { githubId: OWNER.id, label: "Account A" }, "builder");
     // The plan is spent: a second build needs a new plan.
     clock = new Date(NOON.getTime() + 11 * 60_000);
     await refusal(starts.start({ kind: "build", issue: 1, account: null, by: owner }));
@@ -487,15 +660,22 @@ describe("the tools for starting agents", () => {
   }
 
   it("list the accounts, start a plan, post it, and start its build from another session", async () => {
-    const { github, fired, run, context } = await desk();
+    const { db, github, fired, run, context } = await desk();
 
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
-        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, plan_room_this_hour: STARTS_AN_HOUR - ANSWER_RESERVE, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
-        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, plan_room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
+        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, plan_room_this_hour: STARTS_AN_HOUR - ANSWER_RESERVE, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
+        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, plan_room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
       ],
       plans_waiting: [],
     });
+    // A start Account A never picked up, eleven minutes old: list_accounts says when, and that it cannot be started (#7087).
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account A', 'test', null, $1, $2, 'started', $3)",
+      [OWNER.id, OWNER.login, new Date(NOON.getTime() - 11 * 60_000)],
+    );
+    expect(((await run("list_accounts", "hub")).accounts as unknown[])[0]).toMatchObject({ can_be_started: false, silent_since: new Date(NOON.getTime() - 11 * 60_000).toISOString() });
+    await db.query("update console.agent_starts set taken_at = created_at");
 
     const planned = await run("start_agent", "hub", { issue: 1, kind: "plan" });
     expect(planned).toMatchObject({ kind: "plan", issue: 1, account: "Account A", person: OWNER.login, session_url: "https://claude.ai/code/session_01" });

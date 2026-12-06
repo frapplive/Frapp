@@ -59,6 +59,7 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
+import { silentLines } from "./start-pages.js";
 import { createCardRoutes } from "./card-http.js";
 import { createHubRoutes } from "./hub-http.js";
 import { hubChannelPath } from "./hub-pages.js";
@@ -702,7 +703,7 @@ export function createApp(options: AppOptions) {
       const manager = options.manager?.() ?? { on: false, blocked: null };
       const sentry = options.sentry?.() ?? null;
       const all = url.searchParams.get("errors") === "all";
-      const [repo, lastBackup, copied, granted, spend, state, errors, write, uptime] = await Promise.all([
+      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime] = await Promise.all([
         healthSoon(),
         options.backups ? lastBackupAt(db) : ("off" as const),
         connected ? copyState(db) : null,
@@ -711,8 +712,11 @@ export function createApp(options: AppOptions) {
         sentry ? sentryState(db) : null,
         newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST),
         writing(),
+        starts.accounts(),
         uptimeView(db, now()),
       ]);
+      // A line for each account not picking up starts (#7087).
+      data.health.silent = silentLines(accounts);
       data.repo = repo;
       data.health.incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
       // Every open incident the copy holds can be investigated from its row (#7059).
