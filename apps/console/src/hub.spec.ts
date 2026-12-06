@@ -927,7 +927,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
 
   it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
     const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: 7, room: 3, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null });
+    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: STARTS_AN_HOUR - ANSWER_RESERVE, room: ANSWER_RESERVE, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null });
     const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
     expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
     expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);
@@ -984,11 +984,11 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     const { db, starts, proven } = await desk();
     await proven();
     const account = { githubId: OWNER.id, label: "Account A" };
-    // The test start counts too: with it, seven of the hour's ten are plans and builds.
+    // The test start counts too: with it, STARTS_AN_HOUR - ANSWER_RESERVE of the hour's starts are plans and builds.
     for (let made = 1; made < STARTS_AN_HOUR - ANSWER_RESERVE; made += 1) await starts.start({ kind: "plan", issue: 100 + made, account, by: owner });
     expect((await starts.accounts())[0]).toMatchObject({ room: ANSWER_RESERVE, planRoom: 0 });
     expect(await refusal(starts.start({ kind: "plan", issue: 200, account, by: owner }))).toBe(
-      "Account A has made 7 starts in the last hour; its last 3 starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.",
+      `Account A has made ${STARTS_AN_HOUR - ANSWER_RESERVE} starts in the last hour; its last ${ANSWER_RESERVE} starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.`,
     );
     expect(await refusal(starts.start({ kind: "plan", issue: 200, account: null, by: owner }))).toMatch(/kept for Hub answers/);
     for (let made = 0; made < ANSWER_RESERVE; made += 1) {
@@ -996,7 +996,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
       await starts.start({ kind: "answer", issue: null, message: asked.id, account, by: owner });
     }
     const last = await postMessage(db, owner, { channel: "dev", text: "@Claude one too many" }, NOON);
-    expect(await refusal(starts.start({ kind: "answer", issue: null, message: last.id, account, by: owner }))).toMatch(/started 10 agents in the last hour/);
+    expect(await refusal(starts.start({ kind: "answer", issue: null, message: last.id, account, by: owner }))).toContain(`started ${STARTS_AN_HOUR} agents in the last hour`);
   });
 
   it("tells an answer to read what a follow-up follows, and to offer next steps it does not start", () => {

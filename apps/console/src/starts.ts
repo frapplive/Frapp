@@ -131,14 +131,18 @@ const boundTo = (githubId: number, label: string, url: string) => `${githubId}\n
 
 // ── What is stored ───────────────────────────────────────────────────────────
 
-/** How many starts one account takes in an hour. Anthropic's own limit is 30 for a task. */
-export const STARTS_AN_HOUR = 10;
+/**
+ * How many starts one account takes in an hour (Paul, 2026-12-06, #7018). Anthropic allows a
+ * task 30 fires an hour, shared with its Run now button and one-shot re-arms, which the console
+ * does not count: 25 leaves those 5.
+ */
+export const STARTS_AN_HOUR = 25;
 /**
  * The last starts of an account's hour, kept for Hub answers (part 2 of
  * #7024): a plan or build is refused once the hour has STARTS_AN_HOUR -
  * ANSWER_RESERVE counted starts, and an answer may use them all. A reserve
  * inside the hour's limit, not a second allowance on top of it, so the
- * account stays under Anthropic's 30 a task whatever STARTS_AN_HOUR becomes.
+ * console's own starts never pass STARTS_AN_HOUR.
  */
 export const ANSWER_RESERVE = 3;
 /** The kinds of start the reserve is kept from: an answer, and a test of a start address, may use the whole hour. */
