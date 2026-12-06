@@ -22,7 +22,7 @@ import {
   type ChatMessage,
 } from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
-import { size } from "@repo/theme/tokens";
+import { webSize } from "@repo/theme/tokens";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
   CHAT_PICKER_WORDS,
@@ -611,7 +611,7 @@ function Gif({ gif }: { gif: NonNullable<ChatMessage["gif"]> }): ReactNode {
   // as it loads.
   const scale = Math.min(
     1,
-    size.photoAlone / Math.max(gif.width, gif.height, 1),
+    webSize.photoAlone / Math.max(gif.width, gif.height, 1),
   );
   return (
     // eslint-disable-next-line @next/next/no-img-element -- a GIF provider's URL; Next's image optimiser doesn't take animated GIFs.

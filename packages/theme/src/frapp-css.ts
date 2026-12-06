@@ -12,13 +12,13 @@ import {
   layer,
   motion,
   opacity,
-  radius,
   scrollbar,
   shadow,
-  size,
-  space,
-  type,
   wash,
+  webRadius,
+  webSize,
+  webSpace,
+  webType,
 } from "./tokens";
 
 /**
@@ -31,6 +31,11 @@ import {
  * drift: `tokens.spec.ts` fails when the committed `frapp.css` is not exactly
  * what this returns. After changing a token, run
  * `npm run tokens:write -w packages/theme`.
+ *
+ * Space, sizes, radii and type are written at web's base scale (`webSpace`,
+ * `webSize`, `webRadius`, `webType` in `tokens.ts`; 90% of the phone's,
+ * Paul, 2026-12-06, #7025), so the stylesheet is the only place web's scale
+ * is applied.
  *
  * The block opens with `--*: initial`, which drops every default Tailwind
  * ships. Only what is listed here exists, so a class that names anything else
@@ -131,14 +136,14 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
     ],
     [
       "Space: the closed scale",
-      Object.entries(space)
+      Object.entries(webSpace)
         .sort(([a], [b]) => Number(a) - Number(b))
         .map(([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const),
     ],
     [
       "Sizes with a job",
       [
-        ...Object.entries(size).map(
+        ...Object.entries(webSize).map(
           ([key, value]) => [`--spacing-${tokenName(key)}`, px(value)] as const,
         ),
         ["--spacing-emoji", `${emoji.inText}em`] as const,
@@ -146,7 +151,7 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
     ],
     [
       "Radius",
-      Object.entries(radius).map(
+      Object.entries(webRadius).map(
         ([key, value]) => [`--radius-${tokenName(key)}`, px(value)] as const,
       ),
     ],
@@ -161,7 +166,7 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
         ...Object.entries(fontWeight).map(
           ([key, value]) => [`--font-weight-${tokenName(key)}`, String(value)] as const,
         ),
-        ...Object.entries(type).flatMap(([key, role]) => {
+        ...Object.entries(webType).flatMap(([key, role]) => {
           const name = `--text-${tokenName(key)}`;
           return [
             [name, px(role.size)] as const,
@@ -333,7 +338,7 @@ export function renderFrappBase(): string {
       "background-color: transparent",
       "background-clip: padding-box",
       `border: ${px(scrollbar.inset)} solid transparent`,
-      `border-radius: ${px(radius.full)}`,
+      `border-radius: ${px(webRadius.full)}`,
     ]),
     rule(
       "*:hover::-webkit-scrollbar-thumb,\n  *:focus-within::-webkit-scrollbar-thumb",

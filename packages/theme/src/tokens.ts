@@ -278,7 +278,8 @@ export const wash = {
  * The spacing scale, for padding, margins and gaps. A closed set: a step that
  * is not here does not exist (`fr:p-3` is 12; `fr:p-9` is not a class, and
  * `space[9]` is a type error). Keyed like Tailwind's scale, four px to the
- * step, so the name and the number read the same on both apps.
+ * step, so the name and the number read the same on both apps. Web draws
+ * each step at 90% (`webSpace`, #7025).
  */
 export const space = {
   0: 0,
@@ -719,6 +720,106 @@ export const type = {
 } as const satisfies Record<string, TypeRole>;
 
 export type TypeRoleName = keyof typeof type;
+
+/* -------------------------------------------------------------------------- */
+/* Web's base scale                                                            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Web and the desktop app draw the new look at 90% of the values above
+ * (Paul, 2026-12-06, #7025: "the whole UI needs to be zoomed out by 10%.
+ * it's super cramped rn and looks way better at 90% zoom"). The phone reads
+ * the values above as they are: its body text and rows already sit at or
+ * under iOS's own (17pt body, 44pt rows).
+ *
+ * The scale is applied here, in the tokens, never with CSS `zoom`, a
+ * `transform` or the desktop app's zoom factor, so every new-tree screen
+ * follows because it reads tokens only, and a member's own browser zoom
+ * still works on top. `frapp-css.ts` writes the web values into
+ * `frapp.css`; web code that does arithmetic with a size reads
+ * `webSpace`, `webSize`, `webRadius` or `webType`, never the phone's.
+ */
+export const WEB_SCALE = 0.9;
+
+/**
+ * One length at web's scale, in whole pixels. A length of 8 or more lands on
+ * the tokens' 2px grid (the nearest even pixel, a tie going up); a smaller
+ * one on the nearest whole pixel. A round end (9999) stays round.
+ */
+export function scaleForWeb(px: number): number {
+  if (px >= radius.full) return px;
+  const scaled = px * WEB_SCALE;
+  return px >= 8 ? Math.round(scaled / 2) * 2 : Math.round(scaled);
+}
+
+/**
+ * Sizes web keeps at their phone value: they measure the screen or the
+ * system, not the UI drawn in it.
+ * - `touch`: the least a finger is asked to hit (#6940), which does not
+ *   shrink with the drawing.
+ * - `windowNarrow`, `windowRail`: the window widths the shell folds at.
+ * - `titleStrip`: the desktop app's native strip, sized to Windows' caption
+ *   buttons and macOS's traffic lights (`apps/desktop`).
+ */
+export const WEB_UNSCALED_SIZES = [
+  "touch",
+  "windowNarrow",
+  "windowRail",
+  "titleStrip",
+] as const satisfies readonly SizeToken[];
+
+function scaleAll<T extends Record<string | number, number>>(
+  values: T,
+  keep: readonly (keyof T)[] = [],
+): { readonly [K in keyof T]: number } {
+  return Object.fromEntries(
+    Object.entries(values).map(([key, value]) => [
+      key,
+      keep.includes(key as keyof T) ? value : scaleForWeb(value),
+    ]),
+  ) as { readonly [K in keyof T]: number };
+}
+
+/** The spacing scale on web. */
+export const webSpace = scaleAll(space);
+
+/** Sizes with a job, on web. */
+export const webSize = scaleAll(size, WEB_UNSCALED_SIZES);
+
+/** Corner radii on web. */
+export const webRadius = scaleAll(radius);
+
+/**
+ * Type sizes on web, picked by hand at about 90% so each role keeps a step
+ * from the next (a formula lands `label` on `small`, and the title on the
+ * body's 14). Nothing goes under 11. Line heights are 90% of the phone's,
+ * to the whole pixel.
+ */
+const WEB_TYPE_SIZE = {
+  displayLarge: 28,
+  display: 26,
+  displaySmall: 22,
+  heading: 20,
+  title: 16,
+  bodyLarge: 14,
+  body: 14,
+  label: 13,
+  meta: 12,
+  small: 11,
+  caption: 11,
+} as const satisfies Record<TypeRoleName, number>;
+
+/** The type roles on web: the phone's, at web's scale. */
+export const webType = Object.fromEntries(
+  Object.entries(type).map(([key, role]) => [
+    key,
+    {
+      ...role,
+      size: WEB_TYPE_SIZE[key as TypeRoleName],
+      lineHeight: Math.round(role.lineHeight * WEB_SCALE),
+    },
+  ]),
+) as { readonly [K in TypeRoleName]: TypeRole };
 
 /* -------------------------------------------------------------------------- */
 /* Elevation, layers, opacity                                                  */

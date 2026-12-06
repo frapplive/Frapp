@@ -309,7 +309,7 @@ export function MoreMenu({
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /** As tall as an icon button: `base` (36), or `small` (32). */
+  /** As tall as an icon button: `base` (32 on web), or `small` (28). */
   size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
   onOpenChange?: (open: boolean) => void;
