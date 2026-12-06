@@ -10,6 +10,10 @@ import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
+import {
+  FORMAL_CHAT_DENSITY,
+  syncLockedChannels,
+} from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -38,6 +42,7 @@ import {
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
+import { useChatDensity } from "@/lib/chat/chat-density";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -58,6 +63,8 @@ type ScreenChannel = {
   is_read_only?: boolean;
   is_audit_log?: boolean;
   archived_at?: string | null;
+  /** Always formal (#3787): everyone sees it in Cozy. */
+  display_locked?: boolean | null;
 };
 
 /**
@@ -85,6 +92,11 @@ export function ChannelScreen({ channelId }: { channelId: string }) {
     [channels.data, channelId],
   );
   const name = channel?.name ?? "";
+  // Which channels are Always formal, for the density every row reads
+  // (`resolveChannelDensity`). Today's chat copies them from its own list.
+  useEffect(() => {
+    if (channels.data) syncLockedChannels(channels.data as ScreenChannel[]);
+  }, [channels.data]);
   return (
     <ConversationFrame
       header={
@@ -189,9 +201,16 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const flairOn = useHolidayFlair() && !namesPending;
   const candles = useHanukkahCandles();
 
+  // This phone's pick, the channel's own, or Cozy when it is Always formal.
+  // The channel's own flag is read here too, so its first frame is already
+  // formal before the locks are copied into the shared store.
+  const picked = useChatDensity(channel.id);
+  const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
+      density,
       authorOf: (message: ChatMessage) => ({
         name: resolveAuthorLabel(message, nameFor, null),
         src: resolveAuthorAvatar(message, avatarFor, undefined),
@@ -206,6 +225,7 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
     }),
     [
       viewerId,
+      density,
       nameFor,
       avatarFor,
       avatarTintFor,
