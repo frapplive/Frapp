@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { CHAT_LINK_MESSAGE_PARAM, webAddressRow } from "@repo/validation";
+import { webAddressRow } from "@repo/validation";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { currentPathname } from "@/lib/current-pathname";
 import { webLinkTarget } from "@/lib/links/web-address-link";
@@ -19,9 +19,8 @@ const CONVERSATION_PAGES: readonly string[] = ["/chat", "/messages"];
  * conversation. Read through the same table every link on the phone is
  * (`webLinkTarget`), so only this build's own dashboard links count.
  *
- * The message a link names rides in the path, but the screen doesn't jump
- * to it yet: it opens on the channel's newest messages until the jump is
- * built (step 4d).
+ * The message a link names rides in the path, and the screen goes to it as
+ * it opens (`message-jump.ts`, #6993).
  *
  * A link to a direct conversation (`/messages?channel=…`) opens the same
  * screen (step 4e, #6981), which draws a direct conversation as Messages
@@ -36,10 +35,7 @@ export function channelLinkPath(href: string): string | null {
   const { channelId, threadRootId, focusMessageId } = target.params ?? {};
   if (!channelId) return null;
   if (threadRootId) return threadPath(channelId, threadRootId);
-  const path = channelPath(channelId);
-  return focusMessageId
-    ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(focusMessageId)}`
-    : path;
+  return channelPath(channelId, focusMessageId ?? undefined);
 }
 
 /**

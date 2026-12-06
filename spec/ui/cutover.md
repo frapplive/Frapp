@@ -498,7 +498,9 @@ holds, and who sees it, is the same section of `surfaces.md`. The shell's own pu
 the chapter's page, Search and Notifications, and the pilot adds a channel's conversation
 (`/x/channel`, #6851), with a thread (`/x/thread`) and the channel's members (`/x/members`) pushed
 over it, since the phone has no room for web's pane beside the conversation (#6979: a message's
-thread summary opens the thread, the channel's title opens its members), and #6720 adds Appearance
+thread summary opens the thread, the channel's title opens its members), a search inside the
+conversation (`/x/channel-search`) from the header's search and its pinned messages
+(`/x/channel-pinned`) from its More (#6993), and #6720 adds Appearance
 (`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever a tile of the plus starts) is a placeholder with a way
 back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
@@ -506,8 +508,8 @@ header, and the Messages tab the member's direct conversations, as web's Message
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`
 screen, with the way back to Messages and its own three dots. Where each thing opens is one table,
 `apps/mobile/frapp/shell/places.ts`. A link to a channel or a direct conversation tapped in a
-message's words there opens `/x/channel` on it (the message it names is carried in the path, and
-the jump to it is step 4d of #6851). Every other link leaves the app as it does today, a web page
+message's words there opens `/x/channel` on it, at the message it names (`frapp/chat/message-jump.ts`,
+#6993, by web's jump rules in `@repo/chat-core/jump`). Every other link leaves the app as it does today, a web page
 to the in-app browser and a `mailto:` to the mail app, a dashboard page included, until what it
 names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 and 4e).
 

@@ -37,7 +37,8 @@ import {
   useScreenChannel,
   type ScreenChannel,
 } from "./screen-channel";
-import { Composer } from "./composer";
+import { Composer, type ComposerSend } from "./composer";
+import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 
@@ -185,6 +186,9 @@ function Thread({
           notSent(error),
         ),
       discard: (message: ChatMessage) => discard(message.client_message_id),
+      // A card in a thread is drawn but not answered here yet (#7036).
+      act: null,
+      memberCount: null,
     }),
     [
       viewerId,
@@ -235,14 +239,22 @@ function Thread({
   ];
 
   const { send } = thread;
-  const sendDraft = useCallback(() => {
-    // Refused before it becomes a row (signed out): the words stay.
-    if (!viewerId) return;
-    const body = draft;
-    setDraft("");
-    atEnd.current = true;
-    void send(body).then(({ error }) => notSent(error));
-  }, [viewerId, draft, setDraft, send, notSent]);
+  const sendDraft = useCallback(
+    ({ body, mentionPicks }: ComposerSend) => {
+      // Refused before it becomes a row (signed out): the words stay.
+      if (!viewerId) return;
+      setDraft("");
+      atEnd.current = true;
+      // A reply keeps no draft record, so its `@` and `+` picks last as long
+      // as the screen does (#6996); a failed reply's picks are held for its
+      // Retry by `send` (#3835).
+      void send(body, undefined, mentionPicks).then(({ error }) =>
+        notSent(error),
+      );
+    },
+    [viewerId, setDraft, send, notSent],
+  );
+  const composerMentions = useComposerMentions(channelId);
 
   let body;
   if (!root && thread.metaError) {
@@ -375,6 +387,7 @@ function Thread({
               onDraft={setDraft}
               onSend={sendDraft}
               canSend={!!viewerId}
+              mentions={composerMentions}
               error={null}
               hold={isOffline ? SIDE_PANE_WORDS.offline : null}
               onTyping={thread.emitTyping}

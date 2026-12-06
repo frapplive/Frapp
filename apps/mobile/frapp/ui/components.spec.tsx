@@ -1522,6 +1522,29 @@ describe("the header", () => {
     expect(order()).toEqual([]);
   });
 
+  it("marks a door with a down chevron, or a right one where it pushes a screen", async () => {
+    const chevrons = () =>
+      tree!.root
+        .findAll((node) => (node.type as unknown) === "Feather")
+        .map((node) => node.props.name as string)
+        .filter((name) => name.startsWith("chevron"));
+    await draw(<Header title="Northfield" onTitle={vi.fn()} />);
+    expect(chevrons()).toEqual(["chevron-down"]);
+    await draw(
+      <Header
+        title="general"
+        lead="back"
+        onLead={vi.fn()}
+        onTitle={vi.fn()}
+        titleLabel="Members"
+        titleCue="open"
+      />,
+    );
+    expect(chevrons()).toEqual(["chevron-left", "chevron-right"]);
+    // The chevron is inside the door a screen reader reaches by its name.
+    expect(order()).toEqual(["Back", "Members"]);
+  });
+
   it("draws a search's field in the title's place, beside the way back", async () => {
     const onChange = vi.fn();
     await draw(

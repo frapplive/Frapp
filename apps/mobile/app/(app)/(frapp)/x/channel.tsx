@@ -1,15 +1,43 @@
-import { useLocalSearchParams } from "expo-router";
-import { CHANNEL_VIEW_WORDS, CHAT_LINK_CHANNEL_PARAM } from "@repo/validation";
+import { useCallback } from "react";
+import { useLocalSearchParams, useNavigation } from "expo-router";
+import {
+  CHANNEL_VIEW_WORDS,
+  CHAT_LINK_CHANNEL_PARAM,
+  CHAT_LINK_MESSAGE_PARAM,
+} from "@repo/validation";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
 import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
-/** One channel (#6851): `/x/channel?channel=<id>`, pushed over Chat. */
+/**
+ * One channel (#6851): `/x/channel?channel=<id>`, pushed over Chat, with
+ * `&message=<id>` to go to one message as it opens (#6993). The message
+ * comes off the route once the jump is over, so coming back doesn't jump
+ * again: off this screen's own route (`useNavigation`), never the global
+ * router's, which edits whichever screen is in front, and a jump can
+ * settle while another is pushed over this one.
+ */
 export default function NewFrappChannel() {
+  // This route's own navigation: its `setParams` names this route.
+  const navigation = useNavigation<{
+    setParams: (params: Partial<Record<string, string>>) => void;
+  }>();
   const params = useLocalSearchParams<{
     [CHAT_LINK_CHANNEL_PARAM]?: string | string[];
+    [CHAT_LINK_MESSAGE_PARAM]?: string | string[];
   }>();
   const channelId = firstParam(params[CHAT_LINK_CHANNEL_PARAM]);
+  const messageId = firstParam(params[CHAT_LINK_MESSAGE_PARAM]) ?? null;
+  const consumeMessage = useCallback(
+    () => navigation.setParams({ [CHAT_LINK_MESSAGE_PARAM]: undefined }),
+    [navigation],
+  );
   if (!channelId) return <EmptyLine line={CHANNEL_VIEW_WORDS.gone} />;
-  return <ChannelScreen channelId={channelId} />;
+  return (
+    <ChannelScreen
+      channelId={channelId}
+      messageId={messageId}
+      onMessageSettled={consumeMessage}
+    />
+  );
 }

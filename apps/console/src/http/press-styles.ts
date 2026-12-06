@@ -75,6 +75,7 @@ a.chip.on:active,button.chip.on:active{background:rgba(221,184,68,.26);color:#f3
 select.chip.pk:active{background:var(--held)}
 .sbr:active,a.sbr:active{background:rgba(255,255,255,.1);color:inherit}
 .sbh:active{color:#fff}
+.ref:active{color:#f3dc92}
 a.r:active,a.tb:active,a.tlr:active,summary.tlr:active,summary.tb:active,summary.r:active,.so:active,.fin>summary:active{background:${ROW_DOWN};color:inherit}
 summary.sec:active,details>summary:not([class]):active{color:#f5f5f5}
 button.opt:active{background:${ROW_DOWN};border-color:rgba(255,255,255,.5);transform:scale(.99)}

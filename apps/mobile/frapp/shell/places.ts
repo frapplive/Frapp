@@ -1,6 +1,7 @@
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import {
   CHAT_LINK_CHANNEL_PARAM,
+  CHAT_LINK_MESSAGE_PARAM,
   NEW_ACTION_LABELS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -85,6 +86,10 @@ export const SHELL_PATHS = {
   thread: "/x/thread",
   /** A channel's members, pushed over it (#6979): `membersPath`. */
   members: "/x/members",
+  /** A search inside a conversation, pushed over it (#6993). */
+  channelSearch: "/x/channel-search",
+  /** A conversation's pinned messages, pushed over it (#6993). */
+  channelPinned: "/x/channel-pinned",
   notifications: "/x/notifications",
   ask: "/x/ask",
   settings: "/x/settings",
@@ -105,8 +110,13 @@ export const SHELL_PATHS = {
  * today's thread (`app/(app)/chat.tsx`) until a later step of #6851 points
  * it here.
  */
-export function channelPath(channelId: string): string {
-  return `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+export function channelPath(channelId: string, messageId?: string): string {
+  const path = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+  // A message to go to as it opens (#6993): a link's, or a search hit's in
+  // another conversation.
+  return messageId
+    ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
+    : path;
 }
 
 /** The address's name for a thread's first message, beside `channel`. */
@@ -124,6 +134,16 @@ export function threadPath(channelId: string, rootId: string): string {
 /** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
 export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The path of a search inside one conversation (#6993). */
+export function channelSearchPath(channelId: string): string {
+  return `${SHELL_PATHS.channelSearch}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The path of one conversation's pinned messages (#6993). */
+export function channelPinnedPath(channelId: string): string {
+  return `${SHELL_PATHS.channelPinned}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
 /** Where a notification leads, by the place the shared rule names. */

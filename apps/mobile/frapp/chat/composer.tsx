@@ -1,8 +1,39 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
-import { COMPOSER_WORDS } from "@repo/validation";
+import { useRef, useState } from "react";
+import {
+  type GestureResponderEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import {
+  COMPOSER_WORDS,
+  type DraftPicks,
+  type MentionPick,
+} from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
+import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
+import { touchReach } from "../ui/touch";
+import type { ComposerAttach } from "./composer-attach";
+import { GifPicker } from "./gif-picker";
+import { MentionList } from "./mention-list";
+import { StagedPhotos } from "./staged-photos";
+import { type ComposerMentions, useMentionList } from "./use-mention-list";
+
+const PLUS_REACH = touchReach(size.controlSmall, { width: size.controlSmall });
+
+/** What a send hands the channel: the body, and what the `@` and `+` wrote. */
+export type ComposerSend = {
+  /** The words, each `+` label picked as its record's token. */
+  body: string;
+  /** The people picked with `@` that the words still name (#3835). */
+  mentionPicks: MentionPick[];
+  /** The words as typed, for the draft if the send can't be queued. */
+  restoreText: string;
+};
 
 /**
  * The one-row composer on the phone (#6851, the phone's half of
@@ -13,8 +44,18 @@ import { Symbol } from "../ui/symbol";
  * Offline it stays open: a message goes to the outbox and is sent when the
  * connection is back (realtime-resilience rule 6). A thread's reply has no
  * outbox, so there the screen passes `hold`: the line says why, and Send
- * waits while the field still takes words (web's `hold`). The plus, `@` and
- * `+` come in their own steps (4g, 4h).
+ * waits while the field still takes words (web's `hold`).
+ *
+ * The plus at the field's start (#6995, step 4g; R6Phones, "The plus,
+ * pressed") opens a small menu over it, not a sheet: Photo and GIF, in
+ * web's order and words. Photos wait above the field, going up at once,
+ * and Send waits for them, as on web; a GIF opens its own sheet and sends
+ * as its own message. Poll, Event and Task join the menu with their forms
+ * (4g2).
+ *
+ * `@` mentions a person or a role and `+` links an event, task or document
+ * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
+ * picks live in the channel's draft with its words (#6844).
  */
 export function Composer({
   placeholder,
@@ -23,27 +64,108 @@ export function Composer({
   onSend,
   canSend,
   error,
+  mentions,
+  draftPicks,
+  onDraftPicksChange,
   hold = null,
   onTyping,
+  attach = null,
 }: {
   /** "Message # Brothers". */
   placeholder: string;
   draft: string;
   onDraft: (body: string) => void;
   /** Sends the draft; the channel's hook empties it once queued. */
-  onSend: () => void;
+  onSend: (send: ComposerSend) => void;
   /** False until chat is ready on this phone (the viewer resolving). */
   canSend: boolean;
   /** A send the outbox refused, in plain words. */
   error: string | null;
+  /** Who `@` offers here (`useComposerMentions`). */
+  mentions: ComposerMentions | null | undefined;
+  /** The draft's `@` and `+` picks, kept with its words. */
+  draftPicks?: DraftPicks;
+  onDraftPicksChange?: (change: (held: DraftPicks) => DraftPicks) => void;
   /** Why Send waits (a thread's reply, offline), or `null`. */
   hold?: string | null;
   /** Each keystroke, for who-is-typing (a thread's). */
   onTyping?: () => void;
+  /** What the plus adds (`useComposerAttach`); without it, no plus. */
+  attach?: ComposerAttach | null;
 }) {
   const accent = useAccent();
-  const empty = draft.trim().length === 0;
-  const ready = canSend && !empty && !hold;
+  const field = useRef<TextInput>(null);
+  const list = useMentionList({
+    field,
+    text: draft,
+    write: onDraft,
+    mentions,
+    draftPicks,
+    onDraftPicksChange,
+  });
+  const send = () => {
+    // As web's: the words trimmed, then each `+` label as its token.
+    const shown = draft.trim();
+    onSend({
+      body: list.bodyFor(shown),
+      mentionPicks: list.picksFor(shown),
+      restoreText: shown,
+    });
+    list.clearPicks();
+  };
+  const plusButton = useRef<View>(null);
+  const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
+  const [pickingGif, setPickingGif] = useState(false);
+  // Photos and GIFs join a message only when one can be sent.
+  const takes = attach !== null && canSend && !hold;
+  const photos = takes ? attach.photos : [];
+  const gif = takes ? attach.gif : null;
+  // A picker that closed because GIFs went away doesn't come back on its
+  // own when they return.
+  if (!gif && pickingGif) setPickingGif(false);
+  // Nor does a menu whose plus went away (the send became held).
+  if (!takes && plusAt) setPlusAt(null);
+  const uploading = photos.some((photo) => photo.status === "uploading");
+  const empty = draft.trim().length === 0 && photos.length === 0;
+  const ready = canSend && !empty && !hold && !uploading;
+  const reason = empty
+    ? COMPOSER_WORDS.nothingToSend
+    : uploading
+      ? COMPOSER_WORDS.stillUploading
+      : undefined;
+
+  const entries: MenuEntry[] = takes
+    ? [
+        {
+          label: COMPOSER_WORDS.photo,
+          icon: "photo",
+          detail: attach.photoOff ?? undefined,
+          disabled: attach.photoOff !== null,
+          onSelect: attach.pickPhotos,
+        },
+        ...(gif
+          ? [
+              {
+                label: COMPOSER_WORDS.gif,
+                icon: "gif" as const,
+                detail: gif.off ?? undefined,
+                disabled: gif.off !== null,
+                onSelect: () => setPickingGif(true),
+              },
+            ]
+          : []),
+      ]
+    : [];
+  // Opens upward from the plus's top left corner, so the menu stands over
+  // it and the field, never under the keyboard.
+  const openPlus = (event: GestureResponderEvent) => {
+    const view = plusButton.current;
+    if (view && typeof view.measureInWindow === "function") {
+      view.measureInWindow((x, y) => setPlusAt({ x, y }));
+    } else {
+      setPlusAt({ x: event.nativeEvent.pageX, y: event.nativeEvent.pageY });
+    }
+  };
   return (
     <View style={styles.wrap}>
       {error ? (
@@ -56,11 +178,40 @@ export function Composer({
           {hold}
         </Text>
       ) : null}
-      <View style={styles.bar}>
+      {list.open ? (
+        <MentionList rows={list.rows} mentions={mentions} onPick={list.pick} />
+      ) : null}
+      {takes ? (
+        <StagedPhotos
+          photos={photos}
+          onRemove={attach.removePhoto}
+          onRetry={attach.retryPhoto}
+        />
+      ) : null}
+      <View style={[styles.bar, takes && styles.barWithPlus]}>
+        {takes ? (
+          <View ref={plusButton} collapsable={false}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={COMPOSER_WORDS.add}
+              accessibilityState={{ expanded: plusAt !== null }}
+              hitSlop={PLUS_REACH}
+              onPress={openPlus}
+              style={({ pressed }) => [
+                styles.plus,
+                (pressed || plusAt !== null) && styles.plusHeld,
+              ]}
+            >
+              <Symbol name="plus" tint={color.textMuted} />
+            </Pressable>
+          </View>
+        ) : null}
         <TextInput
+          ref={field}
           value={draft}
+          {...list.fieldProps}
           onChangeText={(body) => {
-            onDraft(body);
+            list.fieldProps.onChangeText(body);
             if (body) onTyping?.();
           }}
           placeholder={placeholder}
@@ -72,10 +223,10 @@ export function Composer({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={COMPOSER_WORDS.send}
-          accessibilityHint={empty ? COMPOSER_WORDS.nothingToSend : undefined}
+          accessibilityHint={reason}
           accessibilityState={{ disabled: !ready }}
           disabled={!ready}
-          onPress={onSend}
+          onPress={send}
           style={[
             styles.send,
             { backgroundColor: ready ? accent.primary : color.fillField },
@@ -88,6 +239,21 @@ export function Composer({
           />
         </Pressable>
       </View>
+      <Menu
+        at={plusAt}
+        entries={entries}
+        onClose={() => setPlusAt(null)}
+        side="above"
+        label={COMPOSER_WORDS.add}
+      />
+      {gif ? (
+        <GifPicker
+          open={pickingGif}
+          onClose={() => setPickingGif(false)}
+          provider={gif.provider}
+          onPick={gif.send}
+        />
+      ) : null}
     </View>
   );
 }
@@ -114,6 +280,16 @@ const styles = StyleSheet.create({
     borderColor: color.fieldEdge,
     backgroundColor: color.pane,
   },
+  // The plus sits at the field's start, so the bar's inset is the send's.
+  barWithPlus: { paddingLeft: space[1.5] },
+  plus: {
+    width: size.controlSmall,
+    height: size.controlSmall,
+    borderRadius: radius.full,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  plusHeld: { backgroundColor: color.fillActive },
   field: {
     flex: 1,
     ...text("body"),

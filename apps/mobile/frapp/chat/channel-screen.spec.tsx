@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
+  scrolledTo: [] as string[],
   channels: undefined as Record<string, unknown>[] | undefined,
   chat: {} as Record<string, unknown>,
   held: 0,
@@ -21,15 +22,28 @@ const state = vi.hoisted(() => ({
     unblocked: new Set<string>(),
     cleared: new Set<string>(),
   },
+  /** Draws the conversation again, as `useChatChannel`'s state would. */
+  rerender: (() => undefined) as () => void,
+  /** Who the composer's `@` offers (`useMentionPickerSources`). */
+  pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
   saved: new Set<string>(),
   bookmark: vi.fn(async () => undefined),
   unbookmark: vi.fn(async () => undefined),
-  report: vi.fn<
-    (input: unknown, handlers: { onSuccess: (result: unknown) => void }) => void
-  >(),
+  report:
+    vi.fn<
+      (
+        input: unknown,
+        handlers: { onSuccess: (result: unknown) => void },
+      ) => void
+    >(),
   markUnread: vi.fn(),
   copied: [] as string[],
+  /** The channel's members `useChannelMembers` read, and whether it ran. */
+  members: undefined as unknown[] | undefined,
+  membersEnabled: [] as boolean[],
+  /** The kit each card was drawn with (`MessageCard` is stood in for). */
+  cardKits: [] as Array<Record<string, unknown>>,
   /** What `useChatBackground` resolved for the channel, by channel id. */
   background: {} as Record<string, { paint: string; photo_url: null }>,
   /** A direct conversation's menu (#6981). */
@@ -94,6 +108,9 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
+    // The composer's plus (#6995): its own spec covers it.
+    useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
+    useGifAvailability: () => ({ available: false, provider: "" }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useBookmarkedMessageIds: () => state.saved,
     useBookmarkMessage: () => ({ mutateAsync: state.bookmark }),
@@ -121,7 +138,24 @@ vi.mock("@repo/hooks", async () => {
     useHolidayFlair: () => state.flairOn,
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
+    useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
+      // Only the screen's own count read passes options; the composer's `@`
+      // reads titles from the same list (as web's does), and isn't counted.
+      if (options) state.membersEnabled.push(options.enabled ?? true);
+      return { data: state.members };
+    },
     useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
+    useMentionPickerSources: () => ({
+      members: state.pickerMembers,
+      roles: [],
+    }),
+    useRecordMentionsOn: () => ({
+      tasks: false,
+      events: false,
+      documents: false,
+      any: false,
+    }),
+    useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -166,9 +200,47 @@ vi.mock("@/frapp/ui/toast", async () => ({
   )),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
-vi.mock("@/lib/chat/use-chat-channel", () => ({
-  useChatChannel: () => state.chat,
+// Records where the timeline scrolls: the stand-in list has no scroll of its
+// own to read back.
+vi.mock("@/lib/chat/use-jump-to-message", async () => {
+  const React = await vi.importActual<typeof import("react")>("react");
+  const actual = await vi.importActual<
+    typeof import("@/lib/chat/use-jump-to-message")
+  >("@/lib/chat/use-jump-to-message");
+  return {
+    ...actual,
+    useJumpToMessage: (...args: Parameters<typeof actual.useJumpToMessage>) => {
+      const jump = actual.useJumpToMessage(...args);
+      const { jumpToMessage } = jump;
+      const recorded = React.useCallback(
+        (id: string, placement?: Parameters<typeof jumpToMessage>[1]) => {
+          state.scrolledTo.push(id);
+          jumpToMessage(id, placement);
+        },
+        [jumpToMessage],
+      );
+      return { ...jump, jumpToMessage: recorded };
+    },
+  };
+});
+vi.mock("./message-card", () => ({
+  MessageCard: ({ kit }: { kit: Record<string, unknown> }) => {
+    state.cardKits.push(kit);
+    return null;
+  },
 }));
+vi.mock("@/lib/chat/use-chat-channel", async () => {
+  const { useReducer } = await import("react");
+  return {
+    // Draws again when a test's stand-in changes the channel's state, as
+    // the hook's own state would.
+    useChatChannel: () => {
+      const [, bump] = useReducer((count: number) => count + 1, 0);
+      state.rerender = bump;
+      return state.chat;
+    },
+  };
+});
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
     thread: {
@@ -188,6 +260,7 @@ import {
   CHANNEL_VIEW_WORDS,
   CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
+  CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
@@ -195,6 +268,7 @@ import {
   moreLabel,
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
+  taskMentionToken,
 } from "@repo/validation";
 import {
   DELETE_MESSAGE_CONFIRM_LABEL,
@@ -232,6 +306,13 @@ import {
   setChatDensity,
 } from "@/lib/chat/chat-density";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
+import { requestJump, resetJumpRequests } from "@/frapp/chat/jump-request";
+import { channelPinnedPath, channelSearchPath } from "@/frapp/shell/places";
+import {
+  JUMP_MAX_OLDER_PAGES,
+  JUMP_SEEKING_COPY,
+  UNREACHABLE_COPY,
+} from "@repo/chat-core/jump";
 import { color, radius } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -291,7 +372,11 @@ describe("a channel on the phone", () => {
     state.roleColors = {};
     state.toasts = [];
     state.background = {};
+    state.pickerMembers = [];
     state.pinnedIds = new Set();
+    state.members = undefined;
+    state.membersEnabled = [];
+    state.cardKits = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -306,10 +391,14 @@ describe("a channel on the phone", () => {
       isLoadingOlder: false,
       olderError: false,
       loadOlder: vi.fn(async () => undefined),
+      loadNewer: vi.fn(async () => 0),
       viewerId: "u2",
       canSend: true,
       draft: "",
       setDraft: vi.fn(),
+      photos: [],
+      draftPicks: { people: [], links: [] },
+      setDraftPicks: vi.fn(),
       send: vi.fn(async () => true),
       sendError: null,
       connection: "live",
@@ -321,21 +410,28 @@ describe("a channel on the phone", () => {
       clearReactionError: vi.fn(),
       setPinned: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),
+      act: vi.fn(async () => undefined),
+      actionError: null,
+      clearActionError: vi.fn(),
     };
     state.permissions = [];
     state.saved = new Set();
     state.copied = [];
+    state.scrolledTo = [];
+    resetJumpRequests();
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
   });
 
-  const draw = async () => {
+  const draw = async (
+    props: Partial<Parameters<typeof ChannelScreen>[0]> = {},
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ChannelScreen channelId="ch1" />
+          <ChannelScreen channelId="ch1" {...props} />
         </FrappUi>,
       );
     });
@@ -354,6 +450,82 @@ describe("a channel on the phone", () => {
     screenText(tree!)
       .split("\n")
       .filter((line) => line === words).length;
+
+  describe("a card's answers", () => {
+    const POLL = {
+      question: "formal date",
+      options: [
+        { id: "a", label: "april 11" },
+        { id: "b", label: "april 18" },
+      ],
+    };
+    const withPoll = () =>
+      (state.chat.messages as ChatMessage[]).push(
+        message("u1", "formal date", "2026-12-04T18:06:00Z", {
+          kind: "poll",
+          payload: POLL,
+          actions: [],
+        } as Partial<ChatMessage>),
+      );
+    const lastKit = () => state.cardKits[state.cardKits.length - 1]!;
+
+    it("sends a vote through the channel's own act, and counts its readers", async () => {
+      state.members = [{}, {}, {}];
+      withPoll();
+      await draw();
+      const kit = lastKit();
+      expect(kit.memberCount).toBe(3);
+      const poll = (state.chat.messages as ChatMessage[]).at(-1)!;
+      (kit.act as (m: ChatMessage, t: string, p: object) => void)(
+        poll,
+        "vote",
+        { option_id: "a" },
+      );
+      expect(state.chat.act).toHaveBeenCalledWith(poll.id, "vote", {
+        option_id: "a",
+      });
+    });
+
+    it("answers nothing in the audit log", async () => {
+      state.channels = [
+        {
+          id: "ch1",
+          name: "audit-log",
+          type: "TEXT",
+          can_post: false,
+          is_audit_log: true,
+        },
+      ];
+      withPoll();
+      await draw();
+      expect(lastKit().act).toBeNull();
+    });
+
+    it("counts a direct conversation's own people, without reading members", async () => {
+      state.channels = [
+        {
+          id: "ch1",
+          name: "Sam",
+          type: "DM",
+          can_post: true,
+          member_ids: ["u1", "u2"],
+        },
+      ];
+      state.members = [{}, {}, {}, {}];
+      withPoll();
+      await draw();
+      expect(lastKit().memberCount).toBe(2);
+      expect(state.membersEnabled.length).toBeGreaterThan(0);
+      expect(state.membersEnabled.every((on) => on === false)).toBe(true);
+    });
+
+    it("says when a vote didn't go through, once", async () => {
+      state.chat.actionError = "This poll is closed.";
+      await draw();
+      expect(state.toasts).toEqual(["This poll is closed."]);
+      expect(state.chat.clearActionError).toHaveBeenCalledTimes(1);
+    });
+  });
 
   it("draws one name for each run of a sender's messages", async () => {
     await draw();
@@ -433,7 +605,68 @@ describe("a channel on the phone", () => {
     await draw();
     expect(send().props.disabled).toBe(false);
     await press(COMPOSER_WORDS.send);
-    expect(state.chat.send).toHaveBeenCalledWith("On my way");
+    expect(state.chat.send).toHaveBeenCalledWith("On my way", {
+      mentionPicks: null,
+      restoreText: "On my way",
+    });
+  });
+
+  it("keeps an @ pick in the channel's draft and sends it beside the words (#6996)", async () => {
+    state.pickerMembers = [{ user_id: "u1", display_name: "Jordan Ellis" }];
+    // The channel's draft, as `useChatChannel` keeps it (#6844).
+    state.chat = {
+      ...state.chat,
+      setDraft: vi.fn((body: string) => {
+        state.chat = { ...state.chat, draft: body };
+        state.rerender();
+      }),
+      setDraftPicks: vi.fn((change: (held: unknown) => unknown) => {
+        state.chat = {
+          ...state.chat,
+          draftPicks: change(state.chat.draftPicks),
+        };
+        state.rerender();
+      }),
+    };
+    await draw();
+    const field = () =>
+      tree!.root.find((node) => (node.type as unknown) === "TextInput");
+    await act(async () => field().props.onFocus());
+    await act(async () => field().props.onChangeText("ride? @jo"));
+    const row = tree!.root.find(
+      (node) =>
+        node.props.testID === "mention-row-member-u1" &&
+        (node.type as unknown) === "Pressable",
+    );
+    await act(async () => row.props.onPress());
+    expect(state.chat.draft).toBe("ride? @Jordan Ellis ");
+    expect(state.chat.draftPicks).toEqual({
+      people: [{ user_id: "u1", label: "Jordan Ellis" }],
+      links: [],
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(state.chat.send).toHaveBeenCalledWith("ride? @Jordan Ellis", {
+      mentionPicks: [{ user_id: "u1", label: "Jordan Ellis" }],
+      restoreText: "ride? @Jordan Ellis",
+    });
+  });
+
+  it("sends a draft's + pick as its token, and keeps its label for the draft if it can't queue (#6996)", async () => {
+    const TASK = "11111111-1111-4111-8111-111111111111";
+    state.chat = {
+      ...state.chat,
+      draft: "see +Ride list",
+      draftPicks: {
+        people: [],
+        links: [{ kind: "task", id: TASK, label: "+Ride list" }],
+      },
+    };
+    await draw();
+    await press(COMPOSER_WORDS.send);
+    expect(state.chat.send).toHaveBeenCalledWith(
+      `see ${taskMentionToken(TASK)}`,
+      { mentionPicks: null, restoreText: "see +Ride list" },
+    );
   });
 
   it("names the channel in the composer's placeholder", async () => {
@@ -781,9 +1014,9 @@ describe("a channel on the phone", () => {
         { messageId: "m1", reason: reason.reason, details: "" },
         expect.anything(),
       );
-      expect(state.toasts.some((line) => line.startsWith(REPORT_SENT_TITLE))).toBe(
-        true,
-      );
+      expect(
+        state.toasts.some((line) => line.startsWith(REPORT_SENT_TITLE)),
+      ).toBe(true);
       expect(screenText(tree!)).not.toContain(REPORT_FORM_TITLE);
     });
 
@@ -1103,6 +1336,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis");
       expect(menuRows()).toEqual([
+        CONVERSATION_MENU_WORDS.pinnedMessages,
         NOTIFY_ROW,
         CONVERSATION_MENU_WORDS.pinToTop,
         HIDE_CONVERSATION_LABEL,
@@ -1115,6 +1349,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis, Ava Stone");
       expect(menuRows()).toEqual([
+        CONVERSATION_MENU_WORDS.pinnedMessages,
         NOTIFY_ROW,
         CONVERSATION_MENU_WORDS.unpinFromTop,
         CONVERSATION_MENU_WORDS.leave,
@@ -1260,6 +1495,160 @@ describe("a channel on the phone", () => {
         ).toBe(true);
         act(() => tree?.unmount());
       }
+    });
+  });
+
+  describe("Search, Pinned and going to a message (#6993)", () => {
+    const litRows = () =>
+      tree!.root
+        .findAll(
+          (node) =>
+            node.props.lit === true &&
+            (node.props.message as ChatMessage | undefined)?.id !== undefined,
+        )
+        .map((node) => (node.props.message as ChatMessage).id);
+    const openChannelMore = async () => {
+      const node = pressables().find(
+        (each) => each.props.accessibilityLabel === moreLabel("general"),
+      );
+      if (!node) throw new Error("No More for the channel");
+      await act(async () =>
+        node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+      );
+    };
+
+    it("pushes a search inside the channel from the header's search", async () => {
+      await draw();
+      await press(SIDE_PANE_WORDS.search);
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        channelSearchPath("ch1"),
+      );
+    });
+
+    it("holds the channel's pinned messages in its More, and pushes them", async () => {
+      await draw();
+      await openChannelMore();
+      const rows = tree!.root
+        .findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.accessibilityRole === "menuitem",
+        )
+        .map((node) => node.props.accessibilityLabel as string);
+      expect(rows).toEqual([CONVERSATION_MENU_WORDS.pinnedMessages]);
+      await press(CONVERSATION_MENU_WORDS.pinnedMessages);
+      expect(expoRouter.useRouter().push).toHaveBeenCalledWith(
+        channelPinnedPath("ch1"),
+      );
+    });
+
+    it("marks the channel's title as a door with a right chevron", async () => {
+      await draw();
+      const chevrons = tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Feather" &&
+          node.props.name === "chevron-right",
+      );
+      expect(chevrons).toHaveLength(1);
+      expect(
+        tree!.root.findAll(
+          (node) =>
+            (node.type as unknown) === "Feather" &&
+            node.props.name === "chevron-down",
+        ),
+      ).toHaveLength(0);
+    });
+
+    it("goes to a loaded message the route names, lights it, and takes the name off", async () => {
+      const settled = vi.fn();
+      await draw({ messageId: "m2", onMessageSettled: settled });
+      expect(litRows()).toEqual(["m2"]);
+      // Scrolled to once, not again on the redraws that follow.
+      expect(state.scrolledTo).toEqual(["m2"]);
+      expect(settled).toHaveBeenCalledTimes(1);
+      // It was loaded: nothing read for it.
+      expect(state.chat.loadNewer).not.toHaveBeenCalled();
+      expect(state.chat.loadOlder).not.toHaveBeenCalled();
+    });
+
+    it("says it is looking while it reads for a message that isn't loaded", async () => {
+      (state.chat as { loadNewer: () => Promise<number> }).loadNewer = vi.fn(
+        () => new Promise<number>(() => undefined),
+      );
+      await draw({ messageId: "elsewhere", onMessageSettled: vi.fn() });
+      expect(screenText(tree!)).toContain(JUMP_SEEKING_COPY);
+    });
+
+    it("reads forward first, then pages back within the bound, then says it is further back", async () => {
+      state.chat.hasOlder = true;
+      const settled = vi.fn();
+      await draw({ messageId: "elsewhere", onMessageSettled: settled });
+      for (let i = 0; i <= JUMP_MAX_OLDER_PAGES; i += 1) {
+        await act(async () => undefined);
+      }
+      expect(state.chat.loadNewer).toHaveBeenCalledTimes(1);
+      expect(state.chat.loadOlder).toHaveBeenCalledTimes(JUMP_MAX_OLDER_PAGES);
+      expect(screenText(tree!)).toContain(UNREACHABLE_COPY.far);
+      expect(settled).toHaveBeenCalled();
+    });
+
+    it("says a message is gone when the history runs out without it, and Dismiss clears it", async () => {
+      await draw({ messageId: "elsewhere", onMessageSettled: vi.fn() });
+      await act(async () => undefined);
+      expect(screenText(tree!)).toContain(UNREACHABLE_COPY.missing);
+      await press(CONTROL_WORDS.dismiss);
+      expect(screenText(tree!)).not.toContain(UNREACHABLE_COPY.missing);
+    });
+
+    it("keeps the New line from scrolling over a jump", async () => {
+      // Unread from Sam's message on: the New line would be landed on.
+      state.mark = { lastReadAt: "2026-12-04T18:02:00Z", count: 1 };
+      state.chat = { ...state.chat, viewerId: "u9" };
+      await draw({ messageId: "m1", onMessageSettled: vi.fn() });
+      expect(screenText(tree!)).toContain(MESSAGE_WORDS.newDivider);
+      expect(state.scrolledTo).toEqual(["m1"]);
+    });
+
+    it("says a failed forward read failed, and leaves the channel's own load alone", async () => {
+      (state.chat as { loadNewer: () => Promise<null> }).loadNewer = vi.fn(
+        async () => null,
+      );
+      await draw({ messageId: "elsewhere", onMessageSettled: vi.fn() });
+      await act(async () => undefined);
+      expect(screenText(tree!)).toContain(UNREACHABLE_COPY.error);
+      expect(screenText(tree!)).not.toContain(UNREACHABLE_COPY.unloaded);
+    });
+
+    it("takes an ask only while it is the screen in front", async () => {
+      await draw();
+      act(() => blur());
+      await act(async () => requestJump("ch1", "m2"));
+      expect(litRows()).toEqual([]);
+      await act(async () => refocus());
+      expect(litRows()).toEqual(["m2"]);
+    });
+
+    it("takes an ask once: drawn again, it doesn't go there again", async () => {
+      requestJump("ch1", "m3");
+      await draw();
+      expect(litRows()).toEqual(["m3"]);
+      act(() => tree?.unmount());
+      await draw();
+      expect(litRows()).toEqual([]);
+    });
+
+    it("goes to a message a screen over it asked for, and only this channel's", async () => {
+      await draw();
+      await act(async () => requestJump("other", "m1"));
+      expect(litRows()).toEqual([]);
+      await act(async () => requestJump("ch1", "m1"));
+      expect(litRows()).toEqual(["m1"]);
+    });
+
+    it("takes an ask left before it was drawn", async () => {
+      requestJump("ch1", "m3");
+      await draw();
+      expect(litRows()).toEqual(["m3"]);
     });
   });
 });
