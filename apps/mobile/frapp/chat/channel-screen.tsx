@@ -40,6 +40,7 @@ import {
   useMyPermissions,
   useViewerUserId,
 } from "@repo/hooks";
+import type { CreateKind } from "@repo/hooks/create-drafts";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
@@ -62,6 +63,7 @@ import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import {
   channelPinnedPath,
   channelSearchPath,
+  createPath,
   membersPath,
   threadPath,
   type TabKey,
@@ -623,11 +625,17 @@ function Conversation({
     });
   }, [channelId, canSend, viewerId, send, setDraft]);
   const composerMentions = useComposerMentions(channel.id);
+  // The plus's Poll (#7037) opens its form pushed over the conversation.
+  const openCreate = useCallback(
+    (kind: CreateKind) => router.push(createPath(channel.id, kind)),
+    [router, channel.id],
+  );
   const attach = useComposerAttach(
     chat,
     channel.id,
     followSend,
     takeGifReply,
+    openCreate,
   );
 
   if (chat.unavailable) {

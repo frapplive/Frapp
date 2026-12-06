@@ -57,7 +57,7 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
-import type { CreateKind } from "./create-drafts";
+import type { CreateKind } from "@repo/hooks/create-drafts";
 import { EmojiPicker } from "./emoji-picker";
 import { GifPicker, GifSymbol } from "./gif-picker";
 import {

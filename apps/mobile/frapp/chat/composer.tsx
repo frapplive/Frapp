@@ -14,10 +14,13 @@ import {
 import { useRecordMentionLabelFor } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { forwardFailureBody } from "@repo/hooks/forward-destinations";
+import { plusMenuModel } from "@repo/chat-core/plus-menu";
+import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   apiTextLength,
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
+  CREATE_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
   type DraftPicks,
@@ -29,7 +32,7 @@ import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
 import { useAccent } from "../ui/provider";
-import { Symbol } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import type { ComposerAttach } from "./composer-attach";
 import { GifPicker } from "./gif-picker";
@@ -38,6 +41,13 @@ import { StagedPhotos } from "./staged-photos";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 
 const PLUS_REACH = touchReach(size.controlSmall, { width: size.controlSmall });
+
+/** Each form's row symbol, as web's `CREATE_ICONS`. */
+const CREATE_SYMBOLS: Record<CreateKind, SymbolName> = {
+  poll: "poll",
+  event: "event",
+  task: "task",
+};
 
 /** What a send hands the channel: the body, and what the `@` and `+` wrote. */
 export type ComposerSend = {
@@ -64,8 +74,11 @@ export type ComposerSend = {
  * pressed") opens a small menu over it, not a sheet: Photo and GIF, in
  * web's order and words. Photos wait above the field, going up at once,
  * and Send waits for them, as on web; a GIF opens its own sheet and sends
- * as its own message. Poll, Event and Task join the menu with their forms
- * (4g2).
+ * as its own message. Poll follows (#7037, step 4g2; Event and Task in
+ * 4g3), by the shared `plusMenuModel`: greyed with its reason, or marked
+ * "Draft" while its form keeps one, and opening its form pushed over the
+ * conversation. Where a GIF is all the plus holds (a thread's reply), the
+ * plus opens the picker itself rather than a menu of one, as web's does.
  *
  * `@` mentions a person or a role and `+` links an event, task or document
  * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
@@ -335,8 +348,7 @@ export function Composer({
   if (!takes && plusAt) setPlusAt(null);
   const uploading = photos.some((photo) => photo.status === "uploading");
   // A forward goes with or without a note.
-  const empty =
-    !forwarding && text.trim().length === 0 && photos.length === 0;
+  const empty = !forwarding && text.trim().length === 0 && photos.length === 0;
   const ready =
     canSend &&
     !empty &&
@@ -360,15 +372,40 @@ export function Composer({
     !(needs && !hold && !busy) &&
     !(editing && empty && sending === null);
 
+  // The forms' rows, by the shared model, as web's composer builds them:
+  // never while editing, forwarding, held or waiting on a send, as Photo
+  // and GIF aren't.
+  const create = takes ? attach.create : null;
+  const createRows = create
+    ? plusMenuModel({
+        ...create.context,
+        replying: target?.kind === "reply",
+        attachmentNoun: "photo",
+        attachmentsStaged: photos.length,
+        // Only the rows are read: Photo counts its own limit.
+        attachmentLimit: Number.MAX_SAFE_INTEGER,
+      }).rows.flatMap((row) =>
+        row.command === "poll" ||
+        row.command === "event" ||
+        row.command === "task"
+          ? [{ kind: row.command, label: row.label, why: row.disabledReason }]
+          : [],
+      )
+    : [];
+  const pickPhotos = takes ? attach.pickPhotos : null;
   const entries: MenuEntry[] = takes
     ? [
-        {
-          label: COMPOSER_WORDS.photo,
-          icon: "photo",
-          detail: attach.photoOff ?? undefined,
-          disabled: attach.photoOff !== null,
-          onSelect: attach.pickPhotos,
-        },
+        ...(pickPhotos
+          ? [
+              {
+                label: COMPOSER_WORDS.photo,
+                icon: "photo" as const,
+                detail: attach.photoOff ?? undefined,
+                disabled: attach.photoOff !== null,
+                onSelect: pickPhotos,
+              },
+            ]
+          : []),
         ...(gif
           ? [
               {
@@ -380,11 +417,29 @@ export function Composer({
               },
             ]
           : []),
+        ...createRows.map(({ kind, label, why }): MenuEntry => ({
+          label,
+          icon: CREATE_SYMBOLS[kind],
+          detail:
+            why ??
+            (create?.drafts.has(kind) ? CREATE_CARD_WORDS.draft : undefined),
+          disabled: why !== null,
+          onSelect: () => create?.onOpen(kind),
+        })),
       ]
     : [];
+  // A GIF is all this plus holds (a thread's reply): it opens the picker
+  // itself, and is named for it. With no GIF it could open (offline, none
+  // set up), no plus.
+  const gifOnly = pickPhotos === null && createRows.length === 0;
+  const hasPlus = takes && (!gifOnly || (gif !== null && gif.off === null));
   // Opens upward from the plus's top left corner, so the menu stands over
   // it and the field, never under the keyboard.
   const openPlus = (event: GestureResponderEvent) => {
+    if (gifOnly) {
+      setPickingGif(true);
+      return;
+    }
     const view = plusButton.current;
     if (view && typeof view.measureInWindow === "function") {
       view.measureInWindow((x, y) => setPlusAt({ x, y }));
@@ -481,18 +536,23 @@ export function Composer({
           {heldLine}
         </Text>
       ) : null}
-      <View style={[styles.bar, takes && styles.barWithPlus]}>
-        {takes ? (
+      <View style={[styles.bar, hasPlus && styles.barWithPlus]}>
+        {hasPlus ? (
           <View ref={plusButton} collapsable={false}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={COMPOSER_WORDS.add}
-              accessibilityState={{ expanded: plusAt !== null }}
+              accessibilityLabel={
+                gifOnly ? COMPOSER_WORDS.sendGif : COMPOSER_WORDS.add
+              }
+              accessibilityState={{
+                expanded: gifOnly ? pickingGif : plusAt !== null,
+              }}
               hitSlop={PLUS_REACH}
               onPress={openPlus}
               style={({ pressed }) => [
                 styles.plus,
-                (pressed || plusAt !== null) && styles.plusHeld,
+                (pressed || plusAt !== null || (gifOnly && pickingGif)) &&
+                  styles.plusHeld,
               ]}
             >
               <Symbol name="plus" tint={color.textMuted} />

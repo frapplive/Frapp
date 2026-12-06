@@ -1,3 +1,4 @@
+import type { PlusMenuModuleStatus } from "@repo/chat-core/plus-menu";
 import { pollsGateOf, type PollsGate } from "@repo/chat-core/polls";
 import {
   paidWriteHold,
@@ -22,6 +23,20 @@ export function usePollsGate(): { gate: PollsGate; retry: () => void } {
     }),
     retry: read.retry,
   };
+}
+
+/**
+ * Which of the chapter's modules are on, and where that read stands, for
+ * the plus's rows (#7037): the same read as `usePollsGate`, as web's
+ * `useChapterModules` gives its plus.
+ */
+export function useChapterModules(): {
+  status: PlusMenuModuleStatus;
+  isEnabled: (moduleKey: string) => boolean;
+} {
+  const chapter = useCurrentChapter();
+  const read = useChapterModulesRead(chapter, useConnection().isOffline);
+  return { status: read.status, isEnabled: read.isEnabled };
 }
 
 /**

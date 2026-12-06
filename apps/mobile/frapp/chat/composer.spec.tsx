@@ -9,6 +9,9 @@ const state = vi.hoisted(() => ({
   picks: [] as number[],
   uploads: [] as { channelId: string; uri: string }[],
   toasts: [] as string[],
+  permissions: ["polls:create"] as string[] | undefined,
+  permissionsFailed: false,
+  modules: "ready" as "ready" | "loading" | "offline" | "error",
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -17,6 +20,19 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
+  // The plus's Poll row (4g2): the member's role and the chapter's modules.
+  useMyPermissions: () => ({
+    data: state.permissions ? { permissions: state.permissions } : undefined,
+    isError: state.permissionsFailed,
+  }),
+  useCurrentChapter: () => ({ data: null, fetchStatus: "idle" }),
+  useChapterModulesRead: () => ({
+    status: state.modules,
+    isEnabled: () => true,
+    pollsEnabled: true,
+    retry: vi.fn(),
+  }),
+  paidWriteHold: () => ({ hold: null, loading: false }),
   useRequestChatUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useGifAvailability: () => ({
     available: state.gifsAvailable,
@@ -87,11 +103,13 @@ vi.mock("@/frapp/ui/toast", async () => ({
 import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
+  CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
   taskMentionToken,
   tooLongRefusal,
 } from "@repo/validation";
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
+import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
 import { opacity } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -122,6 +140,26 @@ function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
     removePhoto: vi.fn(),
     retryPhoto: vi.fn(),
     gif: { provider: "KLIPY", send: vi.fn(), off: null },
+    create: null,
+    ...over,
+  };
+}
+
+/** The plus's forms as the channel screen hands them (4g2): Poll, ready. */
+function createOf(
+  over: Partial<NonNullable<ComposerAttach["create"]>> = {},
+): NonNullable<ComposerAttach["create"]> {
+  return {
+    context: {
+      rows: ["poll"],
+      forms: [{ command: "poll", roleAllows: true }],
+      moduleStatus: "ready",
+      isModuleEnabled: () => true,
+      offline: false,
+      roleRetryHint: "",
+    },
+    drafts: new Set(),
+    onOpen: vi.fn(),
     ...over,
   };
 }
@@ -268,6 +306,75 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 
+  it("lists Poll after GIF, in web's order and words, and opens its form (4g2)", async () => {
+    const create = createOf();
+    await draw({ attach: attachOf({ create }) });
+    await press(COMPOSER_WORDS.add);
+    expect(menuRows()).toEqual([
+      COMPOSER_WORDS.photo,
+      COMPOSER_WORDS.gif,
+      "Poll",
+    ]);
+    await press("Poll");
+    expect(create.onOpen).toHaveBeenCalledWith("poll");
+  });
+
+  it("marks Poll Draft while its form keeps one", async () => {
+    await draw({
+      attach: attachOf({ create: createOf({ drafts: new Set(["poll"]) }) }),
+    });
+    await press(COMPOSER_WORDS.add);
+    expect(menuRows()).toContain(`Poll. ${CREATE_CARD_WORDS.draft}`);
+  });
+
+  it("greys Poll with the shared model's reason while a reply or a photo waits", async () => {
+    const create = createOf();
+    await draw({
+      attach: attachOf({ create }),
+      target: { kind: "reply", messageId: "m1", name: "Maya Kim", text: "Hi" },
+    });
+    await press(COMPOSER_WORDS.add);
+    expect(menuRows()).toContain("Poll. Not while replying");
+    await press("Poll. Not while replying");
+    expect(create.onOpen).not.toHaveBeenCalled();
+
+    await draw({
+      attach: attachOf({ create, photos: [photo("p1")] }),
+      target: null,
+    });
+    await press(COMPOSER_WORDS.add);
+    expect(menuRows()).toContain("Poll. Send the photo first");
+  });
+
+  it("leaves Poll out for a role that can't make one", async () => {
+    await draw({
+      attach: attachOf({
+        create: createOf({
+          context: {
+            ...createOf().context,
+            forms: [{ command: "poll", roleAllows: false }],
+          },
+        }),
+      }),
+    });
+    await press(COMPOSER_WORDS.add);
+    expect(menuRows()).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
+  });
+
+  it("opens the GIF sheet straight from the plus where a GIF is all it holds (a thread's reply)", async () => {
+    await draw({ attach: attachOf({ pickPhotos: null }) });
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
+    await press(COMPOSER_WORDS.sendGif);
+    expect(menuRows()).toEqual([]);
+    expect(byLabel(GIF_PICKER_WORDS.label)).not.toHaveLength(0);
+  });
+
+  it("draws no plus where a GIF is all it would hold and none can be sent", async () => {
+    await draw({ attach: attachOf({ pickPhotos: null, gif: null }) });
+    expect(byLabel(COMPOSER_WORDS.sendGif)).toHaveLength(0);
+    expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
+  });
+
   it("greys Send while the send needs something, and says what on a press (#6989)", async () => {
     const onSend = vi.fn();
     const said = () =>
@@ -353,12 +460,14 @@ describe("what the plus adds (useComposerAttach)", () => {
     chat,
     onSent,
     takeReply,
+    openCreate,
   }: {
     chat: Chat;
     onSent?: () => void;
     takeReply?: TakeReply;
+    openCreate?: (kind: "poll" | "event" | "task") => void;
   }) {
-    seen = useComposerAttach(chat, "ch1", onSent, takeReply);
+    seen = useComposerAttach(chat, "ch1", onSent, takeReply, openCreate);
     return null;
   }
   const chatOf = (over: Partial<Chat> = {}): Chat => ({
@@ -367,6 +476,7 @@ describe("what the plus adds (useComposerAttach)", () => {
     removePhoto: vi.fn(),
     retryPhoto: vi.fn(),
     sendGif: vi.fn(async () => ({ ok: true as const })),
+    viewerId: "u1",
     ...over,
   });
   const mount = async (chat: Chat) => {
@@ -382,11 +492,47 @@ describe("what the plus adds (useComposerAttach)", () => {
     state.picks = [];
     state.uploads = [];
     state.toasts = [];
+    state.permissions = ["polls:create"];
+    state.permissionsFailed = false;
+    state.modules = "ready";
+    forgetCreateDrafts();
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
     seen = null;
+  });
+
+  it("offers no forms without a way to open one", async () => {
+    const attach = await mount(chatOf());
+    expect(attach.create).toBeNull();
+  });
+
+  it("offers Poll alone for now, by the role, the modules and the connection (4g2)", async () => {
+    const openCreate = vi.fn();
+    await act(async () => {
+      tree = create(<Probe chat={chatOf()} openCreate={openCreate} />);
+    });
+    const made = seen!.create!;
+    expect(made.context.rows).toEqual(["poll"]);
+    expect(made.context.forms).toContainEqual({
+      command: "poll",
+      roleAllows: true,
+    });
+    expect(made.context.moduleStatus).toBe("ready");
+    expect(made.context.offline).toBe(false);
+    made.onOpen("poll");
+    expect(openCreate).toHaveBeenCalledWith("poll");
+  });
+
+  it("says which forms keep a draft in this channel, for this member", async () => {
+    keepCreateDraft("u1", "ch1", "poll", { question: "Rides?" });
+    keepCreateDraft("u1", "ch2", "event", { name: "Formal" });
+    keepCreateDraft("u2", "ch1", "task", { title: "Chairs" });
+    await act(async () => {
+      tree = create(<Probe chat={chatOf()} openCreate={vi.fn()} />);
+    });
+    expect([...seen!.create!.drafts]).toEqual(["poll"]);
   });
 
   it("stages the picked photos in this channel, each uploading to it", async () => {
@@ -396,7 +542,7 @@ describe("what the plus adds (useComposerAttach)", () => {
       photos: [{ previewUri: "file:///a.jpg", width: 1, height: 2, asset: {} }],
     };
     const attach = await mount(chat);
-    await act(async () => attach.pickPhotos());
+    await act(async () => attach.pickPhotos!());
     // Only as many as the message still holds.
     expect(state.picks).toEqual([2]);
     const staged = vi.mocked(chat.addPhotos).mock.calls[0]![0];
@@ -409,7 +555,7 @@ describe("what the plus adds (useComposerAttach)", () => {
   it("says why a pick was refused", async () => {
     state.pick = { status: "refused", reason: "Allow photo access." };
     const attach = await mount(chatOf());
-    await act(async () => attach.pickPhotos());
+    await act(async () => attach.pickPhotos!());
     expect(state.toasts).toEqual(["Allow photo access."]);
   });
 
@@ -418,7 +564,7 @@ describe("what the plus adds (useComposerAttach)", () => {
       chatOf({ photos: [photo("a"), photo("b"), photo("c")] }),
     );
     expect(attach.photoOff).toBe("Up to 3 photos");
-    await act(async () => attach.pickPhotos());
+    await act(async () => attach.pickPhotos!());
     expect(state.picks).toEqual([]);
   });
 
@@ -427,7 +573,7 @@ describe("what the plus adds (useComposerAttach)", () => {
     const attach = await mount(chatOf());
     expect(attach.photoOff).toBe("Reconnect first");
     expect(attach.gif!.off).toBe("Reconnect first");
-    await act(async () => attach.pickPhotos());
+    await act(async () => attach.pickPhotos!());
     expect(state.picks).toEqual([]);
   });
 
@@ -536,7 +682,8 @@ describe("a message waiting to be forwarded on the phone", () => {
   const byLabel = (label: string) =>
     tree!.root.findAll(
       (node) =>
-        typeof node.type === "string" && node.props.accessibilityLabel === label,
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === label,
     );
   const press = async (label: string) => {
     const [node] = byLabel(label);
@@ -765,7 +912,8 @@ describe("a reply or an edit waiting above the field on the phone", () => {
   const byLabel = (label: string) =>
     tree!.root.findAll(
       (node) =>
-        typeof node.type === "string" && node.props.accessibilityLabel === label,
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === label,
     );
   const press = async (label: string) => {
     const [node] = byLabel(label);
@@ -825,7 +973,11 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     await type("Count me in, with a car");
     expect(onDraft).not.toHaveBeenCalled();
     await press(COMPOSER_WORDS.saveEdit);
-    expect(onSaveEdit).toHaveBeenCalledWith("m2", "Count me in, with a car", []);
+    expect(onSaveEdit).toHaveBeenCalledWith(
+      "m2",
+      "Count me in, with a car",
+      [],
+    );
     expect(onCancelTarget).toHaveBeenCalledOnce();
     // The draft comes back when the edit has gone.
     await draw({ target: null, draft: "Half a thought", onDraft });
@@ -865,9 +1017,9 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     expect(onCancelTarget).not.toHaveBeenCalled();
     expect(said()).toContain(COMPOSER_WORDS.editing);
     expect(field().props.value).toBe("Count me out");
-    expect(byLabel(COMPOSER_WORDS.saveEdit)[0]!.props.accessibilityState).toEqual(
-      { disabled: false },
-    );
+    expect(
+      byLabel(COMPOSER_WORDS.saveEdit)[0]!.props.accessibilityState,
+    ).toEqual({ disabled: false });
     expect(said()).toMatch(/try again/i);
   });
 
@@ -902,11 +1054,7 @@ describe("a reply or an edit waiting above the field on the phone", () => {
     await type("Count me in, @Maya Kim");
     await press(COMPOSER_WORDS.saveEdit);
     // The draft's pick of Maya isn't the edit's: nobody was picked here.
-    expect(onSaveEdit).toHaveBeenCalledWith(
-      "m2",
-      "Count me in, @Maya Kim",
-      [],
-    );
+    expect(onSaveEdit).toHaveBeenCalledWith("m2", "Count me in, @Maya Kim", []);
     expect(onDraftPicksChange).not.toHaveBeenCalled();
   });
 });
