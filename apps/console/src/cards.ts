@@ -399,7 +399,7 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
       const builds = option !== null && card.options[option]?.builds === true && card.planId !== null;
       if (builds && card.state === "open") {
         const found = await readItem(db, card.issue);
-        const refusal = found ? notStartable(found) : `The console's copy of GitHub has no #${card.issue}.`;
+        const refusal = found ? notStartable(found, "build") : `The console's copy of GitHub has no #${card.issue}.`;
         if (refusal) throw new NotStarted(refusal);
       }
 

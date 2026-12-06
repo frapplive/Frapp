@@ -41,7 +41,7 @@ import { checksWords as checksSaid, openPullState } from "../agent-state.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
 import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob, type FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
-import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
+import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
 const STATE_SYMBOL: Record<WorkState, Symbol> = {
   in_review: "wt",
@@ -811,7 +811,9 @@ function nowRow(item: Item, acts: ItemActs, toBacklog: string): string {
         ? `<a class="btn gh sm" href="/inbox#stall-${item.number}">Release or start another</a>`
         : action.kind === "start"
           ? `<a class="btn gh sm" href="#agents">Start an agent</a>`
-          : toBacklog;
+          : action.kind === "investigate"
+            ? investigateParts({ kind: "investigate" }, acts.session, item.number, hrefOf(item), "").action
+            : toBacklog;
   return (
     `<div class="grp now"><div class="r${control ? " ac" : ""}" role="status">${status(now.symbol, now.words, now.until ?? null)}` +
     `<span class="fx"><span class="tt">${escapeHtml(now.words)}</span>${now.who ? ` <span class="fa sm nw">${WHO_NEXT[now.who]}</span>` : ""}</span>` +

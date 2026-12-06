@@ -28,7 +28,8 @@ import { hrefOf, type IssueRow } from "../work.js";
 import { PRIORITY_WORD } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { releaseWords } from "../issue-now.js";
-import { agoInline, count, emptyRow, escapeHtml, face, heading, icon, post, shell, status } from "./pages.js";
+import { agoInline, count, emptyRow, escapeHtml, face, findingHref, heading, icon, investigateParts, post, shell, status } from "./pages.js";
+import type { InvestigateView } from "../investigations.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 import { splitMeter } from "./charts.js";
 import type { Symbol } from "./pages.js";
@@ -227,6 +228,8 @@ export interface InboxData {
   prompts?: readonly PromptAccount[];
   /** The open incidents, by-hand issues and unranked triage that wait on the reader (home.ts), read at length. */
   waiting?: Pick<Waiting, "incidents" | "by_hand" | "triage">;
+  /** What each incident's row draws for "Investigate" (#7059, investigations.ts); left out, no row draws one. */
+  investigations?: ReadonlyMap<number, NonNullable<InvestigateView>>;
 }
 
 /** "No activity for 4 hours, last was Account A": what a stalled row says. */
@@ -243,19 +246,28 @@ const ISSUE_KIND: Record<IssueKind, { title: string; symbol: string }> = {
   triage: { title: "Triage, no priority", symbol: status("dr", "Triage, no priority") },
 };
 
-const issueRow = (kind: IssueKind, issue: IssueRow, now: Date) =>
-  `<a class="r t" href="${hrefOf({ isPull: false, number: issue.number })}">${ISSUE_KIND[kind].symbol}<div class="bx"><div class="ttl"><span class="tt el">${escapeHtml(issue.title)}</span>` +
-  (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
-  `</div><div class="mt el">Issue <span class="mono">#${issue.number}</span>${issue.areas[0] ? ` · ${escapeHtml(issue.areas[0])}` : ""} · Asked by ${escapeHtml(issue.askedBy)}</div></div>` +
-  `<span class="fa sm">${escapeHtml(agoInline(issue.changedAt, now))}</span></a>`;
+function issueRow(kind: IssueKind, issue: IssueRow, now: Date, session: Session | null = null, view: NonNullable<InvestigateView> | null = null): string {
+  const href = hrefOf({ isPull: false, number: issue.number });
+  const title = escapeHtml(issue.title);
+  const chip = issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "";
+  const meta = `<div class="mt el">Issue <span class="mono">#${issue.number}</span>${issue.areas[0] ? ` · ${escapeHtml(issue.areas[0])}` : ""} · Asked by ${escapeHtml(issue.askedBy)}</div>`;
+  const when = `<span class="fa sm">${escapeHtml(agoInline(issue.changedAt, now))}</span>`;
+  if (!view || !session) return `<a class="r t" href="${href}">${ISSUE_KIND[kind].symbol}<div class="bx"><div class="ttl"><span class="tt el">${title}</span>${chip}</div>${meta}</div>${when}</a>`;
+  // An incident with "Investigate" (#7059): the title is the link and the press sits beside it, under the words on a phone (styles.ts `.ac`, `.ra`).
+  const parts = investigateParts(view, session, issue.number, CARDS_PATH, view.kind === "finding" ? findingHref(view) : CARDS_PATH);
+  return (
+    `<div class="r t ac" id="incident-${issue.number}">${parts.symbol}<div class="bx"><div class="ttl"><a class="tt el" href="${href}">${title}</a>${chip}</div>${meta}</div>` +
+    `<div class="ra">${parts.action}${when}</div></div>`
+  );
+}
 
 /** One kind of issue that waits on the reader. Nothing when none does. */
-function issueSection(kind: IssueKind, group: Waiting[IssueKind], now: Date): string {
+function issueSection(kind: IssueKind, group: Waiting[IssueKind], now: Date, session: Session | null = null, views: ReadonlyMap<number, NonNullable<InvestigateView>> = new Map()): string {
   if (!group.total) return "";
   const more = group.total > group.rows.length ? `<p class="note">The first ${count(group.rows.length)} of ${count(group.total)}.</p>` : "";
   return (
     `<section class="st" id="${kind}"><div class="sec">${ISSUE_KIND[kind].title} <span class="n">${count(group.total)}</span></div>` +
-    `<div class="grp">${group.rows.map((issue) => issueRow(kind, issue, now)).join("")}</div>${more}</section>`
+    `<div class="grp">${group.rows.map((issue) => issueRow(kind, issue, now, session, kind === "incidents" ? (views.get(issue.number) ?? null) : null)).join("")}</div>${more}</section>`
   );
 }
 
@@ -365,6 +377,6 @@ export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, 
       `</details>`
     : "";
   const gaps = gapsSection(data.gaps ?? [], session, drawn.person, drawn.now) + stallsSection(data.stalls ?? [], session, drawn.now) + promptsSection(data.prompts ?? [], session);
-  const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<InboxData["waiting"]>)[kind], drawn.now)).join("") : "";
+  const issues = data.waiting ? ISSUE_KINDS.map((kind) => issueSection(kind, (data.waiting as NonNullable<InboxData["waiting"]>)[kind], drawn.now, session, data.investigations)).join("") : "";
   return shell("/inbox", session, "Inbox", heading("Inbox"), `${lead}<div class="stack">${waiting}${gaps}${issues}${folded}</div>`);
 }

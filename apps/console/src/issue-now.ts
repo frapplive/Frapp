@@ -11,6 +11,7 @@
 import { isLive, LIVE_MINUTES, madeBy, openPullState, QUIET_HOURS, sessionKey, type Who } from "./agent-state.js";
 import { agentsOn, type WorkingAgent } from "./agent-talk.js";
 import type { Db } from "./db.js";
+import type { InvestigateView } from "./investigations.js";
 import type { Symbol } from "./http/pages.js";
 import type { StartRow, Starts } from "./starts.js";
 import type { Stall } from "./stalls.js";
@@ -200,7 +201,9 @@ export type NowAction =
   /** Start an agent (the Agents section's menu). */
   | { kind: "start" }
   /** Move it out of triage. */
-  | { kind: "backlog" };
+  | { kind: "backlog" }
+  /** Investigate the incident (#7059). */
+  | { kind: "investigate" };
 
 export interface NowLine {
   symbol: Symbol;
@@ -226,6 +229,8 @@ export interface NowFacts {
   claimedBy: string | null;
   /** Whether an agent can be started on it from the page. */
   canStart: boolean;
+  /** For an open incident: what "Investigate" draws (investigations.ts `investigateView`). */
+  investigate?: InvestigateView;
 }
 
 const line = (symbol: Symbol, words: string, who: Who, action: NowAction | null = null): NowLine => ({ symbol, words, who, action });
@@ -254,6 +259,11 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
   if (facts.state === "done") return line("ok", "Closed as done", null);
   if (facts.state === "dropped") return line("off", "Closed as not planned", null);
 
+  // An incident (#7059): its investigation under way, then its finding, come before anything else an agent does on it.
+  const look = facts.investigate ?? null;
+  if (look?.kind === "investigating") return line("run", `${look.account}'s agent is investigating it`, "agent");
+  if (look?.kind === "finding") return line("wt", `Finding ready: plan ${look.plan} waits for an answer`, "person", { kind: "card", plan: look.plan, card: look.card });
+
   const [live] = facts.live;
   if (live)
     return {
@@ -273,6 +283,7 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
   }
 
   if (facts.state === "parked") return line("off", "Parked by its owner", null);
+  if (look?.kind === "investigate") return line("bad", "Open incident. Nobody is on it", "owner", { kind: "investigate" });
 
   const [last] = pulls;
   if (last?.state === "closed")

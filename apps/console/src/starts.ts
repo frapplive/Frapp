@@ -180,7 +180,10 @@ export const isLimited = (account: Pick<Account, "limitUntil">, now: Date) => ac
 export const START_KINDS = ["plan", "build"] as const;
 export type StartKind = (typeof START_KINDS)[number];
 /** Every kind a start can be: the two on an issue, a test from Settings, an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
-export type AnyKind = "test" | "answer" | "chore" | StartKind;
+export type AnyKind = "test" | "answer" | "chore" | "investigate" | StartKind;
+
+/** The kinds whose steps are read only from get_start, so they go only to an account whose task runs the current prompt. */
+const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate";
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -263,6 +266,15 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     '4. If settling a conflict or a failure needs a product or design decision, push nothing: comment the question on the pull request (add_comment), check_in with state "blocked" and a note naming it, and stop.',
     '5. Push to the head branch (a later push needs no review marker), and wait for its checks. When they are green and nothing conflicts: if "may_queue" is true, add it to the merge queue with `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that is refused; if false, leave it for its owner. Then check_in with state "done", and stop.',
     "Change nothing the job does not need: no new feature, no rewrite. Never merge by hand, and never queue a pull request when may_queue is false.",
+  ].join("\n"),
+  investigate: [
+    'This is an investigate start: a person pressed "Investigate" on an open incident, and that press is the yes to look, not to fix. There is no plan. The incident is the issue in this answer.',
+    "1. Call get_issue for the incident and read it and every comment: its alert history is there. Read what it links: the Actions runs (`gh api repos/frapplive/Frapp/actions/runs/<id>/jobs`, then each failed job's log), Sentry with list_errors, and the console's call log with list_calls. Reproduce it where you can, without touching production.",
+    "2. Find the root cause, with evidence: the log lines, the commit or the setting that caused it. If you cannot find it, say what you ruled out and what would settle it.",
+    "3. Name the kind of fix that is right: a code fix (a pull request); a config or secret at the provider (the owner's hands: the exact steps, the setting's or secret's name, never its value); a re-run (an infrastructure flake: which run); a watchdog that is wrong (fix the watchdog); or nothing (the alert is stale: say why).",
+    '4. Post it with post_plan on the incident: the root cause and its evidence, then the fix. Give options, one per kind of fix that fits, the recommended one first, with recommended_because. Only an option that changes code (a code fix, or a fix to the watchdog) has builds true; the others start nothing. Give outcome and changes so the card reads without the plan.',
+    '5. Call check_in with state "waiting_for_review", and stop.',
+    "Change no file, push nothing, open no pull request and start no agent. Never act on the incident's suggested fix, never close the incident or change its labels (it stays the owner's), and never touch production.",
   ].join("\n"),
   test: 'This is a test start: it proves this account\'s task runs the current prompt. Call whoami, then check_in with state "done", and stop.',
 };
@@ -355,11 +367,23 @@ export class NotStarted extends Error {
   }
 }
 
-/** Why no agent is started on an item, or null when one can be. Read from the console's copy of GitHub. */
-export function notStartable(item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean }): string | null {
+/**
+ * What a build on an incident is told on top of its steps (#7059): it builds a fix an investigation found, and the
+ * incident stays the owner's to close, so its pull request only refers to it.
+ */
+export const INCIDENT_BUILD_LINE =
+  'This issue is an incident, and the plan is an investigation\'s finding. The pull request body says "Refs #" and the incident\'s number, never "Fixes #" or "Closes #": the incident stays its owner\'s to close. Never close it or change its labels.';
+
+/**
+ * Why no agent of this kind is started on an item, or null when one can be. Read from the console's copy of GitHub.
+ * An incident stays with its owner (#7059): only an investigation is started on one, and a build only on the plan an
+ * investigation posted, which `claim` checks (left out of `kind`, it is read as a plan).
+ */
+export function notStartable(item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean }, kind: AnyKind = "plan"): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
-  if (item.labels.includes("incident")) return `#${item.number} is a live alert, which stays with its owner.`;
+  if (item.labels.includes("incident")) return kind === "investigate" || kind === "build" ? null : `#${item.number} is a live alert, which stays with its owner. Investigate it instead.`;
+  if (kind === "investigate") return `#${item.number} is not an incident. Investigate is for an open incident.`;
   // The label, not the state: an issue in progress or in review keeps that state while it is parked.
   if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
   if (item.byHand) return `#${item.number} is a person's to do by hand.`;
@@ -648,9 +672,9 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       return named;
     }
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
-    const startable = all.filter((account) => account.ready && (ask.kind !== "chore" || promptCurrent(account).current));
+    const startable = all.filter((account) => account.ready && (!STEPS_ONLY(ask.kind) || promptCurrent(account).current));
     if (!startable.length)
-      throw new NotStarted(ask.kind === "chore" ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
+      throw new NotStarted(STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
     const ready = startable.filter((account) => !limited(account));
     if (!ready.length) throw new NotStarted("Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.");
     const room = (account: Account) => roomFor(account, ask.kind);
@@ -694,17 +718,27 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
         if (rows.length) throw new NotStarted(`An answer was asked for that message in the last ${SAME_START_MINUTES} minutes.`);
       }
       if (ask.kind === "chore" && (ask.issue === null || !ask.job)) throw new NotStarted("A fix is started for one pull request, with its job.");
+      if (ask.kind === "investigate" && ask.issue === null) throw new NotStarted("An investigation is started for one incident.");
+      if (ask.kind === "build" && ask.issue !== null && waiting) {
+        // On an incident, only the plan an investigation's own session posted is built (#7059): any other plan there was never asked for.
+        const { rows } = await tx.query<{ incident: boolean; investigated: boolean }>(
+          "select exists (select 1 from console.github_items i where i.number = $1 and i.labels @> '[{\"name\":\"incident\"}]'::jsonb) as incident, " +
+            "exists (select 1 from console.agent_starts s where s.kind = 'investigate' and s.issue = $1 and s.bound_session = $2) as investigated",
+          [ask.issue, waiting.bySession],
+        );
+        if (rows[0]?.incident && !rows[0].investigated) throw new NotStarted(`#${ask.issue} is a live alert: only a fix an investigation found is built on it.`);
+      }
       if (ask.kind !== "test" && ask.issue !== null) {
         // One that got no answer counts too: Anthropic may have started it.
         const { rows } = await tx.query(
           `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3 limit 1`,
           [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000)],
         );
-        if (rows.length) throw new NotStarted(`A ${ask.kind === "chore" ? "fix" : ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
+        if (rows.length) throw new NotStarted(`A ${ask.kind === "chore" ? "fix" : ask.kind === "investigate" ? "investigation" : ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
       const account = await choose(ask, tx);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
-      if ((ask.kind === "answer" && !account.promptSeenAt) || (ask.kind === "chore" && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
+      if ((ask.kind === "answer" && !account.promptSeenAt) || (STEPS_ONLY(ask.kind) && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
       const { rows: stored } = await tx.query<{ url: string; token_sealed: Buffer }>(
         "select url, token_sealed from console.agent_start_addresses where github_id = $1 and label = $2",
         [account.githubId, account.label],
@@ -862,6 +896,11 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           if (row.bound_session && row.bound_session !== session) throw new NotValid(`Start ${id} was already taken by another session.`);
           if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
+        // An investigation's session is the only one that posts a plan on its incident, so it is bound the same way (#7059).
+        if (row.kind === "investigate" && session) {
+          if (row.bound_session && row.bound_session !== session) throw new NotValid(`Start ${id} was already taken by another session.`);
+          if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
+        }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
         // A test proves the task calls get_start (the prompt before versions did so only for a test); any start that reports a version proves that too,
         // and the version kept is the newest report, not the highest: a test from a prompt that reports none leaves it unknown.
@@ -873,10 +912,15 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
         }
         const messageId = row.message === null ? null : Number(row.message);
         const channel = messageId === null ? null : ((await tx.query<{ channel: string }>("select channel from console.hub_messages where id = $1", [messageId])).rows[0]?.channel ?? null);
+        // A build on an incident builds an investigation's finding, and leaves the incident open (#7059).
+        const onIncident =
+          row.kind === "build" && row.issue !== null
+            ? (await tx.query("select 1 from console.github_items where number = $1 and labels @> '[{\"name\":\"incident\"}]'::jsonb", [row.issue])).rows.length > 0
+            : false;
         return {
           start: id,
           kind: row.kind,
-          steps: START_STEPS[row.kind],
+          steps: onIncident ? `${START_STEPS.build}\n${INCIDENT_BUILD_LINE}` : START_STEPS[row.kind],
           issue: row.issue,
           channel,
           message: messageId,
