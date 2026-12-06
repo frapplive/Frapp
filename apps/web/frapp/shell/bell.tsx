@@ -16,15 +16,18 @@ import {
   useNotifications,
 } from "@repo/hooks";
 import {
+  NOTIFICATION_PLACE,
   groupNotificationsBySource,
   notificationChatTarget,
   notificationLook,
   notificationTitle,
   notificationWhen,
+  splitNotificationsByDay,
   titleAroundName,
   type NotificationEntry,
   type NotificationFilter,
   type NotificationKind,
+  type NotificationPlace,
 } from "@repo/hooks/notification-rows";
 import { NOTIFICATIONS_WORDS, notificationsLabel } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
@@ -37,7 +40,7 @@ import { Popover } from "../ui/popover";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { countLabel, UnreadDot } from "./count";
-import { CHAT_PATH } from "./pages";
+import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 /** A notification, as far as the panel reads it. */
 type NotificationRow = {
@@ -52,33 +55,29 @@ type NotificationRow = {
 };
 
 /**
- * The page a notification belongs to, by its kind. Opening the thing itself
- * (the message, the event, the task) is each page's stage: until a new page
- * can open what an address names, a link that names a thing stays on
- * today's page (`LEGACY_ADDRESS_PARAMS`), so the panel opens the page and
- * nothing more. Chat's notices are the exception since 2026-12-03 (#6450):
- * the new chat opens a conversation and a message in it, so a notice about
- * one opens there (`entryAddress`), and only a chat notice that names no
- * conversation falls back to its page here.
+ * The page each of a notification's places opens on web
+ * (`NOTIFICATION_PLACE` in `@repo/hooks`, the rule the phone reads too).
+ * Opening the thing itself (the message, the event, the task) is each
+ * page's stage: until a new page can open what an address names, a link
+ * that names a thing stays on today's page (`LEGACY_ADDRESS_PARAMS`), so
+ * the panel opens the page and nothing more. Chat's notices are the
+ * exception since 2026-12-03 (#6450): the new chat opens a conversation and
+ * a message in it, so a notice about one opens there (`entryAddress`), and
+ * only a chat notice that names no conversation falls back to its page here.
  */
-const KIND_PAGE: Record<NotificationKind, string | null> = {
-  mention: CHAT_PATH,
-  channel: CHAT_PATH,
+const PLACE_PAGE: Record<NotificationPlace, string> = {
   chat: CHAT_PATH,
-  announcement: CHAT_PATH,
-  dm: "/messages",
-  group: "/messages",
-  join: "/members",
-  tasks: "/events",
-  events: "/events",
-  service: "/profile",
-  points: "/profile",
-  recap: CHAT_PATH,
-  billing: null,
-  reports: null,
-  import: null,
-  other: null,
+  messages: PLACE_PATHS.messages,
+  directory: PLACE_PATHS.directory,
+  calendar: PLACE_PATHS.calendar,
+  profile: PAGE_PATHS.profile,
 };
+
+/** The page a notification of this kind opens on, or `null` for nowhere. */
+export function kindPage(kind: NotificationKind): string | null {
+  const place = NOTIFICATION_PLACE[kind];
+  return place ? PLACE_PAGE[place] : null;
+}
 
 /**
  * Where a notification opens. A chat notice opens its conversation at the
@@ -90,7 +89,7 @@ const KIND_PAGE: Record<NotificationKind, string | null> = {
 export function entryAddress(row: NotificationRow): string | null {
   const chat = notificationChatTarget(row);
   if (chat) return chatDeepLink(chat);
-  return KIND_PAGE[notificationLook(row).kind];
+  return kindPage(notificationLook(row).kind);
 }
 
 /** The symbol of a notice no person is behind. */
@@ -110,20 +109,6 @@ const FILTER_CLASSES = {
 
 const NOTIFICATION_ROW_CLASS =
   "fr:flex fr:w-full fr:cursor-pointer fr:items-start fr:gap-3 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-2 fr:py-2 fr:text-left fr:hover:bg-fill-hover";
-
-/** Today's notifications, then everything earlier (R10Bell). */
-export function splitByDay<Row extends { created_at: string }>(
-  entries: readonly NotificationEntry<Row>[],
-  now: Date,
-): { today: NotificationEntry<Row>[]; earlier: NotificationEntry<Row>[] } {
-  const today: NotificationEntry<Row>[] = [];
-  const earlier: NotificationEntry<Row>[] = [];
-  for (const entry of entries) {
-    const when = notificationWhen(entry.lead.created_at, now);
-    (when?.isToday ? today : earlier).push(entry);
-  }
-  return { today, earlier };
-}
 
 /**
  * The bell and its panel (R10Bell; R15Shell for nothing unread, someone new
@@ -161,7 +146,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
     [rows, filter],
   );
   const now = new Date();
-  const { today, earlier } = splitByDay(entries, now);
+  const { today, earlier } = splitNotificationsByDay(entries, now);
 
   const openEntry = (entry: NotificationEntry<NotificationRow>) => {
     if (entry.unreadIds.length === 1 && entry.unreadIds[0]) {

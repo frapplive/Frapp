@@ -31,6 +31,7 @@ import {
 } from "@repo/hooks";
 import { optionMatchesSearch } from "@repo/hooks/fuzzy-match";
 import {
+  CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
   CONVERSATION_MENU_WORDS,
   isDirectChannel,
@@ -47,7 +48,6 @@ import {
 } from "@/lib/chat/chat-links";
 import { readLastChannel, writeLastChannel } from "@/lib/chat/last-channel";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
-import { CHANNEL_LIST_WORDS } from "../shell/channel-list";
 import {
   CHANNEL_PARAM,
   chatAddress,
