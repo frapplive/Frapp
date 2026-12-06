@@ -42,7 +42,8 @@ vi.mock("@repo/hooks", () => ({
   }),
   paidWriteHold: () => ({ hold: state.paidHold, loading: false }),
   useMemberDisplayNames: () => ({
-    byId: { u1: "Alex Rivera", u2: "Sam Ortiz" },
+    // Not in name order, so a list that skipped its sort would show it.
+    byId: { u2: "Sam Ortiz", u1: "Alex Rivera" },
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -89,7 +90,7 @@ import {
   keptCreateDraft,
 } from "@repo/hooks/create-drafts";
 import { CREATE_CARD_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
-import { CreateScreen, isCreateKind } from "@/frapp/chat/create-screen";
+import { CreateScreen } from "@/frapp/chat/create-screen";
 import { channelPath } from "@/frapp/shell/places";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -171,6 +172,7 @@ describe("New poll on the phone", () => {
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(field(CREATE_CARD_WORDS.question).props.autoFocus).toBe(true);
+    expect(field(CREATE_CARD_WORDS.question).props.multiline).toBe(true);
     expect(field(CREATE_CARD_WORDS.option(1))).toBeDefined();
     expect(field(CREATE_CARD_WORDS.option(2))).toBeDefined();
   });
@@ -444,6 +446,7 @@ describe("New event on the phone", () => {
     state.captured = [];
     state.offline = false;
     state.paidHold = null;
+    state.refreshed = [];
     vi.mocked(useRouter().canGoBack).mockReturnValue(true);
   });
   afterEach(() => {
@@ -479,8 +482,21 @@ describe("New event on the phone", () => {
     const length =
       new Date(input.end_time).getTime() - new Date(input.start_time).getTime();
     expect(length).toBe(3_600_000);
+    // The phone's calendar has no Realtime listener: the write refreshes it.
+    expect(state.refreshed).toEqual(["event"]);
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
+  });
+
+  it("takes its name on one line, as web's does, where a poll's question wraps", async () => {
+    await ui.draw();
+    const name = ui.box
+      .tree!.root.findAll((each) => (each.type as unknown) === "TextInput")
+      .find(
+        (each) => each.props.accessibilityLabel === CREATE_CARD_WORDS.eventName,
+      )!;
+    expect(name.props.multiline).toBe(false);
+    expect(name.props.returnKeyType).toBe("done");
   });
 
   it("moves the end along when the start moves, keeping its length", async () => {
@@ -645,14 +661,5 @@ describe("New task on the phone", () => {
       { line: CREATE_CARD_WORDS.taskUnconfirmed, lasting: true },
     ]);
     expect(useRouter().back).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("the form route's kind", () => {
-  it("names the plus's three forms, and nothing else", () => {
-    expect(["poll", "event", "task"].every(isCreateKind)).toBe(true);
-    expect(isCreateKind("hours")).toBe(false);
-    expect(isCreateKind(null)).toBe(false);
-    expect(isCreateKind(undefined)).toBe(false);
   });
 });

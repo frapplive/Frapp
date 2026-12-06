@@ -790,6 +790,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 *Changed 2026-12-06 in #7037 (plan 125, Paul's yes): the plus's Poll, Event and Task forms are pushed screens over the conversation, since a form with several sections to fill in is not a sheet (`frapp-ui.md` § Sheet). Each mirrors web's form, its words and rows in web's order, with its commit ("Create poll") in the floating action bar, greyed with its reason as web's header button is. The X asks before discarding; a swipe back or Android's back keeps the draft, and the plus row then reads "Draft". As on web, the plus draws no footer lines. A thread's reply has a plus that opens the GIF picker itself, as web's does. Poll is built; Event and Task follow (4g3).*
 
+*Corrected 2026-12-06 in #7090 (plan 137, Paul's yes): Event and Task are built too. All three forms are on the phone.*
+
 **Paul's words and picks** (canvas note `s-r6-fb`)
 
 > Paul, November 29, 7:51 PM, on the phone's press and hold sheet

@@ -3,13 +3,18 @@ import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as Sentry from "@sentry/react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFormOutcome } from "@repo/chat-core/create-form-outcome";
+import {
+  checkTaskDraft,
+  emptyTaskDraft,
+  postFromForm,
+  type CreateFormSinks,
+  type TaskDraft,
+} from "@repo/chat-core/create-form";
 import {
   postEvent,
   postPoll,
   postTask,
   SIGNED_OUT_POST_COPY,
-  type DispatchResult,
 } from "@repo/chat-core/dispatch";
 import {
   checkEventQuickDraft,
@@ -17,10 +22,7 @@ import {
   eventQuickDraftFrom,
   type EventQuickDraft,
 } from "@repo/chat-core/event-quick-draft";
-import {
-  PLUS_MENU_CREATE_ROWS,
-  plusCreateHold,
-} from "@repo/chat-core/plus-menu";
+import { plusCreateHold } from "@repo/chat-core/plus-menu";
 import {
   addPollOption,
   canAddPollOption,
@@ -74,9 +76,8 @@ import { usePlusCreateContext } from "./composer-attach";
 /**
  * The plus's forms on the phone (#7037, step 4g2; the phone's half of web's
  * `CreatePane`, R6Composer): Poll, then Event and Task (#7090, step 4g3).
- * Each is
- * pushed over its conversation, which stays mounted under it: a form with
- * several sections to fill in is a pushed screen, not a sheet
+ * Each is pushed over its conversation, which stays mounted under it: a
+ * form with several sections to fill in is a pushed screen, not a sheet
  * (`frapp-ui.md` § Sheet). Its frame and its words are web's: "Draft
  * restored" when it opens on a kept one, the borderless title, what went
  * wrong on the last press, then one group of property rows in web's order.
@@ -113,13 +114,6 @@ export function CreateScreen({
   if (kind === "poll") return <PollScreen channelId={channelId} />;
   if (kind === "event") return <EventScreen channelId={channelId} />;
   return <TaskScreen channelId={channelId} />;
-}
-
-/** Whether a route's `kind` names one of the plus's forms. */
-export function isCreateKind(
-  kind: string | null | undefined,
-): kind is CreateKind {
-  return (PLUS_MENU_CREATE_ROWS as readonly string[]).includes(kind ?? "");
 }
 
 /**
@@ -190,17 +184,24 @@ function CreateFrame({
   );
 }
 
-/** The borderless title a form opens on, with the cursor in it. */
+/**
+ * The borderless title a form opens on, with the cursor in it. A poll's
+ * question wraps over lines; an event's or a task's name is one line, as
+ * web's is, so Return closes the keyboard rather than writing a line break
+ * into the name.
+ */
 function FormTitle({
   value,
   onChange,
   label,
   maxLength,
+  multiline = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
   maxLength: number;
+  multiline?: boolean;
 }) {
   const accent = useAccent();
   return (
@@ -214,7 +215,8 @@ function FormTitle({
       selectionColor={accent.text}
       keyboardAppearance="dark"
       autoFocus
-      multiline
+      multiline={multiline}
+      returnKeyType={multiline ? "default" : "done"}
       style={styles.title}
     />
   );
@@ -294,6 +296,7 @@ function PollScreen({ channelId }: { channelId: string }) {
           onChange={(question) => kept.update({ ...draft, question })}
           label={CREATE_CARD_WORDS.question}
           maxLength={POLL_QUESTION_MAX_LENGTH}
+          multiline
         />
       }
     >
@@ -364,29 +367,16 @@ function PollScreen({ channelId }: { channelId: string }) {
 }
 
 /**
- * A post through chat-core's `postEvent` or `postTask`, read by the rule
- * web's forms share (`createFormOutcome`): a refusal keeps the form open and
- * says why; a write that committed with a lost card, or whose answer was
- * lost, closes the form and says so until closed, so nobody makes it twice.
- * A throw comes from cache bookkeeping after the request went out, so it
- * reads as unconfirmed, never as failed.
+ * Where a form's post reports a throw and says what stays until closed:
+ * Sentry, and a lasting toast. `postFromForm` (chat-core, shared with web's
+ * forms) reads the answer.
  */
-async function postFromForm(
-  form: "event" | "task",
-  post: () => Promise<DispatchResult>,
-  unconfirmed: string,
-): Promise<string | null> {
-  let result: DispatchResult;
-  try {
-    result = await post();
-  } catch (error) {
-    Sentry.captureException(error, { tags: { plus_menu_form: form } });
-    result = { ok: true, unconfirmed: true };
-  }
-  const outcome = createFormOutcome(result, unconfirmed);
-  if (outcome.failure !== null) return outcome.failure;
-  if (outcome.lasting) toast({ line: outcome.lasting, lasting: true });
-  return null;
+function formSinks(form: "event" | "task"): CreateFormSinks {
+  return {
+    report: (error) =>
+      Sentry.captureException(error, { tags: { plus_menu_form: form } }),
+    lasting: (line) => toast({ line, lasting: true }),
+  };
 }
 
 /**
@@ -405,6 +395,7 @@ function useFormHold(kind: "event" | "task", needs: string | null) {
 
 function EventScreen({ channelId }: { channelId: string }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { ctx, viewerId } = useChatActionContext();
   const kept = useCreateDraft<EventQuickDraft>(
     { viewerId, channelId, onDone: () => router.back() },
@@ -422,10 +413,15 @@ function EventScreen({ channelId }: { channelId: string }) {
       // Through the channel under this screen, so no second subscription
       // opens (`useChatActionContext`).
       if (!ctx) return SIGNED_OUT_POST_COPY;
+      // The phone's calendar has no Realtime listener, so the write
+      // refreshes its lists itself, a lost answer too (the event may exist).
       return postFromForm(
-        "event",
-        () => postEvent(ctx, channelId, checked.input),
+        () =>
+          withChatRecordRefresh(queryClient, "event", () =>
+            postEvent(ctx, channelId, checked.input),
+          ),
         CREATE_CARD_WORDS.eventUnconfirmed,
+        formSinks("event"),
       );
     });
   };
@@ -501,18 +497,6 @@ function EventScreen({ channelId }: { channelId: string }) {
   );
 }
 
-type TaskDraft = {
-  title: string;
-  assigneeId: string | null;
-  due: string | null;
-};
-
-const emptyTaskDraft = (): TaskDraft => ({
-  title: "",
-  assigneeId: null,
-  due: null,
-});
-
 function TaskScreen({ channelId }: { channelId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -524,10 +508,11 @@ function TaskScreen({ channelId }: { channelId: string }) {
   );
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
-  const names = useMemberDisplayNames();
+  // The hook answers a fresh object each render; its fields are stable.
+  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const people = useMemo(
     (): PickerOption<string>[] =>
-      Object.entries(names.byId)
+      Object.entries(byId)
         .map(([id, name]) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(({ id, name }) => ({
@@ -536,42 +521,30 @@ function TaskScreen({ channelId }: { channelId: string }) {
           lead: (
             <Face
               name={name}
-              src={names.avatarFor(id)}
-              tint={names.avatarTintFor(id)}
+              src={avatarFor(id)}
+              tint={avatarTintFor(id)}
               size="small"
             />
           ),
         })),
-    [names, viewerId],
+    [byId, avatarFor, avatarTintFor, viewerId],
   );
-  const title = draft.title.trim();
-  const hold = useFormHold(
-    "task",
-    !title
-      ? CREATE_CARD_WORDS.needsTaskName
-      : !draft.assigneeId
-        ? CREATE_CARD_WORDS.needsAssignee
-        : null,
-  );
+  const checked = checkTaskDraft(draft);
+  const hold = useFormHold("task", checked.ok ? null : checked.problem);
 
   const submit = () => {
-    const assignee = draft.assigneeId;
-    if (hold.unmet || hold.loading || !assignee) return;
+    if (!checked.ok || hold.unmet || hold.loading) return;
     void kept.send(async () => {
       if (!ctx) return SIGNED_OUT_POST_COPY;
       // `postTask` writes the chat's cache, not the task board's; a lost
       // answer refreshes it too, since the task may exist. As web posts it.
       return postFromForm(
-        "task",
         () =>
           withChatRecordRefresh(queryClient, "task", () =>
-            postTask(ctx, channelId, {
-              title,
-              assignee_id: assignee,
-              due_date: draft.due,
-            }),
+            postTask(ctx, channelId, checked.input),
           ),
         CREATE_CARD_WORDS.taskUnconfirmed,
+        formSinks("task"),
       );
     });
   };
