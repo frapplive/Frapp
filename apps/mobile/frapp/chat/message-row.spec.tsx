@@ -41,8 +41,10 @@ import {
   font,
   italicFont,
   monoFont,
+  opacity,
   radius,
   space,
+  text,
 } from "@/frapp/theme";
 import { Face } from "@/frapp/ui/face";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
@@ -465,9 +467,26 @@ describe("a message on the phone, in the new look", () => {
       expect(words.indexOf("Jordan Ellis")).toBeLessThan(
         words.indexOf("Count me in"),
       );
-      // The role mark holds in Compact.
-      expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
+      // The role mark holds in Compact, on a name one step above the words
+      // at 700 (§11 § Density).
+      const nameStyle = styleOf(drawn, "Jordan Ellis");
+      expect(nameStyle.color).toBe(ROLE_COLOR);
+      expect(nameStyle.fontSize).toBe(text("title").fontSize);
+      expect(nameStyle.fontFamily).toBe(font.bold);
       expect(rowStyle(drawn).marginTop).toBe(space[1]);
+    });
+
+    it("keeps the season's flair after Compact's leading name", () => {
+      const drawn = draw(message("Count me in"), {
+        density: "compact",
+        flair: { on: true, candles: null },
+      });
+      const [holly] = bubble(drawn, "flair-holly");
+      expect(holly).toBeDefined();
+      // Inside the words' Text, a view needs both its sides set.
+      const sized = styleOfNode(holly!);
+      expect(sized.height).toBeGreaterThan(0);
+      expect(sized.width).toBeGreaterThan(0);
     });
 
     it("puts Compact's lead on a line of its own over a message that opens with a code block", () => {
@@ -493,7 +512,9 @@ describe("a message on the phone, in the new look", () => {
       expect(styleOfNode(theirs!).borderColor).toBe(color.line);
       expect(last.root.findAllByType(Face)).toHaveLength(1);
       expect(screenText(last)).toContain("Jordan Ellis");
-      expect(rowStyle(last).marginTop).toBe(space[3]);
+      // A stack starts 16 below the row above: all margin, no padding.
+      expect(rowStyle(last).marginTop).toBe(space[4]);
+      expect(rowStyle(last).paddingVertical).toBe(0);
 
       // The first of a longer stack: name above, no face yet, bottom tucked.
       const first = draw(message("Count me in"), { density: "bubbles" }, true, false);
@@ -515,6 +536,43 @@ describe("a message on the phone, in the new look", () => {
       expect(corners.borderTopLeftRadius).toBe(radius.bubbleTucked);
       expect(corners.borderBottomLeftRadius).toBe(radius.bubbleTucked);
       expect(rowStyle(drawn).marginTop).toBe(space[0.5]);
+      expect(rowStyle(drawn).paddingVertical).toBe(0);
+    });
+
+    it("tucks the viewer's own stack on the right", () => {
+      const drawn = draw(
+        message("Count me in"),
+        { density: "bubbles", viewerId: "u1" },
+        false,
+        false,
+      );
+      const corners = styleOfNode(bubble(drawn, "bubble-own")[0]!);
+      expect(corners.borderTopRightRadius).toBe(radius.bubbleTucked);
+      expect(corners.borderBottomRightRadius).toBe(radius.bubbleTucked);
+      expect(corners.borderTopLeftRadius).toBeUndefined();
+    });
+
+    it("dims the viewer's bubble, not its row, while it is on its way", () => {
+      const drawn = draw(message("Count me in", { _status: "pending" }), {
+        density: "bubbles",
+        viewerId: "u1",
+      });
+      expect(styleOfNode(bubble(drawn, "bubble-own")[0]!).opacity).toBe(
+        opacity.inFlight,
+      );
+      expect(rowStyle(drawn).opacity).toBeUndefined();
+    });
+
+    it("paints a mention on the viewer's own bubble as an opaque pair", () => {
+      const drawn = draw(
+        message("@Treasurer dues", {
+          mentions: ["role:Treasurer"],
+        } as Partial<ChatMessage>),
+        { density: "bubbles", viewerId: "u1" },
+      );
+      const chip = styleOf(drawn, "@Treasurer");
+      expect(chip.backgroundColor).toBe(color.raised);
+      expect(chip.color).toBe(accent.text);
     });
 
     it("draws the viewer's own Bubbles on the right in the chapter's colour, with the time alone above", () => {
@@ -556,7 +614,17 @@ describe("a message on the phone, in the new look", () => {
       });
       expect(styleOf(drawn, "Jordan Ellis").color).toBe(ROLE_COLOR);
       expect(drawn.root.findAllByProps({ testID: "flair-holly" })).not.toHaveLength(0);
-      expect(drawn.root.findAllByProps({ testID: "flair-hat" })).not.toHaveLength(0);
+      // The hat rides the face's own box, which sits at the gutter's foot,
+      // so it stays on the face rather than at the gutter's top.
+      const [hat] = drawn.root.findAll(
+        (node) =>
+          (node.type as unknown) === "View" &&
+          node.props.testID === "flair-hat",
+      );
+      let box = hat!.parent;
+      while (box && box.props.testID !== "row-face") box = box.parent;
+      expect(box).toBeTruthy();
+      expect(box!.findAllByType(Face)).toHaveLength(1);
     });
   });
 });

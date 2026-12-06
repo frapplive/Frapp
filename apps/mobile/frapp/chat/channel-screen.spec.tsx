@@ -119,6 +119,8 @@ import {
   setChatDensity,
 } from "@/lib/chat/chat-density";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
+import { radius } from "@/frapp/theme";
+import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -390,7 +392,9 @@ describe("a channel on the phone", () => {
   it("draws this phone's density, and the channel's own over it", async () => {
     setChatDensity("compact");
     await draw();
+    // Compact draws no face at all, where Cozy draws one per run.
     expect(byTestID("bubble-own")).toHaveLength(0);
+    expect(tree!.root.findAllByType(Face)).toHaveLength(0);
     act(() => tree?.unmount());
 
     setChannelDensity("ch1", "bubbles");
@@ -398,6 +402,24 @@ describe("a channel on the phone", () => {
     // The viewer (u2) sent "Count me in": their own bubble, on the right.
     expect(byTestID("bubble-own")).toHaveLength(1);
     expect(byTestID("bubble-theirs")).toHaveLength(2);
+  });
+
+  it("ends a Bubbles stack above the New line: the face beside it, its corner round", async () => {
+    setChatDensity("bubbles");
+    // Read up to Jordan's first message: the line falls inside his run.
+    state.mark = { lastReadAt: "2026-12-04T18:00:30Z", count: 2 };
+    state.chat = { ...state.chat, viewerId: "u9" };
+    await draw();
+    expect(screenText(tree!)).toContain(MESSAGE_WORDS.newDivider);
+    // Jordan's first bubble ends its stack at the line, his second starts
+    // one, and Sam's is its own: a face beside each.
+    expect(tree!.root.findAllByType(Face)).toHaveLength(3);
+    const corners = byTestID("bubble-theirs").map((node) =>
+      Object.assign({}, ...[node.props.style].flat(Infinity).filter(Boolean)),
+    );
+    for (const each of corners) {
+      expect(each.borderBottomLeftRadius).toBe(radius.bubble);
+    }
   });
 
   it("draws an Always formal channel in Cozy, whatever the member picked", async () => {

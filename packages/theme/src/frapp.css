@@ -267,6 +267,7 @@
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;
   --opacity-pressed: 0.6;
+  --opacity-in-flight: 0.6;
 
   /* Motion: the four classes. A bare `transition` is the micro class */
   --transition-duration-micro: 120ms;

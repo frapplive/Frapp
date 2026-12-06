@@ -780,6 +780,11 @@ export const opacity = {
    * there is no fill to change.
    */
   pressed: 0.6,
+  /**
+   * A chat bubble whose message is still on its way, in the Bubbles density
+   * (`components.md` §11 § Bubbles): the bubble dims, not its words' colour.
+   */
+  inFlight: 0.6,
 } as const;
 
 export type OpacityToken = keyof typeof opacity;

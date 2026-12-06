@@ -132,14 +132,15 @@ export const MessageRow = memo(function MessageRow({
     <Text
       numberOfLines={inline ? undefined : 1}
       style={[
-        styles.name,
+        inline ? styles.leadName : styles.name,
         author.roleColor ? { color: author.roleColor } : null,
       ]}
     >
       {author.name}
     </Text>
   );
-  // Compact's lead: the time, then the name, before the words' first line.
+  // Compact's lead: the time, then the name one step above the words at
+  // 700 (§11 § Density, #6642), before the words' first line.
   const lead =
     compact && startsRun ? (
       <Text>
@@ -199,11 +200,13 @@ export const MessageRow = memo(function MessageRow({
       </Pressable>
     </View>
   ) : null;
+  // The face's own box, so the hat sits on the face wherever the face
+  // sits in its gutter (Bubbles puts it at the foot).
   const face = (
-    <>
+    <View testID="row-face">
       <Face name={author.name} src={author.src} tint={author.tint} />
       {flair ? <FaceHat /> : null}
-    </>
+    </View>
   );
 
   let content: ReactNode;
@@ -228,6 +231,8 @@ export const MessageRow = memo(function MessageRow({
                   ? { backgroundColor: accent.primary }
                   : styles.bubbleTheirs,
                 tucked(own, startsRun, endsRun),
+                // A send in flight dims the bubble, not the row (§11).
+                sending && styles.bubbleSending,
               ]}
             >
               {drawn}
@@ -279,7 +284,7 @@ export const MessageRow = memo(function MessageRow({
         bubbles && styles.rowBubbles,
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
-        sending && styles.sending,
+        sending && !bubbles && styles.sending,
       ]}
     >
       {content}
@@ -290,14 +295,13 @@ export const MessageRow = memo(function MessageRow({
 /**
  * The space above a row that starts a run, past the 2 each row's padding
  * already gives (Bubbles has none; a stacked bubble sits 2 below the one
- * above). Cozy's is the new tree's tight one; Compact's runs sit 8 apart,
- * closer than Cozy's 12; Bubbles' stacks sit 12 apart, as Cozy's runs do,
- * since its name line already sets a stack apart.
+ * above). Cozy's is the new tree's tight one (12 in all); Compact's runs sit
+ * 8 apart and Bubbles' stacks 16, as §11 § Density and § Bubbles say.
  */
 const RUN_START = {
   cozy: { marginTop: space[2] },
   compact: { marginTop: space[1] },
-  bubbles: { marginTop: space[3] },
+  bubbles: { marginTop: space[4] },
 } as const satisfies Record<ChatDensity, { marginTop: number }>;
 
 /**
@@ -329,6 +333,7 @@ const styles = StyleSheet.create({
   byline: { flexDirection: "row", alignItems: "baseline", gap: space[2] },
   bylineOwn: { justifyContent: "flex-end" },
   name: { ...text("body", "semibold"), color: color.text, flexShrink: 1 },
+  leadName: { ...text("title", "bold"), color: color.text },
   time: { ...text("small"), color: color.textFaint },
   body: text("body"),
   quiet: { color: color.textFaint },
@@ -343,6 +348,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[3],
     paddingVertical: space[1.5],
   },
+  bubbleSending: { opacity: opacity.inFlight },
   bubbleTheirs: {
     backgroundColor: color.raised,
     // Load-bearing: one step of the ladder alone is no edge (§11 § Surfaces).

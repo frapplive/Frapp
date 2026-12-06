@@ -10,7 +10,10 @@ import { useIsFocused } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
-import { syncLockedChannels } from "@repo/chat-core/density";
+import {
+  FORMAL_CHAT_DENSITY,
+  syncLockedChannels,
+} from "@repo/chat-core/density";
 import { decorateThread } from "@repo/chat-core/grouping";
 import {
   CHANNEL_UNAVAILABLE_BODY,
@@ -199,7 +202,10 @@ function Conversation({ channel }: { channel: ScreenChannel }) {
   const candles = useHanukkahCandles();
 
   // This phone's pick, the channel's own, or Cozy when it is Always formal.
-  const density = useChatDensity(channel.id);
+  // The channel's own flag is read here too, so its first frame is already
+  // formal before the locks are copied into the shared store.
+  const picked = useChatDensity(channel.id);
+  const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
 
   const kit = useMemo<RowKit>(
     () => ({

@@ -286,8 +286,10 @@ function Mention({ children }: { children?: ReactNode }) {
     <Text
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
-        // On the viewer's own bubble it keeps the words' colour.
-        ...(onAccent ? null : { color: accent.text }),
+        color: accent.text,
+        // On the viewer's own bubble it paints an opaque pair of its own
+        // (§11 § Bubbles), never the accent's text on the accent.
+        ...(onAccent ? { backgroundColor: color.raised } : null),
       }}
     >
       {children}
