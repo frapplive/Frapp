@@ -10,6 +10,7 @@ import { markOf } from "./marks.js";
 import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
+import type { Timings } from "../timing.js";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
@@ -247,8 +248,9 @@ const LIVE_STATE =
 
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
-// they land many times an hour while CI runs, so the ready count catches up on the next page instead.
-const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
+// they land many times an hour while CI runs, so the ready count catches up on the next page instead (the server's
+// few seconds of a kept sidebar are dropped by any change, that one included).
+export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as const;
 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
@@ -367,6 +369,33 @@ interface HealthView {
   /** Sentry's lines under This console, and the "New errors" group, already drawn (error-pages.ts). */
   sentry?: string;
   errors?: string;
+  /** Where requests' time went since this process started (timing.ts); only Health reads it. */
+  speed?: Speed;
+}
+
+type Speed = ReturnType<Timings["read"]>;
+
+const ms = (value: number) => `${value < 10 ? value.toFixed(1) : Math.round(value)} ms`;
+
+/**
+ * "Speed": the database round trip first and large, since every query a page
+ * makes pays it; then the slowest pages, each with its median, worst and
+ * queries per load, and how many loads were an open tab fetching itself again.
+ */
+function speedSection(speed: Speed): string {
+  const trip = speed.roundTrip
+    ? `<div class="r d"><span class="lb">Database round trip</span><span class="va"><span class="big num">${ms(speed.roundTrip.median)}</span> <span class="mu sm num">now ${ms(speed.roundTrip.latest)} · ${speed.roundTrip.samples} samples</span></span></div>`
+    : emptyRow("No round trip sampled yet.");
+  const pages = speed.slowest.length
+    ? speed.slowest
+        .map(
+          (row) =>
+            `<div class="r d"><span class="lb mono el">${escapeHtml(row.path)}</span><span class="mu sm va num">${ms(row.medianMs)} median · ${ms(row.worstMs)} worst · ${row.queries} queries · ${row.loads} loads</span></div>`,
+        )
+        .join("")
+    : emptyRow("No pages timed yet.");
+  const live = speed.liveShare === null ? "" : `<div class="r d"><span class="lb">Refetches</span><span class="mu sm va num">${Math.round(speed.liveShare * 100)}% of the last ${speed.requests} loads</span></div>`;
+  return section("Speed", trip + pages + live);
 }
 
 type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);
@@ -507,6 +536,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date): 
     `</div><div class="stack">` +
     section("Deploys", deploys) +
     section("Builds", builds) +
+    (health.speed ? speedSection(health.speed) : "") +
     `</div></div>` +
     synced(loaded)
   );

@@ -26,11 +26,12 @@ export interface SidebarSource {
  * says something waits on a person, and shows only to whoever can act on it.
  */
 export async function readSidebar({ db, cards }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
-  const [open, seen] = await Promise.all([cards.open(HOME_MOST, person), agentsAtWork(db, now)]);
+  // Anyone but the owner reads the board for what waits to be merged; it needs nothing else here, so it is read alongside.
+  const [open, seen, board] = await Promise.all([cards.open(HOME_MOST, person), agentsAtWork(db, now), person.owner ? null : pullBoard(db, now)]);
   // "For you" leaves out an agent whose plan is already one of the cards above it, so its count does too.
   const waiting = await waitingOn(db, person, now, undefined, new Set(open.map((card) => card.issue)));
-  // For the owner, what waits to be merged is every pull request ready to merge; anyone else reads the board.
-  const pulls = person.owner ? waiting.merge.total : (await pullBoard(db, now)).open.filter((pull) => pull.ready?.state === "ready").length;
+  // For the owner, what waits to be merged is every pull request ready to merge (in "For you").
+  const pulls = board ? board.open.filter((pull) => pull.ready?.state === "ready").length : waiting.merge.total;
   const rows = rowsOf(seen);
   const running: SidebarAgent[] = [...rows.filter((row) => row.summary.group === "needs_you"), ...rows.filter((row) => row.summary.group === "working")].map((agent) => ({
     id: agent.id,
