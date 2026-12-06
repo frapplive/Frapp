@@ -44,6 +44,21 @@ const ICON_BUTTON_SIZE_CLASSES = {
 /** An icon button is as tall as a button: `base` (36), or `small` (32). */
 type IconButtonSize = Extract<ControlSize, "base" | "small">;
 
+/** One recipe for both the button and the link, so the two never drift. */
+const iconButtonClass = (
+  size: IconButtonSize,
+  tone: keyof typeof ICON_BUTTON_TONE_CLASSES,
+  edge: keyof typeof ICON_BUTTON_EDGE_CLASSES,
+): string =>
+  cn(
+    ICON_BUTTON_CLASS,
+    ICON_BUTTON_SIZE_CLASSES[size],
+    ICON_BUTTON_TONE_CLASSES[tone],
+    ICON_BUTTON_EDGE_CLASSES[edge],
+    FOCUS_CLASS,
+    "fr:[&>svg]:size-icon",
+  );
+
 export type IconButtonProps = Omit<
   ComponentPropsWithRef<"button">,
   "aria-label"
@@ -73,15 +88,7 @@ export function IconButton({
       <button
         type={type ?? "button"}
         aria-label={label}
-        className={cn(
-          ICON_BUTTON_CLASS,
-          ICON_BUTTON_SIZE_CLASSES[size],
-          ICON_BUTTON_TONE_CLASSES[tone],
-          ICON_BUTTON_EDGE_CLASSES[edge],
-          FOCUS_CLASS,
-          "fr:[&>svg]:size-icon",
-          className,
-        )}
+        className={cn(iconButtonClass(size, tone, edge), className)}
         {...props}
       >
         {children}
@@ -115,14 +122,7 @@ export function IconLink({
         rel="noreferrer"
         download={download ?? true}
         aria-label={label}
-        className={cn(
-          ICON_BUTTON_CLASS,
-          ICON_BUTTON_SIZE_CLASSES.base,
-          ICON_BUTTON_TONE_CLASSES.plain,
-          ICON_BUTTON_EDGE_CLASSES.none,
-          FOCUS_CLASS,
-          "fr:[&>svg]:size-icon",
-        )}
+        className={iconButtonClass("base", "plain", "none")}
       >
         {children}
       </a>

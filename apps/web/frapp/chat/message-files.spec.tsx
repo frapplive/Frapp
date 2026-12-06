@@ -1,7 +1,14 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { formatDayTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
 import { CONTROL_WORDS, MESSAGE_WORDS, PHOTOS_COPY } from "@repo/validation";
 import { MessageFiles } from "./message-files";
@@ -13,13 +20,14 @@ import { MessageFiles } from "./message-files";
  */
 const attachments = vi.hoisted(() => ({
   data: [] as MessageAttachment[],
+  isError: false,
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMessageAttachments: () => ({
     isPending: false,
-    isError: false,
+    isError: attachments.isError,
     data: attachments.data,
   }),
 }));
@@ -118,6 +126,78 @@ describe("MessageFiles' photo viewer", () => {
       screen.getByRole("button", { name: MESSAGE_WORDS.showPhoto(1, 3) }),
     );
     expect(screen.getByRole("dialog", { name: "one.jpg" })).toBeTruthy();
+
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.previousPhoto }),
+    );
+    expect(screen.getByRole("dialog", { name: "three.jpg" })).toBeTruthy();
+
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("dialog", { name: "one.jpg" })).toBeTruthy();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("dialog", { name: "two.jpg" })).toBeTruthy();
+  });
+
+  it("says when the photo was sent", async () => {
+    attachments.data = [photo("p1", "one.jpg")];
+    const user = userEvent.setup();
+    renderFiles();
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("one.jpg") }),
+    );
+    const time = screen.getByRole("dialog").querySelector("time");
+    expect(time?.getAttribute("dateTime")).toBe(message.created_at);
+    expect(time?.textContent).toBe(formatDayTime(message.created_at));
+  });
+
+  it("gives the focus to the tile of the photo it was showing", async () => {
+    attachments.data = [photo("p1", "one.jpg"), photo("p2", "two.jpg")];
+    const user = userEvent.setup();
+    renderFiles();
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("one.jpg") }),
+    );
+    await user.keyboard("{ArrowRight}");
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("two.jpg") }),
+    );
+  });
+
+  it("closes when a refetch no longer lists the photo, and stays closed", async () => {
+    attachments.data = [photo("p1", "one.jpg"), photo("p2", "two.jpg")];
+    const user = userEvent.setup();
+    const view = renderFiles();
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("two.jpg") }),
+    );
+    attachments.data = [photo("p1", "one.jpg")];
+    view.rerender(<MessageFiles message={message} confirmed sender={sender} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    attachments.data = [photo("p1", "one.jpg"), photo("p2", "two.jpg")];
+    view.rerender(<MessageFiles message={message} confirmed sender={sender} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps a right-click and keys inside the viewer from reaching the row", async () => {
+    attachments.data = [photo("p1", "one.jpg")];
+    const onRowContextMenu = vi.fn();
+    const onRowKeyDown = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <div onContextMenu={onRowContextMenu} onKeyDown={onRowKeyDown}>
+        <MessageFiles message={message} confirmed sender={sender} />
+      </div>,
+    );
+    await user.click(
+      screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("one.jpg") }),
+    );
+    onRowKeyDown.mockClear();
+    fireEvent.contextMenu(screen.getByRole("img", { name: "one.jpg" }));
+    await user.keyboard("{ArrowRight}");
+    expect(onRowContextMenu).not.toHaveBeenCalled();
+    expect(onRowKeyDown).not.toHaveBeenCalled();
   });
 
   it("closes on Escape and on the close, and gives the focus back", async () => {
@@ -155,6 +235,16 @@ describe("MessageFiles' photo viewer", () => {
     expect(
       within(dialog).getByRole("link", { name: PHOTOS_COPY.download }),
     ).toBeTruthy();
+  });
+
+  it("keeps the photos through a failed background refetch", () => {
+    attachments.data = [photo("p1", "one.jpg")];
+    attachments.isError = true;
+    renderFiles();
+    expect(
+      screen.getByRole("button", { name: MESSAGE_WORDS.openPhoto("one.jpg") }),
+    ).toBeTruthy();
+    attachments.isError = false;
   });
 
   it("leaves a file as a download row, not a photo", () => {

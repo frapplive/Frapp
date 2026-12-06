@@ -10,7 +10,11 @@ import { size } from "@repo/theme/tokens";
 import { MESSAGE_WORDS } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { PhotoViewer, type PhotoSender } from "./photo-viewer";
+import {
+  PHOTO_TILE_ATTRIBUTE,
+  PhotoViewer,
+  type PhotoSender,
+} from "./photo-viewer";
 
 /**
  * A message's photos and files (R6Chat): photos side by side as squares, a
@@ -54,7 +58,9 @@ export function MessageFiles({
       </div>
     );
   }
-  if (query.isError || !query.data) {
+  // A background refetch that fails keeps what it had (and the viewer open);
+  // only a first read that fails says so.
+  if (!query.data) {
     return (
       <p className="fr:m-0 fr:mt-1 fr:text-meta fr:text-bad">
         {MESSAGE_WORDS.filesFailed(message.attachment_count)}
@@ -139,6 +145,7 @@ function Photo({
     <button
       type="button"
       onClick={onOpen}
+      {...{ [PHOTO_TILE_ATTRIBUTE]: photo.id }}
       aria-label={MESSAGE_WORDS.openPhoto(photo.filename)}
       className={cn(
         "fr:block fr:cursor-pointer fr:overflow-hidden fr:p-0 fr:rounded-tile fr:border fr:border-line fr:bg-fill-active",

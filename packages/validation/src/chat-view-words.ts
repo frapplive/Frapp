@@ -77,7 +77,7 @@ export const MESSAGE_WORDS = {
   /** Over a copy of a message from somewhere else. */
   /** A message the outbox hasn't confirmed yet, for a screen reader. */
   sending: "Sending",
-  /** A photo, opened full size. */
+  /** A photo's tile, which opens it in the photo viewer. */
   openPhoto: (name: string) => `Open ${name}`,
   /** The photo viewer's place among a message's photos: "2 of 3". */
   photoPlace: (place: number, total: number) => `${place} of ${total}`,
