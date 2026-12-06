@@ -21,6 +21,7 @@ import {
   reorderEventEntry,
   readEventAgenda,
   toggleAgendaItem,
+  hiddenEventAttachmentCount,
   withKeptAgendaFields,
   withKeptEventAttachments,
 } from "./event-agenda";
@@ -427,6 +428,11 @@ describe("withKeptEventAttachments (#5186)", () => {
     expect(
       withKeptEventAttachments([], [link("l1"), link("l2"), task]),
     ).toEqual([task]);
+  });
+
+  it("counts the entries it keeps", () => {
+    expect(hiddenEventAttachmentCount([link("l1"), task, task])).toBe(2);
+    expect(hiddenEventAttachmentCount(undefined)).toBe(0);
   });
 
   it("drops a malformed entry of a known kind, as the reader does", () => {

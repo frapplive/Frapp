@@ -667,18 +667,23 @@ export function agendaWithPending(
 }
 
 /**
- * The fields of an agenda item this build reads ({@link readEventAgenda}).
- * Any other field on a stored item was added by a later release.
+ * The fields of an agenda item this build reads ({@link readEventAgenda}),
+ * tied to {@link EventAgendaItem} so a field added there can't be missed
+ * here (it would be copied back over an edit that cleared it). Any other
+ * field on a stored item was added by a later release.
  */
-const AGENDA_ITEM_FIELDS: ReadonlySet<string> = new Set([
-  "id",
-  "text",
-  "done",
-  "tabled_from",
-  "indented",
-  "tabled",
-  "section",
-]);
+const AGENDA_ITEM_FIELD_MAP = {
+  id: true,
+  text: true,
+  done: true,
+  tabled_from: true,
+  indented: true,
+  tabled: true,
+  section: true,
+} as const satisfies Record<keyof EventAgendaItem, true>;
+const AGENDA_ITEM_FIELDS: ReadonlySet<string> = new Set(
+  Object.keys(AGENDA_ITEM_FIELD_MAP),
+);
 
 /**
  * `next`, an agenda about to be saved, with every field this build can't
@@ -710,27 +715,39 @@ export function withKeptAgendaFields(
 
 /**
  * `next`, a meeting's attachments about to be saved, with every stored entry
- * of a kind this build doesn't know put back at its place in the stored list
- * (#5186). {@link readFrappLinks} skips a kind added by a later release, so
- * without this the first save from an older build would delete it for
- * everyone. Only an unknown `kind` is kept: an entry of a known kind that
- * doesn't read is malformed and stays dropped.
+ * of a kind this build doesn't know put back (#5186), each just after the
+ * stored entry before it that the list still holds (first, when none is).
+ * {@link readFrappLinks} skips a kind added by a later release, so without
+ * this the first save from an older build would delete it for everyone.
+ * Only an unknown `kind` is kept: an entry of a known kind that doesn't read
+ * is malformed and stays dropped.
  */
-export function withKeptEventAttachments<T>(
+export function withKeptEventAttachments<T extends { id: string }>(
   next: readonly T[],
   stored: unknown,
 ): (T | Record<string, unknown>)[] {
   const result: (T | Record<string, unknown>)[] = [...next];
   if (!Array.isArray(stored)) return result;
   const known: ReadonlySet<string> = new Set(FRAPP_LINK_KINDS);
-  stored.forEach((entry, index) => {
-    if (
-      isRecord(entry) &&
-      typeof entry.kind === "string" &&
-      !known.has(entry.kind)
-    ) {
-      result.splice(Math.min(index, result.length), 0, entry);
+  let at = 0;
+  for (const entry of stored) {
+    if (!isRecord(entry)) continue;
+    if (typeof entry.kind === "string" && !known.has(entry.kind)) {
+      result.splice(at, 0, entry);
+      at += 1;
+      continue;
     }
-  });
+    const held = result.findIndex((item) => item.id === entry.id);
+    if (held >= 0) at = held + 1;
+  }
   return result;
+}
+
+/**
+ * How many of a meeting's stored attachments this build can't show
+ * ({@link withKeptEventAttachments} keeps them): they still count toward
+ * `FRAPP_LINKS_MAX`, so the Attach picker counts them too.
+ */
+export function hiddenEventAttachmentCount(stored: unknown): number {
+  return withKeptEventAttachments([], stored).length;
 }

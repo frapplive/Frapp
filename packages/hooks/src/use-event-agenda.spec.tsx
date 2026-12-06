@@ -491,6 +491,38 @@ describe("useEventListsEditor keeps what this build can't read (#5186)", () => {
     ]);
   });
 
+  it("keeps them from the row the lists came from while the event's own read hasn't landed", async () => {
+    const PATCH = vi.fn().mockResolvedValue({ data: {}, error: undefined });
+    // A calendar row's copy, with nothing under the event's own key yet.
+    const Wrapper = createHookWrapper({
+      client: { PATCH },
+      queryClient: new QueryClient(),
+      chapterId: CHAPTER,
+    });
+    const { result } = renderHook(
+      () => useEventListsEditor("evt-1", { ...READ, stored: STORED }),
+      { wrapper: Wrapper },
+    );
+    expect(result.current.attachmentsHidden).toBe(1);
+    act(() =>
+      result.current.change("attachments", (list) =>
+        list.filter((link) => link.id !== "l1"),
+      ),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(EVENT_LISTS_SAVE_DELAY_MS);
+    });
+    expect(PATCH.mock.calls[0]?.[1].body.attachments).toEqual([
+      { id: "t1", kind: "task", task_id: "task-9", title: "Task" },
+      { id: "l2", kind: "link", url: "https://b.example", title: "B" },
+    ]);
+  });
+
+  it("counts what it keeps, so the Attach picker counts it toward the limit", () => {
+    const { result } = setupStored(vi.fn());
+    expect(result.current.attachmentsHidden).toBe(1);
+  });
+
   it("keeps an agenda field this build doesn't read on the item it belongs to", async () => {
     const PATCH = vi.fn().mockResolvedValue({ data: {}, error: undefined });
     const { result } = setupStored(PATCH);
