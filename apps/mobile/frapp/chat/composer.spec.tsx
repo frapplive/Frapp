@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StagedPhoto } from "@/lib/chat/use-chat-channel";
 
 const state = vi.hoisted(() => ({
+  offline: false,
   gifsAvailable: true,
   pick: null as unknown,
   picks: [] as number[],
@@ -26,7 +27,13 @@ vi.mock("@repo/hooks", () => ({
     provider,
   }),
   useGifSearch: () => ({
-    results: [],
+    results: [
+      {
+        id: "g1",
+        title: "Wave",
+        preview: { url: "https://gifs.test/g1.webp", width: 1, height: 1 },
+      },
+    ],
     isLoading: false,
     isSearching: false,
     isError: false,
@@ -44,6 +51,9 @@ vi.mock("@repo/hooks", () => ({
     isStarred: () => false,
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@/lib/chat/attachment-upload", () => ({
   CHAT_PHOTO_LIMIT: 3,
@@ -64,6 +74,7 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 
 import { COMPOSER_WORDS, GIF_PICKER_WORDS } from "@repo/validation";
+import { opacity } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
 import { type ComposerAttach, useComposerAttach } from "./composer-attach";
@@ -88,10 +99,10 @@ function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
   return {
     photos: [],
     pickPhotos: vi.fn(),
-    photoFull: null,
+    photoOff: null,
     removePhoto: vi.fn(),
     retryPhoto: vi.fn(),
-    gif: { provider: "KLIPY", send: vi.fn() },
+    gif: { provider: "KLIPY", send: vi.fn(), off: null },
     ...over,
   };
 }
@@ -192,7 +203,7 @@ describe("the composer's plus on the phone", () => {
     await press(COMPOSER_WORDS.photo);
     expect(attach.pickPhotos).toHaveBeenCalledTimes(1);
 
-    const full = attachOf({ photoFull: "Up to 3 photos" });
+    const full = attachOf({ photoOff: "Up to 3 photos" });
     await draw({ attach: full });
     await press(COMPOSER_WORDS.add);
     expect(menuRows()).toContain(`${COMPOSER_WORDS.photo}. Up to 3 photos`);
@@ -201,12 +212,36 @@ describe("the composer's plus on the phone", () => {
   });
 
   it("opens the GIF sheet from GIF, and sends what is picked", async () => {
-    await draw({ attach: attachOf() });
+    const attach = attachOf();
+    await draw({ attach });
     expect(byLabel(GIF_PICKER_WORDS.label)).toHaveLength(0);
     await press(COMPOSER_WORDS.add);
     await press(COMPOSER_WORDS.gif);
     expect(byLabel(GIF_PICKER_WORDS.label)).not.toHaveLength(0);
     expect(byLabel(GIF_PICKER_WORDS.field("KLIPY"))).not.toHaveLength(0);
+    await press(GIF_PICKER_WORDS.send("Wave"));
+    expect(attach.gif!.send).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "g1" }),
+    );
+    // A pick closes the sheet.
+    expect(byLabel(GIF_PICKER_WORDS.label)).toHaveLength(0);
+  });
+
+  it("greys Photo and GIF offline, with the reason beside each", async () => {
+    const attach = attachOf({
+      photoOff: "Reconnect first",
+      gif: { provider: "KLIPY", send: vi.fn(), off: "Reconnect first" },
+    });
+    await draw({ attach });
+    await press(COMPOSER_WORDS.add);
+    expect(menuRows()).toEqual([
+      `${COMPOSER_WORDS.photo}. Reconnect first`,
+      `${COMPOSER_WORDS.gif}. Reconnect first`,
+    ]);
+    await press(`${COMPOSER_WORDS.gif}. Reconnect first`);
+    expect(byLabel(GIF_PICKER_WORDS.label)).toHaveLength(0);
+    await press(`${COMPOSER_WORDS.photo}. Reconnect first`);
+    expect(attach.pickPhotos).not.toHaveBeenCalled();
   });
 
   it("offers no plus while the send is held (a thread's reply offline)", async () => {
@@ -227,8 +262,10 @@ describe("the composer's plus on the phone", () => {
     expect(sendButton().props.disabled).toBe(false);
 
     await draw({ attach: attachOf({ photos: [photo("p1", "uploading")] }) });
-    expect(byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)))).toHaveLength(
-      1,
+    const [going] = byLabel(COMPOSER_WORDS.uploading(stagedPhotoName(0)));
+    // Dim in place while it goes up, with no spinner (P4.2).
+    expect(going!.props.style).toEqual(
+      expect.arrayContaining([{ opacity: opacity.away }]),
     );
     expect(sendButton().props.disabled).toBe(true);
     expect(sendButton().props.accessibilityHint).toBe(
@@ -250,8 +287,8 @@ describe("what the plus adds (useComposerAttach)", () => {
   type Chat = Parameters<typeof useComposerAttach>[0];
   let seen: ComposerAttach | null = null;
   let tree: ReactTestRenderer | undefined;
-  function Probe({ chat }: { chat: Chat }) {
-    seen = useComposerAttach(chat, "ch1");
+  function Probe({ chat, onSent }: { chat: Chat; onSent?: () => void }) {
+    seen = useComposerAttach(chat, "ch1", onSent);
     return null;
   }
   const chatOf = (over: Partial<Chat> = {}): Chat => ({
@@ -269,6 +306,7 @@ describe("what the plus adds (useComposerAttach)", () => {
     return seen!;
   };
   beforeEach(() => {
+    state.offline = false;
     state.gifsAvailable = true;
     state.pick = { status: "cancelled" };
     state.picks = [];
@@ -309,9 +347,27 @@ describe("what the plus adds (useComposerAttach)", () => {
     const attach = await mount(
       chatOf({ photos: [photo("a"), photo("b"), photo("c")] }),
     );
-    expect(attach.photoFull).toBe("Up to 3 photos");
+    expect(attach.photoOff).toBe("Up to 3 photos");
     await act(async () => attach.pickPhotos());
     expect(state.picks).toEqual([]);
+  });
+
+  it("greys Photo and GIF offline, and opens no library", async () => {
+    state.offline = true;
+    const attach = await mount(chatOf());
+    expect(attach.photoOff).toBe("Reconnect first");
+    expect(attach.gif!.off).toBe("Reconnect first");
+    await act(async () => attach.pickPhotos());
+    expect(state.picks).toEqual([]);
+  });
+
+  it("tells the screen as a GIF goes, so the list goes to the newest", async () => {
+    const onSent = vi.fn();
+    await act(async () => {
+      tree = create(<Probe chat={chatOf()} onSent={onSent} />);
+    });
+    await act(async () => seen!.gif!.send({ id: "g1" } as never));
+    expect(onSent).toHaveBeenCalledTimes(1);
   });
 
   it("offers GIFs only where the server has them, and says when one couldn't queue", async () => {

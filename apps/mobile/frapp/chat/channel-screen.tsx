@@ -183,7 +183,6 @@ function Conversation({
   const focused = useIsFocused();
   const router = useRouter();
   const chat = useChatChannel(channel.id);
-  const attach = useComposerAttach(chat, channel.id);
   const viewerId = chat.viewerId;
   const people = useRowPeople();
   const { retry, discard, react, unreact, reactionError, clearReactionError } =
@@ -335,6 +334,9 @@ function Conversation({
     setFollow((count) => count + 1);
     void send(draft);
   }, [send, draft]);
+  // A GIF from the plus goes to the newest too.
+  const followSend = useCallback(() => setFollow((count) => count + 1), []);
+  const attach = useComposerAttach(chat, channel.id, followSend);
 
   if (chat.unavailable) {
     return (

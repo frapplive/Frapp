@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { Image } from "expo-image";
+import { gifColumns, gifTileHeight } from "@repo/chat-core/gif-layout";
 import {
   useGifFavorites,
   useGifSearch,
@@ -79,7 +80,7 @@ const TABS = [
   { value: "favorites", label: GIF_PICKER_WORDS.favorites },
 ] as const;
 
-export function GifPanel({
+function GifPanel({
   provider,
   onPick,
 }: {
@@ -141,7 +142,8 @@ export function GifPanel({
       </View>
       {tab === "search" ? (
         <GifScroller
-          key={`search:${query}`}
+          key="search"
+          resetKey={query}
           busy={search.isLoading || search.isSearching}
           hasMore={search.hasNextPage}
           loadingMore={search.isFetchingNextPage}
@@ -162,7 +164,11 @@ export function GifPanel({
           )}
         </GifScroller>
       ) : (
-        <GifScroller key="favorites" busy={favorites.isLoading}>
+        <GifScroller
+          key="favorites"
+          resetKey="favorites"
+          busy={favorites.isLoading}
+        >
           {favorites.isError ? (
             <ErrorCard
               title={GIF_PICKER_WORDS.favoritesFailed}
@@ -184,9 +190,11 @@ export function GifPanel({
 /**
  * The list's box, filling the sheet under its head, and the next page when
  * its foot comes near. Not after a failed load, which would retry in a
- * loop: the button at the foot retries instead.
+ * loop: the button at the foot retries instead. A new search starts at the
+ * top, without drawing the grid again (the last results stay, dimmed).
  */
 function GifScroller({
+  resetKey,
   busy,
   hasMore = false,
   loadingMore = false,
@@ -194,6 +202,7 @@ function GifScroller({
   onMore,
   children,
 }: {
+  resetKey: string;
   busy: boolean;
   hasMore?: boolean;
   loadingMore?: boolean;
@@ -201,6 +210,10 @@ function GifScroller({
   onMore?: () => void;
   children: ReactNode;
 }) {
+  const list = useRef<ScrollView>(null);
+  useEffect(() => {
+    list.current?.scrollTo?.({ y: 0, animated: false });
+  }, [resetKey]);
   // One ask per page: the scroll fires many times before the page lands.
   const asked = useRef(false);
   useEffect(() => {
@@ -220,6 +233,7 @@ function GifScroller({
   };
   return (
     <ScrollView
+      ref={list}
       style={styles.scroller}
       contentContainerStyle={styles.scrolled}
       accessibilityState={{ busy }}
@@ -244,27 +258,11 @@ function GifScroller({
   );
 }
 
-/** A tile's height at its own shape, held between a row's and a photo's. */
-export function gifTileHeight(gif: GifResult, tileWidth: number): number {
-  const { width, height } = gif.preview;
-  const natural = (tileWidth * height) / Math.max(width, 1);
-  return Math.round(Math.min(Math.max(natural, size.row), size.photo * 1.5));
-}
-
-/** Each GIF goes in the shorter column, so the two stay level. */
-export function gifColumns(
-  results: readonly GifResult[],
-  tileWidth: number,
-): GifResult[][] {
-  const columns: GifResult[][] = [[], []];
-  const heights = [0, 0];
-  for (const gif of results) {
-    const column = heights[0]! <= heights[1]! ? 0 : 1;
-    columns[column]!.push(gif);
-    heights[column]! += gifTileHeight(gif, tileWidth) + space[2];
-  }
-  return columns;
-}
+/**
+ * A tile is held between a row's height and one and a half photos', in
+ * the columns both apps lay out (`@repo/chat-core/gif-layout`).
+ */
+const TILE_BOUNDS = { min: size.row, max: size.photo * 1.5, gap: space[2] };
 
 function GifColumns({
   results,
@@ -282,7 +280,7 @@ function GifColumns({
   onPick: (gif: GifResult) => void;
 }) {
   const columns = useMemo(
-    () => gifColumns(results, tileWidth),
+    () => gifColumns(results, tileWidth, TILE_BOUNDS),
     [results, tileWidth],
   );
   return (
@@ -312,7 +310,7 @@ function GifColumns({
                 onLongPress={() => onStar(gif)}
                 style={({ pressed }) => [
                   styles.tile,
-                  { height: gifTileHeight(gif, tileWidth) },
+                  { height: gifTileHeight(gif, tileWidth, TILE_BOUNDS) },
                   pressed && styles.held,
                 ]}
               >

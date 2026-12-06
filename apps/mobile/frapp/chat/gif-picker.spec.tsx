@@ -68,10 +68,9 @@ vi.mock("@/frapp/ui/toast", async () => ({
 }));
 
 import { GIF_PICKER_WORDS } from "@repo/validation";
-import { size } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-import { GifPicker, gifColumns, gifTileHeight } from "./gif-picker";
+import { GifPicker } from "./gif-picker";
 
 function gif(id: string, width = 200, height = 200, title = ""): GifResult {
   return {
@@ -206,6 +205,24 @@ describe("the GIF picker on the phone", () => {
     expect(byLabel(GIF_PICKER_WORDS.send("Kept"))).toHaveLength(1);
   });
 
+  it("searches what the member types, in place of trending", async () => {
+    await draw();
+    const [field] = tree!.root.findAll(
+      (node) =>
+        node.type === ("TextInput" as never) &&
+        node.props.accessibilityLabel === GIF_PICKER_WORDS.field("KLIPY"),
+    );
+    await act(async () => field!.props.onChangeText("party"));
+    expect(state.queries.at(-1)).toEqual({ query: "party", enabled: true });
+  });
+
+  it("says when the favorites didn't load", async () => {
+    state.favoritesError = true;
+    await draw();
+    await press(GIF_PICKER_WORDS.favorites);
+    expect(screenText(tree!)).toContain(GIF_PICKER_WORDS.favoritesFailed);
+  });
+
   it("says when GIFs didn't load, and when a search matches nothing", async () => {
     state.searchError = true;
     state.results = [];
@@ -240,23 +257,3 @@ describe("the GIF picker on the phone", () => {
     expect(state.fetchNextPage).toHaveBeenCalledTimes(1);
   });
 });
-
-describe("the GIF columns", () => {
-  it("holds a tile between a row's height and one and a half photos'", () => {
-    expect(gifTileHeight(gif("wide", 400, 10), 180)).toBe(size.row);
-    expect(gifTileHeight(gif("tall", 10, 400), 180)).toBe(size.photo * 1.5);
-    expect(gifTileHeight(gif("square", 100, 100), 180)).toBe(180);
-  });
-
-  it("puts each GIF in the shorter column, so the two stay level", () => {
-    const columns = gifColumns(
-      [gif("tall", 10, 400), gif("one"), gif("two"), gif("three")],
-      120,
-    );
-    expect(columns.map((column) => column.map((g) => g.id))).toEqual([
-      ["tall", "three"],
-      ["one", "two"],
-    ]);
-  });
-});
-

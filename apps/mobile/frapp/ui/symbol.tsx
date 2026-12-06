@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
+import { GIF_GLYPH } from "@repo/chat-core/gif-layout";
 import { color, size } from "../theme";
 
 /**
@@ -101,8 +102,6 @@ const GLYPH = {
   report: "flag",
   delete: "trash-2",
   retry: "refresh-cw",
-  /** Keep a GIF among your favorites; `starred` once kept. */
-  star: "star",
 
   done: "check-circle",
   waiting: "clock",
@@ -111,24 +110,32 @@ const GLYPH = {
   problem: "alert-circle",
 } as const satisfies Record<string, ComponentProps<typeof Feather>["name"]>;
 
+/** Feather's line weight, which the drawn symbols keep unless they say. */
+const STROKE = 2;
+
 /**
  * The symbols drawn here rather than taken from Feather, each on a 24 grid:
- * its path, and whether it is filled in its tint rather than stroked.
+ * its path, its line weight, and whether it is filled in its tint.
  */
-const DRAWN = {
+const DRAWN: Record<
+  "filter" | "gif" | "starred",
+  { d: string; stroke: number; filled: boolean }
+> = {
   /** The boards' Filter: three lines, each shorter than the last. */
-  filter: { d: "M4 7h16M7 12h10M10 17h4", filled: false },
-  /** Web's GIF symbol (`GifSymbol`): the letters in a frame. */
+  filter: { d: "M4 7h16M7 12h10M10 17h4", stroke: STROKE, filled: false },
+  /** Web's GIF symbol, the one shape both apps draw, at its own weight. */
   gif: {
-    d: "M3.5 6h17v12h-17zM9.5 10.3H7.3v3.4h2.2v-1.4M12.3 10.3v3.4M17 10.3h-2.2v3.4M14.8 12.2h1.7",
+    d: GIF_GLYPH.paths.join(""),
+    stroke: GIF_GLYPH.strokeWidth,
     filled: false,
   },
-  /** Feather's star, filled. */
+  /** Feather's star, filled: a GIF kept among your favorites. */
   starred: {
     d: "M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z",
+    stroke: STROKE,
     filled: true,
   },
-} as const;
+};
 
 type DrawnName = keyof typeof DRAWN;
 
@@ -157,7 +164,7 @@ export function Symbol({
   tint?: string;
 }) {
   if (isDrawn(name)) {
-    const { d, filled } = DRAWN[name];
+    const { d, stroke, filled } = DRAWN[name];
     return (
       <Svg
         width={SIZE[step]}
@@ -171,7 +178,7 @@ export function Symbol({
           d={d}
           stroke={tint}
           fill={filled ? tint : "none"}
-          strokeWidth={2}
+          strokeWidth={stroke}
           strokeLinecap="round"
           strokeLinejoin="round"
         />

@@ -76,6 +76,8 @@ export function Composer({
   // A picker that closed because GIFs went away doesn't come back on its
   // own when they return.
   if (!gif && pickingGif) setPickingGif(false);
+  // Nor does a menu whose plus went away (the send became held).
+  if (!takes && plusAt) setPlusAt(null);
   const uploading = photos.some((photo) => photo.status === "uploading");
   const empty = draft.trim().length === 0 && photos.length === 0;
   const ready = canSend && !empty && !hold && !uploading;
@@ -90,8 +92,8 @@ export function Composer({
         {
           label: COMPOSER_WORDS.photo,
           icon: "photo",
-          detail: attach.photoFull ?? undefined,
-          disabled: attach.photoFull !== null,
+          detail: attach.photoOff ?? undefined,
+          disabled: attach.photoOff !== null,
           onSelect: attach.pickPhotos,
         },
         ...(gif
@@ -99,6 +101,8 @@ export function Composer({
               {
                 label: COMPOSER_WORDS.gif,
                 icon: "gif" as const,
+                detail: gif.off ?? undefined,
+                disabled: gif.off !== null,
                 onSelect: () => setPickingGif(true),
               },
             ]

@@ -1,5 +1,5 @@
 import { useCallback, useRef } from "react";
-import { plusMenuModel } from "@repo/chat-core/plus-menu";
+import { PLUS_MENU_RECONNECT, plusMenuModel } from "@repo/chat-core/plus-menu";
 import {
   gifToSend,
   useGifAvailability,
@@ -15,6 +15,7 @@ import type {
   StagedPhoto,
   UseChatChannelResult,
 } from "@/lib/chat/use-chat-channel";
+import { useConnection } from "@/lib/connection/use-connection";
 import { toast } from "../ui/toast";
 
 /**
@@ -28,14 +29,22 @@ export type ComposerAttach = {
   /** Opens the library for as many photos as the message still holds. */
   pickPhotos: () => void;
   /**
-   * Why Photo is greyed, beside its row: the message holds no more
-   * ("Up to 10 photos", the shared model's words), or `null`.
+   * Why Photo is greyed, beside its row: offline ("Reconnect first": a
+   * photo uploads live, with no outbox behind it), or the message holds no
+   * more ("Up to 10 photos", the shared model's words); else `null`.
    */
-  photoFull: string | null;
+  photoOff: string | null;
   removePhoto: (key: string) => void;
   retryPhoto: (key: string) => void;
-  /** The GIF picker, where this server has GIF search set up; else `null`. */
-  gif: { provider: string; send: (gif: GifResult) => void } | null;
+  /**
+   * The GIF picker, where this server has GIF search set up; else `null`.
+   * `off` greys its row offline, since search needs the network.
+   */
+  gif: {
+    provider: string;
+    send: (gif: GifResult) => void;
+    off: string | null;
+  } | null;
 };
 
 /**
@@ -46,8 +55,11 @@ export type ComposerAttach = {
  * message. The screen is keyed by its channel, so a pick that finishes is
  * always this channel's.
  *
- * A refused pick (photo access, a file the gate turns away) is said in a
- * toast, as a GIF that couldn't queue is.
+ * Offline both rows are greyed with "Reconnect first", as today's phone
+ * plus greys them. A refused pick (photo access, a file the gate turns
+ * away) is said in a toast, as a GIF that couldn't queue is. `onSent` runs
+ * as a GIF goes, so the screen can take the list to the newest, as a
+ * typed send does.
  */
 export function useComposerAttach(
   chat: Pick<
@@ -55,7 +67,9 @@ export function useComposerAttach(
     "photos" | "addPhotos" | "removePhoto" | "retryPhoto" | "sendGif"
   >,
   channelId: string,
+  onSent?: () => void,
 ): ComposerAttach {
+  const { isOffline } = useConnection();
   const requestUploadUrl = useRequestChatUploadUrl();
   const gifs = useGifAvailability();
   // Two taps landing in one tick both read the state before it commits, and
@@ -66,7 +80,7 @@ export function useComposerAttach(
   const requestUrl = requestUploadUrl.mutateAsync;
 
   const pickPhotos = useCallback(() => {
-    if (picking.current || room < 1) return;
+    if (picking.current || room < 1 || isOffline) return;
     picking.current = true;
     void (async () => {
       try {
@@ -87,16 +101,17 @@ export function useComposerAttach(
         picking.current = false;
       }
     })();
-  }, [addPhotos, channelId, requestUrl, room]);
+  }, [addPhotos, channelId, requestUrl, room, isOffline]);
 
   const { provider } = gifs;
   const sendPicked = useCallback(
     (gif: GifResult) => {
+      onSent?.();
       void sendGif(gifToSend(gif, provider)).then((result) => {
         if (!result.ok) toast({ line: result.error });
       });
     },
-    [sendGif, provider],
+    [sendGif, provider, onSent],
   );
 
   // Photo's own limit, in the shared model's words ("Up to 10 photos").
@@ -115,9 +130,15 @@ export function useComposerAttach(
   return {
     photos,
     pickPhotos,
-    photoFull,
+    photoOff: isOffline ? PLUS_MENU_RECONNECT : photoFull,
     removePhoto,
     retryPhoto,
-    gif: gifs.available ? { provider, send: sendPicked } : null,
+    gif: gifs.available
+      ? {
+          provider,
+          send: sendPicked,
+          off: isOffline ? PLUS_MENU_RECONNECT : null,
+        }
+      : null,
   };
 }
