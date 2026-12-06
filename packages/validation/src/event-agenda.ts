@@ -1,4 +1,4 @@
-import type { FrappLink } from "./frapp-link";
+import { FRAPP_LINK_KINDS, type FrappLink } from "./frapp-link";
 
 /**
  * An event's agenda and attachments (#4934, `spec/behavior/events.md`
@@ -664,4 +664,73 @@ export function agendaWithPending(
   const text = normalizeAgendaText(pending);
   if (!text || agendaProblem([...agenda, { text }])) return [...agenda];
   return [...agenda, { id: newId(), text, done: false }];
+}
+
+/**
+ * The fields of an agenda item this build reads ({@link readEventAgenda}).
+ * Any other field on a stored item was added by a later release.
+ */
+const AGENDA_ITEM_FIELDS: ReadonlySet<string> = new Set([
+  "id",
+  "text",
+  "done",
+  "tabled_from",
+  "indented",
+  "tabled",
+  "section",
+]);
+
+/**
+ * `next`, an agenda about to be saved, with every field this build can't
+ * read put back on each item from the stored item of the same id (#5186).
+ * The readers keep only the fields they know, and a save writes the list
+ * whole, so without this a field a later release adds would be wiped by
+ * the first save from a build that predates it. A field the item already
+ * carries is never overwritten.
+ */
+export function withKeptAgendaFields(
+  next: readonly EventAgendaItem[],
+  stored: unknown,
+): EventAgendaItem[] {
+  if (!Array.isArray(stored)) return [...next];
+  const extras = new Map<string, Record<string, unknown>>();
+  for (const entry of stored) {
+    if (!isRecord(entry) || typeof entry.id !== "string") continue;
+    const unknown = Object.entries(entry).filter(
+      ([key]) => !AGENDA_ITEM_FIELDS.has(key),
+    );
+    if (unknown.length > 0) extras.set(entry.id, Object.fromEntries(unknown));
+  }
+  if (extras.size === 0) return [...next];
+  return next.map((item) => {
+    const kept = extras.get(item.id);
+    return kept ? ({ ...kept, ...item } as EventAgendaItem) : item;
+  });
+}
+
+/**
+ * `next`, a meeting's attachments about to be saved, with every stored entry
+ * of a kind this build doesn't know put back at its place in the stored list
+ * (#5186). {@link readFrappLinks} skips a kind added by a later release, so
+ * without this the first save from an older build would delete it for
+ * everyone. Only an unknown `kind` is kept: an entry of a known kind that
+ * doesn't read is malformed and stays dropped.
+ */
+export function withKeptEventAttachments<T>(
+  next: readonly T[],
+  stored: unknown,
+): (T | Record<string, unknown>)[] {
+  const result: (T | Record<string, unknown>)[] = [...next];
+  if (!Array.isArray(stored)) return result;
+  const known: ReadonlySet<string> = new Set(FRAPP_LINK_KINDS);
+  stored.forEach((entry, index) => {
+    if (
+      isRecord(entry) &&
+      typeof entry.kind === "string" &&
+      !known.has(entry.kind)
+    ) {
+      result.splice(Math.min(index, result.length), 0, entry);
+    }
+  });
+  return result;
 }

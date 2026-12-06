@@ -21,6 +21,8 @@ import {
   reorderEventEntry,
   readEventAgenda,
   toggleAgendaItem,
+  withKeptAgendaFields,
+  withKeptEventAttachments,
 } from "./event-agenda";
 
 describe("event agenda helpers (#4934)", () => {
@@ -363,5 +365,77 @@ describe("the agenda's outline (#6478)", () => {
         stored,
       ),
     ).toBe(true);
+  });
+});
+
+describe("withKeptAgendaFields (#5186)", () => {
+  it("puts a field this build doesn't read back on the item of the same id", () => {
+    const stored = [
+      { id: "a", text: "A", done: false, owner_id: "u-1" },
+      { id: "b", text: "B", done: false },
+    ];
+    expect(
+      withKeptAgendaFields(
+        [
+          { id: "b", text: "B", done: true },
+          { id: "a", text: "A2", done: false },
+        ],
+        stored,
+      ),
+    ).toEqual([
+      { id: "b", text: "B", done: true },
+      { id: "a", text: "A2", done: false, owner_id: "u-1" },
+    ]);
+  });
+
+  it("never brings back a field this build reads, or an item that was removed", () => {
+    const stored = [
+      { id: "a", text: "Old", done: true, indented: true, owner_id: "u-1" },
+      { id: "gone", text: "Gone", done: false, owner_id: "u-2" },
+    ];
+    expect(
+      withKeptAgendaFields([{ id: "a", text: "New", done: false }], stored),
+    ).toEqual([{ id: "a", text: "New", done: false, owner_id: "u-1" }]);
+  });
+
+  it("returns the list as it is when nothing stored can't be read", () => {
+    const next = [{ id: "a", text: "A", done: false }];
+    expect(withKeptAgendaFields(next, undefined)).toEqual(next);
+    expect(withKeptAgendaFields(next, [{ id: "a", text: "A" }])).toEqual(next);
+  });
+});
+
+describe("withKeptEventAttachments (#5186)", () => {
+  const link = (id: string) => ({
+    id,
+    kind: "link" as const,
+    url: `https://${id}.example`,
+    title: id,
+  });
+  const task = { id: "t1", kind: "task", task_id: "task-9" };
+
+  it("keeps an entry of an unknown kind at its place in the stored list", () => {
+    expect(
+      withKeptEventAttachments(
+        [link("l1"), link("l3")],
+        [link("l1"), task, link("l2"), link("l3")],
+      ),
+    ).toEqual([link("l1"), task, link("l3")]);
+  });
+
+  it("puts one stored past the end of a shorter list last", () => {
+    expect(
+      withKeptEventAttachments([], [link("l1"), link("l2"), task]),
+    ).toEqual([task]);
+  });
+
+  it("drops a malformed entry of a known kind, as the reader does", () => {
+    const broken = { id: "x", kind: "document" };
+    expect(
+      withKeptEventAttachments([link("l1")], [link("l1"), broken]),
+    ).toEqual([link("l1")]);
+    expect(withKeptEventAttachments([link("l1")], "nope")).toEqual([
+      link("l1"),
+    ]);
   });
 });
