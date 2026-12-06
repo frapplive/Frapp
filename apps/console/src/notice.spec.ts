@@ -228,6 +228,7 @@ describe("every POST route a person presses", () => {
     { name: "write in the Hub", path: "/hub/dev", form: { text: "Hello" }, code: "message_sent" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
     { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
+    { name: "park an epic on the Roadmap", path: "/roadmap/3/park", form: { back: "/roadmap?tab=quiet" }, code: "parked" },
     { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
     { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
     { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },
@@ -269,6 +270,21 @@ describe("every POST route a person presses", () => {
     expect(refused.text).toContain("That priority is not one the tracker has.");
     const unsent = await post(`/agents/${AGENT}/message`, { text: "" });
     expect(unsent.html).toContain('class="ntc bad"');
+  });
+});
+
+describe("a start pressed on the Roadmap (#7068)", () => {
+  it("comes back to the Roadmap view it was pressed on, through the confirm when an agent is live", async () => {
+    const { post } = await desk();
+    const started = await post("/issues/3/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap?tab=quiet" });
+    expect(started.status).toBe(303);
+    expect(started.location).toMatch(/^\/roadmap\?tab=quiet&done=started&start=\d+$/);
+    // An agent is live on #1: the issue's page asks first, and the start it sends again still carries where to come back to.
+    const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap" });
+    expect(asked.status).toBe(409);
+    expect(asked.html).toContain('name="back" value="/roadmap"');
+    const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap", again: "1" });
+    expect(confirmed.location).toMatch(/^\/roadmap\?done=started&start=\d+$/);
   });
 });
 

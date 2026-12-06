@@ -7,7 +7,8 @@ import { markdown } from "./http/markdown.js";
 import { SCRIPT } from "./http/script.js";
 import { parseFilter } from "./http/work-pages.js";
 import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
-import { find, issueBoard, item, pullBoard, roadmap, stateOf } from "./work.js";
+import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
+import { find, issueBoard, item, pullBoard, stateOf } from "./work.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -77,6 +78,43 @@ async function signedIn(items: GithubIssue[], comments?: (path: string) => unkno
 }
 
 const numbers = (rows: readonly { number: number }[]) => rows.map((row) => row.number);
+
+/** What the copy holds about a pull request once its details are read: green and clean unless told. */
+const details = (db: Db, number: number, { failed = 0, state = "clean" }: { failed?: number; state?: string }) =>
+  db.query(
+    "insert into console.github_pulls (number, head_sha, head_ref, base_ref, mergeable, mergeable_state, checks_total, checks_passed, checks_failed, checks_running, review, in_queue, item_updated_at, read_at) " +
+      "values ($1, $2, $3, 'main', $4, $5, 10, $6, $7, 0, 'none', false, $8, $8)",
+    [number, "a".repeat(40), `claude/${number}`, state !== "dirty", failed ? "unstable" : state, 10 - failed, failed, NOON],
+  );
+
+/** A session of a connection named `label`, at work on `on`, last seen at `seen`. */
+async function checkIn(db: Db, label: string, letter: string, on: number, seen: number, state = "working") {
+  const { rows } = await db.query<{ id: string | number }>("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client') returning id", [
+    OWNER.id,
+    OWNER.login,
+    label,
+  ]);
+  await db.query("insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, state, checked_in_at) values ($1, $2, $3, $3, $4, $5, $3)", [
+    letter.repeat(43),
+    Number(rows[0]?.id),
+    new Date(seen),
+    on,
+    state,
+  ]);
+}
+
+/** A plan waiting on `issue`, with its open card; the card's number. */
+async function planWaiting(db: Db, issue: number): Promise<number> {
+  const { rows: plan } = await db.query<{ id: string | number }>(
+    "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label) values ($1, 'The plan.', $2, $3, 'Account A') returning id",
+    [issue, OWNER.id, OWNER.login],
+  );
+  const { rows } = await db.query<{ id: string | number }>(
+    "insert into console.agent_cards (issue, by_github_id, by_login, by_label, plan_id, question, options, reason) values ($1, $2, $3, 'Account A', $4, 'Build it?', $5::jsonb, 'Because.') returning id",
+    [issue, OWNER.id, OWNER.login, Number(plan[0]?.id), JSON.stringify([{ label: "Build", effect: "Builds.", recommended: true, builds: true }, { label: "Hold", effect: "Holds.", recommended: false, builds: false }])],
+  );
+  return Number(rows[0]?.id);
+}
 
 describe("where an issue stands", () => {
   const labels = (...names: string[]) => names.map((name) => ({ name, color: "" }));
@@ -300,53 +338,145 @@ describe("the issues board", () => {
 });
 
 describe("the roadmap", () => {
-  it("is the open epics that sit under no other, each with what is under it counted at any depth", async () => {
-    const db = await copied([
-      issue(10, { title: "[Epic] Outer", created_at: "2026-10-20T12:00:00Z" }),
-      issue(11, { parent: 10, ...closed("completed", "2026-11-20T12:00:00Z"), created_at: "2026-10-15T12:00:00Z" }),
-      issue(12, { parent: 10, ...closed("not_planned") }),
-      issue(20, { title: "Inner", parent: 10 }),
-      issue(21, { parent: 20, labelled: ["in-progress"] }),
-      issue(22, { parent: 20, ...closed("completed") }),
-      issue(30, { title: "[Epic] Quiet", created_at: "2026-10-01T12:00:00Z" }),
-      issue(31, { parent: 30 }),
-      issue(32, { parent: 30 }),
-      issue(33, { parent: 30 }),
-      issue(40, { title: "Finished", ...closed("completed", "2026-11-02T12:00:00Z") }),
-      issue(41, { parent: 40, ...closed("completed", "2026-11-03T12:00:00Z") }),
-      issue(50, { title: "No issues under it" }),
-    ]);
-    const map = await roadmap(db);
-    // Work under way comes first, though the quiet epic has more left to do.
-    expect(numbers(map.epics)).toEqual([10, 30]);
-    expect(map.finished).toBe(1);
-    const outer = map.epics[0];
-    // One of the three that count is done under the inner epic's one of two; the one not planned is in neither.
-    expect([outer?.title, outer?.done, outer?.total]).toEqual(["Outer", 2, 3]);
-    // It started with its earliest issue, and has not ended while anything under it is open.
-    expect(outer?.startedAt).toEqual(new Date("2026-10-15T12:00:00Z"));
-    expect(outer?.endedAt).toBeNull();
-    // Unfinished first, the furthest along at the top.
-    expect(outer?.children.map((child) => [child.number, child.state])).toEqual([
-      [20, "backlog"],
-      [11, "done"],
-      [12, "dropped"],
-    ]);
-    expect(outer?.children[0]).toMatchObject({ done: 1, total: 2 });
-  });
+  const SINCE = NOON.getTime() - ACTIVE_DAYS * 86_400_000;
+  const at = (ms: number) => new Date(ms).toISOString();
+  /** An epic whose one issue closed `ago` minutes before NOON, so whether it is active turns on that one close. */
+  const closedUnder = (epic: number, ago: number) => [issue(epic, { title: `[Epic] Epic ${epic}` }), issue(epic + 1, { parent: epic, ...closed("completed", at(NOON.getTime() - ago * 60_000)) })];
 
-  it("ends an epic when the last thing under it closed, and is not caught by a loop in the copy", async () => {
+  it("is active when an issue under it closed in the last seven days, quiet a minute past that, and leaves out what is parked", async () => {
     const db = await copied([
-      issue(40, { ...closed("completed", "2026-11-02T12:00:00Z") }),
-      issue(41, { parent: 40, ...closed("completed", "2026-11-03T12:00:00Z") }),
+      ...closedUnder(10, 60),
+      // Seven days and one minute ago: quiet, idle since that close.
+      issue(20, { title: "Epic 20" }),
+      issue(21, { parent: 20, ...closed("completed", at(SINCE - 60_000)) }),
+      issue(22, { parent: 20 }),
+      // Seven days less a minute ago: still active.
+      ...closedUnder(30, ACTIVE_DAYS * 24 * 60 - 1),
+      // Parked by its owner: on neither list, however much moved.
+      issue(40, { title: "Parked", labelled: ["parked"] }),
+      issue(41, { parent: 40, ...closed("completed", at(NOON.getTime() - 60_000)) }),
+      // A finished epic, listed under Finished.
+      issue(50, { title: "[Epic] Done", ...closed("completed", "2026-11-02T12:00:00Z") }),
+      issue(51, { parent: 50, ...closed("completed", "2026-11-01T12:00:00Z") }),
+      // A loop in the copy catches nothing.
       issue(60, { parent: 61 }),
       issue(61, { parent: 60 }),
-      issue(70),
-      issue(71, { parent: 70 }),
     ]);
-    const map = await roadmap(db);
-    expect(numbers(map.epics)).toEqual([70]);
-    expect(map.finished).toBe(1);
+    const map = await roadmap(db, NOON);
+    expect(numbers(map.active)).toEqual([10, 30]);
+    expect(numbers(map.quiet)).toEqual([20]);
+    expect(map.quiet[0]?.lastMovedAt).toEqual(new Date(SINCE - 60_000));
+    expect(map.finished.map((epic) => [epic.number, epic.title])).toEqual([[50, "Done"]]);
+    expect([map.activeTotal, map.quietTotal, map.finishedTotal]).toEqual([2, 1, 1]);
+    expect(map.active[0]).toMatchObject({ title: "Epic 10", moved: 1, counts: { done: 1, total: 1 }, thisWeek: 1 });
+  });
+
+  it("counts a pull request opened, pushed or merged, and an agent's check-in, as moving", async () => {
+    const db = await copied([
+      issue(10, { title: "Pull opened" }),
+      issue(11, { parent: 10 }),
+      pull(12, { body: "Fixes #11", created_at: at(NOON.getTime() - 3_600_000), updated_at: at(NOON.getTime() - 3_600_000) }),
+      issue(20, { title: "Checked in on" }),
+      issue(21, { parent: 20 }),
+      issue(30, { title: "Pull older than the week" }),
+      issue(31, { parent: 30 }),
+      pull(32, { body: "Fixes #31", created_at: at(SINCE - 3_600_000), updated_at: at(SINCE - 60_000) }),
+    ]);
+    await checkIn(db, "Account A", "a", 21, NOON.getTime() - 3_600_000);
+    const map = await roadmap(db, NOON);
+    expect(numbers(map.active).sort()).toEqual([10, 20]);
+    expect(numbers(map.quiet)).toEqual([30]);
+    const checked = map.active.find((epic) => epic.number === 20);
+    expect(checked?.agents).toEqual(["Account A"]);
+    expect(map.tiles.agents).toEqual(["Account A"]);
+    expect(map.active.find((epic) => epic.number === 10)?.pulls).toBe(1);
+  });
+
+  it("picks the next step: a pull request ready to land, then a plan waiting, then one to fix, then the first issue ready to start", async () => {
+    const recent = at(NOON.getTime() - 3_600_000);
+    const db = await copied([
+      // A ready pull request beats a plan waiting.
+      issue(100, { title: "Queue" }),
+      issue(101, { parent: 100 }),
+      pull(102, { body: "Fixes #101", updated_at: recent }),
+      issue(103, { parent: 100, labelled: ["P1"] }),
+      // A plan waiting beats a pull request to fix.
+      issue(110, { title: "Review" }),
+      issue(111, { parent: 110, labelled: ["P2"] }),
+      issue(112, { parent: 110 }),
+      pull(113, { body: "Fixes #112", updated_at: recent }),
+      // A failed check, and an issue that could be started.
+      issue(120, { title: "Fix" }),
+      issue(121, { parent: 120 }),
+      pull(122, { body: "Fixes #121", updated_at: recent }),
+      issue(123, { parent: 120, labelled: ["P1"] }),
+      // Only #138 can be started: the rest are held, taken or waiting, and #131 is only P2.
+      issue(130, { title: "Start" }),
+      issue(131, { parent: 130, labelled: ["P2"] }),
+      issue(132, { parent: 130, labelled: ["P1", "claimed:account-a"] }),
+      issue(133, { parent: 130, labelled: ["P1"], assignees: [{ login: "octo-owner" }] }),
+      issue(134, { parent: 130, labelled: ["P1", "parked"] }),
+      issue(135, { parent: 130, labelled: ["P1"] }),
+      issue(136, { parent: 130, labelled: ["P1"], title: "[human] Do it by hand" }),
+      issue(137, { parent: 130, labelled: ["P1", "incident"] }),
+      issue(139, { parent: 130, labelled: ["P1", "triage"] }),
+      issue(138, { parent: 130, labelled: ["P1"] }),
+      // Its pull request is open, though neither ready nor stopped: the work is under way.
+      issue(124, { parent: 130, labelled: ["P1"] }),
+      pull(142, { body: "Fixes #124", draft: true }),
+      // An agent started on it a minute ago and has not checked in yet.
+      issue(125, { parent: 130, labelled: ["P1"] }),
+      // Its agent said it is done: nobody is on it now, and as the lowest free P1 it is the one to start.
+      issue(126, { parent: 130, labelled: ["P1"], title: "The one to start" }),
+      issue(145, { parent: 130, labelled: ["P1"] }),
+      issue(141, { parent: 130, ...closed("completed", recent) }),
+      // Nothing left to start.
+      issue(150, { title: "Nothing" }),
+      issue(151, { parent: 150, labelled: ["in-progress"] }),
+      issue(152, { parent: 150, ...closed("completed", recent) }),
+    ]);
+    await details(db, 102, {});
+    await details(db, 113, { state: "dirty" });
+    await details(db, 122, { failed: 2 });
+    const card = await planWaiting(db, 111);
+    await planWaiting(db, 103);
+    await checkIn(db, "Account B", "b", 135, NOON.getTime() - 60_000);
+    await checkIn(db, "Account C", "c", 126, NOON.getTime() - 120_000, "done");
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account A', 'plan', 125, $1, $2, 'started', $3)",
+      [OWNER.id, OWNER.login, new Date(NOON.getTime() - 60_000)],
+    );
+    const map = await roadmap(db, NOON);
+    const next = Object.fromEntries(map.active.map((epic) => [epic.number, epic.next]));
+    expect(next[100]).toEqual({ kind: "queue", pulls: [102] });
+    expect(next[110]).toEqual({ kind: "review", issue: 111, card });
+    expect(next[120]).toEqual({ kind: "fix", pull: 122, why: "#122: 2 of 10 checks failed" });
+    expect(next[130]).toEqual({ kind: "start", issue: 126, title: "The one to start" });
+    // An agent that said it is done is not on the epic.
+    expect(map.active.find((epic) => epic.number === 130)?.agents).toEqual(["Account B"]);
+    expect(next[150]).toEqual({ kind: "none" });
+    // Stuck is a pull request to fix; the tiles count across the active epics.
+    expect(map.active.find((epic) => epic.number === 110)?.stuck).toBe(1);
+    expect(map.tiles).toMatchObject({ ready: [102], stuck: 2, firstStuckPull: 113 });
+  });
+
+  it("draws at most 12 cards and 20 quiet rows unless all are asked for, and holds 500 issues under one epic", async () => {
+    const items = [];
+    for (let n = 0; n < 15; n++) items.push(...closedUnder(1000 + n * 10, 60 + n));
+    for (let n = 0; n < 25; n++) items.push(issue(2000 + n * 10, { title: `Quiet ${n}` }), issue(2001 + n * 10, { parent: 2000 + n * 10 }));
+    items.push(issue(5000, { title: "Big" }));
+    for (let n = 1; n <= 500; n++) items.push(issue(5000 + n, { parent: 5000, ...(n <= 200 ? closed("completed", at(NOON.getTime() - (n % 14) * 86_400_000 - 60_000)) : {}) }));
+    const db = await copied(items);
+    const cut = await roadmap(db, NOON);
+    expect([cut.active.length, cut.activeTotal, cut.quiet.length, cut.quietTotal]).toEqual([12, 16, 20, 25]);
+    const whole = await roadmap(db, NOON, { all: true });
+    expect([whole.active.length, whole.quiet.length]).toEqual([16, 25]);
+    const big = whole.active.find((epic) => epic.number === 5000);
+    expect(big?.counts).toEqual({ done: 200, review: 0, building: 0, ready: 300, total: 500 });
+    expect(big?.finished).toHaveLength(SPARK_DAYS);
+    expect(big?.finished.reduce((sum, day) => sum + day.value, 0)).toBe(200);
+    // Most moved first.
+    expect(whole.active[0]?.number).toBe(5000);
   });
 });
 
@@ -563,29 +693,83 @@ describe("the Work pages", () => {
     }
   });
 
-  it("draw the roadmap as epics over eight weeks, each bar from its first issue to today", async () => {
-    const { page } = await signedIn([
-      // Midnight Eastern on Monday, November 9: half way along the eight weeks that end with this one.
-      issue(10, { title: "[Epic] The console", created_at: "2026-11-09T05:00:00Z" }),
-      issue(11, { title: "Sign-in page", parent: 10, labelled: ["in-progress"], created_at: "2026-11-09T05:00:00Z" }),
-      issue(12, { parent: 10, ...closed("completed"), created_at: "2026-11-09T05:00:00Z" }),
-      issue(13, { parent: 10, ...closed("not_planned"), created_at: "2026-11-09T05:00:00Z" }),
-      issue(20, { title: "Long finished", ...closed("completed", "2026-09-02T12:00:00Z"), created_at: "2026-09-01T12:00:00Z" }),
-      issue(21, { parent: 20, ...closed("completed", "2026-09-02T12:00:00Z"), created_at: "2026-09-01T12:00:00Z" }),
+  it("draw the roadmap as tabs, four tiles and a card per active epic with its Next button", async () => {
+    const recent = "2026-12-03T17:00:00Z";
+    const { db, page } = await signedIn([
+      issue(10, { title: "[Epic] The console" }),
+      issue(11, { title: "Sign-in page", parent: 10, labelled: ["P1"] }),
+      issue(12, { parent: 10, ...closed("completed", recent) }),
+      issue(13, { parent: 10, ...closed("not_planned") }),
+      issue(20, { title: "Landing" }),
+      issue(21, { parent: 20 }),
+      pull(22, { body: "Fixes #21", updated_at: recent }),
+      issue(30, { title: "Plans" }),
+      issue(31, { parent: 30, ...closed("completed", recent) }),
+      issue(32, { parent: 30 }),
+      issue(40, { title: "Broken" }),
+      issue(41, { parent: 40 }),
+      pull(42, { body: "Fixes #41", updated_at: recent }),
+      issue(50, { title: "Asleep" }),
+      issue(51, { parent: 50, labelled: ["P2"] }),
+      issue(70, { title: "Two ready" }),
+      issue(71, { parent: 70 }),
+      issue(72, { parent: 70 }),
+      pull(73, { body: "Fixes #71", updated_at: recent }),
+      pull(74, { body: "Fixes #72", updated_at: recent }),
+      issue(60, { title: "Long finished", ...closed("completed", "2026-09-02T12:00:00Z") }),
+      issue(61, { parent: 60, ...closed("completed", "2026-09-02T12:00:00Z") }),
     ]);
+    await details(db, 22, {});
+    await details(db, 42, { state: "dirty" });
+    await details(db, 73, {});
+    await details(db, 74, {});
+    const card = await planWaiting(db, 32);
     const { html, text } = await page("/roadmap");
-    expect(text).toContain("Epics 1 1 finished Epic October 12");
-    expect(text).toContain("Epic October 12 19 26 November 2 9 16 23 This week");
-    expect(text).toContain("The console #10 · 1 of 2 done");
-    // Friday noon is 96% of the way along; the epic is half done.
-    expect(html).toContain('<span class="bar l50 w46"><i class="w50"></i></span><i class="today l96"></i>');
-    // Work is under way, so it is open, with the unfinished issue and a line for the rest.
-    expect(html).toContain('<details class="ep" open>');
-    expect(html).toContain('<a class="tlr sub" href="/issues/11">');
-    // An issue's own bar is empty until it is done.
-    expect(html).toContain('<span class="bar l50 w46"><i class="w0"></i></span>');
-    expect(text).toContain("1 done, 1 not planned");
-    expect(html).toContain('<a class="tlr sub more" href="/issues/10">');
+    expect(text).toContain("Active 5 Quiet 1 Finished 1");
+    expect(html).toContain('<a href="/roadmap" class="on" aria-current="page">Active');
+    // Every tile is drawn, a 0 as well as the rest; the old chart is gone.
+    expect(text).toContain("5 Epics moving 0 Agents on them 3 Ready to land Queue all 1 Stuck Fix");
+    expect(html).not.toMatch(/class="(?:trk|tlh|wks|bar)\b/);
+    expect(text).toContain("The console #10 1/2");
+    expect(html).toContain('aria-label="1 of 2 done, 1 ready"');
+    // Each Next button does what it says: start a plan, queue on GitHub, review the plan, fix the pull request.
+    expect(html).toMatch(/<form method="post" action="\/issues\/11\/start" class="rinl" data-once>.*?name="kind" value="plan".*?name="back" value="\/roadmap".*?>Start plan<\/button>/);
+    expect(html).toContain('<a class="btn sm" href="https://github.com/frapplive/Frapp/pull/22" rel="noreferrer">Queue on GitHub</a>');
+    expect(html).toContain(`<a class="btn sm" href="/inbox#card-${card}">Review plan</a>`);
+    expect(html).toContain('<a class="btn sm" href="/pulls/42">Fix</a>');
+    expect(text).toContain("#42: Conflicts with main");
+    // Several ready: the button says it opens them where they are listed.
+    expect(html).toContain('<a class="btn sm" href="/pulls">See 2 ready</a>');
+    // Stuck is drawn only where there is some.
+    expect(html.match(/class="chip bad"/g)).toHaveLength(1);
+
+    const quiet = await page("/roadmap?tab=quiet");
+    expect(quiet.text).toContain("Asleep #50");
+    expect(quiet.text).toMatch(/Idle \d+ days/);
+    expect(quiet.html).toContain('action="/issues/51/start"');
+    expect(quiet.html).toContain('name="back" value="/roadmap?tab=quiet"');
+    // The owner parks.
+    expect(quiet.html).toContain('action="/roadmap/50/park"');
+
+    const finished = await page("/roadmap?tab=finished");
+    expect(finished.text).toContain("Long finished");
+    expect(finished.html).toContain('href="/issues/60"');
+  });
+
+  it("show a start refused from the Roadmap on the Roadmap, and ignore any other place to go back to", async () => {
+    const { browser } = await signedIn([issue(10, { title: "Epic" }), issue(11, { parent: 10, ...closed("completed") })]);
+    const csrf = await browser.csrf();
+    const refused = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "", back: "/roadmap?tab=quiet" });
+    const html = await refused.text();
+    expect(refused.status).toBe(409);
+    expect(html).toContain('class="ntc bad"');
+    expect(textOf(html)).toContain("#11 is closed.");
+    expect(html).toContain('<a href="/roadmap?tab=quiet" class="on" aria-current="page">Quiet');
+    // Anywhere else is not the Roadmap: the refusal is shown on the issue, as before.
+    const elsewhere = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "", back: "https://example.test/" });
+    const other = await elsewhere.text();
+    expect(elsewhere.status).toBe(409);
+    expect(other).not.toContain('aria-label="Epics"');
   });
 
   it("list pull requests: open by whether they can merge, drafts, and the week's merges", async () => {

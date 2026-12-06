@@ -40,8 +40,6 @@ export const PRESSABLE = [
   ".sbh",
   "a.r",
   "a.tb",
-  "a.tlr",
-  "summary.tlr",
   "summary.tb",
   "summary.r",
   "summary.sec",
@@ -76,7 +74,7 @@ select.chip.pk:active{background:var(--held)}
 .sbr:active,a.sbr:active{background:rgba(255,255,255,.1);color:inherit}
 .sbh:active{color:#fff}
 .ref:active{color:#f3dc92}
-a.r:active,a.tb:active,a.tlr:active,summary.tlr:active,summary.tb:active,summary.r:active,.so:active,.fin>summary:active{background:${ROW_DOWN};color:inherit}
+a.r:active,a.tb:active,summary.tb:active,summary.r:active,.so:active,.fin>summary:active{background:${ROW_DOWN};color:inherit}
 summary.sec:active,details>summary:not([class]):active{color:#f5f5f5}
 button.opt:active{background:${ROW_DOWN};border-color:rgba(255,255,255,.5);transform:scale(.99)}
 button.opt.rec:active{background:rgba(221,184,68,.26);border-color:var(--acc)}
@@ -88,15 +86,15 @@ button.opt.rec:active{background:rgba(221,184,68,.26);border-color:var(--acc)}
 .cmp-go:hover{background:var(--acc)}
 .cmp-go:active{background:#c9a53a;transform:scale(.94)}
 a.fld:active{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5);color:#f5f5f5}
-a:active,.ref:active,.tlr .mt a:active,.cd .mt a:active,.ag a.tt:active{color:#fff1c4}
+a:active,.ref:active,.cd .mt a:active,.ag a.tt:active{color:#fff1c4}
 
 .bsy{pointer-events:none}
-.bsy,a.bsy,a.r.bsy,a.tb.bsy,a.tlr.bsy,.mi.bsy,.so.bsy,.sbr.bsy,.rw.bsy,.seg a.bsy,.stp a.bsy,.sbh.bsy,a.fld.bsy,.bsy :is(.tt,.mt,.el,svg){color:var(--mut2)}
+.bsy,a.bsy,a.r.bsy,a.tb.bsy,.mi.bsy,.so.bsy,.sbr.bsy,.rw.bsy,.seg a.bsy,.stp a.bsy,.sbh.bsy,a.fld.bsy,.bsy :is(.tt,.mt,.el,svg){color:var(--mut2)}
 .btn.bsy{background:#cfced3;color:rgba(11,10,13,.42)}
 .btn.gh.bsy{background:rgba(255,255,255,.14);color:var(--mut2)}
 .ib.bsy,.chip.bsy,button.opt.bsy,.pil.bsy{color:var(--mut2)}
 .cmp-go.bsy{background:#c9a53a;color:rgba(11,10,13,.42)}
-a.r.bsy,a.tb.bsy,a.tlr.bsy,.so.bsy,.mi.bsy{background:${ROW_DOWN}}
+a.r.bsy,a.tb.bsy,.so.bsy,.mi.bsy{background:${ROW_DOWN}}
 .sbr.bsy,.rw.bsy,.seg a.bsy,a.fld.bsy{background:rgba(255,255,255,.1)}
 .btn.bsy,.ib.bsy,.chip.bsy,button.opt.bsy,.cmp-go.bsy{position:relative}
 .btn.bsy::after,.ib.bsy::after,.chip.bsy::after,button.opt.bsy::after,.cmp-go.bsy::after{content:"";position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;box-sizing:border-box;border-radius:50%;border:2px solid var(--acc);border-right-color:transparent;animation:s-run 1.2s linear infinite;pointer-events:none}

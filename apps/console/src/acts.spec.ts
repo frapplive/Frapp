@@ -442,3 +442,47 @@ describe("what a new issue is offered", () => {
     expect(await related(db, "is on it")).toEqual([]);
   });
 });
+
+describe("Park on the Roadmap (#7068)", () => {
+  const quietEpic = () => [issue(50, { title: "Asleep" }), issue(51, { parent: 50 })];
+
+  it("parks a quiet epic for the owner, which takes it off the Roadmap", async () => {
+    const { post, page, issues, audited } = await signedIn(quietEpic());
+    expect((await page("/roadmap?tab=quiet")).html).toContain('action="/roadmap/50/park"');
+    const parked = await post("/roadmap/50/park", { back: "/roadmap?tab=quiet" });
+    expect(parked.status).toBe(303);
+    expect(parked.location).toBe("/roadmap?tab=quiet&done=parked&n=50");
+    expect(labelsOf(issues.get(50))).toEqual(["parked"]);
+    expect((await audited()).map((row) => [row.action, row.detail.number])).toEqual([["issue_parked", 50]]);
+    const after = await page(parked.location ?? "");
+    expect(after.text).toContain("Parked #50");
+    expect(after.text).not.toContain("Asleep");
+  });
+
+  it("goes back only to a Roadmap view, and needs the form's token", async () => {
+    const { post, origin } = await signedIn(quietEpic());
+    expect((await post("/roadmap/50/park", { back: "https://example.test/" })).location).toBe("/roadmap?done=parked&n=50");
+    const forged = await fetch(`${origin}/roadmap/50/park`, { method: "POST", redirect: "manual", body: new URLSearchParams({ back: "/roadmap" }) });
+    expect(forged.status).toBeGreaterThanOrEqual(400);
+  });
+
+  it("is the owner's: anyone else sees no Park and is refused", async () => {
+    const items = quietEpic();
+    const db = await testDatabase();
+    open.push(db);
+    await storeItems(db, items, NOON);
+    await db.query("update console.github_sync set last_read_at = $1", [NOON]);
+    const github = fakeGithub(items);
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
+    const member = { id: 777, login: "octo-member" };
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, member], copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    const browser = running.browser();
+    await browser.signIn(member);
+    const quiet = await (await browser.get("/roadmap?tab=quiet")).text();
+    expect(quiet).toContain("Asleep");
+    expect(quiet).not.toContain("/park");
+    const refused = await browser.post("/roadmap/50/park", { csrf: await browser.csrf(), back: "/roadmap?tab=quiet" });
+    expect(refused.status).toBe(403);
+    expect(github.sent).toEqual([]);
+  });
+});

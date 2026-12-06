@@ -24,6 +24,7 @@ import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines }
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { CARDS_PATH } from "./card-pages.js";
+import { isRoadmapBack } from "./roadmap-pages.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
@@ -35,6 +36,8 @@ export interface StartHost {
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
   /** Shows an issue's page with a sentence saying what was not done, or with a start it asks about first. */
   showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; confirm?: Confirm }): Promise<void>;
+  /** Shows the Roadmap view `back` names (one `isRoadmapBack` allows) with a sentence saying what was not done (#7068). */
+  showRoadmap(response: ServerResponse, session: Session, status: number, back: string, problem: string): Promise<void>;
 }
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
@@ -245,6 +248,8 @@ export function createStartRoutes(host: StartHost) {
       const kind = form.get("kind") ?? "";
       const named = /^(\d{1,12}):(.{1,40})$/.exec(form.get("account") ?? "");
       const plan = /^\d{1,12}$/.test(form.get("plan") ?? "") ? Number(form.get("plan")) : null;
+      // Pressed on the Roadmap (#7068): the start, or why it was refused, is said there. Any other value is ignored.
+      const back = isRoadmapBack(form.get("back") ?? "") ? (form.get("back") as string) : null;
       try {
         if (!isKind(kind)) throw new NotStarted("That is not a kind of start.");
         const refusal = notStartable(found);
@@ -256,17 +261,19 @@ export function createStartRoutes(host: StartHost) {
           const live = await liveOn(db, starts, found.number, at);
           // A start of the same kind still on its way would be refused as a second press anyway: that refusal says why, not a confirm it would follow.
           if (live.length && !sameKindOnItsWay(live, kind)) {
-            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}) };
+            // `back` rides along, so a start confirmed after a press on the Roadmap still comes back to it.
+            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}), ...(back ? { back } : {}) };
             await host.showIssue(response, session, 409, found, { confirm: { words: liveWords(live, at), fields } });
             return true;
           }
         }
         const started = await starts.start({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
         await audit(db, "agent_started", session, { start: started.id, kind, issue: found.number, account: started.account });
-        redirect(response, done(`/issues/${found.number}`, "started", { start: started.id }));
+        redirect(response, done(back ?? `/issues/${found.number}`, "started", { start: started.id }));
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
-        await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
+        if (back) await host.showRoadmap(response, session, error.failed ? 502 : 409, back, error.message);
+        else await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
       }
       return true;
     },

@@ -26,7 +26,9 @@ import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, roadmap, type FindKind, type Item } from "../work.js";
+import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
+import { roadmap } from "../roadmap.js";
+import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { parseHours, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
@@ -46,7 +48,6 @@ import {
   newIssuePage,
   parseFilter,
   pullsPage,
-  roadmapPage,
   symbolOf,
   wordOf,
   type Comment,
@@ -131,6 +132,9 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000",
   "Cache-Control": "no-store",
 };
+
+/** Park on a quiet epic's Roadmap row (#7068). */
+const PARK_PATH = /^\/roadmap\/(\d{1,9})\/park$/;
 
 /** The addresses `work()` answers: Issues, Roadmap, Pull requests, one issue or pull request, and Find. */
 const WORK_PATH = /^\/(?:issues|roadmap|pulls|find|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
@@ -641,6 +645,8 @@ export function createApp(options: AppOptions) {
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
+    const parking = method === "POST" ? PARK_PATH.exec(path) : null;
+    if (parking) return parkAct(request, response, session, Number(parking[1]));
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -973,6 +979,7 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
+    showRoadmap: (response, session, status, back, problem) => showRoadmap(response, session, status, parseRoadmapView(new URL(back, "http://console").searchParams), problem),
   });
 
   const hubRoutes = createHubRoutes({
@@ -1084,6 +1091,38 @@ export function createApp(options: AppOptions) {
     }
   }
 
+  /** The Roadmap in one of its views, with what was not done in the frame's notice line when something was refused. */
+  async function showRoadmap(response: ServerResponse, session: Session, status: number, view: RoadmapView, problem?: string) {
+    const moment = now();
+    const [map, read] = await Promise.all([roadmap(db, moment, { all: view.all }), copyRead(db)]);
+    send(response, status, roadmapPage(refusedFor(session, problem), map, view, read, moment, personFor(config, session).owner));
+  }
+
+  /**
+   * Park on a quiet epic (#7068): the owner's hold, so it drops off the
+   * Roadmap. Only the owner parks (github-act.ts `park`); anyone else is refused
+   * before GitHub is asked.
+   */
+  async function parkAct(request: IncomingMessage, response: ServerResponse, session: Session, number: number) {
+    const form = await requireCsrf(request, session);
+    const back = form.get("back") ?? "";
+    const view = parseRoadmapView(new URL(isRoadmapBack(back) ? back : ROADMAP_PATH, "http://console").searchParams);
+    if (!personFor(config, session).owner) throw new HttpError(403, "Only the owner parks an epic.");
+    const connected = options.copy?.() ?? null;
+    if (!connected) throw new HttpError(403, "The console is not connected to GitHub, so nothing can be changed from here.");
+    const found = await readItem(db, number);
+    if (!found || found.isPull) throw new HttpError(404, "There is no such epic.");
+    const asker: Asker = { githubId: session.githubId, login: session.login, name: await askerName(session) };
+    try {
+      await actsOf(connected.app).park(asker, number, true);
+    } catch (error) {
+      if (error instanceof NotValid) return showRoadmap(response, session, 422, view, error.message);
+      log(JSON.stringify({ event: "write_failed", what: "parked", number, reason: (error as Error).message }));
+      return showRoadmap(response, session, 502, view, refusalWords(error));
+    }
+    redirect(response, done(roadmapHref(view), "parked", { n: number }));
+  }
+
   /** Issues, Roadmap, Pull requests and Find, all read from the console's own copy of GitHub. */
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
@@ -1102,10 +1141,7 @@ export function createApp(options: AppOptions) {
       if (!(await writing()).can) return redirect(response, "/issues");
       return newIssue(response, session, 200);
     }
-    if (path === "/roadmap") {
-      const [map, read] = await Promise.all([roadmap(db), copyRead(db)]);
-      return send(response, 200, roadmapPage(session, map, read.readAt, moment));
-    }
+    if (path === ROADMAP_PATH) return showRoadmap(response, session, 200, parseRoadmapView(url.searchParams));
     if (path === "/pulls") return send(response, 200, pullsPage(session, await pullBoard(db, moment), moment));
     if (path === "/find" || path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);

@@ -5,7 +5,6 @@
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
-import { dayIn, wallIn } from "../day.js";
 import { KINDS, PRIORITIES, TEXT_MAX, TITLE_MAX } from "../github-act.js";
 import { githubUrl, REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -17,7 +16,6 @@ import {
   hrefOf,
   SECTIONS,
   STATE_WORD,
-  underWay,
   type Found,
   type IssueBoard,
   type IssueChoices,
@@ -32,8 +30,6 @@ import {
   type PullRow,
   type PullState,
   type Readiness,
-  type Roadmap,
-  type RoadmapNode,
   type Section,
   type WorkState,
 } from "../work.js";
@@ -87,7 +83,7 @@ const newIssueButton = (write: Writing) =>
     : `<span class="btn gh sm off" aria-disabled="true" title="${escapeHtml(write.why)}">${icon("plus")}New issue</span>`;
 
 /** The pane's top row on Issues, Roadmap and Pull requests: the name, and the round buttons each has. */
-function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
+export function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
   const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
   const more = menu(
     `More for ${TAB_TITLE[current]}`,
@@ -99,13 +95,13 @@ function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Dat
   return heading(TAB_TITLE[current], `<span class="fx"></span>${buttons}${more}`);
 }
 
-const findButton = (kind: "issues" | "pulls", label: string) =>
+export const findButton = (kind: "issues" | "pulls", label: string) =>
   `<a class="ib" href="/find?kind=${kind}" data-find="${kind}" aria-label="${label}" title="${label}">${icon("find")}</a>`;
 
 const person = (name: string, extra = "") => `<span class="who${extra}">${face(name)}<span class="el">${escapeHtml(name)}</span></span>`;
 
 /** Nothing copied yet: the one thing the page can say, and where to see why. */
-const notCopied = () =>
+export const notCopied = () =>
   section(
     "Issues and pull requests",
     `<div class="r">${status("idle", "Not copied yet")}<span class="fx">Nothing has been copied from GitHub yet</span><a class="btn gh sm" href="/health">Open Health</a></div>`,
@@ -331,100 +327,9 @@ export function newIssuePage(
   return issuesPage(session, board, {}, now, write, dialog);
 }
 
-// ── Roadmap ──────────────────────────────────────────────────────────────────
-
-const WEEKS = 8;
-const WEEK_MS = 7 * 86_400_000;
-
-/** The Monday that starts the week `date` is in, in the owner's time zone, as a UTC day. */
-function weekStart(date: Date): number {
-  const [year, month, day] = dayIn(date).split("-").map(Number) as [number, number, number];
-  const utc = Date.UTC(year, month - 1, day);
-  return utc - ((new Date(utc).getUTCDay() + 6) % 7) * 86_400_000;
-}
-
-/** The same moment on the owner's clock, so it sits on the week it belongs to. */
-const zoned = (date: Date) => wallIn(date);
-
-/** A whole percentage of the track, which is how the stylesheet places a bar. */
-const percent = (value: number) => Math.max(0, Math.min(100, Math.round(value * 100)));
-
-/**
- * One row's track: a bar from when the work started to when it ended (or to
- * today while it is open), filled as far as it is done. GitHub holds no
- * planned dates, so this is what happened, not a plan.
- */
-function track(node: RoadmapNode, from: number, now: Date): string {
-  const today = (zoned(now) - from) / (WEEKS * WEEK_MS);
-  const start = (zoned(node.startedAt) - from) / (WEEKS * WEEK_MS);
-  const end = node.endedAt ? (zoned(node.endedAt) - from) / (WEEKS * WEEK_MS) : today;
-  const line = `<i class="today l${percent(today)}"></i>`;
-  // Finished before these weeks began: nothing of it is in view.
-  if (end <= 0) return `<div class="trk" aria-hidden="true">${line}</div>`;
-  const left = percent(start);
-  const width = Math.max(1, percent(end) - left);
-  const done = node.children.length > 0 ? (node.total ? node.done / node.total : 0) : node.state === "done" ? 1 : 0;
-  return `<div class="trk" aria-hidden="true"><span class="bar l${left} w${width}${start < 0 ? " cut" : ""}"><i class="w${percent(done)}"></i></span>${line}</div>`;
-}
-
 /** "12 done, 1 not planned": the closed issues under an epic, said apart because only the first is progress. */
 const closedWords = (done: number, dropped: number) =>
   [done > 0 ? `${count(done)} done` : "", dropped > 0 ? `${count(dropped)} not planned` : ""].filter(Boolean).join(", ");
-
-const progress = (node: RoadmapNode) => (node.total ? `${count(node.done)} of ${count(node.total)} done` : "Nothing under it yet");
-
-/** How many unfinished issues an epic shows when it opens; the rest are a page away. */
-const ROADMAP_CHILDREN = 15;
-
-function epicRows(epic: RoadmapNode, from: number, now: Date): string {
-  const unfinished = epic.children.filter((child) => child.state !== "done" && child.state !== "dropped");
-  const done = epic.children.filter((child) => child.state === "done").length;
-  const dropped = epic.children.length - unfinished.length - done;
-  const child = (node: RoadmapNode) =>
-    `<a class="tlr sub" href="/issues/${node.number}"><div class="nm">${status(STATE_SYMBOL[node.state], STATE_WORD[node.state])}` +
-    `<span class="el">${escapeHtml(node.title)}</span>${node.children.length ? `<span class="fa sm nw">${count(node.done)} of ${count(node.total)}</span>` : ""}</div>${track(node, from, now)}</a>`;
-  const rest = unfinished.length - ROADMAP_CHILDREN;
-  const tail =
-    rest > 0 || done > 0 || dropped > 0
-      ? `<a class="tlr sub more" href="/issues/${epic.number}"><div class="nm"><span class="fa">${[rest > 0 ? `${count(rest)} more` : "", closedWords(done, dropped)]
-          .filter(Boolean)
-          .join(", ")}</span></div><div class="trk" aria-hidden="true"></div></a>`
-      : "";
-  return (
-    `<details class="ep"${underWay(epic) && unfinished.length <= ROADMAP_CHILDREN ? " open" : ""}>` +
-    `<summary class="tlr"><div class="nm">${icon("open", "cv")}<div class="bx"><div class="tt el">${escapeHtml(epic.title)}</div>` +
-    `<div class="mt el"><a class="mono" href="/issues/${epic.number}">#${epic.number}</a> · ${progress(epic)}</div></div></div>${track(epic, from, now)}</summary>` +
-    unfinished.slice(0, ROADMAP_CHILDREN).map(child).join("") +
-    tail +
-    `</details>`
-  );
-}
-
-function roadmapBody(map: Roadmap, now: Date): string {
-  if (map.epics.length === 0 && map.finished === 0) return notCopied();
-  const thisWeek = weekStart(now);
-  const from = thisWeek - (WEEKS - 1) * WEEK_MS;
-  // "October 12", then "19" and "26": the month is named where it starts, so eight weeks fit a narrow window.
-  const label = (start: number, index: number) => {
-    const day = new Date(start);
-    const named = index === 0 || day.getUTCMonth() !== new Date(start - WEEK_MS).getUTCMonth();
-    return new Intl.DateTimeFormat("en-US", { ...(named ? { month: "long" } : {}), day: "numeric", timeZone: "UTC" }).format(day);
-  };
-  const weeks = Array.from({ length: WEEKS }, (_, index) => from + index * WEEK_MS)
-    .map((start, index) => (start === thisWeek ? `<span class="wh">This week</span>` : `<span>${label(start, index)}</span>`))
-    .join("");
-  return (
-    `<section class="st"><div class="sec">Epics <span class="n">${count(map.epics.length)}</span>` +
-    `${map.finished ? `<span class="fa sm tail">${count(map.finished)} finished</span>` : ""}</div>` +
-    `<div class="grp rm"><div class="tlh"><span class="nm">Epic</span><div class="wks">${weeks}</div></div>` +
-    (map.epics.length ? map.epics.map((epic) => epicRows(epic, from, now)).join("") : emptyRow("No epic is open.")) +
-    `</div></section>`
-  );
-}
-
-export function roadmapPage(session: Session, map: Roadmap, readAt: Date | null, now: Date): string {
-  return shell("/roadmap", session, "Roadmap", workHeader("roadmap", findButton("issues", "Search issues"), readAt, now), roadmapBody(map, now));
-}
 
 // ── Pull requests ────────────────────────────────────────────────────────────
 

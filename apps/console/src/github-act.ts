@@ -49,7 +49,7 @@ type CloseReason = "completed" | "not_planned";
 /**
  * Where an open issue can be put on the board. The Backlog is the one without
  * a label. `parked` is not one of these: it is the owner's hold, a label that
- * sits on top of a state, and nothing here adds or removes it.
+ * sits on top of a state. Only `park` adds it, for the owner alone, and nothing here removes it.
  */
 export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
 type BoardState = (typeof BOARD_STATES)[number];
@@ -145,6 +145,13 @@ export interface Acts {
    * request, deletes a branch or changes a priority. True when it released it.
    */
   release(asker: Asker, number: number, facts: ReleaseFacts): Promise<boolean>;
+  /**
+   * Parks an open issue (the Roadmap's Park, #7068): adds the owner's hold,
+   * `parked`, and nothing else. Only the owner parks (`owner` is whether the
+   * asker is the owner, which the caller reads from the allowlist), and an
+   * agent never does. Already parked is not an error.
+   */
+  park(asker: Asker, number: number, owner: boolean): Promise<void>;
 }
 
 /** What a release says on the issue. */
@@ -318,6 +325,15 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       for (const name of labels) if (STATE_LABELS.has(name) && name !== label) await removeLabel(number, name);
       if (label && !labels.includes(label)) await addLabel(number, label);
       await noted("state_set", asker, { number, state });
+      await keepAgain(number);
+    },
+
+    async park(asker, number, owner) {
+      if (asker.agent || !owner) throw new NotAllowed("Parking is the owner's hold: only the owner parks an issue. Nothing was changed.");
+      const { issue, labels } = await issueNow(number);
+      if (issue.state !== "open") throw new NotValid("That issue is closed. Only an open one is parked.");
+      if (!labels.includes(PARKED)) await addLabel(number, PARKED);
+      await noted("issue_parked", asker, { number });
       await keepAgain(number);
     },
 
