@@ -11,26 +11,26 @@ import {
   timeoutEndLabel,
 } from "./chat-timeout";
 
-// Tests run in America/Los_Angeles (package.json).
-const NOW = new Date("2026-11-25T20:00:00.000Z"); // Wednesday 12:00 PM
+// Every fixture is a wall-clock time in the zone the tests run in, the zone
+// the labels format in, so the expectations hold in any time zone.
+const at = (day: number, hour: number, minute = 0) =>
+  new Date(2026, 10, day, hour, minute).toISOString(); // November
+const NOW = new Date(at(25, 12)); // Wednesday 12:00 PM
+const THREE_FORTY = at(25, 15, 40);
 
 describe("timeoutEndLabel", () => {
   it("says the time today, tomorrow, the weekday, then the date", () => {
-    expect(timeoutEndLabel("2026-11-25T23:40:00.000Z", NOW)).toBe("3:40 PM");
-    expect(timeoutEndLabel("2026-11-26T20:00:00.000Z", NOW)).toBe(
-      "tomorrow at 12 PM",
-    );
-    expect(timeoutEndLabel("2026-11-28T20:00:00.000Z", NOW)).toBe(
-      "Saturday at 12 PM",
-    );
-    expect(timeoutEndLabel("2026-12-02T20:30:00.000Z", NOW)).toBe(
-      "December 2 at 12:30 PM",
-    );
+    expect(timeoutEndLabel(THREE_FORTY, NOW)).toBe("3:40 PM");
+    expect(timeoutEndLabel(at(26, 12), NOW)).toBe("tomorrow at 12 PM");
+    expect(timeoutEndLabel(at(28, 12), NOW)).toBe("Saturday at 12 PM");
+    expect(
+      timeoutEndLabel(new Date(2026, 11, 2, 12, 30).toISOString(), NOW),
+    ).toBe("December 2 at 12:30 PM");
   });
 });
 
 describe("chatTimeoutNotice", () => {
-  const timeout = { until: "2026-11-25T23:40:00.000Z", reason: " spamming " };
+  const timeout = { until: THREE_FORTY, reason: " spamming " };
 
   it("says until when, with the reason, in a channel", () => {
     expect(chatTimeoutNotice(timeout, { type: "PUBLIC" }, NOW)).toEqual({
@@ -46,11 +46,7 @@ describe("chatTimeoutNotice", () => {
 
   it("says nothing once it has passed, or with none", () => {
     expect(
-      chatTimeoutNotice(
-        timeout,
-        { type: "PUBLIC" },
-        new Date("2026-11-26T00:00:00Z"),
-      ),
+      chatTimeoutNotice(timeout, { type: "PUBLIC" }, new Date(at(25, 16))),
     ).toBeNull();
     expect(
       chatTimeoutNotice({ until: null, reason: null }, { type: "PUBLIC" }, NOW),
@@ -98,15 +94,13 @@ describe("Time out on a message", () => {
 
 describe("runningTimeoutLine", () => {
   it("says until when and why, or nothing once it has passed", () => {
-    expect(
-      runningTimeoutLine("2026-11-25T23:40:00.000Z", " spamming ", NOW),
-    ).toBe("Timed out until 3:40 PM · spamming");
-    expect(runningTimeoutLine("2026-11-25T23:40:00.000Z", null, NOW)).toBe(
+    expect(runningTimeoutLine(THREE_FORTY, " spamming ", NOW)).toBe(
+      "Timed out until 3:40 PM · spamming",
+    );
+    expect(runningTimeoutLine(THREE_FORTY, null, NOW)).toBe(
       "Timed out until 3:40 PM",
     );
-    expect(
-      runningTimeoutLine("2026-11-25T19:00:00.000Z", "spamming", NOW),
-    ).toBeNull();
+    expect(runningTimeoutLine(at(25, 11), "spamming", NOW)).toBeNull();
     expect(runningTimeoutLine(null, null, NOW)).toBeNull();
   });
 });
