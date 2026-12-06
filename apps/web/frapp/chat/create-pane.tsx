@@ -8,6 +8,7 @@ import type {
   EventInput,
   TaskInput,
 } from "@repo/chat-core/dispatch";
+import { createFormOutcome } from "@repo/chat-core/create-form-outcome";
 import {
   checkEventQuickDraft,
   eventEndFollowing,
@@ -379,11 +380,12 @@ function PollForm({
 }
 
 /**
- * A post through `postEvent` or `postTask`, read as today's plus reads it:
- * a refusal keeps the form open and says why; a write that committed with
- * a lost card, or whose answer was lost, closes the form and says so, so
- * nobody makes it twice. A throw comes from cache bookkeeping after the
- * request went out, so it reads as unconfirmed, never as failed.
+ * A post through `postEvent` or `postTask`, read by the rule the phone's
+ * forms share (`createFormOutcome`): a refusal keeps the form open and says
+ * why; a write that committed with a lost card, or whose answer was lost,
+ * closes the form and says so, so nobody makes it twice. A throw comes from
+ * cache bookkeeping after the request went out, so it reads as unconfirmed,
+ * never as failed.
  */
 async function postFromForm(
   form: "event" | "task",
@@ -397,13 +399,9 @@ async function postFromForm(
     Sentry.captureException(error, { tags: { plus_menu_form: form } });
     result = { ok: true, unconfirmed: true };
   }
-  if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
-  // Neither can be pieced together later, so each stays until closed.
-  if (result.unconfirmed) {
-    toast({ line: result.warning ?? unconfirmed, lasting: true });
-  } else if (result.warning) {
-    toast({ line: result.warning, lasting: true });
-  }
+  const outcome = createFormOutcome(result, unconfirmed);
+  if (outcome.failure !== null) return outcome.failure;
+  if (outcome.lasting) toast({ line: outcome.lasting, lasting: true });
   return null;
 }
 
