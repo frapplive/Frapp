@@ -27,6 +27,7 @@ import {
 } from "@repo/hooks/member-status";
 import { SHAPE_SET_ORDER, shapeSets } from "@repo/theme/tokens";
 import {
+  PREVIEW_WORDS,
   SHAPE_WORDS,
   SHELL_WORDS,
   shapeSetDetail,
@@ -44,10 +45,9 @@ import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { UnreadDot } from "./count";
+import { PAGE_PATHS } from "./pages";
 
 export const ACCOUNT_MENU_WORDS = {
-  /** Leaves the preview. Goes with the preview switch, at the flip. */
-  leavePreview: "Back to the current Frapp",
   statusFailed: "Your status didn't change. Check your connection.",
   /** Under What's new while an entry waits to be read. */
   whatsNewUnread: "New since you last looked",
@@ -167,12 +167,12 @@ export function AccountMenu({
     {
       label: SHELL_WORDS.profile,
       icon: <User aria-hidden="true" />,
-      onSelect: () => onOpen("/profile"),
+      onSelect: () => onOpen(PAGE_PATHS.profile),
     },
     {
       label: SHELL_WORDS.settings,
       icon: <SlidersHorizontal aria-hidden="true" />,
-      onSelect: () => onOpen("/settings"),
+      onSelect: () => onOpen(PAGE_PATHS.settings),
     },
     "separator",
     {
@@ -181,7 +181,7 @@ export function AccountMenu({
       // Entries this browser stood down from showing (`WhatsNewHost`).
       detail: whatsNewUnread ? ACCOUNT_MENU_WORDS.whatsNewUnread : undefined,
       trailing: whatsNewUnread ? <UnreadDot /> : undefined,
-      onSelect: () => onOpen("/whats-new"),
+      onSelect: () => onOpen(PAGE_PATHS.whatsNew),
     },
     {
       label: SHELL_WORDS.signOut,
@@ -210,7 +210,7 @@ export function AccountMenu({
             })),
           } satisfies MenuEntry,
           {
-            label: ACCOUNT_MENU_WORDS.leavePreview,
+            label: PREVIEW_WORDS.leave,
             icon: <Undo2 aria-hidden="true" />,
             disabled: setPreview.isPending,
             onSelect: leavePreview,

@@ -74,12 +74,12 @@ import {
   UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
 } from "@repo/hooks";
-import { categorySectionKey } from "@repo/validation";
 import {
   CHANNEL_LIST_WORDS,
-  ChannelList,
+  categorySectionKey,
   moreUnreadLabel,
-} from "./channel-list";
+} from "@repo/validation";
+import { ChannelList } from "./channel-list";
 
 const channel = (
   id: string,
@@ -327,9 +327,11 @@ describe("the channel list", () => {
       }),
     );
     expect(
-      state.setCollapsed.mock.calls.map(([write]) => write).sort((x, y) =>
-        String(x.sectionKey).localeCompare(String(y.sectionKey)),
-      ),
+      state.setCollapsed.mock.calls
+        .map(([write]) => write)
+        .sort((x, y) =>
+          String(x.sectionKey).localeCompare(String(y.sectionKey)),
+        ),
     ).toEqual(
       ["channels", categorySectionKey("k1"), categorySectionKey("k2")]
         .sort()

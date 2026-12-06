@@ -1,15 +1,27 @@
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
 import { NEW_FRAPP_ROUTES } from "../preview.js";
-import { splitByDay } from "./bell";
-import { moreUnreadLabel, showAllLabel } from "./channel-list";
+import {
+  NOTIFICATION_PLACE,
+  splitNotificationsByDay,
+  type NotificationKind,
+} from "@repo/hooks/notification-rows";
+import { kindPage } from "./bell";
 import { chapterMenuEntries } from "./chapter-button";
 import { countLabel } from "./count";
-import { askAboutLabel } from "./find-dialog";
-import { hasShellPlace, SHELL_PLACES } from "@repo/validation";
+import {
+  SHELL_PLACE_NAMES,
+  SHELL_PLACES,
+  SHELL_WORDS,
+  askAboutLabel,
+  hasShellPlace,
+  moreUnreadLabel,
+  showAllLabel,
+} from "@repo/validation";
 import { COUNCIL_ONLY_ROUTES, COUNCIL_ROUTES } from "../routes";
 import {
   CHAT_PATH,
+  PAGE_PATHS,
   PLACE_PATHS,
   SHELL_PAGES,
   shellPage,
@@ -144,6 +156,23 @@ describe("the shell's pages", () => {
     expect(stays.sort()).toEqual([CHAT_PATH, "/messages"].sort());
     expect(() => shellPage("/nowhere")).toThrow();
   });
+
+  it("titles each page with the shared word the phone shows for it (#6671)", () => {
+    expect(
+      Object.fromEntries(SHELL_PAGES.map((page) => [page.path, page.title])),
+    ).toEqual({
+      [CHAT_PATH]: SHELL_WORDS.chat,
+      [PLACE_PATHS.messages]: SHELL_PLACE_NAMES.messages,
+      [PLACE_PATHS.calendar]: SHELL_PLACE_NAMES.calendar,
+      [PLACE_PATHS.resources]: SHELL_PLACE_NAMES.resources,
+      [PLACE_PATHS.directory]: SHELL_PLACE_NAMES.directory,
+      [PLACE_PATHS.recruitment]: SHELL_PLACE_NAMES.recruitment,
+      [PAGE_PATHS.ask]: SHELL_WORDS.ask,
+      [PAGE_PATHS.profile]: SHELL_WORDS.profile,
+      [PAGE_PATHS.settings]: SHELL_WORDS.settings,
+      [PAGE_PATHS.whatsNew]: SHELL_WORDS.whatsNew,
+    });
+  });
 });
 
 /**
@@ -217,11 +246,45 @@ describe("the notifications panel's days", () => {
     const morning = new Date(2026, 11, 2, 8, 5).toISOString();
     const yesterday = new Date(2026, 11, 1, 23, 0).toISOString();
     const lastWeek = new Date(2026, 10, 25, 12, 0).toISOString();
-    const { today, earlier } = splitByDay(
+    const { today, earlier } = splitNotificationsByDay(
       [entry(morning), entry(yesterday), entry(lastWeek)],
       now,
     );
     expect(today.map((row) => row.key)).toEqual([morning]);
     expect(earlier.map((row) => row.key)).toEqual([yesterday, lastWeek]);
+  });
+});
+
+/**
+ * Where each kind of notice opens, read from the shared rule
+ * (`NOTIFICATION_PLACE`) since #6671: the same pages the bell's own table
+ * named before it.
+ */
+describe("the notifications panel's pages, by kind", () => {
+  // The bell's own table before #6671, which every kind still lands on.
+  const before: Record<NotificationKind, string | null> = {
+    mention: "/chat",
+    channel: "/chat",
+    chat: "/chat",
+    announcement: "/chat",
+    dm: "/messages",
+    group: "/messages",
+    join: "/members",
+    tasks: "/events",
+    events: "/events",
+    service: "/profile",
+    points: "/profile",
+    recap: "/chat",
+    billing: null,
+    reports: null,
+    import: null,
+    other: null,
+  };
+
+  it("opens every kind where it opened before", () => {
+    const kinds = Object.keys(NOTIFICATION_PLACE) as NotificationKind[];
+    expect(kinds.sort()).toEqual(Object.keys(before).sort());
+    for (const kind of kinds)
+      expect([kind, kindPage(kind)]).toEqual([kind, before[kind]]);
   });
 });

@@ -204,10 +204,8 @@ export function newCountLabel(count: number): string {
 }
 
 /*
- * From here down the phone's shell reads these words (#6447). Web's shell
- * still types its own copy of the ones it also says (`PLACEHOLDER_LINE`,
- * `APP_GATE_WORDS`, `SWITCH_CHAPTER_FAILED`, `askAboutLabel`,
- * `PREVIEW_WORDS.leave`) until #6671 moves it onto these.
+ * From here down the phone's shell reads these words (#6447), and web's
+ * shell reads the ones it also says (#6671).
  */
 
 /** The line a page shows until its stage of the cutover builds it. */

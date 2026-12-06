@@ -50,7 +50,6 @@ vi.mock("./account-menu", () => ({
   AccountMenu: () => <span>Your menu</span>,
 }));
 vi.mock("./channel-list", () => ({
-  CHANNEL_LIST_WORDS: { list: "Channels" },
   ChannelList: () => <span>The channel list</span>,
 }));
 

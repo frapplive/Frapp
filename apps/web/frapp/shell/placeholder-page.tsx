@@ -1,13 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { PLACEHOLDER_LINE } from "@repo/validation";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { EmptyLine } from "../ui/states";
 import { CHAT_PATH, shellPage } from "./pages";
-
-/** What a page says until its stage builds it. Seen only in the preview. */
-export const PLACEHOLDER_LINE = "Not built yet.";
 
 /**
  * A page of the new shell before its stage builds it (#6447): its pane, its
