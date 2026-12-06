@@ -3,16 +3,13 @@ import { StyleSheet, View } from "react-native";
 import {
   FILTER_CHANNELS_LABEL,
   FILTER_CHANNELS_ON_LABEL,
-  FOLD_ALL_LABEL,
-  HIDE_MUTED_LABEL,
   NO_MATCHING_CHANNELS,
   SIDEBAR_SAVE_FAILED_LINE,
-  UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  channelListFilterMenu,
   countsLookUnread,
-  foldAllWrites,
   groupChannelsByCategory,
   quietsPlainUnread,
   sidebarMutedChannelIds,
@@ -27,6 +24,7 @@ import {
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
+  type ChannelListFilterKind,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
@@ -39,7 +37,7 @@ import { Menu, type MenuEntry, useMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { Symbol } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { UnreadCount, UnreadDot } from "./unread-marks";
 
@@ -49,6 +47,14 @@ import { UnreadCount, UnreadDot } from "./unread-marks";
  */
 const SAVE_FAILED = {
   onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+};
+
+/** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
+const FILTER_SYMBOL: Record<ChannelListFilterKind, SymbolName> = {
+  unread_only: "unread",
+  hide_muted: "channel",
+  fold_all: "open",
+  unfold_all: "expand",
 };
 
 /** A channel, as far as the list reads it. */
@@ -141,54 +147,27 @@ export function ChannelList({
     [inputSections, preferences, unread, muted, quiets],
   );
 
-  const foldable = arranged.sections.filter(
-    (section) => section.key !== "pinned",
+  // The entries and their rule are shared with web
+  // (`channelListFilterMenu`); only the glyphs are the phone's.
+  const filterRule = channelListFilterMenu({
+    drawn: arranged.sections,
+    all: inputSections,
+    collapsed: preferences.collapsed,
+    filters: preferences.filters,
+    setFilter: (change) => setFilter.mutate(change),
+    setCollapsed: (write) => setCollapsed.mutate(write),
+  });
+  const listMenu: MenuEntry[] = filterRule.entries.map((entry) =>
+    entry === "separator"
+      ? entry
+      : {
+          label: entry.label,
+          icon: FILTER_SYMBOL[entry.kind],
+          checked: entry.checked,
+          onSelect: entry.onSelect,
+        },
   );
-  const allFolded =
-    foldable.length > 0 && foldable.every((section) => section.collapsed);
-
-  // Web's entries, in web's order and words (`ChannelList` in
-  // apps/web/frapp/shell).
-  const listMenu: MenuEntry[] = [
-    {
-      label: UNREAD_ONLY_LABEL,
-      icon: "unread",
-      checked: preferences.filters.unreadOnly,
-      onSelect: () =>
-        setFilter.mutate({ unread_only: !preferences.filters.unreadOnly }),
-    },
-    {
-      label: HIDE_MUTED_LABEL,
-      icon: "channel",
-      checked: preferences.filters.hideMuted,
-      onSelect: () =>
-        setFilter.mutate({ hide_muted: !preferences.filters.hideMuted }),
-    },
-    ...(foldable.length > 1
-      ? [
-          "separator" as const,
-          {
-            label: allFolded ? UNFOLD_ALL_LABEL : FOLD_ALL_LABEL,
-            icon: allFolded ? ("expand" as const) : ("open" as const),
-            // One rule with web (`foldAllWrites`): Fold all folds the
-            // headings drawn, Unfold all every folded section.
-            onSelect: () => {
-              for (const sectionKey of foldAllWrites({
-                drawn: arranged.sections,
-                all: inputSections,
-                collapsed: preferences.collapsed,
-                fold: !allFolded,
-              })) {
-                setCollapsed.mutate({ sectionKey, collapsed: !allFolded });
-              }
-            },
-          } satisfies MenuEntry,
-        ]
-      : []),
-  ];
-
-  const filtersOn =
-    preferences.filters.unreadOnly || preferences.filters.hideMuted;
+  const filtersOn = filterRule.filtersOn;
   const head = (
     <View style={styles.head}>
       <View style={styles.rule} />

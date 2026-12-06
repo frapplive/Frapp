@@ -28,7 +28,7 @@ const state = vi.hoisted(() => ({
   filters: { unreadOnly: false, hideMuted: false },
   setFilter: vi.fn(),
   setCollapsed: vi.fn(),
-  writeErrors: [] as (() => void)[],
+  writeErrors: [] as { hook: "filter" | "fold"; onError: () => void }[],
   toasts: [] as string[],
   refetch: vi.fn(),
 }));
@@ -71,11 +71,13 @@ vi.mock("@repo/hooks", async () => {
       filters: state.filters,
     }),
     useSetSidebarFilter: (options?: { onError?: () => void }) => {
-      if (options?.onError) state.writeErrors.push(options.onError);
+      if (options?.onError)
+        state.writeErrors.push({ hook: "filter", onError: options.onError });
       return { mutate: state.setFilter };
     },
     useSetSidebarSectionCollapsed: (options?: { onError?: () => void }) => {
-      if (options?.onError) state.writeErrors.push(options.onError);
+      if (options?.onError)
+        state.writeErrors.push({ hook: "fold", onError: options.onError });
       return { mutate: state.setCollapsed };
     },
   };
@@ -98,6 +100,7 @@ import {
 } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, showAllLabel } from "@repo/validation";
 import { ChannelList } from "@/frapp/chat/channel-list";
+import { IconButton } from "@/frapp/ui/button";
 import { emojiImageUrl } from "@/frapp/ui/emoji";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -346,9 +349,15 @@ describe("the phone's channel list", () => {
         node.props.accessibilityLabel === label,
     );
 
+  const filterButton = () =>
+    tree!.root
+      .findAllByType(IconButton)
+      .find((button) => button.props.symbol === "filter")!;
+
   it("keeps web's three filters under the filter symbol, in web's order and words", async () => {
     state.channels = chapter(9);
     await draw();
+    expect(filterButton().props.tone).toBe("plain");
     expect(await openFilters()).toEqual([
       UNREAD_ONLY_LABEL,
       HIDE_MUTED_LABEL,
@@ -376,6 +385,7 @@ describe("the phone's channel list", () => {
     state.filters = { unreadOnly: false, hideMuted: true };
     await draw();
     expect(labels()).not.toContain(FILTER_CHANNELS_LABEL);
+    expect(filterButton().props.tone).toBe("on");
     await openFilters(FILTER_CHANNELS_ON_LABEL);
     expect(menuItem(HIDE_MUTED_LABEL).props.accessibilityState.checked).toBe(
       true,
@@ -408,6 +418,28 @@ describe("the phone's channel list", () => {
     });
   });
 
+  it("unfolds a folded category Hide muted keeps out of sight", async () => {
+    // Exec (k3) is folded and all its channels are muted, so Hide muted
+    // draws no heading for it; Unfold all still opens it.
+    state.channels = chapter(9);
+    state.levels = ["ch2", "ch5", "ch8"].map((channel_id) => ({
+      channel_id,
+      level: "off",
+    }));
+    state.filters = { unreadOnly: false, hideMuted: true };
+    state.collapsed = new Set(["category:k1", "category:k2", "category:k3"]);
+    await draw();
+    expect(labels()).not.toContain("Exec");
+    expect((await openFilters(FILTER_CHANNELS_ON_LABEL)).at(-1)).toBe(
+      UNFOLD_ALL_LABEL,
+    );
+    await act(async () => menuItem(UNFOLD_ALL_LABEL).props.onPress());
+    expect(state.setCollapsed).toHaveBeenCalledWith({
+      sectionKey: "category:k3",
+      collapsed: false,
+    });
+  });
+
   it("offers no Fold all with only one heading to fold", async () => {
     await draw();
     expect(await openFilters()).toEqual([UNREAD_ONLY_LABEL, HIDE_MUTED_LABEL]);
@@ -415,9 +447,15 @@ describe("the phone's channel list", () => {
 
   it("says so in the shared toast when a fold or a filter didn't save", async () => {
     await draw();
-    const onErrors = [...new Set(state.writeErrors)];
-    expect(onErrors.length).toBeGreaterThan(0);
-    for (const onError of onErrors) onError();
-    expect(state.toasts).toEqual(onErrors.map(() => SIDEBAR_SAVE_FAILED_LINE));
+    // Both writes carry it: a filter's and a fold's (a heading's own too).
+    for (const hook of ["filter", "fold"] as const) {
+      const onError = state.writeErrors.find(
+        (write) => write.hook === hook,
+      )?.onError;
+      expect(onError, `${hook} write has no onError`).toBeTypeOf("function");
+      state.toasts = [];
+      onError!();
+      expect(state.toasts).toEqual([SIDEBAR_SAVE_FAILED_LINE]);
+    }
   });
 });

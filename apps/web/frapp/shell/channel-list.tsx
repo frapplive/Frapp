@@ -18,16 +18,13 @@ import {
 import {
   FILTER_CHANNELS_LABEL,
   FILTER_CHANNELS_ON_LABEL,
-  FOLD_ALL_LABEL,
-  HIDE_MUTED_LABEL,
   NO_MATCHING_CHANNELS,
   SIDEBAR_SAVE_FAILED_LINE,
-  UNFOLD_ALL_LABEL,
   UNREAD_ONLY_LABEL,
   addressedCount,
   arrangeChannelSidebar,
+  channelListFilterMenu,
   countsLookUnread,
-  foldAllWrites,
   foldSectionLabel,
   groupChannelsByCategory,
   landingChannelId,
@@ -44,6 +41,7 @@ import {
   useSetSidebarFilter,
   useSetSidebarSectionCollapsed,
   useSidebarPreferences,
+  type ChannelListFilterKind,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
@@ -68,6 +66,14 @@ import { Count, UnreadDot } from "./count";
  */
 const SAVE_FAILED = {
   onError: () => toast({ line: SIDEBAR_SAVE_FAILED_LINE }),
+};
+
+/** Each filter entry's glyph (the entries are `channelListFilterMenu`'s). */
+const FILTER_ICON: Record<ChannelListFilterKind, ReactNode> = {
+  unread_only: <UnreadDot />,
+  hide_muted: <Hash aria-hidden="true" />,
+  fold_all: <ChevronRight aria-hidden="true" />,
+  unfold_all: <ChevronDown aria-hidden="true" />,
 };
 
 /** A channel, as far as the list reads it. */
@@ -184,56 +190,27 @@ export function ChannelList({
     });
   }, [inputSections, preferences, openChannelId, unread, muted, quiets]);
 
-  const foldable = arranged.sections.filter(
-    (section) => section.key !== "pinned",
+  // The entries and their rule are shared with the phone
+  // (`channelListFilterMenu`); only the glyphs are web's.
+  const filterMenu = channelListFilterMenu({
+    drawn: arranged.sections,
+    all: inputSections,
+    collapsed: preferences.collapsed,
+    filters: preferences.filters,
+    setFilter: (change) => setFilter.mutate(change),
+    setCollapsed: (write) => setCollapsed.mutate(write),
+  });
+  const listMenu: MenuEntry[] = filterMenu.entries.map((entry) =>
+    entry === "separator"
+      ? entry
+      : {
+          label: entry.label,
+          icon: FILTER_ICON[entry.kind],
+          checked: entry.checked,
+          onSelect: entry.onSelect,
+        },
   );
-  const allFolded =
-    foldable.length > 0 && foldable.every((section) => section.collapsed);
-
-  const listMenu: MenuEntry[] = [
-    {
-      label: UNREAD_ONLY_LABEL,
-      icon: <UnreadDot />,
-      checked: preferences.filters.unreadOnly,
-      onSelect: () =>
-        setFilter.mutate({ unread_only: !preferences.filters.unreadOnly }),
-    },
-    {
-      label: HIDE_MUTED_LABEL,
-      icon: <Hash aria-hidden="true" />,
-      checked: preferences.filters.hideMuted,
-      onSelect: () =>
-        setFilter.mutate({ hide_muted: !preferences.filters.hideMuted }),
-    },
-    ...(foldable.length > 1
-      ? [
-          "separator" as const,
-          {
-            label: allFolded ? UNFOLD_ALL_LABEL : FOLD_ALL_LABEL,
-            icon: allFolded ? (
-              <ChevronDown aria-hidden="true" />
-            ) : (
-              <ChevronRight aria-hidden="true" />
-            ),
-            // One rule with legacy web and the phone (`foldAllWrites`): Fold
-            // all folds the headings drawn, Unfold all every folded section.
-            onSelect: () => {
-              for (const sectionKey of foldAllWrites({
-                drawn: arranged.sections,
-                all: inputSections,
-                collapsed: preferences.collapsed,
-                fold: !allFolded,
-              })) {
-                setCollapsed.mutate({ sectionKey, collapsed: !allFolded });
-              }
-            },
-          } satisfies MenuEntry,
-        ]
-      : []),
-  ];
-
-  const filtersOn =
-    preferences.filters.unreadOnly || preferences.filters.hideMuted;
+  const filtersOn = filterMenu.filtersOn;
   const head = (
     <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-1 fr:pl-1">
       {rule ? (

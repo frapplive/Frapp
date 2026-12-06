@@ -584,3 +584,86 @@ export const SIDEBAR_SAVE_FAILED_BODY =
  * phone shows when a fold or a filter didn't save (#6980).
  */
 export const SIDEBAR_SAVE_FAILED_LINE = `${SIDEBAR_SAVE_FAILED_TITLE}. ${SIDEBAR_SAVE_FAILED_BODY}`;
+
+// ── The filter symbol's menu ─────────────────────────────────────────────────
+
+/** Which entry of the channel list's filter menu: each app draws its glyph. */
+export type ChannelListFilterKind =
+  "unread_only" | "hide_muted" | "fold_all" | "unfold_all";
+
+export type ChannelListFilterEntry =
+  | "separator"
+  | {
+      kind: ChannelListFilterKind;
+      label: string;
+      /** Set on the two filters: whether it is on. */
+      checked?: boolean;
+      onSelect: () => void;
+    };
+
+/**
+ * The entries under the channel list's filter symbol in the new tree, the
+ * same on web and the phone (#6670, #6980): Unread only, Hide muted, then a
+ * line and Fold all or Unfold all, which shows only when there is more than
+ * one heading to fold. Unfold all shows once every heading drawn is folded.
+ * The writes are `foldAllWrites`'s, so pass `all` as every section before
+ * the pins and filters arrange it, or a section a filter hides stays folded
+ * out of sight. `filtersOn` lights the symbol.
+ */
+export function channelListFilterMenu({
+  drawn,
+  all,
+  collapsed,
+  filters,
+  setFilter,
+  setCollapsed,
+}: {
+  /** The arrangement's sections, as drawn. */
+  drawn: readonly { key: SidebarSectionKey; collapsed: boolean }[];
+  /** Every section before the pins and filters arrange them. */
+  all: readonly { key: SidebarSectionKey }[];
+  collapsed: ReadonlySet<string>;
+  filters: SidebarFilters;
+  setFilter: (
+    change: { unread_only: boolean } | { hide_muted: boolean },
+  ) => void;
+  setCollapsed: (write: {
+    sectionKey: SidebarSectionKey;
+    collapsed: boolean;
+  }) => void;
+}): { entries: ChannelListFilterEntry[]; filtersOn: boolean } {
+  const foldable = drawn.filter((section) => section.key !== "pinned");
+  const allFolded =
+    foldable.length > 0 && foldable.every((section) => section.collapsed);
+  const entries: ChannelListFilterEntry[] = [
+    {
+      kind: "unread_only",
+      label: UNREAD_ONLY_LABEL,
+      checked: filters.unreadOnly,
+      onSelect: () => setFilter({ unread_only: !filters.unreadOnly }),
+    },
+    {
+      kind: "hide_muted",
+      label: HIDE_MUTED_LABEL,
+      checked: filters.hideMuted,
+      onSelect: () => setFilter({ hide_muted: !filters.hideMuted }),
+    },
+  ];
+  if (foldable.length > 1) {
+    entries.push("separator", {
+      kind: allFolded ? "unfold_all" : "fold_all",
+      label: allFolded ? UNFOLD_ALL_LABEL : FOLD_ALL_LABEL,
+      onSelect: () => {
+        for (const sectionKey of foldAllWrites({
+          drawn,
+          all,
+          collapsed,
+          fold: !allFolded,
+        })) {
+          setCollapsed({ sectionKey, collapsed: !allFolded });
+        }
+      },
+    });
+  }
+  return { entries, filtersOn: filters.unreadOnly || filters.hideMuted };
+}
