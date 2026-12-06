@@ -513,6 +513,11 @@ describe("an account that does not pick up starts (#7087)", () => {
     await expect(starts.steps(build, { githubId: OWNER.id, label: "Burner" }, "late")).rejects.toThrow(/was given back at .* because it never checked in; its plan waits again\. Stop\./);
     // Done once: a second sweep finds nothing.
     expect(await giveBack(db, clock)).toEqual([]);
+    // Only a build is given back: an untaken plan start as old is left as it is, and so is a build older than a day.
+    await untaken(db, "Burner", GIVE_BACK_MINUTES + 1, "plan", 2);
+    await untaken(db, "Burner", 25 * 60, "build", 2);
+    expect(await giveBack(db, clock)).toEqual([]);
+    expect((await starts.forIssue(2)).map((one) => one.outcome)).toEqual(["started", "started"]);
 
     // The card is answered again, and that starts a new build of the same plan, in the admin account this time.
     const again = await cards.answer(card, { option: 0 }, { ...owner, owner: true });
@@ -655,7 +660,7 @@ describe("the tools for starting agents", () => {
   }
 
   it("list the accounts, start a plan, post it, and start its build from another session", async () => {
-    const { github, fired, run, context } = await desk();
+    const { db, github, fired, run, context } = await desk();
 
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
@@ -664,6 +669,13 @@ describe("the tools for starting agents", () => {
       ],
       plans_waiting: [],
     });
+    // A start Account A never picked up, eleven minutes old: list_accounts says when, and that it cannot be started (#7087).
+    await db.query(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account A', 'test', null, $1, $2, 'started', $3)",
+      [OWNER.id, OWNER.login, new Date(NOON.getTime() - 11 * 60_000)],
+    );
+    expect(((await run("list_accounts", "hub")).accounts as unknown[])[0]).toMatchObject({ can_be_started: false, silent_since: new Date(NOON.getTime() - 11 * 60_000).toISOString() });
+    await db.query("update console.agent_starts set taken_at = created_at");
 
     const planned = await run("start_agent", "hub", { issue: 1, kind: "plan" });
     expect(planned).toMatchObject({ kind: "plan", issue: 1, account: "Account A", person: OWNER.login, session_url: "https://claude.ai/code/session_01" });
