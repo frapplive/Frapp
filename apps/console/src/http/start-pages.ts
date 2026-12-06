@@ -191,7 +191,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
         // Its usage, and for its own person the control that marks it at its limit (a person marks no one else's).
         `${usage ? usageLines(usage, data.now) : ""}${usage && own ? limitControl(session, account.label, usage, data.now) : ""}</div>` +
         (usage ? usageBars(usage) : "") +
-        (limited ? status("wt", "At its limit") : isSilent(account) ? status("wt", "Not picking up starts") : stale ? status("wt", "Out of date") : status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address")) +
+        (limited ? status("wt", "At its limit") : account.ready && isSilent(account) ? status("wt", "Not picking up starts") : stale ? status("wt", "Out of date") : status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address")) +
         onRow +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
         `</div>`

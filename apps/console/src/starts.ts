@@ -23,6 +23,7 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
 
 import type { Actor } from "./audit.js";
+import { ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
@@ -90,7 +91,7 @@ export function failureWords(reason: string): string {
   if (reason === "no_answer") return "Anthropic did not answer, so it is not known whether a session started.";
   if (reason === "bad_address") return "The stored address is not a task's start address.";
   if (reason === "token_unreadable") return "The stored token can no longer be read. Store it again.";
-  if (reason === NEVER_PICKED_UP) return "Never checked in; the plan waits again.";
+  if (reason === NEVER_PICKED_UP) return `Never checked in within ${GIVE_BACK_MINUTES} minutes, so it was given back.`;
   return `Anthropic answered ${reason.replace(/^http_/, "HTTP ")}. No session was started.`;
 }
 
@@ -201,11 +202,12 @@ export const ACCOUNT_ORDER: readonly string[] = ["Frapp Devs Admin"];
 /** True while a start made in the account has gone untaken past SILENT_MINUTES with nothing from it checking in since (#7087). The one rule for it. */
 export const isSilent = (account: Pick<Account, "silentSince">) => account.silentSince !== null;
 
-/** "Burner Account has not picked up a start since 16:20Z.": the one sentence for a silent account. */
+/** "Burner Account has not picked up a start since December 6 at 11:20 AM.": the one sentence for a silent account, in the owner's time zone as every page writes it. */
 export const silentWords = (account: Pick<Account, "label" | "silentSince">) =>
-  `${account.label} has not picked up a start since ${account.silentSince ? clock(account.silentSince) : "a while"}.`;
-/** 16:20Z, the time of day in UTC: what a silent account's row and its refusal say. */
-const clock = (at: Date) => `${at.toISOString().slice(11, 16)}Z`;
+  `${account.label} has not picked up a start since ${account.silentSince ? SINCE.format(account.silentSince) : "a while"}.`;
+const SINCE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: ZONE });
+/** A start older than this says nothing about whether the account picks them up now: its task may have been fixed since without a start to show it. */
+const SILENT_HOURS = 24;
 
 /** True while someone has said the account is at its usage limit and when that lifts, and it has not yet (usage.ts). The one rule for it. */
 export const isLimited = (account: Pick<Account, "limitUntil">, now: Date) => account.limitUntil !== null && account.limitUntil.getTime() > now.getTime();
@@ -443,7 +445,7 @@ export interface StartAsk {
   issue: number | null;
   /** For an answer: the Hub message it answers. */
   message?: number | null;
-  /** The account to start in; null picks the one with the most room. */
+  /** The account to start in; null lets `choose` pick (ACCOUNT_ORDER, then the newest check-in, then the most room). */
   account: { githubId: number; label: string } | null;
   by: Actor;
   /** Set when an agent asks through a tool. */
@@ -614,7 +616,10 @@ export const TASK_PROMPT = [
   "If the console's tools are missing, the payload names no kind, or get_start has no such start, say so in one line and stop.",
 ].join("\n");
 
-/** What counts against an account's hour: a start that reached Anthropic, or may have. One Anthropic turned away, or that never left, does not. */
+/**
+ * What counts against an account's hour: a start that reached Anthropic, or may have. One Anthropic turned away, or that never left, does
+ * not; nor does a build given back for never checking in (`giveBack`, #7087), though Anthropic started it, so the plan can be built again at once.
+ */
 export const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
 
 /**
@@ -643,7 +648,7 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
       // A build given back for never checking in (`giveBack`) still says so, though it no longer counts against the hour.
       "(select min(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
       `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
-      "and s.created_at <= $3 and (ci.at is null or s.created_at > ci.at)) as silent_since, " +
+      "and s.created_at <= $3 and s.created_at > $4 and (ci.at is null or s.created_at > ci.at)) as silent_since, " +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
       "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
@@ -656,7 +661,7 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
       // The account's newest check-in, over every connection it has had: a session of a connection ended since still checked in.
       "left join lateral (select max(g.checked_in_at) as at from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id where k.github_id = c.github_id and k.label = c.label) ci on true " +
       "order by c.github_login, c.label",
-    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000)],
+    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000)],
   );
   return rows.map((row) => {
     const started = Number(row.started);
@@ -1064,9 +1069,12 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
     const { rows: gone } = await tx.query<{ id: string | number; issue: number | null }>(
       "update console.agent_starts s set outcome = 'failed', reason = $1, given_back_at = $2 " +
         "where s.kind = 'build' and s.outcome = 'started' and s.taken_at is null and s.created_at <= $3 and s.created_at > $4 " +
+        // Only where the task runs the current prompt: an older one builds from get_plan without calling get_start, so a session that woke late
+        // would not be refused, and the plan would be built twice.
+        "and exists (select 1 from console.agent_start_addresses a where a.github_id = s.account_github_id and a.label = s.account_label and a.prompt_version >= $5) " +
         "and not exists (select 1 from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
         "where k.github_id = s.account_github_id and k.label = s.account_label and g.checked_in_at >= s.created_at) returning s.id, s.issue",
-      [NEVER_PICKED_UP, now, new Date(now.getTime() - GIVE_BACK_MINUTES * 60_000), new Date(now.getTime() - GIVE_BACK_HOURS * 3_600_000)],
+      [NEVER_PICKED_UP, now, new Date(now.getTime() - GIVE_BACK_MINUTES * 60_000), new Date(now.getTime() - GIVE_BACK_HOURS * 3_600_000), PROMPT_VERSION],
     );
     const given: { start: number; issue: number | null; plan: number | null }[] = [];
     for (const row of gone) {
@@ -1080,7 +1088,9 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
       if (plan !== null) {
         await tx.query(
           "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, returned_start = $2 " +
-            "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered'",
+            "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
+            // Only a card whose answer was this yes: an option that builds, or none (the yes given from the issue's page or a tool). A "Hold", or words typed, stays.
+            "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",
           [plan, start],
         );
       }

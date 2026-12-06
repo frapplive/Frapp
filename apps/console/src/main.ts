@@ -211,7 +211,15 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   setTimeout(() => void hourly(), 60_000).unref();
   setInterval(() => void hourly(), 3_600_000).unref();
   // A build that never checked in gives its plan back within a few minutes of GIVE_BACK_MINUTES (#7087), not at the next hour.
-  const giveBackNow = () => void giveBack(db).catch((error: unknown) => console.error(JSON.stringify({ event: "give_back_failed", reason: reason(error) })));
+  const giveBackNow = () =>
+    void giveBack(db)
+      .then((given) => {
+        if (!given.length) return;
+        console.log(JSON.stringify({ event: "starts_given_back", starts: given.map((one) => one.start) }));
+        // A plan waits again and its card is open again: open pages and the sidebar's counts draw it.
+        announce(live, ["cards", "plans", "agents", "issues"]);
+      })
+      .catch((error: unknown) => console.error(JSON.stringify({ event: "give_back_failed", reason: reason(error) })));
   setInterval(giveBackNow, 300_000).unref();
 
   // Every five minutes: connect to GitHub if that has become possible, then

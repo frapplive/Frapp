@@ -18,7 +18,7 @@ import type { Viewer } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { isLimited, NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
+import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
@@ -117,7 +117,7 @@ export function createStartRoutes(host: StartHost) {
       const investigate = incident ? investigateView({ number: found.number, incident, open: true }, (await incidentFacts(db, [found.number], at)).get(found.number)) : null;
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,
       // never a refusal: read once for every account, and a failure to read it shows the page without it.
-      const ready = accounts.filter((account) => account.ready && !isLimited(account, at));
+      const ready = accounts.filter((account) => account.ready && !isLimited(account, at) && !isSilent(account));
       const warnings =
         refusal || !ready.length
           ? []

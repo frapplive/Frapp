@@ -414,6 +414,8 @@ describe("an account that does not pick up starts (#7087)", () => {
     const { fire, fired } = fakeFire();
     const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
     for (const label of [ADMIN, "Account A", "Burner"]) await starts.setAddress(owner, label, label === "Account A" ? URL_B : URL_A, TOKEN_A);
+    // Every task runs the current prompt, as a give-back needs (its late session must meet get_start's refusal).
+    await db.query("update console.agent_start_addresses set prompt_version = $1", [PROMPT_VERSION]);
     return { db, ids, starts, fired };
   }
   const burner = { githubId: OWNER.id, label: "Burner" };
@@ -431,7 +433,9 @@ describe("an account that does not pick up starts (#7087)", () => {
     // Preferred (the plan's author), it is passed over for the admin account.
     expect((await starts.start({ kind: "plan", issue: 2, account: null, prefer: burner, by: owner })).account).toBe(ADMIN);
     // Named, a plan is refused with when it stopped; a test still goes, so its person can prove the task runs again.
-    expect((await refusal(starts.start({ kind: "investigate", issue: 1, account: burner, by: owner }))).message).toMatch(/^Burner has not picked up a start since \d\d:\d\dZ\. Start in another account, or send a test from Settings\.$/);
+    expect((await refusal(starts.start({ kind: "investigate", issue: 1, account: burner, by: owner }))).message).toBe(
+      "Burner has not picked up a start since December 4 at 11:51 AM. Start in another account, or send a test from Settings.",
+    );
     expect((await starts.start({ kind: "test", issue: null, account: burner, by: owner })).account).toBe("Burner");
     // The starts made above were never picked up either: ten minutes on, the admin account and Burner are both silent, and the start goes to the one left.
     clock = new Date(NOON.getTime() + 13 * 60_000);
@@ -520,6 +524,27 @@ describe("an account that does not pick up starts (#7087)", () => {
     await session(db, ids.admin, "c".repeat(43), null, "done");
     clock = new Date(clock.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
     expect(await giveBack(db, clock)).toEqual([]);
+  });
+
+  it("leaves a Hold in place, and never gives back a build in an account on an older prompt", async () => {
+    const { db, starts } = await three();
+    const cards = createCards({ db, starts, now: () => clock });
+    const plan = await starts.planPosted(1, "The plan.", { ...owner, label: ADMIN, session: "planner" }, { question: "Build it?", options: [{ label: "Build it", effect: "Builds.", recommended: true, builds: true }, { label: "Hold", effect: "Nothing.", recommended: false, builds: false }], reason: "Why not." });
+    const card = (await cards.forPlan(plan))?.id ?? 0;
+    await cards.answer(card, { option: 1 }, { ...owner, owner: true });
+    // Built later from the issue's page: the card keeps its Hold.
+    const build = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    clock = new Date(NOON.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, clock)).toEqual([{ start: build.id, issue: 1, plan }]);
+    expect(await cards.get(card)).toMatchObject({ state: "answered", answerOption: 1, returned: null });
+    expect(await starts.planFor(1)).toMatchObject({ id: plan });
+
+    // An account whose task runs an older prompt builds without get_start, so its build is left alone.
+    await db.query("update console.agent_start_addresses set prompt_version = null");
+    const again = await starts.start({ kind: "build", issue: 1, account: null, by: owner, plan });
+    clock = new Date(clock.getTime() + (GIVE_BACK_MINUTES + 1) * 60_000);
+    expect(await giveBack(db, clock)).toEqual([]);
+    expect((await starts.forIssue(1)).find((one) => one.id === again.id)).toMatchObject({ outcome: "started" });
   });
 
   it("does not bring back a plan that was posted again since", async () => {
