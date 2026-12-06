@@ -21,12 +21,12 @@ import type { ControlSize } from "@/frapp/ui/control-size";
 import { DateField, TimeField } from "@/frapp/ui/date-field";
 import { Field, SearchField, TextArea, TextField } from "@/frapp/ui/field";
 import { Header } from "@/frapp/ui/header";
-import { LongPress } from "@/frapp/ui/menu";
+import { LongPress, MoreMenu, type MenuEntry } from "@/frapp/ui/menu";
 import { Picker } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Group, Row } from "@/frapp/ui/row";
 import { SectionHeader } from "@/frapp/ui/section-header";
-import { Choice, ViewSwitch } from "@/frapp/ui/segments";
+import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "@/frapp/ui/states";
 
 /**
@@ -300,6 +300,9 @@ const HEIGHT: Record<ControlSize, number> = {
 };
 
 const OPTIONS = [{ value: "name", label: "Name" }];
+const ENTRIES: MenuEntry[] = [
+  { label: "Rename", icon: "edit", onSelect: () => {} },
+];
 
 /** Every sized control at one word. */
 function AtSize({ step }: { step: ControlSize }) {
@@ -334,6 +337,7 @@ function AtSize({ step }: { step: ControlSize }) {
     <>
       <Button label="Button" onPress={() => {}} size={step} />
       <IconButton symbol="more" label="Icon" onPress={() => {}} size={step} />
+      <MoreMenu label="More" entries={ENTRIES} size={step} />
       <Choice
         label="Choice"
         options={ANSWERS}
@@ -352,6 +356,7 @@ function heights() {
   const pressables = [
     "Button",
     "Icon",
+    "More",
     "Picker, Name",
     "Date, Add",
     "Time, Add",
@@ -385,7 +390,7 @@ describe("one size vocabulary", () => {
       await draw(<AtSize step={step} />);
       const drawnHeights = heights();
       expect(drawnHeights).toHaveLength(
-        step === "chip" || step === "small" ? 3 : 5,
+        step === "chip" || step === "small" ? 3 : 6,
       );
       expect(new Set(drawnHeights)).toEqual(new Set([HEIGHT[step]]));
     },
@@ -396,6 +401,7 @@ describe("one size vocabulary", () => {
       <>
         <Button label="Button" onPress={() => {}} />
         <IconButton symbol="more" label="Icon" onPress={() => {}} />
+        <MoreMenu label="More" entries={ENTRIES} />
         <Picker
           label="Picker"
           value="name"
@@ -427,6 +433,7 @@ describe("one size vocabulary", () => {
     expect(heights()).toEqual([
       size.controlLarge, // Button
       size.controlLarge, // IconButton: the touch size
+      size.controlLarge, // MoreMenu
       size.controlSmall, // Picker
       size.controlSmall, // DateField
       size.controlSmall, // TimeField
@@ -434,6 +441,23 @@ describe("one size vocabulary", () => {
       size.controlLarge, // TextField
       size.controlLarge, // SearchField
     ]);
+  });
+});
+
+describe("tabs across a page", () => {
+  it("are always `large`, a switch at the touch size", async () => {
+    await draw(
+      <Tabs
+        label="Maya Kim"
+        value="about"
+        onChange={() => {}}
+        tabs={[
+          { value: "about", label: "About", content: null },
+          { value: "points", label: "Points", content: null },
+        ]}
+      />,
+    );
+    expect(drawn(byRole("tablist")).height).toBe(size.controlLarge);
   });
 });
 

@@ -65,7 +65,7 @@ export function PickerPill({
       onPress={onPress}
       style={({ pressed }) => [
         styles.pill,
-        step === "chip" && styles.pillSmall,
+        step === "chip" && styles.pillChip,
         empty && styles.pillEmpty,
         (pressed || held) && styles.pillHeld,
         disabled && styles.disabled,
@@ -75,7 +75,7 @@ export function PickerPill({
       <Text
         numberOfLines={1}
         style={[
-          step === "chip" ? styles.valueSmall : styles.value,
+          step === "chip" ? styles.valueChip : styles.value,
           empty && styles.placeholder,
         ]}
       >
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
   },
-  pillSmall: {
+  pillChip: {
     height: size.chip,
     paddingLeft: space[2.5],
     paddingRight: space[2],
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
   pillHeld: { backgroundColor: color.fillActive },
   disabled: { opacity: opacity.disabled },
   value: { flexShrink: 1, ...text("label", "semibold"), color: color.text },
-  valueSmall: {
+  valueChip: {
     flexShrink: 1,
     ...text("meta", "semibold"),
     color: color.text,

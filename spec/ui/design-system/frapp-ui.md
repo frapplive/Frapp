@@ -71,8 +71,8 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   | Word | Token | Height | Web | Phone |
   | --- | --- | --- | --- | --- |
   | `chip` | `chip` | 26 | `Picker`, `DateField`, `TimeField` | `Picker`, `DateField`, `TimeField` |
-  | `small` | `controlSmall` | 32 | `Button`, `IconButton`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`** | **`Picker`**, **`DateField`**, **`TimeField`** |
-  | `base` | `control` | 36 | **`Button`**, **`IconButton`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField` |
+  | `small` | `controlSmall` | 32 | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`** | **`Picker`**, **`DateField`**, **`TimeField`** |
+  | `base` | `control` | 36 | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField` |
   | `large` | `controlLarge` | 44 | **`TextField`**, **`SearchField`** | **`Button`**, **`IconButton`**, **`MoreMenu`**, `Choice`, `ViewSwitch` and `Tabs` (always); **`TextField`**, **`SearchField`** |
 
   A `Chip` has no `size` and is always `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.

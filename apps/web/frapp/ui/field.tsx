@@ -114,7 +114,7 @@ const FIELD_CLASS =
 
 /**
  * What is typed starts at the one in-control inset at every size (#6706),
- * so a small field's words sit under a base field's.
+ * so a base field's words sit under a large field's.
  */
 const FIELD_SIZE_CLASSES = {
   /** On a pane. */

@@ -54,8 +54,8 @@ export type ButtonProps = {
 };
 
 /** A small control is drawn 36 and answers a touch across 44. */
-const SMALL_REACH = touchReach(size.control);
-const SMALL_ICON_REACH = touchReach(size.control, { width: size.control });
+const BASE_REACH = touchReach(size.control);
+const BASE_ICON_REACH = touchReach(size.control, { width: size.control });
 
 const FILLED: Record<ButtonVariant, boolean> = {
   main: true,
@@ -127,11 +127,11 @@ export function Button({
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={unmet ?? undefined}
         accessibilityState={{ disabled: held, busy: pending }}
-        hitSlop={step === "base" ? SMALL_REACH : undefined}
+        hitSlop={step === "base" ? BASE_REACH : undefined}
         onPress={press}
         style={({ pressed }) => [
           styles.button,
-          step === "base" && styles.small,
+          step === "base" && styles.buttonBase,
           !filled && styles.quiet,
           held
             ? filled
@@ -154,7 +154,7 @@ export function Button({
         {symbol ? <Symbol name={symbol} size="small" tint={ink} /> : null}
         <Text
           style={[
-            step === "base" ? styles.labelSmall : styles.label,
+            step === "base" ? styles.labelBase : styles.label,
             { color: ink },
           ]}
           numberOfLines={1}
@@ -162,7 +162,7 @@ export function Button({
           {label}
         </Text>
         {count === undefined ? null : (
-          <Text style={[styles.labelSmall, styles.count, { color: ink }]}>
+          <Text style={[styles.labelBase, styles.count, { color: ink }]}>
             {count}
           </Text>
         )}
@@ -228,7 +228,7 @@ export function IconButton({
     step === "bar"
       ? styles.iconBar
       : step === "base"
-        ? styles.iconSmall
+        ? styles.iconBase
         : styles.icon;
   const tint =
     tone === "on"
@@ -242,7 +242,7 @@ export function IconButton({
       accessibilityLabel={label}
       accessibilityHint={hint}
       accessibilityState={{ expanded: held || undefined }}
-      hitSlop={step === "base" ? SMALL_ICON_REACH : undefined}
+      hitSlop={step === "base" ? BASE_ICON_REACH : undefined}
       onPress={onPress}
       style={({ pressed }) => [
         shape,
@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[5],
     borderRadius: radius.button,
   },
-  small: { height: size.control, paddingHorizontal: space[3.5] },
+  buttonBase: { height: size.control, paddingHorizontal: space[3.5] },
   main: { backgroundColor: color.mainButton },
   mainPressed: { backgroundColor: color.mainButtonPressed },
   danger: { backgroundColor: color.bad },
@@ -281,10 +281,10 @@ const styles = StyleSheet.create({
   filledHeld: { backgroundColor: color.mainButtonOff },
   quietHeld: { borderColor: color.lineStrong },
   label: { ...text("body", "bold") },
-  labelSmall: { ...text("label", "bold") },
+  labelBase: { ...text("label", "bold") },
   count: { fontVariant: ["tabular-nums"] },
   icon: { width: size.touch, height: size.touch, borderRadius: radius.button },
-  iconSmall: {
+  iconBase: {
     width: size.control,
     height: size.control,
     borderRadius: radius.button,

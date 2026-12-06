@@ -10,7 +10,7 @@ type FilterButtonProps = {
   count?: number;
   /**
    * `symbol` is the round glass button a `Header` carries; `worded` is the
-   * quiet small pill, for a row of filters in a pane.
+   * quiet base (36) button, for a row of filters in a pane.
    */
   form?: "symbol" | "worded";
   /** The filters: rows of `Choice`, `Picker` and `Chip`. */

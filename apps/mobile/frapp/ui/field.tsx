@@ -191,7 +191,7 @@ export function TextField({
       onBlur={control.onBlur}
       style={[
         styles.input,
-        step === "base" && styles.inputSmall,
+        step === "base" && styles.inputBase,
         control.edge,
         disabled && styles.disabled,
       ]}
@@ -264,7 +264,7 @@ export function SearchField({
       style={[
         styles.search,
         onWash && styles.searchOnWash,
-        step === "base" && styles.searchSmall,
+        step === "base" && styles.searchBase,
         value !== "" && styles.searchHas,
         focused && { borderColor: accent.text },
         disabled && styles.disabled,
@@ -288,7 +288,7 @@ export function SearchField({
         editable={!disabled}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.searchInput, step === "base" && styles.searchSmallText]}
+        style={[styles.searchInput, step === "base" && styles.searchBaseText]}
       />
       {value === "" ? null : (
         <Pressable
@@ -321,7 +321,7 @@ const styles = StyleSheet.create({
     ...text("body"),
     color: color.text,
   },
-  inputSmall: { height: size.control, ...text("label") },
+  inputBase: { height: size.control, ...text("label") },
   area: {
     height: "auto",
     minHeight: size.fieldArea,
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFill,
     backgroundColor: color.fillField,
   },
-  searchSmall: { height: size.control },
+  searchBase: { height: size.control },
   searchHas: { borderColor: color.controlMark },
   searchInput: {
     flex: 1,
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     ...text("body"),
     color: color.text,
   },
-  searchSmallText: { ...text("label") },
+  searchBaseText: { ...text("label") },
   clear: {
     width: CLEAR,
     height: CLEAR,

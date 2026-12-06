@@ -1,11 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "./button";
 import type { ControlSize } from "./control-size";
 import { DateField } from "./date-field";
 import { Field, SearchField, TextArea, TextField } from "./field";
 import { IconButton } from "./icon-button";
+import { MoreMenu, type MenuEntry } from "./menu";
 import { Picker } from "./picker";
 import { Row } from "./row";
 import { SectionHeader } from "./section-header";
@@ -207,6 +209,9 @@ const heightToken = (element: Element) =>
     .filter(Boolean);
 
 const OPTIONS = [{ value: "name", label: "Name" }];
+const ENTRIES: MenuEntry[] = [
+  { label: "Rename", icon: null, onSelect: () => {} },
+];
 
 /** Every sized control at one word, each found by its own name. */
 function AtSize({ size }: { size: ControlSize }) {
@@ -240,6 +245,14 @@ function AtSize({ size }: { size: ControlSize }) {
         <>
           <Button size="small">Button</Button>
           <IconButton label="Icon" size="small" />
+          <MoreMenu label="More" entries={ENTRIES} size="small" />
+          <ViewSwitch
+            label="Views"
+            views={ANSWERS}
+            value="here"
+            onChange={() => {}}
+            size="small"
+          />
           <Choice
             label="Choice"
             options={ANSWERS}
@@ -273,6 +286,7 @@ function AtSize({ size }: { size: ControlSize }) {
         <>
           <Button size="base">Button</Button>
           <IconButton label="Icon" size="base" />
+          <MoreMenu label="More" entries={ENTRIES} size="base" />
           <Choice
             label="Choice"
             options={ANSWERS}
@@ -319,6 +333,7 @@ function drawn() {
   };
   add(screen.queryByRole("button", { name: "Button" }));
   add(screen.queryByRole("button", { name: "Icon" }));
+  add(screen.queryByRole("button", { name: "More" }));
   add(screen.queryByRole("radiogroup", { name: "Choice" }));
   add(screen.queryByRole("tablist", { name: "Views" }));
   add(screen.queryByRole("button", { name: "Picker, Name" }));
@@ -336,7 +351,7 @@ describe("one size vocabulary", () => {
       render(<AtSize size={size} />);
       const controls = drawn();
       expect(controls).toHaveLength(
-        { chip: 3, small: 6, base: 6, large: 2 }[size],
+        { chip: 3, small: 8, base: 7, large: 2 }[size],
       );
       for (const control of controls) {
         expect(heightToken(control)).toEqual([HEIGHT_TOKEN[size]]);
@@ -349,6 +364,7 @@ describe("one size vocabulary", () => {
       <>
         <Button>Button</Button>
         <IconButton label="Icon" />
+        <MoreMenu label="More" entries={ENTRIES} />
         <Choice
           label="Choice"
           options={ANSWERS}
@@ -380,6 +396,9 @@ describe("one size vocabulary", () => {
     expect(at(screen.getByRole("button", { name: "Icon" }))).toEqual([
       "control",
     ]);
+    expect(at(screen.getByRole("button", { name: "More" }))).toEqual([
+      "control",
+    ]);
     expect(at(screen.getByRole("radiogroup", { name: "Choice" }))).toEqual([
       "control-small",
     ]);
@@ -401,5 +420,24 @@ describe("one size vocabulary", () => {
     expect(at(screen.getByLabelText("Search").parentElement)).toEqual([
       "control-large",
     ]);
+  });
+
+  it("a search box's clear button is drawn by the box's word", () => {
+    render(
+      <>
+        <SearchField
+          label="Dialog"
+          value="maya"
+          onChange={() => {}}
+          size="base"
+        />
+        <SearchField label="Pane" value="maya" onChange={() => {}} />
+      </>,
+    );
+    const [inDialog, onPane] = screen.getAllByRole("button", {
+      name: CONTROL_WORDS.clearSearch,
+    });
+    expect(classes(inDialog!)).toContain("fr:size-7");
+    expect(classes(onPane!)).toContain("fr:size-control-small");
   });
 });
