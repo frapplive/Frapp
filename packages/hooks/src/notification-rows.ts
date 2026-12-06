@@ -522,8 +522,9 @@ function senderOf(data: unknown): string {
  * worker bundled one sender's burst, and rows from then remain: the first
  * messages in a window pushed one row each, the next pushed a bundle whose `count` is the window's total
  * so far ("3 new messages", covering those rows too), and later ones wrote
- * no row at all. So per sender, the larger of their row count and their
- * biggest bundle is a floor, never a sum, and the true number can be higher.
+ * no row at all. So for an entry holding such a bundle, per sender the larger
+ * of their row count and their biggest bundle is a floor, never a sum, and
+ * the true number can be higher. Rows written since are one per message.
  */
 function messageFloor(rows: readonly { data?: unknown }[]): number {
   const bySender = new Map<string, { rows: number; bundle: number }>();

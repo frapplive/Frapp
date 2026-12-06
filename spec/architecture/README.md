@@ -522,7 +522,7 @@ The chat write path uses the service-role client (RLS bypassed) on a client-supp
 ### Presence-aware push rules
 
 - Don't push a user who is currently online in the affected channel (presence read from Supabase Realtime Presence; ADR-04, ADR-10), except for a post in an announcements channel, which presence never quiets ([chat § Two presence topics](../behavior/chat/README.md)).
-- Every message pushes with its own text, a quick burst included; the phone stacks a conversation's pushes ([`notifications.md` § Notification Grouping](../behavior/notifications.md#notification-grouping); burst bundling was removed 2026-12-06).
+- Every message pushes with its own text, a quick burst included; an iPhone stacks a conversation's pushes ([`notifications.md` § Notification Grouping](../behavior/notifications.md#notification-grouping); burst bundling was removed 2026-12-06).
 - Per-channel / per-kind notification preferences (`all | mentions | off`). The default tier that applies when a user has no stored preference is owned by [`../behavior/notifications.md`](../behavior/notifications.md#chat-notification-preferences) § Chat notification preferences, not restated here.
 
 ### Reconnection
