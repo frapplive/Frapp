@@ -61,19 +61,20 @@ Where a board draws a heading a few points inside its group, this ruling postdat
   A chip, and a picker's chip-sized pill, keep the chip's own inset.
 - **One height per size.**
   A control in a form, a header, a bar or a row is one of `controlSmall` 32, `control` 36 and `controlLarge` 44 tall, or `chip` 26.
+  Those are the tokens' values, which the phone draws; web and the desktop app draw every height here at 90% ([`tokens.md` § Web's base scale](tokens.md#webs-base-scale), #7025), so on web they are 28, 32, 40 and 24, and the table gives both.
   The composer (48) and the tab bar's plus (the bar's own 62) are sized by what they sit in, not by this scale.
   A `ViewSwitch`, a `Choice` and `Tabs` take the outer height of the `Button` of the same size on the same app: the track is the control, and its segments fill it.
   A field and a search box are 44, or 36 in a dialog; a picker's pill is 32, or 26 in a dense row.
-  On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a picked chip's X, drawn 20, answers across `controlSmall` 32, and across 44 under a coarse pointer (#6674).
+  On the phone a shared component (`apps/mobile/frapp/ui/`) drawn under 44 still answers a touch across `touch` 44: it takes its reach from `touchReach` (`touch.ts` there), not a hand-written `hitSlop`, and `touch.spec.tsx` fails any control in the gallery that answers a touch across less than 44 up and down, or side to side where it is a narrow one. On web a picked chip's X, drawn one `icon` (18 on web), answers across `controlSmall` (28 on web), and across `touch` 44 under a coarse pointer (#6674), which web keeps at 44.
   One word names each height: every sized control on both apps takes its `size` from one vocabulary (`ControlSize` in each app's `frapp/ui/control-size.ts`), so the same word is the same height in every component ([#6825](https://github.com/frapplive/Frapp/issues/6825), 2026-12-06).
   Each component takes only the words it draws, and its default (in bold) is the height it drew before the words were one:
 
-  | Word | Token | Height | Web | Phone |
+  | Word | Token | Height (phone / web) | Web | Phone |
   | --- | --- | --- | --- | --- |
-  | `chip` | `chip` | 26 | `Picker`, `DateField`, `TimeField` | `Picker`, `DateField`, `TimeField` |
-  | `small` | `controlSmall` | 32 | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`** | **`Picker`**, **`DateField`**, **`TimeField`** |
-  | `base` | `control` | 36 | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField` |
-  | `large` | `controlLarge` | 44 | **`TextField`**, **`SearchField`** | **`Button`**, **`IconButton`**, **`MoreMenu`**, `Choice`, `ViewSwitch` and `Tabs` (always); **`TextField`**, **`SearchField`** |
+  | `chip` | `chip` | 26 / 24 | `Picker`, `DateField`, `TimeField` | `Picker`, `DateField`, `TimeField` |
+  | `small` | `controlSmall` | 32 / 28 | `Button`, `IconButton`, `MoreMenu`, `ViewSwitch`, **`Choice`**; **`Picker`**, **`DateField`**, **`TimeField`** | **`Picker`**, **`DateField`**, **`TimeField`** |
+  | `base` | `control` | 36 / 32 | **`Button`**, **`IconButton`**, **`MoreMenu`**, **`ViewSwitch`**, `Choice`, `Tabs` (always); `TextField`, `SearchField` | `Button`, `IconButton`, `MoreMenu`, **`Choice`**; `TextField`, `SearchField` |
+  | `large` | `controlLarge` | 44 / 40 | **`TextField`**, **`SearchField`** | **`Button`**, **`IconButton`**, **`MoreMenu`**, `Choice`, `ViewSwitch` and `Tabs` (always); **`TextField`**, **`SearchField`** |
 
   A `Chip` has no `size` and is always `chip`. The phone's `IconButton` also takes `bar`, the tab bar's plus, sized by the bar it sits in. Both `alignment.spec.tsx` files pin this table.
 - **A control in a row is centred on the row,** and the gap on its right is the row's own `controlInset`.
@@ -231,7 +232,7 @@ The chapter's colour marks a chip that is on.
 ### MessageCard
 
 An event, a poll or a task posted in a conversation, drawn inside its message under the sender's line (R6Cards, #6450).
-`CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
+`CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420, drawn at 378 on web's base scale), with an event type's colour as a stripe down the left (`plain` for a type with none).
 Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 Web only so far: the phone gets it with its new chat (#6450 step 4), worded from `@repo/chat-core/card-lines`.

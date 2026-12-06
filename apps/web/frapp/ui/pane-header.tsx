@@ -2,7 +2,7 @@
 
 import { ChevronLeft, ListFilter, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { size } from "@repo/theme/tokens";
+import { webSize } from "@repo/theme/tokens";
 import {
   backLabel,
   closeLabel,
@@ -53,7 +53,7 @@ import { Popover } from "./popover";
  * title instead: a thread, and the conversation it is in (R6Thread).
  */
 /** Folds below this: the pane beside chat, and a little above it. */
-const FOLD_WIDTH = size.paneNarrow + size.row * 2;
+const FOLD_WIDTH = webSize.paneNarrow + webSize.row * 2;
 
 function useNarrow<T extends HTMLElement>() {
   const ref = useRef<T | null>(null);
@@ -116,7 +116,7 @@ export function PaneHeader({
   action?: ReactNode;
   /** Every page beside chat can close. */
   onClose?: () => void;
-  /** The 56 header over a file or a thread, with a row-sized title. */
+  /** The compact header (50 on web) over a file or a thread, with a row-sized title. */
   compact?: boolean;
   /** `meta` under the title rather than beside it. */
   stacked?: boolean;
