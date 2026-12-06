@@ -641,7 +641,7 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
+/** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Metrics in `metrics-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
   const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner, data.stalls.problem ?? "") : "";

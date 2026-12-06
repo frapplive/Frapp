@@ -27,6 +27,10 @@ describe("the chart kit", () => {
     expect(ticks[0]).toBe(thirty[0]);
     expect(ticks.at(-1)).toBe(thirty.at(-1));
     expect(tickDays(thirty.slice(0, 3))).toEqual(thirty.slice(0, 3));
+    // A cell per day, so each written day sits under its own bar; a phone hides every other one but the last.
+    const html = barsByDay(days(Array.from({ length: 7 }, () => 1), 8), { word: "pull requests merged" });
+    const cells = /<div class="ax tk" aria-hidden="true">(.*?)<\/div>/.exec(html)?.[1] ?? "";
+    expect(cells).toBe('<span>Dec 8</span><span></span><span class="t2">Dec 10</span><span>Dec 11</span><span></span><span class="t2">Dec 13</span><span>Dec 14</span>');
   });
 
   it("draws bars from zero, under one axis, with a label that states the fact and the rows as a hidden table", () => {
@@ -82,7 +86,7 @@ describe("the chart kit", () => {
   });
 
   it("draws a line over days, a tile with its change, a meter, and a row's small bars", () => {
-    expect(lineByDay(days([1, 4, 2]), { word: "hours" })).toContain('<polyline class="ln" vector-effect="non-scaling-stroke" points="0.00,80.00 50.00,20.00 100.00,60.00"/>');
+    expect(lineByDay(days([1, 4, 2]), { word: "hours" })).toContain('<polyline class="ln" vector-effect="non-scaling-stroke" points="16.67,80.00 50.00,20.00 83.33,60.00"/>');
     expect(statTile({ value: "12", word: "Issues closed", delta: 3 })).toContain('<span class="dl up">+3 vs before</span>');
     expect(statTile({ value: "4 h", word: "Median", delta: 2, better: "down" })).toContain('<span class="dl dn">+2 vs before</span>');
     expect(statTile({ value: "0", word: "Issues closed", delta: 0 })).toContain("No change");
@@ -90,6 +94,8 @@ describe("the chart kit", () => {
     expect(meter({ used: 1000, of: 4000, said: "$10 of $40" })).toContain('role="img" aria-label="$10 of $40"');
     expect(meter({ used: 1000, of: 4000, said: "" })).toContain('<rect class="k1" x="0" y="0" width="25.00" height="6"/>');
     expect(meter({ used: 5000, of: 4000, said: "" })).toContain('<rect class="k4" x="0" y="0" width="100.00" height="6"/>');
-    expect(barsInline(days([0, 2]), { word: "tool calls", className: "ubar" })).toContain('aria-label="2 tool calls over 2 days; most on Dec 2 (2). Dec 1 0, Dec 2 2"');
+    const inline = barsInline(days([0, 2]), { word: "tool calls", className: "ubar" });
+    expect(inline).toContain('aria-label="2 tool calls over 2 days; most on Dec 2 (2)"');
+    expect(inline).toContain('<tr><th scope="row">Dec 2</th><td>2</td></tr>');
   });
 });

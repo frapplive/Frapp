@@ -35,7 +35,8 @@ export const USAGE_STYLES = `
 `;
 
 const plural = (value: number, one: string, many = `${one}s`) => `${count(value)} ${value === 1 ? one : many}`;
-const hours = (value: number) => `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })} h`;
+/** Hours as a page writes them: "1.5 h". */
+export const hours = (value: number) => `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })} h`;
 
 /** "2 starts · 3 sessions · 140 calls · 1.5 h", with the failed starts named when there are any. */
 function windowLine(window: UsageWindow): string {

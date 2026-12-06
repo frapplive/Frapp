@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
-import { dayStartsFor, median, periodOf, readMetrics } from "./metrics.js";
+import { dayStartsFor } from "./day.js";
+import { periodOf, readMetrics } from "./metrics.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
@@ -41,8 +42,20 @@ async function startRow(db: Db, label: string, kind: string, at: string, issue: 
   );
 }
 
+/** One call through the door, under its account's connection, made the first time the account calls. */
 async function callRow(db: Db, label: string, at: string, method = "tools/call") {
-  await db.query("insert into console.agent_calls (at, label, session_id, method, tool, outcome) values ($1, $2, 's1', $3, 'get_issue', 'ok')", [new Date(at), label, method]);
+  const found = await db.query<{ id: string | number }>("select id from console.agent_connections where label = $1", [label]);
+  const id =
+    found.rows[0]?.id ??
+    (
+      await db.query<{ id: string | number }>(
+        "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values (1, 'octo', $1, 'frapp-console', 'Claude', $2) returning id",
+        [label, new Date(at)],
+      )
+    ).rows[0]?.id;
+  await db.query("insert into console.agent_calls (at, connection_id, label, session_id, method, tool, outcome) values ($1, $2, $3, 's1', $4, 'get_issue', 'ok')", [new Date(at), id, label, method]);
+  // A call with no connection is no account's, as on the Agents page.
+  await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, 's0', 'tools/call', 'get_issue', 'ok')", [new Date(at)]);
 }
 
 async function seeded(): Promise<Db> {
@@ -77,9 +90,6 @@ async function seeded(): Promise<Db> {
 describe("the Metrics page's numbers", () => {
   it("takes 7, 14 or 30 days from the address, and 14 for anything else", () => {
     expect(["7", "14", "30", "15", null, "7; drop"].map(periodOf)).toEqual([7, 14, 30, 14, 14, 14]);
-    expect(median([])).toBeNull();
-    expect(median([3, 1, 2])).toBe(2);
-    expect(median([4, 1, 2, 3])).toBe(2.5);
     expect(dayStartsFor(NOON, 2).map((day) => day.toISOString())).toEqual(["2026-12-13T05:00:00.000Z", "2026-12-14T05:00:00.000Z"]);
   });
 
@@ -99,16 +109,29 @@ describe("the Metrics page's numbers", () => {
     expect(metrics.startToMerge).toMatchObject({ hours: 11.5, before: 26, matched: 2 });
   });
 
-  it("bounds every read by the earlier period's start", async () => {
+  it("matches each merged pull request once, to the latest build start before it was opened", async () => {
+    const db = await seeded();
+    // A second build on #10, half an hour before its pull request was opened: the retry, so the first start no longer counts.
+    await startRow(db, "Burner Account", "build", "2026-12-10T10:30:00Z", 10);
+    const metrics = await readMetrics(db, 7, NOON);
+    // 3.5 hours (the retry to its merge) and 19 hours, two pull requests.
+    expect(metrics.startToMerge).toMatchObject({ hours: 11.25, matched: 2 });
+  });
+
+  it("bounds every read, and every branch of one, by a date", async () => {
     const db = await seeded();
     const asked: { text: string; params: readonly unknown[] }[] = [];
     const watched: Db = { ...db, query: (text, params) => (asked.push({ text, params: params ?? [] }), db.query(text, params)) };
     await readMetrics(watched, 30, NOON);
     expect(asked.length).toBe(4);
-    for (const one of asked) {
-      expect(one.text).toMatch(/>= \$1/);
-      expect(one.params[0]).toEqual(dayStartsFor(NOON, 60)[0]);
-    }
+    for (const one of asked) expect(one.params[0]).toEqual(dayStartsFor(NOON, 60)[0]);
+    const [items, starts, calls, matched] = asked.map((one) => one.text);
+    // Each of the three branches over the GitHub copy, on its indexed column.
+    expect(items?.match(/where updated_at >= \$1 /g)?.length).toBe(3);
+    expect(starts).toMatch(/where created_at >= \$1 /);
+    expect(calls).toMatch(/where c\.at >= \$1 /);
+    expect(matched).toMatch(/s\.created_at >= \$3 /);
+    expect(matched).toMatch(/where p\.updated_at >= \$1 /);
   });
 
   it("is a place in the sidebar, leads with four tiles and draws four charts", async () => {
@@ -123,7 +146,7 @@ describe("the Metrics page's numbers", () => {
     const text = textOf(html);
     expect(text).toContain("2 Pull requests merged +1 vs before");
     expect(text).toContain("11.5 h Median, start to merge");
-    expect(text).toContain("2 merged pull requests name a build");
+    expect(text).toContain("2 merged pull requests close a build's issue");
     expect(html).toContain('<h2 class="mh"><b>2</b>issues closed, 3 opened</h2>');
     // Fourteen days when the address asks for something else.
     expect(await (await browser.get("/metrics?days=9")).text()).toContain('<a class="chip on" href="/metrics?days=14" aria-current="page">14 days</a>');

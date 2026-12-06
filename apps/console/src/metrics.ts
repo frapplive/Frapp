@@ -6,17 +6,23 @@
  * the same length before it, for the change.
  *
  * A day is a day in the owner's time zone (day.ts). Every read is bounded by
- * the start of the earlier period, so none grows with its table.
+ * the start of the earlier period on an indexed column (github_items by
+ * `updated_at`, which is never earlier than an item's opening, closing or
+ * merge), so none grows with its table.
  *
- * Hours from a build start to its merged pull request are matched by issue:
- * a merged pull request whose "Fixes #N" names the start's issue and that was
- * opened after the start. A pull request that says only "Part of #N" is not
- * matched, so the page says how many were.
+ * Hours from a build start to its merged pull request are matched by issue,
+ * one per pull request: a merged pull request that closes the start's issue
+ * ("Fixes", "Closes", "Resolves #N"), and the latest build start on that issue
+ * before it was opened, so a retried build counts once and from its own start.
+ * A pull request that says only "Part of #N" is not matched, so the page says
+ * how many were. Tool calls count under the account of their connection, as
+ * the Agents page counts them (usage.ts).
  */
 
 import type { Db } from "./db.js";
-import { dayIn, dayStart, ZONE } from "./day.js";
+import { dayIn, dayStartsFor, ZONE } from "./day.js";
 import type { DayValue, DayValues } from "./http/charts.js";
+import { median } from "./timing.js";
 
 /** The periods the page offers, in days; the first time it opens, the middle one. */
 export const PERIODS = [7, 14, 30] as const;
@@ -48,33 +54,25 @@ export interface Metrics {
   starts: CountedBy;
   calls: CountedBy;
   /** Median hours from a build start to its merged pull request, for pull requests merged in each period; null with none matched. */
-  startToMerge: { hours: number | null; before: number | null; matched: number; byDay: DayValue[] };
-}
-
-/** The midnights `count` days begin at, oldest first, today last; each worked out from its own day, across a change of the clocks. */
-export function dayStartsFor(now: Date, count: number): Date[] {
-  const starts = [dayStart(now)];
-  while (starts.length < count) starts.unshift(dayStart(new Date((starts[0] as Date).getTime() - 12 * 3_600_000)));
-  return starts;
+  startToMerge: { hours: number | null; before: number | null; matched: number };
 }
 
 const asNumber = (value: string | number) => Number(value);
 
 /** The median of some values, or null with none. */
-export function median(values: readonly number[]): number | null {
-  if (!values.length) return null;
-  const sorted = [...values].sort((a, b) => a - b);
-  const middle = Math.floor(sorted.length / 2);
-  return sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;
-}
+const middleOf = (values: readonly number[]): number | null => (values.length ? median(values) : null);
+
+/** How far before the earlier period a build start may lie and still be matched to a pull request merged in it. */
+export const BUILD_LOOKBACK_DAYS = 30;
 
 /** The day, as the tracker writes it, that an SQL timestamp falls on in the owner's time zone. */
 const DAY_SQL = (column: string) => `to_char((${column} at time zone '${ZONE}')::date, 'YYYY-MM-DD')`;
 
-/** Reads the page's numbers for `period` at `now`: four reads, each bounded by the earlier period's start. */
+/** Reads the page's numbers for `period` at `now`: four reads, each bounded by a date. */
 export async function readMetrics(db: Db, period: Period, now: Date): Promise<Metrics> {
   const bounds = dayStartsFor(now, period * 2);
   const since = bounds[0] as Date;
+  const lookback = new Date(since.getTime() - BUILD_LOOKBACK_DAYS * 86_400_000);
   const days = bounds.slice(period).map(dayIn);
   const current = new Set(days);
   const earlier = new Set(bounds.slice(0, period).map(dayIn));
@@ -82,9 +80,9 @@ export async function readMetrics(db: Db, period: Period, now: Date): Promise<Me
   const [items, starts, calls, matched] = await Promise.all([
     db.query<{ day: string; kind: "merged" | "closed" | "opened"; n: string | number }>(
       `select day, kind, count(*) as n from (` +
-        `select ${DAY_SQL("merged_at")} as day, 'merged' as kind from console.github_items where is_pull and merged_at >= $1 and merged_at <= $2 ` +
-        `union all select ${DAY_SQL("closed_at")}, 'closed' from console.github_items where not is_pull and state = 'closed' and closed_at >= $1 and closed_at <= $2 ` +
-        `union all select ${DAY_SQL("created_at")}, 'opened' from console.github_items where not is_pull and created_at >= $1 and created_at <= $2` +
+        `select ${DAY_SQL("merged_at")} as day, 'merged' as kind from console.github_items where updated_at >= $1 and is_pull and merged_at >= $1 and merged_at <= $2 ` +
+        `union all select ${DAY_SQL("closed_at")}, 'closed' from console.github_items where updated_at >= $1 and not is_pull and state = 'closed' and closed_at >= $1 and closed_at <= $2 ` +
+        `union all select ${DAY_SQL("created_at")}, 'opened' from console.github_items where updated_at >= $1 and not is_pull and created_at >= $1 and created_at <= $2` +
         `) as x group by day, kind`,
       [since, now],
     ),
@@ -94,17 +92,17 @@ export async function readMetrics(db: Db, period: Period, now: Date): Promise<Me
       [since, now],
     ),
     db.query<{ day: string; label: string; n: string | number }>(
-      `select ${DAY_SQL("c.at")} as day, coalesce(k.label, c.label, 'No account') as label, count(*) as n from console.agent_calls c ` +
-        `left join console.agent_connections k on k.id = c.connection_id ` +
+      `select ${DAY_SQL("c.at")} as day, k.label as label, count(*) as n from console.agent_calls c ` +
+        `join console.agent_connections k on k.id = c.connection_id ` +
         `where c.at >= $1 and c.at <= $2 and c.method = 'tools/call' group by 1, 2`,
       [since, now],
     ),
-    // A build start and the first merged pull request that names its issue and was opened after it.
+    // Each merged pull request and the latest build start on an issue it closes, made before it was opened.
     db.query<{ started_at: Date | string; merged_at: Date | string }>(
-      `select s.created_at as started_at, min(p.merged_at) as merged_at from console.agent_starts s ` +
-        `join console.github_items p on p.is_pull and p.merged_at >= $1 and p.merged_at <= $2 and p.created_at >= s.created_at and p.closes @> jsonb_build_array(s.issue) ` +
-        `where s.kind = 'build' and s.outcome <> 'failed' and s.issue is not null and s.created_at >= $1 group by s.id, s.created_at`,
-      [since, now],
+      `select max(s.created_at) as started_at, p.merged_at from console.github_items p ` +
+        `join console.agent_starts s on s.kind = 'build' and s.outcome <> 'failed' and s.issue is not null and s.created_at >= $3 and s.created_at <= p.created_at and p.closes @> jsonb_build_array(s.issue) ` +
+        `where p.updated_at >= $1 and p.is_pull and p.merged_at >= $1 and p.merged_at <= $2 group by p.number, p.merged_at`,
+      [since, now, lookback],
     ),
   ]);
 
@@ -136,14 +134,12 @@ export async function readMetrics(db: Db, period: Period, now: Date): Promise<Me
 
   const hoursNow: number[] = [];
   const hoursBefore: number[] = [];
-  const hoursByDay = new Map<string, number[]>();
   for (const row of matched.rows) {
     const merged = new Date(row.merged_at);
     const hours = (merged.getTime() - new Date(row.started_at).getTime()) / 3_600_000;
     const day = dayIn(merged);
     if (current.has(day)) {
       hoursNow.push(hours);
-      hoursByDay.set(day, [...(hoursByDay.get(day) ?? []), hours]);
     } else if (earlier.has(day)) {
       hoursBefore.push(hours);
     }
@@ -157,10 +153,9 @@ export async function readMetrics(db: Db, period: Period, now: Date): Promise<Me
     starts: countedBy(starts.rows),
     calls: countedBy(calls.rows),
     startToMerge: {
-      hours: median(hoursNow),
-      before: median(hoursBefore),
+      hours: middleOf(hoursNow),
+      before: middleOf(hoursBefore),
       matched: hoursNow.length,
-      byDay: days.map((day) => ({ day, value: median(hoursByDay.get(day) ?? []) ?? 0 })),
     },
   };
 }

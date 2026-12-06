@@ -8,6 +8,7 @@
 import { PERIODS, type Metrics } from "../metrics.js";
 import { barsByDay, stackedByDay, statTile } from "./charts.js";
 import { count, escapeHtml, heading, shell, type Viewer } from "./pages.js";
+import { hours } from "./usage-pages.js";
 
 /** The page's own rules, added to the console's one stylesheet (styles.ts). */
 export const METRICS_STYLES = `
@@ -21,7 +22,7 @@ export const METRICS_STYLES = `
 }
 `;
 
-const hours = (value: number | null) => (value === null ? "None yet" : `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })} h`);
+const hoursOrNone = (value: number | null) => (value === null ? "None yet" : hours(value));
 
 /** One chart under its one number. */
 const chartSection = (value: number, words: string, chart: string) =>
@@ -42,14 +43,13 @@ export function metricsPage(session: Viewer, metrics: Metrics): string {
     `<div class="grp">${statTile({ value: count(closed.total), word: "Issues closed", delta: closed.total - closed.before, trend: closed.days.map((day) => day.value) })}</div>` +
     `<div class="grp">${statTile({ value: count(starts.total), word: "Agent starts", delta: starts.total - starts.before })}</div>` +
     `<div class="grp">${statTile({
-      value: hours(toMerge),
+      value: hoursOrNone(toMerge),
       word: "Median, start to merge",
       delta: toMerge !== null && startToMerge.before !== null ? Math.round((toMerge - startToMerge.before) * 10) / 10 : null,
       better: "down",
-      trend: startToMerge.byDay.map((day) => day.value),
     })}</div>` +
     `</div>` +
-    `<p class="note">Start to merge is matched by issue: ${count(startToMerge.matched)} merged ${startToMerge.matched === 1 ? "pull request names" : "pull requests name"} a build's issue with "Fixes".</p>`;
+    `<p class="note">Start to merge is matched by issue: ${count(startToMerge.matched)} merged ${startToMerge.matched === 1 ? "pull request closes" : "pull requests close"} a build's issue.</p>`;
   const charts =
     `<div class="cg2">` +
     chartSection(closed.total, `issues closed, ${count(opened.total)} opened`, barsByDay(closed.days, { word: "issues closed", against: { rows: opened.days, word: "issues opened" } })) +

@@ -12,6 +12,17 @@ export function wallIn(date: Date): number {
   return Date.UTC(parts.year ?? 0, (parts.month ?? 1) - 1, parts.day ?? 1, parts.hour ?? 0, parts.minute ?? 0, parts.second ?? 0);
 }
 
+/**
+ * The midnights `count` days begin at, oldest first, today last. Each one is
+ * worked out from its own day, so a day the clocks change is 23 or 25 hours.
+ */
+export function dayStartsFor(now: Date, count: number): Date[] {
+  const starts = [dayStart(now)];
+  // Noon of the day before is inside that day, whatever the clocks did.
+  while (starts.length < count) starts.unshift(dayStart(new Date((starts[0] as Date).getTime() - 12 * 3_600_000)));
+  return starts;
+}
+
 /** The moment the day `date` falls on began, in the owner's time zone: what "today" counts from. */
 export function dayStart(date: Date): Date {
   const midnight = Date.parse(`${dayIn(date)}T00:00:00Z`);

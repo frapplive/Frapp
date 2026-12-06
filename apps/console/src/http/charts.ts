@@ -5,11 +5,13 @@
  *
  * The rules live here so a page cannot get them wrong: bars start at zero
  * and share one value axis, written as its top line; days are written out
- * ("Dec 5") with at most five ticks; at most four series colours, one per
- * account and the same on every chart (`seriesOf`), with a muted grey for
- * context; only stacked bars get a legend; an empty period draws its frame
- * and "No data yet"; every chart is `role="img"` with a label stating its
- * one fact, and the same rows as a visually hidden table. The marks stretch
+ * ("Dec 5") with at most five ticks, each under its own bar; at most four
+ * series colours, one per account and the same on every chart (`seriesOf`),
+ * with a muted grey for context; a legend for stacked bars, and for bars with
+ * a grey count beside them a line naming the two; an empty period draws its
+ * frame and "No data yet"; every chart is `role="img"` with a label stating
+ * its one fact, and the day charts carry the same rows as a visually hidden
+ * table (a meter says its one value in the label). The marks stretch
  * to the width they are given at a fixed height, and the words sit in HTML
  * beside them, so nothing is squashed and nothing scrolls sideways.
  */
@@ -35,6 +37,8 @@ export const CHART_STYLES = `
 .vh{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .ch{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0}
 .ch .ax{display:flex;justify-content:space-between;gap:8px;font-size:12px;line-height:16px;color:var(--mut2)}
+.ch .tk{gap:0;justify-content:flex-start}
+.ch .tk span{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;overflow:visible}
 .ch .pl{position:relative;height:140px;border-bottom:1px solid var(--line2);border-top:1px dashed var(--line)}
 .ch .pl svg{display:block;width:100%;height:100%;stroke:none}
 .ch .pl .ln{fill:none;stroke:rgba(255,255,255,.82);stroke-width:2}
@@ -52,7 +56,7 @@ export const CHART_STYLES = `
 .mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mtr svg{display:block;width:100%;height:6px;stroke:none}
 @media (max-width:420px){
-.ch .tk span:nth-child(even):not(:last-child){display:none}
+.ch .tk .t2{visibility:hidden}
 }
 `;
 
@@ -106,8 +110,14 @@ function hiddenTable(caption: string, heads: readonly string[], rows: readonly (
 
 /** The frame every day chart shares: the axis top, the marks, the day ticks, then the hidden table. */
 function dayFrame(label: string, top: number, marks: string, days: readonly string[], empty: boolean, table: string, legend = ""): string {
-  const ticks = tickDays(days)
-    .map((day) => `<span>${escapeHtml(dayWord(day))}</span>`)
+  // One cell per day, so a tick sits under its own bar; every other written tick (never the last) is the one a phone hides.
+  const written = tickDays(days);
+  const ticks = days
+    .map((day) => {
+      const index = written.indexOf(day);
+      if (index < 0) return "<span></span>";
+      return `<span${index % 2 === 1 && index < written.length - 1 ? ' class="t2"' : ""}>${escapeHtml(dayWord(day))}</span>`;
+    })
     .join("");
   return (
     `<figure class="ch" role="img" aria-label="${escapeHtml(label)}">` +
@@ -224,8 +234,8 @@ export function stackedByDay(rows: readonly DayValues[], { word }: { word: strin
 
 /** The points of a line over days, inside a `wide` by `high` box. */
 function linePoints(rows: readonly DayValue[], top: number, wide: number, high: number): string {
-  const step = rows.length > 1 ? wide / (rows.length - 1) : 0;
-  return rows.map((row, index) => `${(index * step).toFixed(2)},${(high - (Math.max(0, row.value) / top) * high).toFixed(2)}`).join(" ");
+  const step = wide / Math.max(1, rows.length);
+  return rows.map((row, index) => `${((index + 0.5) * step).toFixed(2)},${(high - (Math.max(0, row.value) / top) * high).toFixed(2)}`).join(" ");
 }
 
 /** A line over days, for a value that is a level (hours, a median) rather than a count. */
@@ -288,6 +298,8 @@ export function barsInline(rows: readonly DayValue[], { word, className }: { wor
       return `<rect x="${x}" y="${tall - high}" width="${width}" height="${high}" rx="2" fill="currentColor"><title>${escapeHtml(`${dayWord(row.day)}: ${plain(row.value)}`)}</title></rect>`;
     })
     .join("");
-  const said = rows.map((row) => `${dayWord(row.day)} ${plain(row.value)}`).join(", ");
-  return `<svg class="${className}" width="${wide}" height="${tall}" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="${escapeHtml(`${factOf(rows, word)}. ${said}`)}">${bars}</svg>`;
+  return (
+    `<svg class="${className}" width="${wide}" height="${tall}" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="${escapeHtml(factOf(rows, word))}">${bars}</svg>` +
+    hiddenTable(word, ["Day", word], rows.map((row) => [dayWord(row.day), row.value]))
+  );
 }
