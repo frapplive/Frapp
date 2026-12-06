@@ -86,6 +86,9 @@ const page = vi.hoisted(() => ({
   kit: null as unknown,
   threadTools: null as unknown,
   edit: vi.fn(async () => undefined),
+  /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
+  draftPicks: { people: [], links: [] } as unknown,
+  setDraftPicks: (() => undefined) as (picks: unknown) => void,
   /** What `useComposerMentions` answers: who `@` offers here. */
   mentions: { members: [], roles: [] } as unknown,
   act: vi.fn(async () => undefined),
@@ -232,6 +235,8 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     connection: "connected",
     draft: "",
     setDraft: vi.fn(),
+    draftPicks: page.draftPicks,
+    setDraftPicks: page.setDraftPicks,
     typingUsers: page.typingUsers,
     emitTyping: vi.fn(),
     send: page.send,
@@ -823,6 +828,12 @@ describe("the composer's photos and GIFs (#6450 step 3b)", () => {
       attachments: [photo],
       mentionPicks: [pick],
     });
+  });
+
+  it("gives the composer the channel draft's picks to keep, so they are stored with its words (#6844)", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer!.draftPicks).toBe(page.draftPicks);
+    expect(page.composer!.onDraftPicksChange).toBe(page.setDraftPicks);
   });
 
   it("gives its @ list to the composer and to a thread's reply, and an edit's picks to the save (#6450 step 3d)", () => {

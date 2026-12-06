@@ -15,7 +15,11 @@
  * chat-core covers and what differs between the two, and why.
  */
 
-import type { ChatMessageFlag, MentionPick } from "@repo/validation";
+import type {
+  ChatMessageFlag,
+  DraftPicks,
+  MentionPick,
+} from "@repo/validation";
 import {
   useCallback,
   useContext,
@@ -231,6 +235,9 @@ export interface UseChatChannelResult {
   ) => Promise<void>;
   draft: string;
   setDraft: (body: string) => void;
+  /** The `@` and `+` picks the draft holds, stored with its text (#6844). */
+  draftPicks: DraftPicks;
+  setDraftPicks: (picks: DraftPicks) => void;
   /** The manager's list: the same array until someone starts or stops typing. */
   typingUsers: readonly string[];
   emitTyping: () => void;
@@ -648,8 +655,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     all eight. `use-channel-draft.ts` owns it and `use-channel-draft.spec.ts`
     tests it directly.
   */
-  const { draft, setDraft, cancelPendingSave, clearAfterSend } =
-    useChannelDraft(channelId);
+  const {
+    draft,
+    setDraft,
+    picks: draftPicks,
+    setPicks: setDraftPicks,
+    cancelPendingSave,
+    clearAfterSend,
+  } = useChannelDraft(channelId);
 
   const send = useCallback(
     async (
@@ -1025,6 +1038,8 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     flag: flagCb,
     draft,
     setDraft,
+    draftPicks,
+    setDraftPicks,
     typingUsers,
     emitTyping,
     connection,

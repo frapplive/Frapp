@@ -42,6 +42,7 @@ import {
   CREATE_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
+  type DraftPicks,
   type MentionPick,
   type RecordMentionPick,
 } from "@repo/validation";
@@ -158,7 +159,8 @@ export function Composer({
   dropZone,
   create,
   mentions,
-  draftKey = null,
+  draftPicks,
+  onDraftPicksChange,
 }: {
   placeholder: string;
   draft: string;
@@ -238,10 +240,12 @@ export function Composer({
   /** Who `@` offers here: set, typing `@` opens the list. */
   mentions?: ComposerMentions | null;
   /**
-   * Whose draft the box holds (a channel, a thread), where its words are
-   * kept past this composer: the `@` and `+` picks in it are kept too.
+   * The `@` and `+` picks in the draft, where its words are kept past this
+   * composer (a channel's draft, a thread's): kept by whatever keeps the
+   * words, in the same record (#6844). Given together or not at all.
    */
-  draftKey?: string | null;
+  draftPicks?: DraftPicks;
+  onDraftPicksChange?: (picks: DraftPicks) => void;
 }) {
   const field = useRef<HTMLTextAreaElement | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -364,7 +368,8 @@ export function Composer({
     mentions,
     scope: editing ? editScope(editing.messageId) : DRAFT_SCOPE,
     seed: editSeed,
-    draftKey,
+    draftPicks,
+    onDraftPicksChange,
   });
 
   const submit = () => {

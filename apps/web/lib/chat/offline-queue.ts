@@ -90,6 +90,14 @@ import type {
 } from "@repo/chat-core/adapters";
 // The tenant scope has one home, shared with the first-chunk read cache.
 import type { ChatDraftScope, ChatScope } from "./chat-scope";
+import {
+  NO_DRAFT_PICKS,
+  NO_STORED_DRAFT,
+  storedDraftFrom,
+  storedDraftRecord,
+  type DraftPicks,
+  type StoredDraft,
+} from "@repo/validation";
 
 /** The IndexedDB database holding drafts and the outbox, and only those. */
 export const CHAT_OUTBOUND_DB_NAME = "frapp-chat";
@@ -98,6 +106,11 @@ interface DraftRow {
   userId: string;
   channelId: string;
   body: string;
+  /**
+   * The `@` and `+` picks the body holds (#6844). Not indexed, so adding it
+   * needed no version; a row written before it reads as no picks.
+   */
+  picks?: DraftPicks;
   updatedAt: number;
 }
 
@@ -227,10 +240,16 @@ function toPortRow(row: StoredOutboxRow): OutboxRow {
   return port;
 }
 
+/**
+ * Writes a channel's draft: its words, and with them the picks those words
+ * still hold (`draftPicksIn`), in the one row, so neither outlives the other.
+ * An empty body removes the row.
+ */
 export async function saveDraft(
   scope: ChatDraftScope,
   channelId: string,
   body: string,
+  picks: DraftPicks = NO_DRAFT_PICKS,
 ): Promise<void> {
   const db = getChatDB();
   if (!db) return;
@@ -241,7 +260,7 @@ export async function saveDraft(
   await db.drafts.put({
     userId: scope.userId,
     channelId,
-    body,
+    ...storedDraftRecord(body, picks),
     updatedAt: Date.now(),
   });
 }
@@ -249,11 +268,10 @@ export async function saveDraft(
 export async function loadDraft(
   scope: ChatDraftScope,
   channelId: string,
-): Promise<string> {
+): Promise<StoredDraft> {
   const db = getChatDB();
-  if (!db) return "";
-  const row = await db.drafts.get([scope.userId, channelId]);
-  return row?.body ?? "";
+  if (!db) return NO_STORED_DRAFT;
+  return storedDraftFrom(await db.drafts.get([scope.userId, channelId]));
 }
 
 export async function clearDraft(

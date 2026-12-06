@@ -16,7 +16,11 @@ import {
   useRefreshTaskMentionsAfterSend,
   useScheduleMessage,
 } from "@repo/hooks";
-import type { MentionPick } from "@repo/validation";
+import {
+  NO_DRAFT_PICKS,
+  type DraftPicks,
+  type MentionPick,
+} from "@repo/validation";
 import {
   attachmentRequestBody,
   type OutboxAttachment,
@@ -69,6 +73,7 @@ export function useScheduleSend({
   picksFor,
   bodyFor,
   setDraft,
+  draftPicks = NO_DRAFT_PICKS,
   restoreDraftFor,
   photos = [],
   replyToId = null,
@@ -93,14 +98,27 @@ export function useScheduleSend({
    * tokens (#6485, `useComposerStaging`'s `bodyFor`). Absent, the text as typed.
    */
   bodyFor?: (text: string) => string;
-  /** Sets the draft of the channel on screen. */
-  setDraft: (body: string) => void;
   /**
-   * Puts a refused draft back into a channel no longer on screen. Absent in
-   * a thread, which keeps no draft once it is left: there an alert says it
-   * wasn't scheduled and carries the words.
+   * Sets the draft of the channel on screen; `picks` puts back the picks
+   * that were in its words (`useChatChannel`'s `setDraft`).
    */
-  restoreDraftFor?: (channelId: string, body: string) => void;
+  setDraft: (body: string, picks?: DraftPicks) => void;
+  /**
+   * The `@` and `+` picks in the draft (#6844). Scheduling empties the draft,
+   * picks and all; a refused schedule puts both back, on screen (`setDraft`)
+   * or into the channel it left (`restoreDraftFor`).
+   */
+  draftPicks?: DraftPicks;
+  /**
+   * Puts a refused draft back into a channel no longer on screen, with the
+   * picks in it. Absent in a thread, which keeps no draft once it is left:
+   * there an alert says it wasn't scheduled and carries the words.
+   */
+  restoreDraftFor?: (
+    channelId: string,
+    body: string,
+    picks?: DraftPicks,
+  ) => void;
   /** The tray's photos; only uploaded ones are scheduled (`refusal` holds the rest). */
   photos?: readonly { key: string; attachment: OutboxAttachment | null }[];
   /** The staged reply's message, or `null`. */
@@ -130,6 +148,7 @@ export function useScheduleSend({
     channelId: string;
     threadRootId: string | null;
     text: string;
+    picks: DraftPicks;
     photoKeys: string[];
     attachments: OutboxAttachment[];
     replyToId: string | null;
@@ -159,6 +178,7 @@ export function useScheduleSend({
       channelId,
       threadRootId,
       text: draft.trim(),
+      picks: draftPicks,
       photoKeys: uploaded.map((photo) => photo.key),
       attachments: uploaded.map((photo) => photo.attachment!),
       replyToId,
@@ -166,7 +186,7 @@ export function useScheduleSend({
       openedAt: new Date(),
     });
     scheduleRef.current?.present();
-  }, [channelId, threadRootId, draft, photos, refusal, replyToId]);
+  }, [channelId, threadRootId, draft, draftPicks, photos, refusal, replyToId]);
 
   const openList = useCallback(() => {
     Keyboard.dismiss();
@@ -210,9 +230,9 @@ export function useScheduleSend({
               `${errorCopy(error)}\n\n${target.text}`,
             );
           } else if (moved) {
-            restoreDraftFor?.(target.channelId, target.text);
+            restoreDraftFor?.(target.channelId, target.text, target.picks);
           } else if (!now.draft.trim()) {
-            setDraft(target.text);
+            setDraft(target.text, target.picks);
           }
         }
         throw error;

@@ -451,6 +451,8 @@ function ChannelThreadScreen() {
     retryPhoto,
     draft,
     setDraft,
+    draftPicks,
+    setDraftPicks,
     restoreDraftFor,
     sendError,
     reactionError,
@@ -1513,6 +1515,8 @@ function ChannelThreadScreen() {
     blockState,
     draft,
     setDraft: handleChangeText,
+    draftPicks,
+    setDraftPicks,
     hasAttachments: photos.length > 0,
     taskLabelFor,
     send,
@@ -2222,6 +2226,7 @@ function ChannelThreadScreen() {
     picksFor: staging.picksFor,
     bodyFor: staging.bodyFor,
     setDraft,
+    draftPicks,
     restoreDraftFor,
     // The photos and the reply go with it (#4971), and leave the tray and
     // the strip once it is scheduled, if they are still the ones on screen.
