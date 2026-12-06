@@ -32,17 +32,33 @@ interface SessionRow {
   github_login: string;
   csrf_token: string;
   expires_at: Date | string;
+  last_seen_at: Date | string;
 }
 
-export async function findSession(db: Db, id: string, now = new Date()): Promise<Session | null> {
+/** How stale `last_seen_at` may get before a request moves it: nothing reads it more finely (#7074). */
+export const SEEN_EVERY_MS = 60_000;
+
+/**
+ * The live session for a cookie's id. A plain read, so a page does not wait
+ * on a write first (#7074); `last_seen_at` moves at most once a minute, and
+ * that write goes out on its own (`touch`), which the page does not wait on.
+ */
+export async function findSession(
+  db: Db,
+  id: string,
+  now = new Date(),
+  touch: (write: () => Promise<unknown>) => void = (write) => void write(),
+): Promise<Session | null> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(id)) return null;
   const { rows } = await db.query<SessionRow>(
-    "update console.sessions set last_seen_at = $2 where id_hash = $1 and expires_at > $2 " +
-      "returning github_id, github_login, csrf_token, expires_at",
+    "select github_id, github_login, csrf_token, expires_at, last_seen_at from console.sessions where id_hash = $1 and expires_at > $2",
     [hash(id), now],
   );
   const row = rows[0];
   if (!row) return null;
+  if (now.getTime() - new Date(row.last_seen_at).getTime() > SEEN_EVERY_MS) {
+    touch(() => db.query("update console.sessions set last_seen_at = $2 where id_hash = $1 and last_seen_at < $2", [hash(id), now]));
+  }
   return {
     githubId: Number(row.github_id),
     login: row.github_login,

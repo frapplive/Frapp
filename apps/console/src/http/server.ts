@@ -68,7 +68,7 @@ import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines }
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
-import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
+import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -331,7 +331,10 @@ export function createApp(options: AppOptions) {
   async function sessionFor(request: IncomingMessage): Promise<{ id: string; session: Session } | "none" | "refused"> {
     const id = parseCookies(request.headers.cookie).get(SESSION_COOKIE);
     if (!id) return "none";
-    const session = await findSession(db, id, now());
+    // The once-a-minute `last_seen_at` write leaves the request's meter, and the page does not wait on it.
+    const session = await findSession(db, id, now(), (write) =>
+      void detached(write).catch((error: unknown) => log(JSON.stringify({ event: "session_seen_failed", reason: (error as Error).message }))),
+    );
     if (!session) return "none";
     if (!isAllowed(config, session.githubId)) {
       await endSessionsOf(db, session.githubId);
@@ -1183,7 +1186,8 @@ export function createApp(options: AppOptions) {
     // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
     if (meter.signedIn && meter.page && request.method === "GET" && !path.endsWith("/stream")) {
-      timings.record({ path: pathPattern(path), ms, queries: meter.queries, live });
+      const { db: dbWallMs, other: otherMs } = walls(meter);
+      timings.record({ path: pathPattern(path), ms, queries: meter.queries, waves: meter.waves, dbWallMs, otherMs, live });
     }
   }
 
