@@ -33,8 +33,10 @@ import {
  * menu's, so it reads as the plus's twin.
  *
  * A tap picks. The keyboard stays up: the first tap picks rather than only
- * dismissing it (`keyboardShouldPersistTaps`). A long list scrolls past
- * eight rows.
+ * dismissing it (`keyboardShouldPersistTaps`). Unlike web's it is capped
+ * at the picker's height (`size.pickerList`), about six of its rows, so it
+ * stays clear of the keyboard on a small phone; a full list of eight scrolls,
+ * its seventh row half shown to say so.
  */
 export function MentionList({
   rows,

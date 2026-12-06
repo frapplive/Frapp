@@ -71,6 +71,7 @@ import {
   COMPOSER_WORDS,
   mentionRoleHint,
   NO_DRAFT_PICKS,
+  peopleCountLabel,
   recordMentionToken,
   taskMentionToken,
   type DraftPicks,
@@ -250,7 +251,7 @@ describe("the phone composer's @ list (R6Composer)", () => {
       "CHCole HartmanRecruitment Chair",
       "BCBen Castillo",
       "MKMaya Kim",
-      "Cabinet6 people",
+      `Cabinet${peopleCountLabel(6)}`,
     ]);
     // A line between the people and the roles, and nowhere else.
     const lines = list()!.findAll(
@@ -347,6 +348,20 @@ describe("the phone composer's @ list (R6Composer)", () => {
     );
   });
 
+  it("reads the query at the caret, not the end of the words", async () => {
+    await draw();
+    await focus();
+    await act(async () => {
+      field().props.onChangeText("@Ben hi");
+      field().props.onSelectionChange({
+        nativeEvent: { selection: { start: 4, end: 4 } },
+      });
+    });
+    expect(options()).toEqual(["BCBen Castillo"]);
+    await pickRow(0);
+    expect(field().props.value).toBe("@Ben Castillo hi");
+  });
+
   it("isn't offered inside an email address", async () => {
     await draw();
     await focus();
@@ -360,7 +375,9 @@ describe("the phone composer's + list (R6Composer)", () => {
     await draw();
     await focus();
     await type("+");
-    expect(list()!.props.accessibilityLabel).toBe("Tasks to link");
+    expect(list()!.props.accessibilityLabel).toBe(
+      COMPOSER_WORDS.linkList(["task"]),
+    );
     expect(options()).toEqual([
       "Ride list for formalCole Hartman",
       "Risk policy sign-offDone",
@@ -452,7 +469,34 @@ describe("the phone composer's + list (R6Composer)", () => {
   });
 });
 
+describe("a label erased and picked again", () => {
+  it("links the copy picked last", async () => {
+    const OTHER = "55555555-5555-4555-8555-555555555555";
+    state.tasks = [
+      task(RIDE, "Clean kitchen", { assignee_name: "Cole Hartman" }),
+      task(OTHER, "Clean kitchen", { assignee_name: "Maya Kim" }),
+    ];
+    await draw();
+    await focus();
+    await type("x +clean");
+    const first = rows()[0]!.props.testID as string;
+    await pickRow(0);
+    await type("x ");
+    await type("x +clean");
+    const second = rows()[1]!.props.testID as string;
+    expect(second).not.toBe(first);
+    await pickRow(1);
+    await send();
+    const picked = second.replace("mention-row-task-", "");
+    expect(onSend).toHaveBeenCalledWith(
+      expect.objectContaining({ body: `x ${taskMentionToken(picked)}` }),
+    );
+  });
+});
+
 describe("events and documents in the phone's + list (#6843)", () => {
+  // (The beforeEach below turns Events and Chapter Files on.)
+
   beforeEach(() => {
     state.eventsOn = true;
     state.documentsOn = true;
@@ -463,7 +507,7 @@ describe("events and documents in the phone's + list (#6843)", () => {
     await focus();
     await type("read this before saturday +ri");
     expect(list()!.props.accessibilityLabel).toBe(
-      "Events, tasks and documents to link",
+      COMPOSER_WORDS.linkList(["event", "task", "document"]),
     );
     expect(options()).toEqual([
       "Risk committee meetingTuesday, December 1",
@@ -471,6 +515,18 @@ describe("events and documents in the phone's + list (#6843)", () => {
       "Risk policy sign-offDone",
       "Risk management policyDocument",
     ]);
+  });
+
+  it("opens with Tasks off, as long as one kind is on", async () => {
+    state.tasksOn = false;
+    state.documentsOn = false;
+    await draw();
+    await focus();
+    await type("+");
+    expect(list()!.props.accessibilityLabel).toBe(
+      COMPOSER_WORDS.linkList(["event"]),
+    );
+    expect(options()).toEqual(["Risk committee meetingTuesday, December 1"]);
   });
 
   it("writes + and the name for each pick, and sends each record's own token", async () => {

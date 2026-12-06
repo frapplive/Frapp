@@ -157,6 +157,7 @@ import {
   COMPOSER_WORDS,
   MESSAGE_WORDS,
   SYSTEM_SENDER_ID,
+  taskMentionToken,
 } from "@repo/validation";
 import * as expoRouter from "expo-router";
 import {
@@ -414,6 +415,24 @@ describe("a channel on the phone", () => {
       mentionPicks: [{ user_id: "u1", label: "Jordan Ellis" }],
       restoreText: "ride? @Jordan Ellis",
     });
+  });
+
+  it("sends a draft's + pick as its token, and keeps its label for the draft if it can't queue (#6996)", async () => {
+    const TASK = "11111111-1111-4111-8111-111111111111";
+    state.chat = {
+      ...state.chat,
+      draft: "see +Ride list",
+      draftPicks: {
+        people: [],
+        links: [{ kind: "task", id: TASK, label: "+Ride list" }],
+      },
+    };
+    await draw();
+    await press(COMPOSER_WORDS.send);
+    expect(state.chat.send).toHaveBeenCalledWith(
+      `see ${taskMentionToken(TASK)}`,
+      { mentionPicks: null, restoreText: "see +Ride list" },
+    );
   });
 
   it("names the channel in the composer's placeholder", async () => {
