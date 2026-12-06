@@ -91,6 +91,26 @@ describe('EventService', () => {
       });
     });
 
+    it('answers no to both rather than failing the event read when a lookup fails', async () => {
+      const report = jest
+        .spyOn(caughtFailure, 'reportCaughtFailure')
+        .mockImplementation(() => undefined);
+      mockRbacService.memberHasAnyPermission.mockRejectedValue(
+        new Error('timeout'),
+      );
+      await expect(
+        service.organizerPowers(baseEvent, 'ch-1', 'officer-1'),
+      ).resolves.toEqual({
+        can_take_attendance: false,
+        can_decide_excuses: false,
+      });
+      expect(report).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ site: 'event-organizer-powers-read' }),
+      );
+      report.mockRestore();
+    });
+
     it('takes no attendance on a calendar-only event, even for an officer', async () => {
       mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
       await expect(

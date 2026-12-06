@@ -244,23 +244,43 @@ export class EventService {
    * `EventExcuseService.canDecide`, which still keeps a creator off their
    * own). The client reads these rather than copying the rule, whose last
    * part (nobody in the chapter holds `events:update`) it cannot know. The
-   * routes stay the authority.
+   * routes stay the authority, so like `checkInNeedsCode` this never fails
+   * the read: a failed lookup is reported and answers no to both, and the
+   * screen offers neither until the next read.
+   *
+   * The lookups are new on an event that invites everyone, where the
+   * visibility check reads nothing; on one that limits its audience the
+   * viewer is resolved a second time. Folding the two into
+   * `visibleEventWithOrganizerRole` would save that read but let a failed
+   * role lookup fail the whole read, so they stay apart. The chapter-wide
+   * holders read runs only for a creator without `events:update` on a
+   * points event, which a member's own event never is (#3709).
    */
   async organizerPowers(
     event: Event,
     chapterId: string,
     viewerId: string,
   ): Promise<{ can_take_attendance: boolean; can_decide_excuses: boolean }> {
-    const role = await eventOrganizerRole(event, chapterId, viewerId, {
-      rbac: this.rbac,
-      memberRepo: this.memberRepo,
-    });
-    return {
-      can_take_attendance:
-        eventTakesAttendance(event) &&
-        (await organizerTakesAttendance(event, role, chapterId, this.rbac)),
-      can_decide_excuses: role !== null,
-    };
+    try {
+      const role = await eventOrganizerRole(event, chapterId, viewerId, {
+        rbac: this.rbac,
+        memberRepo: this.memberRepo,
+      });
+      return {
+        can_take_attendance:
+          eventTakesAttendance(event) &&
+          (await organizerTakesAttendance(event, role, chapterId, this.rbac)),
+        can_decide_excuses: role !== null,
+      };
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'event-organizer-powers-read',
+        message: `Could not work out organizer powers for event ${event.id}`,
+        error,
+      });
+      return { can_take_attendance: false, can_decide_excuses: false };
+    }
   }
 
   /**

@@ -10,9 +10,12 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * The viewer's required events this semester
  * (`GET /v1/activity/required-events`, `spec/behavior/activity.md`
  * § Required events), oldest first, each with their own mark: what the
- * Calendar's Required filter shows in the new tree (3A3, #7002). Ones still
- * to come carry no mark; closed ones say present, late, excused or absent.
- * The same rule as the standing's `required_events` count, so the two agree.
+ * Calendar's Required filter shows in the new tree (3A3, #7002). The same
+ * rule as the standing's `required_events` count, so the two agree. What
+ * `status` means is the spec's, not a screen's guess: a Here, Late or Excused
+ * reads as soon as it is written, before the event too (an excuse approved
+ * days ahead), and `null` means not held against them yet, which a closed
+ * event with a pending excuse (`excuse_pending`) still is.
  */
 
 export type RequiredEvent = components["schemas"]["RequiredEventDto"];

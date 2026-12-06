@@ -104,13 +104,42 @@ describe("useSetAttendanceMark", () => {
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: ["attendance", "event-1"],
     });
+    // A mark moves points, so the totals and the board re-read too.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["points"] });
   });
 
-  it("re-reads after a refusal that means the list was behind", async () => {
+  it.each([
+    [403, "attendance.mark.not_invited"],
+    [409, "attendance.mark.absent_by_officer"],
+  ])(
+    "re-reads after a %i refusal that means the list was behind",
+    async (status, code) => {
+      const client = { PUT: vi.fn().mockResolvedValue(refused(status, code)) };
+      const queryClient = createTestQueryClient();
+      const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+      const wrapper = createHookWrapper({ client, queryClient });
+
+      const { result } = renderHook(() => useSetAttendanceMark(), {
+        wrapper,
+      });
+      await act(async () => {
+        await expect(
+          result.current.mutateAsync({
+            eventId: "event-1",
+            userId: "member-1",
+            status: "LATE",
+          }),
+        ).rejects.toMatchObject({ statusCode: status });
+      });
+      expect(invalidate).toHaveBeenCalledWith({
+        queryKey: ["attendance", "event-1"],
+      });
+    },
+  );
+
+  it("leaves the list alone on a failure that says nothing about it", async () => {
     const client = {
-      PUT: vi
-        .fn()
-        .mockResolvedValue(refused(409, "attendance.mark.absent_by_officer")),
+      PUT: vi.fn().mockResolvedValue(refused(500, "internal")),
     };
     const queryClient = createTestQueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
@@ -122,13 +151,11 @@ describe("useSetAttendanceMark", () => {
         result.current.mutateAsync({
           eventId: "event-1",
           userId: "member-1",
-          status: "LATE",
+          status: "PRESENT",
         }),
-      ).rejects.toMatchObject({ statusCode: 409 });
+      ).rejects.toMatchObject({ statusCode: 500 });
     });
-    expect(invalidate).toHaveBeenCalledWith({
-      queryKey: ["attendance", "event-1"],
-    });
+    expect(invalidate).not.toHaveBeenCalled();
   });
 });
 

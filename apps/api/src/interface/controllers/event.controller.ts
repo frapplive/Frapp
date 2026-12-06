@@ -80,7 +80,8 @@ export class EventController {
     const [checkInNeedsCode, powers] = await Promise.all([
       this.eventService.checkInNeedsCode(event, userId),
       // Who may take attendance and decide excuses (#7000), from the
-      // server's one rule, so the client never copies it.
+      // server's one rule, so the client never copies it. Never fails the
+      // read either (`organizerPowers`).
       this.eventService.organizerPowers(event, chapterId, userId),
     ]);
     return { ...event, check_in_needs_code: checkInNeedsCode, ...powers };

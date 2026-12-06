@@ -34,6 +34,23 @@ describe("useActivityGiven", () => {
     });
   });
 
+  it("reads the week a screen asks for, under its own key", async () => {
+    const client = { GET: vi.fn().mockResolvedValue(ok(given)) };
+    const wrapper = createHookWrapper({ client, chapterId: "chapter-1" });
+    const lastWeek = new Date(2026, 10, 22);
+
+    const { result } = renderHook(
+      () => useActivityGiven({ weekStart: lastWeek }),
+      { wrapper },
+    );
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(client.GET).toHaveBeenCalledWith("/v1/activity/given", {
+      signal: expect.any(AbortSignal),
+      params: { query: { week_start: lastWeek.toISOString() } },
+    });
+  });
+
   it("reads nothing without a chapter", () => {
     const client = { GET: vi.fn() };
     const wrapper = createHookWrapper({ client });

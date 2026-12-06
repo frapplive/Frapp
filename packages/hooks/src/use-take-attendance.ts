@@ -9,6 +9,7 @@ import {
 } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk";
 import { useFrappClient } from "./use-frapp-client";
+import { invalidatePointReads } from "./use-points";
 
 /**
  * Take attendance (#6449, `spec/behavior/events.md` § Take attendance): the
@@ -70,6 +71,9 @@ export function useAttendanceRoster(
  * Each write invalidates the event's whole attendance family, on success and
  * on a refusal that means the list was behind (a 403 for someone no longer
  * invited, a 409 for an officer's Absent), so the screen re-reads what stands.
+ * A mark moves points (Here and Late earn them, Excused and a cleared mark
+ * take them back), so the points reads refresh too (`invalidatePointReads`),
+ * as the roll call's tick does.
  */
 function useTakeAttendanceWrite<V extends { eventId: string }, R>(
   name: string,
@@ -77,7 +81,10 @@ function useTakeAttendanceWrite<V extends { eventId: string }, R>(
 ) {
   const queryClient = useQueryClient();
   const refresh = (eventId: string) =>
-    queryClient.invalidateQueries({ queryKey: ["attendance", eventId] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["attendance", eventId] }),
+      invalidatePointReads(queryClient),
+    ]);
   return useMutation({
     mutationKey: ["attendance", name],
     mutationFn: write,
