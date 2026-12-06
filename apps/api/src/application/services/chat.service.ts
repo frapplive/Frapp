@@ -1430,6 +1430,9 @@ export class ChatService {
             deduplicated: true,
           };
         }
+        // The first attempt's insert queued its link but never reached the
+        // wake below.
+        this.linkPreviews.wake(existing.content);
         // A retry reaches here when the FIRST attempt committed the message and
         // then failed — which is exactly the case where the attachments were
         // never written. Returning the existing row without them would make the
@@ -1901,8 +1904,11 @@ export class ChatService {
         : {}),
       edited_at: new Date().toISOString(),
     });
-    // An edit that changed the link has queued it again.
-    this.linkPreviews.wake(edited.content);
+    // An edit that changed a link has queued it again; one that kept them
+    // queued nothing, so it costs no read.
+    if (linksIn(edited.content) !== linksIn(message.content)) {
+      this.linkPreviews.wake(edited.content);
+    }
     await this.rewriteNotificationsForEdit(edited, chapterId, senderId);
     return edited;
   }
@@ -2628,4 +2634,14 @@ function clientMetadata(
   // token to a member the send never checked.
   delete own.mention_picks;
   return own;
+}
+
+/**
+ * The text's `scheme://…` tokens, in order, as one string: an edit whose
+ * tokens are unchanged can't have changed the link the preview trigger
+ * queues, so it needs no wake. Looser than the trigger's own match, never
+ * stricter, so a changed link always wakes.
+ */
+function linksIn(text: string | null | undefined): string {
+  return (text ?? '').match(/[a-z][a-z0-9+.-]*:\/\/\S+/gi)?.join(' ') ?? '';
 }
