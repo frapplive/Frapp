@@ -2,8 +2,10 @@
  * What's new opens by itself, once, after an update (#3804;
  * `spec/ui/mobile/screens.md` s16). This file holds the phone's memory of it
  * and what the phone feeds the rule, `decideWhatsNew` in `@repo/validation`,
- * which the web dashboard shares; `components/whats-new/whats-new-host.tsx`
- * shows the sheet.
+ * which the web dashboard shares. `lib/whats-new-decision.ts` runs the check,
+ * for both of the phone's hosts: today's sheet
+ * (`components/whats-new/whats-new-host.tsx`) and the new Frapp's
+ * (`frapp/shell/whats-new-host.tsx`), only one of which checks at a time.
  *
  * The phone remembers which version of the newest entry it has shown
  * ({@link WHATS_NEW_SEEN_STORAGE_KEY}, holding `releaseNoteVersion` from
@@ -15,8 +17,10 @@
  * and neither does a rollback to a shorter version of the same entry. The
  * notes ship in the JS bundle, so a new entry only ever arrives with a new
  * process (an over-the-air update reloads the bundle; a store update relaunches
- * the app). One check per process is therefore "on launch, and on return after
- * an update" both.
+ * the app). A check on launch therefore covers "on return after an update"
+ * too. A host checks again when it mounts again (a sign-out, a move between
+ * today's app and the new Frapp), which the marker makes harmless: an entry
+ * already shown is not shown again.
  *
  * Two cases record the newest entry without showing it:
  *

@@ -237,10 +237,17 @@ export function Controls({
           <Face name="Devin Okafor" tint={tintOf(4)} size="large" />
           <Face name="Marcus Hale" tint={tintOf(0)} size="large" />
         </Line>
-        <Note>Away: the fill fades, the letters stay readable, the word is read out</Note>
+        <Note>
+          Away: the fill fades, the letters stay readable, the word is read out
+        </Note>
         <Line>
           <Face name="Devin Okafor" tint={tintOf(4)} size="large" away="Idle" />
-          <Face name="Cole Hartman" tint={tintOf(1)} size="medium" away="Offline" />
+          <Face
+            name="Cole Hartman"
+            tint={tintOf(1)}
+            size="medium"
+            away="Offline"
+          />
           <Face name="Jordan Ellis" size="medium" away="Do Not Disturb" />
         </Line>
         <Note>A thing is a rounded square; no name draws the bare shape</Note>

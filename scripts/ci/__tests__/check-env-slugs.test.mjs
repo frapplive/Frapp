@@ -9,6 +9,7 @@ import {
   canonicalSection,
   infisicalConfigSlugs,
   lineOf,
+  packageJsonEnvRe,
   unknownSlugsIn,
 } from "../../check-env-slugs.mjs";
 
@@ -37,7 +38,7 @@ test("does not contain the slugs that never existed", () => {
 
 // ── unknownSlugsIn ──────────────────────────────────────────────────────────
 
-const ENV_RE = () => /infisical run --env=([A-Za-z0-9_-]+)/g;
+const ENV_RE = packageJsonEnvRe;
 
 test("flags the original package.json bug", () => {
   const found = unknownSlugsIn(
@@ -45,6 +46,15 @@ test("flags the original package.json bug", () => {
     ENV_RE(),
   );
   assert.deepEqual(found, [{ line: 1, found: "local" }]);
+});
+
+test("sees the slug through the repo's wrapper script (#6569)", () => {
+  // The dev:* scripts call `node scripts/infisical.mjs run`, not `infisical run`; a
+  // pattern that missed the `.mjs` would pass package.json having checked nothing.
+  assert.deepEqual(
+    unknownSlugsIn("node scripts/infisical.mjs run --env=local --path=/ -- npm run dev", ENV_RE()),
+    [{ line: 1, found: "local" }],
+  );
 });
 
 test("accepts every real slug", () => {

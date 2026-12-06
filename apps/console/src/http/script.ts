@@ -391,7 +391,7 @@ export const SCRIPT = `(() => {
       }
       loading = true;
       try {
-        const response = await fetch(window.location.href, { headers: { Accept: "text/html" }, credentials: "same-origin", cache: "no-store" });
+        const response = await fetch(window.location.href, { headers: { Accept: "text/html", "X-Console-Live": "1" }, credentials: "same-origin", cache: "no-store" });
         // A blip on the console's side: the next change, or the stream coming back, asks again.
         if (response.status >= 500) return;
         // Signed out, or the page has gone: a whole load shows which, once nothing the person is doing would be lost.

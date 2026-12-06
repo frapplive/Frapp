@@ -156,11 +156,12 @@ function lessonBody(session: Session, view: LessonView): string {
     count: lesson.confirmed + lesson.disputed,
   });
 
+  const retire = lesson.standing === "disputed" ? post(session, `/playbook/${lesson.id}/retire`, `<button class="btn gh sm" type="submit">Retire</button>`, " data-once") : "";
   const state =
-    `<div class="r">${status(STANDING_SYMBOL[lesson.standing], STANDING_WORD[lesson.standing])}<div class="bx"><div class="tt">${STANDING_WORD[lesson.standing]}</div>` +
+    `<div class="r${retire ? " ac" : ""}">${status(STANDING_SYMBOL[lesson.standing], STANDING_WORD[lesson.standing])}<div class="bx"><div class="tt">${STANDING_WORD[lesson.standing]}</div>` +
     `<div class="mt">${escapeHtml(lesson.standing === "in_repo" ? (lesson.graduatedTo ?? "") : lesson.standing === "retired" ? `By ${lesson.retiredBy ?? "someone"}` : tally(lesson))}</div></div>` +
     // A lesson agents dispute waits on a person the same way: it is retired, or rewritten from the menu.
-    (lesson.standing === "disputed" ? post(session, `/playbook/${lesson.id}/retire`, `<button class="btn gh sm" type="submit">Retire</button>`, " data-once") : "") +
+    (retire ? `<div class="ra">${retire}</div>` : "") +
     `</div>`;
   // A lesson that is ready waits on one thing: a person saying where in the repository it now is.
   const moved =

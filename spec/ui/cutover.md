@@ -497,9 +497,13 @@ as the phone records a meeting. Both stay over an open sheet, menu or dialog, an
 pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's two pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3: the one
 screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
-web's do, until Stage 2. Not on the phone yet: What's new opening by itself (the row in the Profile
-tab's menu opens its placeholder), and arranging the plus's tiles, which the sheet reads from the
-arrangement made in today's app.
+web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words
+(`frapp/shell/whats-new-host.tsx`, #6697), inside the gate, so it decides nothing while the gate is
+deciding. It shares today's decision and markers (`lib/whats-new-decision.ts`), so an entry shows
+once across both apps. Today's sheet sits out under `/x`, and while the account's preview switch
+is being read or is on, since that launch moves into the new Frapp. Its See all updates, like the Profile
+tab's What's new row, opens the placeholder until What's new is rebuilt. Not on the phone yet:
+arranging the plus's tiles, which the sheet reads from the arrangement made in today's app.
 
 Known limits until Stage 1:
 

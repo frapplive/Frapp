@@ -63,6 +63,13 @@ const SCAN_ROOTS = [
   CANONICAL_DOC,
 ];
 
+/**
+ * The `--env=` slug in a package.json script, through the Infisical CLI or the
+ * repo's wrapper (`node scripts/infisical.mjs run`, #6569). A fresh RegExp each
+ * call, because a /g regex carries `lastIndex` between uses.
+ */
+export const packageJsonEnvRe = () => /infisical(?:\.mjs)? run --env=([A-Za-z0-9_-]+)/g;
+
 export function lineOf(text, index) {
   return text.slice(0, index).split("\n").length;
 }
@@ -141,13 +148,13 @@ function main() {
     }
   }
 
-  // ── 1. package.json — `infisical run --env=<slug>` in the dev:* scripts ──────────
+  // ── 1. package.json — `infisical[.mjs] run --env=<slug>` in the dev:* scripts ────
   const pkg = read("package.json");
   if (pkg) {
     scan(
       "package.json",
       pkg,
-      /infisical run --env=([A-Za-z0-9_-]+)/g,
+      packageJsonEnvRe(),
       "infisical run --env=",
     );
   }

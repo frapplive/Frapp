@@ -75,7 +75,7 @@ export function channelPage(session: Viewer, data: ChannelData): string {
     hubChannelPath(data.channel),
     (data.problem ? `<p class="say" role="alert">${status("bad", "Not sent")}<span>${escapeHtml(data.problem)}</span></p>` : "") +
       `<textarea class="ta" name="text" rows="3" required maxlength="${TEXT_MOST}" placeholder="Message #${escapeHtml(data.channel)}. Write @Claude to ask Claude." aria-label="Message #${escapeHtml(data.channel)}">${escapeHtml(data.draft ?? "")}</textarea>` +
-      `<div class="mid"><span class="mt fx">An @Claude starts an agent in your own Claude account. It answers here, usually in a minute or two.</span><button class="btn sm" type="submit">Send</button></div>`,
+      `<div class="mid cmb"><span class="mt fx">An @Claude starts an agent in your own Claude account. It answers here, usually in a minute or two.</span><button class="btn sm" type="submit">Send</button></div>`,
     ' class="cmf" data-once',
   );
   const messages = data.threads.length ? data.threads.map((thread) => threadHtml(thread, data)).join("") : `<div class="r"><span class="mu">No messages yet. Say hello.</span></div>`;

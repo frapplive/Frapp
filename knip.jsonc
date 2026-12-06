@@ -14,7 +14,7 @@
       ],
       "project": ["scripts/**/*.{mjs,cjs,js,ts}", "supabase/functions/**/*.ts"],
       "ignoreDependencies": [
-        // Run after `infisical run --` in `dev:stack`, which knip doesn't parse.
+        // Run after `node scripts/infisical.mjs run --` in `dev:stack`, which knip doesn't parse.
         "concurrently",
         // Run as node_modules/.bin/squawk by check-migration-lock-safety.mjs.
         "squawk-cli",

@@ -1,19 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { useNewFrappPreview } from "@repo/hooks";
 import {
-  useAccountWhatsNewSeen,
-  useCurrentUser,
-  useRecordWhatsNewSeen,
-} from "@repo/hooks";
-import {
-  RELEASE_NOTES,
-  accountHasSeenNewest,
-  decideWhatsNew,
   formatReleaseNoteDate,
   releaseNoteChangesByDate,
-  type ReleaseNote,
   whatsNewPreview,
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
@@ -28,20 +20,15 @@ import {
   useTallSheetProps,
 } from "@/components/sheet-scaffold";
 import { SectionHeader } from "@/components/list-section";
+import { isNewFrappPath } from "@/components/new-frapp-row";
 import { ReleaseNoteChangeCard } from "@/components/whats-new/release-note-change-card";
 import { useChapterBranding } from "@/lib/chapter-branding";
-import { isWelcomeDueForMember } from "@/lib/onboarding/welcome-due";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import {
-  clearWhatsNewQuiet,
-  markWhatsNewQuiet,
-  markWhatsNewRead,
-  readWhatsNewSeen,
-  recordWhatsNewSeen,
-  startWhatsNewBootRead,
-} from "@/lib/whats-new";
+import { useWhatsNewDecision } from "@/lib/whats-new-decision";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
+
+export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
 
 /**
  * Opens What's new by itself, once, after an update brings a new entry or new
@@ -67,11 +54,10 @@ import { useFreshReleaseLines } from "@/lib/whats-new-fresh";
  * another device showed it, doesn't open the sheet; it records the entry and
  * marks Settings → What's new until that screen is opened. It waits for the
  * account's answer (`useAccountWhatsNewSeen`, a few seconds at most) and goes
- * by its own marker without one.
+ * by its own marker without one. The decision is shared with the new Frapp's
+ * host (`lib/whats-new-decision.ts`); under the new Frapp's routes this one
+ * sits out (#6697).
  */
-
-/** Long enough for the launch jump into the last channel to finish sliding. */
-export const WHATS_NEW_OPEN_DELAY_MS = 800;
 
 export function WhatsNewHost() {
   const sheet = useRef<BottomSheetModal>(null);
@@ -83,78 +69,24 @@ export function WhatsNewHost() {
   const router = useRouter();
   const { accent } = useChapterBranding();
   const fresh = useFreshReleaseLines();
-  const userQuery = useCurrentUser();
-  const userId = (userQuery.data as { id?: string } | undefined)?.id ?? null;
-  const account = useAccountWhatsNewSeen({ enabled: userId !== null });
-  // Read inside the check without re-running it when the answer changes.
-  // Declared before the check's effect, so it has synced when that runs.
-  const accountSeen = useRef(account.seen);
-  useEffect(() => {
-    accountSeen.current = account.seen;
-  }, [account.seen]);
-  const { mutate: recordOnAccount } = useRecordWhatsNewSeen();
-  const [shown, setShown] = useState<{
-    notes: readonly ReleaseNote[];
-    record: string;
-  } | null>(null);
-  // Once per process: a new entry only arrives with a new bundle.
-  const checked = useRef(false);
-
-  useEffect(() => {
-    if (!userId || checked.current || !account.settled) return;
-    checked.current = true;
-    let live = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    void (async () => {
-      const [existingInstall, seen, welcomeDue] = await Promise.all([
-        startWhatsNewBootRead(),
-        readWhatsNewSeen(),
-        isWelcomeDueForMember(userId),
-      ]);
-      // A known account that hasn't seen the newest entry backs no quiet mark
-      // (another account's, on a shared phone).
-      if (
-        accountSeen.current !== undefined &&
-        !accountHasSeenNewest(RELEASE_NOTES, accountSeen.current)
-      ) {
-        clearWhatsNewQuiet();
-      }
-      const decision = decideWhatsNew({
-        notes: RELEASE_NOTES,
-        seen,
-        welcomeDue,
-        existingInstall,
-      });
-      if (decision.show.length === 0) {
-        if (decision.record) await recordWhatsNewSeen(decision.record);
-        return;
-      }
-      const record = decision.record;
-      if (!record) return;
-      if (accountHasSeenNewest(RELEASE_NOTES, accountSeen.current)) {
-        await markWhatsNewQuiet(record);
-        return;
-      }
-      timer = setTimeout(() => {
-        if (live) setShown({ notes: decision.show, record });
-      }, WHATS_NEW_OPEN_DELAY_MS);
-    })();
-    return () => {
-      live = false;
-      if (timer) clearTimeout(timer);
-      // Unmounted mid-check (a sign-out, a chapter switch): the next mount
-      // checks again, and nothing was recorded for a sheet never shown.
-      checked.current = false;
-    };
-  }, [userId, account.settled]);
+  // This layout stays mounted under the new Frapp's routes, whose shell
+  // opens What's new in its own look (`frapp/shell/whats-new-host.tsx`):
+  // there this one doesn't check at all. Nor does it while the preview
+  // switch is being read or is on: a switched-on account's launch moves into
+  // the new Frapp, which shows the entry there (#6697). A failed read
+  // counts as off, as the launch reads it.
+  const inNewFrapp = isNewFrappPath(usePathname());
+  const newFrapp = useNewFrappPreview();
+  const previewHolds = newFrapp.isPending || newFrapp.data?.on === true;
+  const { shown, presented, close } = useWhatsNewDecision({
+    enabled: !inNewFrapp && !previewHolds,
+  });
 
   useEffect(() => {
     if (!shown || !sheet.current) return;
     sheet.current.present();
-    // Read here now: a quiet mark from an earlier entry goes too.
-    void markWhatsNewRead(shown.record);
-    recordOnAccount(shown.record);
-  }, [shown, recordOnAccount]);
+    presented();
+  }, [shown, presented]);
 
   const preview = whatsNewPreview(shown?.notes ?? [], "phone", fresh);
 
@@ -166,7 +98,7 @@ export function WhatsNewHost() {
       backgroundStyle={backgroundStyle}
       handleComponent={SheetGrabber}
       backdropComponent={SheetScrim}
-      onDismiss={() => setShown(null)}
+      onDismiss={close}
     >
       <SheetBackToClose onClose={closeSheet} />
       <BottomSheetScrollView

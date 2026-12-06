@@ -75,13 +75,22 @@ export type StallVerdict = { kind: "none" } | { kind: "flag" | "release"; since:
  */
 export function stallVerdict(candidate: Pick<StallCandidate, "claimed" | "excluded" | "waitsOn" | "lastActivityAt">, settings: StallSettings, now: Date): StallVerdict {
   if (!candidate.claimed || candidate.excluded || candidate.waitsOn !== null) return { kind: "none" };
-  const last = candidate.lastActivityAt.getTime();
-  const since = new Date(last + settings.flagHours * HOUR);
+  const since = new Date(candidate.lastActivityAt.getTime() + settings.flagHours * HOUR);
   if (now.getTime() < since.getTime()) return { kind: "none" };
+  return { kind: now.getTime() >= releaseAtOf(candidate.lastActivityAt, settings).getTime() ? "release" : "flag", since };
+}
+
+/**
+ * When a claim quiet since `lastActivityAt` is due for release: the release
+ * time after its last activity, or, for one already stalled when the rule
+ * arrived, not before the rule's first `GRACE_DAYS` are over. The one place
+ * this is worked out, so a page saying when and the pass doing it agree.
+ */
+export function releaseAtOf(lastActivityAt: Date, settings: StallSettings): Date {
+  const last = lastActivityAt.getTime();
   // Already stalled when the rule arrived: only flagged, for the rule's first week.
-  const graceOver = since.getTime() <= settings.ruleSince.getTime() ? settings.ruleSince.getTime() + GRACE_DAYS * 24 * HOUR : 0;
-  const releaseAt = Math.max(last + settings.releaseHours * HOUR, graceOver);
-  return { kind: now.getTime() >= releaseAt ? "release" : "flag", since };
+  const graceOver = last + settings.flagHours * HOUR <= settings.ruleSince.getTime() ? settings.ruleSince.getTime() + GRACE_DAYS * 24 * HOUR : 0;
+  return new Date(Math.max(last + settings.releaseHours * HOUR, graceOver));
 }
 
 interface Label {
@@ -193,6 +202,8 @@ export interface Stall {
   flaggedAt: Date;
   /** When it became stalled: its last activity plus the flag time. */
   stalledSince: Date;
+  /** When the hourly pass releases it if nothing happens on it first (`releaseAtOf`). */
+  releaseAt: Date;
   releasedAt: Date | null;
   lastActivityAt: Date;
   lastBy: string | null;
@@ -218,6 +229,7 @@ const toStall = (row: StallRecord, settings: StallSettings): Stall => ({
   title: row.title,
   flaggedAt: new Date(row.flagged_at),
   stalledSince: new Date(new Date(row.last_activity_at).getTime() + settings.flagHours * HOUR),
+  releaseAt: releaseAtOf(new Date(row.last_activity_at), settings),
   releasedAt: row.released_at === null ? null : new Date(row.released_at),
   lastActivityAt: new Date(row.last_activity_at),
   lastBy: row.last_by,

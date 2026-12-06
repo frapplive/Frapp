@@ -4,11 +4,12 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "dev:api": "npx --no-install infisical run --env=dev --path=/ -- npm run start:dev -w apps/api",
-    "dev:web": "npx --no-install infisical run --env=dev --path=/ -- npm run dev -w apps/web",
-    "dev:landing": "npx --no-install infisical run --env=dev --path=/ -- npm run dev -w apps/landing",
-    "dev:stack": "npx --no-install infisical run --env=dev --path=/ -- concurrently -n api,web,landing -c blue,green,yellow \"npm run start:dev -w apps/api\" \"npm run dev -w apps/web\" \"npm run dev -w apps/landing\"",
-    "dev:mobile": "npx --no-install infisical run --env=dev --path=/ -- npm run start -w apps/mobile",
+    "dev:api": "node scripts/infisical.mjs run --env=dev --path=/ -- npm run start:dev -w apps/api",
+    "dev:web": "node scripts/infisical.mjs run --env=dev --path=/ -- npm run dev -w apps/web",
+    "dev:landing": "node scripts/infisical.mjs run --env=dev --path=/ -- npm run dev -w apps/landing",
+    "dev:stack": "node scripts/infisical.mjs run --env=dev --path=/ -- concurrently -n api,web,landing -c blue,green,yellow \"npm run start:dev -w apps/api\" \"npm run dev -w apps/web\" \"npm run dev -w apps/landing\"",
+    "infisical": "node scripts/infisical.mjs",
+    "dev:mobile": "node scripts/infisical.mjs run --env=dev --path=/ -- npm run start -w apps/mobile",
     "lint": "turbo run lint",
     "lint:api": "npm run lint -w apps/api",
     "lint:api:fix": "npm run lint:fix -w apps/api",
@@ -74,9 +75,6 @@
     "squawk-cli": "2.74.0",
     "turbo": "^2.11.13",
     "typescript": "npm:@typescript/typescript6@6.0.2"
-  },
-  "optionalDependencies": {
-    "@infisical/cli": "0.45.15"
   },
   "overrides": {
     "react": "19.2.3",

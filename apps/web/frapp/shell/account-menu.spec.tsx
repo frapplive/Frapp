@@ -11,6 +11,8 @@ const state = vi.hoisted(() => ({
   line: null as string | null,
   name: "Jordan Hale",
   mutate: vi.fn<(on: boolean, callbacks?: Callbacks) => void>(),
+  shape: "soft" as "soft" | "balanced" | "crisp",
+  saveSettings: vi.fn<(body: object, callbacks?: Callbacks) => void>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -42,13 +44,12 @@ vi.mock("@repo/hooks", async () => {
       mutate: state.mutate,
       isPending: state.pending,
     }),
-    useUpdateUserSettings: () => ({ mutate: vi.fn() }),
-    useUserSettings: () => ({ data: null }),
+    useUpdateUserSettings: () => ({ mutate: state.saveSettings }),
+    useUserSettings: () => ({ data: { shape: state.shape } }),
   };
 });
 
 import { NEW_FRAPP_COOKIE, readNewFrappCookie } from "../preview.js";
-import { SHAPE_STORAGE_KEY, ShapePreview } from "../shape-preview";
 import { AccountMenu } from "./account-menu";
 
 async function openMenu() {
@@ -81,6 +82,8 @@ describe("your menu", () => {
     state.pending = false;
     state.unread = false;
     state.mutate.mockReset();
+    state.shape = "soft";
+    state.saveSettings.mockReset();
     toast.mockReset();
   });
   afterEach(() => {
@@ -97,9 +100,8 @@ describe("your menu", () => {
       "Settings",
       "What's new",
       "Sign out",
-      // Preview only, until Paul picks a set (#6720): its name, then the
-      // set in force.
-      "Corners and spacingToday",
+      // The member's own setting (#6720): its name, then their set.
+      "Corners and spacingSoft",
       "Back to the current Frapp",
     ]);
   });
@@ -162,52 +164,49 @@ describe("your menu", () => {
       within(menu).getByRole("menuitem", { name: "Back to the current Frapp" }),
     ).toHaveAttribute("aria-disabled", "true");
   });
-  // The preview's corners-and-spacing switch (#6720). Deleted with it.
-  it("switches the corners and spacing from the preview's rows, live", async () => {
-    window.localStorage.removeItem(SHAPE_STORAGE_KEY);
+  // Corners and spacing, a member's own setting (#6720).
+  it("lists the three sets with the account's checked, and saves a pick to the account", async () => {
+    state.shape = "balanced";
     const user = userEvent.setup();
-    const { container } = render(
-      <>
-        <AccountMenu form="full" onOpen={vi.fn()} />
-        <ShapePreview />
-      </>,
+    render(<AccountMenu form="full" onOpen={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: "Jordan Hale, your menu" }),
     );
-    expect(container.querySelector("style")).toBeNull();
-    // A row in the list beside the menu, by the keyboard, as the context
-    // menu's own spec picks one (`ui/keyboard.spec.tsx`).
-    const pick = async (name: RegExp) => {
-      await user.click(
-        screen.getByRole("button", { name: "Jordan Hale, your menu" }),
-      );
-      const row = await screen.findByRole("menuitem", {
-        name: /Corners and spacing/,
-      });
-      act(() => row.focus());
-      await user.keyboard("{ArrowRight}");
-      // The list opens on its first row; go to the one wanted.
-      await waitFor(() =>
-        expect(
-          screen.getByRole("menuitemcheckbox", { name: /^Today/ }),
-        ).toHaveFocus(),
-      );
-      const choice = screen.getByRole("menuitemcheckbox", { name });
-      act(() => choice.focus());
-      await user.keyboard("{Enter}");
-    };
+    const row = await screen.findByRole("menuitem", {
+      name: /Corners and spacing/,
+    });
+    expect(row.textContent).toBe("Corners and spacingBalanced");
+    // The list beside the menu, by the keyboard, as the context menu's own
+    // spec opens one (`ui/keyboard.spec.tsx`).
+    act(() => row.focus());
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("menuitemcheckbox", { name: /^Soft/ }),
+      ).toHaveFocus(),
+    );
+    const sets = screen.getAllByRole("menuitemcheckbox");
+    expect(sets.map((set) => set.textContent)).toEqual([
+      "SoftPanes 20, controls 12",
+      "BalancedPanes 14, controls 8",
+      "CrispPanes 10, controls 6",
+    ]);
+    expect(sets.map((set) => set.getAttribute("aria-checked"))).toEqual([
+      "false",
+      "true",
+      "false",
+    ]);
 
-    await pick(/^Tighter/);
-    expect(
-      JSON.parse(window.localStorage.getItem(SHAPE_STORAGE_KEY) ?? "null"),
-    ).toEqual({ set: "tighter", roundControls: true });
-    expect(container.querySelector("style")?.textContent).toContain(
-      "--fr-radius-pane: 14px;",
-    );
+    const crisp = screen.getByRole("menuitemcheckbox", { name: /^Crisp/ });
+    act(() => crisp.focus());
+    await user.keyboard("{Enter}");
+    expect(state.saveSettings).toHaveBeenCalledTimes(1);
+    expect(state.saveSettings.mock.calls[0]![0]).toEqual({ shape: "crisp" });
 
-    await pick(/^Same corners as the set/);
-    expect(container.querySelector("style")?.textContent).toContain(
-      "--fr-radius-button: 8px;",
-    );
-    window.localStorage.removeItem(SHAPE_STORAGE_KEY);
+    state.saveSettings.mock.calls[0]![1]!.onError!(new Error("offline"));
+    expect(toast).toHaveBeenCalledWith({
+      line: "That didn't save. Try again.",
+    });
   });
 });
 
@@ -252,7 +251,9 @@ describe("your face when you are away", () => {
     state.status = "idle";
     state.name = "";
     render(<AccountMenu form="rail" onOpen={vi.fn()} />);
-    expect(screen.getByRole("button", { name: "Your menu, Idle" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Your menu, Idle" }),
+    ).toBeTruthy();
   });
 
   it("online is not away, and your line stands alone", () => {

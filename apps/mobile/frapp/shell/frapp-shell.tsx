@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
+import { useShapeFollow } from "../shape";
 import { color } from "../theme";
 import { Toaster } from "../ui/toast";
 
@@ -11,6 +12,8 @@ import { Toaster } from "../ui/toast";
  * pushed screen covers it and its foot is its own action bar's.
  */
 export function FrappShell({ children }: { children: ReactNode }) {
+  // A corners-and-spacing pick made on another device (#6720).
+  useShapeFollow();
   return (
     <View style={styles.root}>
       {children}
