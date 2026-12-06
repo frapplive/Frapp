@@ -387,6 +387,12 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
   function elsewhere(target) {
     return !!target && target.toLowerCase() !== "_self";
   }
+  // A typed token makes the page ask before it is left (input[data-ask], below). A press anywhere else may then be answered
+  // with Stay, which no event reports, so it is not marked: nothing is left greyed on a page that never went.
+  function mayStay(form) {
+    const ask = document.querySelector("input[data-ask]");
+    return !!ask && !!ask.value && ask.form !== form;
+  }
   function bar() {
     let line = document.querySelector("body > .ld");
     if (!line) {
@@ -435,12 +441,17 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
       control.setAttribute("title", "Still working");
     }, SLOW_AFTER);
     giveWait = window.setTimeout(() => {
-      idle();
+      // A write marked data-once stays sent: given back, a second press could repeat it while the first is still being done.
+      const held = !!form && form.hasAttribute("data-once");
+      if (held) {
+        const line = document.querySelector("body > .ld");
+        if (line) line.classList.remove("on");
+      } else idle();
       if (!control || !control.isConnected) return;
       const said = document.createElement("span");
       said.className = "nans";
       said.setAttribute("role", "status");
-      said.textContent = "No answer. Try again.";
+      said.textContent = held ? "No answer yet. Reload to see whether it went through." : "No answer. Try again.";
       control.after(said);
     }, GIVE_BACK_AFTER);
   }
@@ -462,7 +473,7 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
   // Every form, once nothing else has taken its send over (the Hub's composer sends by itself and draws its own message).
   document.addEventListener("submit", (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
-    if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target"))) return;
+    if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target")) || mayStay(form)) return;
     form.dataset.sent = "1";
     // What is being sent no longer needs keeping; a refusal comes back from the server with it.
     if (form.hasAttribute("data-once") && form.querySelector("input[data-related]")) {
@@ -932,7 +943,7 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    if (!link || link.hasAttribute("download") || link.hasAttribute("data-find") || elsewhere(link.getAttribute("target"))) return;
+    if (!link || link.hasAttribute("download") || link.hasAttribute("data-find") || elsewhere(link.getAttribute("target")) || mayStay(null)) return;
     const href = link.getAttribute("href") || "";
     if (href.startsWith("#")) return;
     const to = new URL(link.href, document.baseURI);

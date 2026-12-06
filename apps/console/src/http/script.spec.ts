@@ -477,6 +477,8 @@ describe("every press shows it is working, and is sent once (#7022)", () => {
   it.each([
     ["a modified click", `<a href="/issues/7">x</a>`, { metaKey: true }],
     ["a Ctrl click", `<a href="/issues/7">x</a>`, { ctrlKey: true }],
+    ["a Shift click", `<a href="/issues/7">x</a>`, { shiftKey: true }],
+    ["an Alt click", `<a href="/issues/7">x</a>`, { altKey: true }],
     ["a middle click", `<a href="/issues/7">x</a>`, { button: 1 }],
     ["a new tab", `<a href="/issues/7" target="_blank">x</a>`, {}],
     ["a download", `<a href="/export.csv" download>x</a>`, {}],
@@ -488,6 +490,51 @@ describe("every press shows it is working, and is sent once (#7022)", () => {
     run(page(html as string));
     click(doc.querySelector("a") as Element, init as MouseEventInit);
     expect(doc.querySelector(".bsy")).toBeNull();
+  });
+
+  it("leaves a link press another handler took over alone", () => {
+    run(page(`<a href="/issues/7">x</a>`));
+    const link = doc.querySelector("a") as HTMLAnchorElement;
+    link.addEventListener("click", (event) => event.preventDefault());
+    click(link);
+    expect(link.classList.contains("bsy")).toBe(false);
+  });
+
+  it("marks nothing while a typed token may answer the press with Stay, but still marks the token's own form", () => {
+    run(page(`<form method="post" action="/starts"><input data-ask name="token"><button type="submit">Store</button></form><form method="post" action="/out"><button type="submit">Sign out</button></form><a href="/issues/7">x</a>`));
+    (doc.querySelector("input[data-ask]") as HTMLInputElement).value = "typed";
+    const [store, out] = [...doc.querySelectorAll("form")] as HTMLFormElement[];
+    click(doc.querySelector("a") as Element);
+    out?.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+    expect(doc.querySelector(".bsy")).toBeNull();
+    expect(out?.dataset.sent).toBeUndefined();
+    store?.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+    expect(store?.dataset.sent).toBe("1");
+  });
+
+  it("keeps a data-once write sent after 30 s, so a second press cannot repeat it", async () => {
+    run(page(`<form method="post" action="/issues/6/start" data-once><button type="submit">Start</button></form>`));
+    listen();
+    const button = doc.querySelector("button") as HTMLButtonElement;
+    press(button);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(button.nextElementSibling?.textContent).toBe("No answer yet. Reload to see whether it went through.");
+    expect(line()?.classList.contains("on")).toBe(false);
+    expect(press(button).defaultPrevented).toBe(true);
+    expect(heard).toBe(1);
+  });
+
+  it("sends once, marked, in a browser without requestSubmit", () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
+    run(page(`<form method="post" action="/issues/6/comment"><textarea name="text" data-send-keys></textarea><button type="submit">Comment</button></form>`));
+    Object.defineProperty(form(), "requestSubmit", { configurable: true, value: undefined });
+    const box = doc.querySelector("textarea") as HTMLTextAreaElement;
+    const send = () => box.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter", ctrlKey: true }));
+    send();
+    send();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(form().dataset.sent).toBe("1");
+    expect(doc.querySelector("button")?.classList.contains("bsy")).toBe(true);
   });
 
   it("leaves a copy button, a menu and the Hub's composer alone", () => {

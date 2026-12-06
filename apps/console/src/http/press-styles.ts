@@ -9,13 +9,16 @@
  * Working is the script's (`script.ts`, `going`): the pressed control takes
  * `.bsy` and `aria-busy` until the next page draws, keeping its pressed tone
  * with its label greyed, and a thin line in the accent moves at the top of
- * the pane once a load has taken longer than 120 ms.
+ * the pane (of the window, on a phone, where the sidebar sits above the
+ * pane) once a load has taken longer than 120 ms.
  */
 
 /**
- * Every kind of control a person presses, as its selector with any `:not()`
- * left out. press-styles.spec.ts holds each to an `:active` rule here, so a
- * new kind cannot ship without one: add it here and give it a rule.
+ * The kinds of control a person presses that have no `:hover` rule of their
+ * own, as each selector with any `:not()` left out. press-styles.spec.ts holds
+ * each of these, and every selector in the stylesheet with a `:hover` rule,
+ * to an `:active` rule: a new kind with a hover cannot ship without a pressed
+ * state, and one without a hover must be added here by hand.
  */
 export const PRESSABLE = [
   ".btn",
@@ -26,6 +29,7 @@ export const PRESSABLE = [
   "button.chip",
   "summary.chip",
   "a.chip.on",
+  "button.chip.on",
   "select.chip.pk",
   ".sbr",
   ".sbh",
@@ -57,15 +61,15 @@ const ROW_DOWN = "#36353d";
 export const PRESS_STYLES = `
 .btn:not(.off):not(:disabled):hover{background:#e4e3e6}
 .btn.gh:not(.off):not(:disabled):hover{background:rgba(255,255,255,.06)}
-.btn:not(.off):not(:disabled):active{background:#cfced3;color:#0b0a0d;transform:scale(.98)}
-.btn.gh:not(.off):not(:disabled):active{background:rgba(255,255,255,.14);color:#f5f5f5;transform:scale(.98)}
+.btn:not(.off):not(:disabled):active,a.btn:not(.off):active{background:#cfced3;color:#0b0a0d;transform:scale(.98)}
+.btn.gh:not(.off):not(:disabled):active,a.btn.gh:not(.off):active{background:rgba(255,255,255,.14);color:#f5f5f5;transform:scale(.98)}
 .ib:active{background:rgba(255,255,255,.16);color:#f5f5f5;transform:scale(.94)}
 .mi:active{background:rgba(255,255,255,.14);color:inherit}
 a.chip:active,button.chip:active,summary.chip:active{background:rgba(255,255,255,.1);color:#f5f5f5;border-color:rgba(255,255,255,.5);transform:scale(.98)}
-a.chip.on:active{background:rgba(221,184,68,.26);color:#f3dc92}
+a.chip.on:active,button.chip.on:active{background:rgba(221,184,68,.26);color:#f3dc92;border-color:var(--acc)}
 select.chip.pk:active{background:var(--held)}
-.sbr:active{background:rgba(255,255,255,.1)}
-.sbh:active{color:#f5f5f5;background:rgba(255,255,255,.06);border-radius:8px}
+.sbr:active,a.sbr:active{background:rgba(255,255,255,.1);color:inherit}
+.sbh:active{color:#fff}
 a.r:active,a.tb:active,a.tlr:active,summary.tlr:active,summary.tb:active,summary.r:active,.so:active,.fin>summary:active{background:${ROW_DOWN};color:inherit}
 summary.sec:active,details>summary:not([class]):active{color:#f5f5f5}
 button.opt:active{background:${ROW_DOWN};border-color:rgba(255,255,255,.5);transform:scale(.99)}
@@ -78,9 +82,10 @@ button.opt.rec:active{background:rgba(221,184,68,.26);border-color:var(--acc)}
 .cmp-go:hover{background:var(--acc)}
 .cmp-go:active{background:#c9a53a;transform:scale(.94)}
 a.fld:active{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5);color:#f5f5f5}
-a:not([class]):active{color:#fff1c4}
+a:active,.tlr .mt a:active,.cd .mt a:active,.ag a.tt:active{color:#fff1c4}
 
-.bsy{pointer-events:none;cursor:progress}
+.bsy{pointer-events:none}
+.bsy,a.bsy,a.r.bsy,a.tb.bsy,a.tlr.bsy,.mi.bsy,.so.bsy,.sbr.bsy,.rw.bsy,.seg a.bsy,.stp a.bsy,.sbh.bsy,a.fld.bsy,.bsy :is(.tt,.mt,.el,svg){color:var(--mut2)}
 .btn.bsy{background:#cfced3;color:rgba(11,10,13,.42)}
 .btn.gh.bsy{background:rgba(255,255,255,.14);color:var(--mut2)}
 .ib.bsy,.chip.bsy,button.opt.bsy,.pil.bsy{color:var(--mut2)}
@@ -94,5 +99,5 @@ a.r.bsy,a.tb.bsy,a.tlr.bsy,.so.bsy,.mi.bsy{background:${ROW_DOWN}}
 @keyframes ld-go{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
 @keyframes ld-pulse{0%,100%{opacity:.25}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ld i{width:100%;transform:none;animation:ld-pulse 1.4s ease-in-out infinite}}
-@media (max-width:820px){.ld{left:32px}}
+@media (max-width:820px){.ld{top:0;left:0;right:0;border-radius:0}}
 `;
