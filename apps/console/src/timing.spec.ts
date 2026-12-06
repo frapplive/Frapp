@@ -138,15 +138,17 @@ const PAGES = [
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // The Hub's channel (#6948), measured when it replaced the old landing.
-  "/hub/dev": 27,
-  "/needs-you": 30,
+  "/hub/dev": 28,
+  "/needs-you": 31,
   // One more each (the Hub's too) for the sidebar's Needs you count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
-  "/issues": 31,
-  "/issues/1": 43,
-  "/pulls": 25,
-  "/agents": 32,
-  "/health": 30,
+  // And one more each for the sidebar's Hub row, which turns while the reader's own @Claude waits on its answer
+  // (#7024, hub.ts `waitingAnswer`): one indexed query on the Hub's messages and their starts.
+  "/issues": 32,
+  "/issues/1": 44,
+  "/pulls": 26,
+  "/agents": 33,
+  "/health": 31,
 };
 
 describe("the meter", () => {
