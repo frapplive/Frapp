@@ -17,7 +17,7 @@ import {
   type GifResult,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { webSize, webSpace } from "@repo/theme/tokens";
+import { size, space } from "@repo/theme/tokens";
 import { GIF_PICKER_WORDS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -119,7 +119,7 @@ export function GifSymbol({ className }: { className?: string }) {
 type GifTab = "search" | "favorites";
 
 /** Two columns across the popover, inside its inset, with a gap between. */
-const TILE_WIDTH = (webSize.popover - webSpace[3] * 2 - webSpace[2]) / 2;
+const TILE_WIDTH = (size.popover - space[3] * 2 - space[2]) / 2;
 
 function GifPanel({
   provider,
@@ -298,7 +298,7 @@ function intoColumns(results: readonly GifResult[]): GifResult[][] {
   for (const gif of results) {
     const column = heights[0]! <= heights[1]! ? 0 : 1;
     columns[column]!.push(gif);
-    heights[column]! += tileHeight(gif) + webSpace[2];
+    heights[column]! += tileHeight(gif) + space[2];
   }
   return columns;
 }
@@ -307,7 +307,7 @@ function intoColumns(results: readonly GifResult[]): GifResult[][] {
 function tileHeight(gif: GifResult): number {
   const { width, height } = gif.preview;
   const natural = (TILE_WIDTH * height) / Math.max(width, 1);
-  return Math.round(Math.min(Math.max(natural, webSize.row), webSize.photo * 1.5));
+  return Math.round(Math.min(Math.max(natural, size.row), size.photo * 1.5));
 }
 
 function GifColumns({

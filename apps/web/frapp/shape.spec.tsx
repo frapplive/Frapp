@@ -25,13 +25,12 @@ describe("shapeCss", () => {
   });
 
   it("writes the set over the stylesheet's own variables, buttons and fields with it", () => {
-    // At web's base scale, 90% of the set's own values (#7025).
     const css = shapeCss("balanced");
-    expect(css).toContain("--fr-radius-pane: 12px;");
+    expect(css).toContain("--fr-radius-pane: 14px;");
     expect(css).toContain("--fr-radius-button: 8px;");
     expect(css).toContain("--fr-radius-field: 8px;");
     expect(css).toContain("--fr-spacing-window-inset: 8px;");
-    expect(css).toContain("--fr-spacing-pane-pad: 22px;");
+    expect(css).toContain("--fr-spacing-pane-pad: 24px;");
   });
 
   it("names only variables the theme declares", () => {
@@ -102,7 +101,7 @@ describe("the member's set on web", () => {
     account = { shape: "crisp" };
     const { container } = draw();
     // Before the settings read has answered.
-    expect(style(container)).toContain("--fr-radius-pane: 9px;");
+    expect(style(container)).toContain("--fr-radius-pane: 10px;");
   });
 
   it("lets the account's set beat the copy, and rewrites the copy", async () => {
@@ -110,7 +109,7 @@ describe("the member's set on web", () => {
     account = { shape: "balanced" };
     const { container } = draw();
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-pane: 12px;"),
+      expect(style(container)).toContain("--fr-radius-pane: 14px;"),
     );
     await waitFor(() =>
       expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("balanced"),
@@ -129,7 +128,7 @@ describe("the member's set on web", () => {
     try {
       const { container } = draw();
       await waitFor(() =>
-        expect(style(container)).toContain("--fr-radius-pane: 12px;"),
+        expect(style(container)).toContain("--fr-radius-pane: 14px;"),
       );
       expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("crisp");
     } finally {
@@ -154,7 +153,7 @@ describe("the member's set on web", () => {
       await new Promise((done) => setTimeout(done, 20));
     });
     expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("crisp");
-    expect(style(container)).toContain("--fr-radius-pane: 12px;");
+    expect(style(container)).toContain("--fr-radius-pane: 14px;");
   });
 
   it("draws Soft over a tighter copy once the account says Soft", async () => {
@@ -181,7 +180,7 @@ describe("the member's set on web", () => {
     );
     act(() => choose("crisp"));
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-button: 5px;"),
+      expect(style(container)).toContain("--fr-radius-button: 6px;"),
     );
     await waitFor(() =>
       expect(PATCH).toHaveBeenCalledWith("/v1/settings", {
@@ -199,7 +198,7 @@ describe("the member's set on web", () => {
     failSave = true;
     const { container } = draw();
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-pane: 12px;"),
+      expect(style(container)).toContain("--fr-radius-pane: 14px;"),
     );
     act(() => choose("crisp"));
     await waitFor(() =>
@@ -208,7 +207,7 @@ describe("the member's set on web", () => {
       }),
     );
     await waitFor(() =>
-      expect(style(container)).toContain("--fr-radius-pane: 12px;"),
+      expect(style(container)).toContain("--fr-radius-pane: 14px;"),
     );
     await waitFor(() =>
       expect(window.localStorage.getItem(SHAPE_STORAGE_KEY)).toBe("balanced"),

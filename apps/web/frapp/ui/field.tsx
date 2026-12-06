@@ -123,7 +123,7 @@ const FIELD_SIZE_CLASSES = {
   base: "fr:h-control fr:px-control-inset fr:text-label",
 } as const satisfies Record<FieldSize, string>;
 
-/** A field is `large` (40 on web) on a pane and `base` (32) in a dialog or a popover. */
+/** A field is `large` (44) on a pane and `base` (36) in a dialog or a popover. */
 export type FieldSize = Extract<ControlSize, "base" | "large">;
 
 export type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "size"> & {

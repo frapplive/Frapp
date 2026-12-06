@@ -4,7 +4,7 @@ import * as RadixContext from "@radix-ui/react-context-menu";
 import * as RadixDropdown from "@radix-ui/react-dropdown-menu";
 import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import type { ReactNode } from "react";
-import { webFloat } from "@repo/theme/tokens";
+import { float } from "@repo/theme/tokens";
 import { CONTROL_WORDS, menuOrder } from "@repo/validation";
 import { cn } from "./cn";
 import type { ControlSize } from "./control-size";
@@ -165,8 +165,8 @@ function MenuRows({
         </Parts.SubTrigger>
         <Parts.Portal container={host}>
           <Parts.SubContent
-            sideOffset={webFloat.submenuOffset}
-            collisionPadding={webFloat.edge}
+            sideOffset={float.submenuOffset}
+            collisionPadding={float.edge}
             className={MENU_CLASS}
           >
             <MenuRows entries={entry.submenu} kind={kind} />
@@ -232,8 +232,8 @@ export function Menu({
         <RadixDropdown.Content
           align={align}
           side={side}
-          sideOffset={webFloat.offset}
-          collisionPadding={webFloat.edge}
+          sideOffset={float.offset}
+          collisionPadding={float.edge}
           aria-label={label}
           className={MENU_CLASS}
           onCloseAutoFocus={onCloseAutoFocus}
@@ -270,7 +270,7 @@ export function ContextMenu({
       <RadixContext.Trigger asChild>{children}</RadixContext.Trigger>
       <RadixContext.Portal container={host}>
         <RadixContext.Content
-          collisionPadding={webFloat.edge}
+          collisionPadding={float.edge}
           aria-label={label}
           className={MENU_CLASS}
         >
@@ -309,7 +309,7 @@ export function MoreMenu({
   /** Named for its thing: `moreLabel("Calendar")` is "More for Calendar". */
   label: string;
   entries: readonly MenuEntry[];
-  /** As tall as an icon button: `base` (32 on web), or `small` (28). */
+  /** As tall as an icon button: `base` (36), or `small` (32). */
   size?: Extract<ControlSize, "base" | "small">;
   /** Told as it opens and closes: a row keeps itself lit while it's open. */
   onOpenChange?: (open: boolean) => void;
