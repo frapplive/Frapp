@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  RELEASE_NOTE_PLACES,
-  SHELL_WORDS,
+  WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
-  releaseNoteArea,
+  releaseNoteChangeMeta,
   releaseNoteChangesByDate,
   whatsNewPreview,
   type ReleaseNotePlace,
@@ -20,11 +19,6 @@ import { FOCUS_CLASS } from "../ui/focus";
 
 /** The notes themselves: never opened over. */
 const SUPPRESSED_PREFIXES = ["/whats-new"] as const;
-
-export const WHATS_NEW_HOST_WORDS = {
-  title: SHELL_WORDS.whatsNew,
-  seeAll: "See all updates",
-} as const;
 
 const SEE_ALL_CLASS =
   "fr:self-start fr:rounded-control fr:text-label fr:font-semibold fr:text-accent-text";
@@ -110,12 +104,10 @@ function WhatsNewChange({
   line: string;
   place: ReleaseNotePlace;
 }) {
-  const { label } = releaseNoteArea(line);
-  const placeLabel = RELEASE_NOTE_PLACES.find((p) => p.place === place)?.label;
   return (
     <li className="fr:flex fr:flex-col fr:gap-0.5">
       <span className="fr:text-small fr:text-text-muted">
-        {placeLabel ? `${label}, ${placeLabel}` : label}
+        {releaseNoteChangeMeta(line, place)}
       </span>
       <span className="fr:text-body fr:text-text">{line}</span>
     </li>

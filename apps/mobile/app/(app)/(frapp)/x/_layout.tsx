@@ -6,6 +6,7 @@ import { AppGate } from "@/frapp/gate/app-gate";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { StatusPills } from "@/frapp/shell/status-pills";
 import { NEW_FRAPP_SCREEN } from "@/frapp/shell/stack";
+import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
 import { FrappUi } from "@/frapp/ui/provider";
 
 /**
@@ -25,6 +26,8 @@ export const unstable_settings = { anchor: "(tabs)" };
  * sheets, menus and dialogs draw in. The status pills go in its `over`, so
  * they stay seen and heard over an open sheet or menu (#6700). `AppGate`
  * holds every new screen until the account may see it (`resolveAppGate`, the rule web's gate reads too).
+ * What's new opens by itself inside the gate (`WhatsNewHost`, #6697), so it
+ * decides nothing while the gate is still deciding.
  *
  * Going there pops down to the tabs under this route (`dismissTo`), never
  * `<Redirect>`, which replaces this route with the tabs and so stacks a
@@ -46,6 +49,7 @@ export default function NewFrappLayout() {
         <FrappShell>
           <AppGate>
             <Stack screenOptions={NEW_FRAPP_SCREEN} />
+            <WhatsNewHost />
           </AppGate>
         </FrappShell>
       </FrappUi>
