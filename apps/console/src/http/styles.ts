@@ -316,6 +316,12 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .clk{font-variant-numeric:tabular-nums}
 .lk{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc);cursor:pointer}
 .inl{display:inline}
+.hb-nx{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}
+.nx{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.nx-tx{margin:0;font-size:13px;line-height:19px;color:var(--mut);overflow-wrap:anywhere}
+.nx-go{display:flex;align-items:center;gap:12px;margin-top:auto;font-size:13px}
+.cmp-to{display:flex;align-items:center;gap:6px;width:max-content;margin:0 0 6px 4px;font-size:12.5px;font-weight:600;color:var(--acc)}
+.cmp-to[hidden]{display:none}
 .hb-why{margin:0 0 6px;padding:0 4px;font-size:12.5px}
 .cmp{flex:none;position:relative}
 .cmp-box{position:relative;display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 12px;border:1px solid var(--line2);border-radius:14px;background:var(--card)}

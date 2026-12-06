@@ -1,0 +1,48 @@
+import { Switch as NativeSwitch } from "react-native";
+import { selectionHaptic } from "@/lib/haptics";
+import { color } from "../theme";
+import { useAccent } from "./provider";
+
+/**
+ * A switch: one setting that is on or off, and takes effect the moment it
+ * is pressed (rulebook § 9, "Settings save on their own"). The boards' `.tg`,
+ * first needed on the phone by a channel's details ("Pinned to the top of
+ * your list", #7038), as on web.
+ *
+ * It is the phone's own switch, the one a thumb already knows from its
+ * Settings, painted in the new look: on wears the chapter's colour, because
+ * a switch that is on is a thing that is on (principle 25); off is a quiet
+ * track. It has no words of its own: the row it sits in names it, and
+ * `label` says the same to a screen reader.
+ */
+export function Switch({
+  checked,
+  onCheckedChange,
+  label,
+  disabled = false,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  /** What it turns on, for a screen reader: the words of its row. */
+  label: string;
+  disabled?: boolean;
+}) {
+  const accent = useAccent();
+  return (
+    <NativeSwitch
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked, disabled }}
+      value={checked}
+      disabled={disabled}
+      onValueChange={(next) => {
+        selectionHaptic();
+        onCheckedChange(next);
+      }}
+      trackColor={{ true: accent.primary, false: color.fillActive }}
+      // iOS paints the off track from this, not from `trackColor.false`.
+      ios_backgroundColor={color.fillActive}
+      thumbColor={checked ? accent.onPrimary : color.textMuted}
+    />
+  );
+}

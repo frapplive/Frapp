@@ -6,7 +6,7 @@
  * so it can notify like Discord and Slack do (`shared/close-choice.ts`). Everything a member sees is the web
  * app; this file owns only the window, the menus and what may leave it.
  */
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, session, shell, WebContentsView, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, session, shell, WebContentsView, type WebContents } from "electron";
 import path from "node:path";
 import { resolveAppOrigin } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
@@ -17,7 +17,12 @@ import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
 import { closeAction, closeQuestion } from "../shared/close-choice";
-import { appViewBounds, titleStripHtml, titleStripWindowOptions } from "../shared/title-strip";
+import {
+  appViewBounds,
+  keepViewFitted,
+  titleStripHtml,
+  titleStripWindowOptions,
+} from "../shared/title-strip";
 import type { UpdateStatus } from "../shared/update-policy";
 import type { UpdateProblem } from "../shared/update-report";
 import { variantNamed } from "../shared/variant";
@@ -196,12 +201,15 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
   view.setBackgroundColor(WINDOW_BACKGROUND);
   appViews.set(win, view);
   win.contentView.addChildView(view);
-  const layout = (): void => {
+  const fit = (): void => {
+    if (win.isDestroyed()) return;
     const [width = 0, height = 0] = win.getContentSize();
     view.setBounds(appViewBounds({ width, height }));
   };
-  layout();
-  win.on("resize", layout);
+  // The view is refitted on every event that can change the content size,
+  // not only `resize` (12-06: a page left taller than its window).
+  const stopFitting = keepViewFitted(win, screen, fit);
+  win.on("closed", stopFitting);
   // Typing goes to the web app, never to the strip.
   win.on("focus", () => view.webContents.focus());
   // A view's page outlives its window unless it is closed by hand.

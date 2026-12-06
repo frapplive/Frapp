@@ -30,6 +30,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { Switch } from "../ui/switch";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -607,6 +608,7 @@ export function Forms({ say }: { say: Say }) {
   const [shown, setShown] = useState<"mine" | "all">("mine");
   const [types, setTypes] = useState<readonly string[]>(["Chapter"]);
   const [draft, setDraft] = useState(true);
+  const [pinnedToTop, setPinnedToTop] = useState(true);
   const guard = useUnsavedGuard({
     changed: major !== "Computer Science",
     line: "You changed your major and have not saved it.",
@@ -768,6 +770,35 @@ export function Forms({ say }: { say: Say }) {
             }
           />
         </Group>
+      </Section>
+
+      <Section title="Switch">
+        <Group>
+          <Row
+            size="base"
+            title="Pinned to the top of your list"
+            trailing={
+              <Switch
+                label="Pinned to the top of your list"
+                checked={pinnedToTop}
+                onCheckedChange={setPinnedToTop}
+              />
+            }
+          />
+          <Row
+            size="base"
+            title="Held until it is known"
+            trailing={
+              <Switch
+                label="Held until it is known"
+                checked={false}
+                disabled
+                onCheckedChange={() => undefined}
+              />
+            }
+          />
+        </Group>
+        <Note>Saves the moment it is pressed; on is in the chapter colour</Note>
       </Section>
 
       <Section title="Filter">

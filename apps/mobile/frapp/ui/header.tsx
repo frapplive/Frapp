@@ -45,8 +45,8 @@ type HeaderProps = {
   /**
    * The chevron after a title that is a door: `expand` (down, the default)
    * as the board draws it after the chapter's name atop Chat (R10Phones);
-   * `open` (right) after a conversation's title, which pushes its members
-   * (#6993, as Discord marks "# intros >").
+   * `open` (right) after a conversation's title, which pushes its details
+   * and members (#6993, #7038, as Discord marks "# intros >").
    */
   titleCue?: "expand" | "open";
   /**

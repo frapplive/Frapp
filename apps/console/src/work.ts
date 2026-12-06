@@ -515,6 +515,9 @@ export function readinessOf(facts: PullFacts | null): Readiness {
   const stops: string[] = [];
   const waits: string[] = [];
   if (conflictsOf(facts)) stops.push(`Conflicts with ${base}`);
+  // A stacked pull request runs no CI and would merge into the branch below it, never reaching main, so it waits
+  // until GitHub retargets it (AGENTS.md § Stacked pull requests).
+  if (base !== "main") waits.push(`Stacked on ${base}: waits until it targets main`);
   const checks = facts.checks;
   if (checks && checks.failed > 0) stops.push(`${checks.failed} of ${checks.total} checks failed`);
   else if (checks && checks.running > 0) waits.push(`Checks running, ${checks.passed} of ${checks.total} passed`);
@@ -767,6 +770,18 @@ export async function linkedMany(db: Db, numbers: readonly number[]): Promise<Ma
   if (!numbers.length) return new Map();
   const { rows } = await db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [[...new Set(numbers)]]);
   return new Map(rows.map((row) => [row.number, toLinked(row)]));
+}
+
+/**
+ * What starts.ts `notStartable` reads of each item, for many at once (a Hub
+ * answer's next steps, part 2 of #7024): one query, as linkedMany.
+ */
+export async function startFacts(db: Db, numbers: readonly number[]): Promise<Map<number, { number: number; isPull: boolean; state: string; labels: string[]; byHand: boolean }>> {
+  if (!numbers.length) return new Map();
+  const { rows } = await db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [[...new Set(numbers)]]);
+  return new Map(
+    rows.map((row) => [row.number, { number: row.number, isPull: row.is_pull, state: toLinked(row).state, labels: names(row.labels), byHand: !row.is_pull && byHand(row.title, row.labels) }]),
+  );
 }
 
 const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);

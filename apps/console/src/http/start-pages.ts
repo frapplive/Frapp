@@ -400,8 +400,9 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   if (data.refusal && !data.starts.length && !data.agents.length) return "";
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
-  // An account with no room this hour, or at its usage limit, is offered but cannot be pressed: the start would be refused.
-  const full = (account: Account) => !account.room || isLimited(account, now);
+  // An account with no room this hour for a plan or build (its last starts are kept for Hub answers, starts.ts ANSWER_RESERVE),
+  // or at its usage limit, is offered but cannot be pressed: the start would be refused.
+  const full = (account: Account) => !account.planRoom || isLimited(account, now);
   const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;

@@ -313,7 +313,7 @@ Forward to is also the one dialog that holds a list, as Search is: a search line
 - One setting that is on or off, and saves the moment it is pressed: no Save beside it (rulebook § 9).
 - On wears the chapter's colour, since a switch that is on is a thing that is on (principle 25); off is a quiet track.
 - It has no words of its own: the row it sits in names it, and `label` says the same to a screen reader.
-- The phone has none yet; when it needs one, the name and the look are these.
+- On the phone it is the system's own switch in the same colours, first needed by a channel's details at the top of Members (#7038).
 
 ### UnsavedGuard
 

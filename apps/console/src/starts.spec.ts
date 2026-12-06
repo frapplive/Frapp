@@ -7,7 +7,7 @@ import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { setupDialog } from "./http/start-pages.js";
-import { createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { ANSWER_RESERVE, createFire, createStarts, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -491,8 +491,8 @@ describe("the tools for starting agents", () => {
 
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
-        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
-        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
+        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, plan_room_this_hour: STARTS_AN_HOUR - ANSWER_RESERVE, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
+        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, plan_room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, usage: NO_USAGE, limit: null },
       ],
       plans_waiting: [],
     });
