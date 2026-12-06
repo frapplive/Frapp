@@ -237,22 +237,29 @@ describe("what a plan's card says will change", () => {
   it("is refused past 6 changes, a side over 40 characters, 3 lines, a bad state or a long outcome, and leaves nothing on the issue", async () => {
     const { run, github, cards } = await desk();
     const row = { what: "Checks", now: "2 failed", after: "All pass" };
+    // The tool's own shape holds the same limits it shows a client, so a refusal names the real one.
+    const outcome = "Checks pass";
     const refusals: [Record<string, unknown>, RegExp][] = [
-      [{ changes: Array.from({ length: 7 }, () => row) }, /"changes" has 7 rows; the most is 6/],
-      [{ changes: [{ ...row, now: "x".repeat(41) }] }, /"changes" 1 "now" is 41 characters; the most is 40\. A short label, not a sentence/],
-      [{ you_will_see: ["one", "two", "three", "four"] }, /"you_will_see" has 4 lines; the most is 3/],
-      [{ you_will_see: ["x".repeat(61)] }, /"you_will_see" 1 is 61 characters; the most is 60/],
-      [{ changes: [{ ...row, now_state: "purple" }] }, /now_state" is not one of: conflict, failing, running, green, queued, merged, none/],
-      [{ outcome: "x".repeat(101) }, /"outcome" is too long/],
-      [{ size: { where: "elsewhere" } }, /"size where" is not one of: console, members/],
+      [{ outcome, changes: Array.from({ length: 7 }, () => row) }, /"changes" is too long: the most is 6/],
+      [{ outcome, changes: [{ ...row, now: "x".repeat(41) }] }, /"changes 1 now" is too long: the most is 40 characters/],
+      [{ outcome, you_will_see: ["one", "two", "three", "four"] }, /"you_will_see" is too long: the most is 3/],
+      [{ outcome, you_will_see: ["x".repeat(61)] }, /"you_will_see 1" is too long: the most is 60 characters/],
+      [{ outcome, changes: [{ ...row, now_state: "purple" }] }, /now_state" is not one of: conflict, failing, running, green, queued, merged, none/],
+      [{ outcome: "x".repeat(101) }, /"outcome" is too long: the most is 100 characters/],
+      [{ outcome, size: { where: "elsewhere" } }, /"size where" is not one of: console, members/],
+      // Facts with no outcome would be kept and never drawn.
+      [{ changes: [row], size: { files: 3 } }, /drawn under an "outcome"/],
     ];
     for (const [extra, said] of refusals) {
       await expect(run("post_plan", "planner", { issue: 1, plan: "A plan.", ...extra })).rejects.toThrow(said);
     }
     expect(github.comments.size).toBe(0);
     expect(await cards.open()).toEqual([]);
-    // The same rules outside a call.
-    expect(() => planFacts({ changes: [{ ...row, after_state: "nope" }] })).toThrow(NotValid);
+    // The same rules outside a call, each saying how to fix it.
+    expect(() => planFacts({ outcome: "x", changes: [{ ...row, after_state: "nope" }] })).toThrow(NotValid);
+    expect(() => planFacts({ outcome: "x", changes: Array.from({ length: 7 }, () => row) })).toThrow(/"changes" has 7 rows; the most is 6/);
+    expect(() => planFacts({ outcome: "x", changes: [{ ...row, now: "x".repeat(41) }] })).toThrow(/"changes" 1 "now" is 41 characters; the most is 40\. A short label, not a sentence/);
+    expect(() => planFacts({ outcome: "x", you_will_see: ["a", "b", "c", "d"] })).toThrow(/"you_will_see" has 4 lines; the most is 3/);
   });
 
   it("is kept with the card, and the pull request is read from the copy: the one named, else the open one that closes the issue", async () => {
@@ -276,6 +283,11 @@ describe("what a plan's card says will change", () => {
     await run("post_plan", "planner", { issue: 2, plan: "New work.", outcome: "A thin scroll bar", size: { files: 4, lines: 300, migrations: 0, where: "console" } });
     const [newest] = await cards.open();
     expect(newest).toMatchObject({ issue: 2, pull: null, facts: { outcome: "A thin scroll bar", size: { files: 4, lines: 300, migrations: 0, where: "console" }, changes: [], youWillSee: [] } });
+
+    // A pull request the plan names is the one shown, even when its body closes nothing.
+    await run("post_plan", "planner", { issue: 2, plan: "Fix up #10.", outcome: "Land it", pull: 10 });
+    const [named] = await cards.open();
+    expect(named).toMatchObject({ issue: 2, facts: { pull: 10 }, pull: { number: 10, additions: 120, deletions: 30, files: 7 } });
   });
 });
 
@@ -546,7 +558,11 @@ describe("the Inbox page", () => {
       ["a".repeat(40), NOON],
     );
     await run("post_plan", "planner", { issue: 1, plan: "Merge main.", question: "Merge main into #10?", options: THREE, recommended_because: "It is the whole job.", ...FIX_UP });
-    await run("post_plan", "planner-2", { issue: 2, plan: "New work.", outcome: "A thin scroll bar, only on hover", changes: [{ what: "Message list", now: "Windows bar with arrows", after: "Thin bar, only on hover" }], size: { files: 4, lines: 300, migrations: 1, where: "console" } });
+    const SECOND = [
+      { label: "Hold", effect: "Starts nothing." },
+      { label: "Build it", effect: "Starts the build.", recommended: true, builds: true },
+    ];
+    await run("post_plan", "planner-2", { issue: 2, plan: "New work.", options: SECOND, recommended_because: "Small.", outcome: "A thin scroll bar, only on hover", changes: [{ what: "Message list", now: "Windows bar with arrows", after: "Thin bar, only on hover" }], size: { files: 4, lines: 300, migrations: 1, where: "console" } });
     const html = await (await browser.get("/inbox")).text();
     const fix = html.slice(html.indexOf('id="card-1"'), html.indexOf("</article>", html.indexOf('id="card-1"')));
     const parts = [
@@ -585,6 +601,8 @@ describe("the Inbox page", () => {
     expect(fresh).toMatch(/<span class="v">1<\/span><span class="w">Migration<\/span>/);
     // Without a pull request read, lines have no meter.
     expect(fresh).not.toContain('class="mtr"');
+    // The recommended answer comes first, and still answers with its own number.
+    expect([...fresh.matchAll(/name="option" value="(\d)"/g)].map((found) => found[1])).toEqual(["2", "1"]);
 
     // A pressed answer on the new card starts its build as on any card.
     expect((await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" })).status).toBe(303);
@@ -592,7 +610,7 @@ describe("the Inbox page", () => {
 
   it("keeps the layout every card had for a plan posted without an outcome", async () => {
     const { run, browser } = await app();
-    await run("post_plan", "planner", { issue: 1, plan: "Plain.", changes: [{ what: "Checks", now: "Red", after: "Green" }] });
+    await run("post_plan", "planner", { issue: 1, plan: "Plain." });
     const html = await (await browser.get("/inbox")).text();
     expect(html).toContain('<article class="cd" id="card-1"');
     expect(html).not.toContain('class="cd cdf"');
@@ -609,6 +627,15 @@ describe("the Inbox page", () => {
     expect(textOf(await (await browser.get("/inbox")).text())).toContain("Inbox");
     const moved = await browser.get("/needs-you");
     expect([moved.status, moved.headers.get("location")]).toEqual([301, "/inbox"]);
+  });
+
+  it("takes an answer pressed on a page drawn before the rename, at its old address", async () => {
+    const { run, browser, fired } = await app();
+    await run("post_plan", "planner", { issue: 1, plan: "A plan." });
+    const html = await (await browser.get("/inbox")).text();
+    const pressed = await browser.post("/needs-you/1/answer", { csrf: csrfOf(html), option: "1" });
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/inbox?done=answered"]);
+    expect(fired).toHaveLength(1);
   });
 
   it("needs the form's token, takes only the card's options, and says a refusal on the card", async () => {

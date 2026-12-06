@@ -137,6 +137,9 @@ interface FactsAsk {
   size?: { files?: number | undefined; lines?: number | undefined; migrations?: number | undefined; where?: string | undefined } | undefined;
 }
 
+/** True when the facts say anything a card would draw. */
+const saysAnything = (facts: PlanFacts) => facts.outcome !== null || facts.changes.length > 0 || facts.youWillSee.length > 0 || facts.pull !== null || facts.size !== null;
+
 const stateOf = (sent: string | undefined, where: string): ChangeState | null => {
   if (sent === undefined) return null;
   const found = CHANGE_STATES.find((state) => state === sent);
@@ -176,11 +179,11 @@ export function planFacts(ask: FactsAsk = {}): PlanFacts {
     size = { files: ask.size.files ?? null, lines: ask.size.lines ?? null, migrations: ask.size.migrations ?? null, where };
     if (Object.values(size).every((value) => value === null)) size = null;
   }
-  return { outcome, changes, youWillSee: lines, pull: ask.pull ?? null, size };
+  const facts = { outcome, changes, youWillSee: lines, pull: ask.pull ?? null, size };
+  // The card draws them only around an outcome, its headline: without one they would be kept and never shown.
+  if (!outcome && saysAnything(facts)) throw new NotValid('"changes", "you_will_see", "pull" and "size" are drawn under an "outcome". Add one line of what is true once it lands.');
+  return facts;
 }
-
-/** True when the facts say anything a card would draw. */
-const saysAnything = (facts: PlanFacts) => facts.outcome !== null || facts.changes.length > 0 || facts.youWillSee.length > 0 || facts.pull !== null || facts.size !== null;
 
 /**
  * Writes what a plan says will change onto the card it was posted with. Kept
@@ -336,8 +339,7 @@ const toCard = (row: CardRecord): Card => ({
   planId: row.plan_id === null ? null : Number(row.plan_id),
   planBody: row.plan_body,
   question: row.question,
-  // One driver hands jsonb back read, another as its text.
-  options: typeof row.options === "string" ? (JSON.parse(row.options) as CardOption[]) : row.options,
+  options: jsonOf(row.options) ?? [],
   reason: row.reason,
   state: row.state,
   answerOption: row.answer_option,

@@ -56,8 +56,10 @@ export function createCardRoutes(host: CardHost) {
         await showList(response, session, 200);
         return true;
       }
+      // A form drawn by a page from before the Inbox was renamed (#7054) still posts to /needs-you/…: a 301 would turn its
+      // press into a GET and lose it, so those addresses are taken here too.
       // "Granted" on a gap (gaps.ts): its account's person or the owner says it can now be reached.
-      const granting = /^\/inbox\/gaps\/(\d{1,12})\/granted$/.exec(path);
+      const granting = /^\/(?:inbox|needs-you)\/gaps\/(\d{1,12})\/granted$/.exec(path);
       if (granting && posting) {
         await host.requireCsrf(request, session);
         const person = personFor(config, session);
@@ -76,7 +78,7 @@ export function createCardRoutes(host: CardHost) {
         return true;
       }
       // "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now.
-      const releasing = /^\/inbox\/stalls\/(\d{1,9})\/release$/.exec(path);
+      const releasing = /^\/(?:inbox|needs-you)\/stalls\/(\d{1,9})\/release$/.exec(path);
       if (releasing && posting) {
         await host.requireCsrf(request, session);
         const acts = host.acts();
@@ -99,7 +101,7 @@ export function createCardRoutes(host: CardHost) {
         redirect(response, released ? to : again(to));
         return true;
       }
-      const answering = /^\/inbox\/(\d{1,12})\/answer$/.exec(path);
+      const answering = /^\/(?:inbox|needs-you)\/(\d{1,12})\/answer$/.exec(path);
       if (!answering || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const id = Number(answering[1]);

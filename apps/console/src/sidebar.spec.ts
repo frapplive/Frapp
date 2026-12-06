@@ -161,6 +161,8 @@ describe("the sidebar", () => {
       { id: "a", text: "Burner Account #6861", dot: false },
     ]);
     expect(textOf(side)).toContain("Agents 3");
+    // The dot is named for what it means: the agent waits on the reader (#7054 renamed "Needs you").
+    expect(side).toContain('<span class="sbd" role="img" aria-label="Waiting on you" title="Waiting on you"></span>');
     // On an agent's own page, its row is the one marked.
     const own = sidebarOf(await (await browser.get(`/agents/${sessionId("b")}`)).text());
     expect(own).toContain(`<a class="sbr" href="/agents/${sessionId("b")}" aria-current="page">`);

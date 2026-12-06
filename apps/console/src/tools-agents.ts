@@ -187,21 +187,21 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         },
       },
       recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend. Needed with options.", max: 1000, optional: true },
-      outcome: { type: "string", description: 'What is true once the work lands, in one plain line of 100 characters at most: "Bring Hub answers part 2 up to date with main, then land it". Not a question. The card\'s headline.', max: 400, optional: true },
+      outcome: { type: "string", description: 'What is true once the work lands, in one plain line of 100 characters at most: "Bring Hub answers part 2 up to date with main, then land it". Not a question. The card\'s headline, and needed for changes, you_will_see, pull and size to show.', max: 100, optional: true },
       changes: {
         type: "list",
         description: "What changes, one row per thing, its state now and after: at most 6. Each of what, now and after is a short label of 40 characters at most, never a sentence. For a fix-up, the pull request's conflict, checks, migration, queue; for new work, the pieces a person sees.",
-        most: 12,
+        most: 6,
         optional: true,
         of: {
-          what: { type: "string", description: 'The thing that changes: "Checks", "Message list".', max: 200 },
-          now: { type: "string", description: 'Its state now: "2 failed", "Windows bar with arrows".', max: 200 },
-          after: { type: "string", description: 'Its state after: "All pass", "Thin bar, only on hover".', max: 200 },
+          what: { type: "string", description: 'The thing that changes: "Checks", "Message list". A short label, never a sentence.', max: 40 },
+          now: { type: "string", description: 'Its state now: "2 failed", "Windows bar with arrows". A short label, not why.', max: 40 },
+          after: { type: "string", description: 'Its state after: "All pass", "Thin bar, only on hover". A short label, not how.', max: 40 },
           now_state: { type: "string", description: "The symbol drawn for now, when the state is one of these.", enum: CHANGE_STATES, optional: true },
           after_state: { type: "string", description: "The symbol drawn for after.", enum: CHANGE_STATES, optional: true },
         },
       },
-      you_will_see: { type: "strings", description: "What a person will see once it lands: at most 3 lines of about eight words (60 characters).", most: 6, max: 400, optional: true },
+      you_will_see: { type: "strings", description: "What a person will see once it lands: at most 3 lines of about eight words (60 characters).", most: 3, max: 60, optional: true },
       pull: { type: "integer", description: "The pull request the plan works on. Left out, the card shows the open one that closes the issue, if any.", min: 1, optional: true },
       size: {
         type: "object",
@@ -231,12 +231,18 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       context.commented(found.number);
       // The words are kept here too: a yes is to this text, not to whatever comment says it is a plan.
       const plan = await desk.planPosted(found.number, words, { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session?.id ?? null }, card);
-      await describePlanCard(context.db, plan, facts);
+      // The plan, its comment and its card are made; a failure here leaves the card in the layout without them, so the
+      // post is not reported as failed (a second post would make a second plan).
+      const factsKept = await describePlanCard(context.db, plan, facts).then(
+        () => true,
+        () => false,
+      );
       return {
         issue: found.number,
         plan,
         state: "waiting",
         card: { question: card.question, options: card.options.map((option) => option.label) },
+        ...(factsKept ? {} : { facts_kept: false, facts_note: "The card was posted without its outcome, changes and size: they could not be stored. Its question and options show." }),
         next: "Check in as waiting_for_review and stop. Do not start the build yourself.",
       };
     },

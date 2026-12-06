@@ -114,7 +114,8 @@ function tiles(card: Card): string {
   const size = card.facts.size;
   const pull = card.pull;
   const read = pull && pull.additions !== null && pull.deletions !== null ? { added: pull.additions, removed: pull.deletions } : null;
-  const files = size?.files ?? pull?.files ?? null;
+  // A pull request read from GitHub says its own size; the plan's estimate is for work not yet in one.
+  const files = read ? (pull?.files ?? null) : (size?.files ?? null);
   const lines = read ? read.added + read.removed : (size?.lines ?? null);
   const all = [
     files !== null ? tile(count(files), files === 1 ? "File" : "Files") : "",

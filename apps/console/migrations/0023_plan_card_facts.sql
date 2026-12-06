@@ -3,7 +3,7 @@
 --
 -- outcome: one line on what is true once the work lands, the card's
 -- headline instead of its question.
--- changes: up to six {what, now, after, now_state, after_state}: one row
+-- changes: up to six {what, now, after, nowState, afterState}: one row
 -- per thing that changes, its state now and after. A state is one of the
 -- console's status symbols (cards.ts CHANGE_STATES).
 -- you_will_see: up to three short lines of what a person will see.

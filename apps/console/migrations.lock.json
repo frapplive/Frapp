@@ -21,5 +21,5 @@
   "0020_hub_reply_parts.sql": "50673f35d1051d906ca31a0d982c48dd0693d35b59715087aed951ecf549bad1",
   "0021_form_once.sql": "b228362ce42e9716641816154ccdd1f070bb87883dc0b81d47d3ad0bcd89444d",
   "0022_hub_follow_ups.sql": "b3604c0bbc07b4e22172daafa1f3ec0f7aba9d2dc641ec9674ad936ccfab99ac",
-  "0023_plan_card_facts.sql": "e7c57b4a15b5a31b28c715e4c4daace8d753a8bf7f1ad34fd9834959327fe0c2"
+  "0023_plan_card_facts.sql": "a149c89584a775021e01d770cb8b57b49942ce38319d296babf619b6da799aed"
 }
