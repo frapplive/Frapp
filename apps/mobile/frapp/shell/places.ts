@@ -93,9 +93,11 @@ export const SHELL_PATHS = {
 
 /**
  * The path of one channel's conversation, `/x/channel?channel=<id>`, named
- * by the parameter a chat link carries. Only the Chat tab's rows open it so
- * far: a chat link still opens today's thread (`app/(app)/chat.tsx`) until a
- * later step of #6851 points it here.
+ * by the parameter a chat link carries. The Chat tab's rows open it, and so
+ * does a chat link tapped in a message there (`frapp/chat/open-link.ts`); a
+ * chat link opened anywhere else (a notification, the system) still opens
+ * today's thread (`app/(app)/chat.tsx`) until a later step of #6851 points
+ * it here.
  */
 export function channelPath(channelId: string): string {
   return `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;

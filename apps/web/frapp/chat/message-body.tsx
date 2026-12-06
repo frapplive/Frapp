@@ -1,18 +1,20 @@
 "use client";
 
-import { memo } from "react";
+import { memo, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
-import { splitEmoji } from "@repo/chat-core/emoji-image";
 import { isSafeHref } from "@repo/chat-core/links";
 import {
+  MESSAGE_EMOJI_ELEMENT,
   MESSAGE_RENDER_ELEMENTS,
+  emojiOf,
   layOutMessageBody,
   remarkBareUrls,
   remarkDepthCap,
   remarkMentionChips,
   remarkMessageTitles,
   remarkTaskMentions,
+  rehypeEmojiImages,
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
@@ -33,13 +35,8 @@ import { TaskPill } from "./task-pill";
 
 const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
 
-/**
- * The element an emoji in the words becomes, for `Emoji` to draw as its
- * Noto image (#6735). Raw HTML is never parsed, so only
- * `rehypeEmojiImages` makes one; it is allowed after the layout has run.
- */
-const EMOJI_TAG = "span";
-const RENDERED = [...MESSAGE_RENDER_ELEMENTS, EMOJI_TAG];
+/** The words' own elements, and the one an emoji becomes (#6735). */
+const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
 
 const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
 const MENTION_CLASS =
@@ -63,35 +60,16 @@ function rehypeMessageFlow({ source }: { source: string }) {
   };
 }
 
-/**
- * Each emoji in the words, outside code, becomes an `EMOJI_TAG` holding it.
- * Runs after `rehypeMessageFlow`, so the shared layout reads the words as
- * every other client does.
- */
-function rehypeEmojiImages() {
-  const mark = (node: HastNode): void => {
-    if (!node.children) return;
-    if (node.type === "element" && node.tagName === "code") return;
-    node.children = node.children.flatMap((child): HastNode[] => {
-      if (child.type !== "text" || !child.value) {
-        mark(child);
-        return [child];
-      }
-      const parts = splitEmoji(child.value);
-      if (!parts.some((part) => part.kind === "emoji")) return [child];
-      return parts.map((part) =>
-        part.kind === "text"
-          ? { type: "text", value: part.text }
-          : {
-              type: "element",
-              tagName: EMOJI_TAG,
-              properties: { dataEmoji: part.emoji },
-              children: [{ type: "text", value: part.emoji }],
-            },
-      );
-    });
-  };
-  return mark;
+/** Only `rehypeEmojiImages` makes this element: an emoji in the words. */
+function EmojiElement({
+  node,
+  children,
+}: {
+  node?: unknown;
+  children?: ReactNode;
+}) {
+  const emoji = emojiOf(node as HastNode | undefined);
+  return emoji ? <Emoji emoji={emoji} /> : <>{children}</>;
 }
 
 export const MessageBody = memo(function MessageBody({
@@ -165,14 +143,7 @@ export const MessageBody = memo(function MessageBody({
         mark: ({ className, children }) => (
           <mark className={className}>{children}</mark>
         ),
-        span: ({ node, children }) => {
-          const emoji = node?.properties?.dataEmoji;
-          return typeof emoji === "string" ? (
-            <Emoji emoji={emoji} />
-          ) : (
-            <>{children}</>
-          );
-        },
+        [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
         pre: ({ children }) => <>{children}</>,
       }}
     >
