@@ -14,6 +14,13 @@
  * table (a meter says its one value in the label). The marks stretch
  * to the width they are given at a fixed height, and the words sit in HTML
  * beside them, so nothing is squashed and nothing scrolls sideways.
+ *
+ * Two kinds are not day charts and keep only some of these rules. A funnel
+ * has no value axis (each step's count is written under its bar) and draws
+ * "No data yet" in place of its bars when every step is zero; it is still
+ * `role="img"` with its fact and a hidden table. A cell bar sits inside a
+ * table cell beside its number: the table is what a screen reader walks, so
+ * the bar is drawn for the eye only.
  */
 
 import { count, escapeHtml } from "./text.js";
@@ -59,6 +66,17 @@ export const CHART_STYLES = `
 .ups{display:flex;gap:2px;height:22px;min-width:0}
 .ups .uc{flex:1 1 0;min-width:2px;border-radius:2px}
 .u0{background:var(--s0)}.u1{background:var(--ok)}.u2{background:var(--warn)}.u3{background:var(--bad)}
+.mfn{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
+.mfn .fr{display:flex;align-items:flex-end;gap:4px;min-width:0}
+.mfn .fs{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.mfn .fb{display:block;width:100%;height:72px;border-bottom:1px solid var(--line2)}
+.mfn .fb svg{display:block;width:100%;height:100%;stroke:none}
+.mfn .fv{font-size:15px;font-weight:700;color:#f5f5f5;font-variant-numeric:tabular-nums}
+.mfn .fw{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.mfn .fa{flex:none;align-self:center;display:flex;flex-direction:column;align-items:center;font-size:11px;line-height:14px;color:var(--mut2);font-variant-numeric:tabular-nums}
+.mfn .nd{color:var(--mut2);font-size:13px;text-align:center;padding:24px 0}
+.mcb{display:flex;flex-direction:column;gap:3px;min-width:0}
+.mcb svg{display:block;width:100%;height:5px;border-radius:3px;background:var(--line);stroke:none}
 @media (max-width:420px){
 .ch .tk .t2{visibility:hidden}
 }
@@ -351,4 +369,53 @@ export function uptimeStrip(days: readonly { day: string; checks: number; ups: n
     })
     .join("");
   return `<div class="ups" role="group" aria-label="${escapeHtml(`${name}, uptime by day over ${days.length} days`)}">${cells}</div>`;
+}
+
+/** "−40%": how much the next step kept against the one before it; "—" when the one before had none. */
+export function dropWord(before: number, after: number): string {
+  if (before <= 0) return "—";
+  const change = Math.round(((after - before) / before) * 100);
+  return change === 0 ? "0%" : `${change > 0 ? "+" : "−"}${Math.abs(change)}%`;
+}
+
+/**
+ * A funnel: one bar per step with its count and word under it, and the
+ * change between two steps written on the arrow between them, in the
+ * colour of the account it belongs to (`seriesOf`).
+ */
+export function funnel(steps: readonly { word: string; value: number }[], { name }: { name: string }): string {
+  const key = seriesOf(name);
+  const most = Math.max(0, ...steps.map((step) => step.value));
+  const first = steps[0]?.value ?? 0;
+  const last = steps.at(-1)?.value ?? 0;
+  const said = most
+    ? `${name}: ${steps.map((step) => `${plain(step.value)} ${step.word.toLowerCase()}`).join(", ")}` + (first ? `; ${Math.round((last / first) * 100)}% of ${steps[0]?.word.toLowerCase()} reached ${steps.at(-1)?.word.toLowerCase()}` : "")
+    : `${name}: no data yet`;
+  const table = hiddenTable(name, ["Step", "Count"], steps.map((step) => [step.word, step.value]));
+  if (!most) return `<figure class="mfn" role="img" aria-label="${escapeHtml(said)}"><div class="nd" aria-hidden="true">No data yet</div></figure>${table}`;
+  const bars = steps
+    .map((step, index) => {
+      const tall = step.value > 0 ? Math.max(2, (step.value / most) * 100) : 0;
+      const arrow = index ? `<span class="fa"><span>→</span><span>${escapeHtml(dropWord(steps[index - 1]?.value ?? 0, step.value))}</span></span>` : "";
+      return (
+        arrow +
+        `<div class="fs"><span class="fb"><svg viewBox="0 0 10 100" preserveAspectRatio="none">${tall ? `<rect class="k${key}" x="1" y="${(100 - tall).toFixed(2)}" width="8" height="${tall.toFixed(2)}"/>` : ""}</svg></span>` +
+        `<span class="fv">${plain(step.value)}</span><span class="fw">${escapeHtml(step.word)}</span></div>`
+      );
+    })
+    .join("");
+  return `<figure class="mfn" role="img" aria-label="${escapeHtml(said)}"><div class="fr" aria-hidden="true">${bars}</div></figure>${table}`;
+}
+
+/**
+ * A count drawn as a bar inside its table cell, so rows compare at a
+ * glance. The number is the cell's words; the bar is drawn for the eye only,
+ * since the table it sits in is already what a screen reader walks.
+ */
+export function cellBar(value: number, most: number, { name, text }: { name: string; text?: string }): string {
+  const share = most > 0 ? Math.min(1, Math.max(0, value / most)) : 0;
+  return (
+    `<span class="mcb"><span class="num">${escapeHtml(text ?? plain(value))}</span>` +
+    `<svg viewBox="0 0 100 5" preserveAspectRatio="none" aria-hidden="true">${share > 0 ? `<rect class="k${seriesOf(name)}" x="0" y="0" width="${(share * 100).toFixed(2)}" height="5"/>` : ""}</svg></span>`
+  );
 }
