@@ -33,7 +33,7 @@ import {
   type EventTimingFields,
 } from "@repo/validation";
 import { parseInstant } from "@repo/formatting";
-import { isRecord, str } from "@/lib/more/narrow";
+import { isRecord, num, str } from "@/lib/more/narrow";
 import { isCurrentOrUpcoming, sortEventsByStart } from "./format";
 
 /**
@@ -220,9 +220,6 @@ export interface MintedCheckInToken {
   rotatesInMs: number;
 }
 
-const isFiniteNumber = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
-
 /**
  * The s22 mint result (`useMintCheckInToken`: the response and when it was
  * asked for). The response is typed from the contract (#3445), but a 2xx can
@@ -237,8 +234,8 @@ export function selectMintedToken(
   if (!data || !isRecord(response)) return null;
   const qrPayload = str(response, "qrPayload");
   const manualCode = str(response, "manualCode");
-  const rotatesInMs = response.rotatesInMs;
-  if (!qrPayload || !manualCode || !isFiniteNumber(rotatesInMs)) return null;
+  const rotatesInMs = num(response, "rotatesInMs");
+  if (!qrPayload || !manualCode || rotatesInMs === null) return null;
   const { monotonic, wall } = data.requestedAt;
   return {
     qrPayload,

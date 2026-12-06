@@ -134,9 +134,11 @@ export class CheckInScreenResultDto {
 /**
  * The rotating check-in code for the host display (s22), as
  * `GET /v1/events/:eventId/attendance/check-in-token` returns it. Every field
- * is required so the shipped-build contract check (`check:api-breaking:shipped`)
- * reports renaming or dropping one as breaking: installed phones draw the QR
- * and the countdown from them.
+ * is required, so oasdiff reports renaming or dropping one as breaking:
+ * installed phones draw the QR and the countdown from them. The blocking
+ * shipped-build check (`check:api-breaking:shipped`) sees that only once a
+ * store build made from a contract with this schema is recorded; until then
+ * `minted-check-in-token.contract.spec.ts` pins the fields.
  */
 export class MintedCheckInTokenDto implements MintedCheckInToken {
   @ApiProperty({
