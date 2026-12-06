@@ -21,6 +21,15 @@ const state = vi.hoisted(() => ({
     unblocked: new Set<string>(),
     cleared: new Set<string>(),
   },
+  permissions: [] as string[],
+  saved: new Set<string>(),
+  bookmark: vi.fn(async () => undefined),
+  unbookmark: vi.fn(async () => undefined),
+  report: vi.fn<
+    (input: unknown, handlers: { onSuccess: (result: unknown) => void }) => void
+  >(),
+  markUnread: vi.fn(),
+  copied: [] as string[],
   /** The channel's members `useChannelMembers` read, and whether it ran. */
   members: undefined as unknown[] | undefined,
   membersEnabled: [] as boolean[],
@@ -36,9 +45,13 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", async () => {
-  const { reactNativeStub, RenderingFlatList } =
+  const { reactNativeStub, RenderingFlatList, RenderingSectionList } =
     await import("@/test/react-native-stub");
-  return { ...reactNativeStub, FlatList: RenderingFlatList };
+  return {
+    ...reactNativeStub,
+    FlatList: RenderingFlatList,
+    SectionList: RenderingSectionList,
+  };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
@@ -86,6 +99,12 @@ vi.mock("@repo/hooks", async () => {
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
     useChapterAccent: () => null,
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useBookmarkedMessageIds: () => state.saved,
+    useBookmarkMessage: () => ({ mutateAsync: state.bookmark }),
+    useUnbookmarkMessage: () => ({ mutateAsync: state.unbookmark }),
+    useReportMessage: () => ({ mutate: state.report, isPending: false }),
+    CHAT_REPORT_DETAILS_MAX_LENGTH: 500,
     useChatBackground: (channelId: string | null) => ({
       data: channelId ? state.background[channelId] : undefined,
     }),
@@ -135,12 +154,18 @@ vi.mock("@repo/hooks", async () => {
     ) => ({
       ...(state.cursorActive.push(active), {}),
       markRead: state.markRead,
-      markUnread: vi.fn(),
+      markUnread: state.markUnread,
       stamped: null,
     }),
     useConversationOpenMark: () => state.mark,
   };
 });
+vi.mock("expo-clipboard", () => ({
+  setStringAsync: async (text: string) => {
+    state.copied.push(text);
+    return true;
+  },
+}));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
@@ -176,14 +201,27 @@ import {
   CHANNEL_DEFAULT_LEVEL_LABELS,
   CHANNEL_LIST_WORDS,
   CHANNEL_VIEW_WORDS,
+  CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
+  MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   moreLabel,
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
 } from "@repo/validation";
+import {
+  DELETE_MESSAGE_CONFIRM_LABEL,
+  DELETE_MESSAGE_CONFIRM_TITLE,
+} from "@repo/chat-core/message-actions";
+import {
+  REPORT_FORM_TITLE,
+  REPORT_REASON_OPTIONS,
+  REPORT_SEND_LABEL,
+  REPORT_SENT_TITLE,
+} from "@repo/chat-core/report-copy";
+import { PHONE_QUICK_ROW } from "@/lib/chat/emoji-choices";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -299,10 +337,15 @@ describe("a channel on the phone", () => {
       unreact: vi.fn(async () => undefined),
       reactionError: null,
       clearReactionError: vi.fn(),
+      setPinned: vi.fn(async () => undefined),
+      remove: vi.fn(async () => undefined),
       act: vi.fn(async () => undefined),
       actionError: null,
       clearActionError: vi.fn(),
     };
+    state.permissions = [];
+    state.saved = new Set();
+    state.copied = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -594,6 +637,279 @@ describe("a channel on the phone", () => {
     expect(state.chat.clearReactionError).toHaveBeenCalled();
   });
 
+  /** #6978: press and hold on a message opens its sheet, web's menu. */
+  describe("a message's press-and-hold sheet", () => {
+    const holdOn = async (words: string) => {
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes(words),
+      );
+      if (!row) throw new Error(`No row holding "${words}"`);
+      await act(async () => row.props.onLongPress());
+    };
+    const rows = () =>
+      pressables()
+        .filter((node) => node.props.accessibilityRole === "menuitem")
+        .map((node) => node.props.accessibilityLabel as string);
+
+    it("lists web's rows for someone else's message, Report last", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(rows()).toEqual([
+        MESSAGE_MENU_WORDS.replyInThread,
+        MESSAGE_MENU_WORDS.copyText,
+        MESSAGE_MENU_WORDS.save,
+        MESSAGE_MENU_WORDS.markUnread,
+        MESSAGE_MENU_WORDS.copyLink,
+        MESSAGE_MENU_WORDS.report,
+      ]);
+    });
+
+    it("gives a moderator Pin and Delete on their own, and Saved reads back", async () => {
+      state.permissions = ["channels:manage"];
+      const own = state.chat.messages as ChatMessage[];
+      state.saved = new Set([own[2]!.id]);
+      await draw();
+      await holdOn("Count me in");
+      expect(rows()).toEqual([
+        MESSAGE_MENU_WORDS.replyInThread,
+        MESSAGE_MENU_WORDS.copyText,
+        MESSAGE_MENU_WORDS.saved,
+        MESSAGE_MENU_WORDS.pin,
+        MESSAGE_MENU_WORDS.copyLink,
+        MESSAGE_MENU_WORDS.delete,
+      ]);
+    });
+
+    it("lights the held message while its sheet is up", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      const held = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes("Who's driving"),
+      );
+      const flat = Object.assign(
+        {},
+        ...(held!.props.style as unknown[]).flat(Infinity).filter(Boolean),
+      ) as { backgroundColor?: string };
+      expect(flat.backgroundColor).toBe(color.held);
+    });
+
+    it("pushes the message's thread from Reply in a thread, and offers none in a direct conversation", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.replyInThread);
+      expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+        "/x/thread?channel=ch1&thread=m1",
+      );
+      act(() => tree?.unmount());
+      state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(rows()).not.toContain(MESSAGE_MENU_WORDS.replyInThread);
+    });
+
+    it("copies the message's link and says so", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.copyLink);
+      expect(state.copied[0]).toContain("m1");
+      expect(state.toasts).toContain(MESSAGE_MENU_WORDS.linkCopied);
+    });
+
+    it("marks unread from the message, and saves it", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.markUnread);
+      expect(state.markUnread).toHaveBeenCalledWith("m1");
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.save);
+      expect(state.bookmark).toHaveBeenCalledWith("m1");
+    });
+
+    it("asks before it deletes, then deletes", async () => {
+      await draw();
+      await holdOn("Count me in");
+      await press(MESSAGE_MENU_WORDS.delete);
+      expect(state.chat.remove).not.toHaveBeenCalled();
+      expect(screenText(tree!)).toContain(DELETE_MESSAGE_CONFIRM_TITLE);
+      await press(DELETE_MESSAGE_CONFIRM_LABEL);
+      expect(state.chat.remove).toHaveBeenCalledWith("m3");
+    });
+
+    it("reacts from the quick row, and from the picker", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(CHAT_PICKER_WORDS.reactWith("👍"));
+      expect(state.chat.react).toHaveBeenCalledWith("m1", "👍");
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.react);
+      // The search narrows the grid to a few cells the stand-in list draws.
+      const search = tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.accessibilityLabel === CHAT_PICKER_WORDS.searchEmoji,
+      )[0]!;
+      await act(async () => search.props.onChangeText("fire"));
+      await press("fire");
+      expect(state.chat.react).toHaveBeenCalledWith("m1", "🔥");
+    });
+
+    it("copies a message's words, but not a forward the viewer's block list hides", async () => {
+      state.blockState = { ...state.blockState, ids: new Set(["u9"]) };
+      state.chat = {
+        ...state.chat,
+        messages: [
+          message("u1", "Dues are due Friday", "2026-12-04T18:00:00Z"),
+          message("u1", "", "2026-12-04T18:01:00Z", {
+            forwarded_from: {
+              message_id: "orig",
+              channel_id: "ch2",
+              sender_id: "u9",
+              author_name: "Someone",
+              content: "words the viewer blocked",
+              gif: null,
+              attachment_count: 0,
+              created_at: "2026-12-04T17:00:00Z",
+              deleted: false,
+              sender_blocked: false,
+            },
+          } as Partial<ChatMessage>),
+        ],
+      };
+      await draw();
+      await holdOn("Dues are due Friday");
+      await press(MESSAGE_MENU_WORDS.copyText);
+      expect(state.copied).toEqual(["Dues are due Friday"]);
+      expect(state.toasts).toContain(MESSAGE_MENU_WORDS.copied);
+      // The forward's only words are hidden, so there is nothing to copy.
+      const forwardRow = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          node.props.accessibilityLabel !==
+            pressables().find((each) =>
+              String(each.props.accessibilityLabel).includes("Dues are due"),
+            )?.props.accessibilityLabel,
+      );
+      await act(async () => forwardRow!.props.onLongPress());
+      expect(rows()).not.toContain(MESSAGE_MENU_WORDS.copyText);
+      state.blockState = { ...state.blockState, ids: new Set() };
+    });
+
+    it("offers no Mark unread on an imported row, and no Copy link on a thread reply", async () => {
+      state.chat = {
+        ...state.chat,
+        messages: [
+          message("u1", "From the old server", "2026-12-04T18:00:00Z", {
+            kind: "imported",
+          } as Partial<ChatMessage>),
+          message("u1", "In the thread", "2026-12-04T18:01:00Z", {
+            thread_root_id: "root",
+          } as Partial<ChatMessage>),
+        ],
+      };
+      await draw();
+      await holdOn("From the old server");
+      expect(rows()).not.toContain(MESSAGE_MENU_WORDS.markUnread);
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.copyLink);
+      await holdOn("In the thread");
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.markUnread);
+      expect(rows()).not.toContain(MESSAGE_MENU_WORDS.copyLink);
+    });
+
+    it("leads with up to six frequent emoji and lights the viewer's own", async () => {
+      const held = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+        reactions: { "reaction:👍": ["u2"] },
+      } as Partial<ChatMessage>);
+      state.chat = { ...state.chat, messages: [held] };
+      await draw();
+      await holdOn("Dues are in");
+      const quick = pressables().filter((node) =>
+        String(node.props.accessibilityLabel).startsWith(
+          CHAT_PICKER_WORDS.reactWith(""),
+        ),
+      );
+      expect(quick.length).toBeGreaterThanOrEqual(4);
+      expect(quick.length).toBeLessThanOrEqual(PHONE_QUICK_ROW);
+      const thumbs = quick.find(
+        (node) =>
+          node.props.accessibilityLabel === CHAT_PICKER_WORDS.reactWith("👍"),
+      );
+      expect(thumbs?.props.accessibilityState).toEqual({ selected: true });
+      // Pressing the viewer's own takes it back.
+      await press(CHAT_PICKER_WORDS.reactWith("👍"));
+      expect(state.chat.unreact).toHaveBeenCalledWith(held.id, "👍");
+    });
+
+    it("joins the chip already there when the picker spells it its own way", async () => {
+      const held = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+        reactions: { "reaction:👍": ["u1"] },
+      } as Partial<ChatMessage>);
+      state.chat = { ...state.chat, messages: [held] };
+      await draw();
+      await holdOn("Dues are in");
+      await press(MESSAGE_MENU_WORDS.react);
+      const search = tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.accessibilityLabel === CHAT_PICKER_WORDS.searchEmoji,
+      )[0]!;
+      await act(async () => search.props.onChangeText("thumbs up"));
+      await press("thumbs up");
+      expect(state.chat.react).toHaveBeenCalledWith(held.id, "👍");
+    });
+
+    it("sends a report with its reason, then says so", async () => {
+      state.report.mockImplementation(
+        (_input: unknown, handlers: { onSuccess: (r: unknown) => void }) =>
+          handlers.onSuccess({ alreadyReported: false }),
+      );
+      await draw();
+      await holdOn("Who's driving Friday?");
+      await press(MESSAGE_MENU_WORDS.report);
+      expect(screenText(tree!)).toContain(REPORT_FORM_TITLE);
+      const reason = REPORT_REASON_OPTIONS[0]!;
+      await press(reason.label);
+      await press(REPORT_SEND_LABEL);
+      expect(state.report).toHaveBeenCalledWith(
+        { messageId: "m1", reason: reason.reason, details: "" },
+        expect.anything(),
+      );
+      expect(state.toasts.some((line) => line.startsWith(REPORT_SENT_TITLE))).toBe(
+        true,
+      );
+      expect(screenText(tree!)).not.toContain(REPORT_FORM_TITLE);
+    });
+
+    it("closes the keyboard on a tap on a message, as the list did", async () => {
+      await draw();
+      const row = pressables().find(
+        (node) =>
+          typeof node.props.onLongPress === "function" &&
+          String(node.props.accessibilityLabel).includes("Who's driving"),
+      );
+      const { Keyboard } = await import("react-native");
+      await act(async () => row!.props.onPress());
+      expect(Keyboard.dismiss).toHaveBeenCalled();
+    });
+
+    it("has no reactions row where the member can't post", async () => {
+      state.channels = [
+        { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
+      ];
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(
+        pressables().some(
+          (node) => node.props.accessibilityLabel === MESSAGE_MENU_WORDS.react,
+        ),
+      ).toBe(false);
+      expect(rows()).toContain(MESSAGE_MENU_WORDS.report);
+    });
+  });
+
   it("says when a channel has nothing in it yet", async () => {
     state.chat = { ...state.chat, messages: [] };
     await draw();
@@ -770,6 +1086,55 @@ describe("a channel on the phone", () => {
     expect(
       tree!.root.findAll((node) => (node.type as unknown) === "TextInput"),
     ).toEqual([]);
+  });
+
+  it("opens the channel's members from its title, and a direct conversation's title opens nothing", async () => {
+    await draw();
+    await press(SIDE_PANE_WORDS.members);
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      "/x/members?channel=ch1",
+    );
+    act(() => tree!.unmount());
+    state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
+    await draw();
+    expect(
+      pressables().filter(
+        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.members,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("pushes a message's thread from its summary, and keeps the channel under it", async () => {
+    const asked = message("u1", "Who has the keys?", "2026-12-04T18:10:00Z", {
+      thread: {
+        reply_count: 3,
+        last_reply_at: "2026-12-04T19:00:00Z",
+        recent_sender_ids: ["u2"],
+      },
+    } as Partial<ChatMessage>);
+    (state.chat.messages as ChatMessage[]).push(asked);
+    await draw();
+    const summary = tree!.root.find(
+      (node) => node.props.testID === "thread-summary",
+    );
+    expect(screenText(tree!)).toContain(MESSAGE_WORDS.replies(3));
+    await act(async () => summary.props.onPress());
+    expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
+      `/x/thread?channel=ch1&thread=${asked.id}`,
+    );
+  });
+
+  it("offers no thread in a direct conversation, as web", async () => {
+    state.channels = [{ id: "ch1", name: "Sam Rivera", type: "DM" }];
+    (state.chat.messages as ChatMessage[]).push(
+      message("u1", "Who has the keys?", "2026-12-04T18:10:00Z", {
+        thread: { reply_count: 3, last_reply_at: null, recent_sender_ids: [] },
+      } as Partial<ChatMessage>),
+    );
+    await draw();
+    expect(
+      tree!.root.findAll((node) => node.props.testID === "thread-summary"),
+    ).toHaveLength(0);
   });
 
   describe("a direct conversation (#6981)", () => {

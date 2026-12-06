@@ -1,5 +1,6 @@
 import { memo, useMemo, type ReactNode } from "react";
 import {
+  Keyboard,
   Pressable,
   StyleSheet,
   Text,
@@ -11,13 +12,15 @@ import { readDrawnCard } from "@repo/chat-core/card-lines";
 import { visibleReactions } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
 import {
+  canOpenMessageActions,
   isOwnMessage,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
 import { useMentionChips } from "@repo/hooks/mention-chips";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import { pressHaptic } from "@/lib/haptics";
 import {
   SEE_WHO_REACTED_A11Y_LABEL,
   useSeeReactions,
@@ -68,14 +71,23 @@ export type { RowKit } from "./row-kit";
  * speaker's side) as chips, each emoji drawn in Noto with its count; a tap
  * adds the member's or takes it back (#6735, step e1). The row is one
  * element to a screen reader, so the reactions are read in its label and
- * each chip is also an action on it. Long-press and the + that opens the
- * picker come in later steps (4b, #6735's e2).
+ * each chip is also an action on it.
+ *
+ * Press and hold opens the message's sheet (#6978): a tap you can feel, and
+ * the row stays lit while its sheet is up. A screen reader finds the same
+ * sheet as the row's "Message actions".
+ *
+ * A message others replied to carries its thread's summary under it (web's
+ * `ThreadSummary`, R6Chat): who answered, how many, and when last. A tap
+ * pushes the thread (#6979); to a screen reader it is read in the row's
+ * label and is one of the row's actions.
  *
  * An event, a poll or a task draws its card in place of its words, as on
  * web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in a
  * bubble). A card's options and buttons are each their own control, so a
  * row with a card isn't one element to a screen reader: its name, time,
- * card and reactions are read in turn.
+ * card and reactions are read in turn, and the row still offers its sheet
+ * on press and hold and as an action.
  */
 export const MessageRow = memo(function MessageRow({
   message,
@@ -132,14 +144,23 @@ export const MessageRow = memo(function MessageRow({
     [quiet, message.reactions, kit.blockState, kit.viewerId],
   );
   const reactionsOn = kit.canReact && message._status === "confirmed";
+  const { openActions } = kit;
+  const opens =
+    !!openActions && !tombstone && canOpenMessageActions(message, kit.viewerId);
+  const held = opens && kit.heldId === message.id;
+  // A blocked member's row is one line: no way into their thread from it,
+  // as web's row draws none.
+  const replies = tombstone ? null : threadReplies(message, kit);
   const rowActions = useMemo(() => {
     const all = [
+      ...(opens ? [MESSAGE_ACTIONS_ACTION] : []),
       ...(actions ?? []),
+      ...(replies ? [threadAction(replies.count)] : []),
       ...(reactionsOn ? reactionActions(reactions) : []),
       ...(seeReactions && reactions.length > 0 ? [SEE_REACTIONS_ACTION] : []),
     ];
     return all.length ? all : undefined;
-  }, [actions, reactionsOn, reactions, seeReactions]);
+  }, [opens, actions, replies, reactionsOn, reactions, seeReactions]);
   const { density } = kit;
   const bubbles = density === "bubbles";
   const compact = density === "compact";
@@ -256,6 +277,9 @@ export const MessageRow = memo(function MessageRow({
         seeReactions={seeReactions}
       />
     ) : null;
+  const summary = replies ? (
+    <ThreadSummary message={message} replies={replies} kit={kit} own={own} />
+  ) : null;
   // The face's own box, so the hat sits on the face wherever the face
   // sits in its gutter (Bubbles puts it at the foot).
   const face = (
@@ -298,6 +322,7 @@ export const MessageRow = memo(function MessageRow({
               </View>
             ) : null)}
           {reactionRow}
+          {summary}
           {failedLine}
         </View>
       </>
@@ -314,6 +339,7 @@ export const MessageRow = memo(function MessageRow({
           {cardNode ? lead : null}
           {cardNode ?? drawn}
           {reactionRow}
+          {summary}
           {failedLine}
         </View>
       </>
@@ -321,11 +347,23 @@ export const MessageRow = memo(function MessageRow({
   }
 
   return (
-    <View
+    <Pressable
       // A card's options and buttons are each their own control, so a row
       // with a card isn't one element and carries no label or actions of
-      // its own: its name, card and reaction chips are read in turn.
+      // its own: its name, card and reaction chips are read in turn. Press
+      // and hold still opens its sheet.
       accessible={!card}
+      // The row takes the touch now, so the list under it no longer closes
+      // the keyboard on a tap: it does that itself, as it did before.
+      onPress={dismissKeyboard}
+      onLongPress={
+        opens
+          ? () => {
+              pressHaptic();
+              openActions?.(message);
+            }
+          : undefined
+      }
       accessibilityLabel={
         card
           ? undefined
@@ -338,6 +376,7 @@ export const MessageRow = memo(function MessageRow({
               ...reactions.map(({ emoji, users }) =>
                 MESSAGE_WORDS.reactedWith(users.length, emoji),
               ),
+              replies ? replies.spoken : null,
               sending ? MESSAGE_WORDS.sending : null,
               failed ? MESSAGE_WORDS.notSent : null,
             ]
@@ -349,7 +388,15 @@ export const MessageRow = memo(function MessageRow({
         rowActions && !card
           ? (event: AccessibilityActionEvent) => {
               const name = event.nativeEvent.actionName;
+              if (name === MESSAGE_ACTIONS_ACTION.name) {
+                openActions?.(message);
+                return;
+              }
               if (links?.length && runLinkAction(links, name)) return;
+              if (name === OPEN_THREAD_ACTION) {
+                kit.openThread?.(message);
+                return;
+              }
               if (name === SEE_REACTIONS_ACTION.name) {
                 // The sheet opens on the first emoji's tab, with the rest a
                 // swipe away, as a long-press on that chip would.
@@ -369,12 +416,96 @@ export const MessageRow = memo(function MessageRow({
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
         sending && !bubbles && styles.sending,
+        held && styles.held,
       ]}
     >
       {content}
-    </View>
+    </Pressable>
   );
 });
+
+const dismissKeyboard = () => Keyboard.dismiss();
+
+/** A message's thread as its summary draws it. */
+type ThreadReplies = { count: number; last: string; spoken: string };
+
+/**
+ * The thread under a message, or `null` when there is none to show: no
+ * replies yet, or nowhere to open it (web draws its summary on the same
+ * terms).
+ */
+function threadReplies(
+  message: ChatMessage,
+  kit: RowKit,
+): ThreadReplies | null {
+  const thread = message.thread;
+  if (!kit.openThread || !thread || thread.reply_count <= 0) return null;
+  const last = thread.last_reply_at
+    ? formatClockShort(thread.last_reply_at)
+    : "";
+  const count = MESSAGE_WORDS.replies(thread.reply_count);
+  return {
+    count: thread.reply_count,
+    last,
+    spoken: last ? `${count}, ${MESSAGE_WORDS.lastReplyAt(last)}` : count,
+  };
+}
+
+const OPEN_THREAD_ACTION = "open-thread";
+
+/** The summary as an action on the row, named by its count as web's button is. */
+function threadAction(count: number) {
+  return { name: OPEN_THREAD_ACTION, label: MESSAGE_WORDS.replies(count) };
+}
+
+/**
+ * The replies a message started (web's `ThreadSummary`, R6Chat): up to three
+ * of who answered, how many in the chapter's colour, and when last. A press
+ * pushes the thread (#6979).
+ */
+function ThreadSummary({
+  message,
+  replies,
+  kit,
+  own,
+}: {
+  message: ChatMessage;
+  replies: ThreadReplies;
+  kit: RowKit;
+  /** The viewer's own bubble: the summary sits right, under it. */
+  own: boolean;
+}) {
+  const accent = useAccent();
+  const senders = message.thread?.recent_sender_ids.slice(0, 3) ?? [];
+  return (
+    <Pressable
+      testID="thread-summary"
+      accessibilityRole="button"
+      accessibilityLabel={replies.spoken}
+      hitSlop={SUMMARY_REACH}
+      onPress={() => kit.openThread?.(message)}
+      style={({ pressed }) => [
+        styles.summary,
+        own && styles.summaryOwn,
+        pressed && styles.chipDown,
+      ]}
+    >
+      <View style={styles.summaryFaces}>
+        {senders.map((id, index) => (
+          <View key={id} style={index > 0 && styles.summaryFaceTucked}>
+            <Face name={kit.nameOf?.(id) ?? ""} size="small" />
+          </View>
+        ))}
+      </View>
+      <Text numberOfLines={1} style={styles.summaryText}>
+        <Text style={[styles.summaryCount, { color: accent.text }]}>
+          {MESSAGE_WORDS.replies(replies.count)}
+        </Text>
+        {replies.last ? ` ${MESSAGE_WORDS.lastReplyAt(replies.last)}` : null}
+      </Text>
+    </Pressable>
+  );
+}
 
 /** One emoji's reaction on a message: who reacted, in stored order. */
 type ReactionEntry = {
@@ -398,6 +529,12 @@ function reactionEntries(reactions: ChatMessage["reactions"]): ReactionEntry[] {
 }
 
 const REACTION_ACTION = "reaction:";
+
+/** The press-and-hold sheet, as an action on the row for a screen reader. */
+const MESSAGE_ACTIONS_ACTION = {
+  name: "message-actions",
+  label: MESSAGE_MENU_WORDS.menuLabel,
+};
 
 /**
  * Who reacted, as an action on the row: the row is one element to a screen
@@ -431,6 +568,9 @@ function runReactionAction(
  * side so neighbours don't steal each other's taps.
  */
 const CHIP_REACH = touchReach(size.chip, { sideways: space[0.5] });
+
+/** The summary is drawn a small control tall; a touch answers across 44. */
+const SUMMARY_REACH = touchReach(size.controlSmall);
 
 /**
  * The reactions under a message (R6Chat, web's `Reactions`): a round chip
@@ -535,6 +675,7 @@ const styles = StyleSheet.create({
   rowBubbles: { paddingVertical: 0 },
   stacked: { marginTop: space[0.5] },
   sending: { opacity: opacity.disabled },
+  held: { backgroundColor: color.held },
   lead: { width: size.face },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },
@@ -593,6 +734,26 @@ const styles = StyleSheet.create({
     color: color.text,
     fontVariant: ["tabular-nums"],
   },
+  summary: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "flex-start",
+    gap: space[2],
+    height: size.controlSmall,
+    marginTop: space[1.5],
+    paddingLeft: space[1],
+    paddingRight: space[3],
+    borderRadius: radius.button,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: color.line,
+    backgroundColor: color.fillHover,
+    maxWidth: "100%",
+  },
+  summaryOwn: { alignSelf: "flex-end" },
+  summaryFaces: { flexDirection: "row" },
+  summaryFaceTucked: { marginLeft: -space[1] },
+  summaryText: { ...text("meta"), color: color.textMuted, flexShrink: 1 },
+  summaryCount: text("meta", "semibold"),
   failed: {
     flexDirection: "row",
     alignItems: "center",

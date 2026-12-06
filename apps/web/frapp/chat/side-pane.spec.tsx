@@ -8,9 +8,10 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
+import { opensThread } from "@repo/chat-core/message-actions";
 import { normalizeRow } from "@repo/chat-core/types";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
-import { MessageRow, opensThread, type RowKit } from "./message-row";
+import { MessageRow, type RowKit } from "./message-row";
 import {
   sidePaneFor,
   useMembersShown,

@@ -17,7 +17,11 @@ import {
   Trash2,
 } from "lucide-react";
 import type { MessageActions } from "@repo/chat-core/message-actions";
-import { CLOSE_POLL_LABEL } from "@repo/chat-core/polls";
+import {
+  MESSAGE_MENU_ROW_LABELS,
+  messageMenuRows,
+  type MessageMenuRowId,
+} from "@repo/chat-core/message-menu";
 import {
   MESSAGE_REMINDER_PRESETS,
   messageReminderPresetTime,
@@ -71,7 +75,9 @@ export type MessageMenuInput = {
 };
 
 /**
- * The menu on a message (R6Menu, R15Messages): the rows used most, then More
+ * The menu on a message (R6Menu, R15Messages), in the order both apps share
+ * (`messageMenuRows` in `@repo/chat-core/message-menu`, which the phone's
+ * press-and-hold sheet draws too): the rows used most, then More
  * with the rare ones, Report last. On the viewer's own message Edit takes
  * Reply's place and Delete takes Report's, in red. Delete is always drawn
  * last under a line of its own (`menuOrder`, the same on the phone), so a
@@ -90,133 +96,66 @@ export type MessageMenuInput = {
  * where (`forward-picker.tsx`, #6524).
  */
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
-  const { own, actions, on } = input;
-  const main: MenuEntry[] = [];
-  if (own && actions.canEdit) {
-    main.push({
-      label: MESSAGE_MENU_WORDS.edit,
-      icon: <Pencil />,
-      onSelect: on.edit,
-    });
-  } else if (!own && actions.canReply) {
-    main.push({
-      label: MESSAGE_MENU_WORDS.reply,
-      icon: <Reply />,
-      onSelect: on.reply,
-    });
-  }
-  if (input.canThread) {
-    main.push({
-      label: MESSAGE_MENU_WORDS.replyInThread,
-      icon: <MessageSquare />,
-      onSelect: on.thread,
-    });
-  }
-  if (input.copyText) {
-    main.push({
-      label: MESSAGE_MENU_WORDS.copyText,
-      icon: <Copy />,
-      onSelect: on.copyText,
-    });
-  }
-  main.push(
-    input.saved
-      ? {
-          label: MESSAGE_MENU_WORDS.saved,
-          icon: <BookmarkMinus />,
-          onSelect: on.toggleSaved,
-        }
-      : {
-          label: MESSAGE_MENU_WORDS.save,
-          icon: <Bookmark />,
-          onSelect: on.toggleSaved,
-        },
-  );
-
-  const rare: MenuEntry[] = [];
-  // R6Cards draws no control on the card, so closing a poll sits with the
-  // rest in More (R6Menu), first, as the one thing done to the card itself.
-  if (input.canClosePoll) {
-    rare.push({
-      label: CLOSE_POLL_LABEL,
-      icon: <Lock />,
-      onSelect: on.closePoll,
-    });
-  }
-  if (input.canPin) {
-    rare.push(
-      input.pinned
-        ? {
-            label: MESSAGE_MENU_WORDS.unpin,
-            icon: <PinOff />,
-            onSelect: on.togglePinned,
-          }
-        : {
-            label: MESSAGE_MENU_WORDS.pin,
-            icon: <Pin />,
-            onSelect: on.togglePinned,
-          },
-    );
-  }
-  if (input.canRemind) {
-    rare.push({
-      label: MESSAGE_MENU_WORDS.remindMe,
-      icon: <Clock />,
-      onSelect: () => undefined,
-      submenu: [
-        ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
-          label: preset.label,
+  const { on } = input;
+  const rows = messageMenuRows({ ...input, canCopyText: !!input.copyText });
+  const entry = (id: MessageMenuRowId): MenuEntry => {
+    const label = MESSAGE_MENU_ROW_LABELS[id];
+    switch (id) {
+      case "edit":
+        return { label, icon: <Pencil />, onSelect: on.edit };
+      case "reply":
+        return { label, icon: <Reply />, onSelect: on.reply };
+      case "replyInThread":
+        return { label, icon: <MessageSquare />, onSelect: on.thread };
+      case "copyText":
+        return { label, icon: <Copy />, onSelect: on.copyText };
+      case "save":
+        return { label, icon: <Bookmark />, onSelect: on.toggleSaved };
+      case "unsave":
+        return { label, icon: <BookmarkMinus />, onSelect: on.toggleSaved };
+      // R6Cards draws no control on the card, so closing a poll sits with
+      // the rest in More (R6Menu), first, as the one thing done to the card.
+      case "closePoll":
+        return { label, icon: <Lock />, onSelect: on.closePoll };
+      case "pin":
+        return { label, icon: <Pin />, onSelect: on.togglePinned };
+      case "unpin":
+        return { label, icon: <PinOff />, onSelect: on.togglePinned };
+      case "remindMe":
+        return {
+          label,
           icon: <Clock />,
-          onSelect: () => on.remind(messageReminderPresetTime(preset.id)),
-        })),
-        "separator",
-        {
-          label: MESSAGE_MENU_WORDS.remindPick,
-          icon: <CalendarClock />,
-          onSelect: on.remindPick,
-        },
-      ],
-    });
-  }
-  if (input.canMarkUnread) {
-    rare.push({
-      label: MESSAGE_MENU_WORDS.markUnread,
-      icon: <Mail />,
-      onSelect: on.markUnread,
-    });
-  }
-  if (input.canForward) {
-    rare.push({
-      label: MESSAGE_MENU_WORDS.forward,
-      icon: <Forward />,
-      onSelect: on.forward,
-    });
-  }
-  if (input.canCopyLink) {
-    rare.push({
-      label: MESSAGE_MENU_WORDS.copyLink,
-      icon: <Link />,
-      onSelect: on.copyLink,
-    });
-  }
-  const last: MenuEntry[] = [];
-  if (actions.canReport) {
-    last.push({
-      label: MESSAGE_MENU_WORDS.report,
-      icon: <Flag />,
-      onSelect: on.report,
-    });
-  }
-  if (actions.canDelete) {
-    last.push({
-      label: MESSAGE_MENU_WORDS.delete,
-      icon: <Trash2 />,
-      onSelect: on.delete,
-      danger: true,
-    });
-  }
-  if (rare.length > 0 && last.length > 0) rare.push("separator");
-  rare.push(...last);
+          onSelect: () => undefined,
+          submenu: [
+            ...MESSAGE_REMINDER_PRESETS.map((preset): MenuEntry => ({
+              label: preset.label,
+              icon: <Clock />,
+              onSelect: () => on.remind(messageReminderPresetTime(preset.id)),
+            })),
+            "separator",
+            {
+              label: MESSAGE_MENU_WORDS.remindPick,
+              icon: <CalendarClock />,
+              onSelect: on.remindPick,
+            },
+          ],
+        };
+      case "markUnread":
+        return { label, icon: <Mail />, onSelect: on.markUnread };
+      case "forward":
+        return { label, icon: <Forward />, onSelect: on.forward };
+      case "copyLink":
+        return { label, icon: <Link />, onSelect: on.copyLink };
+      case "report":
+        return { label, icon: <Flag />, onSelect: on.report };
+      case "delete":
+        return { label, icon: <Trash2 />, onSelect: on.delete, danger: true };
+    }
+  };
+  const main = rows.main.map(entry);
+  const rare: MenuEntry[] = rows.rare.map(entry);
+  if (rare.length > 0 && rows.last.length > 0) rare.push("separator");
+  rare.push(...rows.last.map(entry));
   if (rare.length > 0) main.push("separator", moreEntry(rare));
   return main;
 }

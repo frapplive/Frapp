@@ -12,9 +12,10 @@ import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
 import { warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
-import { failureWords, isLimited, PROMPT_VERSION, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
+import { failureWords, isLimited, PROMPT_VERSION, promptCurrent, promptWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { agentRow } from "./agent-view-pages.js";
+import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
 import { usageOf, type AccountUsage } from "../usage.js";
 import { agoInline, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, startLead, status, type Symbol } from "./pages.js";
@@ -25,10 +26,6 @@ export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
 export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
 export const REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
 const labelLink = (path: string, label: string) => escapeHtml(`${path}?${new URLSearchParams({ label }).toString()}`);
-/** The id of an account's row on Starting agents, so a warning elsewhere can link to it. */
-export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
-/** Where a person makes the scheduled task, in their own Claude account. */
-const TASKS_URL = "https://claude.ai/code/routines";
 
 /** The setup's steps, in order, as its progress names them. */
 const SETUP_STEPS = ["Task", "Trigger", "Start address", "Test"] as const;
@@ -101,7 +98,7 @@ const NO_KEY = "A token can't be kept until the console is connected to GitHub."
 /** The prompt a person saves on the scheduled task, under a heading that holds its copy button. */
 const promptSection = (title: string, frame: (code: string) => string) =>
   `<section class="st"><div class="sec">${title}` +
-  `<button class="ib cp tail" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button></div>` +
+  `${copyPrompt(" tail")}</div>` +
   `${frame(`<code>${escapeHtml(TASK_PROMPT)}</code>`)}</section>`;
 
 interface AccountsData {
@@ -135,10 +132,10 @@ function reachLines(account: Account, data: AccountsData): string {
  * Whether the account's task runs the current prompt, which any start proves
  * (its agent passes the prompt's version on get_start).
  */
-const promptLine = (account: Account) =>
-  account.promptVersion !== null && account.promptVersion >= PROMPT_VERSION
-    ? `<div class="mt">Runs the current prompt</div>`
-    : `<div class="mt">Store the new prompt, then run a test</div>`;
+const promptLine = (account: Account) => {
+  const prompt = promptCurrent(account);
+  return prompt.current ? `<div class="mt">Runs the current prompt</div>` : `<div class="mt">Saved prompt ${promptWords(prompt)}</div>`;
+};
 
 /** `over` is the setup, when it is open: it is drawn over this page, which then takes no click. */
 export function accountsPage(session: Session, data: AccountsData, over = ""): string {
@@ -148,6 +145,8 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       const own = account.githubId === session.githubId;
       const usage = data.usage ? usageOf(data.usage, account, data.now) : null;
       const limited = isLimited(account, data.now);
+      // An old prompt needs pasting whatever else is true; its symbol shows only when no address and the limit, which win, do not (one symbol per row).
+      const stale = account.ready && !promptCurrent(account).current;
       // Whether it can be started is the symbol; the words are what the symbol cannot say.
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
@@ -155,11 +154,12 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       // The one thing an account is likely to need is on its row: setting it up, or replacing its address, which is one form
       // and one press (#6880). What is rare, and what is hard to take back, sits in the menu; removing asks for the name first.
       const onRow =
-        own && !account.ready
+        (stale ? copyPrompt() : "") +
+        (own && !account.ready
           ? `<a class="btn gh sm" href="${setupLink(account.label)}">Set up</a>`
           : own
             ? `<a class="btn gh sm" href="${labelLink(REPLACE_PATH, account.label)}">Replace</a>`
-            : "";
+            : "");
       const items =
         own && account.ready
           ? post(session, `${ACCOUNTS_PATH}/test`, `<input type="hidden" name="label" value="${escapeHtml(account.label)}"><button class="mi" type="submit">Start a test agent</button>`, " data-once") +
@@ -174,7 +174,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
         // Its usage, and for its own person the control that marks it at its limit (a person marks no one else's).
         `${usage ? usageLines(usage, data.now) : ""}${usage && own ? limitControl(session, account.label, usage, data.now) : ""}</div>` +
         (usage ? usageBars(usage) : "") +
-        (limited ? status("wt", "At its limit") : status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address")) +
+        (limited ? status("wt", "At its limit") : stale ? status("wt", "Out of date") : status(account.ready ? "ok" : "off", account.ready ? "Can be started" : "No start address")) +
         onRow +
         (items ? menu(`More for ${account.label}`, icon("more", "dots"), items) : "") +
         `</div>`

@@ -40,8 +40,8 @@ export function createCardRoutes(host: CardHost) {
 
   const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
     const person = personFor(config, session);
-    const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), ISSUE_KINDS)]);
-    send(response, status, needsYouPage(session, { open, answered, said, gaps, stalls, waiting }, { person, now: now(), problem }));
+    const [open, answered, gaps, stalls, waiting] = await Promise.all([cards.open(), cards.answered(), once("openGaps", () => openGaps(db)), once("stalledNow", () => stalledNow(db)), waitingOn(db, person, now(), [...ISSUE_KINDS, "prompt"])]);
+    send(response, status, needsYouPage(session, { open, answered, said, gaps, stalls, prompts: waiting.prompt.rows, waiting }, { person, now: now(), problem }));
   };
 
   return {

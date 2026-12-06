@@ -41,8 +41,25 @@ export type RowKit = {
   toggleReaction: (message: ChatMessage, emoji: string) => void;
   retry: (message: ChatMessage) => void;
   discard: (message: ChatMessage) => void;
-  /** A person's name, for a card's faces and whom a task is for now. */
+  /**
+   * Opens the message's press-and-hold sheet (`MessageSheet`, #6978), on a
+   * row that offers one (`canOpenMessageActions`). Left out where the screen
+   * hosts no sheet.
+   */
+  openActions?: (message: ChatMessage) => void;
+  /** The message whose sheet is open: it stays lit above the sheet. */
+  heldId?: string | null;
+  /**
+   * A person's name by id: the faces on a thread's summary and a card's,
+   * and whom a task is for now.
+   */
   nameOf: (userId: string) => string;
+  /**
+   * Opens a message's thread, pushed over the conversation (#6979). Absent
+   * where threads aren't offered (a direct conversation, the audit log) and
+   * inside a thread, where a reply holds no thread of its own.
+   */
+  openThread?: ((message: ChatMessage) => void) | null;
   /**
    * Answers a card: a poll's vote (`useChatChannel().act`, ADR-11). `null`
    * where no card may be answered: the audit log.

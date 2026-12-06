@@ -837,7 +837,8 @@ describe("a card in the row", () => {
 
   it("leaves the row's controls each reachable, not one element", () => {
     draw(message({ kind: "poll", payload: POLL_PAYLOAD }));
-    const [row] = tree!.root.findAllByType("View" as never);
+    // The row is the outermost Pressable: press and hold opens its sheet.
+    const [row] = tree!.root.findAllByType("Pressable" as never);
     expect(row!.props.accessible).toBe(false);
     expect(row!.props.accessibilityLabel).toBeUndefined();
     expect(row!.props.accessibilityActions).toBeUndefined();

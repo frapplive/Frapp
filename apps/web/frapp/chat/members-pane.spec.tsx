@@ -25,14 +25,19 @@ const presence = vi.hoisted(() => ({
   away: new Set<string>(),
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// The shared grouping hook (`useChannelMemberGroups`) reads these from their
+// own modules.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelMembers: () => ({
     data: members.data,
     isError: false,
     error: null,
     refetch: vi.fn(),
   }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     byId: Object.fromEntries(
       (members.data ?? []).map((m) => [
@@ -117,7 +122,9 @@ describe("the members pane", () => {
     members.data = [member("a", true), member("b", false)];
     presence.away.add("b");
     render(<MembersPane channelId="c1" onClose={vi.fn()} />);
-    expect(screen.getByRole("img", { name: "Name b, Idle" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("img", { name: "Name b, Idle" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Name a" })).toBeInTheDocument();
     cleanup();
     presence.isReady = false;

@@ -19,6 +19,7 @@ import {
   channelAllowsThreads,
   copyableText,
   messageActionsFor,
+  opensThread,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
@@ -132,7 +133,7 @@ import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
-import { opensThread, type RowKit } from "./message-row";
+import type { RowKit } from "./message-row";
 import { PinnedPane } from "./pinned-pane";
 import { RemindDialog } from "./remind-dialog";
 import { ReportDialog } from "./report-dialog";
@@ -229,12 +230,11 @@ export function Conversation({
     is_read_only: channel.is_read_only,
   });
   const threads = channelAllowsThreads(channel);
-  const canReplyInThread =
-    !isAuditLog &&
-    channelAllowsThreadReplies({
-      can_post: channel.can_post,
-      is_read_only: channel.is_read_only,
-    });
+  const canReplyInThread = channelAllowsThreadReplies({
+    can_post: channel.can_post,
+    is_read_only: channel.is_read_only,
+    is_audit_log: isAuditLog,
+  });
 
   // The pane beside: a thread the address names, else the one asked for
   // from the header (Search, Pinned, the channel's details), else Members
