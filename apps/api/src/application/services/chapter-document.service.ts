@@ -1550,8 +1550,9 @@ export class ChapterDocumentService {
 
     // The row goes first, then its file (#3526). The other order, on a row
     // delete that fails after the file is gone, leaves the file listed with
-    // every download pointing at nothing; this order leaves at worst an
-    // unlisted object, which the orphan sweeps already accept.
+    // every download pointing at nothing. This order leaves at worst an
+    // unlisted object, which stays in the bucket until an orphan sweep for
+    // documents exists (#1428).
     await this.documentRepo.delete(id, chapterId);
     try {
       await this.storageProvider.deleteFile(

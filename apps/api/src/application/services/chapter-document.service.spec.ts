@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   ConflictException,
@@ -38,6 +39,13 @@ import {
   CLEAN_PHOTO,
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
+
+jest.mock('@sentry/nestjs', () => ({
+  captureException: jest.fn(() => 'event-exception'),
+  captureMessage: jest.fn(() => 'event-message'),
+}));
+
+const captureException = jest.mocked(Sentry.captureException);
 
 describe('ChapterDocumentService', () => {
   let service: ChapterDocumentService;
@@ -1108,6 +1116,7 @@ describe('ChapterDocumentService', () => {
     });
 
     it('still succeeds, and reports, when storage refuses the file delete', async () => {
+      captureException.mockClear();
       mockDocumentRepo.findById.mockResolvedValue(baseDocument);
       mockDocumentRepo.delete.mockResolvedValue();
       mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
@@ -1122,6 +1131,12 @@ describe('ChapterDocumentService', () => {
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining("Document delete doc-1: couldn't delete"),
       );
+      // Reported, not only logged: nothing in the app retries it.
+      expect(captureException).toHaveBeenCalledTimes(1);
+      expect(captureException.mock.calls[0]?.[1]).toMatchObject({
+        level: 'warning',
+        tags: { caught_at: 'document-file-delete' },
+      });
       warn.mockRestore();
     });
 
