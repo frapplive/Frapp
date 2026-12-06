@@ -21,6 +21,10 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  reminderSetDescription,
+  useSetMessageReminder,
+} from "@repo/hooks/use-message-reminders";
+import {
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
   messageLinkUrl,
@@ -37,6 +41,7 @@ import {
   messageSheetEntries,
   type MessageSheetHandlers,
 } from "./message-sheet";
+import { RemindSheet, RemindTimesSheet } from "./remind-sheet";
 import { ReportSheet } from "./report-sheet";
 
 /** What the open conversation lets the viewer do, beyond each message. */
@@ -77,8 +82,12 @@ export type MessageActionsInput = {
  *
  * Reply and Edit need the new composer to stage a reply or an edit, which
  * it doesn't yet; their rows come with it (#6990). Reply in a thread pushes
- * the thread screen (4c, #6979). Remind me waits for 4d, Forward for 4i,
- * and Close poll for the poll card and its plus (4f, 4g).
+ * the thread screen (4c, #6979). Remind me (#7038) opens its times in a
+ * sheet of their own, where web opens a submenu, and "Pick a day and time"
+ * opens web's dialog as a sheet; only the viewer ever sees their reminders.
+ * Forward waits for 4i, and Close poll for the poll card and its plus (4f,
+ * 4g). The thread screen has no sheet yet (#7033), so a reply gets Remind
+ * me when it does, through this hook.
  */
 export function useMessageActions(input: MessageActionsInput): {
   openActions: (message: ChatMessage) => void;
@@ -106,6 +115,24 @@ export function useMessageActions(input: MessageActionsInput): {
   const [pickingId, setPickingId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  // Remind me: the message, and whether its times or its own day and time
+  // is open.
+  const [reminding, setReminding] = useState<{
+    id: string;
+    step: "times" | "pick";
+  } | null>(null);
+  const setReminder = useSetMessageReminder().mutate;
+  const remind = useCallback(
+    (messageId: string, at: Date) =>
+      setReminder(
+        { messageId, remindAt: at },
+        {
+          onSuccess: () => toast({ line: reminderSetDescription(at) }),
+          onError: (error) => toast({ line: errorCopy(error) }),
+        },
+      ),
+    [setReminder],
+  );
   const saved = useBookmarkedMessageIds();
   const bookmark = useBookmarkMessage().mutateAsync;
   const unbookmark = useUnbookmarkMessage().mutateAsync;
@@ -155,7 +182,10 @@ export function useMessageActions(input: MessageActionsInput): {
       canCopyLink: !acting.thread_root_id,
       // Web's condition (`conversation.tsx`): where threads are offered.
       canThread: !!openThread && opensThread(acting),
-      canRemind: false,
+      // Web's condition (`conversation.tsx`): a message that is still there.
+      // A deleted one has no sheet today (`canOpenMessageActions`), so this
+      // only holds the two apps to one rule if that ever changes.
+      canRemind: !acting.is_deleted,
       canClosePoll: false,
       canForward: actions.canForward,
     });
@@ -179,6 +209,7 @@ export function useMessageActions(input: MessageActionsInput): {
       pin: () => void setPinned(id, true).catch(failed(MESSAGE_ACTION_FAILED.pin)),
       unpin: () =>
         void setPinned(id, false).catch(failed(MESSAGE_ACTION_FAILED.unpin)),
+      remindMe: () => setReminding({ id, step: "times" }),
       markUnread: () => markUnread(id),
       copyLink: () =>
         copy(
@@ -230,6 +261,26 @@ export function useMessageActions(input: MessageActionsInput): {
         onClose={() => setPickingId(null)}
         onPick={(emoji) => {
           if (picking) reactWith(picking, emoji);
+        }}
+      />
+      <RemindTimesSheet
+        open={reminding?.step === "times"}
+        onClose={() => setReminding(null)}
+        onRemind={(at) => {
+          if (reminding) remind(reminding.id, at);
+        }}
+        // The sheet closes itself as a row is pressed, so the message is
+        // read from this render, not from the state it has just cleared.
+        onPick={() => {
+          if (reminding) setReminding({ id: reminding.id, step: "pick" });
+        }}
+      />
+      <RemindSheet
+        open={reminding?.step === "pick"}
+        onClose={() => setReminding(null)}
+        onPick={(at) => {
+          if (reminding) remind(reminding.id, at);
+          setReminding(null);
         }}
       />
       <ReportSheet

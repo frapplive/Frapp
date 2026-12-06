@@ -51,6 +51,15 @@ const state = vi.hoisted(() => ({
   pinToTop: vi.fn(),
   leave: vi.fn(),
   pickLevel: vi.fn(),
+  /** Remind me (#7038): the write, which answers as `remindFails` says. */
+  remindFails: false,
+  setReminder:
+    vi.fn<
+      (
+        input: { messageId: string; remindAt: Date },
+        handlers: { onSuccess: () => void; onError: (error: unknown) => void },
+      ) => void
+    >(),
 }));
 
 vi.mock("react-native", async () => {
@@ -191,6 +200,12 @@ vi.mock("expo-clipboard", () => ({
     return true;
   },
 }));
+vi.mock("@repo/hooks/use-message-reminders", async () => ({
+  ...(await vi.importActual<
+    typeof import("@repo/hooks/use-message-reminders")
+  >("@repo/hooks/use-message-reminders")),
+  useSetMessageReminder: () => ({ mutate: state.setReminder }),
+}));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
 }));
@@ -266,6 +281,7 @@ import {
   MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   moreLabel,
+  REMINDER_WORDS,
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
   taskMentionToken,
@@ -288,6 +304,10 @@ import {
   hideConversationConfirmTitle,
 } from "@repo/hooks/hide-conversation";
 import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  MESSAGE_REMINDER_PRESETS,
+  reminderSetDescription,
+} from "@repo/hooks/use-message-reminders";
 import {
   NavigationContext,
   NavigationRouteContext,
@@ -371,6 +391,7 @@ describe("a channel on the phone", () => {
     state.flairOn = false;
     state.roleColors = {};
     state.toasts = [];
+    state.setReminder.mockReset();
     state.background = {};
     state.pickerMembers = [];
     state.pinnedIds = new Set();
@@ -797,6 +818,7 @@ describe("a channel on the phone", () => {
         MESSAGE_MENU_WORDS.replyInThread,
         MESSAGE_MENU_WORDS.copyText,
         MESSAGE_MENU_WORDS.save,
+        MESSAGE_MENU_WORDS.remindMe,
         MESSAGE_MENU_WORDS.markUnread,
         MESSAGE_MENU_WORDS.copyLink,
         MESSAGE_MENU_WORDS.report,
@@ -814,9 +836,92 @@ describe("a channel on the phone", () => {
         MESSAGE_MENU_WORDS.copyText,
         MESSAGE_MENU_WORDS.saved,
         MESSAGE_MENU_WORDS.pin,
+        MESSAGE_MENU_WORDS.remindMe,
         MESSAGE_MENU_WORDS.copyLink,
         MESSAGE_MENU_WORDS.delete,
       ]);
+    });
+
+    /** #7038: Remind me, with web's times and words. */
+    describe("Remind me", () => {
+      it("opens web's times in a sheet of their own, then a day and time under a line", async () => {
+        await draw();
+        await holdOn("Who's driving Friday?");
+        await press(MESSAGE_MENU_WORDS.remindMe);
+        // The message's own sheet has closed: only the times are listed.
+        expect(rows()).toEqual([
+          ...MESSAGE_REMINDER_PRESETS.map((preset) => preset.label),
+          MESSAGE_MENU_WORDS.remindPick,
+        ]);
+        expect(screenText(tree!)).toContain(REMINDER_WORDS.title);
+      });
+
+      it("reminds at the time a preset names, worked out as it is pressed, and says when", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
+        state.setReminder.mockImplementation((_input, handlers) =>
+          handlers.onSuccess(),
+        );
+        await draw();
+        await holdOn("Who's driving Friday?");
+        await press(MESSAGE_MENU_WORDS.remindMe);
+        // Pressed ten minutes after the sheet opened.
+        vi.setSystemTime(new Date(2026, 10, 14, 15, 10));
+        await press("In 20 minutes");
+        const at = new Date(2026, 10, 14, 15, 30);
+        expect(state.setReminder).toHaveBeenCalledWith(
+          { messageId: "m1", remindAt: at },
+          expect.anything(),
+        );
+        expect(state.toasts).toContain(reminderSetDescription(at));
+        expect(rows()).toEqual([]);
+        vi.useRealTimers();
+      });
+
+      it("says why when the reminder couldn't be set", async () => {
+        const refused = new Error("down");
+        state.setReminder.mockImplementation((_input, handlers) =>
+          handlers.onError(refused),
+        );
+        await draw();
+        await holdOn("Who's driving Friday?");
+        await press(MESSAGE_MENU_WORDS.remindMe);
+        await press("Tomorrow");
+        expect(state.toasts).toEqual([errorCopy(refused)]);
+      });
+
+      it("opens a day and time of your own, and sets tomorrow at 9:00 AM from it", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 10, 14, 15, 0));
+        await draw();
+        await holdOn("Who's driving Friday?");
+        await press(MESSAGE_MENU_WORDS.remindMe);
+        await press(MESSAGE_MENU_WORDS.remindPick);
+        expect(rows()).toEqual([]);
+        await press(REMINDER_WORDS.set);
+        expect(state.setReminder).toHaveBeenCalledWith(
+          { messageId: "m1", remindAt: new Date(2026, 10, 15, 9, 0) },
+          expect.anything(),
+        );
+        // Set closes the sheet.
+        expect(screenText(tree!)).not.toContain(REMINDER_WORDS.set);
+        vi.useRealTimers();
+      });
+
+      it("has no way in on a deleted message, which can't be held at all", async () => {
+        // `canOpenMessageActions` refuses a deleted row before the sheet's
+        // rows are worked out, so this pins the way in, not `canRemind`.
+        const messages = state.chat.messages as ChatMessage[];
+        state.chat.messages = messages.map((message) =>
+          message.id === "m3" ? { ...message, is_deleted: true } : message,
+        );
+        await draw();
+        const holdable = pressables().filter(
+          (node) => typeof node.props.onLongPress === "function",
+        );
+        expect(holdable).toHaveLength(messages.length - 1);
+        await expect(holdOn("Count me in")).rejects.toThrow();
+      });
     });
 
     it("lights the held message while its sheet is up", async () => {
@@ -1227,7 +1332,7 @@ describe("a channel on the phone", () => {
 
   it("opens the channel's members from its title, and a direct conversation's title opens nothing", async () => {
     await draw();
-    await press(SIDE_PANE_WORDS.members);
+    await press(SIDE_PANE_WORDS.detailsOf("# general"));
     expect(vi.mocked(expoRouter.useRouter)().push).toHaveBeenCalledWith(
       "/x/members?channel=ch1",
     );
@@ -1236,7 +1341,7 @@ describe("a channel on the phone", () => {
     await draw();
     expect(
       pressables().filter(
-        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.members,
+        (node) => node.props.accessibilityLabel === SIDE_PANE_WORDS.detailsOf("# general"),
       ),
     ).toHaveLength(0);
   });

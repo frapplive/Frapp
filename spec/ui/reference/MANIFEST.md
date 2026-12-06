@@ -786,6 +786,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 *Changed 2026-12-06 in #6993 (Paul's design review, notes 107 and 113 on the console): the phone's channel header has no Members symbol. The channel's title opens its members (#6979), and a right chevron after it says so, as Discord marks "# intros >". The header keeps search and More, and Pinned is inside More, as web's direct conversations hold it.*
 
+*Changed 2026-12-06 in #7038 (plan 109, Paul's yes): that screen is titled with the channel and opens on its details (web's details pane, R15Messages: what it is for, Notifications, Pinned to the top of your list, then the channel's own facts), with Members as the section under them. A channel's More gets no Details row, since the title already opens them. The details are read-only, as on web; an officer's edits come with the channel's settings (#6450).*
+
 **Paul's words and picks** (canvas note `s-r6-fb`)
 
 > Paul, November 29, 7:51 PM, on the phone's press and hold sheet
