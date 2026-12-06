@@ -13,7 +13,7 @@ import { taskCheckboxStyles } from "@/components/tasks/task-row";
 import { createMentionListStyles, MENTION_AVATAR_SIZE } from "./mention-picker";
 
 /**
- * The `+` list (#6485, `spec/behavior/chat/README.md` § Mentioning a task):
+ * The `+` list (#6485, `spec/behavior/chat/README.md` § Mentioning a task, an event or a document):
  * the tasks the member can see whose title holds what follows the `+`, open
  * ones first (`useTaskMentionOptions`, shared with web). It draws where the
  * `@` list does, in that list's look, so the two read as one control, as

@@ -259,7 +259,7 @@ On mobile's task board only the row's checkbox changes a task; a tap elsewhere o
 
 ## Reminders from chat
 
-(#6485, asked by Winston 2026-12-01; the mention itself is [`chat/README.md` § Mentioning a task](chat/README.md#mentioning-a-task).)
+(#6485, asked by Winston 2026-12-01; the mention itself is [`chat/README.md` § Mentioning a task, an event or a document](chat/README.md#mentioning-a-task-an-event-or-a-document).)
 
 - **A mention reminds.** A member's own text message that mentions a task pushes and notifies its assignee: "Winston reminded you" over the task's title, opening the message (its thread, for a thread reply). The chat push worker sends it as it fans the message out (`TaskMentionService.remindFrom`), once per message, so a retried send never reminds twice, and a server post or a card never reminds. A scheduled message reminds when it posts. An edit that adds a mention doesn't remind, as an edit doesn't notify a new `@` (Winston confirmed both, 2026-12-01).
 - **One push, not two** (Winston, 2026-12-01). A member a message reminds gets the reminder in place of that message's ordinary chat push; everyone else in the channel gets the chat push as before. A mention that doesn't count (inside the hour, below) reminds nobody, so the assignee gets the chat push their notification level gives them.

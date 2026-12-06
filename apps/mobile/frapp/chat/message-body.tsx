@@ -25,20 +25,21 @@ import {
   remarkDepthCap,
   remarkMentionChips,
   remarkMessageTitles,
-  remarkTaskMentions,
+  remarkRecordMentions,
   rehypeEmojiImages,
   skipsMarkdownParse,
   textOf,
   type HastNode,
 } from "@repo/chat-core/markdown";
 import type { TypeRoleName } from "@repo/theme/tokens";
-import { MESSAGE_WORDS } from "@repo/validation";
+import { MESSAGE_WORDS, recordMentionToken } from "@repo/validation";
 import { color, font, italicFont, monoFont, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
 import { OnAccentContext } from "./on-accent";
 import { OverBackgroundContext } from "./over-background";
 import { openBodyLink } from "./open-link";
+import { RecordPill } from "./record-pill";
 import { TaskPill } from "./task-pill";
 
 /**
@@ -69,7 +70,8 @@ export type ParsedBody = {
   empty: boolean;
   /**
    * The words as they are drawn, without their marks, for the row's
-   * screen-reader label: a task reads as "a task", never as its address.
+   * screen-reader label: a task reads as "a task" (an event as "an event",
+   * a document as "a document"), never as its address.
    */
   spoken: string;
   /** What trails the words takes a line of its own (after a code block). */
@@ -95,10 +97,26 @@ function drawnLink(node: HastNode): BodyLink | null {
   return words && isOpenableHref(href) ? { text: words, href } : null;
 }
 
+/**
+ * A linked event's or document's pill as the link it opens (`RecordPill`):
+ * the record's own address, named by its kind's word, never its name, which
+ * the body doesn't hold. `null` for any other node, a task's pill included,
+ * which opens nothing yet.
+ */
+function pillLink(node: HastNode): BodyLink | null {
+  if (!isElement(node, "data")) return null;
+  const kind = node.properties?.["data-record-mention"];
+  const id = node.properties?.value;
+  if ((kind !== "event" && kind !== "document") || typeof id !== "string") {
+    return null;
+  }
+  return { text: textOf(node), href: recordMentionToken(kind, id) };
+}
+
 function collectLinks(root: HastNode): BodyLink[] {
   const links: BodyLink[] = [];
   const visit = (node: HastNode) => {
-    const link = isElement(node, "a") ? drawnLink(node) : null;
+    const link = isElement(node, "a") ? drawnLink(node) : pillLink(node);
     if (link) links.push(link);
     for (const child of node.children ?? []) visit(child);
   };
@@ -159,10 +177,10 @@ export function parseMessageBody(
       // The depth cap goes first: every pass after it recurses once per level.
       [remarkDepthCap, { content, flatten }],
       [remarkMessageTitles, { content }],
-      // A task's address is a URL too, so its pill is lifted out before bare
-      // URLs are linked. On every body, as web's new chat runs it, so the
+      // A task's, an event's or a document's address is a URL too, so its
+      // pill is lifted out before bare URLs are linked. On every body, as web's new chat runs it, so the
       // two draw a pill for the same words.
-      remarkTaskMentions,
+      remarkRecordMentions,
       [remarkBareUrls, { content }],
       remarkBreaks,
       [remarkMentionChips, { content, chips }],
@@ -349,13 +367,17 @@ const COMPONENTS: Components = {
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
   mark: ({ children }) => <Mention>{children}</Mention>,
-  // Only `remarkTaskMentions` makes a `data`: a task's pill.
-  data: ({ value, children }) =>
-    typeof value === "string" && value ? (
-      <TaskPill taskId={value} />
-    ) : (
-      <>{children}</>
-    ),
+  // Only `remarkRecordMentions` makes a `data`: a mentioned record's pill,
+  // its kind in `data-record-mention`.
+  data: ({ value, children, ...rest }) => {
+    const kind = (rest as Record<string, unknown>)["data-record-mention"];
+    if (typeof value !== "string" || !value) return <>{children}</>;
+    if (kind === "task") return <TaskPill taskId={value} />;
+    if (kind === "event" || kind === "document") {
+      return <RecordPill kind={kind} id={value} />;
+    }
+    return <>{children}</>;
+  },
   a: ({ node, children }) => {
     // The same decision `collectLinks` makes, so the row's accessibility
     // actions name exactly the links drawn here.
