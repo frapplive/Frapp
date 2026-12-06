@@ -272,6 +272,8 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
     };
   // A merged pull request on an issue that is still open (one reopened, or not closed by its merge) comes after open work and a live agent:
   // an old fix that did not hold is not what is happening now.
+  // An incident stays open after a fix merges ("Refs #N"): it is the owner's to close, and another look is what can be done now.
+  if (look?.kind === "investigate") return line("bad", "Open incident. Nobody is on it", "owner", { kind: "investigate" });
   if (merged) return line("wt", `#${merged.number} merged, and the issue is still open`, "person");
 
   if (facts.plan) return line("wt", `Plan ${facts.plan.id} waits for a yes`, "person", { kind: "card", plan: facts.plan.id, card: facts.plan.card });
@@ -283,7 +285,6 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
   }
 
   if (facts.state === "parked") return line("off", "Parked by its owner", null);
-  if (look?.kind === "investigate") return line("bad", "Open incident. Nobody is on it", "owner", { kind: "investigate" });
 
   const [last] = pulls;
   if (last?.state === "closed")

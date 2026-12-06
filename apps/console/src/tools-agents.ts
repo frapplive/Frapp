@@ -292,7 +292,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       if (!args.plan.trim()) throw new NotValid("The plan is empty.");
       const words = args.plan.trim();
       // Checked before the comment is made: a card that is refused leaves nothing behind on the issue.
-      const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because });
+      const card = planCard(found.number, { question: args.question, options: args.options, reason: args.recommended_because }, { mayBuildNothing: investigating });
       const facts = planFacts({ outcome: args.outcome, changes: args.changes, you_will_see: args.you_will_see, pull: args.pull, size: args.size });
       await acts.comment(context.asker, found.number, `${PLAN_HEADING}\n\n${words}`);
       context.commented(found.number);

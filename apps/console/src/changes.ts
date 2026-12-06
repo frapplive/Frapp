@@ -59,6 +59,7 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   start_agent: ["plans", "agents"],
   // A fix is a start on a pull request: its row on Pull requests turns to Fixing.
   fix_conflicts: ["pulls", "agents"],
+  investigate: ["agents"],
   // Talk also moves the dot that says an agent needs someone.
   send_message: ["talk", "agents"],
   post_note: ["talk", "agents"],

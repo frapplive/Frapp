@@ -6,7 +6,7 @@ import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { incidentFacts, investigateView, investigateViews, startInvestigation, type IncidentKey } from "./investigations.js";
 import { nowLine } from "./issue-now.js";
-import { createStarts, INCIDENT_BUILD_LINE, NotStarted, notStartable, sealKey, START_STEPS, type Fire } from "./starts.js";
+import { createStarts, INCIDENT_BUILD_STEPS, NotStarted, notStartable, sealKey, START_STEPS, type Fire } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -61,6 +61,9 @@ describe("which incidents show the button", () => {
     // A build is let through here, and `claim` allows it only on an investigation's plan.
     expect(notStartable(incident, "build")).toBeNull();
     expect(notStartable({ ...incident, state: "done" }, "investigate")).toBe("#20 is closed.");
+    // The owner's holds still hold on an incident.
+    expect(notStartable({ ...incident, labels: ["incident", "parked"] }, "build")).toBe("#20 is parked by its owner.");
+    expect(notStartable({ ...incident, byHand: true }, "investigate")).toBe("#20 is a person's to do by hand.");
     expect(notStartable(plain, "investigate")).toBe("#21 is not an incident. Investigate is for an open incident.");
     expect(notStartable(plain, "plan")).toBeNull();
   });
@@ -160,6 +163,30 @@ describe("who is on an incident", () => {
     });
     // The asking session is not its own conflict.
     expect((await incidentFacts(db, [25], NOON, "o".repeat(43))).has(25)).toBe(false);
+  });
+
+  it("stops reading Investigating once its start is past ten minutes with no live session of its own, and counts a build of its finding as on it", async () => {
+    const db = await copied([incidentItem(20), incidentItem(21)]);
+    const a = await connection(db, OWNER, "Account A");
+    // #20: started 30 minutes ago, never bound, nobody live: the button is back.
+    await investigation(db, 20, minutesAgo(30));
+    // #21: investigated and bound, then a build session (another session) is live on it: that is "on it", not investigating.
+    await investigation(db, 21, minutesAgo(40), { bound: SESSION_I });
+    await session(db, a, "b".repeat(43), 21, { at: minutesAgo(5), seen: minutesAgo(1) });
+    expect(Object.fromEntries(await investigateViews(db, keys(20, 21), NOON))).toEqual({
+      20: { kind: "investigate" },
+      21: { kind: "on", words: "Account A's agent is on it" },
+    });
+  });
+
+  it("drops a finding once its card is answered, even with an option that builds nothing, and holds a parked or by-hand incident", async () => {
+    const db = await copied([incidentItem(20), incidentItem(21, { labelled: ["incident", "parked"] } as Parameters<typeof issue>[1]), incidentItem(22, { labelled: ["incident", "human"] } as Parameters<typeof issue>[1])]);
+    await investigation(db, 20, hoursAgo(2), { bound: SESSION_I });
+    const found = await plan(db, 20, SESSION_I, hoursAgo(1));
+    expect((await investigateViews(db, keys(20), NOON)).get(20)).toEqual({ kind: "finding", plan: found.plan, card: found.card });
+    await db.query("update console.agent_cards set state = 'answered', answer_option = 1 where id = $1", [found.card]);
+    expect((await investigateViews(db, keys(20), NOON)).get(20)).toEqual({ kind: "investigate" });
+    expect((await investigateViews(db, keys(21, 22), NOON)).size).toBe(0);
   });
 
   it("counts an investigation Anthropic never answered but not one it refused", async () => {
@@ -289,6 +316,36 @@ describe("the tools, and the exception for an incident", () => {
     expect(Object.fromEntries(await investigateViews(db, keys(20), NOON))).toEqual({ 20: { kind: "finding", plan: posted.plan, card: expect.any(Number) } });
   });
 
+  it("lets an agent live on the incident investigate it, but not take the start itself; and posts a finding that builds nothing", async () => {
+    const { db, run, refused } = await desk();
+    const connectionId = Number((await db.query<{ id: string | number }>("select id from console.agent_connections limit 1")).rows[0]?.id);
+    // The asking session is live on the incident: it is not its own conflict.
+    await session(db, connectionId, "c".repeat(43), 20);
+    const answer = await run("investigate", "c".repeat(43), { issue: 20 }, 20);
+    expect(answer).toMatchObject({ kind: "investigate", issue: 20 });
+    // It may not bind the start it asked for, nor may a session whose link names another Claude session.
+    expect(await refused("get_start", "c".repeat(43), { start: answer.start, prompt_version: 1 })).toMatch(/asked for by this session/);
+    await session(db, connectionId, "w".repeat(43), 20);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_99' where id = $1", ["w".repeat(43)]);
+    expect(await refused("get_start", "w".repeat(43), { start: answer.start, prompt_version: 1 })).toMatch(/belongs to another Claude session/);
+    expect(await refused("get_start", "", { start: answer.start, prompt_version: 1 })).toMatch(/./);
+    // Its own session (the link names session_01, the one Anthropic answered with) takes it.
+    await session(db, connectionId, SESSION_I, 20);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_01' where id = $1", [SESSION_I]);
+    await run("get_start", SESSION_I, { start: answer.start, prompt_version: 1 });
+    // A stale alert: no option builds, and the finding still posts.
+    const posted = await run("post_plan", SESSION_I, {
+      issue: 20,
+      plan: "Root cause: the alert fired on a run that has since passed.",
+      options: [
+        { label: "Nothing: stale", effect: "Starts nothing.", recommended: true },
+        { label: "Re-run the job", effect: "Starts nothing here." },
+      ],
+      recommended_because: "Run 124 passed.",
+    });
+    expect(posted).toMatchObject({ issue: 20, state: "waiting" });
+  });
+
   it("builds on an incident only the plan an investigation posted, and tells that build to say Refs, never Fixes", async () => {
     const { db, fired, run, refused, cards } = await desk([incidentItem(20), incidentItem(21)]);
     // #21: a plan from a session no investigation was bound to (written straight into the tables) is never built.
@@ -307,9 +364,12 @@ describe("the tools, and the exception for an incident", () => {
     expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 20, plan: posted.plan });
     const build = Number(JSON.parse(fired[1]?.text ?? "{}").start);
     const steps = await run("get_start", "b".repeat(43), { start: build, prompt_version: 1 });
-    expect(steps.steps).toBe(`${START_STEPS.build}\n${INCIDENT_BUILD_LINE}`);
-    expect(INCIDENT_BUILD_LINE).toContain('says "Refs #"');
-    expect(INCIDENT_BUILD_LINE).toContain('never "Fixes #"');
+    expect(steps.steps).toBe(INCIDENT_BUILD_STEPS);
+    expect(INCIDENT_BUILD_STEPS).toContain('says "Refs #"');
+    expect(INCIDENT_BUILD_STEPS).toContain('never "Fixes #"');
+    // No line telling it to write "Fixes" or to move the incident, which an agent may not do.
+    expect(INCIDENT_BUILD_STEPS).not.toMatch(/says "Fixes #"/);
+    expect(INCIDENT_BUILD_STEPS).not.toContain('set_state with');
   });
 });
 

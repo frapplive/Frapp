@@ -131,7 +131,8 @@ export function createStartRoutes(host: StartHost) {
           state: found.state,
           pulls: found.pulls,
           live,
-          plan: plan ? { id: plan.id, card: plan.card } : null,
+          // On an incident the finding is the plan that matters, and only while its card is open (`investigate` below).
+          plan: plan && !incident ? { id: plan.id, card: plan.card } : null,
           stall,
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
