@@ -76,7 +76,7 @@ const CHANNEL: ScreenChannel = {
   description: "Everything the whole chapter needs to see.",
   category_id: "cat1",
   created_by: "u1",
-  created_at: "2026-09-02T15:00:00Z",
+  created_at: "2026-09-02T12:00:00Z",
   who_can_see: null,
   who_can_post: null,
 };
