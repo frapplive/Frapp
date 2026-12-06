@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { size } from "@repo/theme/tokens";
+import { webSize } from "@repo/theme/tokens";
 
 /**
  * How much of the shell the window has room for (R15Shell):
@@ -16,8 +16,8 @@ import { size } from "@repo/theme/tokens";
 export type WindowForm = "wide" | "narrow" | "rail";
 
 export function windowFormFor(width: number): WindowForm {
-  if (width < size.windowRail) return "rail";
-  return width < size.windowNarrow ? "narrow" : "wide";
+  if (width < webSize.windowRail) return "rail";
+  return width < webSize.windowNarrow ? "narrow" : "wide";
 }
 
 function subscribe(onChange: () => void): () => void {

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { shapeSets } from "@repo/theme/tokens";
+import { scaleForWeb, shapeSets } from "@repo/theme/tokens";
 
 type Callbacks = { onError?: (error: unknown) => void };
 const state = vi.hoisted(() => ({
@@ -156,16 +156,17 @@ describe("Appearance", () => {
         `[data-shape-preview="${set}"]`,
       )!;
       const { radius, size } = shapeSets[set];
-      expect(preview.style.borderRadius).toBe(`${radius.pane}px`);
-      expect(preview.style.padding).toBe(`${size.windowInset}px`);
+      // At web's base scale, as the stylesheet draws them (#7025).
+      expect(preview.style.borderRadius).toBe(`${scaleForWeb(radius.pane)}px`);
+      expect(preview.style.padding).toBe(`${scaleForWeb(size.windowInset)}px`);
       expect(
         preview.querySelector<HTMLElement>('[data-part="button"]')!.style
           .borderRadius,
-      ).toBe(`${radius.button}px`);
+      ).toBe(`${scaleForWeb(radius.button)}px`);
       expect(
         preview.querySelector<HTMLElement>('[data-part="field"]')!.style
           .borderRadius,
-      ).toBe(`${radius.field}px`);
+      ).toBe(`${scaleForWeb(radius.field)}px`);
       // A drawing, not content: the row's words say it.
       expect(preview.closest('[aria-hidden="true"]')).not.toBeNull();
     }

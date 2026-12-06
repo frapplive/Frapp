@@ -19,6 +19,7 @@ import {
   channelAllowsThreads,
   copyableText,
   messageActionsFor,
+  opensThread,
   rosterMembership,
 } from "@repo/chat-core/message-actions";
 import type { PhotoBurst } from "@repo/chat-core/photo-burst";
@@ -132,7 +133,7 @@ import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
-import { opensThread, type RowKit } from "./message-row";
+import type { RowKit } from "./message-row";
 import { PinnedPane } from "./pinned-pane";
 import { RemindDialog } from "./remind-dialog";
 import { ReportDialog } from "./report-dialog";

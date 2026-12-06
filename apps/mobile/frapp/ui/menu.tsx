@@ -230,6 +230,8 @@ type MenuSheetProps = {
   head: ReactNode;
   /** What the sheet is, for a screen reader: the thing's name. */
   label: string;
+  /** How tall the sheet stands (`Sheet`'s `height`). */
+  height?: "fit" | "short";
 };
 
 /**
@@ -243,9 +245,10 @@ export function MenuSheet({
   onClose,
   head,
   label,
+  height = "fit",
 }: MenuSheetProps) {
   return (
-    <Sheet open={open} onClose={onClose} label={label}>
+    <Sheet open={open} onClose={onClose} label={label} height={height}>
       <View style={styles.sheetHead}>{head}</View>
       <ScrollView
         accessibilityRole="menu"

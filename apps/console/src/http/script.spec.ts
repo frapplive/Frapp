@@ -424,3 +424,211 @@ describe("the Hub's channel (#6948)", () => {
     expect(submit).toHaveBeenCalled();
   });
 });
+
+describe("every press shows it is working, and is sent once (#7022)", () => {
+  /** How many sends got past the page: a listener on the form itself hears only a send nothing cancelled first. */
+  let heard = 0;
+  const stay = (event: Event) => event.preventDefault();
+  beforeEach(() => {
+    heard = 0;
+    // jsdom cannot go to another page: the press is stopped after the script has heard it.
+    win.addEventListener("click", stay);
+  });
+  afterEach(() => win.removeEventListener("click", stay));
+  const form = () => doc.querySelector("form") as HTMLFormElement;
+  const press = (submitter?: HTMLElement | null) => {
+    const event = new SubmitEvent("submit", { bubbles: true, cancelable: true, submitter: submitter ?? null });
+    form().dispatchEvent(event);
+    return event;
+  };
+  const listen = () => form().addEventListener("submit", () => (heard += 1));
+  const click = (node: Element, init: MouseEventInit = {}) => {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0, ...init });
+    node.dispatchEvent(event);
+    return event;
+  };
+  const line = () => doc.querySelector("body > .ld");
+
+  it("marks any form's pressed button working, data-once or not, and two sends in one tick send once", () => {
+    run(page(`<form method="post" action="/issues/6/release"><button class="btn" type="submit" name="go" value="1">Release</button><button class="btn gh" type="submit">Other</button></form>`));
+    listen();
+    const [release, other] = [...doc.querySelectorAll("button")];
+    expect(press(release).defaultPrevented).toBe(false);
+    expect(press(release).defaultPrevented).toBe(true);
+    expect(heard).toBe(1);
+    expect(form().dataset.sent).toBe("1");
+    // The pressed button and every other button of its form take no press; none is disabled, so the pressed one's value is still sent.
+    for (const button of [release, other]) {
+      expect(button?.classList.contains("bsy")).toBe(true);
+      expect(button?.getAttribute("aria-busy")).toBe("true");
+      expect((button as HTMLButtonElement).disabled).toBe(false);
+    }
+  });
+
+  it("shows the moving line only after 120 ms, so a fast page never draws it", async () => {
+    run(page(`<form method="post" action="/x"><button type="submit">Go</button></form>`));
+    press();
+    await vi.advanceTimersByTimeAsync(110);
+    expect(line()?.classList.contains("on") ?? false).toBe(false);
+    await vi.advanceTimersByTimeAsync(20);
+    expect(line()?.classList.contains("on")).toBe(true);
+    expect(line()?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("says Still working after 8 s, and gives the press back with No answer after 30 s", async () => {
+    run(page(`<form method="post" action="/x"><button type="submit" title="Answer">Go</button></form>`));
+    listen();
+    const button = doc.querySelector("button") as HTMLButtonElement;
+    press(button);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(button.title).toBe("Still working");
+    await vi.advanceTimersByTimeAsync(22000);
+    expect(button.classList.contains("bsy")).toBe(false);
+    expect(button.title).toBe("Answer");
+    expect(form().dataset.sent).toBeUndefined();
+    expect(line()?.classList.contains("on")).toBe(false);
+    const said = button.nextElementSibling;
+    expect(said?.getAttribute("role")).toBe("status");
+    expect(said?.textContent).toBe("No answer. Try again.");
+    // It can be pressed again, and the old line goes.
+    expect(press(button).defaultPrevented).toBe(false);
+    expect(heard).toBe(2);
+    expect(doc.querySelector(".nans")).toBeNull();
+  });
+
+  it("leaves a send another handler took over alone, and a form that opens another tab", () => {
+    run(page(`<form method="post" action="/x"><button type="submit">Go</button></form><form method="get" action="/y" target="_blank"><button type="submit">New tab</button></form>`));
+    form().addEventListener("submit", (event) => event.preventDefault());
+    press();
+    expect(form().dataset.sent).toBeUndefined();
+    expect(doc.querySelector(".bsy")).toBeNull();
+    const tab = doc.querySelectorAll("form")[1] as HTMLFormElement;
+    tab.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+    expect(tab.dataset.sent).toBeUndefined();
+  });
+
+  it("marks a link that leaves the page, and refuses a second click on it", () => {
+    run(page(`<a class="btn" href="/issues/7/start?confirm=1">Start</a>`));
+    const link = doc.querySelector("a") as HTMLAnchorElement;
+    let followed = 0;
+    link.addEventListener("click", (event) => {
+      if (!event.defaultPrevented) followed += 1;
+    });
+    click(link);
+    expect(link.classList.contains("bsy")).toBe(true);
+    expect(link.getAttribute("aria-busy")).toBe("true");
+    expect(click(link).defaultPrevented).toBe(true);
+    expect(followed).toBe(1);
+  });
+
+  it.each([
+    ["a modified click", `<a href="/issues/7">x</a>`, { metaKey: true }],
+    ["a Ctrl click", `<a href="/issues/7">x</a>`, { ctrlKey: true }],
+    ["a Shift click", `<a href="/issues/7">x</a>`, { shiftKey: true }],
+    ["an Alt click", `<a href="/issues/7">x</a>`, { altKey: true }],
+    ["a middle click", `<a href="/issues/7">x</a>`, { button: 1 }],
+    ["a new tab", `<a href="/issues/7" target="_blank">x</a>`, {}],
+    ["a download", `<a href="/export.csv" download>x</a>`, {}],
+    ["a place on this page", `<a href="#top">x</a>`, {}],
+    ["the same page with a place", `<a href="${new URL(doc.URL).pathname}#m4">x</a>`, {}],
+    ["another site", `<a href="https://github.com/frapplive/Frapp/pull/1">x</a>`, {}],
+    ["the Find opener", `<a href="/find" data-find="all">x</a>`, {}],
+  ])("leaves %s alone", (_name, html, init) => {
+    run(page(html as string));
+    click(doc.querySelector("a") as Element, init as MouseEventInit);
+    expect(doc.querySelector(".bsy")).toBeNull();
+  });
+
+  it("leaves a link press another handler took over alone", () => {
+    run(page(`<a href="/issues/7">x</a>`));
+    const link = doc.querySelector("a") as HTMLAnchorElement;
+    link.addEventListener("click", (event) => event.preventDefault());
+    click(link);
+    expect(link.classList.contains("bsy")).toBe(false);
+  });
+
+  it("marks nothing while a typed token may answer the press with Stay, but still marks the token's own form", () => {
+    run(page(`<form method="post" action="/starts"><input data-ask name="token"><button type="submit">Store</button></form><form method="post" action="/out"><button type="submit">Sign out</button></form><a href="/issues/7">x</a>`));
+    (doc.querySelector("input[data-ask]") as HTMLInputElement).value = "typed";
+    const [store, out] = [...doc.querySelectorAll("form")] as HTMLFormElement[];
+    click(doc.querySelector("a") as Element);
+    out?.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+    expect(doc.querySelector(".bsy")).toBeNull();
+    expect(out?.dataset.sent).toBeUndefined();
+    store?.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+    expect(store?.dataset.sent).toBe("1");
+  });
+
+  it("keeps a data-once write sent after 30 s, so a second press cannot repeat it", async () => {
+    run(page(`<form method="post" action="/issues/6/start" data-once><button type="submit">Start</button></form>`));
+    listen();
+    const button = doc.querySelector("button") as HTMLButtonElement;
+    press(button);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(button.nextElementSibling?.textContent).toBe("No answer yet. Reload to see whether it went through.");
+    expect(line()?.classList.contains("on")).toBe(false);
+    expect(press(button).defaultPrevented).toBe(true);
+    expect(heard).toBe(1);
+  });
+
+  it("sends once, marked, in a browser without requestSubmit", () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
+    run(page(`<form method="post" action="/issues/6/comment"><textarea name="text" data-send-keys></textarea><button type="submit">Comment</button></form>`));
+    Object.defineProperty(form(), "requestSubmit", { configurable: true, value: undefined });
+    const box = doc.querySelector("textarea") as HTMLTextAreaElement;
+    const send = () => box.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key: "Enter", ctrlKey: true }));
+    send();
+    send();
+    expect(submit).toHaveBeenCalledTimes(1);
+    expect(form().dataset.sent).toBe("1");
+    expect(doc.querySelector("button")?.classList.contains("bsy")).toBe(true);
+  });
+
+  it("leaves a copy button, a menu and the Hub's composer alone", () => {
+    run(
+      page(
+        `<button class="ib cp" type="button" data-copy="x">Copy</button><details class="menu"><summary class="ib">More</summary></details>` +
+          `<form method="post" action="/hub/dev" data-chat-composer><button class="cmp-go" type="submit">Send</button></form>`,
+      ),
+    );
+    click(doc.querySelector("button.cp") as Element);
+    click(doc.querySelector("summary") as Element);
+    // The composer sends by itself, so its own handler cancels the page's send.
+    const composer = doc.querySelector("form") as HTMLFormElement;
+    composer.addEventListener("submit", (event) => event.preventDefault());
+    composer.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
+    expect(doc.querySelector(".bsy")).toBeNull();
+    expect(composer.dataset.sent).toBeUndefined();
+  });
+
+  it("gives everything back on a page come back to with Back", async () => {
+    run(page(`<form method="post" action="/x"><button type="submit">Go</button></form><a href="/issues/7">Issue</a>`));
+    press();
+    click(doc.querySelector("a") as Element);
+    await vi.advanceTimersByTimeAsync(200);
+    win.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+    expect(doc.querySelectorAll(".bsy").length).toBeGreaterThan(0);
+    win.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    expect(doc.querySelector(".bsy, [aria-busy]")).toBeNull();
+    expect(form().dataset.sent).toBeUndefined();
+    expect(line()?.classList.contains("on")).toBe(false);
+  });
+
+  it("holds the live refresh while a link press is on its way, so the mark is not swapped away", async () => {
+    const source = run(page(`<a class="r" href="/issues/7">Issue</a><p>v1</p>`));
+    source.emit("open", {}, 1);
+    await settle();
+    click(doc.querySelector("a") as Element);
+    answer.html = page(`<a class="r" href="/issues/7">Issue</a><p>v2</p>`);
+    source.emit("changed", { areas: ["issues"] });
+    await settle();
+    expect(text()).toContain("v1");
+    expect(doc.querySelector("a.bsy")).not.toBeNull();
+  });
+
+  it("sends a form the script sends itself through one helper, so it is marked and sent once", () => {
+    // The one `.submit()` left is the helper's own, for a browser without requestSubmit.
+    expect(SCRIPT.match(/\.submit\(\)/g)).toHaveLength(1);
+    expect(SCRIPT).toMatch(/function sendForm\(form\) \{[^}]*requestSubmit[^]*?form\.submit\(\);\n {2}\}/);
+  });
+});
