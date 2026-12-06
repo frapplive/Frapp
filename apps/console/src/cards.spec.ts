@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
+import { createQueue } from "./queue.js";
 import { areasForPage, areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";
@@ -73,7 +74,8 @@ async function desk(items: Stored[] = ITEMS, answer?: () => Fired) {
   const { fire, fired } = fakeFire(answer);
   const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
   await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-  const cards = createCards({ db, starts, now: () => clock });
+  const queue = createQueue({ db, starts, now: () => clock });
+  const cards = createCards({ db, queue, now: () => clock });
   const acts = createActs({ db, app: github.app, now: () => clock });
   const context = (sessionId: string | null, who: "owner" | "teammate" = "owner"): ToolContext => ({
     db,
@@ -88,11 +90,12 @@ async function desk(items: Stored[] = ITEMS, answer?: () => Fired) {
     comments: () => Promise.resolve(null),
     commented: () => {},
     starts,
+    queue,
     cards,
   });
   const run = async (name: string, sessionId: string | null, args: Record<string, unknown> = {}, who: "owner" | "teammate" = "owner") =>
     (await toolNamed(name)?.run(context(sessionId, who), args))?.result as Record<string, unknown>;
-  return { db, github, starts, cards, fired, fire, context, run };
+  return { db, github, starts, queue, cards, fired, fire, context, run };
 }
 
 const THREE = [
@@ -444,10 +447,10 @@ describe("answering a card", () => {
     const replacing = createCards({
       db,
       now: () => clock,
-      starts: {
-        start: async (ask) => {
+      queue: {
+        add: async (ask) => {
           await run("post_plan", "planner-2", { issue: 1, plan: "Second." });
-          return made.starts.start(ask);
+          return made.queue.add(ask);
         },
       },
     });
@@ -460,10 +463,10 @@ describe("answering a card", () => {
     const built = createCards({
       db,
       now: () => clock,
-      starts: {
-        start: async (ask) => {
-          await made.starts.start({ kind: "build", issue: 1, plan: second?.planId ?? null, account: null, by: other });
-          return made.starts.start(ask);
+      queue: {
+        add: async (ask) => {
+          await made.queue.add({ kind: "build", issue: 1, plan: second?.planId ?? null, account: null, by: other });
+          return made.queue.add(ask);
         },
       },
     });

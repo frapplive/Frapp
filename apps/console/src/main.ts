@@ -174,6 +174,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       live,
       sentry: () => sentry,
       sentryBlocked: () => sentryBlocked,
+      runQueue: true,
     }),
   );
   const stopping = drainable(server);

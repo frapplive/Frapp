@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards } from "./cards.js";
+import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
@@ -487,7 +488,7 @@ describe("an account that does not pick up starts (#7087)", () => {
 
   it("gives back a build that never checked in: its plan waits again, its card opens naming it, and its session is refused", async () => {
     const { db, ids, starts } = await three();
-    const cards = createCards({ db, starts, now: () => clock });
+    const cards = createCards({ db, queue: createQueue({ db, starts, now: () => clock }), now: () => clock });
     const plan = await starts.planPosted(1, "The plan.", { ...owner, label: "Burner", session: "planner" }, { question: "Build it?", options: [{ label: "Build it", effect: "Builds.", recommended: true, builds: true }, { label: "Hold", effect: "Nothing.", recommended: false, builds: false }], reason: "Why not." });
     const card = (await cards.forPlan(plan))?.id ?? 0;
     const pressed = await cards.answer(card, { option: 0 }, { ...owner, owner: true });
@@ -535,7 +536,7 @@ describe("an account that does not pick up starts (#7087)", () => {
 
   it("leaves a Hold in place, and never gives back a build in an account on an older prompt", async () => {
     const { db, starts } = await three();
-    const cards = createCards({ db, starts, now: () => clock });
+    const cards = createCards({ db, queue: createQueue({ db, starts, now: () => clock }), now: () => clock });
     const plan = await starts.planPosted(1, "The plan.", { ...owner, label: ADMIN, session: "planner" }, { question: "Build it?", options: [{ label: "Build it", effect: "Builds.", recommended: true, builds: true }, { label: "Hold", effect: "Nothing.", recommended: false, builds: false }], reason: "Why not." });
     const card = (await cards.forPlan(plan))?.id ?? 0;
     await cards.answer(card, { option: 1 }, { ...owner, owner: true });
@@ -642,6 +643,7 @@ describe("the tools for starting agents", () => {
     const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
     const acts = createActs({ db, app: github.app, now: () => clock });
+    const queue = createQueue({ db, starts, now: () => clock });
     const context = (sessionId: string | null, withStarts = true): ToolContext => ({
       db,
       caller: { ...owner, connectionId, label: "Account A" },
@@ -655,7 +657,8 @@ describe("the tools for starting agents", () => {
       comments: () => Promise.resolve(null),
       commented: () => {},
       starts: withStarts ? starts : null,
-      cards: withStarts ? createCards({ db, starts, now: () => clock }) : null,
+      queue: withStarts ? queue : null,
+      cards: withStarts ? createCards({ db, queue, now: () => clock }) : null,
     });
     const run = async (name: string, sessionId: string | null, args: Record<string, unknown> = {}) => (await toolNamed(name)?.run(context(sessionId), args))?.result as Record<string, unknown>;
     return { db, github, starts, fired, context, run };

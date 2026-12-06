@@ -12,6 +12,7 @@ import {
 } from "./github-copy.js";
 import { personFor } from "./home.js";
 import { createCards } from "./cards.js";
+import { createQueue } from "./queue.js";
 import { createStarts } from "./starts.js";
 import { readSidebar } from "./http/sidebar.js";
 import { announce } from "./changes.js";
@@ -378,7 +379,7 @@ describe("queries per page", () => {
       key: () => null,
       now: () => NOON,
     });
-    const cards = createCards({ db, starts, now: () => NOON });
+    const cards = createCards({ db, queue: createQueue({ db, starts, now: () => NOON }), now: () => NOON });
     const sidebarQueries = async (account: typeof OWNER) =>
       (
         await metered(async (meter) => {

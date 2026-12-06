@@ -1,7 +1,8 @@
 /**
  * The console's own settings: what the owner may tighten from the Settings
- * page without a deploy (#6884). Today that is the two times of the
- * stalled-claim rule (stalls.ts), and when the rule arrived.
+ * page without a deploy (#6884): the two times of the
+ * stalled-claim rule (stalls.ts) and when the rule arrived, and how many
+ * agents the start queue runs at once (queue.ts, #7018).
  *
  * A key with no row reads as its default here, so a fresh database, or one a
  * test made, behaves the same as the seeded one. Only the owner writes one,
@@ -75,4 +76,41 @@ export async function setStallHours(db: Db, by: Actor & { owner: boolean }, hour
     [KEYS.flagHours, flag, KEYS.releaseHours, release, by.login, now],
   );
   await audit(db, "settings_set", by, { stall_flag_hours: flag, stall_release_hours: release });
+}
+
+// ── The start queue ──────────────────────────────────────────────────────────
+
+/** How many agents run at once across every account when nobody has set it (#7018, queue.ts). */
+export const DEFAULT_AT_A_TIME = 5;
+/** The fewest and most "At a time" may be set to: the most is one account's hour (starts.ts STARTS_AN_HOUR). */
+export const AT_A_TIME_LEAST = 1;
+export const AT_A_TIME_MOST = 25;
+const AT_A_TIME_KEY = "queue_at_a_time";
+
+const atATimeOf = (value: unknown) => (typeof value === "number" && Number.isInteger(value) && value >= AT_A_TIME_LEAST && value <= AT_A_TIME_MOST ? value : DEFAULT_AT_A_TIME);
+
+/** How many agents the queue lets run at once: the stored number, or DEFAULT_AT_A_TIME where none usable is. */
+export async function atATime(db: Db): Promise<number> {
+  const { rows } = await db.query<{ value: unknown }>("select value from console.settings where key = $1", [AT_A_TIME_KEY]);
+  return atATimeOf(rows[0]?.value);
+}
+
+/** Reads "At a time" from a form field, or says why it cannot be taken. */
+export function parseAtATime(text: string): number {
+  const value = Number(text.trim());
+  if (!text.trim() || !Number.isInteger(value) || value < AT_A_TIME_LEAST || value > AT_A_TIME_MOST)
+    throw new NotValid(`At a time must be a whole number from ${AT_A_TIME_LEAST} to ${AT_A_TIME_MOST}.`);
+  return value;
+}
+
+/** Sets "At a time". Only the owner may, and the write is audited. */
+export async function setAtATime(db: Db, by: Actor & { owner: boolean }, value: number, now: Date): Promise<void> {
+  if (!by.owner) throw new NotAllowed("Only the owner changes the console's settings.");
+  if (atATimeOf(value) !== value) throw new NotValid(`At a time must be a whole number from ${AT_A_TIME_LEAST} to ${AT_A_TIME_MOST}.`);
+  await db.query(
+    "insert into console.settings (key, value, set_by_login, set_at) values ($1, to_jsonb($2::int), $3, $4) " +
+      "on conflict (key) do update set value = excluded.value, set_by_login = excluded.set_by_login, set_at = excluded.set_at",
+    [AT_A_TIME_KEY, value, by.login, now],
+  );
+  await audit(db, "settings_set", by, { queue_at_a_time: value });
 }

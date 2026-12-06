@@ -19,7 +19,8 @@ import { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, ty
 
 export { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, type InvestigateView };
 // COUNTED: what counts as an investigation asked for, the same rule a second press is refused by, so the row and the press agree.
-import { COUNTED, NotStarted, type StartAsk, type Started } from "./starts.js";
+import type { Placed, Queue } from "./queue.js";
+import { COUNTED, NotStarted } from "./starts.js";
 
 /** Parked by its owner, or a person's to do by hand (work.ts `isByHand`): the holds notStartable keeps. */
 const heldBy = (title: string, labels: { name?: string }[] | null) => {
@@ -118,18 +119,18 @@ export async function investigateRefusal(db: Db, target: IncidentKey | null, num
   return null;
 }
 
-/** Everything the press and the tool share: the checks, then the start. Answers the start, or throws NotStarted with the reason. */
+/** Everything the press and the tool share: the checks, then the start queue (queue.ts). Answers what came of it, or throws NotStarted with the reason. */
 export async function startInvestigation(
   db: Db,
-  starts: { start: (ask: StartAsk) => Promise<Started> },
+  queue: Pick<Queue, "add">,
   number: number,
   by: { githubId: number; login: string },
   now: Date,
   agent?: { connectionId: number; label: string; session: string | null },
-): Promise<Started> {
+): Promise<Placed> {
   const refusal = await investigateRefusal(db, await incidentTarget(db, number), number, now, agent?.session ?? null);
   if (refusal) throw new NotStarted(refusal);
-  return starts.start({ kind: "investigate", issue: number, account: null, by, ...(agent ? { agent } : {}) });
+  return queue.add({ kind: "investigate", issue: number, account: null, by, ...(agent ? { agent } : {}) });
 }
 
 /** Whether this session is the one an investigate start on this incident was bound to (get_start binds it): the only session that may post a plan on an incident. */

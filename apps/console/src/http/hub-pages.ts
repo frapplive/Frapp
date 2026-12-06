@@ -22,6 +22,7 @@ import { isLive, LIVE_MINUTES } from "../agent-state.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import { dayIn, ZONE } from "../day.js";
 import { asksClaude, type HubMessage, type NextStep, type Thread } from "../hub.js";
+import { waitingWords } from "../queue.js";
 import { failureWords, type StartRow } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
 import { escapeHtml, face, heading, icon, kindMark, post, shell, status, writtenDate, type Viewer } from "./pages.js";
@@ -75,6 +76,8 @@ export interface ChannelData {
   followLeft?: number | null;
   /** For each issue an answer offers as a next step: what its card may offer. One missing offers only Open. */
   nextFor?: ReadonlyMap<number, NextIssue>;
+  /** Each message whose answer waits in the start queue (#7018): its place in line. */
+  waiting?: ReadonlyMap<number, number>;
   now: Date;
   /** What was typed in a message that was refused; why is the frame's notice line (notice.ts). */
   draft?: string;
@@ -256,6 +259,9 @@ const clockSince = (since: Date, now: Date) =>
 /** Where a message's `@Claude` stands while no reply is under it, in one quiet line: being answered, or not, and Ask again when it can be. */
 function answerLine(one: Thread, data: ChannelData, viewer: Viewer): string {
   if (one.replies.some((reply) => reply.label !== null)) return "";
+  // Waiting in the start queue for a free slot (#7018): it starts on its own, so there is nothing to ask again.
+  const place = data.waiting?.get(one.id);
+  if (place !== undefined) return `<div class="hb-st" role="status">${status("wt", "Waiting in line")}<span>${escapeHtml(waitingWords(place))}</span></div>`;
   // A message whose start never ran (the process stopped first) says so once a start would long have been recorded.
   if (!one.answer && !((asksClaude(one.text) || one.follows !== null) && data.now.getTime() - one.at.getTime() > UNRECORDED_MS)) return "";
   const start = one.answer?.startId == null ? undefined : data.answers.get(one.id);

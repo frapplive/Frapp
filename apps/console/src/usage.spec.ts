@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards } from "./cards.js";
+import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
@@ -165,7 +166,8 @@ describe("an account at its usage limit", () => {
       comments: () => Promise.resolve(null),
       commented: () => {},
       starts,
-      cards: createCards({ db, starts, now: () => NOON }),
+      queue: createQueue({ db, starts, now: () => NOON }),
+      cards: createCards({ db, queue: createQueue({ db, starts, now: () => NOON }), now: () => NOON }),
     };
     const run = async (name: string, args: Record<string, unknown> = {}) => (await toolNamed(name)?.run(context, args))?.result as Record<string, unknown>;
     return { db, starts, run, context };
