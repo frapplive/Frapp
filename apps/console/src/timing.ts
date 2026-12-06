@@ -145,7 +145,8 @@ export interface Timings {
   read(): { slowest: SlowRow[]; requests: number; liveShare: number | null; roundTrip: { median: number; latest: number; samples: number } | null };
 }
 
-const median = (values: readonly number[]) => {
+/** The middle of some values; the mean of the two middle ones for an even count. Callers pass at least one. */
+export const median = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? (sorted[middle] as number) : ((sorted[middle - 1] as number) + (sorted[middle] as number)) / 2;

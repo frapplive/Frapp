@@ -297,8 +297,16 @@ describe("Health's manager line", () => {
     await spent(db, "12.345");
     await spent(db, "40", new Date("2026-11-02T00:00:00Z"));
     expect(await health(running)).toContain("Manager $12.34 of $40 this month · 1 call");
+    // The chart kit's meter draws the spend under the words, gold until the cap.
+    const page = async () => {
+      const browser = running?.browser();
+      await browser?.signIn(OWNER);
+      return (await browser?.get("/health"))?.text() ?? "";
+    };
+    expect(await page()).toContain('<span class="mtr" role="img" aria-label="$12.34 of the $40 monthly cap spent"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="k1" x="0" y="0" width="30.85" height="6"/>');
     await spent(db, "27.655");
     expect(await health(running)).toContain("Manager At the cap: $40.00 of $40 this month · 2 calls");
+    expect(await page()).toContain('<rect class="k4" x="0" y="0" width="100.00" height="6"/>');
   });
 
   it("shows whole cents exactly, where floating point would lose one", async () => {

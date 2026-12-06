@@ -6,20 +6,16 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
+import { meter } from "./charts.js";
 import { markOf } from "./marks.js";
 import type { Session } from "../sessions.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
 import type { Timings } from "../timing.js";
 
-const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+import { count, escapeHtml } from "./text.js";
 
-/** Every value that reaches a page goes through this. */
-export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ESCAPES[character] ?? character);
-
-
-/** A number as a page writes it: 6,694. */
-export const count = (value: number) => value.toLocaleString("en-US");
+export { count, escapeHtml };
 
 /** A form that changes something: the session's token rides in it, and the server takes it from nowhere else. */
 export const post = (session: Pick<Session, "csrfToken">, action: string, inner: string, attributes = "") =>
@@ -60,6 +56,7 @@ const ICONS = {
   hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
   playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
   health: "M3 12h4l2.5-6 4 12 2.5-6h5",
+  metrics: "M4 20h16M7 16v-4M12 16V6M17 16v-7",
   settings:
     "M12 15a3 3 0 100-6 3 3 0 000 6zM19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z",
   gateway: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
@@ -101,6 +98,7 @@ export const SECTIONS = [
   { path: "/issues", title: "Issues", icon: "issues" },
   { path: "/roadmap", title: "Roadmap", icon: "roadmap" },
   { path: "/pulls", title: "Pull requests", icon: "pulls" },
+  { path: "/metrics", title: "Metrics", icon: "metrics" },
   { path: "/health", title: "Health", icon: "health" },
 ] as const;
 
@@ -142,6 +140,8 @@ export interface Sidebar {
   needsYou: number;
   /** What else waits on this person (home.ts). Until #6948's unread count, the Hub's number. */
   hub: number;
+  /** While one of this person's own `@Claude` messages waits on its answer: when that start stops counting as on its way (#7024). */
+  hubAnswering?: Date | null;
   /** Open pull requests ready to merge. */
   pulls: number;
   /** The agents that need a person or are working (agent-state.ts groups), the first few of them. */
@@ -270,8 +270,8 @@ export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "errors"] as 
 /** How many agents the sidebar lists before it says how many more. */
 export const SIDEBAR_AGENTS = 8;
 
-const placeRow = (title: string, path: string, iconName: keyof typeof ICONS, current: Where, total?: number, extra = "") =>
-  `<a class="rw${extra}${path === current ? " on" : ""}" href="${path}"${path === current ? ' aria-current="page"' : ""}>${icon(iconName)}<span class="el">${title}</span>` +
+const placeRow = (title: string, path: string, iconName: keyof typeof ICONS, current: Where, total?: number, extra = "", mark = "") =>
+  `<a class="rw${extra}${path === current ? " on" : ""}" href="${path}"${path === current ? ' aria-current="page"' : ""}>${icon(iconName)}<span class="el">${title}</span>${mark}` +
   (total ? `<span class="ct" title="${total}">${total > 99 ? "99+" : total}</span>` : "") +
   `</a>`;
 
@@ -294,7 +294,18 @@ function agentRow(agent: SidebarAgent, current: Where): string {
 function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
   const places =
     placeRow("Needs you", "/needs-you", "inbox", current, sidebar?.needsYou) +
-    SECTIONS.map((item) => placeRow(item.title, item.path, item.icon, current, item.path === "/hub" ? sidebar?.hub : item.path === "/pulls" ? sidebar?.pulls : undefined)).join("") +
+    SECTIONS.map((item) =>
+      placeRow(
+        item.title,
+        item.path,
+        item.icon,
+        current,
+        item.path === "/hub" ? sidebar?.hub : item.path === "/pulls" ? sidebar?.pulls : undefined,
+        "",
+        // An answer on its way to the person's own @Claude turns on the Hub's row, as Remote says "Thinking" in its chat list.
+        item.path === "/hub" && sidebar?.hubAnswering ? status("run", "Claude is answering you", sidebar.hubAnswering) : "",
+      ),
+    ).join("") +
     placeRow("Agents", "/agents", "agents", current, sidebar ? sidebar.agents.length + sidebar.moreAgents : undefined, " phone");
   const agents = sidebar?.agents ?? [];
   const listed =
@@ -446,8 +457,10 @@ function managerLine(manager: ManagerHealth): string {
   const dollars = `${Math.floor(manager.spentCents / 100)}.${String(manager.spentCents % 100).padStart(2, "0")}`;
   const spent = `$${dollars} of $${MONTHLY_CAP_USD} this month · <span class="num">${manager.calls}</span> ${manager.calls === 1 ? "call" : "calls"}`;
   const refused = manager.blocked ? `. Can't re-read the key, still using the one read before: ${escapeHtml(manager.blocked)}` : "";
-  if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}`);
-  return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused) : line(status("ok", "On"), "Manager", spent);
+  // The spend against the cap, drawn by the chart kit under the words.
+  const used = meter({ used: manager.spentCents, of: MONTHLY_CAP_USD * 100, said: `$${dollars} of the $${MONTHLY_CAP_USD} monthly cap spent` });
+  if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}${used}`);
+  return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused + used) : line(status("ok", "On"), "Manager", spent + used);
 }
 
 /** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
@@ -628,7 +641,7 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
+/** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Metrics in `metrics-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now));
   const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner, data.stalls.problem ?? "") : "";

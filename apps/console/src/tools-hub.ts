@@ -8,8 +8,9 @@
  */
 
 import { NotValid } from "./github-act.js";
-import { channelExists, message as readMessage, postMessage, readChannel, readThread, type HubMessage, type Thread } from "./hub.js";
+import { channelExists, DETAILS_MOST, message as readMessage, NEEDS_YOU_LINE, NEEDS_YOU_MOST, postMessage, readChannel, readThread, type HubMessage, type Thread } from "./hub.js";
 import { TEXT_MOST } from "./agent-talk.js";
+import { ANSWER_MOST } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 
 const shown = (one: HubMessage) => ({
@@ -18,7 +19,17 @@ const shown = (one: HubMessage) => ({
   acting_for: one.label ? one.login : null,
   at: one.at.toISOString(),
   text: one.text,
+  needs_you: one.needsYou,
+  details: one.details,
 });
+
+/**
+ * Why a too-long answer is refused, and what to do about it (#7024). Checked
+ * by the tool with these words, not by the schema's generic limit, so the
+ * agent moves the rest to details and sends it again.
+ */
+export const answerTooLong = (length: number) =>
+  `text is ${length} characters; the most is ${ANSWER_MOST}. Keep the answer itself in text, in at most three sentences, and move the rest (lists, steps, what you read) to details, then send it again.`;
 const threadOf = (thread: Thread) => ({ ...shown(thread), replies: thread.replies.map(shown) });
 
 function desk(context: ToolContext) {
@@ -55,15 +66,31 @@ export const HUB_TOOLS: Tool[] = [
     name: "post_reply",
     title: "Reply under the Hub message you were started for",
     description:
-      "Reply once under the Hub message your answer start is for (get_start names it). Signed with this connection's name. Refused for any other message, a second time, and under a reply. Never put a token, a key or a secret's value in a reply.",
+      `Reply once under the Hub message your answer start is for (get_start names it), in three parts: text, the answer itself in at most three sentences (at most ${ANSWER_MOST} characters); needs_you, what the asker has to decide or do, one issue each; details, everything else, drawn folded. Signed with this connection's name. Refused for any other message, a second time, and under a reply. A refused call writes nothing, so send it again. Never put a token, a key or a secret's value in a reply.`,
     writes: true,
     private: true,
     input: {
       message: { type: "integer", description: "The id of the message you answer.", min: 1 },
-      text: { type: "string", description: "Your answer, in plain text.", max: TEXT_MOST },
+      text: { type: "string", description: `The answer itself, first and short: at most three sentences and ${ANSWER_MOST} characters, naming no more than three issues. Plain text.`, max: TEXT_MOST },
+      needs_you: {
+        type: "strings",
+        description: `What the asker has to decide or do, if anything: at most ${NEEDS_YOU_MOST} short lines, each naming its one #issue.`,
+        most: NEEDS_YOU_MOST,
+        max: NEEDS_YOU_LINE,
+        optional: true,
+      },
+      details: {
+        type: "string",
+        description: "Everything else, drawn folded under the answer: the list of issues, the order of steps, what you read to answer. Lines starting \"- \" or \"1. \" are drawn as a list.",
+        max: DETAILS_MOST,
+        optional: true,
+      },
     },
     async run(context, args) {
       const starts = desk(context);
+      // Before anything is read or stored: a refusal is not the one reply, so the agent can send it shortened.
+      const length = args.text.trim().length;
+      if (length > ANSWER_MOST) throw new NotValid(answerTooLong(length));
       if (!context.session) throw new NotValid("This call carries no session, so it cannot reply. Start the connection again.");
       const under = await readMessage(context.db, args.message);
       if (!under) throw new NotValid(`There is no message ${args.message}.`);
@@ -73,7 +100,7 @@ export const HUB_TOOLS: Tool[] = [
       const reply = await postMessage(
         context.db,
         { login: context.caller.login, connectionId: context.caller.connectionId, label: context.caller.label, sessionId: context.session.id },
-        { channel: under.channel, text: args.text, replyTo: under.id, startId: start.id },
+        { channel: under.channel, text: args.text, replyTo: under.id, startId: start.id, needsYou: args.needs_you ?? null, details: args.details ?? null },
         context.now,
       );
       return { replied: true, id: reply.id, channel: reply.channel, console_url: `${context.publicUrl}/hub/${reply.channel}#m${under.id}` };

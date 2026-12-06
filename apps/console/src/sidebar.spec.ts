@@ -54,7 +54,7 @@ describe("the sidebar", () => {
   it("lists Needs you, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/health")).text();
-    expect(placesOf(html)).toEqual(["/needs-you", "/hub", "/issues", "/roadmap", "/pulls", "/health", "/agents"]);
+    expect(placesOf(html)).toEqual(["/needs-you", "/hub", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
     // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
