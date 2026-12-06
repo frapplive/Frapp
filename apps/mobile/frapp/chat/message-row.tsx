@@ -1,4 +1,4 @@
-import { memo, useContext, useMemo, type ReactNode } from "react";
+import { memo, useMemo, type ReactNode } from "react";
 import {
   Pressable,
   StyleSheet,
@@ -37,7 +37,6 @@ import {
   parseMessageBody,
   runLinkAction,
 } from "./message-body";
-import { OverBackgroundContext } from "./over-background";
 
 /** What every row of one conversation shares, made once by the screen. */
 export type RowKit = {
@@ -174,12 +173,9 @@ export const MessageRow = memo(function MessageRow({
   // Only Bubbles sides a message: the viewer's own sits right, on the accent.
   const own = bubbles && isOwnMessage(message, kit.viewerId);
   const ink = own ? { color: accent.onPrimary } : null;
-  const faint = useContext(OverBackgroundContext)
-    ? styles.faintOverBackground
-    : null;
   const editedMark = edited ? (
     <Text
-      style={[styles.edited, faint, ink]}
+      style={[styles.edited, ink]}
     >{` ${MESSAGE_WORDS.edited}`}</Text>
   ) : null;
 
@@ -199,7 +195,7 @@ export const MessageRow = memo(function MessageRow({
   const lead =
     compact && startsRun ? (
       <Text>
-        <Text style={[styles.time, faint]}>{time} </Text>
+        <Text style={styles.time}>{time} </Text>
         {name(true)}
         {flair ? (
           <>
@@ -214,7 +210,7 @@ export const MessageRow = memo(function MessageRow({
       <View style={[styles.byline, own && styles.bylineOwn]}>
         {own ? null : name(false)}
         {flair && !own ? <NameFlair candles={kit.flair.candles} /> : null}
-        <Text style={[styles.time, faint]}>{time}</Text>
+        <Text style={styles.time}>{time}</Text>
       </View>
     ) : null;
   const drawn = parsed ? (
@@ -229,7 +225,7 @@ export const MessageRow = memo(function MessageRow({
       />
     )
   ) : (
-    <Text style={[styles.body, styles.quiet, faint, ink]}>
+    <Text style={[styles.body, styles.quiet, ink]}>
       {lead}
       {words}
     </Text>
@@ -544,7 +540,6 @@ const styles = StyleSheet.create({
   body: text("body"),
   quiet: { color: color.textFaint },
   edited: { ...text("small"), color: color.textFaint },
-  faintOverBackground: { color: color.textMuted },
   stack: { flex: 1, minWidth: 0, gap: space[0.5] },
   stackTheirs: { alignItems: "flex-start" },
   stackOwn: { alignItems: "flex-end" },
