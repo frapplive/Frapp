@@ -5,11 +5,11 @@ import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
 import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
 import { storeItems } from "./github-copy.js";
-import { asksClaude, markAnswer, message, postMessage, readChannel, readThread, waitingAnswer, type Thread } from "./hub.js";
-import { foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
+import { asksClaude, FOLLOW_MINUTES, followsAnswer, markAnswer, message, postMessage, readChannel, readThread, waitingAnswer, type Thread } from "./hub.js";
+import { channelPage, foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
 import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
-import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { ANSWER_MOST, ANSWER_RESERVE, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { behindSettled } from "./drain.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -220,6 +220,7 @@ describe("the account an @Claude runs in", () => {
     setAt: at,
     startedLastHour: 0,
     room: STARTS_AN_HOUR,
+    planRoom: STARTS_AN_HOUR - 3,
     lastStartAt: null,
     working: [],
     limitUntil: null,
@@ -620,6 +621,7 @@ describe("why @Claude cannot answer", () => {
     setAt: NOON,
     startedLastHour: 0,
     room: 5,
+    planRoom: 2,
     lastStartAt: null,
     working: [],
     limitUntil: null,
@@ -655,6 +657,8 @@ describe("an answer that reads at a glance (#7024)", () => {
     needsYou: null,
     details: null,
     startId: null,
+    follows: null,
+    next: null,
     replies: [],
     ...more,
   });
@@ -754,5 +758,158 @@ describe("an answer that reads at a glance (#7024)", () => {
   it("asks an answer for its three parts in the steps every answer start reads", () => {
     for (const word of ["post_reply", "three parts", "at most three sentences", "no more than three issues", "needs_you", "details", "400 characters"]) expect(START_STEPS.answer).toContain(word);
     expect(START_STEPS.answer).not.toContain("Keep it short");
+  });
+});
+
+describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
+  /** Claude's answer under a person's question, written `after` seconds past noon by Account A. */
+  const answered = async (db: Db, connectionId: number, question: number, after = 60) =>
+    postMessage(db, { login: OWNER.login, connectionId, label: "Account A", sessionId: "answerer" }, { channel: "dev", text: "Here it is.", replyTo: question }, new Date(NOON.getTime() + after * 1000));
+  const minutes = (count: number) => new Date(NOON.getTime() + count * 60_000);
+
+  it("takes a person's next message within ten minutes of Claude's answer to them, with nobody between, as a follow-up", async () => {
+    const { db, connectionId } = await desk();
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
+    expect(await followsAnswer(db, OWNER.id, "dev", minutes(0.5))).toBeNull();
+    await answered(db, connectionId, asked.id);
+    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toEqual({ follows: asked.id, until: minutes(1 + FOLLOW_MINUTES) });
+    // Eleven minutes after the answer (written at minute 1) the window has shut; another person never follows someone else's answer.
+    expect(await followsAnswer(db, OWNER.id, "dev", minutes(12))).toBeNull();
+    expect(await followsAnswer(db, STRANGER.id, "dev", minutes(5))).toBeNull();
+    // Once someone else writes, the conversation has moved on.
+    await postMessage(db, other, { channel: "dev", text: "Lunch?" }, minutes(3));
+    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toBeNull();
+  });
+
+  it("starts an answer for a follow-up with no @Claude, records what it follows, and lets it be asked again", async () => {
+    let clock = NOON;
+    const db = await testDatabase();
+    open.push(db);
+    const connectionId = await connection(db, OWNER, "Account A");
+    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
+    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const json = () => ({ Origin: running?.origin ?? "", Accept: "application/json" });
+
+    const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
+    const asked = (await (await browser.post("/hub/dev", { csrf, text: "@Claude what is next?" }, json())).json()) as { id: number };
+    await behindSettled();
+    await answered(db, connectionId, asked.id);
+    clock = minutes(5);
+    const before = await (await browser.get("/hub/dev")).text();
+    expect(before).toMatch(/data-follow-left="360"/);
+    expect(before).toContain('placeholder="Reply to Claude"');
+
+    const sent = (await (await browser.post("/hub/dev", { csrf, text: "and after that?" }, json())).json()) as { id: number };
+    await behindSettled();
+    const followUp = await message(db, sent.id);
+    expect(followUp).toMatchObject({ follows: asked.id });
+    expect(followUp?.answer?.startId).toEqual(expect.any(Number));
+    // The window shut with the follow-up, and the composer no longer marks one.
+    expect(await (await browser.get("/hub/dev")).text()).not.toContain("data-follow-left");
+    // Ask again knows it asked: it is refused only because its answer is on its way.
+    const again = await browser.post(`/hub/dev/${sent.id}/ask`, { csrf }, json());
+    expect(((await again.json()) as { problem: string }).problem).toBe("It is already asked, and its answer is on its way.");
+    // A plain message later is not a follow-up of anything.
+    clock = minutes(30);
+    const later = (await (await browser.post("/hub/dev", { csrf, text: "a note" }, json())).json()) as { id: number };
+    await behindSettled();
+    expect(await message(db, later.id)).toMatchObject({ follows: null, answer: null });
+  });
+
+  it("takes up to three next steps of the two kinds, refuses anything else with which, and keeps none of their words in the call log", async () => {
+    const { db, starts, run, proven } = await desk();
+    await proven();
+    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
+    const made = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
+    await run("get_start", "answerer", { start: made.id });
+    const reply = (next: unknown) => run("post_reply", "answerer", { message: asked.id, text: "Two things.", next });
+    expect(await refusal(reply([{ ask: "a" }, { ask: "b" }, { ask: "c" }, { ask: "d" }]))).toMatch(/"next" is too long: the most is 3/);
+    expect(await refusal(reply([{ issue: 6948, why: "first", ask: "and?" }]))).toBe('"next 1" is either an issue with why, or a question in ask alone: not both.');
+    expect(await refusal(reply([{ issue: 6948 }]))).toBe('"next 1" names #6948 with no why: say in one line why it is next.');
+    expect(await refusal(reply([{ why: "no issue" }]))).toBe('"next 1" has neither an issue nor a question: give issue and why, or ask.');
+    expect((await db.query("select 1 from console.hub_messages where reply_to is not null")).rows).toEqual([]);
+
+    const next = [{ issue: 6948, why: "It lands the chat." }, { ask: "What blocks #7024?" }];
+    const replied = await reply(next);
+    expect(await message(db, replied.id as number)).toMatchObject({ next });
+    const read = await run("read_channel", "answerer", { message: asked.id });
+    expect((read.message as { replies: unknown[] }).replies).toMatchObject([{ next }]);
+    expect(withoutTexts({ message: 1, next })).toEqual({ message: 1, next: [{ issue: 6948, why: NOT_RECORDED }, { ask: NOT_RECORDED }] });
+  });
+
+  it("draws next steps as cards the console builds: Start a plan, Read the plan, Open alone, and Ask", () => {
+    const known = (number: number, title: string, state: Linked["state"] = "backlog"): [number, Linked] => [number, { number, title, isPull: false, state }];
+    const linked = new Map([known(6948, "The Hub is the chat"), known(7000, "Has a plan"), known(7001, "Closed one", "done")]);
+    const nextFor = new Map([
+      [6948, { refusal: null, plan: null }],
+      [7000, { refusal: null, plan: 55 }],
+      [7001, { refusal: "#7001 is closed.", plan: null }],
+    ]);
+    const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
+    const answer = (next: Thread["next"]): Thread => ({
+      id: 1, channel: "dev", text: "@Claude next?", replyTo: null, githubId: OWNER.id, login: OWNER.login, label: null, at: NOON, answer: null, needsYou: null, details: null, startId: null, follows: null, next: null,
+      replies: [{ id: 2, channel: "dev", text: "Two things.", replyTo: 1, githubId: null, login: OWNER.login, label: "Account A", at: NOON, answer: null, needsYou: null, details: "More.", startId: null, follows: null, next }],
+    });
+    const html = messagesHtml(
+      { channel: "dev", threads: [answer([{ issue: 6948, why: "It lands the chat." }, { issue: 7000, why: "Its plan waits." }, { ask: "What blocks <it>?" }])], answers: new Map(), linked, people: new Set(), cannot: null, nextFor, now: NOON },
+      viewer as never,
+    );
+    const cards = html.split('<div class="nx">').slice(1);
+    expect(cards).toHaveLength(3);
+    // Between the answer and its Details.
+    expect(html.indexOf('class="hb-nx"')).toBeLessThan(html.indexOf('class="hb-dt"'));
+    expect(cards[0]).toMatch(/<form method="post" action="\/issues\/6948\/start" class="inl" data-once>.*name="kind" value="plan".*name="account" value="".*Start a plan<\/button>/);
+    expect(cards[0]).toContain('<a class="lk" href="/issues/6948">Open</a>');
+    expect(cards[1]).toContain('<a class="btn sm" href="/issues/7000#agents">Read the plan</a>');
+    expect(cards[1]).not.toContain("<form");
+    expect(cards[2]).toMatch(/action="\/hub\/dev".*name="text" value="@Claude What blocks &lt;it&gt;\?".*>Ask<\/button>/);
+    expect(cards[2]).toContain("What blocks &lt;it&gt;?");
+    // A closed issue, and one the copy does not know, offer only Open; no card offers a build.
+    const closed = messagesHtml({ channel: "dev", threads: [answer([{ issue: 7001, why: "Done." }, { issue: 9999, why: "Unknown." }])], answers: new Map(), linked, people: new Set(), cannot: null, nextFor, now: NOON }, viewer as never);
+    expect(closed).not.toContain("<form");
+    expect(closed.match(/>Open<\/a>/g)).toHaveLength(2);
+    expect(html + closed).not.toMatch(/value="build"/);
+  });
+
+  it("draws the composer's follow-up mark only while the window is open", () => {
+    const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
+    const data: ChannelData = { channel: "dev", threads: [], answers: new Map(), linked: new Map(), people: new Set(), cannot: null, now: NOON };
+    const open = channelPage(viewer as never, { ...data, followLeft: 240 });
+    expect(open).toContain('data-follow-left="240"');
+    expect(open).toMatch(/<span class="cmp-to" data-chat-to title="Claude will answer this">/);
+    for (const shut of [channelPage(viewer as never, data), channelPage(viewer as never, { ...data, followLeft: 0 })]) {
+      expect(shut).not.toContain("data-follow-left");
+      expect(shut).toMatch(/<span class="cmp-to" data-chat-to title="Claude will answer this" hidden>/);
+      expect(shut).toContain('placeholder="Message #dev"');
+    }
+  });
+
+  it("keeps the last starts of an account's hour for Hub answers", async () => {
+    const { db, starts, proven } = await desk();
+    await proven();
+    const account = { githubId: OWNER.id, label: "Account A" };
+    // The test start counts too: with it, seven of the hour's ten are plans and builds.
+    for (let made = 1; made < STARTS_AN_HOUR - ANSWER_RESERVE; made += 1) await starts.start({ kind: "plan", issue: 100 + made, account, by: owner });
+    expect((await starts.accounts())[0]).toMatchObject({ room: ANSWER_RESERVE, planRoom: 0 });
+    expect(await refusal(starts.start({ kind: "plan", issue: 200, account, by: owner }))).toBe(
+      "Account A has started 7 plans and builds in the last hour; its last 3 starts of the hour are kept for Hub answers.",
+    );
+    expect(await refusal(starts.start({ kind: "plan", issue: 200, account: null, by: owner }))).toMatch(/kept for Hub answers/);
+    for (let made = 0; made < ANSWER_RESERVE; made += 1) {
+      const asked = await postMessage(db, owner, { channel: "dev", text: `@Claude ${made}` }, NOON);
+      await starts.start({ kind: "answer", issue: null, message: asked.id, account, by: owner });
+    }
+    const last = await postMessage(db, owner, { channel: "dev", text: "@Claude one too many" }, NOON);
+    expect(await refusal(starts.start({ kind: "answer", issue: null, message: last.id, account, by: owner }))).toMatch(/started 10 agents in the last hour/);
+  });
+
+  it("tells an answer to read what a follow-up follows, and to offer next steps it does not start", () => {
+    for (const word of ["follows", "next", "up to three options", "You start nothing yourself"]) expect(START_STEPS.answer).toContain(word);
+    expect(START_STEPS.answer).not.toContain("a plan is started from the issue's page");
   });
 });

@@ -8,7 +8,7 @@
  */
 
 import { NotValid } from "./github-act.js";
-import { channelExists, DETAILS_MOST, message as readMessage, NEEDS_YOU_LINE, NEEDS_YOU_MOST, postMessage, readChannel, readThread, type HubMessage, type Thread } from "./hub.js";
+import { channelExists, DETAILS_MOST, message as readMessage, NEEDS_YOU_LINE, NEEDS_YOU_MOST, NEXT_ASK, NEXT_MOST, NEXT_WHY, postMessage, readNext, readChannel, readThread, type HubMessage, type Thread } from "./hub.js";
 import { TEXT_MOST } from "./agent-talk.js";
 import { ANSWER_MOST } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
@@ -21,6 +21,8 @@ const shown = (one: HubMessage) => ({
   text: one.text,
   needs_you: one.needsYou,
   details: one.details,
+  follows: one.follows,
+  next: one.next,
 });
 
 /**
@@ -66,7 +68,7 @@ export const HUB_TOOLS: Tool[] = [
     name: "post_reply",
     title: "Reply under the Hub message you were started for",
     description:
-      `Reply once under the Hub message your answer start is for (get_start names it), in three parts: text, the answer itself in at most three sentences (at most ${ANSWER_MOST} characters); needs_you, what the asker has to decide or do, one issue each; details, everything else, drawn folded. Signed with this connection's name. Refused for any other message, a second time, and under a reply. A refused call writes nothing, so send it again. Never put a token, a key or a secret's value in a reply.`,
+      `Reply once under the Hub message your answer start is for (get_start names it), in three parts, and up to three next steps: text, the answer itself in at most three sentences (at most ${ANSWER_MOST} characters); needs_you, what the asker has to decide or do, one issue each; details, everything else, drawn folded; next, an issue that is next (with why) or a question to ask next. Signed with this connection's name. Refused for any other message, a second time, and under a reply. A refused call writes nothing, so send it again. Never put a token, a key or a secret's value in a reply.`,
     writes: true,
     private: true,
     input: {
@@ -85,12 +87,24 @@ export const HUB_TOOLS: Tool[] = [
         max: DETAILS_MOST,
         optional: true,
       },
+      next: {
+        type: "list",
+        description: `Up to ${NEXT_MOST} things to do next, drawn as cards under the answer. Each is one of two kinds: an issue that is next, with "issue" and "why" (one line on why it is next), or a question worth asking next, with "ask" alone. The console draws the buttons.`,
+        most: NEXT_MOST,
+        optional: true,
+        of: {
+          issue: { type: "integer", description: "An issue that is next.", min: 1, optional: true },
+          why: { type: "string", description: "With issue: one line on why it is next.", max: NEXT_WHY, optional: true },
+          ask: { type: "string", description: "Alone: a question worth asking next, as the asker would ask it.", max: NEXT_ASK, optional: true },
+        },
+      },
     },
     async run(context, args) {
       const starts = desk(context);
       // Before anything is read or stored: a refusal is not the one reply, so the agent can send it shortened.
       const length = args.text.trim().length;
       if (length > ANSWER_MOST) throw new NotValid(answerTooLong(length));
+      const next = readNext(args.next ?? []);
       if (!context.session) throw new NotValid("This call carries no session, so it cannot reply. Start the connection again.");
       const under = await readMessage(context.db, args.message);
       if (!under) throw new NotValid(`There is no message ${args.message}.`);
@@ -100,7 +114,7 @@ export const HUB_TOOLS: Tool[] = [
       const reply = await postMessage(
         context.db,
         { login: context.caller.login, connectionId: context.caller.connectionId, label: context.caller.label, sessionId: context.session.id },
-        { channel: under.channel, text: args.text, replyTo: under.id, startId: start.id, needsYou: args.needs_you ?? null, details: args.details ?? null },
+        { channel: under.channel, text: args.text, replyTo: under.id, startId: start.id, needsYou: args.needs_you ?? null, details: args.details ?? null, next },
         context.now,
       );
       return { replied: true, id: reply.id, channel: reply.channel, console_url: `${context.publicUrl}/hub/${reply.channel}#m${under.id}` };
