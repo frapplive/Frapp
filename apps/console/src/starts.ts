@@ -232,6 +232,8 @@ export interface Plan {
   bySession: string | null;
   postedAt: Date;
   state: "waiting" | "built" | "replaced";
+  /** Its open decision card, if it has one (cards.ts). */
+  card: number | null;
 }
 
 /**
@@ -403,8 +405,11 @@ interface PlanRecord {
   by_session: string | null;
   posted_at: Stamp;
   state: Plan["state"];
+  card: string | number | null;
 }
-const PLAN_COLUMNS = "p.id, p.issue, i.title, p.by_login, p.by_label, p.by_session, p.posted_at, p.state";
+const PLAN_COLUMNS =
+  "p.id, p.issue, i.title, p.by_login, p.by_label, p.by_session, p.posted_at, p.state, " +
+  "(select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card";
 const PLAN_FROM = "from console.agent_plans p left join console.github_items i on i.number = p.issue ";
 const PLAN_SELECT = `select ${PLAN_COLUMNS} ${PLAN_FROM}`;
 const toPlan = (row: PlanRecord): Plan => ({
@@ -416,6 +421,7 @@ const toPlan = (row: PlanRecord): Plan => ({
   bySession: row.by_session,
   postedAt: date(row.posted_at),
   state: row.state,
+  card: row.card === null || row.card === undefined ? null : Number(row.card),
 });
 
 /**

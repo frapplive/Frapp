@@ -343,19 +343,22 @@ export function startWarnings(known: Known, account: { githubId: number; label: 
   return warnings;
 }
 
-/** The warnings of several accounts, said once per connector and kind, naming each account (#6950). */
+/** The warnings of several accounts, said once per connector, naming each account and what is known of its lack (#6950). */
 export interface WarningLine {
   connector: string;
-  reported: boolean;
-  accounts: { githubId: number; label: string }[];
+  /** Accounts whose agents reported they cannot reach it. */
+  reported: { githubId: number; label: string }[];
+  /** Accounts whose last list of connectors leaves it out. */
+  unlisted: { githubId: number; label: string }[];
 }
 
 export function warningLines(warnings: readonly StartWarning[]): WarningLine[] {
   const lines = new Map<string, WarningLine>();
   for (const one of warnings) {
-    const key = `${one.reported ? "r" : "u"}:${keyOf(one.connector)}`;
-    const line = lines.get(key) ?? { connector: one.connector, reported: one.reported, accounts: [] };
-    if (!line.accounts.some((account) => account.githubId === one.account.githubId && account.label === one.account.label)) line.accounts.push(one.account);
+    const key = keyOf(one.connector);
+    const line = lines.get(key) ?? { connector: one.connector, reported: [], unlisted: [] };
+    const into = one.reported ? line.reported : line.unlisted;
+    if (!into.some((account) => account.githubId === one.account.githubId && account.label === one.account.label)) into.push(one.account);
     lines.set(key, line);
   }
   return [...lines.values()];
@@ -364,9 +367,20 @@ export function warningLines(warnings: readonly StartWarning[]): WarningLine[] {
 /** "Shawn", "Shawn and Account B", "A, B and C". */
 export const andList = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 
-/** The two halves of a warning line: what the words name, then who lacks it (the page links each account to its row in Settings). */
+/** The lead of a warning line: what the words name, said as the console's guess. */
 export const warningLead = (line: Pick<WarningLine, "connector">) => `Needs the ${line.connector} connector, by its words.`;
-export const warningTail = (line: Pick<WarningLine, "reported">) => (line.reported ? "reported that it cannot reach it" : "did not list it");
 
-/** "Needs the Mobbin connector, by its words. Shawn did not list it": a warning line as plain words, for `start_agent`. */
-export const warningSentence = (line: WarningLine) => `${warningLead(line)} ${andList(line.accounts.map((account) => account.label))} ${warningTail(line)}.`;
+/**
+ * Who lacks it, in two parts ("A reported that it cannot reach it", "B did
+ * not list it"), each with its accounts drawn by `name` (the page links each
+ * to its row in Settings).
+ */
+export function warningParts(line: WarningLine, name: (account: { githubId: number; label: string }) => string): string[] {
+  return [
+    ...(line.reported.length ? [`${andList(line.reported.map(name))} reported that ${line.reported.length === 1 ? "it cannot" : "they cannot"} reach it`] : []),
+    ...(line.unlisted.length ? [`${andList(line.unlisted.map(name))} did not list it`] : []),
+  ];
+}
+
+/** "Needs the Mobbin connector, by its words. Shawn did not list it.": a warning line as plain words, for `start_agent`. */
+export const warningSentence = (line: WarningLine) => `${warningLead(line)} ${warningParts(line, (account) => account.label).join("; ")}.`;

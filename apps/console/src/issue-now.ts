@@ -8,7 +8,7 @@
  * rule's flag. No HTML: the page draws the symbol, the words and the control.
  */
 
-import { isLive, madeBy, openPullState, type Who } from "./agent-state.js";
+import { isLive, LIVE_MINUTES, madeBy, openPullState, QUIET_HOURS, sessionKey, type Who } from "./agent-state.js";
 import { agentsOn, type WorkingAgent } from "./agent-talk.js";
 import type { Db } from "./db.js";
 import type { Symbol } from "./http/pages.js";
@@ -30,15 +30,22 @@ export interface LiveWork {
   session: boolean;
   /** True for a plan start that has not checked in: a plan posted since would mean it did its work. */
   planStart: boolean;
+  /** For a start not yet checked in, its kind: a second start of the same kind within ten minutes is refused anyway (starts.ts). */
+  kind: "plan" | "build" | null;
+  /** When it stops counting as live if nothing else happens. */
+  until: Date;
 }
 
 const lowerFirst = (text: string) => text.replace(/^./, (letter) => letter.toLowerCase());
 
-/** "just now", "1 minute ago", "7 minutes ago": a live agent's last call is at most a few minutes old. */
+/** "just now", "7 minutes ago", "5 hours ago", "2 days ago": a last call is minutes old, but a session can have started days ago. */
 export function minutesAgo(at: Date, now: Date): string {
   const minutes = Math.floor((now.getTime() - at.getTime()) / 60_000);
   if (minutes < 1) return "just now";
-  return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+  if (minutes < 120) return `${minutes} ${minutes === 1 ? "minute" : "minutes"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 48) return `${hours} hours ago`;
+  return `${Math.floor(hours / 24)} days ago`;
 }
 
 /**
@@ -50,11 +57,24 @@ export function minutesAgo(at: Date, now: Date): string {
  * whether or not its session was matched (`planPostedAt`: the newest plan on the issue, whatever became
  * of it). A stalled claim is not live: it has had no activity for hours.
  */
-export function liveWork(issue: number, agents: readonly WorkingAgent[], starts: readonly StartRow[], now: Date, planPostedAt: Date | null = null): LiveWork[] {
+export function liveWork(
+  issue: number,
+  agents: readonly WorkingAgent[],
+  starts: readonly StartRow[],
+  now: Date,
+  planPostedAt: Date | null = null,
+  /** Starts known to have reached a session that has since left this issue (`answeredStarts`). */
+  answered: ReadonlyMap<number, unknown> = new Map(),
+): LiveWork[] {
   const on = agents.filter((agent) => agent.workingOn === issue);
   const sessions = on
     .filter((agent) => agent.summary.live)
-    .map((agent) => ({ words: `${agent.label}'s agent is ${lowerFirst(agent.summary.words)}`, account: agent.label, at: agent.lastSeenAt, startedAt: agent.startedAt, session: true, planStart: false }));
+    .map((agent) => ({ words: `${agent.label}'s agent is ${lowerFirst(agent.summary.words)}`, account: agent.label, at: agent.lastSeenAt, startedAt: agent.startedAt,
+      session: true,
+      planStart: false,
+      kind: null,
+      until: agent.summary.until ?? new Date(agent.lastSeenAt.getTime() + LIVE_MINUTES * 60_000),
+    }));
   const waiting = starts
     .filter(
       (start) =>
@@ -63,6 +83,7 @@ export function liveWork(issue: number, agents: readonly WorkingAgent[], starts:
         (start.outcome === "asked" || start.outcome === "started") &&
         isLive(start.at, now) &&
         !(start.kind === "plan" && planPostedAt !== null && planPostedAt >= start.at) &&
+        !answered.has(start.id) &&
         !on.some((agent) => madeBy(start, agent)),
     )
     .map((start) => ({
@@ -72,25 +93,76 @@ export function liveWork(issue: number, agents: readonly WorkingAgent[], starts:
       startedAt: start.at,
       session: false,
       planStart: start.kind === "plan",
+      kind: start.kind === "plan" ? ("plan" as const) : ("build" as const),
+      until: new Date(start.at.getTime() + LIVE_MINUTES * 60_000),
     }));
   return [...sessions, ...waiting].sort((a, b) => b.at.getTime() - a.at.getTime());
 }
 
 /** Who is live on one issue, read from the console's own tables: what the page's start and `start_agent` both ask before a start. */
-export async function liveOn(db: Db, desk: Pick<Starts, "forIssue" | "lastPlanAt">, issue: number, now: Date): Promise<LiveWork[]> {
-  const [on, made] = await Promise.all([agentsOn(db, [issue], now), desk.forIssue(issue)]);
-  return liveWorkRead(issue, on, made, now, desk);
+export async function liveOn(
+  db: Db,
+  desk: Pick<Starts, "forIssue" | "lastPlanAt">,
+  issue: number,
+  now: Date,
+  /** The session asking, left out: a session that checked in on an issue and then starts a plan for it is not its own conflict. */
+  except: string | null = null,
+): Promise<LiveWork[]> {
+  const [seen, made] = await Promise.all([agentsOn(db, [issue], now), desk.forIssue(issue)]);
+  const on = seen.filter((agent) => agent.id !== except);
+  const { answered, planAt } = await answeredStarts(db, desk, issue, on, made, now);
+  return liveWork(issue, on, made, now, planAt, answered);
 }
 
 /**
- * `liveWork`, reading when the newest plan was posted only when it can
- * matter: a fresh plan start that no session answered. Most pages have
- * none, so they make no extra read (the request budgets of #6947).
+ * Whether the start asked for would be refused anyway as a second press: a
+ * start of the same kind on the issue, still on its way, under ten minutes
+ * old (starts.ts `SAME_START_MINUTES`, the same as `LIVE_MINUTES`). Asking
+ * "Start another?" then would only lead to that refusal, so the start goes
+ * straight to it.
  */
-export async function liveWorkRead(issue: number, agents: readonly WorkingAgent[], starts: readonly StartRow[], now: Date, desk: Pick<Starts, "lastPlanAt">): Promise<LiveWork[]> {
-  const live = liveWork(issue, agents, starts, now);
-  if (!live.some((one) => one.planStart)) return live;
-  return liveWork(issue, agents, starts, now, await desk.lastPlanAt(issue));
+export const sameKindOnItsWay = (live: readonly LiveWork[], kind: string) => live.some((one) => !one.session && one.kind === kind);
+
+/**
+ * The plan and build starts on an issue that no session on its page answers
+ * for, but that did reach a session: a plan was posted after it (a plan
+ * start), or a session reported the start's link and has since left the
+ * issue (stopped with no issue named, or moved on). Such a start is neither
+ * on its way nor one that "did not check in". Read only when there is a
+ * start to ask about, so most pages make no extra read.
+ */
+export async function answeredStarts(
+  db: Db,
+  desk: Pick<Starts, "lastPlanAt">,
+  issue: number,
+  agents: readonly WorkingAgent[],
+  starts: readonly StartRow[],
+  now: Date,
+): Promise<{ answered: Map<number, "plan" | "session">; planAt: Date | null }> {
+  const loose = starts.filter(
+    (start) =>
+      start.issue === issue &&
+      (start.kind === "plan" || start.kind === "build") &&
+      start.outcome === "started" &&
+      now.getTime() - start.at.getTime() < QUIET_HOURS * 3_600_000 &&
+      !agents.some((agent) => madeBy(start, agent)),
+  );
+  const answered = new Map<number, "plan" | "session">();
+  if (!loose.length) return { answered, planAt: null };
+  const keys = [...new Set(loose.flatMap((start) => (start.sessionUrl ? [sessionKey(start.sessionUrl)] : [])))];
+  const [planAt, links] = await Promise.all([
+    loose.some((start) => start.kind === "plan") ? desk.lastPlanAt(issue) : null,
+    keys.length
+      ? db
+          .query<{ session_link: string }>("select session_link from console.agent_sessions where session_link like any($1::text[])", [keys.map((key) => `%${key}%`)])
+          .then(({ rows }) => new Set(rows.map((row) => sessionKey(row.session_link))))
+      : new Set<string>(),
+  ]);
+  for (const start of loose) {
+    if (start.kind === "plan" && planAt !== null && planAt >= start.at) answered.set(start.id, "plan");
+    else if (start.sessionUrl && links.has(sessionKey(start.sessionUrl))) answered.set(start.id, "session");
+  }
+  return { answered, planAt };
 }
 
 /** What a start refused for a live agent says, on the page and from `start_agent`. */
@@ -135,6 +207,8 @@ export interface NowLine {
   words: string;
   who: Who;
   action: NowAction | null;
+  /** For a live agent's line: when it lapses, so an open page draws itself again then. */
+  until?: Date;
 }
 
 export interface NowFacts {
@@ -158,10 +232,11 @@ const line = (symbol: Symbol, words: string, who: Who, action: NowAction | null 
 const newest = (pulls: readonly PullAt[]) => [...pulls].sort((a, b) => b.number - a.number);
 
 /**
- * The line, first match wins (#6950): a pull request merged or in the merge
- * queue; an open pull request; an agent live on it; a plan waiting for a
- * yes; a stalled claim; a pull request closed with nothing since; someone
- * holding it with nobody live; nobody on it.
+ * The line, first match wins (#6950): a pull request merged on a closed
+ * issue; one in the merge queue; an open pull request; an agent live on it;
+ * a merged pull request on an issue still open; a plan waiting for a yes; a
+ * stalled claim; a pull request closed with nothing since; someone holding
+ * it with nobody live; nobody on it.
  */
 export function nowLine(facts: NowFacts, now: Date): NowLine {
   const open = !["done", "dropped", "merged", "closed"].includes(facts.state);
@@ -169,7 +244,7 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
   const start: NowAction | null = facts.canStart ? { kind: "start" } : null;
 
   const merged = pulls.find((pull) => pull.state === "merged");
-  if (merged) return open ? line("wt", `#${merged.number} merged, and the issue is still open`, "person") : line("mg", `#${merged.number} merged`, null);
+  if (merged && !open) return line("mg", `#${merged.number} merged`, null);
   const queued = pulls.find((pull) => (pull.state === "open" || pull.state === "draft") && pull.facts?.inQueue);
   const openPull = queued ?? pulls.find((pull) => pull.state === "open" || pull.state === "draft");
   if (openPull) {
@@ -180,7 +255,14 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
   if (facts.state === "dropped") return line("off", "Closed as not planned", null);
 
   const [live] = facts.live;
-  if (live) return line("run", `${live.words}, ${live.session ? "last call" : "started"} ${minutesAgo(live.at, now)}${facts.live.length > 1 ? ` (and ${facts.live.length - 1} more)` : ""}`, "agent");
+  if (live)
+    return {
+      ...line("run", `${live.words}, ${live.session ? "last call" : "started"} ${minutesAgo(live.at, now)}${facts.live.length > 1 ? ` (and ${facts.live.length - 1} more)` : ""}`, "agent"),
+      until: live.until,
+    };
+  // A merged pull request on an issue that is still open (one reopened, or not closed by its merge) comes after open work and a live agent:
+  // an old fix that did not hold is not what is happening now.
+  if (merged) return line("wt", `#${merged.number} merged, and the issue is still open`, "person");
 
   if (facts.plan) return line("wt", `Plan ${facts.plan.id} waits for a yes`, "person", { kind: "card", plan: facts.plan.id, card: facts.plan.card });
 

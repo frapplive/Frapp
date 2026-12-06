@@ -8,8 +8,8 @@
  */
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
-import { isLive, isQuiet, madeBy } from "../agent-state.js";
-import { andList, warningLead, warningTail, type Gap, type Reach, type WarningLine } from "../gaps.js";
+import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
+import { warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import { failureWords, isLimited, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
@@ -62,14 +62,25 @@ export function startState(start: StartRow, now: Date, sessionsKnown = false): {
 }
 
 /** One start, as a row: its number (the one a person says, and `list_starts` answers), what it was for, where, who asked, and how far it got. */
-function startRow(session: Session, start: StartRow, now: Date, { withIssue = true, sessionsKnown = false }: { withIssue?: boolean; sessionsKnown?: boolean } = {}): string {
+function startRow(
+  session: Session,
+  start: StartRow,
+  now: Date,
+  { withIssue = true, sessionsKnown = false, answered = null }: { withIssue?: boolean; sessionsKnown?: boolean; answered?: "plan" | "session" | null } = {},
+): string {
   const what =
     withIssue && start.issue !== null
       ? `<a class="tt el" href="${hrefOf({ isPull: false, number: start.issue })}">${escapeHtml(start.title ?? `Issue ${start.issue}`)}</a><span class="mono mu">#${start.issue}</span>`
       : `<span class="tt el">${KIND_WORD[start.kind]}</span>`;
   const by = start.byAgent ? `${start.by} (${start.byAgent})` : start.by;
   const lead = withIssue && start.issue !== null ? `${KIND_WORD[start.kind]} · ` : "";
-  const state = startState(start, now, sessionsKnown);
+  // A plan start whose plan was posted did its work; one whose session has left the issue did check in, so neither spins nor "did not check in".
+  const state =
+    answered === "plan"
+      ? ({ symbol: "ok", word: "Plan posted", said: true } as const)
+      : answered === "session"
+        ? ({ symbol: "idle", word: "Checked in, since left this issue", said: true } as const)
+        : startState(start, now, sessionsKnown);
   const failed = start.outcome === "failed" ? ` · ${failureWords(start.reason ?? "")}` : state.said ? ` · ${state.word}` : "";
   // A session's page opens only for the Claude account it runs in, so only that account's person is given the link.
   const open =
@@ -77,7 +88,7 @@ function startRow(session: Session, start: StartRow, now: Date, { withIssue = tr
       ? `<a class="btn gh sm op" href="${escapeHtml(start.sessionUrl)}" rel="noreferrer" title="Open session">${icon("out")}<span class="x-lbl">Open session</span></a>`
       : "";
   return (
-    `<div class="r t sr">${status(state.symbol, state.word)}` +
+    `<div class="r t sr">${status(state.symbol, state.word, state.symbol === "run" ? new Date(start.at.getTime() + LIVE_MINUTES * 60_000) : null)}` +
     `<div class="bx"><div class="ttl">${what}</div>` +
     // What Anthropic answered is read whole, so a failed start's line is not cut short.
     `<div class="mt${failed ? "" : " el"}">${startLead({ start: start.id })}${lead}${escapeHtml(start.account)} · by ${escapeHtml(by)} · ${escapeHtml(agoInline(start.at, now))}${escapeHtml(failed)}</div></div>${open}</div>`
@@ -376,6 +387,8 @@ export interface IssueAgents {
   warnings?: readonly WarningLine[];
   /** Who is live on it now (issue-now.ts `liveWords`), when someone is: a start then asks first. */
   live?: string | null;
+  /** Starts that reached a session since gone from the issue, or whose plan was posted (issue-now.ts `answeredStarts`). */
+  answered?: ReadonlyMap<number, "plan" | "session">;
 }
 
 /**
@@ -428,13 +441,13 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
         `<div class="mt el">${escapeHtml(data.plan.byLabel)} · ${escapeHtml(agoInline(data.plan.postedAt, now))}</div></div></div>`
       : "";
   const total = agents.length + loose.length + (plan ? 1 : 0);
-  const rows = plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true })).join("");
+  const rows = plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
   // A guess from the issue's words, said as one, with each account linked to its row in Settings, where its connectors are listed.
   const linked = (line: WarningLine) =>
-    andList(line.accounts.map((account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`));
+    warningParts(line, (account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`).join("; ");
   const warned = data.warnings?.length
     ? `<div class="grp">${data.warnings
-        .map((line) => `<div class="r" role="note">${status("wt", "Before you start")}<span class="fx">${escapeHtml(warningLead(line))} ${linked(line)} ${warningTail(line)}.</span></div>`)
+        .map((line) => `<div class="r" role="note">${status("wt", "Before you start")}<span class="fx">${escapeHtml(warningLead(line))} ${linked(line)}.</span></div>`)
         .join("")}</div>`
     : "";
   return `<section class="st" id="agents"><div class="sec">Agents${total ? ` <span class="n">${total}</span>` : ""}<span class="tail mid">${control}</span></div>${warned}<div class="grp">${rows || emptyRow("None started.")}</div></section>`;

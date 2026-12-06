@@ -713,11 +713,10 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
       : "";
   // A flagged claim is what is true, so Stalled leads, and the board's label is a small fact under it (#6950).
   const stalled = acts.stall && !acts.stall.releasedAt ? acts.stall : null;
+  const board = `On the board: ${wordOf(item)}, changed ${escapeHtml(agoInline(item.changedAt, now))}`;
   const state = stalled
-    ? stallRow(stalled, now) +
-      `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">On the board: ${wordOf(item)}, changed ${escapeHtml(agoInline(item.changedAt, now))}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
-    : `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<div class="bx"><div class="tt">${wordOf(item)}</div>` +
-      `<div class="mt">On the board, changed ${escapeHtml(agoInline(item.changedAt, now))}</div></div>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
+    ? stallRow(stalled, now) + `<div class="r d${toBacklog ? " ac" : ""}"><span class="fx fa sm">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>`
+    : `<div class="r${toBacklog ? " ac" : ""}">${stateSymbol(item)}<span class="fx">${board}</span>${toBacklog ? `<div class="ra">${toBacklog}</div>` : ""}</div>` +
       stallRow(acts.stall ?? null, now);
   const merge = item.isPull && (item.state === "open" || item.state === "draft") ? mergeSection(item, now) : "";
   const linked = item.isPull
@@ -758,6 +757,9 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
 /** Said where the release time is said (Needs you, the State block); made in issue-now.ts with the Now line. */
 export { releaseWords };
 
+/** Who acts next, said after the Now line's sentence. */
+const WHO_NEXT = { agent: "Its agent acts next", person: "A person acts next", owner: "The owner acts next" } as const;
+
 /**
  * What is happening on it now, and who acts next (#6950): the first thing
  * under the title, on a phone too, where the side column falls under the
@@ -777,8 +779,9 @@ function nowRow(item: Item, acts: ItemActs, toBacklog: string): string {
           ? `<a class="btn gh sm" href="#agents">Start an agent</a>`
           : toBacklog;
   return (
-    `<div class="grp now"><div class="r${control ? " ac" : ""}" role="status">${status(now.symbol, now.words)}` +
-    `<span class="fx tt">${escapeHtml(now.words)}</span>${control ? `<div class="ra">${control}</div>` : ""}</div></div>`
+    `<div class="grp now"><div class="r${control ? " ac" : ""}" role="status">${status(now.symbol, now.words, now.until ?? null)}` +
+    `<span class="fx"><span class="tt">${escapeHtml(now.words)}</span>${now.who ? ` <span class="fa sm nw">${WHO_NEXT[now.who]}</span>` : ""}</span>` +
+    `${control ? `<div class="ra">${control}</div>` : ""}</div></div>`
   );
 }
 

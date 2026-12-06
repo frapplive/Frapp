@@ -110,7 +110,7 @@ describe("the state sentence", () => {
     // Nothing but a live agent and running checks spins: the queue is waiting, and so is everything that waits on a person.
     expect(said({ pull: pullAt(7, { facts: facts({ inQueue: true }) }) }).symbol).toBe("wt");
     expect(said({ pull: pullAt(7, { facts: facts({ checks: { total: 3, passed: 1, failed: 0, running: 2, failedNames: [] } }) }) }).symbol).toBe("run");
-    for (const over of [{ state: "waiting_for_review" }, { state: "blocked" }, { planWaiting: { id: 3 } }, { state: "done" }, { ownPlan: { id: 3, state: "built" as const }, state: "waiting_for_review" }]) {
+    for (const over of [{ state: "waiting_for_review" }, { state: "blocked" }, { state: "waiting_for_review", planWaiting: { id: 3 } }, { state: "done" }, { ownPlan: { id: 3, state: "built" as const }, state: "waiting_for_review" }]) {
       expect(said(over)).toMatchObject({ live: false });
       expect(said(over).symbol).not.toBe("run");
     }

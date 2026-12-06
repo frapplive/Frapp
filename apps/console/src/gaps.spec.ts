@@ -344,6 +344,11 @@ describe("start warnings", () => {
     const known = await readKnown(db);
     const both = [...startWarnings(known, b, "Check Vercel"), ...startWarnings(known, c, "Check Vercel")];
     expect(warningLines(both).map(warningSentence)).toEqual(["Needs the Vercel connector, by its words. Account B and Account C did not list it."]);
+    // One line per connector, whatever is known of each account's lack.
+    const ofA = { githubId: a.githubId, label: a.label };
+    expect(warningSentence(warningLines([{ connector: "Mobbin", account: ofA, reported: true }, { connector: "mobbin", account: c, reported: false }])[0]!)).toBe(
+      "Needs the Mobbin connector, by its words. Account A reported that it cannot reach it; Account C did not list it.",
+    );
   });
 
   it("are shown on the issue's page before a press, for an account that could be started", async () => {
@@ -363,7 +368,12 @@ describe("start warnings", () => {
     const browser = await signedIn();
     expect(textOf(await (await browser.get("/issues/11")).text())).not.toContain("Needs the Sentry");
     await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "errors", couldGoOn: false, issue: 11 }, NOON);
-    expect(textOf(await (await browser.get("/issues/11")).text())).toContain("Needs the Sentry connector, by its words. Account A reported that it cannot reach it.");
+    const warned = await (await browser.get("/issues/11")).text();
+    expect(textOf(warned)).toContain("Needs the Sentry connector, by its words. Account A reported that it cannot reach it.");
+    // The account is linked to its row in Settings, which carries that id.
+    const anchor = /href="\/settings\/accounts#(account-[^"]+)">Account A<\/a>/.exec(warned)?.[1];
+    expect(anchor).toBe(`account-${OWNER.id}-Account-A`);
+    expect(await (await browser.get("/settings/accounts")).text()).toContain(`id="${anchor}"`);
     // An issue whose words name no connector it lacks says nothing.
     expect(textOf(await (await browser.get("/issues/12")).text())).not.toContain("Needs the Sentry");
   });

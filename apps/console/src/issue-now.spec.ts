@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { stateSentence } from "./agent-state.js";
 import type { WorkingAgent } from "./agent-talk.js";
-import { liveWork, liveWords, nowLine, type NowFacts } from "./issue-now.js";
+import { liveWork, liveWords, nowLine, sameKindOnItsWay, type NowFacts } from "./issue-now.js";
 import { startState } from "./http/start-pages.js";
 import { STYLES } from "./http/styles.js";
 import { symbolOf } from "./http/work-pages.js";
@@ -113,6 +113,12 @@ describe("the Now line", () => {
       const line = said(over);
       expect({ words: line.words, symbol: line.symbol, action: line.action?.kind ?? null }).toEqual({ words, symbol, action });
     }
+    // An old merged pull request on a reopened issue comes after open work and a live agent.
+    const old = pull(5, { state: "merged", mergedAt: hoursAgo(300) });
+    expect(said({ pulls: [old, pull(9, { facts: facts({ checks: { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] } }) })] }).words).toBe("#9 checks failed: lint");
+    expect(said({ pulls: [old], live }).symbol).toBe("run");
+    // A live line carries when it lapses, so an open page draws itself again then.
+    expect(said({ live }).until).toEqual(new Date(minutesAgo(1).getTime() + 10 * 60_000));
     // With nothing to press, there is no control.
     expect(said({ state: "backlog", canStart: false }).action).toBeNull();
   });
@@ -147,7 +153,26 @@ describe("who is live on an issue", () => {
     expect(liveWork(6720, [], [], NOON)).toEqual([]);
   });
 
+  it("counts an agent working on its open pull request as live", () => {
+    const working = { ...agent(), summary: stateSentence({ state: "working", note: null, lastSeenAt: minutesAgo(1), issueState: "in_progress", pull: pull(9, { facts: facts({ checks: { total: 3, passed: 1, failed: 0, running: 2, failedNames: [] } }) }), planWaiting: null, ownPlan: null, kind: "build" }, NOON) } as WorkingAgent;
+    expect(working.summary.words).toBe("Pull request #9 open, checks running");
+    expect(liveWork(6720, [working], [], NOON)).toHaveLength(1);
+  });
+
+  it("leaves out starts known to have reached a session that has since left", () => {
+    expect(liveWork(6720, [], [start()], NOON, null, new Map([[110, "session"]]))).toEqual([]);
+  });
+
+  it("knows a same-kind start still on its way, which a second press is refused for anyway", () => {
+    const live = liveWork(6720, [], [start()], NOON);
+    expect(sameKindOnItsWay(live, "plan")).toBe(true);
+    expect(sameKindOnItsWay(live, "build")).toBe(false);
+    expect(sameKindOnItsWay(liveWork(6720, [agent()], [], NOON), "plan")).toBe(false);
+  });
+
   it("names who is live, for the confirm and for start_agent", () => {
+    // A session that began hours ago says hours, not hundreds of minutes.
+    expect(liveWords(liveWork(6720, [agent({ startedAt: hoursAgo(5) })], [], NOON), NOON)).toBe("Shawn's agent is writing the plan, started 5 hours ago");
     const live = liveWork(6720, [agent({ startedAt: minutesAgo(1) })], [], NOON);
     expect(liveWords(live, NOON)).toBe("Shawn's agent is writing the plan, started 1 minute ago");
     const two = liveWork(6720, [agent({ startedAt: minutesAgo(1) }), agent({ label: "Account B", lastSeenAt: minutesAgo(3) })], [], NOON);

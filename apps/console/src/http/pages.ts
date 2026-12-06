@@ -129,6 +129,8 @@ export interface SidebarAgent {
   /** What is true of its work, as one sentence, and its symbol (agent-state.ts). */
   words: string;
   symbol: Symbol;
+  /** When its running symbol lapses (agent-state.ts `until`), so the page draws itself again then. */
+  until?: Date | null;
   /** Something waits on a person this viewer can act for: a plan for a yes, a blocked agent's question, a merge. */
   needsPerson: boolean;
 }
@@ -179,9 +181,14 @@ export const startLead = (agent: { start: number | null }) => (agent.start === n
  */
 export type Symbol = "ok" | "wt" | "bad" | "run" | "hand" | "idle" | "dr" | "mg" | "off";
 
-/** A status is a symbol; its word is its title. */
-export const status = (kind: Symbol, word: string) =>
-  `<span class="s ${kind}" role="img" aria-label="${escapeHtml(word)}" title="${escapeHtml(word)}"></span>`;
+/**
+ * A status is a symbol; its word is its title. `until` is when a running
+ * symbol stops being true if nothing else happens (an agent's last call
+ * plus `LIVE_MINUTES`): an open page draws itself again then (script.ts),
+ * since nothing is announced when an agent goes quiet.
+ */
+export const status = (kind: Symbol, word: string, until: Date | null = null) =>
+  `<span class="s ${kind}" role="img" aria-label="${escapeHtml(word)}" title="${escapeHtml(word)}"${until ? ` data-until="${until.getTime()}"` : ""}></span>`;
 
 function document(title: string, body: string, { script = false, door = false, head = "" }: { script?: boolean; door?: boolean; head?: string } = {}): string {
   return (
@@ -270,7 +277,7 @@ const placeRow = (title: string, path: string, iconName: keyof typeof ICONS, cur
 function agentRow(agent: SidebarAgent, current: Where): string {
   const href = `/agents/${agent.id}`;
   return (
-    `<a class="sbr" href="${href}"${href === current ? ' aria-current="page"' : ""}>${status(agent.symbol, agent.words)}` +
+    `<a class="sbr" href="${href}"${href === current ? ' aria-current="page"' : ""}>${status(agent.symbol, agent.words, agent.until ?? null)}` +
     `<span class="bx"><span class="tt el">${escapeHtml(agent.label)}</span><span class="mt el">${escapeHtml(agent.on)}</span></span>` +
     (agent.needsPerson ? `<span class="sbd" role="img" aria-label="Needs you" title="Needs you"></span>` : "") +
     `</a>`

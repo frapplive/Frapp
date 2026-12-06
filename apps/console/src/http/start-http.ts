@@ -9,7 +9,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { WorkingAgent } from "../agent-talk.js";
-import { liveOn, liveWords, liveWorkRead, nowLine, type NowLine } from "../issue-now.js";
+import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
 import type { Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
 
@@ -102,32 +102,26 @@ export function createStartRoutes(host: StartHost) {
       const [accounts, made, plan] = await Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number)]);
       const refusal = notStartable(found);
       const at = now();
-      const live = await liveWorkRead(found.number, agents, made, at, starts);
+      // Starts that reached a session since gone from the issue are neither on their way nor "did not check in".
+      const { answered, planAt } = await answeredStarts(db, starts, found.number, agents, made, at);
+      const live = liveWork(found.number, agents, made, at, planAt, answered);
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,
       // never a refusal: read once for every account, and a failure to read it shows the page without it.
       const ready = accounts.filter((account) => account.ready && !isLimited(account, at));
-      const [warnings, card] = await Promise.all([
+      const warnings =
         refusal || !ready.length
           ? []
-          : Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
+          : await Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
               .then(([known, text]) => warningLines(ready.flatMap((account) => startWarnings(known, account, startWords(found, text?.body ?? null)))))
-              .catch(() => []),
-        plan
-          ? (agents.find((agent) => agent.planWaiting?.id === plan.id)?.planWaiting?.card ??
-            db
-              .query<{ id: string | number }>("select id from console.agent_cards where plan_id = $1 and state = 'open' order by id desc limit 1", [plan.id])
-              .then(({ rows }) => (rows[0] ? Number(rows[0].id) : null))
-              .catch(() => null))
-          : null,
-      ]);
-      const html = issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings, live: live.length ? liveWords(live, at) : null }, at);
+              .catch(() => []);
+      const html = issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings, answered, live: live.length ? liveWords(live, at) : null }, at);
       const line = nowLine(
         {
           number: found.number,
           state: found.state,
           pulls: found.pulls,
           live,
-          plan: plan ? { id: plan.id, card } : null,
+          plan: plan ? { id: plan.id, card: plan.card } : null,
           stall,
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
@@ -248,7 +242,8 @@ export function createStartRoutes(host: StartHost) {
         if (form.get("again") !== "1") {
           const at = now();
           const live = await liveOn(db, starts, found.number, at);
-          if (live.length) {
+          // A start of the same kind still on its way would be refused as a second press anyway: that refusal says why, not a confirm it would follow.
+          if (live.length && !sameKindOnItsWay(live, kind)) {
             const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}) };
             await host.showIssue(response, session, 409, found, { confirm: { words: liveWords(live, at), fields } });
             return true;

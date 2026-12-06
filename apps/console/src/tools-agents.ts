@@ -7,7 +7,7 @@
  * other accounts. An agent that was started uses `post_plan`, and stops.
  */
 
-import { liveOn, liveWords } from "./issue-now.js";
+import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
 import { answerOf, planCard, startedTheBuild, type Card } from "./cards.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
@@ -102,7 +102,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     title: "Start an agent on an issue",
     description:
       'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". Leave "account" out to use the account whose agents are at work on the fewest issues. ' +
-      'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: send again: true to start another anyway. A stalled claim is not live.',
+      'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stalled claim is not live.',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -127,8 +127,10 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       }
       // An agent live on it makes a second start deliberate (#6950), the same test the issue's page asks with.
       if (!args.again) {
-        const live = await liveOn(context.db, desk, args.issue, context.now);
-        if (live.length) throw new NotStarted(`${liveWords(live, context.now)}, on #${args.issue}. Send again: true to start another.`);
+        const live = await liveOn(context.db, desk, args.issue, context.now, context.session?.id ?? null);
+        // A start of the same kind still on its way is refused as a second press anyway (starts.ts), with its own reason.
+        if (live.length && !sameKindOnItsWay(live, args.kind))
+          throw new NotStarted(`${liveWords(live, context.now)}, on #${args.issue}. Ask the person you act for; if they want a second agent on it, send again: true.`);
       }
       const account = args.account ? named(await desk.accounts(), args.account, args.person, context.caller) : null;
       const started = await desk.start({

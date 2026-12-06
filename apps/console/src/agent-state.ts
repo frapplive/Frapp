@@ -54,8 +54,14 @@ export interface StateSentence {
   who: Who;
   finished: boolean;
   group: Group;
-  /** True only while the agent is at work on it right now: it says it is starting or working, and its last call is under `LIVE_MINUTES` old. The only sentence that wears the running symbol for an agent. */
+  /**
+   * True while the agent is at work right now: it says it is starting or working, its last call is under
+   * `LIVE_MINUTES` old, and its work is not over. Whatever the sentence says (an open pull request's checks
+   * included), this is what the start guard and an issue's Now line test (issue-now.ts).
+   */
   live: boolean;
+  /** When `live` lapses if it makes no other call, so an open page can draw itself again then (script.ts). Null when not live. */
+  until: Date | null;
 }
 
 /** What the sentence is made from. */
@@ -130,18 +136,22 @@ export function openPullState(pull: PullAt): { words: string; symbol: Symbol; to
   if (facts?.review === "changes_requested") return { words: `#${pull.number}: changes asked for`, symbol: "bad", tone: "bad", who: "agent" };
   if (pull.state === "draft") return { words: `Draft pull request #${pull.number}, ${checksWords(pull)}`, symbol: "dr", tone: "plain", who: "agent" };
   if (ready.state === "ready") return { words: `Waiting on the owner's merge of #${pull.number}`, symbol: "wt", tone: "plain", who: "owner" };
-  if (!facts || !facts.checks || facts.checks.running > 0 || facts.checks.total === 0) return { words: `Pull request #${pull.number} open, checks running`, symbol: "run", tone: "plain", who: null };
+  // Only checks that are running spin (#6950): facts not read yet, or no checks started, are said as what they are.
+  if (!facts || !facts.checks) return { words: `Pull request #${pull.number} open, not read yet`, symbol: "idle", tone: "plain", who: null };
+  if (facts.checks.running > 0) return { words: `Pull request #${pull.number} open, checks running`, symbol: "run", tone: "plain", who: null };
+  if (facts.checks.total === 0) return { words: `Pull request #${pull.number} open, checks not started`, symbol: "wt", tone: "plain", who: null };
   return { words: `Pull request #${pull.number} open: ${(ready.reasons[0] ?? "not ready").replace(/^./, (letter) => letter.toLowerCase())}`, symbol: "wt", tone: "plain", who: null };
 }
 
-const sentence = (words: string, symbol: Symbol, tone: StateSentence["tone"], who: Who, finished: boolean, quiet: boolean, live = false): StateSentence => ({
+const sentence = (words: string, symbol: Symbol, tone: StateSentence["tone"], who: Who, finished: boolean, quiet: boolean): StateSentence => ({
   words,
   symbol,
   tone,
   who,
   finished,
   group: finished ? "finished" : who === "person" || who === "owner" ? "needs_you" : quiet ? "stuck" : "working",
-  live,
+  live: false,
+  until: null,
 });
 
 /** "no call for 40 minutes", "no call for 3 hours": how long a session that says it is working has been silent. */
@@ -169,6 +179,12 @@ export function isFinished(facts: StateFacts, now: Date): boolean {
 
 /** The one sentence for an agent's state. */
 export function stateSentence(facts: StateFacts, now: Date): StateSentence {
+  const said = sentenceOf(facts, now);
+  const live = !said.finished && (facts.state === "working" || facts.state === "starting") && isLive(facts.lastSeenAt, now);
+  return { ...said, live, until: live ? new Date(facts.lastSeenAt.getTime() + LIVE_MINUTES * 60_000) : null };
+}
+
+function sentenceOf(facts: StateFacts, now: Date): StateSentence {
   const { pull } = facts;
   const quiet = isQuiet(facts.lastSeenAt, now, facts.quietHours);
   if (pull?.state === "merged") return sentence(`#${pull.number} merged`, "mg", "good", null, true, quiet);
@@ -195,7 +211,7 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   if (facts.state === "working" || facts.state === "starting") {
     const words = facts.state === "starting" ? "Starting" : facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : facts.kind === "answer" ? "Answering" : "Working";
     // It spins only while it is calling (#6950). Past that, and before the quiet hours, the words say how long it has been silent.
-    if (isLive(facts.lastSeenAt, now)) return sentence(words, "run", "plain", "agent", false, quiet, true);
+    if (isLive(facts.lastSeenAt, now)) return sentence(words, "run", "plain", "agent", false, quiet);
     return sentence(`${words}, ${silentFor(facts.lastSeenAt, now)}`, "wt", "plain", "agent", false, quiet);
   }
   return sentence("Has not checked in", "idle", "plain", null, false, quiet);

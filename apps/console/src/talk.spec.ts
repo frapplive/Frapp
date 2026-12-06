@@ -358,7 +358,7 @@ describe("the pages", () => {
     const seen = textOf(view);
     expect(seen).toContain("Notes on an issue #11");
     // What is true of its work, not the word it checked in with: its pull request is open and its checks were not read yet.
-    expect(seen).toContain("Pull request #40 open, checks running Last call just now");
+    expect(seen).toContain("Pull request #40 open, not read yet Last call just now");
     expect(seen).toContain("Agent in Account A");
     // Its issue, the epic above it and its pull request, each a link to its page.
     for (const href of ["/issues/11", "/issues/10", "/pulls/40"]) expect(view).toContain(`<a class="r d" href="${href}">`);
