@@ -134,7 +134,7 @@ export function DetailsPane({
                 {SIDE_PANE_WORDS.notifications}
               </span>
               <Picker
-                size="small"
+                size="chip"
                 align="end"
                 label={SIDE_PANE_WORDS.notifications}
                 disabled={!notify.known}

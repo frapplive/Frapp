@@ -44,7 +44,7 @@ export function FilterButton({
         />
       ) : (
         <Button
-          size="small"
+          size="base"
           variant={on ? "quietOn" : "quiet"}
           symbol="filter"
           label={CONTROL_WORDS.filter}

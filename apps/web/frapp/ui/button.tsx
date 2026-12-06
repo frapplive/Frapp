@@ -10,6 +10,7 @@ import {
   type PointerEvent,
 } from "react";
 import { cn } from "./cn";
+import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
 import { HoverWord } from "./hover-word";
 
@@ -74,10 +75,11 @@ const BUTTON_HELD_CLASSES = {
 const BUTTON_SIZE_CLASSES = {
   base: "fr:h-control fr:px-4",
   small: "fr:h-control-small fr:px-3.5",
-} as const;
+} as const satisfies Record<ButtonSize, string>;
 
 type ButtonVariant = keyof typeof BUTTON_VARIANT_CLASSES;
-type ButtonSize = keyof typeof BUTTON_SIZE_CLASSES;
+/** A button is `base` (36), or `small` (32). */
+type ButtonSize = Extract<ControlSize, "base" | "small">;
 
 export type ButtonProps = ComponentPropsWithRef<"button"> & {
   variant?: ButtonVariant;

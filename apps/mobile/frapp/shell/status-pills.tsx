@@ -118,7 +118,7 @@ export function StatusPills() {
             symbol="close"
             label={CONTROL_WORDS.dismiss}
             hint={CONNECTION_DISMISS_HINT}
-            size="small"
+            size="base"
             onPress={dismiss}
           />
         </View>

@@ -240,7 +240,7 @@ export function Timeline({
         <View style={styles.olderFailed}>
           <Text style={styles.faint}>{CHANNEL_VIEW_WORDS.olderFailed}</Text>
           <Button
-            size="small"
+            size="base"
             variant="quiet"
             label={CHANNEL_VIEW_WORDS.tryAgain}
             onPress={loadOlder}

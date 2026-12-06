@@ -342,7 +342,7 @@ export function MessagesPage() {
         />
         <div className="fr:px-3.5 fr:pb-2">
           <SearchField
-            size="small"
+            size="base"
             value={search}
             onChange={setSearch}
             placeholder={MESSAGES_PAGE_WORDS.search}

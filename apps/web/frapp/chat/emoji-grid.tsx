@@ -263,7 +263,7 @@ export function EmojiGrid({
         className="fr:flex fr:items-center fr:gap-2 fr:px-3 fr:pt-3 fr:pb-2"
       >
         <SearchField
-          size="small"
+          size="base"
           autoFocus
           value={search}
           onChange={(value) => {
