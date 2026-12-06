@@ -43,6 +43,7 @@ export const NOTICES = {
   reopened: { done: "Reopened #N", again: "#N is already open" },
   started: { done: "Started {start}", again: "Already started {start}" },
   fix_started: { done: "{start}", again: "Already {start}" },
+  investigate_started: { done: "{start}", again: "Already {start}" },
   test_started: { done: "Test agent started in {account}", again: "Test agent already started in {account}" },
   test_failed: { done: "The test agent did not start in {account}. Its row says why.", again: "The test agent did not start in {account}. Its row says why." },
   address_stored: { done: "Start address stored", again: "Start address already stored" },
@@ -113,7 +114,7 @@ export function again(location: string): string {
   return url.pathname + url.search + (hashAt === -1 ? "" : location.slice(hashAt));
 }
 
-const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a build agent", test: "a test agent", answer: "an answer" };
+const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a build agent", test: "a test agent", answer: "an answer", investigate: "investigating" };
 
 const numberOf = (value: string | null) => (value !== null && /^\d{1,12}$/.test(value) ? Number(value) : null);
 
@@ -151,7 +152,9 @@ export async function noticeOf(db: Db, params: URLSearchParams): Promise<Notice 
     const account = row?.label ?? "the account";
     // A fix on a pull request (#7052) says what it is doing: "Fixing conflicts on #7046 in Frapp Devs Admin".
     const fixing = row?.kind === "chore" && isFixJob(row.job) ? fixingPhrase(row.job) : null;
-    const startWords = row ? `${fixing ?? KIND_WORD[row.kind] ?? "an agent"}${row.issue !== null ? ` on #${row.issue}` : ""} in ${row.label}` : "an agent";
+    // An investigation (#7059) reads "Investigating #2106 in Frapp Devs Admin": the issue is what it investigates, not where it is on.
+    const on = row?.kind === "investigate" ? " " : " on ";
+    const startWords = row ? `${fixing ?? KIND_WORD[row.kind] ?? "an agent"}${row.issue !== null ? `${on}#${row.issue}` : ""} in ${row.label}` : "an agent";
     text = text.replace("{start}", startWords).replace("{account}", account).replace(/^./, (first) => first.toUpperCase());
     if (row?.issue != null) link = { href: `/${row.kind === "chore" ? "pulls" : "issues"}/${row.issue}`, text: `#${row.issue}` };
   }

@@ -35,7 +35,7 @@ export const setupHref = (label: string, step?: SetupStep) => `${SETUP_PATH}?${n
 /** The same address, as it is written into a page. */
 const setupLink = (label: string, step?: SetupStep) => escapeHtml(setupHref(label, step));
 
-const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix" };
+const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate" };
 
 /**
  * A start's mark follows the work, not the call (#6875 item 11): Anthropic

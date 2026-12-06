@@ -65,7 +65,7 @@ const clean = (text: string) => withoutSecretShapes(withoutControls(text).replac
  * its plan waiting unseen). What is kept has anything shaped like
  * a secret blanked, as the call log does.
  */
-export function planCard(issue: number, ask: CardAsk = {}): PlanCard {
+export function planCard(issue: number, ask: CardAsk = {}, { mayBuildNothing = false } = {}): PlanCard {
   const question = clean(ask.question ?? "") || `Build the plan for #${issue}?`;
   if (question.length > QUESTION_MOST) throw new NotValid(`The question is too long: the most is ${QUESTION_MOST} characters. About twelve words reads best.`);
   if (!ask.options?.length) {
@@ -84,7 +84,8 @@ export function planCard(issue: number, ask: CardAsk = {}): PlanCard {
   });
   if (new Set(options.map((option) => option.label.toLowerCase())).size < options.length) throw new NotValid("Two options have the same label.");
   if (options.filter((option) => option.recommended).length !== 1) throw new NotValid("Mark exactly one option as recommended.");
-  if (!options.some((option) => option.builds)) throw new NotValid('No option starts the build. Set "builds" to true on each option that is a yes to this plan; the others start nothing.');
+  // An investigation's finding (#7059) may rightly need no build at all: a re-run, a setting at the provider, a stale alert.
+  if (!mayBuildNothing && !options.some((option) => option.builds)) throw new NotValid('No option starts the build. Set "builds" to true on each option that is a yes to this plan; the others start nothing.');
   const reason = clean(ask.reason ?? "");
   if (!reason) throw new NotValid('Say in one line why that option is the one you recommend ("recommended_because").');
   if (reason.length > REASON_MOST) throw new NotValid(`The reason is too long: one line, ${REASON_MOST} characters at most.`);
@@ -399,7 +400,7 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
       const builds = option !== null && card.options[option]?.builds === true && card.planId !== null;
       if (builds && card.state === "open") {
         const found = await readItem(db, card.issue);
-        const refusal = found ? notStartable(found) : `The console's copy of GitHub has no #${card.issue}.`;
+        const refusal = found ? notStartable(found, "build") : `The console's copy of GitHub has no #${card.issue}.`;
         if (refusal) throw new NotStarted(refusal);
       }
 

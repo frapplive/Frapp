@@ -209,7 +209,7 @@ function sentenceOf(facts: StateFacts, now: Date): StateSentence {
   // From here no pull request of its work is open and nothing waits on a person, so a quiet session is finished.
   if (quiet) return sentence(facts.state ? "Stopped calling" : "Has not checked in", "idle", "plain", null, true, quiet);
   if (facts.state === "working" || facts.state === "starting") {
-    const words = facts.state === "starting" ? "Starting" : facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : facts.kind === "answer" ? "Answering" : "Working";
+    const words = facts.state === "starting" ? "Starting" : facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : facts.kind === "answer" ? "Answering" : facts.kind === "investigate" ? "Investigating" : "Working";
     // It spins only while it is calling (#6950). Past that, and before the quiet hours, the words say how long it has been silent.
     if (isLive(facts.lastSeenAt, now)) return sentence(words, "run", "plain", "agent", false, quiet);
     return sentence(`${words}, ${silentFor(facts.lastSeenAt, now)}`, "wt", "plain", "agent", false, quiet);
