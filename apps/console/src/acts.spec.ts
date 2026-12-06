@@ -335,6 +335,8 @@ describe("what can be done to an issue", () => {
     expect(waiting.html).toContain('aria-disabled="true" title="Give it a priority first">Move to Backlog');
     await post("/issues/9/priority", { priority: "P3" });
     expect((await page("/issues/9")).html).toContain('action="/issues/9/backlog"');
+    // A row's action: on a phone it drops under the words (#6945).
+    expect((await page("/issues/9")).html).toMatch(/<div class="r ac">[\s\S]*?<div class="ra"><form method="post" action="\/issues\/9\/backlog"/);
     await post("/issues/9/backlog", {});
     expect(labelsOf(issues.get(9))).toEqual(["P3", "area:web"]);
     const moved = await page("/issues/9");

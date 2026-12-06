@@ -332,6 +332,8 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .big{font-size:26px;font-weight:300;line-height:32px;letter-spacing:-.02em}
 .adr{height:28px;padding:0 10px;font-weight:400;color:#f5f5f5;flex:0 1 auto;min-width:0;margin-left:6px;user-select:all}
 .gap{gap:8px}
+/* A row's trailing actions (#6945): beside the words on a wide screen, on their own line under them on a phone (.ac). */
+.ra{display:flex;align-items:center;gap:8px;flex:none}
 .fld.sm{height:32px;width:120px;border-radius:10px}
 .tl{--cols:minmax(0,1fr) minmax(0,1.2fr) 60px 48px}
 .tl .num{text-align:right}
@@ -457,9 +459,16 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .ag .mt{margin-top:2px}
   .ag .op,.sr .op{width:32px;padding:0}
   .ag .x-lbl,.ag .x-for,.ag .who .el,.sr .x-lbl{display:none}
+  /* A row with actions wraps: the mark and the words keep the first line at full width, and the actions (.ra) take the
+     line under them from the words' left edge, wrapping again when they do not fit side by side (#6945). */
   .ac{flex-wrap:wrap;row-gap:4px;padding-bottom:10px}
   .ac .bx{flex:1 1 calc(100% - 40px)}
   .ac .bx+.s,.ac .bx+.ubar+.s{margin-left:auto}
+  .ac>.ra{flex:1 1 100%;flex-wrap:wrap;row-gap:6px;margin-left:28px}
+  /* A Hub composer's hint keeps the width, and Send goes under it at the right. */
+  .cmb{flex-wrap:wrap;row-gap:8px}
+  .cmb .fx{flex:1 1 100%}
+  .cmb .btn{margin-left:auto}
   .lg .x-sym{display:block}
   .tl{--cols:minmax(0,1fr) 60px 40px}
   .tl .x-what{display:none}
