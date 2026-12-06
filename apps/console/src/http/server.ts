@@ -68,6 +68,9 @@ import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
+import { createConnections } from "../connections.js";
+import { connectionLines, type SentrySource } from "./connect-pages.js";
+import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
@@ -111,6 +114,12 @@ export interface AppOptions {
   sentry?: () => Sentry | null;
   /** Why Sentry's secrets could not be read although something may be stored; else null. */
   sentryBlocked?: () => string | null;
+  /** Where the Sentry reader's token came from (connect-pages.ts `SentrySource`). Asked on each use. */
+  sentrySource?: () => SentrySource;
+  /** The key provider keys are sealed with (connections.ts), or null while the console holds no secret to make it from. */
+  connectionKey?: () => Buffer | null;
+  /** Told when a provider key is kept or removed, so the process reads it again now and not in five minutes. */
+  connectionsChanged?: () => void;
   /** Where each request's time is kept for Health (timing.ts); made here when not given. */
   timings?: Timings;
   /** How long a person's sidebar is kept between pages, unless something it shows changes first. A test that writes the database behind the console's back sets 0. */
@@ -651,6 +660,7 @@ export function createApp(options: AppOptions) {
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (await hubRoutes.signedIn(request, response, url, session)) return;
+    if (await connectRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
@@ -671,6 +681,11 @@ export function createApp(options: AppOptions) {
       return send(response, 200, metricsPage(session, metrics, byAccount, now()));
     }
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
+    return showSection(response, session, url, path);
+  }
+
+  /** Health or Settings, with a dialog drawn over it when `over` holds one (connect-http.ts). */
+  async function showSection(response: ServerResponse, session: Viewer, url: URL, path: "/health" | "/settings", status = 200, over = "") {
     const section = { path } as const;
     const data: PageData = {
       now: now(),
@@ -703,7 +718,7 @@ export function createApp(options: AppOptions) {
       const manager = options.manager?.() ?? { on: false, blocked: null };
       const sentry = options.sentry?.() ?? null;
       const all = url.searchParams.get("errors") === "all";
-      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime] = await Promise.all([
+      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime, keys] = await Promise.all([
         healthSoon(),
         options.backups ? lastBackupAt(db) : ("off" as const),
         connected ? copyState(db) : null,
@@ -714,6 +729,7 @@ export function createApp(options: AppOptions) {
         writing(),
         starts.accounts(),
         uptimeView(db, now()),
+        providerKeys.status(),
       ]);
       // A line for each account not picking up starts (#7087).
       data.health.silent = silentLines(accounts);
@@ -726,12 +742,14 @@ export function createApp(options: AppOptions) {
       data.health.granted = granted;
       if (!connected) data.health.copyBlocked = options.copyBlocked?.() ?? null;
       data.health.manager = spend ? { on: true, blocked: manager.blocked, ...spend } : { on: false, blocked: manager.blocked };
-      data.health.sentry = sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now());
+      data.health.sentry =
+        sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now()) +
+        connectionLines(keys, options.sentrySource?.() ?? null, personFor(config, session).owner, now());
       data.health.errors = errorsSection(session, errors, write, now(), all, state !== null);
       data.health.speed = timings.read();
       data.health.uptime = uptime;
     }
-    return send(response, 200, sectionPage(section.path, session, config, data));
+    return send(response, status, sectionPage(section.path, session, config, data, over));
   }
 
   /** The owner sets the stalled-claim rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
@@ -994,6 +1012,19 @@ export function createApp(options: AppOptions) {
       }),
     );
   };
+
+  const providerKeys = createConnections({ db, key: options.connectionKey ?? (() => null), fetchImpl, now });
+  const connectRoutes = createConnectRoutes({
+    db,
+    connections: providerKeys,
+    now,
+    redirect,
+    requireCsrf,
+    isOwner: (githubId) => config.allowlist[0]?.id === githubId,
+    fallback: () => options.sentrySource?.() === "infisical",
+    changed: () => options.connectionsChanged?.(),
+    showHealth: (response, session, status, over) => showSection(response, session, new URL("/health", config.publicUrl), "/health", status, over),
+  });
 
   const startRoutes = createStartRoutes({
     db,

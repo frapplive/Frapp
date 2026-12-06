@@ -1,0 +1,293 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import { checkInput, connectionKey, createConnections, NotConnected, sentrySecretsFrom, testCall, type ConnectionInput } from "./connections.js";
+import type { Db } from "./db.js";
+import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+
+/** Made-up keys in the providers' shapes, built here so the repository's secret scan does not take them for real ones. */
+const SENTRY_KEY = "c0ffee42".repeat(8);
+const SENTRY_SECRET = "5ec2e7aa".repeat(8);
+const POSTHOG_KEY = `phx_${"Zq7".repeat(14)}`;
+const KEY = connectionKey("a private key for tests");
+const NOON = new Date("2026-12-06T17:00:00Z");
+
+const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+const ALL_PROJECTS = [{ slug: "frapp-api" }, { slug: "frapp-web" }, { slug: "frapp-mobile" }];
+
+/** Sentry and PostHog as the console calls them: a key is good when it is the one given here. */
+function providers(answers: { sentry?: (key: string) => Response; posthog?: (key: string) => Response } = {}) {
+  const calls: { url: string; auth: string; redirect: RequestRedirect | undefined }[] = [];
+  const answer = (url: URL, init?: RequestInit): Response | null => {
+    const auth = new Headers(init?.headers).get("authorization") ?? "";
+    const key = auth.replace(/^Bearer /, "");
+    if (url.href === "https://sentry.io/api/0/organizations/frapp-live/projects/") {
+      calls.push({ url: url.href, auth, redirect: init?.redirect });
+      return answers.sentry ? answers.sentry(key) : key === SENTRY_KEY ? json(200, ALL_PROJECTS) : json(401, { detail: "Invalid token" });
+    }
+    if (url.pathname === "/api/projects/" && (url.hostname === "us.posthog.com" || url.hostname === "eu.posthog.com")) {
+      calls.push({ url: url.href, auth, redirect: init?.redirect });
+      return answers.posthog ? answers.posthog(key) : key === POSTHOG_KEY ? json(200, { results: [{ id: 1, name: "Frapp" }] }) : json(401, { detail: "Invalid key" });
+    }
+    return null;
+  };
+  const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const found = answer(url, init);
+    if (!found) throw new Error(`unexpected request to ${url.href}`);
+    return found;
+  }) as typeof fetch;
+  return { calls, answer, fetchImpl };
+}
+
+const sentryInput = (key = SENTRY_KEY, extra: string | null = null): ConnectionInput => ({ key, extra, host: null });
+
+const open: Db[] = [];
+let running: Running | null = null;
+afterEach(async () => {
+  await running?.stop();
+  running = null;
+  for (const db of open.splice(0)) await db.close();
+});
+const database = async () => {
+  const db = await testDatabase();
+  open.push(db);
+  return db;
+};
+
+describe("a provider key", () => {
+  it("is refused before any call when it is not in the provider's shape", () => {
+    expect(() => checkInput("sentry", sentryInput("not a token"))).toThrow(NotConnected);
+    expect(() => checkInput("sentry", sentryInput(SENTRY_KEY, "short"))).toThrow(/client secret/);
+    expect(() => checkInput("posthog", { key: SENTRY_KEY, extra: null, host: "us.posthog.com" })).toThrow(/phx_/);
+    expect(() => checkInput("posthog", { key: POSTHOG_KEY, extra: null, host: null })).toThrow(/region/);
+    expect(checkInput("posthog", { key: ` ${POSTHOG_KEY} `, extra: "ignored", host: "eu.posthog.com" })).toEqual({ key: POSTHOG_KEY, extra: null, host: "eu.posthog.com" });
+  });
+
+  it("is tested with one read call that follows no redirect", async () => {
+    const { calls, fetchImpl } = providers();
+    expect(await testCall("sentry", sentryInput(), fetchImpl)).toEqual({ ok: true, found: "Sees frapp-api, frapp-web, frapp-mobile" });
+    expect(calls).toEqual([{ url: "https://sentry.io/api/0/organizations/frapp-live/projects/", auth: `Bearer ${SENTRY_KEY}`, redirect: "error" }]);
+    expect(await testCall("posthog", { key: POSTHOG_KEY, extra: null, host: "eu.posthog.com" }, fetchImpl)).toEqual({ ok: true, found: "Sees Frapp" });
+    expect(calls[1]?.url).toBe("https://eu.posthog.com/api/projects/");
+  });
+
+  it("fails its test with the provider's answer: a refused key, a missing project, a redirect", async () => {
+    expect(await testCall("sentry", sentryInput(`${"0".repeat(63)}1`), providers().fetchImpl)).toEqual({ ok: false, reason: expect.stringMatching(/did not take the key \(HTTP 401\)/) });
+    const missing = providers({ sentry: () => json(200, [{ slug: "frapp-api" }]) });
+    expect(await testCall("sentry", sentryInput(), missing.fetchImpl)).toEqual({ ok: false, reason: expect.stringMatching(/can't see frapp-web, frapp-mobile/) });
+    const forbidden = providers({ posthog: () => json(403, {}) });
+    expect(await testCall("posthog", { key: POSTHOG_KEY, extra: null, host: "us.posthog.com" }, forbidden.fetchImpl)).toEqual({ ok: false, reason: expect.stringMatching(/missing a permission/) });
+    // fetch with redirect "error" rejects on a redirect: the key never follows it.
+    const redirected = (async () => {
+      throw new TypeError("fetch failed: redirect mode is set to error");
+    }) as unknown as typeof fetch;
+    expect(await testCall("sentry", sentryInput(), redirected)).toEqual({ ok: false, reason: expect.stringMatching(/tried to send the key elsewhere/) });
+  });
+
+  it("is kept sealed only after a passing test, opens again, and does not open on the other provider's row", async () => {
+    const db = await database();
+    const { fetchImpl } = providers();
+    const connections = createConnections({ db, key: () => KEY, fetchImpl, now: () => NOON });
+    expect(await connections.connect(OWNER_ACTOR, "sentry", sentryInput(`${"0".repeat(63)}1`))).toMatchObject({ ok: false });
+    expect((await db.query("select * from console.connections")).rows).toEqual([]);
+
+    expect(await connections.connect(OWNER_ACTOR, "sentry", sentryInput(SENTRY_KEY, SENTRY_SECRET))).toMatchObject({ ok: true });
+    const [row] = (await db.query<{ key_sealed: Uint8Array; hint: string; set_by_login: string }>("select key_sealed, hint, set_by_login from console.connections")).rows;
+    expect(row?.hint).toBe(SENTRY_KEY.slice(-4));
+    expect(Buffer.from(row?.key_sealed ?? []).toString("latin1")).not.toContain(SENTRY_KEY);
+    expect(await connections.read("sentry")).toEqual({ key: SENTRY_KEY, extra: SENTRY_SECRET, host: null });
+    expect((await connections.status()).get("sentry")).toMatchObject({ hint: SENTRY_KEY.slice(-4), setBy: OWNER.login, readable: true, extra: true });
+
+    // Moved to the other provider's row, it does not open.
+    await db.query("update console.connections set provider = 'posthog', host = 'us.posthog.com' where provider = 'sentry'");
+    expect(await connections.read("posthog")).toBeNull();
+    expect((await connections.status()).get("posthog")).toMatchObject({ readable: false });
+    // Nor with another App key.
+    await db.query("update console.connections set provider = 'sentry', host = null");
+    const other = createConnections({ db, key: () => connectionKey("another private key"), fetchImpl });
+    expect(await other.read("sentry")).toBeNull();
+    expect(await other.retest("sentry")).toEqual({ ok: false, reason: expect.stringMatching(/can no longer be read/) });
+  });
+
+  it("can't be kept while the console holds no key to seal with", async () => {
+    const db = await database();
+    const connections = createConnections({ db, key: () => null, fetchImpl: providers().fetchImpl });
+    expect(connections.canStore()).toBe(false);
+    await expect(connections.connect(OWNER_ACTOR, "sentry", sentryInput())).rejects.toThrow(/connected to GitHub/);
+  });
+
+  it("is what the Sentry reader runs on before Infisical's, which stays the fallback", async () => {
+    const db = await database();
+    const connections = createConnections({ db, key: () => KEY, fetchImpl: providers().fetchImpl, now: () => NOON });
+    const infisical = { apiToken: "from-infisical", clientSecret: null };
+    let asked = 0;
+    const fallback = async () => {
+      asked += 1;
+      return infisical;
+    };
+    expect(await sentrySecretsFrom(connections, fallback)).toEqual({ found: infisical, source: "infisical" });
+    expect(await sentrySecretsFrom(connections, async () => null)).toEqual({ found: null, source: null });
+    await connections.connect(OWNER_ACTOR, "sentry", sentryInput());
+    asked = 0;
+    expect(await sentrySecretsFrom(connections, fallback)).toEqual({ found: { apiToken: SENTRY_KEY, clientSecret: null }, source: "console" });
+    expect(asked).toBe(0);
+    await connections.remove("sentry");
+    expect(await sentrySecretsFrom(connections, fallback)).toEqual({ found: infisical, source: "infisical" });
+  });
+});
+
+const OWNER_ACTOR = { githubId: OWNER.id, login: OWNER.login };
+
+async function console_(options: { key?: Buffer | null } = {}) {
+  const db = await database();
+  const fake = providers();
+  let changed = 0;
+  running = await start({
+    db,
+    now: () => NOON,
+    allowlist: [OWNER, STRANGER],
+    connectionKey: () => (options.key === undefined ? KEY : options.key),
+    connectionsChanged: () => (changed += 1),
+    fetchFor: fake.answer,
+  });
+  const as = async (account: { id: number; login: string }) => {
+    const browser = running!.browser();
+    await browser.signIn(account);
+    const csrf = await browser.csrf();
+    const formOnce = async (path: string) => /name="once" value="([^"]+)"/.exec(await (await browser.get(path)).text())?.[1] ?? "";
+    return {
+      async page(path: string) {
+        const response = await browser.get(path);
+        const html = await response.text();
+        return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
+      },
+      async post(path: string, form: Record<string, string>, once = "") {
+        const response = await browser.post(path, { csrf, ...(once ? { once } : {}), ...form });
+        const html = await response.text();
+        return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
+      },
+      formOnce,
+    };
+  };
+  return { db, fake, as, changed: () => changed };
+}
+
+describe("connecting from Health", () => {
+  it("shows Sentry's key and PostHog with Connect for the owner, and the status alone for anyone else", async () => {
+    const { as } = await console_();
+    const owner = await as(OWNER);
+    const health = await owner.page("/health");
+    expect(health.text).toMatch(/Sentry key Not connected Connect/);
+    expect(health.text).toMatch(/PostHog Not connected Connect/);
+    expect(health.html).toContain('href="/health/connect?provider=posthog"');
+    const other = await as(STRANGER);
+    const theirs = await other.page("/health");
+    expect(theirs.text).toMatch(/PostHog Not connected/);
+    expect(theirs.html).not.toContain("/health/connect");
+    expect((await other.page("/health/connect?provider=sentry")).location).toBe("/health");
+  });
+
+  it("walks the owner through three steps, keeps a key only once its test passed, and never shows it again", async () => {
+    const { db, fake, as, changed } = await console_();
+    const owner = await as(OWNER);
+    const first = await owner.page("/health/connect?provider=sentry");
+    expect(first.status).toBe(200);
+    expect(first.text).toMatch(/Make a key in Sentry/);
+    expect(first.text).toMatch(/Issue & Event: Read Project: Read Organization: Read/);
+    expect(first.html).toContain('target="_blank"');
+    const paste = await owner.page("/health/connect?provider=sentry&step=2");
+    expect(paste.html).toContain('type="password"');
+
+    // A wrong key: Sentry's answer, said where it was pasted, the field empty, and nothing kept.
+    const wrong = `${"0".repeat(63)}1`;
+    const refused = await owner.post("/health/connect", { provider: "sentry", key: wrong, extra: "" });
+    expect(refused.status).toBe(400);
+    expect(refused.text).toMatch(/Sentry did not take the key \(HTTP 401\)/);
+    expect(refused.html).not.toContain(wrong);
+    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+    expect(changed()).toBe(0);
+
+    const kept = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY, extra: SENTRY_SECRET });
+    expect(kept.status).toBe(303);
+    expect(kept.location).toMatch(/^\/health\/connect\?provider=sentry&step=3/);
+    expect(changed()).toBe(1);
+    const tested = await owner.page(kept.location ?? "");
+    expect(tested.text).toMatch(new RegExp(`Test it Sentry Key …${SENTRY_KEY.slice(-4)}, tested just now`));
+    const again = await owner.post("/health/connect/test", { provider: "sentry" });
+    expect(again.text).toMatch(/Sees frapp-api, frapp-web, frapp-mobile/);
+    expect(fake.calls).toHaveLength(3);
+
+    const health = await owner.page("/health");
+    expect(health.text).toMatch(new RegExp(`Sentry key Connected in the console: Key …${SENTRY_KEY.slice(-4)}, by ${OWNER.login}, tested just now Replace Disconnect`));
+    const audit = (await db.query<{ action: string; detail: unknown }>("select action, detail from console.audit_log where action like 'connection_%'")).rows;
+    expect(audit).toEqual([{ action: "connection_set", detail: { provider: "sentry", hint: SENTRY_KEY.slice(-4) } }]);
+
+    // The key, and its secret, are in no page, no audit row, no log line and no other table.
+    const everything = [first.html, paste.html, refused.html, tested.html, again.html, health.html, ...running!.logs];
+    for (const text of everything) {
+      expect(text).not.toContain(SENTRY_KEY);
+      expect(text).not.toContain(SENTRY_SECRET);
+    }
+    const tables = (await db.query<{ name: string }>("select table_name as name from information_schema.tables where table_schema = 'console'")).rows.map((row) => row.name);
+    for (const table of tables) {
+      const dumped = JSON.stringify((await db.query(`select * from console."${table}"`)).rows);
+      expect(dumped, table).not.toContain(SENTRY_KEY);
+      expect(dumped, table).not.toContain(SENTRY_SECRET);
+    }
+  });
+
+  it("connects PostHog in its region, and disconnects it", async () => {
+    const { db, fake, as, changed } = await console_();
+    const owner = await as(OWNER);
+    const kept = await owner.post("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "eu.posthog.com" });
+    expect(kept.status).toBe(303);
+    expect(fake.calls[0]?.url).toBe("https://eu.posthog.com/api/projects/");
+    expect((await owner.page("/health")).text).toMatch(/PostHog Connected in the console/);
+    // Another host than PostHog's two is never called.
+    const elsewhere = await owner.post("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "evil.example.com" });
+    expect(elsewhere.text).toMatch(/Pick the region/);
+    expect(fake.calls).toHaveLength(1);
+
+    const asked = await owner.page("/health/disconnect?provider=posthog");
+    expect(asked.text).toMatch(/Disconnect PostHog/);
+    const gone = await owner.post("/health/disconnect", { provider: "posthog" });
+    expect(gone.location).toMatch(/^\/health\?done=provider_disconnected/);
+    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+    expect(changed()).toBe(2);
+    expect((await db.query<{ action: string }>("select action from console.audit_log where action like 'connection_%' order by id")).rows.map((row) => row.action)).toEqual(["connection_set", "connection_removed"]);
+  });
+
+  it("refuses anyone but the owner, and keeps nothing", async () => {
+    const { db, fake, as } = await console_();
+    const other = await as(STRANGER);
+    const refused = await other.post("/health/connect", { provider: "sentry", key: SENTRY_KEY });
+    expect(refused.status).toBe(403);
+    expect(refused.text).toMatch(/Only the owner connects/);
+    expect(fake.calls).toHaveLength(0);
+    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+  });
+
+  it("runs one form once: the same form sent twice makes one call", async () => {
+    const { fake, as } = await console_();
+    const owner = await as(OWNER);
+    const once = await owner.formOnce("/health/connect?provider=sentry&step=2");
+    expect(once).not.toBe("");
+    const first = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY }, once);
+    const second = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY }, once);
+    expect(first.status).toBe(303);
+    expect(second.status).toBe(303);
+    // Sent where the first went, marked as already done.
+    expect(second.location).toBe(`${first.location}&again=1`);
+    expect(fake.calls).toHaveLength(1);
+  });
+
+  it("says why nothing can be kept while the console holds no key to seal with", async () => {
+    const { db, as } = await console_({ key: null });
+    const owner = await as(OWNER);
+    const paste = await owner.page("/health/connect?provider=sentry&step=2");
+    expect(paste.text).toMatch(/can't be kept until the console is connected to GitHub/);
+    const refused = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY });
+    expect(refused.status).toBe(400);
+    expect((await db.query("select 1 from console.connections")).rows).toHaveLength(0);
+  });
+});

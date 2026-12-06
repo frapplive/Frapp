@@ -212,6 +212,7 @@ describe("migrations", () => {
         "console.agent_starts",
         "console.agent_tokens",
         "console.audit_log",
+        "console.connections",
         "console.form_once",
         "console.github_deliveries",
         "console.github_items",

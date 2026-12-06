@@ -50,7 +50,8 @@ const SCHEMA = "console";
  * them longer, and outside the database, is #6820). Of starting agents'
  * tables (src/starts.ts) the starts and the plans are copied, and the start
  * addresses are not: each holds a token, sealed, and its person stores it
- * again in a restored console. Decision cards (src/cards.ts) are copied
+ * again in a restored console. Provider keys connected from the console
+ * (src/connections.ts) are left out for the same reason. Decision cards (src/cards.ts) are copied
  * with the plans they ask about. The console's settings (src/settings.ts)
  * are copied; its stalled claims (src/stalls.ts) are not, since they are
  * worked out again from the copy of GitHub and the sessions by the next
@@ -88,6 +89,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "hub_reads",
   // Up to 31 days of uptime checks, about 140,000 rows (uptime.ts): a restored console starts its strips again.
   "uptime_checks",
+  // Provider keys connected from the console (connections.ts), sealed like start addresses: a restored console asks for them again.
+  "connections",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

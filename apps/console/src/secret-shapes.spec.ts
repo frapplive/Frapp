@@ -26,6 +26,7 @@ const SECRETS: readonly (string | [text: string, secret: string])[] = [
   of("sbp_", "0", 40),
   of("sb_secret_", "h", 12),
   of("sntrys_", "i", 24),
+  of("phx_", "P", 40),
   [`${DASHES}BEGIN RSA ${"PRIVATE"} KEY${DASHES}\nMIIabcdefg\n${DASHES}END RSA ${"PRIVATE"} KEY${DASHES}`, "MIIabcdefg"],
   `${DASHES}BEGIN ${"PRIVATE"} KEY${DASHES}`,
   `${of("eyJ", "j", 20)}.${of("eyJ", "k", 20)}.sig`,

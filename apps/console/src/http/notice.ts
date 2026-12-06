@@ -64,6 +64,8 @@ export const NOTICES = {
   lesson_not_moved: { done: "Marked as not moved", again: "Already marked as not moved" },
   settings_saved: { done: "Settings saved", again: "Settings already saved" },
   connection_ended: { done: "Connection ended", again: "Connection already ended" },
+  provider_connected: { done: "Key tested and kept", again: "Key already tested and kept" },
+  provider_disconnected: { done: "Key removed", again: "Key already removed" },
 } as const satisfies Record<string, Words>;
 
 export type NoticeCode = keyof typeof NOTICES;
