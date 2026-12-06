@@ -7,7 +7,11 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { COMPOSER_WORDS } from "@repo/validation";
+import {
+  COMPOSER_WORDS,
+  type DraftPicks,
+  type MentionPick,
+} from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
 import { useAccent } from "../ui/provider";
@@ -15,9 +19,21 @@ import { Symbol } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import type { ComposerAttach } from "./composer-attach";
 import { GifPicker } from "./gif-picker";
+import { MentionList } from "./mention-list";
 import { StagedPhotos } from "./staged-photos";
+import { type ComposerMentions, useMentionList } from "./use-mention-list";
 
 const PLUS_REACH = touchReach(size.controlSmall, { width: size.controlSmall });
+
+/** What a send hands the channel: the body, and what the `@` and `+` wrote. */
+export type ComposerSend = {
+  /** The words, each `+` label picked as its record's token. */
+  body: string;
+  /** The people picked with `@` that the words still name (#3835). */
+  mentionPicks: MentionPick[];
+  /** The words as typed, for the draft if the send can't be queued. */
+  restoreText: string;
+};
 
 /**
  * The one-row composer on the phone (#6851, the phone's half of
@@ -35,7 +51,11 @@ const PLUS_REACH = touchReach(size.controlSmall, { width: size.controlSmall });
  * web's order and words. Photos wait above the field, going up at once,
  * and Send waits for them, as on web; a GIF opens its own sheet and sends
  * as its own message. Poll, Event and Task join the menu with their forms
- * (4g2). `@` and `+` come in their own step (4h).
+ * (4g2).
+ *
+ * `@` mentions a person or a role and `+` links an event, task or document
+ * (#6996, step 4h), in a list floating over the bar (`MentionList`); the
+ * picks live in the channel's draft with its words (#6844).
  */
 export function Composer({
   placeholder,
@@ -44,6 +64,9 @@ export function Composer({
   onSend,
   canSend,
   error,
+  mentions,
+  draftPicks,
+  onDraftPicksChange,
   hold = null,
   onTyping,
   attach = null,
@@ -53,11 +76,16 @@ export function Composer({
   draft: string;
   onDraft: (body: string) => void;
   /** Sends the draft; the channel's hook empties it once queued. */
-  onSend: () => void;
+  onSend: (send: ComposerSend) => void;
   /** False until chat is ready on this phone (the viewer resolving). */
   canSend: boolean;
   /** A send the outbox refused, in plain words. */
   error: string | null;
+  /** Who `@` offers here (`useComposerMentions`). */
+  mentions: ComposerMentions | null | undefined;
+  /** The draft's `@` and `+` picks, kept with its words. */
+  draftPicks?: DraftPicks;
+  onDraftPicksChange?: (change: (held: DraftPicks) => DraftPicks) => void;
   /** Why Send waits (a thread's reply, offline), or `null`. */
   hold?: string | null;
   /** Each keystroke, for who-is-typing (a thread's). */
@@ -66,6 +94,25 @@ export function Composer({
   attach?: ComposerAttach | null;
 }) {
   const accent = useAccent();
+  const field = useRef<TextInput>(null);
+  const list = useMentionList({
+    field,
+    text: draft,
+    write: onDraft,
+    mentions,
+    draftPicks,
+    onDraftPicksChange,
+  });
+  const send = () => {
+    // As web's: the words trimmed, then each `+` label as its token.
+    const shown = draft.trim();
+    onSend({
+      body: list.bodyFor(shown),
+      mentionPicks: list.picksFor(shown),
+      restoreText: shown,
+    });
+    list.clearPicks();
+  };
   const plusButton = useRef<View>(null);
   const [plusAt, setPlusAt] = useState<MenuPoint | null>(null);
   const [pickingGif, setPickingGif] = useState(false);
@@ -131,6 +178,9 @@ export function Composer({
           {hold}
         </Text>
       ) : null}
+      {list.open ? (
+        <MentionList rows={list.rows} mentions={mentions} onPick={list.pick} />
+      ) : null}
       {takes ? (
         <StagedPhotos
           photos={photos}
@@ -157,9 +207,11 @@ export function Composer({
           </View>
         ) : null}
         <TextInput
+          ref={field}
           value={draft}
+          {...list.fieldProps}
           onChangeText={(body) => {
-            onDraft(body);
+            list.fieldProps.onChangeText(body);
             if (body) onTyping?.();
           }}
           placeholder={placeholder}
@@ -174,7 +226,7 @@ export function Composer({
           accessibilityHint={reason}
           accessibilityState={{ disabled: !ready }}
           disabled={!ready}
-          onPress={onSend}
+          onPress={send}
           style={[
             styles.send,
             { backgroundColor: ready ? accent.primary : color.fillField },

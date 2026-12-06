@@ -59,8 +59,9 @@ import { Header } from "../ui/header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { ChatBackground, useConversationBackground } from "./chat-background";
-import { Composer } from "./composer";
+import { Composer, type ComposerSend } from "./composer";
 import { useComposerAttach } from "./composer-attach";
+import { useComposerMentions } from "./composer-mentions";
 import { useConversationMenu } from "./conversation-menu";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
@@ -438,11 +439,20 @@ function Conversation({
 
   // Each send takes the list to the newest first (`Timeline`'s `follow`).
   const [follow, setFollow] = useState(0);
-  const { send, draft } = chat;
-  const sendDraft = useCallback(() => {
-    setFollow((count) => count + 1);
-    void send(draft);
-  }, [send, draft]);
+  // The words go with the people `@` picked and each `+` label as its
+  // record's token; the draft's picks are spent with it by the channel.
+  const { send } = chat;
+  const sendDraft = useCallback(
+    ({ body, mentionPicks, restoreText }: ComposerSend) => {
+      setFollow((count) => count + 1);
+      void send(body, {
+        mentionPicks: mentionPicks.length > 0 ? mentionPicks : null,
+        restoreText,
+      });
+    },
+    [send],
+  );
+  const composerMentions = useComposerMentions(channel.id);
   // A GIF from the plus goes to the newest too.
   const followSend = useCallback(() => setFollow((count) => count + 1), []);
   const attach = useComposerAttach(chat, channel.id, followSend);
@@ -528,6 +538,9 @@ function Conversation({
             onSend={sendDraft}
             canSend={chat.canSend}
             error={chat.sendError}
+            mentions={composerMentions}
+            draftPicks={chat.draftPicks}
+            onDraftPicksChange={chat.setDraftPicks}
             attach={attach}
           />
         )}

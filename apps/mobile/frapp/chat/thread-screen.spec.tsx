@@ -12,6 +12,8 @@ const state = vi.hoisted(() => ({
   writes: {} as Record<string, unknown>,
   viewerId: "u2" as string | null,
   blocked: new Set<string>(),
+  /** Who the composer's `@` offers (`useMentionPickerSources`). */
+  pickerMembers: [] as { user_id: string; display_name: string }[],
 }));
 
 vi.mock("react-native", async () => {
@@ -48,6 +50,19 @@ vi.mock("@repo/hooks", async () => {
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
     useMentionRoles: () => ({ data: [] }),
+    useMentionPickerSources: () => ({
+      members: state.pickerMembers,
+      roles: [],
+    }),
+    useChannelMembers: () => ({ data: [] }),
+    useRecordMentionsOn: () => ({
+      tasks: false,
+      events: false,
+      documents: false,
+      any: false,
+    }),
+    useRecordMentionOptions: () => ({ options: [], isLoading: false }),
+    useNowDate: () => new Date("2026-12-05T12:00:00Z"),
   };
 });
 vi.mock("@repo/hooks/open-chat-transport", () => ({
@@ -134,6 +149,7 @@ describe("a thread on the phone", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     vi.clearAllMocks();
+    state.pickerMembers = [];
     sequence = 0;
     state.channels = [
       { id: "ch1", name: "general", type: "TEXT", can_post: true },
@@ -242,8 +258,28 @@ describe("a thread on the phone", () => {
     await type("On my way");
     expect(state.thread.emitTyping).toHaveBeenCalled();
     await act(async () => sendButton().props.onPress());
-    expect(state.thread.send).toHaveBeenCalledWith("On my way");
+    expect(state.thread.send).toHaveBeenCalledWith("On my way", undefined, []);
     expect(field().props.value).toBe("");
+  });
+
+  it("sends an @ pick beside the reply's words (#6996)", async () => {
+    state.pickerMembers = [{ user_id: "u1", display_name: "Jordan Ellis" }];
+    await draw();
+    await act(async () => field().props.onFocus());
+    await type("ride? @jo");
+    const row = tree!.root.find(
+      (node) =>
+        node.props.testID === "mention-row-member-u1" &&
+        (node.type as unknown) === "Pressable",
+    );
+    await act(async () => row.props.onPress());
+    expect(field().props.value).toBe("ride? @Jordan Ellis ");
+    await act(async () => sendButton().props.onPress());
+    expect(state.thread.send).toHaveBeenCalledWith(
+      "ride? @Jordan Ellis",
+      undefined,
+      [{ user_id: "u1", label: "Jordan Ellis" }],
+    );
   });
 
   it("keeps an unsent reply when the member goes back and opens the thread again", async () => {

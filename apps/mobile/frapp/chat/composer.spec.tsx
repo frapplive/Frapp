@@ -51,6 +51,15 @@ vi.mock("@repo/hooks", () => ({
     isStarred: () => false,
   }),
   useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+  // The `@` and `+` list (4h), closed here.
+  useNowDate: () => new Date("2026-12-05T12:00:00Z"),
+  useRecordMentionsOn: () => ({
+    tasks: false,
+    events: false,
+    documents: false,
+    any: false,
+  }),
+  useRecordMentionOptions: () => ({ options: [], isLoading: false }),
 }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
@@ -134,6 +143,7 @@ describe("the composer's plus on the phone", () => {
           onSend={vi.fn()}
           canSend
           error={null}
+          mentions={null}
           {...props}
         />
       </FrappUi>

@@ -22,6 +22,10 @@ const state = vi.hoisted(() => ({
     unblocked: new Set<string>(),
     cleared: new Set<string>(),
   },
+  /** Draws the conversation again, as `useChatChannel`'s state would. */
+  rerender: (() => undefined) as () => void,
+  /** Who the composer's `@` offers (`useMentionPickerSources`). */
+  pickerMembers: [] as { user_id: string; display_name: string }[],
   permissions: [] as string[],
   saved: new Set<string>(),
   bookmark: vi.fn(async () => undefined),
@@ -135,10 +139,23 @@ vi.mock("@repo/hooks", async () => {
     useHanukkahCandles: () => null,
     useChapterRoster: () => ({ data: [] }),
     useChannelMembers: (_id: string, options?: { enabled?: boolean }) => {
-      state.membersEnabled.push(options?.enabled ?? true);
+      // Only the screen's own count read passes options; the composer's `@`
+      // reads titles from the same list (as web's does), and isn't counted.
+      if (options) state.membersEnabled.push(options.enabled ?? true);
       return { data: state.members };
     },
     useMentionRoles: () => ({ data: [{ name: "Treasurer" }] }),
+    useMentionPickerSources: () => ({
+      members: state.pickerMembers,
+      roles: [],
+    }),
+    useRecordMentionsOn: () => ({
+      tasks: false,
+      events: false,
+      documents: false,
+      any: false,
+    }),
+    useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: undefined }),
     useRecordMention: () => ({ data: undefined }),
@@ -212,9 +229,18 @@ vi.mock("./message-card", () => ({
     return null;
   },
 }));
-vi.mock("@/lib/chat/use-chat-channel", () => ({
-  useChatChannel: () => state.chat,
-}));
+vi.mock("@/lib/chat/use-chat-channel", async () => {
+  const { useReducer } = await import("react");
+  return {
+    // Draws again when a test's stand-in changes the channel's state, as
+    // the hook's own state would.
+    useChatChannel: () => {
+      const [, bump] = useReducer((count: number) => count + 1, 0);
+      state.rerender = bump;
+      return state.chat;
+    },
+  };
+});
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
     thread: {
@@ -242,6 +268,7 @@ import {
   moreLabel,
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
+  taskMentionToken,
 } from "@repo/validation";
 import {
   DELETE_MESSAGE_CONFIRM_LABEL,
@@ -345,6 +372,7 @@ describe("a channel on the phone", () => {
     state.roleColors = {};
     state.toasts = [];
     state.background = {};
+    state.pickerMembers = [];
     state.pinnedIds = new Set();
     state.members = undefined;
     state.membersEnabled = [];
@@ -369,6 +397,8 @@ describe("a channel on the phone", () => {
       draft: "",
       setDraft: vi.fn(),
       photos: [],
+      draftPicks: { people: [], links: [] },
+      setDraftPicks: vi.fn(),
       send: vi.fn(async () => true),
       sendError: null,
       connection: "live",
@@ -485,6 +515,7 @@ describe("a channel on the phone", () => {
       withPoll();
       await draw();
       expect(lastKit().memberCount).toBe(2);
+      expect(state.membersEnabled.length).toBeGreaterThan(0);
       expect(state.membersEnabled.every((on) => on === false)).toBe(true);
     });
 
@@ -574,7 +605,68 @@ describe("a channel on the phone", () => {
     await draw();
     expect(send().props.disabled).toBe(false);
     await press(COMPOSER_WORDS.send);
-    expect(state.chat.send).toHaveBeenCalledWith("On my way");
+    expect(state.chat.send).toHaveBeenCalledWith("On my way", {
+      mentionPicks: null,
+      restoreText: "On my way",
+    });
+  });
+
+  it("keeps an @ pick in the channel's draft and sends it beside the words (#6996)", async () => {
+    state.pickerMembers = [{ user_id: "u1", display_name: "Jordan Ellis" }];
+    // The channel's draft, as `useChatChannel` keeps it (#6844).
+    state.chat = {
+      ...state.chat,
+      setDraft: vi.fn((body: string) => {
+        state.chat = { ...state.chat, draft: body };
+        state.rerender();
+      }),
+      setDraftPicks: vi.fn((change: (held: unknown) => unknown) => {
+        state.chat = {
+          ...state.chat,
+          draftPicks: change(state.chat.draftPicks),
+        };
+        state.rerender();
+      }),
+    };
+    await draw();
+    const field = () =>
+      tree!.root.find((node) => (node.type as unknown) === "TextInput");
+    await act(async () => field().props.onFocus());
+    await act(async () => field().props.onChangeText("ride? @jo"));
+    const row = tree!.root.find(
+      (node) =>
+        node.props.testID === "mention-row-member-u1" &&
+        (node.type as unknown) === "Pressable",
+    );
+    await act(async () => row.props.onPress());
+    expect(state.chat.draft).toBe("ride? @Jordan Ellis ");
+    expect(state.chat.draftPicks).toEqual({
+      people: [{ user_id: "u1", label: "Jordan Ellis" }],
+      links: [],
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(state.chat.send).toHaveBeenCalledWith("ride? @Jordan Ellis", {
+      mentionPicks: [{ user_id: "u1", label: "Jordan Ellis" }],
+      restoreText: "ride? @Jordan Ellis",
+    });
+  });
+
+  it("sends a draft's + pick as its token, and keeps its label for the draft if it can't queue (#6996)", async () => {
+    const TASK = "11111111-1111-4111-8111-111111111111";
+    state.chat = {
+      ...state.chat,
+      draft: "see +Ride list",
+      draftPicks: {
+        people: [],
+        links: [{ kind: "task", id: TASK, label: "+Ride list" }],
+      },
+    };
+    await draw();
+    await press(COMPOSER_WORDS.send);
+    expect(state.chat.send).toHaveBeenCalledWith(
+      `see ${taskMentionToken(TASK)}`,
+      { mentionPicks: null, restoreText: "see +Ride list" },
+    );
   });
 
   it("names the channel in the composer's placeholder", async () => {
