@@ -181,12 +181,12 @@ export function useConversationMenu(channel: {
         actions={
           <>
             <Button
-              size="small"
+              size="base"
               label={CONTROL_WORDS.cancel}
               onPress={() => setLeaving(false)}
             />
             <Button
-              size="small"
+              size="base"
               variant={group ? "danger" : "main"}
               label={
                 group
