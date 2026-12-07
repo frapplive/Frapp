@@ -1,0 +1,152 @@
+import { createServer, type Server, type IncomingMessage } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { createClient } from '@supabase/supabase-js';
+import {
+  SUPABASE_CALL_TIMEOUT_MS,
+  createSupabaseDispatcher,
+  createSupabaseFetch,
+} from './supabase-fetch';
+import { InFlightLookups } from './in-flight-lookups';
+import { isAuthOutage } from '../../interface/guards/guard-lookup';
+
+/**
+ * A Supabase stand-in that never answers a path under `/stall/`-style
+ * prefixes it is told to hold, and answers everything else after
+ * `answerAfterMs` with an empty JSON array. Counts the requests it received,
+ * so a test can see whether the client retried.
+ */
+function startServer(options: {
+  stall: (path: string) => boolean;
+  answerAfterMs?: number;
+}): Promise<{ server: Server; url: string; requests: () => string[] }> {
+  const requests: string[] = [];
+  const server = createServer((req: IncomingMessage, res) => {
+    requests.push(`${req.method} ${req.url}`);
+    req.resume();
+    if (options.stall(req.url ?? '')) return; // never answers
+    setTimeout(() => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end('[]');
+    }, options.answerAfterMs ?? 0);
+  });
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      const { port } = server.address() as AddressInfo;
+      resolve({
+        server,
+        url: `http://127.0.0.1:${port}`,
+        requests: () => requests,
+      });
+    });
+  });
+}
+
+const BOUND_MS = 150;
+
+describe('the Supabase client gives up on a stalled call (#3771)', () => {
+  let stop: () => Promise<void> = () => Promise.resolve();
+  afterEach(() => stop());
+
+  async function setUp(
+    stall: (path: string) => boolean,
+    answerAfterMs?: number,
+  ) {
+    const { server, url, requests } = await startServer({
+      stall,
+      answerAfterMs,
+    });
+    const dispatcher = createSupabaseDispatcher();
+    stop = async () => {
+      server.closeAllConnections();
+      await dispatcher.destroy();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    };
+    const boundedFetch = createSupabaseFetch(dispatcher, BOUND_MS);
+    const supabase = createClient(url, 'service-role-key', {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: { fetch: boundedFetch },
+    });
+    return { url, requests, boundedFetch, supabase };
+  }
+
+  it('bounds a call far above real latency, below undici and Cloud Run', () => {
+    expect(SUPABASE_CALL_TIMEOUT_MS).toBeGreaterThanOrEqual(10_000);
+    expect(SUPABASE_CALL_TIMEOUT_MS).toBeLessThan(300_000);
+  });
+
+  it('rejects a PostgREST call that never answers with an AbortError at the bound', async () => {
+    const { url, boundedFetch } = await setUp(() => true);
+    const started = performance.now();
+    await expect(boundedFetch(`${url}/rest/v1/users`)).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    expect(performance.now() - started).toBeGreaterThanOrEqual(BOUND_MS - 20);
+    expect(performance.now() - started).toBeLessThan(BOUND_MS + 1_000);
+  });
+
+  it('returns a stalled read as the query error once, without postgrest-js retrying it', async () => {
+    const { supabase, requests } = await setUp(() => true);
+    const started = performance.now();
+    const { data, error } = await supabase.from('users').select('id');
+    expect(data).toBeNull();
+    expect(error?.message).toMatch(/^AbortError:/);
+    // A TimeoutError would be retried three times, 1, 2 and 4 s apart.
+    expect(performance.now() - started).toBeLessThan(BOUND_MS + 900);
+    expect(requests()).toHaveLength(1);
+  });
+
+  it('turns a stalled Auth call into an outage, which the guards answer with a 503', async () => {
+    const { supabase } = await setUp((path) => path.startsWith('/auth/v1/'));
+    const { error } = await supabase.auth.getUser('a-token');
+    expect(error).not.toBeNull();
+    expect(isAuthOutage(error)).toBe(true);
+  });
+
+  it('fails every request that joined a stalled guard lookup, and the next one reads afresh', async () => {
+    let stalled = true;
+    const { supabase, requests } = await setUp(() => stalled);
+    const lookups = new InFlightLookups<{ error: unknown }>({
+      joinWindowMs: 10_000,
+    });
+    const read = () =>
+      supabase
+        .from('chapters')
+        .select('id')
+        .then(({ error }) => ({ error }));
+    const joined = await Promise.all([
+      lookups.run('chapter:1', read),
+      lookups.run('chapter:1', read),
+      lookups.run('chapter:1', read),
+    ]);
+    expect(requests()).toHaveLength(1);
+    for (const result of joined) expect(result.error).not.toBeNull();
+
+    stalled = false;
+    const next = await lookups.run('chapter:1', read);
+    expect(next.error).toBeNull();
+    expect(requests()).toHaveLength(2);
+  });
+
+  it("still ends at the caller's own signal when that comes first", async () => {
+    const { url, boundedFetch } = await setUp(() => true);
+    const caller = new AbortController();
+    const call = boundedFetch(`${url}/rest/v1/users`, {
+      signal: caller.signal,
+    });
+    caller.abort(new Error('caller gave up'));
+    await expect(call).rejects.toThrow('caller gave up');
+  });
+
+  it('leaves Storage transfers unbounded: an upload or download takes as long as its bytes', async () => {
+    const { url, boundedFetch } = await setUp(() => false, BOUND_MS * 3);
+    const res = await boundedFetch(`${url}/storage/v1/object/chat/a.png`);
+    expect(res.status).toBe(200);
+    await res.text();
+  });
+
+  it('lets a PostgREST call that answers inside the bound through', async () => {
+    const { url, boundedFetch } = await setUp(() => false, 10);
+    const res = await boundedFetch(`${url}/rest/v1/users`);
+    expect(await res.json()).toEqual([]);
+  });
+});
