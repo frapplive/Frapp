@@ -128,6 +128,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Suggested tasks on minutes stay in the minutes' order after an officer edits them.",
     ],
+    web: [
+      "A thread reply's reminder, link or notification now opens its thread at that reply.",
+    ],
     phone: [
       "In chat, a tap on a card puts the keyboard away, as a tap on a message does.",
       "A deleted message's push now leaves your notifications when you next open the app.",

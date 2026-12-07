@@ -14,27 +14,50 @@ const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
 function setup(
   options: { chatFails?: boolean; modules?: Record<string, boolean> } = {},
 ) {
-  const activity = {
-    getActivity: jest.fn().mockResolvedValue({
-      coming_up: [
-        {
-          id: 'event-1',
-          name: 'Chapter Meeting',
-          location: null,
-          start_time: at(5 * HOUR),
-          end_time: at(7 * HOUR),
-          attendance: 'optional',
-          point_value: 0,
-          checked_in: null,
-          snoozed_until: null,
-        },
-      ],
-      needs_you: {
-        cards: [],
-        task_confirmations: [],
-        hours_approvals: [{ id: 'h1', created_at: at(-HOUR) }],
+  const rbac = {
+    getEffectivePermissions: jest.fn().mockResolvedValue(['ai:use']),
+  };
+  const sources = {
+    coming_up: [
+      {
+        id: 'event-1',
+        name: 'Chapter Meeting',
+        location: null,
+        start_time: at(5 * HOUR),
+        end_time: at(7 * HOUR),
+        attendance: 'optional',
+        point_value: 0,
+        checked_in: null,
+        snoozed_until: null,
       },
-    }),
+    ],
+    cards: [],
+    task_confirmations: [],
+    hours_approvals: [{ id: 'h1', created_at: at(-HOUR) }],
+  };
+  const activity = {
+    // As the real read does: the permissions and channel list the card hands
+    // it, or its own; a failed channel read empties only the chat cards.
+    cardSources: jest.fn(
+      async (
+        _chapterId: string,
+        _userId: string,
+        _modules: unknown,
+        sourceOptions: {
+          channels?: () => Promise<unknown>;
+          permissions?: Promise<string[]>;
+        },
+      ) => {
+        await (sourceOptions.permissions ?? rbac.getEffectivePermissions());
+        const cardsRead = await (
+          sourceOptions.channels ?? (() => chat.getChannels())
+        )().then(
+          () => true,
+          () => false,
+        );
+        return cardsRead ? sources : { ...sources, cards: [] };
+      },
+    ),
   };
   const standing = {
     getStanding: jest.fn().mockResolvedValue({
@@ -78,9 +101,7 @@ function setup(
     chat as unknown as ChatService,
     meetings as unknown as MeetingService,
     nudges as unknown as MemberNudgeService,
-    {
-      memberHasAnyPermission: jest.fn().mockResolvedValue(true),
-    } as unknown as RbacService,
+    rbac as unknown as RbacService,
   );
   const run = () =>
     service.card({
@@ -90,7 +111,7 @@ function setup(
       timeZone: 'America/New_York',
       now: NOW,
     });
-  return { run, nudges, meetings, standing };
+  return { run, nudges, meetings, standing, activity, chat, rbac };
 }
 
 describe('ActivityCardService', () => {
@@ -120,7 +141,10 @@ describe('ActivityCardService', () => {
     expect(input.items.map((item) => item.kind)).not.toContain(
       'announcement_unread',
     );
-    expect(input.items.length).toBeGreaterThan(0);
+    // Activity's other lists still count.
+    expect(input.items.map((item) => item.kind)).toEqual(
+      expect.arrayContaining(['event_soon', 'officer_queue']),
+    );
   });
 
   it('reads nothing a module the chapter has off would own', async () => {
@@ -132,5 +156,31 @@ describe('ActivityCardService', () => {
     expect(standing.getStanding).not.toHaveBeenCalled();
     const [input] = nudges.card.mock.calls[0] as [{ tasksOn: boolean }];
     expect(input.tasksOn).toBe(false);
+  });
+
+  it('reads only the card lists from Activity, and the channel list and permissions once', async () => {
+    const { run, activity, chat, rbac } = setup();
+    await run();
+    expect(activity.cardSources).toHaveBeenCalledWith(
+      'chapter-1',
+      'user-1',
+      null,
+      expect.objectContaining({
+        now: NOW,
+        channels: expect.any(Function),
+        permissions: expect.any(Promise),
+      }),
+    );
+    expect(chat.getChannels).toHaveBeenCalledTimes(1);
+    expect(rbac.getEffectivePermissions).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no AI words to a member without ai:use', async () => {
+    const { run, nudges, rbac } = setup();
+    rbac.getEffectivePermissions.mockResolvedValue([]);
+    await run();
+    expect(nudges.card.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ aiUse: false }),
+    );
   });
 });

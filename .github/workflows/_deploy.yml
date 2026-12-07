@@ -76,6 +76,9 @@ jobs:
     # thing that migrates either database. Never cancel a running deploy: it can
     # leave a half-migrated database or hosts on different commits. Why, and what
     # it can't see: docs/ops/database/promotion.md § Production: one path, two scopes.
+    # GitHub keeps one PENDING run per group: a third arrival cancels the waiting
+    # one before it runs a step. Staging reports that run superseded when a newer
+    # run exists (#2828, scripts/ci/deploy-alert.mjs `findReplacingRun`).
     concurrency:
       group: db-migrate-${{ inputs.environment }}
       cancel-in-progress: false

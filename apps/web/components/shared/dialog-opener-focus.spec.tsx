@@ -27,6 +27,20 @@ describe("focusOpenerOrFallback", () => {
     );
   });
 
+  it("skips an aria-disabled opener", () => {
+    document.body.innerHTML = `<main id="main-content"><button id="b" aria-disabled="true">B</button></main>`;
+    focusOpenerOrFallback(document.getElementById("b"));
+    expect(document.activeElement).toBe(
+      document.getElementById("main-content"),
+    );
+  });
+
+  it("goes back into a dialog still open under the closed one", () => {
+    document.body.innerHTML = `<main id="main-content"></main><div role="dialog" data-state="open" tabindex="-1" id="d"></div>`;
+    focusOpenerOrFallback(null);
+    expect(document.activeElement).toBe(document.getElementById("d"));
+  });
+
   it("skips an opener that left the page", () => {
     document.body.innerHTML = `<main id="main-content"><button id="b">B</button></main>`;
     const gone = document.getElementById("b")!;
