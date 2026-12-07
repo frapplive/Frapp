@@ -80,6 +80,8 @@ export function candidateHealthUrl(healthUrl) {
 }
 /** The port the API listens on (apps/api/Dockerfile `EXPOSE`). */
 const CONTAINER_PORT = 3001;
+// The deployed commit, under its name and its pre-#5378 one (deployed-commit.ts).
+const COMMIT_ENV_NAMES = ["DEPLOYED_GIT_COMMIT", "RENDER_GIT_COMMIT"];
 /**
  * Names Cloud Run sets itself and refuses as variables. Infisical still holds
  * PORT from when the API ran on Render; Cloud Run sets it to the declared port.
@@ -227,10 +229,12 @@ export function buildService({ runtimeAccount, image, revision, sha, minInstance
             // /health's `commit`, which every deploy check reads. Images built
             // since #5203 carry it too, but an older commit's image doesn't,
             // and Render used to set it at runtime, so a rollback that far
-            // back would otherwise never verify.
-            { name: "RENDER_GIT_COMMIT", value: sha.toLowerCase() },
+            // back would otherwise never verify. RENDER_GIT_COMMIT is its old
+            // name, the only one an image from before #5378 reads; drop it
+            // after the next production release.
+            ...COMMIT_ENV_NAMES.map((name) => ({ name, value: sha.toLowerCase() })),
             ...secrets
-              .filter(({ id }) => id !== "RENDER_GIT_COMMIT")
+              .filter(({ id }) => !COMMIT_ENV_NAMES.includes(id))
               .map(({ id, version }) => ({ name: id, valueSource: { secretKeyRef: { secret: id, version } } })),
           ],
         },
