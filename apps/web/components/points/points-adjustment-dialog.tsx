@@ -6,6 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useOpenerFocus } from "@/components/shared/dialog-opener-focus";
 import { PointsAdjustmentForm } from "./points-adjustment-form";
 
 type PointsAdjustmentDialogProps = {
@@ -15,12 +16,11 @@ type PointsAdjustmentDialogProps = {
   /** The member it was opened from; named in the title and not asked for. */
   member?: { userId: string; name: string };
   /**
-   * Forwarded to the underlying `DialogContent`. `useGatedDialog` splits its
-   * contract across `dialogProps` and `contentProps`, and a parent that owns
-   * `open` while this component owns the content cannot reach the second half
-   * on its own — so the revoke-path focus redirect would silently degrade to
-   * Radix's default, which refocuses a trigger that just went `disabled` and
-   * therefore drops focus to `<body>`. Pass `contentProps.onCloseAutoFocus`.
+   * `useGatedDialog`'s `contentProps.onCloseAutoFocus`. The parent owns `open`
+   * and this component owns the content, so the gate's close-focus has to be
+   * passed in: without it a dialog the gate closed (a revoked subscription, a
+   * dropped connection) would send focus back to an Adjust points button that
+   * just went `disabled`, which drops it to `<body>`, instead of to the notice.
    */
   onCloseAutoFocus?: (event: Event) => void;
 };
@@ -38,6 +38,10 @@ export function PointsAdjustmentDialog({
   member,
   onCloseAutoFocus,
 }: PointsAdjustmentDialogProps) {
+  // Opened from a button's `onClick`, with no `DialogTrigger`, so Radix has
+  // nothing to hand focus back to and would drop it to `<body>` (#2613). Focus
+  // goes back to the button that opened it, unless the gate already placed it.
+  const returnFocus = useOpenerFocus(open);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/*
@@ -47,7 +51,10 @@ export function PointsAdjustmentDialog({
       */}
       <DialogContent
         className="sm:max-w-lg"
-        onCloseAutoFocus={onCloseAutoFocus}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          returnFocus(event);
+        }}
         aria-describedby={undefined}
       >
         <DialogHeader>

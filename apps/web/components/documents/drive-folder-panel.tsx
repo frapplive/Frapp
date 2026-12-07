@@ -40,6 +40,7 @@ import {
   type SubscriptionGate,
 } from "@/components/shared/subscription-gate";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useOpenerFocus } from "@/components/shared/dialog-opener-focus";
 import { ChannelAccessField } from "@/components/chat-admin/channel-access-field";
 import {
   FOLDER_ALWAYS_LINE,
@@ -106,6 +107,11 @@ export function DriveFolderPanel({
 }) {
   const status = useGoogleDriveStatus();
   const dialog = useGatedDialog(gate);
+  // Opened from Connect Google Drive or the Upload menu, with no
+  // `DialogTrigger`, so Radix has nothing to hand focus back to and would drop
+  // it to `<body>` (#2613). Focus goes back to that button, or the menu's
+  // button, unless the gate already placed it.
+  const returnFocus = useOpenerFocus(dialog.open);
   const data = status.data;
   const picker = data?.picker ?? null;
   const connected = !!data?.connection;
@@ -193,7 +199,10 @@ export function DriveFolderPanel({
       )}
       <Dialog {...dialog.dialogProps}>
         <DialogContent
-          {...dialog.contentProps}
+          onCloseAutoFocus={(event) => {
+            dialog.contentProps.onCloseAutoFocus(event);
+            returnFocus(event);
+          }}
           aria-describedby={undefined}
           className="max-w-md"
         >
