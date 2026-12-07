@@ -10,6 +10,8 @@ import {
   User,
   UserContact,
   UserDisplayIdentity,
+  UserProfileCorrection,
+  UserProfileCorrectionOutcome,
   UserSharedBirthday,
 } from '#domain/entities/user.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
@@ -170,8 +172,8 @@ export class SupabaseUserRepository implements IUserRepository {
   async correctSingleChapterProfile(
     id: string,
     chapterId: string,
-    changes: { display_name?: string; graduation_year?: number | null },
-  ): Promise<'written' | 'other_chapter' | 'missing'> {
+    changes: UserProfileCorrection,
+  ): Promise<UserProfileCorrectionOutcome> {
     const { data, error } = await this.supabase.rpc(
       'correct_single_chapter_user_profile',
       {

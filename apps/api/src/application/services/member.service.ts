@@ -44,7 +44,11 @@ import {
   holderRank,
   roleRank,
 } from '#domain/utils/role-rank';
-import type { User, UserSharedBirthday } from '#domain/entities/user.entity';
+import type {
+  User,
+  UserProfileCorrection,
+  UserSharedBirthday,
+} from '#domain/entities/user.entity';
 import {
   SystemPermissions,
   SystemRoleKeys,
@@ -179,10 +183,7 @@ export interface MemberProfile {
  * city, company) is the member's own. `spec/behavior/members.md` § Profiles
  * (Officer corrections).
  */
-export interface MemberProfileCorrection {
-  display_name?: string;
-  graduation_year?: number | null;
-}
+export type MemberProfileCorrection = UserProfileCorrection;
 
 export type MemberSummary = MemberProfile;
 
@@ -1119,6 +1120,9 @@ export class MemberService {
       );
       if (outcome === 'other_chapter') {
         throw new ForbiddenException(IN_ANOTHER_CHAPTER_REFUSAL);
+      }
+      if (outcome === 'not_member') {
+        throw new NotFoundException('Member not found');
       }
       if (outcome === 'missing') {
         throw new NotFoundException('User not found');

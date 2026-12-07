@@ -22,6 +22,8 @@
 --                    still counts; the API sends only changed fields);
 --   'other_chapter'  the person belongs to a chapter other than p_chapter_id,
 --                    nothing written;
+--   'not_member'     the person is no longer in p_chapter_id (removed, or
+--                    left, while the request ran), nothing written;
 --   'missing'        no live users row (absent or tombstoned), nothing written.
 --
 -- Access is the caller's job, unchanged: the API checks the officer's
@@ -62,6 +64,15 @@ begin
     return 'other_chapter';
   end if;
 
+  if not exists (
+    select 1
+      from public.members
+     where user_id = p_user_id
+       and chapter_id = p_chapter_id
+  ) then
+    return 'not_member';
+  end if;
+
   if coalesce(p_set_display_name, false)
      or coalesce(p_set_graduation_year, false) then
     update public.users
@@ -76,7 +87,7 @@ end;
 $$;
 
 comment on function public.correct_single_chapter_user_profile(uuid, uuid, boolean, text, boolean, integer) is
-  'Officer profile correction (#4484): locks the live users row, refuses when the person belongs to a chapter other than p_chapter_id, else writes the fields asked for. Returns written | other_chapter | missing. Executable by service_role only.';
+  'Officer profile correction (#4484): locks the live users row, refuses when the person belongs to a chapter other than p_chapter_id, refuses when they are no longer in it, else writes the fields asked for. Returns written | other_chapter | not_member | missing. Executable by service_role only.';
 
 revoke execute on function public.correct_single_chapter_user_profile(uuid, uuid, boolean, text, boolean, integer) from public;
 do $$

@@ -1858,8 +1858,9 @@ export interface Database {
       /**
        * `20261207123322` (#4484). An officer's name or graduation year
        * correction: locks the live `users` row, refuses when the person is
-       * in a chapter other than `p_chapter_id`, else writes the fields whose
-       * `p_set_*` flag is true. `written | other_chapter | missing`.
+       * in a chapter other than `p_chapter_id` or no longer in it, else
+       * writes the fields whose `p_set_*` flag is true.
+       * `written | other_chapter | not_member | missing`.
        */
       correct_single_chapter_user_profile: {
         Args: {
@@ -1870,7 +1871,7 @@ export interface Database {
           p_set_graduation_year: boolean;
           p_graduation_year: number | null;
         };
-        Returns: 'written' | 'other_chapter' | 'missing';
+        Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
       /**
        * `20261112131300` (#3965). Chat search with a filter and no text: each

@@ -205,3 +205,56 @@ describe("SupabaseUserRepository — What's new compare-and-set (#4043)", () => 
     ).resolves.toBe(false);
   });
 });
+
+describe('SupabaseUserRepository — officer profile correction (#4484)', () => {
+  const repoWithRpc = (data: unknown, error: unknown = null) => {
+    const rpc = jest.fn().mockResolvedValue({ data, error });
+    const repo = new SupabaseUserRepository({
+      rpc,
+    } as unknown as FrappSupabaseClient);
+    return { repo, rpc };
+  };
+
+  it('sets only the flags of the fields it was given, and a null year still clears it', async () => {
+    const { repo, rpc } = repoWithRpc('written');
+    await expect(
+      repo.correctSingleChapterProfile(USER_A, 'chapter-1', {
+        graduation_year: null,
+      }),
+    ).resolves.toBe('written');
+    expect(rpc).toHaveBeenCalledWith('correct_single_chapter_user_profile', {
+      p_user_id: USER_A,
+      p_chapter_id: 'chapter-1',
+      p_set_display_name: false,
+      p_display_name: null,
+      p_set_graduation_year: true,
+      p_graduation_year: null,
+    });
+  });
+
+  it('passes a name through and returns what the function answered', async () => {
+    const { repo, rpc } = repoWithRpc('other_chapter');
+    await expect(
+      repo.correctSingleChapterProfile(USER_A, 'chapter-1', {
+        display_name: 'John Smith',
+      }),
+    ).resolves.toBe('other_chapter');
+    expect(rpc).toHaveBeenCalledWith(
+      'correct_single_chapter_user_profile',
+      expect.objectContaining({
+        p_set_display_name: true,
+        p_display_name: 'John Smith',
+        p_set_graduation_year: false,
+      }),
+    );
+  });
+
+  it('throws the query error when the call fails', async () => {
+    const { repo } = repoWithRpc(null, { message: 'boom', code: '42883' });
+    await expect(
+      repo.correctSingleChapterProfile(USER_A, 'chapter-1', {
+        display_name: 'X',
+      }),
+    ).rejects.toBeInstanceOf(SupabaseQueryError);
+  });
+});

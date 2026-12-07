@@ -2542,6 +2542,15 @@ describe('MemberService', () => {
       expect(mockAuditLogService.record).not.toHaveBeenCalled();
     });
 
+    it('answers 404, and audits nothing, when they leave this chapter mid-request', async () => {
+      const pending = correctAs(TIERED_MEMBER.brother, USER.president, {
+        display_name: 'Someone',
+      });
+      mockUserRepo.correctSingleChapterProfile.mockResolvedValue('not_member');
+      await expect(pending).rejects.toThrow('Member not found');
+      expect(mockAuditLogService.record).not.toHaveBeenCalled();
+    });
+
     it('answers 404, and audits nothing, when the person was deleted mid-request', async () => {
       const pending = correctAs(TIERED_MEMBER.brother, USER.president, {
         display_name: 'Someone',

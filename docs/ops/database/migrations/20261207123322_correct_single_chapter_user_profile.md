@@ -9,7 +9,7 @@ Adds `correct_single_chapter_user_profile`, so an officer's name or graduation y
 
 ## Promotion
 
-- **Purpose**: one new function, `public.correct_single_chapter_user_profile(uuid, uuid, boolean, text, boolean, integer)`, returning `written`, `other_chapter` or `missing`. Executable by `service_role` only. `PATCH /v1/members/{id}/profile` calls it through `rpc()` in place of a plain `users` update.
+- **Purpose**: one new function, `public.correct_single_chapter_user_profile(uuid, uuid, boolean, text, boolean, integer)`, returning `written`, `other_chapter`, `not_member` or `missing`. Executable by `service_role` only. `PATCH /v1/members/{id}/profile` calls it through `rpc()` in place of a plain `users` update.
 - **Checks**: `select has_function_privilege('service_role', 'public.correct_single_chapter_user_profile(uuid, uuid, boolean, text, boolean, integer)', 'execute'), has_function_privilege('authenticated', 'public.correct_single_chapter_user_profile(uuid, uuid, boolean, text, boolean, integer)', 'execute');` returns `t, f`.
 - **Promoter notes**: additive, no data written. Apply before the API that calls it serves: that API's profile correction fails without the function, while the old API never calls it, so migrations first, as the deploy already runs them.
 
