@@ -105,6 +105,8 @@ export * from "./document-folders";
 export * from "./document-links";
 // The `@` and `+` picks a chat draft keeps with its words (#6844).
 export * from "./draft-picks";
+// Typo distance shared by web search and the minutes owner check (#5490).
+export * from "./edit-distance";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.

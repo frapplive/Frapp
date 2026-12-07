@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { HOUSE_SEED } from "@repo/chapter-theme/accent-vars";
 import {
+  CHAPTER_NAME_MAX_LENGTH,
+  CHAPTER_UNIVERSITY_MAX_LENGTH,
+} from "@repo/validation";
+import {
   DEFAULT_CHAPTER_ACCENT,
   EMPTY_CHAPTER_IDENTITY,
   FOUNDED_YEAR_MIN,
@@ -112,6 +116,41 @@ describe("chapterIdentityIsValid", () => {
         university: " U ",
       }),
     ).toBe(false);
+  });
+});
+
+describe("chapterIdentityIsValid upper bounds (#5399)", () => {
+  it("refuses a name or university past the API's maximum, after a trim", () => {
+    const at = {
+      ...EMPTY_CHAPTER_IDENTITY,
+      name: "N".repeat(CHAPTER_NAME_MAX_LENGTH),
+      university: "U".repeat(CHAPTER_UNIVERSITY_MAX_LENGTH),
+    };
+    expect(chapterIdentityIsValid(at)).toBe(true);
+    expect(chapterIdentityIsValid({ ...at, name: ` ${at.name} ` })).toBe(true);
+    expect(chapterIdentityIsValid({ ...at, name: `${at.name}N` })).toBe(false);
+    expect(
+      chapterIdentityIsValid({ ...at, university: `${at.university}U` }),
+    ).toBe(false);
+  });
+
+  it("counts an emoji as one character, as the API does", () => {
+    // Two emoji are four UTF-16 units but two characters to the API: too short.
+    expect(
+      chapterIdentityIsValid({
+        ...EMPTY_CHAPTER_IDENTITY,
+        name: "🏛🏛",
+        university: "UCLA",
+      }),
+    ).toBe(false);
+    // 200 emoji are 400 UTF-16 units but within the API's 200.
+    expect(
+      chapterIdentityIsValid({
+        ...EMPTY_CHAPTER_IDENTITY,
+        name: "🏛".repeat(CHAPTER_NAME_MAX_LENGTH),
+        university: "UCLA",
+      }),
+    ).toBe(true);
   });
 });
 

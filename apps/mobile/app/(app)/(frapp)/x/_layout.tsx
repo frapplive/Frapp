@@ -5,7 +5,7 @@ import { FrappFonts } from "@/frapp/fonts";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { StatusPills } from "@/frapp/shell/status-pills";
-import { NEW_FRAPP_SCREEN } from "@/frapp/shell/stack";
+import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
 import { FrappUi } from "@/frapp/ui/provider";
 
@@ -48,7 +48,9 @@ export default function NewFrappLayout() {
       <FrappUi over={<StatusPills />}>
         <FrappShell>
           <AppGate>
-            <Stack screenOptions={NEW_FRAPP_SCREEN} />
+            <Stack screenOptions={NEW_FRAPP_SCREEN}>
+              <Stack.Screen name="channel" options={channelScreenOptions} />
+            </Stack>
             <WhatsNewHost />
           </AppGate>
         </FrappShell>

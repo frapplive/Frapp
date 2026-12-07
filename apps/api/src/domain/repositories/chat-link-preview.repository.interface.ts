@@ -3,10 +3,13 @@ import type {
   ChatLinkPreviewRow,
 } from '../entities/chat.entity';
 
-/** A row the preview sweep reads the page of (#4806). */
+/**
+ * A row the preview sweep reads the page of (#4806), with the video an
+ * earlier read of it reached, if any (#7098).
+ */
 export type LinkPreviewCandidate = Pick<
   ChatLinkPreviewRow,
-  'message_id' | 'chapter_id' | 'channel_id' | 'url' | 'attempts'
+  'message_id' | 'chapter_id' | 'channel_id' | 'url' | 'attempts' | 'video_url'
 >;
 
 /** A row whose message or link went, with its image still to delete. */
@@ -48,7 +51,7 @@ export const CHAT_LINK_PREVIEW_REPOSITORY = 'CHAT_LINK_PREVIEW_REPOSITORY';
  * Nothing here queues a row: the `chat_messages` triggers do, so every way a
  * message is written queues the same way. The sweep's reads and claim walk
  * every chapter's rows by design and return only ids, chapters, channels,
- * URLs, attempt counts and object keys; every other method is scoped by
+ * URLs, attempt counts, video addresses and object keys; every other method is scoped by
  * chapter.
  */
 export interface IChatLinkPreviewRepository {
@@ -70,6 +73,12 @@ export interface IChatLinkPreviewRepository {
    * the row still waits for that URL. True when this call won it.
    */
   claim(row: LinkPreviewCandidate): Promise<boolean>;
+  /**
+   * Records the video address a claimed read reached (#7098), only while the
+   * row still waits for that URL with that claim, so an end without a read
+   * can still store the bare video card. `row` is the claimed row.
+   */
+  noteVideo(row: LinkPreviewCandidate, videoUrl: string): Promise<void>;
   /**
    * Stores a claimed read's answer: the card (null for none) and the image's
    * object key. Not stored when the message's link changed, it was deleted

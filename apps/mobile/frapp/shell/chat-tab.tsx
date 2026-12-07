@@ -1,6 +1,7 @@
 import { useListChapters } from "@repo/hooks";
 import { SHELL_WORDS, chapterPageLabel } from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
+import { useNewFrappLaunchChannel } from "../chat/launch-channel";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -21,13 +22,17 @@ import { useShellNav } from "./use-shell-nav";
  * title (R15Shell, "A member in one chapter").
  *
  * Under it, the chapter's channels (#6851); a channel opens pushed over the
- * tab, with the way back to the list.
+ * tab, with the way back to the list. A launch into the new Frapp opens the
+ * member's last channel over it, landing rather than sliding in (#7153).
  */
 export function ChatTab() {
   const open = useShellNav();
   const { chapter, places } = useShellAccess();
   const memberships = useListChapters().data;
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
+  const holding = useNewFrappLaunchChannel((channelId) =>
+    open(channelPath(channelId, undefined, { landing: true })),
+  );
   const door = chapterPageHasRows(
     places,
     Array.isArray(memberships) ? memberships.length : 0,
@@ -53,7 +58,10 @@ export function ChatTab() {
         />
       }
     >
-      <ChannelList onOpen={(channelId) => open(channelPath(channelId))} />
+      <ChannelList
+        holding={holding}
+        onOpen={(channelId) => open(channelPath(channelId))}
+      />
     </Screen>
   );
 }
