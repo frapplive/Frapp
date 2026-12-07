@@ -200,8 +200,12 @@ GET /v1/rush/candidates/{id} the response property 'created_by' became nullable 
 POST /v1/rush/candidates/{id}/bid the response property 'created_by' became nullable for the status '201'
 POST /v1/rush/candidates/{id}/vote the response property 'created_by' became nullable for the status '201'
 
-# #4394 limits PATCH /v1/chapters/{id}/config's org_archetype to the archetype keys. No shipped
-# binary sends it there: at every shipped SHA (0426149e 108b7ac7 218b178c 2d929f32 547c1364 55922eab 5615e8b2 5e43a27b 5f0bd6c9 68a47019 6928a014 728fb69e b61c20c3 c85e2c3a c91ec8d8 cca52dec cfc2b102 dcdfde42 e83a0109 ea9bc12c fdab1ebf), `git grep org_archetype <sha> -- apps/mobile`
-# finds it only in create-chapter's POST to the onboarding route, and the PATCH hook in
-# packages/hooks only declares it in the OrgConfig type. The binaries change no chapter's archetype.
+# #4394 limits PATCH /v1/chapters/{id}/config's org_archetype to the archetype keys. Shipped
+# binaries send it there only from the phone's Organization type page, and only an ARCHETYPES key:
+# at cfc2b102 and fdab1ebf, apps/mobile/components/settings/chapter-type-page.tsx sends
+# chapterArchetypeSwitchPatch(key) (packages/hooks/src/chapter-tab.ts), whose org_archetype is
+# next.key of an ArchetypeKey, and both SHAs' eight keys equal the new enum. The other shipped SHAs
+# have no sender: `git grep -e org_archetype -e chapterArchetypeSwitchPatch <sha> -- apps/mobile packages/hooks/src`
+# finds only create-chapter's POST to the onboarding route and types. Renaming or removing an
+# archetype key would break those two builds' type switch, so this waiver doesn't cover that.
 PATCH /v1/chapters/{id}/config request property 'org_archetype' was restricted to a list of enum values

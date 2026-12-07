@@ -26,11 +26,8 @@ import {
   INVOICE_AMOUNT_MAX_CENTS,
 } from '#domain/constants/field-limits';
 import { Type } from 'class-transformer';
-import { ARCHETYPES } from '@repo/org-archetypes';
+import { ARCHETYPE_KEYS } from '@repo/org-archetypes';
 import type { DuesCadence } from '#domain/entities/chapter-dues-config.entity';
-
-/** The archetype keys a chapter can hold, own keys only (#4394). */
-const ARCHETYPE_KEYS = Object.keys(ARCHETYPES);
 
 /** Matches the `accent_color` column's own validation in `chapter.dto.ts`. */
 const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;

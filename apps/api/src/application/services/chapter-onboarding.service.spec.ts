@@ -8,6 +8,10 @@
 // The two below are stubbed so this file exercises onboarding *orchestration*
 // against a fixed archetype/palette rather than the real seed's contents.
 jest.mock('@repo/org-archetypes', () => ({
+  // @repo/validation builds its config schema from the real key list (#4394).
+  ARCHETYPE_KEYS: jest.requireActual<typeof import('@repo/org-archetypes')>(
+    '@repo/org-archetypes',
+  ).ARCHETYPE_KEYS,
   buildChapterConfigFromArchetype: jest.fn((key: string) => ({
     archetype: key,
     modules: { chat: true, members: true, announcements: true },
