@@ -21,6 +21,8 @@ import {
   MEETING_COPY,
   MEETING_NOTE_TAKERS_COPY,
   meetingWhenLabel,
+  notesSaveStatusLine,
+  type NotesSaveStatus,
 } from "@repo/validation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -54,8 +56,6 @@ import { getErrorMessage } from "@/lib/utils";
 /** How long typing rests before it is saved. */
 const SAVE_AFTER_MS = 800;
 
-export type SaveStatus = "idle" | "saving" | "saved" | "failed";
-
 /**
  * The caller's notes on one meeting, saved as they type. `flush` saves now
  * and answers whether the save landed, for a draft that must read them.
@@ -63,7 +63,7 @@ export type SaveStatus = "idle" | "saving" | "saved" | "failed";
 export function useNotesAutosave(meetingId: string, initial: string) {
   const save = useSaveMeetingNotes();
   const [text, setText] = useState(initial);
-  const [status, setStatus] = useState<SaveStatus>("idle");
+  const [status, setStatus] = useState<NotesSaveStatus>("idle");
   const savedText = useRef(initial);
   /** The same as `savedText`, for render: a ref can't be read there. */
   const [saved, setSaved] = useState(initial);
@@ -142,14 +142,6 @@ export function useNotesAutosave(meetingId: string, initial: string) {
     status,
     flush: () => persist(text),
   };
-}
-
-/** The one line under a notes box saying whether they are saved. */
-export function saveStatusLine(status: SaveStatus): string | null {
-  if (status === "saving") return MEETING_NOTE_TAKERS_COPY.saving;
-  if (status === "saved") return MEETING_NOTE_TAKERS_COPY.saved;
-  if (status === "failed") return MEETING_NOTE_TAKERS_COPY.saveFailed;
-  return null;
 }
 
 function linesIn(text: string): number {
@@ -454,7 +446,7 @@ function NoteTakerNotes({ state }: { state: MeetingNotesState }) {
   const { confirm, confirmDialog } = useConfirmDialog();
   const notes = useNotesAutosave(state.meeting.id, state.mine.notes);
   const [left, setLeft] = useState(false);
-  const status = saveStatusLine(notes.status);
+  const status = notesSaveStatusLine(notes.status);
 
   async function handleLeave() {
     const answer = await confirm({

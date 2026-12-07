@@ -36,6 +36,7 @@ import {
   useEventListsEditor,
   type EventListsRead,
 } from "@repo/hooks";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import {
   AGENDA_CHECK_OFF_LOCKED_COPY,
   AGENDA_LOCKED_COPY,
@@ -97,7 +98,6 @@ import {
 import { pressHaptic, selectionHaptic } from "@/lib/haptics";
 import { useConnection } from "@/lib/connection/use-connection";
 import { useKeepAboveKeyboard } from "@/lib/keep-above-keyboard";
-import { useMeetingsOn } from "@/lib/minutes/meetings-on";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 
 /**

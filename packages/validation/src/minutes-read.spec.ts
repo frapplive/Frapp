@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_MEETING_CONTENT, type MeetingContent } from "./meetings";
 import {
+  actionItemTaskSeed,
+  meetingHasEnded,
   minutesActionItemMatchKey,
   minutesActionMeta,
   minutesActionOwner,
@@ -8,6 +10,7 @@ import {
   minutesActionSuggestions,
   minutesActionStatePrefix,
   minutesAttendanceDetail,
+  minutesAttendeeGroups,
   minutesPreviewCuts,
   minutesDateTile,
   minutesJumps,
@@ -394,5 +397,74 @@ describe("an action item's own Create task (#6051)", () => {
         nameOf,
       }),
     ).toBe("Everyone");
+  });
+});
+
+describe("minutesAttendeeGroups", () => {
+  it("lists present, late and excused, each only when it holds someone", () => {
+    expect(
+      minutesAttendeeGroups({ present: [ME], late: [], excused: [YOU] }),
+    ).toEqual([
+      { label: "Present", ids: [ME] },
+      { label: "Excused", ids: [YOU] },
+    ]);
+    expect(minutesAttendeeGroups(null)).toEqual([]);
+  });
+});
+
+describe("meetingHasEnded", () => {
+  const now = Date.parse("2026-11-16T20:00:00Z");
+
+  it("reads the event's end, or its start when it has none", () => {
+    const start = "2026-11-16T19:00:00Z";
+    expect(
+      meetingHasEnded(
+        { event_start_time: start, event_end_time: "2026-11-16T20:30:00Z" },
+        now,
+      ),
+    ).toBe(false);
+    expect(
+      meetingHasEnded(
+        { event_start_time: start, event_end_time: "2026-11-16T20:00:00Z" },
+        now,
+      ),
+    ).toBe(true);
+    expect(
+      meetingHasEnded({ event_start_time: start, event_end_time: null }, now),
+    ).toBe(true);
+  });
+
+  it("is never over when its times can't be read", () => {
+    expect(meetingHasEnded({ event_start_time: "" }, now)).toBe(false);
+  });
+});
+
+describe("actionItemTaskSeed", () => {
+  it("opens the task form on the item's words, its member and its day", () => {
+    expect(
+      actionItemTaskSeed({
+        text: "Order twelve chairs",
+        owner_user_id: YOU,
+        due_date: "2026-12-11",
+      }),
+    ).toEqual({
+      title: "Order twelve chairs",
+      who: { kind: "person", userId: YOU },
+      dueDay: "2026-12-11",
+      dueAt: null,
+      subtasks: [],
+      peopleOnly: true,
+      dayOnly: true,
+    });
+  });
+
+  it("names nobody and no day when the minutes gave neither", () => {
+    const seed = actionItemTaskSeed({
+      text: "Ask about a second washer",
+      owner_user_id: null,
+      due_date: null,
+    });
+    expect(seed.who).toBeNull();
+    expect(seed.dueDay).toBeNull();
   });
 });

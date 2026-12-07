@@ -32,12 +32,14 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
-vi.mock("@/lib/hooks/use-chapter-module-gate", () => ({
-  useChapterModuleGateState: () => ({
-    status: "ready",
-    isModuleEnabled: (key: string) =>
-      key === "meetings" && mocks.moduleOn.current,
-  }),
+vi.mock("@repo/hooks/chapter-gates", () => ({
+  useMeetingsOn: () => mocks.moduleOn.current,
+}));
+// The shared start (`useStartMinutes`) reads `useStartMeeting` inside
+// `@repo/hooks`, past the barrel mock above, so it is stood in at its own path.
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useStartMeeting: () => ({ mutateAsync: mocks.start, isPending: false }),
 }));
 
 vi.mock("next/navigation", () => ({

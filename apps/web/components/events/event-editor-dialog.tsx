@@ -34,6 +34,7 @@ import {
   type EventType,
   useMembers,
 } from "@repo/hooks";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import {
   attendanceFieldsOf,
   attendanceFromEvent,
@@ -141,7 +142,6 @@ import {
   eventCardOutcomeCopy,
   type EventCardTrack,
 } from "@repo/chat-core/dispatch";
-import { useMeetingsModuleOn } from "@/components/meetings/event-minutes";
 
 type EventRecord = Record<string, unknown>;
 
@@ -1004,7 +1004,7 @@ export function EventEditorDialog({
   // The Repeat section (`repeat-draft.ts` in `@repo/validation`).
   const [repeat, setRepeat] = useState<RepeatDraft>(() => noRepeatDraft());
   const [notes, setNotes] = useState("");
-  const meetingsOn = useMeetingsModuleOn();
+  const meetingsOn = useMeetingsOn();
   // The chapter's event type this is made as, or none (#3730). Picking one
   // only fills the form; the event keeps its own points and attendance.
   const [eventTypeId, setEventTypeId] = useState<string | null>(null);

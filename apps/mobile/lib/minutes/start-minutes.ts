@@ -3,16 +3,10 @@ import {
   formatEventRelativeWhen,
   formatEventWhenOr,
 } from "@repo/formatting";
-import { useCallback } from "react";
-import { codeOf } from "@repo/api-sdk";
-import { useStartMeeting, type MeetingSummary } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import type { MeetingSummary } from "@repo/hooks";
 import {
-  MEETING_COPY,
   MEETING_ENTRY_COPY,
   MINUTES_START_COPY,
-  MINUTES_WITHOUT_MEETING_NAME,
-  guessMeetingType,
   looksLikeHearing,
   meetingInTheRoom,
   meetingIsOn,
@@ -23,8 +17,8 @@ import { selectAllEventRows, type EventRow } from "@/lib/events/select";
 /**
  * Starting minutes on the phone: which meeting the +'s New minutes starts
  * on, for notes or a recording, (#5287; `spec/behavior/meetings.md` § Recording in the
- * app, § Writing minutes by hand), and the one start call they and the event
- * screen's Write minutes share. Minutes belong to one event at most, or to
+ * app, § Writing minutes by hand). The start call itself is `useStartMinutes`
+ * in `@repo/hooks`, which web makes too. Minutes belong to one event at most, or to
  * none until one is linked (Paul, 2026-11-20: "No meeting · Link one later").
  */
 
@@ -231,83 +225,4 @@ export function choiceLabel(
         ? MEETING_START_COPY.onNow
         : meetingWhen(choice.event, now),
   };
-}
-
-/** A start that didn't happen, with the line to show. */
-export class MinutesStartError extends Error {
-  constructor(
-    message: string,
-    /** The event already has minutes, which this member may not be able to read. */
-    readonly alreadyStarted: boolean,
-  ) {
-    super(message);
-    this.name = "MinutesStartError";
-  }
-}
-
-export type StartedMinutes = {
-  id: string;
-  eventName: string;
-  /** The member's own draft, opened rather than started. */
-  existing: boolean;
-};
-
-/**
- * Starts the minutes for `choice`, or opens this member's own draft on that
- * event (`ownDraftFor`). Throws {@link MinutesStartError}; on
- * `alreadyStarted` the caller re-reads its own minutes list.
- */
-export function useStartMinutesFor(): {
-  start: (
-    choice: MeetingChoice,
-    ownDraftFor?: ReadonlyMap<string, string>,
-  ) => Promise<StartedMinutes>;
-  isPending: boolean;
-} {
-  const mutation = useStartMeeting();
-  const { mutateAsync } = mutation;
-  const start = useCallback(
-    async (
-      choice: MeetingChoice,
-      ownDraftFor: ReadonlyMap<string, string> = new Map(),
-    ): Promise<StartedMinutes> => {
-      if (choice.kind === "event") {
-        const own = ownDraftFor.get(choice.event.id);
-        if (own) {
-          return { id: own, eventName: choice.event.name, existing: true };
-        }
-      }
-      try {
-        const meeting =
-          choice.kind === "event"
-            ? await mutateAsync({
-                event_id: choice.event.id,
-                meeting_type: guessMeetingType(choice.event.name),
-              })
-            : // Neither an event nor a new one: the minutes start unlinked.
-              await mutateAsync({ meeting_type: "other" });
-        return {
-          id: meeting.id,
-          eventName:
-            choice.kind === "event"
-              ? choice.event.name
-              : MINUTES_WITHOUT_MEETING_NAME,
-          existing: false,
-        };
-      } catch (error) {
-        if (codeOf(error) === "meeting.already_started") {
-          throw new MinutesStartError(
-            MEETING_ENTRY_COPY.alreadyStartedBody,
-            true,
-          );
-        }
-        throw new MinutesStartError(
-          `${MEETING_ENTRY_COPY.startFailed}. ${errorCopy(error, MEETING_COPY.tryAgain)}`,
-          false,
-        );
-      }
-    },
-    [mutateAsync],
-  );
-  return { start, isPending: mutation.isPending };
 }

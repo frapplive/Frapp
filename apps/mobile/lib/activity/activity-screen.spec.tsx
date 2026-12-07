@@ -437,6 +437,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
           }
         : null,
 }));
+// The shared start (`useStartMinutes`) reads `useStartMeeting` inside
+// `@repo/hooks`, past the barrel mock above, so it is stood in at its own path.
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useStartMeeting: () => ({
+    mutateAsync: minutesWrites.start,
+    isPending: false,
+  }),
+}));
 
 /** The props the screen last handed its sheet. */
 const sheet = vi.hoisted(() => ({

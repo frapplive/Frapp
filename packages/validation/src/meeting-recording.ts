@@ -355,8 +355,14 @@ export const MEETING_RECORDER_NOTICE = {
 } as const;
 
 /** "1 hour 12 minutes" inside a sentence. */
-function lengthInWords(seconds: number): string {
+export function recordingLengthInWords(seconds: number): string {
   return meetingRecordingLengthLabel(seconds).toLowerCase();
+}
+
+/** ", 4 speakers" after a transcript's length; nothing when none were counted. */
+export function recordingSpeakersLabel(count: number | null): string {
+  if (!count) return "";
+  return count === 1 ? ", one speaker" : `, ${count} speakers`;
 }
 
 /** "58 MB" or "640 KB", for the upload line. */
@@ -409,7 +415,8 @@ export const MEETING_RECORDER_COPY = {
     transcribed: "Transcribing",
     drafted: "Drafting",
   },
-  transcriptRow: (seconds: number) => `Transcript, ${lengthInWords(seconds)}`,
+  transcriptRow: (seconds: number) =>
+    `Transcript, ${recordingLengthInWords(seconds)}`,
   stopTitle: "Stop recording?",
   stopBody: "The recording is uploaded and written out as your notes.",
   /**
@@ -438,15 +445,15 @@ export const MEETING_RECORDER_COPY = {
   deleteBody:
     "It is removed from this phone and nothing is transcribed. This can't be undone.",
   kept: (seconds: number) =>
-    `A recording of ${lengthInWords(seconds)} is on this phone, not yet uploaded.`,
+    `A recording of ${recordingLengthInWords(seconds)} is on this phone, not yet uploaded.`,
   recovered: (seconds: number) =>
-    `Frapp closed while it was recording. About ${lengthInWords(seconds)} was kept on this phone.`,
+    `Frapp closed while it was recording. About ${recordingLengthInWords(seconds)} was kept on this phone.`,
   uploadFailed:
     "The connection dropped and the upload didn't finish. The recording is safe on this phone.",
   uploadRefused:
     "The upload was refused. The recording is safe on this phone. Try again.",
   maxReached: (maxSeconds: number) =>
-    `Recording stopped at ${lengthInWords(maxSeconds)}, the longest Frapp takes.`,
+    `Recording stopped at ${recordingLengthInWords(maxSeconds)}, the longest Frapp takes.`,
   storageStopped:
     "This phone ran out of space, so recording stopped. What was recorded is kept.",
   stoppedOutside:
@@ -468,12 +475,12 @@ export const MEETING_RECORDER_COPY = {
   otherDevice:
     "A recording is being uploaded from another device. It shows here once it arrives.",
   transcribing: (seconds: number) =>
-    `Transcribing ${lengthInWords(seconds)} of audio. This takes a few minutes, and you can leave.`,
+    `Transcribing ${recordingLengthInWords(seconds)} of audio. This takes a few minutes, and you can leave.`,
   stopTranscribing: "Cancel",
   stopTranscribingTitle: "Stop transcribing?",
   stopTranscribingBody: "The recording is removed. Nothing is written out.",
   ready: (seconds: number) =>
-    `From ${lengthInWords(seconds)} of audio. Speakers are numbered, not named. The audio is deleted when the minutes are posted.`,
+    `From ${recordingLengthInWords(seconds)} of audio. Speakers are numbered, not named. The audio is deleted when the minutes are posted.`,
   /** The play control's names, said by a screen reader. */
   playAudio: "Play the recording",
   pauseAudio: "Pause the recording",

@@ -89,6 +89,7 @@ export * from "./similar-tasks";
 // Standings: the chapter ranked by points or service hours, in the Directory
 // on both apps (#5950).
 export * from "./standings";
+export * from "./start-minutes";
 export * from "./task-card";
 export * from "./task-link-choices";
 // Mentioning a task in chat with `+` (#6485).
