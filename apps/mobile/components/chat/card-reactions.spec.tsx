@@ -2,6 +2,7 @@
 import React from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { act } from "react";
+import { Keyboard } from "react-native";
 import { describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { reactionActionType } from "@repo/chat-core/types";
@@ -144,6 +145,26 @@ describe("a card's reactions", () => {
       }),
     );
     expect(onReact).toHaveBeenCalledTimes(2);
+    act(() => tree.unmount());
+  });
+});
+
+describe("a tap on a card's body", () => {
+  it("puts the keyboard away, as a tap on a plain message does (#3461)", () => {
+    const { tree, onOpenActions } = mount();
+    // The shell's Pressable: the one that owns the card's long press, not a
+    // reaction chip's.
+    const body = tree.root.find(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.onLongPress === onOpenActions &&
+        node.props.accessibilityLabel === undefined,
+    );
+    vi.mocked(Keyboard.dismiss).mockClear();
+
+    act(() => body.props.onPress());
+    expect(Keyboard.dismiss).toHaveBeenCalledTimes(1);
+    expect(onOpenActions).not.toHaveBeenCalled();
     act(() => tree.unmount());
   });
 });
