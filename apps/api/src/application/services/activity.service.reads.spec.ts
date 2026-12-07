@@ -224,6 +224,11 @@ const functionReads = (canManage: boolean) => ({
       }),
     ),
   shared: canManage ? [seeded('-copy-mine')] : [],
+  // Everyone on the rows, read with them (#6061 step 2).
+  names: [
+    { id: ME, display_name: 'Me Member' },
+    { id: OTHER, display_name: 'Other Member' },
+  ],
 });
 
 /** An open card of `kind` from OTHER in the readable channel. */
@@ -322,7 +327,22 @@ function load(permissions: string[]) {
   // Every other read the page makes, one PostgREST request each, except a
   // read by ids given none, which the repositories answer without a request.
   const reads = {
-    findByChapterFiltered: stub([]),
+    // The chapter's pending hours with each member's name: one request
+    // (#6061 step 2). One from another member, so a read of their name
+    // would be counted here.
+    pendingWithMemberNames: stub([
+      {
+        id: 'entry-1',
+        chapter_id: CHAPTER_A,
+        user_id: OTHER,
+        date: '2026-11-09',
+        duration_minutes: 60,
+        description: 'Food bank',
+        status: 'PENDING',
+        created_at: '2026-11-09T12:00:00.000Z',
+        member_name: 'Other Member',
+      },
+    ]),
     // The events (invited, made, ended), the Alumni role and the caller's
     // attendance on those events: one function call (#6061).
     activityReads: stub({
@@ -355,7 +375,7 @@ function load(permissions: string[]) {
   const remindersListFor = stub([]);
   const service = new ActivityService(
     taskService,
-    { findByChapterFiltered: reads.findByChapterFiltered } as never,
+    { pendingWithMemberNames: reads.pendingWithMemberNames } as never,
     {
       activityReads: reads.activityReads,
       checkInNeedsCode: jest.fn().mockResolvedValue(false),
@@ -424,11 +444,15 @@ describe('ActivityService reads per load (#5746)', () => {
   // ended ones, the Alumni role and the caller's attendance on them in one
   // call: the two event reads this seed makes became one, so 10 became 9. A
   // chapter with events saves more: the Alumni role, the week's attendance,
-  // Minutes' events and a read per open check-in.
+  // Minutes' events and a read per open check-in. The last slice read the
+  // names on the task rows with them, and the pending hours' members with
+  // the entries: a member's 9 became 8, and an officer who approves hours
+  // pays one request for them where they paid two (#6061 step 2).
   it('an officer with tasks:manage: the task section in 1 request', async () => {
     const page = load([
       SystemPermissions.MEMBERS_VIEW,
       SystemPermissions.TASKS_MANAGE,
+      SystemPermissions.SERVICE_APPROVE,
     ]);
     const view = await page.harness.expectTenantScoped(CHAPTER_A, () =>
       page.run(),
@@ -459,7 +483,12 @@ describe('ActivityService reads per load (#5746)', () => {
     expect(view.needs_you.task_confirmations.map((task) => task.title)).toEqual(
       ['Theirs, waiting'],
     );
-    expect(view.needs_you_count).toBe(3);
+    // The three task rows, and the pending hours entry, named from its own
+    // read with no read of names.
+    expect(view.needs_you_count).toBe(4);
+    expect(view.needs_you.hours_approvals).toEqual([
+      expect.objectContaining({ id: 'entry-1', member_name: 'Other Member' }),
+    ]);
     // Done this week, confirmed or not; not last week's, nor one done before
     // the week that still waits on a confirm.
     expect(view.week.tasks).toEqual({ done: 2, total: 4 });
@@ -489,7 +518,7 @@ describe('ActivityService reads per load (#5746)', () => {
     // Their tasks with this week's done ones, and the group, in one call
     // that reads nothing of anyone else's.
     expect(page.taskRequests).toBe(1);
-    expect(page.taskRequests + page.otherReads).toBe(9);
+    expect(page.taskRequests + page.otherReads).toBe(8);
     expect(page.harness.rpcCalls[0].args).toEqual(
       expect.objectContaining({ p_user_id: ME, p_can_manage: false }),
     );

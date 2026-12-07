@@ -1841,7 +1841,8 @@ describe('ActivityService', () => {
       status: 'PENDING',
       created_at: createdAt,
       // Read with the entry, in the same request (#6061 step 2).
-      member_name: userId === OTHER ? 'Other Member' : 'Me Member',
+      // A name only this read gives, so a second read of names would show.
+      member_name: userId === OTHER ? 'Other, with the entry' : 'Me Member',
     });
 
     it('is not read for a member who cannot approve', async () => {
@@ -1854,7 +1855,7 @@ describe('ActivityService', () => {
     });
 
     it('gives an approver the pending entries, oldest first, without their own', async () => {
-      const { service, serviceEntryService } = build([
+      const { service, serviceEntryService, userRepo } = build([
         SystemPermissions.MEMBERS_VIEW,
         SystemPermissions.SERVICE_APPROVE,
       ]);
@@ -1870,9 +1871,14 @@ describe('ActivityService', () => {
         CHAPTER,
       );
       expect(view.needs_you.hours_approvals).toEqual([
-        expect.objectContaining({ id: 'older', member_name: 'Other Member' }),
+        expect.objectContaining({
+          id: 'older',
+          member_name: 'Other, with the entry',
+        }),
         expect.objectContaining({ id: 'newer' }),
       ]);
+      // Named with the entries, in the same read (#6061 step 2).
+      expect(userRepo.findDisplayIdentitiesByIds).not.toHaveBeenCalled();
       expect(view.needs_you_count).toBe(2);
     });
 

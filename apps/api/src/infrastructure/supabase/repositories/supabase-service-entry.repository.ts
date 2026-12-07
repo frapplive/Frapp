@@ -9,16 +9,20 @@ import {
   ServiceLeaderboardRow,
 } from '#domain/entities/service-entry.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchCountedPages, type PagedQueryResult } from '../supabase.utils';
+import {
+  fetchCountedPages,
+  toOneEmbed,
+  type PagedQueryResult,
+} from '../supabase.utils';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
 /**
- * A pending entry with the `member:users!service_entries_user_id_fkey(...)`
- * embed, written out because the types shim cannot infer an embed's shape
+ * An entry, with the `member:users!service_entries_user_id_fkey(...)`
+ * embed when it was asked for, written out because the types shim cannot infer an embed's shape
  * (`supabase-member.repository.ts` has the same note). The embed is narrowed
  * by {@link memberName}, never trusted.
  */
-type PendingEntryRow = ServiceEntry & {
+type EntryRow = ServiceEntry & {
   member?:
     | { display_name?: string | null }
     | { display_name?: string | null }[]
@@ -26,8 +30,8 @@ type PendingEntryRow = ServiceEntry & {
 };
 
 /** The embedded member's display name, or empty when there is none. */
-function memberName(member: PendingEntryRow['member']): string {
-  const user = Array.isArray(member) ? member[0] : member;
+function memberName(member: EntryRow['member']): string {
+  const user = toOneEmbed(member);
   return typeof user?.display_name === 'string' ? user.display_name : '';
 }
 
@@ -67,14 +71,50 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
     chapterId: string,
     filters: ServiceEntryFilters,
   ): Promise<ServiceEntry[]> {
+    return this.readFiltered(chapterId, filters, false);
+  }
+
+  async findPendingWithMemberNames(
+    chapterId: string,
+  ): Promise<PendingServiceEntry[]> {
+    const rows = await this.readFiltered(
+      chapterId,
+      { status: 'PENDING' },
+      true,
+    );
+    return rows.map(({ member, ...entry }) => ({
+      ...entry,
+      member_name: memberName(member),
+    }));
+  }
+
+  /**
+   * The chapter's entries under `filters`, newest first, each with its
+   * member's name embedded when `withMember` is set: one rule for the
+   * officer list and Activity's approvals.
+   */
+  private async readFiltered(
+    chapterId: string,
+    filters: ServiceEntryFilters,
+    withMember: boolean,
+  ): Promise<EntryRow[]> {
     // Paged: PostgREST caps a response at 1000 rows with no error, and every member logs
     // entries, so the officer list lost its oldest entries past the cap. `id`
     // breaks a `created_at` tie, so the order is total across pages.
-    const { rows } = await fetchCountedPages(
+    const { rows } = await fetchCountedPages<EntryRow>(
       (from, to, withCount) => {
         let query = this.supabase
           .from('service_entries')
-          .select('*', withCount ? { count: 'exact' } : undefined)
+          // The member by `user_id`'s own key: `reviewed_by` points at
+          // `users` too, so a bare `users(...)` embed is ambiguous (PGRST201).
+          // Both projections stay inline, where the embed guard
+          // (`chat-message-channel-embed.spec.ts`) reads them.
+          .select(
+            withMember
+              ? '*, member:users!service_entries_user_id_fkey(display_name)'
+              : '*',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('chapter_id', chapterId);
 
         // Each filter is applied only when supplied, so an empty filter set
@@ -90,40 +130,13 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
         return query
           .order('created_at', { ascending: false })
           .order('id', { ascending: false })
-          .range(from, to);
+          .range(from, to) as unknown as PromiseLike<
+          PagedQueryResult<EntryRow> & { count?: number | null }
+        >;
       },
       { pageSize: 1000 },
     );
     return rows;
-  }
-
-  async findPendingWithMemberNames(
-    chapterId: string,
-  ): Promise<PendingServiceEntry[]> {
-    // The member by `user_id`'s own key: `reviewed_by` points at `users`
-    // too, so a bare `users(...)` embed is ambiguous (PGRST201). Paged and
-    // ordered as `findByChapterFiltered` is.
-    const { rows } = await fetchCountedPages<PendingEntryRow>(
-      (from, to, withCount) =>
-        this.supabase
-          .from('service_entries')
-          .select(
-            '*, member:users!service_entries_user_id_fkey(display_name)',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .eq('chapter_id', chapterId)
-          .eq('status', 'PENDING')
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .range(from, to) as unknown as PromiseLike<
-          PagedQueryResult<PendingEntryRow> & { count?: number | null }
-        >,
-      { pageSize: 1000 },
-    );
-    return rows.map(({ member, ...entry }) => ({
-      ...entry,
-      member_name: memberName(member),
-    }));
   }
 
   /**

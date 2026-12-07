@@ -268,7 +268,8 @@ export interface ActivityTaskLists {
   itemsTotal: number | null;
   /**
    * Display names of every assignee and creator on `own`, `waiting`, `made`
-   * and `items`, read with them (#6061 step 2): an id with no user row is
+   * and the one-person tasks in `items`, read with them (#6061 step 2; a
+   * group item's copies are not named): an id with no user row is
    * absent, and a missing name is empty. `null` from a database that doesn't
    * return them yet, when the caller reads the names itself.
    */

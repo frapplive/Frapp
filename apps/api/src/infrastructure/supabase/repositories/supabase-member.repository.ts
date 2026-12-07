@@ -11,7 +11,11 @@ import type {
 } from '#domain/repositories/member.repository.interface';
 import { ChapterMemberIdentity, Member } from '#domain/entities/member.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchAllById, type PagedQueryResult } from '../supabase.utils';
+import {
+  fetchAllById,
+  toOneEmbed,
+  type PagedQueryResult,
+} from '../supabase.utils';
 import {
   readOncePerRequest,
   readSharedInBurst,
@@ -178,10 +182,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
     // path. Dropping the row instead costs one member's mentionability.
     const identities: ChapterMemberIdentity[] = [];
     for (const row of data) {
-      // PostgREST returns a many-to-one embed as an object, but returns an
-      // array when it resolves the relationship the other way; accept both
-      // rather than depending on which side it picked.
-      const user = Array.isArray(row?.users) ? row.users[0] : row?.users;
+      const user = toOneEmbed(row?.users);
       const userId = user?.id ?? row?.user_id;
       if (typeof userId !== 'string' || typeof user?.display_name !== 'string')
         continue;

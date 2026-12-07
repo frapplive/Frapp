@@ -277,3 +277,13 @@ export async function fetchAllById<T extends { id: string }>(
     after = batch[batch.length - 1].id;
   }
 }
+
+/**
+ * A to-one embed's row. PostgREST returns a many-to-one embed as an object,
+ * but an array when it resolves the relationship the other way (and the
+ * mocked client in tests may hand back either), so readers accept both
+ * rather than depending on which side it picked.
+ */
+export function toOneEmbed<T>(value: T | T[] | null | undefined): T | null {
+  return (Array.isArray(value) ? value[0] : value) ?? null;
+}
