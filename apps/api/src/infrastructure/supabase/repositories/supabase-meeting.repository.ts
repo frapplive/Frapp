@@ -17,12 +17,15 @@ import {
   type Meeting,
   type MeetingLiveRecording,
   type MeetingTemplate,
+  type MeetingWithoutTranscript,
   type PostedMeetingSummary,
 } from '#domain/entities/meeting.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
-/** `meetings` without `transcript` (`findPostedSummaries`). */
+/**
+ * `meetings` without `transcript` (`findPostedSummaries`, `findPostedBefore`).
+ */
 const SUMMARY_COLUMNS =
   'id, chapter_id, event_id, event_name, event_start_time, meeting_type, other_label, status, content, created_by, updated_by, posted_by, posted_at, created_at, updated_at';
 
@@ -85,7 +88,7 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     const withTranscript = new Set(
       (transcribed.data ?? []).map((row) => row.id),
     );
-    return ((rows.data ?? []) as Omit<Meeting, 'transcript'>[]).map((row) => ({
+    return ((rows.data ?? []) as MeetingWithoutTranscript[]).map((row) => ({
       ...row,
       has_transcript: withTranscript.has(row.id),
     }));
@@ -286,10 +289,12 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     before: string,
     meetingType: MeetingType | null,
     limit: number,
-  ): Promise<Meeting[]> {
+  ): Promise<MeetingWithoutTranscript[]> {
+    // Without `transcript`: this runs on every open of an upcoming meeting's
+    // agenda, and no reader of earlier minutes reads the recording (#5549).
     let query = this.supabase
       .from('meetings')
-      .select('*')
+      .select(SUMMARY_COLUMNS)
       .eq('chapter_id', chapterId)
       .eq('status', 'posted');
     // Null reads every type but Standards, which isn't one of

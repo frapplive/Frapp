@@ -9,7 +9,10 @@ import {
   readEventAgenda,
   readMeetingContent,
 } from '@repo/validation';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import type {
+  Meeting,
+  MeetingWithoutTranscript,
+} from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
 import type { MeetingType } from '@repo/validation';
 import {
@@ -236,7 +239,7 @@ export class MeetingDraftContextService {
   private async taskOutcomes(
     chapterId: string,
     userId: string,
-    earlier: readonly Meeting[],
+    earlier: readonly MeetingWithoutTranscript[],
   ): Promise<MinutesTaskOutcome[]> {
     try {
       const allowed = await this.rbac.memberHasAnyPermission(
@@ -340,7 +343,7 @@ export class MeetingDraftContextService {
     meeting: Meeting,
     tonight: Event,
     userId: string,
-  ): Promise<{ row: Meeting; sameSeries: boolean }[]> {
+  ): Promise<{ row: MeetingWithoutTranscript; sameSeries: boolean }[]> {
     if ((meeting.meeting_type as string) === STANDARDS_MEETING_TYPE) return [];
     const found = await sameAudienceMinutes(this.meetings, this.events, {
       chapterId,
@@ -385,7 +388,7 @@ export async function sameAudienceMinutes(
     otherLabel?: string | null;
     excludeMeetingId?: string;
   },
-): Promise<{ row: Meeting; event: Event }[]> {
+): Promise<{ row: MeetingWithoutTranscript; event: Event }[]> {
   const { chapterId, userId, tonight } = options;
   const seriesOnly =
     options.meetingType === 'other' && !(options.otherLabel ?? '').trim();
@@ -453,7 +456,7 @@ function reassignedIn(field: unknown): boolean {
  * message (`sent`, by `actionItemKey`) was done at posting and is left out.
  */
 function carriedFrom(
-  last: Meeting,
+  last: MeetingWithoutTranscript,
   roster: readonly MinutesRosterMember[],
   sent: ReadonlySet<string>,
 ): MinutesCarriedItem[] {
