@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { SEARCH_QUERY_MAX_LENGTH } from '#domain/constants/field-limits';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { CatchUpMessageRow } from '#domain/repositories/chat-catch-up.repository.interface';
 import {
@@ -53,7 +54,7 @@ const MIN_QUERY = 3;
 const input = z.object({
   query: z
     .string()
-    .max(200)
+    .max(SEARCH_QUERY_MAX_LENGTH)
     .default('')
     .describe(
       'What to look for: a few words on the topic ("formal venue deposit"). May be empty when `from`, `since` or `until` narrows the search, for everything one member said or everything in a stretch of days.',

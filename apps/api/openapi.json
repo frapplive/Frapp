@@ -22189,15 +22189,6 @@
         "operationId": "SearchController_search_v1",
         "parameters": [
           {
-            "name": "q",
-            "required": true,
-            "in": "query",
-            "description": "Search query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "has",
             "required": false,
             "in": "query",
@@ -22239,6 +22230,16 @@
             "in": "query",
             "description": "Narrow the search to one chat channel. This is the single-channel form of search specified in spec/behavior/chat/README.md: only the `messages` source runs and `backwork`, `events` and `members` come back empty. The channel is still resolved through the caller’s accessible-channel set, so an unreadable or unknown id returns no matches rather than an error.",
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Search query. Longer than the maximum once trimmed is a 400; shorter than 3 characters returns empty results (spec/behavior/search.md).",
+            "schema": {
+              "maxLength": 200,
               "type": "string"
             }
           }

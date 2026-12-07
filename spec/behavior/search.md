@@ -137,13 +137,22 @@ that apart from a channel with no matches. Narrowing has to reach SQL.
   `file` and `image` cost what the attachment rows in the caller's channels cost, not what their
   messages cost, so they are the slowest shape left: the attachment rows decide (a message's
   `metadata.attachment_count` is a cache an import can under-count), and each costs one lookup of
-  its message. The text search is unchanged.
+  its message.
+- **A search with text is one call too** (#3604). It used to be PostgREST GETs over the
+  caller's channels in batches of 100, because one list of a Discord-imported chapter's
+  channels overflowed the URL (#3265). Each batch carried the query in its URL, so a long query
+  still overflowed into a 500, and each repeated the same full-text match, since
+  `idx_chat_messages_content_search` has no channel column. It now goes to
+  `search_chat_messages_text` (migration `20261207062626`), whose arguments travel in the
+  request body: one match over every readable channel, with the same filters as above, newest
+  first under the same cap.
 
 ## MVP defaults
 
 v1 ships with the following defaults. Chapter admins cannot override them; tuning requires a code change. These numbers exist so implementers don't have to guess — revisit with real usage signal before v2.
 
 - **Minimum query length:** 3 characters. Shorter queries return an empty result. The one exception is an empty query beside a [message filter](#message-filters). The clients list the channels a shorter query matches instead, on the device (§ Jump to a channel); until #6053 they showed `Type at least 3 characters.`
+- **Maximum query length:** 200 characters after trimming (`SEARCH_QUERY_MAX_LENGTH`, #3604). A longer `q` is a 400, before any source runs. Events and members still send the query in a URL, where a pasted wall of text outgrew the request line; Ask's `search_messages` tool takes the same bound.
 - **Per-domain cap:** `SEARCH_LIMIT` in `search.service.ts`, currently **10** results per source. Anything past it is silently dropped.
 - **Paging:** none. `GET /v1/search` accepts `q`, `channelId` and the [message filters](#message-filters) — there is no page or offset parameter and no `.range()` in the query path, so the cap above is the whole result set. (The spec previously claimed 20 per domain / 80 per page and a 50-result cap; none of that was ever built.)
 - **Ranking:** specified as Postgres `ts_rank_cd` over the `tsvector` columns, with per-domain field weighting (e.g. Backwork title outweighs tags) set via `setweight` at index time rather than at query time. **Implemented for Backwork only** (2026-11-06, #585): `search_backwork_resources` ranks by `ts_rank_cd` over weights it applies at query time, since it builds its document per row. For chat, events and members `supabase-search.repository.ts` applies no `ts_rank`, ordering chat by `created_at`, leaving the other two unordered, and cutting each source at `SEARCH_LIMIT`. Migration `20260829002000` records that gap. Anything that needs relevance scores on those three (hybrid retrieval, rerank) has to add this first.

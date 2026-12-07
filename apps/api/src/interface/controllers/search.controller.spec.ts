@@ -81,7 +81,7 @@ describe('SearchController', () => {
     });
     const res = makeRes();
 
-    await controller.search('ch-1', 'user-1', undefined as never, res);
+    await controller.search('ch-1', 'user-1', undefined, res);
 
     expect(searchService.searchWithinBudget).toHaveBeenCalledWith(
       'ch-1',
@@ -89,6 +89,47 @@ describe('SearchController', () => {
       '',
       {},
     );
+  });
+
+  describe('query length (#3604)', () => {
+    const ok = () =>
+      searchService.searchWithinBudget.mockResolvedValue({
+        results: emptyResult,
+        timedOut: false,
+        timedOutSources: [],
+      });
+
+    it('refuses a query longer than 200 characters with a 400, before searching', async () => {
+      const thrown: unknown = await controller
+        .search('ch-1', 'user-1', 'a'.repeat(201), makeRes())
+        .catch((error: unknown) => error);
+
+      expect(thrown).toBeInstanceOf(BadRequestException);
+      expect(searchService.searchWithinBudget).not.toHaveBeenCalled();
+    });
+
+    it('accepts 200 characters, and measures after trimming', async () => {
+      ok();
+      const atCap = 'a'.repeat(200);
+
+      await controller.search('ch-1', 'user-1', atCap, makeRes());
+      await controller.search('ch-1', 'user-1', `  ${atCap}  `, makeRes());
+
+      expect(searchService.searchWithinBudget).toHaveBeenCalledTimes(2);
+    });
+
+    it('treats a repeated q as no query, as before', async () => {
+      ok();
+
+      await controller.search('ch-1', 'user-1', ['a', 'b'], makeRes());
+
+      expect(searchService.searchWithinBudget).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        '',
+        {},
+      );
+    });
   });
 
   it('passes channelId through for the single-channel form of search', async () => {

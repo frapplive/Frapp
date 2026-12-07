@@ -27,6 +27,7 @@ import {
   CurrentChapterId,
   CurrentUser,
 } from '../decorators/current-user.decorator';
+import { SEARCH_QUERY_MAX_LENGTH } from '#domain/constants/field-limits';
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   ISO_INSTANT_MESSAGE,
@@ -85,6 +86,22 @@ function parseInstant(name: string, raw: unknown): string | undefined {
   return value;
 }
 
+/**
+ * The search text, or `''` when `q` is absent or not one string. Longer than
+ * {@link SEARCH_QUERY_MAX_LENGTH} once trimmed is a 400 (#3604): every source
+ * runs the whole query, and events and members send it in a GET, where a
+ * pasted wall of text outgrew the request line and came back as a 500.
+ */
+function searchText(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  if (raw.trim().length > SEARCH_QUERY_MAX_LENGTH) {
+    throw new BadRequestException(
+      `q must be at most ${SEARCH_QUERY_MAX_LENGTH} characters`,
+    );
+  }
+  return raw;
+}
+
 /** `has` as a de-duplicated list; accepts `has=a,b` and `has=a&has=b`. */
 function parseHas(raw: unknown): SearchMessageHas[] | undefined {
   if (raw === undefined) return undefined;
@@ -126,7 +143,15 @@ export class SearchController {
   @ApiOperation({
     summary: 'Cross-domain search (backwork, events, members, messages)',
   })
-  @ApiQuery({ name: 'q', required: true, description: 'Search query' })
+  @ApiQuery({
+    name: 'q',
+    required: true,
+    type: String,
+    maxLength: SEARCH_QUERY_MAX_LENGTH,
+    description:
+      'Search query. Longer than the maximum once trimmed is a 400; shorter ' +
+      'than 3 characters returns empty results (spec/behavior/search.md).',
+  })
   @ApiQuery({
     name: 'channelId',
     required: false,
@@ -179,7 +204,7 @@ export class SearchController {
   async search(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
-    @Query('q') query: string,
+    @Query('q') query: unknown,
     @Res({ passthrough: true }) res: Response,
     @Query('channelId') channelId?: unknown,
     @Query('fromUserId') fromUserId?: unknown,
@@ -198,7 +223,7 @@ export class SearchController {
       await this.searchService.searchWithinBudget(
         chapterId,
         userId,
-        typeof query === 'string' ? query : '',
+        searchText(query),
         filters,
       );
     if (timedOut) {

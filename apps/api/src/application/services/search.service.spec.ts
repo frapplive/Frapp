@@ -1090,10 +1090,12 @@ describe('SearchService', () => {
 });
 
 /**
- * The cap end to end, through the real repository (#3265): a chapter-wide
- * search for a member who can read 250 channels goes out as several
- * channel batches, and what `SearchService` returns is still the newest
- * `SEARCH_LIMIT` (10) matches across all of them.
+ * The cap end to end, through the real repository (#3265, #3604): a
+ * chapter-wide search for a member who can read 250 channels goes out as one
+ * `search_chat_messages_text` call carrying every readable channel, and what
+ * `SearchService` returns is the newest `SEARCH_LIMIT` (10) matches. The
+ * function's own answer is proven in `scripts/pglite/tiers/chat-search-text.mjs`;
+ * here it is canned.
  */
 describe('SearchService — chapter-wide message search over many channels (#3265)', () => {
   const CHANNEL_COUNT = 250;
@@ -1109,7 +1111,7 @@ describe('SearchService — chapter-wide message search over many channels (#326
       who_can_post: null,
     });
     // One match per channel, a minute apart, so the newest ten sit in the
-    // last channels — the third batch of 100.
+    // last channels, past the first 200.
     const messages = Array.from({ length: CHANNEL_COUNT }, (_, n) => ({
       id: `0a000000-0000-4000-9000-${String(n).padStart(12, '0')}`,
       channel_id: channelId('a', n),
@@ -1133,6 +1135,10 @@ describe('SearchService — chapter-wide message search over many channels (#326
       untenantedTables: ['chat_messages'],
       parentTenant: {
         chat_messages: { column: 'channel_id', table: 'chat_channels' },
+      },
+      rpc: {
+        // Oldest first, so the repository's own sort decides the order.
+        search_chat_messages_text: { data: messages.slice(-10) },
       },
     });
     const repo = new SupabaseSearchRepository(harness.client);
@@ -1188,6 +1194,14 @@ describe('SearchService — chapter-wide message search over many channels (#326
         .slice(-10)
         .reverse()
         .map((m) => m.id),
+    );
+    // One call, every readable channel in its body; none from chapter B.
+    const textCalls = harness.rpcCalls.filter(
+      (call) => call.fn === 'search_chat_messages_text',
+    );
+    expect(textCalls).toHaveLength(1);
+    expect(textCalls[0].args.p_channel_ids).toEqual(
+      Array.from({ length: CHANNEL_COUNT }, (_, n) => channelId('a', n)),
     );
   });
 });
