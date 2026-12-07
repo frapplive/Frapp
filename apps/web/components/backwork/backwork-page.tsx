@@ -82,7 +82,6 @@ import {
   TypeTag,
 } from "@/components/backwork/backwork-row-parts";
 import {
-  BACKWORK_LIST_CAP,
   NO_FILTERS,
   OPTION_FOR,
   filterOptions,
@@ -261,10 +260,9 @@ function BackworkPageBody() {
     () => new Set(),
   );
 
-  // Unfiltered on purpose: the library comes back in one unpaginated response
-  // and every filter and search below runs on it in memory. Past
-  // `BACKWORK_LIST_CAP` rows the response is truncated, which the page says
-  // (#3525).
+  // Unfiltered on purpose: the library comes back whole in one response (the
+  // API reads it in pages, so nothing is cut at PostgREST's row cap) and every
+  // filter and search below runs on it in memory.
   const resourcesQuery = useBackworkResources();
   const departmentsQuery = useDepartments();
   const professorsQuery = useProfessors();
@@ -347,7 +345,6 @@ function BackworkPageBody() {
   // stale value never paints.
   if (applied !== filters && rows.length > 0) setFilters(applied);
   const narrowed = deferredQuery.trim() !== "" || hasActiveFilters(applied);
-  const truncated = rows.length >= BACKWORK_LIST_CAP;
 
   function setFilter(key: FilterKey, value: string | null) {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -864,13 +861,6 @@ function BackworkPageBody() {
         />
         <DraftsWaitingNote />
       </Can>
-
-      {truncated ? (
-        <p className="text-caption text-muted-foreground" role="status">
-          Showing the newest {BACKWORK_LIST_CAP.toLocaleString("en-US")} files.
-          Search and filters look only at these for now.
-        </p>
-      ) : null}
 
       <section aria-label="Backwork files">
         {/*
