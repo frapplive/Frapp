@@ -8,6 +8,7 @@ import {
   isTaskStatus,
   localTaskStatus,
   readLiveTask,
+  readLiveTaskPhotos,
   taskDueLine,
   taskCardControls,
   taskSendBackOpen,
@@ -686,5 +687,29 @@ describe("localTaskStatus (#5774)", () => {
       ),
     ).toBe("COMPLETED");
     expect(localTaskStatus({ status: "TODO" }, evening)).toBe("TODO");
+  });
+});
+
+describe("readLiveTaskPhotos (#4646)", () => {
+  const row = {
+    id: "p1",
+    kind: "proof",
+    storage_path: "chapters/c/tasks/a.jpg",
+  };
+
+  it("keeps the link a read signed, with its expiry", () => {
+    expect(
+      readLiveTaskPhotos([
+        { ...row, url: "https://read", url_expires_at: "2026-12-07T13:00:00Z" },
+      ]),
+    ).toEqual([
+      { ...row, url: "https://read", url_expires_at: "2026-12-07T13:00:00Z" },
+    ]);
+  });
+
+  it("drops a link that came without its expiry", () => {
+    expect(readLiveTaskPhotos([{ ...row, url: "https://read" }])).toEqual([
+      row,
+    ]);
   });
 });

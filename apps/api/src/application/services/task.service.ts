@@ -42,6 +42,7 @@ import {
   TASK_RESUBMIT_NEEDS_CHANGE_CODE,
   TASK_REPEAT_NEEDS_DUE_DATE,
   TASK_RESUBMIT_NEEDS_CHANGE_MESSAGE,
+  TASK_PHOTO_LINK_SECONDS,
   TASK_SEND_BACK_REASON_MAX,
   TASK_SUBTASKS_MAX,
   taskNeedsSignOff,
@@ -612,6 +613,7 @@ export class TaskService {
       const url = await this.storageProvider.getSignedDownloadUrl(
         TASKS_BUCKET,
         photo.storage_path,
+        TASK_PHOTO_LINK_SECONDS,
       );
       return { url };
     } catch (error) {
@@ -1213,6 +1215,78 @@ export class TaskService {
         (a, b) => order(a) - order(b) || a.position - b.position,
       ),
     }));
+  }
+
+  /**
+   * The member-facing reads' photos with short-lived links (#4646), signed
+   * in one call per read, so a board with many photos loads with no request
+   * per photo: each per-photo read counts against the read throttle, and past
+   * it the thumbnails drew nothing. Signed like {@link getPhotoDownloadUrl}
+   * (inline, {@link TASK_PHOTO_LINK_SECONDS}), and only inside the chapter's
+   * prefix. Called by the task list and one-task routes on the views as the
+   * reader sees them (`asReadBy`), so a follower's read signs no proof photo;
+   * the service's other readers (the calendar feed, Ask, nudges) never sign.
+   * A failure costs the links, never the read: the client falls back to the
+   * per-photo route.
+   */
+  async withPhotoLinks<T extends TaskView>(
+    chapterId: string,
+    views: T[],
+  ): Promise<T[]> {
+    const photos = views.flatMap((view) => view.photos ?? []);
+    const links = await this.signPhotos(chapterId, photos);
+    return views.map((view) =>
+      view.photos
+        ? {
+            ...view,
+            photos: view.photos.map((photo) => {
+              const url = links?.urls[photo.storage_path] ?? null;
+              return {
+                ...photo,
+                url,
+                url_expires_at: url ? links!.expiresAt : null,
+              };
+            }),
+          }
+        : view,
+    );
+  }
+
+  /** One signing call for these photos' links, or null for none or a failure. */
+  private async signPhotos(
+    chapterId: string,
+    photos: TaskPhoto[],
+  ): Promise<{ urls: Record<string, string>; expiresAt: string } | null> {
+    const prefix = taskPhotoPrefix(chapterId);
+    const paths = [
+      ...new Set(
+        photos
+          .map((photo) => photo.storage_path)
+          .filter((path) => path.startsWith(prefix)),
+      ),
+    ];
+    if (paths.length === 0) return null;
+    // Stamped before the call, so the stated expiry is never later than the
+    // link's own.
+    const expiresAt = new Date(
+      Date.now() + TASK_PHOTO_LINK_SECONDS * 1000,
+    ).toISOString();
+    try {
+      const urls = await this.storageProvider.getSignedDownloadUrls(
+        TASKS_BUCKET,
+        paths,
+        TASK_PHOTO_LINK_SECONDS,
+      );
+      return { urls, expiresAt };
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `Could not sign task photos for chapter ${chapterId}; reads carry no links`,
+        error,
+      );
+      return null;
+    }
   }
 
   /** One task as a write returns it: display status and its photos. */

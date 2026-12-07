@@ -12,13 +12,16 @@ import { screenText } from "@/test/screen-text";
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // "pending-" photos are still signing; "broken-" ones failed to.
-  useTaskPhotoUrl: (_taskId: string, photoId: string | null) => ({
-    data:
-      photoId && !/^(pending|broken)-/.test(photoId)
-        ? `https://signed/${photoId}`
-        : undefined,
-    isError: Boolean(photoId?.startsWith("broken-")),
-  }),
+  useTaskPhotoUrl: (_taskId: string, photo: { id: string } | null) => {
+    const photoId = photo?.id ?? null;
+    return {
+      data:
+        photoId && !/^(pending|broken)-/.test(photoId)
+          ? `https://signed/${photoId}`
+          : undefined,
+      isError: Boolean(photoId?.startsWith("broken-")),
+    };
+  },
 }));
 
 import { TaskPhotoPicker, TaskProof, type TaskProofView } from "./task-photos";
@@ -170,7 +173,7 @@ describe("TaskProof (#4635)", () => {
     )({ item: photo("p2", "proof"), index: 1 });
     expect(page.props.accessibilityLabel).toBe("Proof, photo 2 of 2");
     expect(page.props.children.props).toMatchObject({
-      photoId: "p2",
+      photo: { id: "p2" },
       contain: true,
     });
     act(() => byLabel(tree, "Close photo").props.onPress());
