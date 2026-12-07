@@ -8,12 +8,14 @@
  * rest are no-ops, keyed simultaneously on `client_message_id` and server `id`.
  */
 
+import type { QueryClient } from "@tanstack/react-query";
 import {
   type ChannelCache,
   type ChatMessage,
   type RawChatMessage,
   type RawChatMessageAction,
   type ReplayRequest,
+  chatMessagesKey,
   normalizeRow,
   toRawRow,
 } from "./types";
@@ -807,4 +809,25 @@ export function mergeUnheldRows(
     }
   }
   return { cache: next, added: incoming.length };
+}
+
+/**
+ * Patch a channel's timeline cache only when it exists; never create one.
+ *
+ * For a write that only changes rows a cache already holds (a reaction or
+ * vote frame, a delete, a card acted on from outside the channel). Creating
+ * the cache instead leaves one holding nothing, which is wrong twice over:
+ * for a channel the member hasn't opened it is a cache with no rows, and for
+ * a channel whose first read is in flight it ends the query's pending state,
+ * so the timeline draws the channel's start ("Welcome to #channel") over a
+ * channel with history until the page lands (#6019).
+ */
+export function patchLoadedCache(
+  qc: QueryClient,
+  channelId: string,
+  updater: (cache: ChannelCache) => ChannelCache,
+): void {
+  qc.setQueryData<ChannelCache>(chatMessagesKey(channelId), (prev) =>
+    prev ? updater(prev) : prev,
+  );
 }

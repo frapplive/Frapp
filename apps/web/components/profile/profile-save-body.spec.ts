@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DISPLAY_NAME_MAX_LENGTH } from "@repo/validation";
-import { profileSaveBody, type ProfileFields } from "./profile-save-body";
+import {
+  profileSaveBody,
+  profileSaveProblem,
+  type ProfileFields,
+} from "./profile-save-body";
 
 const SAVED: ProfileFields = {
   display_name: "Ann Lee",
@@ -93,5 +97,24 @@ describe("profileSaveBody", () => {
       birthday_year: null,
       birthday_visibility: "nobody",
     });
+  });
+});
+
+describe("profileSaveProblem — the name (#3392)", () => {
+  it("refuses a cleared name, blank or only spaces", () => {
+    for (const typed of ["", "   "]) {
+      const draft = { ...SAVED, display_name: typed };
+      expect(profileSaveProblem(profileSaveBody(SAVED, draft), draft)).toEqual({
+        field: "displayName",
+      });
+    }
+  });
+
+  it("doesn't block a save over a name that was never set", () => {
+    const unnamed = { ...SAVED, display_name: "" };
+    const draft = { ...unnamed, major: "History" };
+    expect(
+      profileSaveProblem(profileSaveBody(unnamed, draft), draft),
+    ).toBeNull();
   });
 });

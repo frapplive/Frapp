@@ -4,7 +4,10 @@ import type { QueryClient } from "@tanstack/react-query";
 import type { Activity } from "./activity-rows";
 import { activityKeys } from "./use-activity";
 import {
+  channelLinkKeys,
+  useChannelLinks,
   useClearActivityLinkState,
+  useRemoveActivityLink,
   useSetActivityLinkState,
 } from "./use-activity-links";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
@@ -148,7 +151,12 @@ describe("link writes (#3897)", () => {
       await first;
     });
     expect(answered).toEqual(["b", "a"]);
-    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
+    // Once each: Activity's read and the channels' Links lists (#5809).
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(2));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY, exact: true });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: channelLinkKeys.chapter("chapter-1"),
+    });
   });
 
   it("waits for the re-read to bring an undone link back, rather than guessing its fields", async () => {
@@ -170,5 +178,60 @@ describe("link writes (#3897)", () => {
       await cleared;
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: KEY, exact: true });
+  });
+});
+
+describe("a channel's Links (#5809)", () => {
+  const CHANNEL_KEY = channelLinkKeys.list("chapter-1", "c1");
+  const channelRows = (client: QueryClient) =>
+    client
+      .getQueryData<{ id: string; state: string | null }[]>(CHANNEL_KEY)
+      ?.map((row) => `${row.id}:${row.state ?? "-"}`);
+
+  it("reads the channel's own list, only once enabled with a channel", async () => {
+    const get = vi.fn(async () => ({ data: [{ ...link("a"), state: null }] }));
+    const queryClient = createTestQueryClient();
+    const wrapper = createHookWrapper({
+      client: { GET: get },
+      queryClient,
+      chapterId: "chapter-1",
+    });
+
+    renderHook(() => useChannelLinks("c1", { enabled: false }), { wrapper });
+    renderHook(() => useChannelLinks(null), { wrapper });
+    expect(get).not.toHaveBeenCalled();
+
+    const { result } = renderHook(() => useChannelLinks("c1"), { wrapper });
+    await waitFor(() => expect(result.current.data).toHaveLength(1));
+    expect(get).toHaveBeenCalledWith("/v1/activity/links", {
+      signal: expect.anything(),
+      params: { query: { channel_id: "c1" } },
+    });
+  });
+
+  it("marks a row at once, clears its mark, and takes a removed one off", async () => {
+    const { call, pending } = deferredWrites();
+    const { queryClient, wrapper } = setup(call);
+    queryClient.setQueryData(CHANNEL_KEY, [
+      { ...link("a"), state: null },
+      { ...link("b"), state: "hidden" },
+    ]);
+    const done = renderHook(() => useSetActivityLinkState("done"), { wrapper });
+    const clear = renderHook(() => useClearActivityLinkState(), { wrapper });
+    const remove = renderHook(() => useRemoveActivityLink(), { wrapper });
+
+    act(() => void done.result.current.mutateAsync("a"));
+    await waitFor(() =>
+      expect(channelRows(queryClient)).toEqual(["a:done", "b:hidden"]),
+    );
+    act(() => void clear.result.current.mutateAsync("b"));
+    await waitFor(() =>
+      expect(channelRows(queryClient)).toEqual(["a:done", "b:-"]),
+    );
+    act(() => void remove.result.current.mutateAsync("a"));
+    await waitFor(() => expect(channelRows(queryClient)).toEqual(["b:-"]));
+    await act(async () => {
+      for (const write of pending) write.resolve();
+    });
   });
 });

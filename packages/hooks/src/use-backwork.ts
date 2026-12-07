@@ -6,9 +6,9 @@ import { throwUnlessOk, type components } from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 
 /**
- * The chapter's backwork list, unfiltered and unpaginated, so PostgREST's
- * `max_rows` (1000) caps it, newest first (#3525; `BACKWORK_LIST_CAP` in
- * `apps/web/components/backwork/backwork-library.ts`). `/backwork` searches and
+ * The chapter's whole backwork list, unfiltered, newest first. The API reads
+ * it in pages, so a library past PostgREST's 1,000-row `max_rows` comes back
+ * complete (#3525). `/backwork` searches and
  * filters it in memory (`apps/web/components/backwork/backwork-library.ts`), so
  * this takes no filters: a server-filtered subset here would silently shrink
  * the search, the filter options and the file count built on it.

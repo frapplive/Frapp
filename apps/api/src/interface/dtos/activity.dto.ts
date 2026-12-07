@@ -26,7 +26,10 @@ import type { ActivityItemKind } from '#domain/entities/activity-item-read.entit
 import type { ActivityItemRef } from '#domain/repositories/activity-item-read.repository.interface';
 import { CHAT_LINK_MEMBER_STATES } from '#domain/entities/chat.entity';
 import type { ChatLinkMemberStateValue } from '#domain/entities/chat.entity';
-import type { ActivityLink } from '../../application/services/activity-link.service';
+import type {
+  ActivityLink,
+  ChannelLink,
+} from '../../application/services/activity-link.service';
 import type {
   ActivityMinutes,
   ActivityMinutesDraft,
@@ -969,6 +972,31 @@ export class ChatReminderRefDto implements ChatMessageReminderRef {
     description: 'Always null after a set: a new time is a new reminder.',
   })
   fired_at: string | null;
+}
+
+/**
+ * A row of `GET /v1/activity/links` (#5809): a sign-up link in one channel's
+ * own Links list, with the caller's Done or Hide on it.
+ */
+export class ChannelLinkDto extends ActivityLinkDto implements ChannelLink {
+  @ApiProperty({
+    type: String,
+    enum: CHAT_LINK_MEMBER_STATES,
+    nullable: true,
+    description:
+      'The caller’s Done or Hide on it (`PUT /v1/activity/links/{id}/state`); null when they marked neither. Such a link is still listed here, marked, though it has left their Activity.',
+  })
+  state: ChatLinkMemberStateValue | null;
+}
+
+/** `GET /v1/activity/links`. */
+export class ChannelLinksQueryDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The channel whose links to list.',
+  })
+  @IsUUID()
+  channel_id: string;
 }
 
 /** `PUT /v1/activity/links/{id}/state`. */

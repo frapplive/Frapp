@@ -66,6 +66,7 @@ export function useChannelLinkSheet({
     done: leaving(linkActions.done),
     hide: leaving(linkActions.hide),
     remove: leaving(linkActions.remove),
+    clear: leaving(linkActions.clear),
   };
 
   return {

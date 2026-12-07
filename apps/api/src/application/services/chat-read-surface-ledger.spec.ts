@@ -507,6 +507,15 @@ const HTTP_LEDGER: Record<string, Entry> = {
       test: 'leaves out a poll whose author the caller has blocked',
     },
   },
+  // A channel's own Links list (#5809): links other members posted in chat,
+  // under the channel's read rule, less a blocked member's.
+  ActivityController_listChannelLinks_v1: {
+    status: 'masked',
+    proof: {
+      spec: 'application/services/activity-link.service.spec.ts',
+      test: 'leaves out links from members the caller blocked',
+    },
+  },
   NotificationController_listNotifications_v1: {
     // Serves every in-app row, whoever wrote it. The chat rows the push worker
     // writes (DMs and announcements among them, since #2771) are masked twice:
