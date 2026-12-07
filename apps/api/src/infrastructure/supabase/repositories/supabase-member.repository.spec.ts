@@ -234,12 +234,12 @@ describe('SupabaseMemberRepository — tenant scope', () => {
  */
 describe('SupabaseMemberRepository.findChapterMemberIdentities', () => {
   function clientReturning(rows: unknown[]) {
-    const range = jest
+    const limit = jest
       .fn()
       .mockResolvedValue({ data: rows, error: null, count: rows.length });
     const select = jest.fn().mockReturnValue({
       eq: jest.fn().mockReturnValue({
-        order: jest.fn().mockReturnValue({ range }),
+        order: jest.fn().mockReturnValue({ limit }),
       }),
     });
     const client = { from: jest.fn().mockReturnValue({ select }) };
@@ -249,11 +249,13 @@ describe('SupabaseMemberRepository.findChapterMemberIdentities', () => {
   it('selects role_ids and carries them on each identity', async () => {
     const { client, select } = clientReturning([
       {
+        id: 'member-1',
         user_id: 'user-1',
         role_ids: ['role-officers', 7],
         users: { id: 'user-1', display_name: 'Jane Doe' },
       },
       {
+        id: 'member-2',
         user_id: 'user-2',
         role_ids: null,
         users: [{ id: 'user-2', display_name: 'Bob' }],
@@ -276,24 +278,30 @@ describe('SupabaseMemberRepository.findChapterMemberIdentities', () => {
 });
 
 describe('SupabaseMemberRepository roster reads past the 1,000-row cap (#4410)', () => {
-  /** 2,500 members in each chapter (the harness pairs twins). */
+  /**
+   * 2,500 members in each chapter (the harness pairs twins), seeded out of
+   * `id` order: the harness returns an unordered read in seed order, so a read
+   * that dropped its `order('id')` would skip members when it pages by id.
+   */
   const roster = () =>
-    Array.from({ length: 2500 }, (_, index) => {
-      const n = String(index).padStart(12, '0');
-      // Each user belongs to both chapters, so only the chapter predicate
-      // tells the twins apart.
-      const userId = `0c000000-0000-4000-9100-${n}`;
-      return [inA, inB].map((scope, side) => {
-        return scope({
-          id: `0${side === 0 ? 'a' : 'b'}000000-0000-4000-9000-${n}`,
-          user_id: userId,
-          role_ids: [],
-          custom_role_ids: [],
-          has_completed_onboarding: true,
-          users: { id: userId, display_name: `Member ${index}` },
+    Array.from({ length: 2500 }, (_, i) => (i * 7919) % 2500)
+      .map((index) => {
+        const n = String(index).padStart(12, '0');
+        // Each user belongs to both chapters, so only the chapter predicate
+        // tells the twins apart.
+        const userId = `0c000000-0000-4000-9100-${n}`;
+        return [inA, inB].map((scope, side) => {
+          return scope({
+            id: `0${side === 0 ? 'a' : 'b'}000000-0000-4000-9000-${n}`,
+            user_id: userId,
+            role_ids: [],
+            custom_role_ids: [],
+            has_completed_onboarding: true,
+            users: { id: userId, display_name: `Member ${index}` },
+          });
         });
-      });
-    }).flat();
+      })
+      .flat();
 
   let harness: TenantHarness;
   let repo: SupabaseMemberRepository;
@@ -333,7 +341,16 @@ describe('SupabaseMemberRepository roster reads past the 1,000-row cap (#4410)',
     repo = new SupabaseMemberRepository(harness.client);
 
     await expect(repo.findByChapter(CHAPTER_B)).resolves.toHaveLength(40);
-    expect(harness.ops).toHaveLength(1);
+    await expect(
+      repo.findChapterMemberIdentities(CHAPTER_B),
+    ).resolves.toHaveLength(40);
+    expect(harness.ops).toHaveLength(2);
+  });
+
+  it('reads a roster past one page to an empty page', async () => {
+    await repo.findByChapter(CHAPTER_B);
+    // Three full pages and the empty one that proves the rows ran out.
+    expect(harness.ops).toHaveLength(4);
   });
 
   it('still reads whole when the server cap is below the page size', async () => {

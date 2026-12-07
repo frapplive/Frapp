@@ -196,9 +196,20 @@ export async function fetchCountedPages<T>(
  * ascending, and limit the page. The same two rules as `fetchAllPages` hold:
  * only an empty page ends the read, since a server cap below the asked-for
  * size makes every page short.
+ *
+ * The one other ending: `withCount` is true for the first page only, and a
+ * `page` that then asks PostgREST for the exact count (`{ count: 'exact' }`)
+ * lets a first page that already holds every row end the read with no empty
+ * request after. The count and the rows come from one statement, so this stop
+ * can't drop a row; past the first page the count is ignored. A hot read that
+ * usually fits one page counts (the chapter roster, #4410); a `page` that
+ * ignores `withCount` reads exactly as before.
  */
 export async function fetchAllById<T extends { id: string }>(
-  page: (after: string | null) => PromiseLike<PagedQueryResult<T>>,
+  page: (
+    after: string | null,
+    withCount: boolean,
+  ) => PromiseLike<PagedQueryResult<T> & { count?: number | null }>,
 ): Promise<T[]> {
   const rows: T[] = [];
   let after: string | null = null;
@@ -208,11 +219,15 @@ export async function fetchAllById<T extends { id: string }>(
         `Paged read exceeded ${MAX_PAGED_ROWS} rows; refusing to page further`,
       );
     }
-    const { data, error } = await page(after);
+    const first = after === null;
+    const { data, error, count } = await page(after, first);
     if (error) throw new SupabaseQueryError(error);
     const batch = data ?? [];
     if (batch.length === 0) return rows;
     rows.push(...batch);
+    if (first && typeof count === 'number' && rows.length >= count) {
+      return rows;
+    }
     after = batch[batch.length - 1].id;
   }
 }

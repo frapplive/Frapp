@@ -11,7 +11,7 @@ import type {
 } from '#domain/repositories/member.repository.interface';
 import { ChapterMemberIdentity, Member } from '#domain/entities/member.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchCountedPages } from '../supabase.utils';
+import { fetchAllById, type PagedQueryResult } from '../supabase.utils';
 import {
   readOncePerRequest,
   readSharedInBurst,
@@ -110,24 +110,22 @@ export class SupabaseMemberRepository implements IMemberRepository {
   /**
    * The whole roster, read in pages (#4410): PostgREST cuts a response at its
    * `max_rows` with no error, and about 40 callers (mentions, pushes, RBAC,
-   * reports) would silently miss every member past it. Counted, so a roster
-   * under one page stays one request on these hot paths. `id` is the primary
-   * key, so the order is total. A member removed ahead of the window between
-   * two pages shifts it and one member is missed until the next read, which
-   * needs a roster past one page and a removal inside the gap.
+   * billing seats) would silently miss every member past it. Paged by `id`
+   * (`fetchAllById`), not by offset, because callers fan out to each member:
+   * a member who joins or leaves mid-read can't make another appear twice or
+   * go missing, as an offset window would. Counted on the first page, so a
+   * roster under one page stays one request on these hot paths.
    */
   async findByChapter(chapterId: string): Promise<Member[]> {
-    const { rows } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('members')
-          .select('*', withCount ? { count: 'exact' } : undefined)
-          .eq('chapter_id', chapterId)
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: ROSTER_PAGE },
-    );
-    return rows;
+    return fetchAllById((after, withCount) => {
+      const query = this.supabase
+        .from('members')
+        .select('*', withCount ? { count: 'exact' } : undefined)
+        .eq('chapter_id', chapterId);
+      return (after ? query.gt('id', after) : query)
+        .order('id', { ascending: true })
+        .limit(ROSTER_PAGE);
+    });
   }
 
   async countByChapter(chapterId: string): Promise<number> {
@@ -150,20 +148,25 @@ export class SupabaseMemberRepository implements IMemberRepository {
     // because `members.chat_timeout_by` also reaches `users` (#6079), and a
     // bare `users!inner(...)` is then refused as ambiguous (PGRST201, #6121).
     //
-    // Paged and counted as `findByChapter` is, for the same reason: a cut
-    // roster here makes members past it unmentionable (#4410).
-    const { rows: data } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
+    // Paged by `id` and counted as `findByChapter` is, for the same reasons: a
+    // cut roster makes members past it unmentionable (#4410).
+    const data = await fetchAllById<ChapterMemberIdentityRow & { id: string }>(
+      (after, withCount) => {
+        const query = this.supabase
           .from('members')
           .select(
-            'user_id, role_ids, users!members_user_id_fkey!inner(id, display_name)',
+            'id, user_id, role_ids, users!members_user_id_fkey!inner(id, display_name)',
             withCount ? { count: 'exact' } : undefined,
           )
-          .eq('chapter_id', chapterId)
+          .eq('chapter_id', chapterId);
+        return (after ? query.gt('id', after) : query)
           .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: ROSTER_PAGE },
+          .limit(ROSTER_PAGE) as unknown as PromiseLike<
+          PagedQueryResult<ChapterMemberIdentityRow & { id: string }> & {
+            count?: number | null;
+          }
+        >;
+      },
     );
 
     // Narrowed, never cast. `database.types.ts` is a hand-rolled shim whose
@@ -174,7 +177,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
     // mention resolver, where it would throw inside `fold()` on the send hot
     // path. Dropping the row instead costs one member's mentionability.
     const identities: ChapterMemberIdentity[] = [];
-    for (const row of (data ?? []) as unknown as ChapterMemberIdentityRow[]) {
+    for (const row of data) {
       // PostgREST returns a many-to-one embed as an object, but returns an
       // array when it resolves the relationship the other way; accept both
       // rather than depending on which side it picked.
