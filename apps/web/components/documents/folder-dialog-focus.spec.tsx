@@ -6,8 +6,13 @@ import {
   FolderDialog,
   type FolderManagement,
 } from "@/components/documents/folder-management";
+import { FolderMenu, FolderRail } from "@/components/documents/folder-rail";
+import type { DocumentMarks } from "@/components/documents/use-document-marks";
 import { DocumentAccessDialog } from "@/components/documents/document-access";
-import type { ChapterDocument } from "@/components/documents/document-types";
+import type {
+  ChapterDocument,
+  FolderRow,
+} from "@/components/documents/document-types";
 import {
   useGatedDialog,
   type SubscriptionGate,
@@ -43,7 +48,26 @@ const gate = {
   controlProps: () => ({}),
 } as unknown as SubscriptionGate;
 
-function Folders() {
+vi.mock("@/lib/auth/use-auth-user-id", () => ({
+  useAuthUserId: () => "u-1",
+}));
+vi.mock("@/components/shared/can", () => ({
+  Can: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+const RUSH: FolderRow = { id: "f-rush", name: "Rush", sort_order: 0 };
+const marks = {
+  starsFailed: false,
+  retryStars: () => {},
+  starred: new Set<string>(),
+  isStarred: () => false,
+  toggleStar: () => {},
+  setPinned: async () => {},
+  pinBusy: false,
+} as unknown as DocumentMarks;
+
+/** The real rail, inline or in the narrow page's Folder popover, opening the real dialog. */
+function Folders({ inPopover = false }: { inPopover?: boolean }) {
   const folderDialog = useGatedDialog(gate);
   const [folderDraft, setFolderDraft] = useState({
     id: null as string | null,
@@ -56,16 +80,35 @@ function Folders() {
     folderDraft,
     setFolderDraft,
     folderBusy: false,
+    openFolderDialog: (folder: FolderRow | null) => {
+      setFolderDraft({
+        id: folder?.id ?? null,
+        name: folder?.name ?? "",
+        whoCanSee: null,
+        synced: false,
+      });
+      folderDialog.setOpen(true);
+    },
     handleSaveFolder: (event: React.FormEvent<HTMLFormElement>) => {
       event.preventDefault();
       folderDialog.setOpen(false);
     },
+    handleDeleteFolder: async () => {},
+    handleMoveFolder: async () => {},
   } as unknown as FolderManagement;
+  const rail = {
+    railFolders: [RUSH],
+    activeFolder: null,
+    setActiveFolder: () => {},
+    gate,
+    management,
+    marks,
+    loadFailed: false,
+    onRetryLoad: () => {},
+  };
   return (
     <main id="main-content">
-      <button type="button" onClick={() => folderDialog.setOpen(true)}>
-        New folder
-      </button>
+      {inPopover ? <FolderMenu {...rail} /> : <FolderRail {...rail} />}
       <FolderDialog gate={gate} management={management} />
     </main>
   );
@@ -94,39 +137,53 @@ function Access() {
   );
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+async function closeWith(how: "Escape" | "Cancel" | "Save", user: User) {
+  if (how === "Escape") {
+    await user.click(screen.getByLabelText("Folder name"));
+    await user.keyboard("{Escape}");
+  } else if (how === "Cancel") {
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+  } else {
+    await user.type(screen.getByLabelText("Folder name"), "x");
+    await user.keyboard("{Enter}");
+  }
+}
+
 describe("Documents dialogs hand focus back on close (#5595)", () => {
   it.each([
-    [
-      "Escape",
-      async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.click(screen.getByLabelText("Folder name"));
-        await user.keyboard("{Escape}");
-      },
-    ],
-    [
-      "Cancel",
-      async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.click(screen.getByRole("button", { name: "Cancel" }));
-      },
-    ],
-    [
-      "Save",
-      async (user: ReturnType<typeof userEvent.setup>) => {
-        await user.type(screen.getByLabelText("Folder name"), "Rush");
-        await user.keyboard("{Enter}");
-      },
-    ],
-  ])(
-    "New folder: %s returns focus to the New folder button",
-    async (_, close) => {
+    ["the rail", "New folder", "Escape", false],
+    ["the rail", "New folder", "Cancel", false],
+    ["the rail", "New folder", "Save", false],
+    ["the rail", "Edit Rush", "Escape", false],
+    ["the Folder popover", "New folder", "Escape", true],
+    ["the Folder popover", "New folder", "Cancel", true],
+    ["the Folder popover", "Edit Rush", "Escape", true],
+    ["the Folder popover", "Edit Rush", "Save", true],
+  ] as const)(
+    "in %s, %s then %s returns focus to the opener",
+    async (_, openerName, how, inPopover) => {
       const user = userEvent.setup();
-      render(<Folders />);
-      const opener = screen.getByRole("button", { name: "New folder" });
+      render(<Folders inPopover={inPopover} />);
+      if (inPopover) {
+        await user.click(
+          screen.getByRole("button", { name: "Folder: All files" }),
+        );
+      }
+      if (openerName === "Edit Rush") {
+        await user.click(
+          await screen.findByRole("button", { name: "Edit folders" }),
+        );
+      }
+      const opener = await screen.findByRole("button", { name: openerName });
       await user.click(opener);
-      await screen.findByRole("dialog", { name: "New folder" });
-      await close(user);
+      await screen.findByRole("dialog", {
+        name: openerName === "New folder" ? "New folder" : "Edit folder",
+      });
+      await closeWith(how, user);
       await waitFor(() =>
-        expect(screen.queryByRole("dialog", { name: "New folder" })).toBeNull(),
+        expect(screen.queryByRole("dialog", { name: /folder$/ })).toBeNull(),
       );
       await waitFor(() => expect(document.activeElement).toBe(opener));
     },
