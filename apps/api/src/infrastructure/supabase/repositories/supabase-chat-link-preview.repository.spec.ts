@@ -36,6 +36,7 @@ const row = (
   attempts: 1,
   checked_at: '2026-11-30T12:00:00.000Z',
   image_path: 'chapters/x/chat/y/link-previews/z',
+  video_url: null,
   created_at: '2026-11-30T12:00:00.000Z',
   // The message embed `findImages` reads; the twins share a sender.
   chat_messages: { sender_id: USER_SHARED, is_deleted: false },
@@ -137,6 +138,7 @@ describe('SupabaseChatLinkPreviewRepository — tenant scope', () => {
       channel_id: CHANNEL_A,
       url: 'https://example.com/a',
       attempts: 0,
+      video_url: null,
     };
     await expect(
       harness.expectTenantScoped(CHAPTER_A, () => repo.claim(candidate)),
@@ -146,6 +148,45 @@ describe('SupabaseChatLinkPreviewRepository — tenant scope', () => {
     await expect(
       repo.claim({ ...candidate, attempts: 1, url: 'https://other.com/' }),
     ).resolves.toBe(false);
+  });
+
+  it('noteVideo writes only the chapter’s own row, and only under its claim (#7098)', async () => {
+    harness = createTenantHarness({
+      tables: {
+        chat_link_previews: [
+          inA(row(MESSAGE_A, CHANNEL_A, { state: 'pending', attempts: 1 })),
+          inB(row(MESSAGE_B, CHANNEL_B, { state: 'pending', attempts: 1 })),
+        ],
+      },
+      collisionExempt: { chat_link_previews: ['message_id', 'channel_id'] },
+    });
+    repo = new SupabaseChatLinkPreviewRepository(harness.client);
+    const claimed = {
+      message_id: MESSAGE_A,
+      chapter_id: CHAPTER_A,
+      channel_id: CHANNEL_A,
+      url: 'https://example.com/a',
+      attempts: 1,
+      video_url: null,
+    };
+    const VIDEO = 'https://www.tiktok.com/@frapp/video/7412345678901234567';
+    // A later claim, or an edit to another link, leaves the row alone.
+    await repo.noteVideo({ ...claimed, attempts: 2 }, VIDEO);
+    await repo.noteVideo({ ...claimed, url: 'https://other.com/' }, VIDEO);
+    expect(
+      harness.rows('chat_link_previews').map((r) => r.video_url),
+    ).toEqual([null, null]);
+    await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.noteVideo(claimed, VIDEO),
+    );
+    expect(
+      harness
+        .rows('chat_link_previews')
+        .map((r) => [r.chapter_id, r.video_url]),
+    ).toEqual([
+      [CHAPTER_A, VIDEO],
+      [CHAPTER_B, null],
+    ]);
   });
 
   it('findPending skips a row past its tries', async () => {

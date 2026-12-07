@@ -17,12 +17,14 @@ const row = (
   message_id = 'm1',
   attempts = 0,
   url = 'https://example.com/a',
+  video_url: string | null = null,
 ): LinkPreviewCandidate => ({
   message_id,
   chapter_id: 'chapter-a',
   channel_id: 'channel-a',
   url,
   attempts,
+  video_url,
 });
 
 const PAGE: LinkPreviewResult = {
@@ -40,6 +42,7 @@ function build() {
   const previews = {
     findPending: jest.fn().mockResolvedValue([]),
     claim: jest.fn().mockResolvedValue(true),
+    noteVideo: jest.fn().mockResolvedValue(undefined),
     finish: jest
       .fn()
       .mockResolvedValue({ stored: true, replacedImagePath: null }),
@@ -474,6 +477,90 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
       null,
       null,
     );
+  });
+
+  it('notes the video a short link reached on its claimed row (#7098)', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 2, SHORT)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      ...PAGE,
+      addresses: [SHORT, LANDED],
+    });
+
+    await service.sweep(NOW);
+    expect(previews.noteVideo).toHaveBeenCalledWith(row('m1', 3, SHORT), LANDED);
+    expect(previews.noteVideo.mock.invocationCallOrder[0]).toBeLessThan(
+      previews.finish.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('notes nothing for a link that is a video by its own address, or reaches none', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([
+      row('m1', 0, LANDED),
+      row('m2', 0, SHORT),
+    ]);
+    fetcher.fetchPreview.mockResolvedValue({ ...PAGE, addresses: [SHORT] });
+
+    await service.sweep(NOW);
+    expect(previews.noteVideo).not.toHaveBeenCalled();
+  });
+
+  it('ends a short link whose last try’s write failed as its video on the next tick, without a read (#7098)', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 3, SHORT, LANDED)]);
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ read: 0 });
+    expect(fetcher.fetchPreview).not.toHaveBeenCalled();
+    expect(previews.finish).toHaveBeenCalledWith(
+      row('m1', 4, SHORT, LANDED),
+      {
+        url: SHORT,
+        title: null,
+        site_name: 'TikTok',
+        description: null,
+        has_image: false,
+        embed: TIKTOK,
+      },
+      null,
+    );
+  });
+
+  it('cards the video an earlier try reached when the last read breaks before the redirect', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 2, SHORT, LANDED)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      outcome: 'failed',
+      reason: 'timeout',
+      addresses: [SHORT],
+    });
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({ embed: TIKTOK });
+  });
+
+  it('never cards a stored address the allowlist refuses', async () => {
+    const { service, previews } = build();
+    previews.findPending.mockResolvedValue([
+      row('m1', 3, SHORT, 'https://www.tiktok.com/explore'),
+    ]);
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).toBeNull();
+  });
+
+  it('still stores the card when the video note fails', async () => {
+    const { service, previews, fetcher } = build();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
+    previews.noteVideo.mockRejectedValue(new Error('db down'));
+    fetcher.fetchPreview.mockResolvedValue({
+      ...PAGE,
+      addresses: [SHORT, LANDED],
+    });
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({ embed: TIKTOK });
   });
 
   it('copies YouTube’s thumbnail for a link that redirects to a video whose image won’t read', async () => {
