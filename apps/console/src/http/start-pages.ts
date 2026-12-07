@@ -19,6 +19,8 @@ import {
   isLimited,
   isSilent,
   NEVER_PICKED_UP,
+  nextTest,
+  nextTestWords,
   PROMPT_VERSION,
   REPLACE_PATH,
   SETUP_PATH,
@@ -219,7 +221,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
       // An old prompt needs pasting whatever else is true; its symbol shows only when nothing before it in `accountFlag`, nor the limit, does (one symbol per row).
       const stale = account.ready && !promptCurrent(account).current;
       // What the account needs of its person: the same rule as the Inbox's Accounts rows (#6879), so the two cannot disagree.
-      const flag = accountFlag(account);
+      const flag = accountFlag(account, { at: data.now, facts: account });
       // Whether it can be started is the symbol; the words are what the symbol cannot say.
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
@@ -245,7 +247,9 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
         `<div class="r t us${onRow ? " ac" : ""}" id="${escapeHtml(accountAnchor(account))}">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
         `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>` +
         // Not picking up starts (#7087): the console chooses it for nothing until something from it checks in; a test still goes.
-        (account.ready && isSilent(account) ? `<div class="mt">${escapeHtml(silentWords(account))} Nothing is started in it until a session of it checks in; a test still goes.</div>` : "") +
+        (account.ready && isSilent(account)
+          ? `<div class="mt">${escapeHtml(silentWords(account))} Nothing is started in it until a session of it checks in; a test still goes. ${escapeHtml(nextTestWords(nextTest(account), data.now))}</div>`
+          : "") +
         // Signed out and a refused start have no words elsewhere on the row, so each gets its own line. Only the account's own person
         // can put either right (a refused start's fix is the row's own Replace button), so only they are told what to do.
         (flag?.kind === "signed_out" ? `<div class="mt">${own ? `${escapeHtml(flag.words)}.` : "Signed out of the console."}</div>` : "") +
