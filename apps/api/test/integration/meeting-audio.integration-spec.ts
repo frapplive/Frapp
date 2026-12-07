@@ -1,24 +1,29 @@
-// Posting minutes keeps the recording's transcript (#5418), against a real
-// database.
+// Meeting audio against a real database (#5418).
 //
-// Two triggers on `meetings` run when minutes are posted: the BEFORE trigger
+// Posting minutes keeps the recording's transcript. Two triggers on
+// `meetings` run when minutes are posted: the BEFORE trigger
 // `meetings_keep_transcript_on_post` copies a ready recording's transcript
 // onto the meeting (20261117195822_meetings_keep_transcript.sql), and the
 // AFTER trigger `meetings_drop_recording_on_post` then deletes the recording's
 // row (20261112210000_meeting_recordings.sql). The order is all that keeps the
-// transcript: a later migration that reordered or rewrote either would post
-// every meeting with `transcript = null`, and the transcript would be gone for
-// good. Only a live database runs triggers, so only this spec catches that.
+// transcript. CI guards it in the PGlite tier
+// `scripts/pglite/tiers/meeting-transcript-on-post.mjs`; this spec asks the
+// same of a full local stack.
+//
+// The audio sweep asks `pathsStillNamed` about a whole chapter's files at
+// once. A storage path is three ids long, so a fixed count of them in one
+// `in` filter outgrows the request line (414); only real PostgREST says so.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack;
 // skips cleanly without one). Not run by CI today (#1568), like the other
 // integration suites.
 
 import { randomUUID } from 'node:crypto';
+import { SupabaseMeetingRecordingRepository } from '../../src/infrastructure/supabase/repositories/supabase-meeting-recording.repository';
 import type { FrappSupabaseClient } from '../../src/infrastructure/supabase/database.types';
 import { createServiceRoleClient, describeIntegration } from './stack';
 
-describeIntegration('Posting minutes keeps the transcript (#5418)', () => {
+describeIntegration('Meeting audio: posting and the sweep (#5418)', () => {
   let supabase: FrappSupabaseClient;
 
   const chapterId = randomUUID();
@@ -52,7 +57,8 @@ describeIntegration('Posting minutes keeps the transcript (#5418)', () => {
   async function addRecording(
     meetingId: string,
     status: 'ready' | 'failed',
-  ): Promise<void> {
+  ): Promise<string> {
+    const storagePath = `${chapterId}/${meetingId}/${randomUUID()}.m4a`;
     assertOk(
       'meeting_recordings',
       (
@@ -61,7 +67,7 @@ describeIntegration('Posting minutes keeps the transcript (#5418)', () => {
           chapter_id: chapterId,
           upload_id: randomUUID(),
           uploaded_by: secretaryId,
-          storage_path: `${chapterId}/${meetingId}/${randomUUID()}.m4a`,
+          storage_path: storagePath,
           file_name: 'meeting.m4a',
           mime_type: 'audio/mp4',
           size_bytes: 1024,
@@ -73,6 +79,7 @@ describeIntegration('Posting minutes keeps the transcript (#5418)', () => {
         } as never)
       ).error,
     );
+    return storagePath;
   }
 
   async function post(meetingId: string): Promise<void> {
@@ -181,5 +188,30 @@ describeIntegration('Posting minutes keeps the transcript (#5418)', () => {
     await post(meetingId);
 
     expect(await transcriptOf(meetingId)).toBeNull();
+  });
+
+  it("names a chapter's audio past one request line's worth of paths", async () => {
+    const repo = new SupabaseMeetingRecordingRepository(supabase);
+    const live: string[] = [];
+    for (let n = 0; n < 3; n += 1) {
+      live.push(await addRecording(await addDraft(`Live ${n}`), 'ready'));
+    }
+    const gone = Array.from(
+      { length: 250 },
+      () => `${chapterId}/${randomUUID()}/${randomUUID()}.m4a`,
+    );
+    // Live paths at the start, the middle and the end, so they fall in
+    // different batches.
+    const paths = [
+      live[0],
+      ...gone.slice(0, 125),
+      live[1],
+      ...gone.slice(125),
+      live[2],
+    ];
+
+    const named = await repo.pathsStillNamed(paths);
+
+    expect([...named].sort()).toEqual([...live].sort());
   });
 });

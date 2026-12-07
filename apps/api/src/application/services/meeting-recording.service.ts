@@ -91,9 +91,6 @@ const VOCABULARY_LIMIT = 200;
  */
 const SWEEP_BATCH = 200;
 
-/** Storage paths asked about in one `pathsStillNamed` read. */
-const PATHS_PER_READ = 100;
-
 /** What the upload step needs to send the file straight to storage. */
 interface MeetingRecordingUploadTarget {
   upload_id: string;
@@ -577,7 +574,8 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
 
     // Every folder, however many: the listings page to the end, and a folder
     // exists only while audio lives in it, so the walk is as long as the
-    // audio still stored. The database is asked once per chapter, in chunks.
+    // audio still stored. The database is asked once per chapter; the
+    // repository batches the paths to fit the request line.
     const chapters = await this.storage.listFolders(MEETING_AUDIO_BUCKET, '');
     for (const chapter of chapters) {
       const meetings = await this.storage.listFolders(
@@ -593,14 +591,12 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
           )),
         );
       }
-      for (let i = 0; i < paths.length; i += PATHS_PER_READ) {
-        const chunk = paths.slice(i, i + PATHS_PER_READ);
-        const named = new Set(await this.recordings.pathsStillNamed(chunk));
-        const orphans = chunk.filter((path) => !named.has(path));
-        if (orphans.length === 0) continue;
-        await this.storage.deleteFiles(MEETING_AUDIO_BUCKET, orphans);
-        deleted += orphans.length;
-      }
+      if (paths.length === 0) continue;
+      const named = new Set(await this.recordings.pathsStillNamed(paths));
+      const orphans = paths.filter((path) => !named.has(path));
+      if (orphans.length === 0) continue;
+      await this.storage.deleteFiles(MEETING_AUDIO_BUCKET, orphans);
+      deleted += orphans.length;
     }
     return deleted;
   }
