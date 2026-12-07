@@ -806,7 +806,6 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     let cancelled = false;
     void drafts.load(channelId).then(({ body, picks }) => {
       if (cancelled) return;
-      composerRevisionRef.current += 1;
       latestDraftRef.current = body;
       setDraftState(body);
       latestDraftPicksRef.current = picks;
@@ -822,9 +821,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   /** How many sends are in flight; see the re-entry guard in `send`. */
   const sendsOutRef = useRef(0);
   /**
-   * Bumped whenever what the composer holds changes (typing, picks, photos, a
-   * channel's draft loading), never by a send emptying it. A tap that finds
-   * the same revision the last send went out with is that message again.
+   * Bumped whenever the member changes what the composer holds (typing,
+   * picks, photos) or a failed send is put back, never by a send emptying it.
+   * A tap in the same channel that finds the revision the newest send went
+   * out with is that message again.
    */
   const composerRevisionRef = useRef(0);
   /** The channel and composer revision the newest send went out with. */
