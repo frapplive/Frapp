@@ -979,8 +979,6 @@ describe('ChapterDocumentService', () => {
     });
   });
 
-  // #4647: the web grid's previews, signed in one batch rather than one
-  // `findById` per tile.
   describe('hasVisible (#7112)', () => {
     /** A file as `findFilePage` answers it: only what visibility reads. */
     const facts = (id: string, over: Partial<ChapterDocument> = {}) => ({
