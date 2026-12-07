@@ -1856,6 +1856,23 @@ export interface Database {
         Returns: ChapterDirectoryEntry[];
       };
       /**
+       * `20261207123322` (#4484). An officer's name or graduation year
+       * correction: locks the live `users` row, refuses when the person is
+       * in a chapter other than `p_chapter_id`, else writes the fields whose
+       * `p_set_*` flag is true. `written | other_chapter | missing`.
+       */
+      correct_single_chapter_user_profile: {
+        Args: {
+          p_user_id: string;
+          p_chapter_id: string;
+          p_set_display_name: boolean;
+          p_display_name: string | null;
+          p_set_graduation_year: boolean;
+          p_graduation_year: number | null;
+        };
+        Returns: 'written' | 'other_chapter' | 'missing';
+      };
+      /**
        * `20261112131300` (#3965). Chat search with a filter and no text: each
        * handed channel's newest matches through an index, merged, newest
        * first. Reads only the channel ids it is handed (the caller decides

@@ -114,6 +114,7 @@ describe('MemberService', () => {
       update: jest.fn(),
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      correctSingleChapterProfile: jest.fn(),
     };
 
     mockRoleRepo = {
@@ -2386,7 +2387,7 @@ describe('MemberService', () => {
           graduation_year: 2026,
         }),
       );
-      mockUserRepo.update.mockResolvedValue(userFixture());
+      mockUserRepo.correctSingleChapterProfile.mockResolvedValue('written');
       mockRbacService.getRankContext.mockResolvedValue(
         tieredRankContext(actorUserId),
       );
@@ -2399,10 +2400,14 @@ describe('MemberService', () => {
         graduation_year: 2027,
       });
       const row = memberRow(TIERED_MEMBER.brother);
-      expect(mockUserRepo.update).toHaveBeenCalledWith(row.user_id, {
-        display_name: 'John Smith',
-        graduation_year: 2027,
-      });
+      expect(mockUserRepo.correctSingleChapterProfile).toHaveBeenCalledWith(
+        row.user_id,
+        CHAPTER_ID,
+        {
+          display_name: 'John Smith',
+          graduation_year: 2027,
+        },
+      );
       expect(mockAuditLogService.record).toHaveBeenCalledWith({
         chapterId: CHAPTER_ID,
         actorUserId: USER.vicePresident,
@@ -2423,9 +2428,13 @@ describe('MemberService', () => {
         display_name: 'Jonh Smith',
         graduation_year: null,
       });
-      expect(mockUserRepo.update).toHaveBeenCalledWith(expect.any(String), {
-        graduation_year: null,
-      });
+      expect(mockUserRepo.correctSingleChapterProfile).toHaveBeenCalledWith(
+        expect.any(String),
+        CHAPTER_ID,
+        {
+          graduation_year: null,
+        },
+      );
       expect(mockAuditLogService.record).toHaveBeenCalledWith(
         expect.objectContaining({
           diff: {
@@ -2440,7 +2449,7 @@ describe('MemberService', () => {
       await correctAs(TIERED_MEMBER.brother, USER.vicePresident, {
         display_name: 'Jonh Smith',
       });
-      expect(mockUserRepo.update).not.toHaveBeenCalled();
+      expect(mockUserRepo.correctSingleChapterProfile).not.toHaveBeenCalled();
       expect(mockAuditLogService.record).not.toHaveBeenCalled();
     });
 
@@ -2452,7 +2461,7 @@ describe('MemberService', () => {
       ).rejects.toThrow(
         'Change your own name and graduation year from your profile.',
       );
-      expect(mockUserRepo.update).not.toHaveBeenCalled();
+      expect(mockUserRepo.correctSingleChapterProfile).not.toHaveBeenCalled();
     });
 
     it('stops a chair renaming an officer', async () => {
@@ -2463,7 +2472,7 @@ describe('MemberService', () => {
       ).rejects.toThrow(
         'You can only edit the profiles of members ranked below you or at your own rank.',
       );
-      expect(mockUserRepo.update).not.toHaveBeenCalled();
+      expect(mockUserRepo.correctSingleChapterProfile).not.toHaveBeenCalled();
     });
 
     // #5900 (Paul's go, relayed by Shawn, 2026-11-23): a peer at the
@@ -2479,16 +2488,20 @@ describe('MemberService', () => {
       mockUserRepo.findById.mockResolvedValue(
         userFixture({ id: peer.user_id, graduation_year: 2026 }),
       );
-      mockUserRepo.update.mockResolvedValue(userFixture());
+      mockUserRepo.correctSingleChapterProfile.mockResolvedValue('written');
       mockRbacService.getRankContext.mockResolvedValue(
         tieredRankContext(USER.riskChair),
       );
       await service.correctProfile(peer.id, CHAPTER_ID, USER.riskChair, {
         graduation_year: 2027,
       });
-      expect(mockUserRepo.update).toHaveBeenCalledWith(peer.user_id, {
-        graduation_year: 2027,
-      });
+      expect(mockUserRepo.correctSingleChapterProfile).toHaveBeenCalledWith(
+        peer.user_id,
+        CHAPTER_ID,
+        {
+          graduation_year: 2027,
+        },
+      );
     });
 
     // #5903 opened the President's lower roles and class to an officer, not
@@ -2511,7 +2524,31 @@ describe('MemberService', () => {
           display_name: 'Someone',
         }),
       ).rejects.toThrow('This member is also in another chapter');
-      expect(mockUserRepo.update).not.toHaveBeenCalled();
+      expect(mockUserRepo.correctSingleChapterProfile).not.toHaveBeenCalled();
+    });
+
+    // #4484: an invite to another chapter redeemed after the refusal's read
+    // and before the write. The RPC re-checks under the row's lock.
+    it('refuses, and audits nothing, when another chapter joins mid-request', async () => {
+      const pending = correctAs(TIERED_MEMBER.brother, USER.president, {
+        display_name: 'Someone',
+      });
+      mockUserRepo.correctSingleChapterProfile.mockResolvedValue(
+        'other_chapter',
+      );
+      await expect(pending).rejects.toThrow(
+        'This member is also in another chapter',
+      );
+      expect(mockAuditLogService.record).not.toHaveBeenCalled();
+    });
+
+    it('answers 404, and audits nothing, when the person was deleted mid-request', async () => {
+      const pending = correctAs(TIERED_MEMBER.brother, USER.president, {
+        display_name: 'Someone',
+      });
+      mockUserRepo.correctSingleChapterProfile.mockResolvedValue('missing');
+      await expect(pending).rejects.toBeInstanceOf(NotFoundException);
+      expect(mockAuditLogService.record).not.toHaveBeenCalled();
     });
 
     it('refuses a member of another chapter', async () => {

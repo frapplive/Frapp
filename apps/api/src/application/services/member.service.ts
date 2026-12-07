@@ -1059,7 +1059,8 @@ export class MemberService {
    * An officer fixes another member's name or graduation year (#4367): a
    * typo'd name, or the class year a new member never filled in. Writes the
    * member's `users` row, which is why {@link profileEditRefusal} limits it to
-   * members of this chapter alone, and records the old and new values in the
+   * members of this chapter alone (re-checked at the write, under the row's
+   * lock, #4484), and records the old and new values in the
    * chapter audit log. A field left out is unchanged; an unchanged value
    * writes nothing.
    */
@@ -1107,7 +1108,21 @@ export class MemberService {
     }
 
     if (Object.keys(patch).length > 0) {
-      await this.userRepo.update(user.id, patch);
+      // The refusal above read memberships before this write; an invite to
+      // another chapter redeemed in between would let this chapter rename
+      // someone that chapter now shows. The RPC re-checks under the row's
+      // lock and writes in the same transaction (#4484).
+      const outcome = await this.userRepo.correctSingleChapterProfile(
+        user.id,
+        chapterId,
+        patch,
+      );
+      if (outcome === 'other_chapter') {
+        throw new ForbiddenException(IN_ANOTHER_CHAPTER_REFUSAL);
+      }
+      if (outcome === 'missing') {
+        throw new NotFoundException('User not found');
+      }
       await this.auditLogService.record({
         chapterId,
         actorUserId,
