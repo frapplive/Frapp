@@ -93,6 +93,7 @@ describe('Route declaration order — a literal route must not be swallowed by :
     listStars: jest
       .fn()
       .mockResolvedValue({ folder_ids: [], document_ids: [] }),
+    hasVisible: jest.fn().mockResolvedValue(true),
     // The `:id` route's handler is named `getOne`, but it delegates to
     // `findById` on the service — that's the call this mock must intercept
     // for the "wrong handler" assertion below to mean anything.
@@ -378,6 +379,20 @@ describe('Route declaration order — a literal route must not be swallowed by :
     expect(chapterDocumentServiceMock.listStars).toHaveBeenCalledWith(
       'member-1',
       CHAPTER_ID,
+    );
+    expect(chapterDocumentServiceMock.findById).not.toHaveBeenCalled();
+  });
+
+  it('GET /v1/documents/any reaches any, not getOne', async () => {
+    await request(app.getHttpServer())
+      .get(`${V1}/documents/any`)
+      .set('authorization', 'Bearer token')
+      .set('x-chapter-id', CHAPTER_ID)
+      .expect(200, { any: true });
+
+    expect(chapterDocumentServiceMock.hasVisible).toHaveBeenCalledWith(
+      CHAPTER_ID,
+      'member-1',
     );
     expect(chapterDocumentServiceMock.findById).not.toHaveBeenCalled();
   });

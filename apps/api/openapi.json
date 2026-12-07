@@ -19636,6 +19636,43 @@
         ]
       }
     },
+    "/v1/documents/any": {
+      "get": {
+        "operationId": "ChapterDocumentController_any_v1",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentsAnyDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Whether the caller sees at least one document",
+        "tags": [
+          "Documents"
+        ]
+      }
+    },
     "/v1/documents/types": {
       "get": {
         "operationId": "ChapterDocumentController_listTypes_v1",
@@ -28056,7 +28093,7 @@
     },
     "/v1/bootstrap": {
       "get": {
-        "description": "The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, bookmarks, roles, events, geofences, documents, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.",
+        "description": "The reads a client's first screen makes (the user, chapters, current chapter, permissions, settings, legal acceptance, What's new, channels and their unread counts, categories, notification levels, mention roles, sidebar, blocks, default background, GIF availability, bookmarks, roles, events, geofences, documents, whether any document exists, roster and the first inbox page), in one request (#4709). Each section is exactly the body of the route it names, `null` when that read failed, and absent when `include` left it out; read such a section from its own route.",
         "operationId": "BootstrapController_getBootstrap_v1",
         "parameters": [
           {
@@ -46287,6 +46324,18 @@
           "folder"
         ]
       },
+      "DocumentsAnyDto": {
+        "type": "object",
+        "properties": {
+          "any": {
+            "type": "boolean",
+            "description": "True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list"
+          }
+        },
+        "required": [
+          "any"
+        ]
+      },
       "DocumentTypeDto": {
         "type": "object",
         "properties": {
@@ -53789,6 +53838,16 @@
             "items": {
               "$ref": "#/components/schemas/ChapterDocumentDto"
             }
+          },
+          "documents_any": {
+            "nullable": true,
+            "description": "As `GET /v1/documents/any`.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DocumentsAnyDto"
+              }
+            ]
           },
           "member_roster": {
             "nullable": true,

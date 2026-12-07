@@ -75,6 +75,20 @@ export class SupabaseChapterDocumentFolderRepository implements IChapterDocument
     return data;
   }
 
+  async findRestrictedLists(
+    chapterId: string,
+  ): Promise<Pick<ChapterDocumentFolder, 'name' | 'who_can_see'>[]> {
+    return fetchAllById((after) => {
+      let query = this.supabase
+        .from('chapter_document_folders')
+        .select('id, name, who_can_see')
+        .eq('chapter_id', chapterId)
+        .not('who_can_see', 'is', null);
+      if (after !== null) query = query.gt('id', after);
+      return query.order('id', { ascending: true }).limit(PAGE_SIZE);
+    });
+  }
+
   async findByName(
     chapterId: string,
     name: string,

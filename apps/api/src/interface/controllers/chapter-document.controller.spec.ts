@@ -293,6 +293,7 @@ describe('ChapterDocumentController', () => {
     /** Reads every member makes, and stars, which are each member's own. */
     const CLASS_FLOOR = [
       'list',
+      'any',
       'listTypes',
       'previewUrls',
       'listFolders',
