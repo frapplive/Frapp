@@ -76,6 +76,11 @@ export const color = {
   fillHover: "rgba(255, 255, 255, 0.05)",
   /** A pressed or open control, and a neutral tile behind a symbol. */
   fillActive: "rgba(255, 255, 255, 0.1)",
+  /**
+   * The small round on a face's corner that names a notice's kind (R10Bell's
+   * `.kb2`): solid, so the face under it never shows through.
+   */
+  faceBadge: "#34323b",
 
   text: "#f5f5f5",
   /** Meta lines, section titles, quiet labels. */
@@ -434,6 +439,16 @@ export const size = {
   face: 28,
   faceMedium: 36,
   faceLarge: 40,
+  /**
+   * The badge on a face's corner (R10Bell's `.kb2`): its round, the ring in
+   * the colour of the surface under it that cuts it from the face, how far
+   * it sits past the face's corner, and the mark or symbol inside it.
+   */
+  faceBadge: 18,
+  /** Web draws this ring as its `border-2`; the phone reads the token. */
+  faceBadgeRing: 2,
+  faceBadgeOffset: 5,
+  faceBadgeSymbol: 10,
   /** The chapter's mark in the sidebar. */
   mark: 30,
 

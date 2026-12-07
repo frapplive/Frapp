@@ -251,6 +251,38 @@ describe("the phone's notifications", () => {
     expect(screenText(tree!)).toContain("Payment received");
   });
 
+  it("puts the kind's badge on a person's face, and draws a notice as a round tile (#6672)", async () => {
+    await draw([
+      row("a", {
+        title: "Jordan Ellis mentioned you",
+        data: {
+          target: { screen: "chat", channelId: "c1" },
+          senderId: "u2",
+          mentioned: true,
+        },
+      }),
+      row("b", {
+        title: "Payment received",
+        data: { target: { screen: "billing" } },
+      }),
+    ]);
+    const badges = tree!.root.findAll(
+      (node) => node.props.testID === "face-badge",
+    );
+    expect(badges).toHaveLength(1);
+    expect(screenText({ root: badges[0] } as ReactTestRenderer)).toBe("@");
+    const card = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Feather" &&
+        node.props.name === "credit-card",
+    );
+    let tile = card.parent;
+    while (tile && tile.props.accessibilityRole !== "image") tile = tile.parent;
+    const flat = [tile!.props.style].flat(Infinity).filter(Boolean);
+    const radius = Object.assign({}, ...flat).borderRadius;
+    expect(radius).toBeGreaterThan(100);
+  });
+
   it("marks everything read at once", async () => {
     await draw([row("a"), row("b", { data: { target: { screen: "tasks" } } })]);
     await press(NOTIFICATIONS_WORDS.markAllRead);

@@ -1,11 +1,12 @@
 import { Image } from "expo-image";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { faceInitials, faceLabel } from "@repo/validation";
 import { color, opacity, radius, size, text } from "../theme";
 import { Symbol, type SymbolName } from "./symbol";
 
 export type FaceSize = "small" | "base" | "medium" | "large";
-export type FaceShape = "person" | "thing";
+export type FaceShape = "person" | "thing" | "notice";
 
 type FaceProps = {
   /** Whose face, or what: read out, and the source of the initials. */
@@ -18,7 +19,10 @@ type FaceProps = {
    * the new tree is the member's stable slot in the `faceTint` tokens.
    */
   tint?: { fill: string; text: string } | null;
-  /** A circle is a person; a rounded square is a thing or a place. */
+  /**
+   * A circle is a person; a rounded square is a thing or a place; a notice
+   * is a thing drawn round, a notification no person is behind (R10Phones).
+   */
   shape?: FaceShape;
   /** 24, 28, 36 or 40, as web's. */
   size?: FaceSize;
@@ -30,6 +34,12 @@ type FaceProps = {
   away?: string | null;
   /** A thing's symbol, shown when it has no picture. */
   symbol?: SymbolName;
+  /**
+   * The kind's mark or symbol on the face's lower right (R10Phones' `.kb2`),
+   * drawn outside the face's clip and ringed in `pane`, the surface a
+   * group's rows sit on. Decorative: the row says the kind in words.
+   */
+  badge?: ReactNode;
 };
 
 /**
@@ -54,11 +64,12 @@ export function Face({
   size: step = "base",
   away = null,
   symbol,
+  badge,
 }: FaceProps) {
   const initials = faceInitials(name);
   const painted = tint && !symbol && !src;
   const fill = painted ? tint.fill : color.fillActive;
-  return (
+  const face = (
     <View
       accessible={Boolean(name)}
       accessibilityRole="image"
@@ -103,6 +114,26 @@ export function Face({
       ) : null}
     </View>
   );
+  if (!badge) return face;
+  return (
+    <View style={styles.badged}>
+      {face}
+      <View
+        testID="face-badge"
+        style={styles.badge}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <View style={styles.badgeInside}>
+          {typeof badge === "string" ? (
+            <Text style={styles.badgeMark}>{badge}</Text>
+          ) : (
+            badge
+          )}
+        </View>
+      </View>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -114,6 +145,23 @@ const styles = StyleSheet.create({
     borderRadius: radius.full,
   },
   thing: { borderRadius: radius.tile },
+  badged: { flexShrink: 0 },
+  badge: {
+    position: "absolute",
+    right: -size.faceBadgeOffset,
+    bottom: -size.faceBadgeOffset,
+    borderRadius: radius.full,
+    borderWidth: size.faceBadgeRing,
+    borderColor: color.pane,
+    backgroundColor: color.faceBadge,
+  },
+  badgeInside: {
+    width: size.faceBadge,
+    height: size.faceBadge,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  badgeMark: { ...text("caption", "bold"), color: color.text },
   away: { opacity: opacity.away },
   photo: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   small: { width: size.faceSmall, height: size.faceSmall },

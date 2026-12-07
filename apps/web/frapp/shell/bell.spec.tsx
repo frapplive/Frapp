@@ -167,7 +167,7 @@ describe("the bell", () => {
   });
 
   it("filters to unread, and offers the way back when nothing is", async () => {
-    state.rows = [row("1", now)];
+    state.rows = [{ ...row("1", now), data: { target: { screen: "events" } } }];
     const { user, panel } = await openBell();
     await user.click(
       within(panel).getByRole("button", { name: NOTIFICATIONS_WORDS.unread }),
@@ -190,6 +190,74 @@ describe("the bell", () => {
       }),
     );
     expect(state.markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a notice with nowhere to go, staying open, and draws no door once it is read (#6672)", async () => {
+    const billing = { target: { screen: "billing" } };
+    state.rows = [
+      { ...row("1", null), title: "Payment received", data: billing },
+    ];
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+    const { unmount } = render(<Bell onNavigate={onNavigate} />);
+    await user.click(
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Notifications" });
+    await user.click(
+      within(panel).getByRole("button", { name: /Payment received/ }),
+    );
+    expect(state.markOne).toHaveBeenCalledWith("1");
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Notifications" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    state.rows = [
+      { ...row("1", now), title: "Payment received", data: billing },
+    ];
+    const opened = await openBell();
+    expect(
+      within(opened.panel).queryByRole("button", { name: /Payment received/ }),
+    ).toBeNull();
+    expect(opened.panel).toHaveTextContent("Payment received");
+  });
+
+  it("draws a notice's symbol from the shared table, on a round tile (#6672)", async () => {
+    state.rows = [
+      {
+        ...row("1", now),
+        title: "Payment received",
+        data: { target: { screen: "billing" } },
+      },
+    ];
+    const { panel } = await openBell();
+    expect(panel.querySelector(".lucide-credit-card")).not.toBeNull();
+    expect(panel.querySelector(".lucide-bell")).toBeNull();
+    expect(panel.querySelector('[role="img"]')?.className).toContain(
+      "fr:rounded-full",
+    );
+  });
+
+  it("puts the kind's badge on a person's face, and says the kind in words (#6672)", async () => {
+    state.names = { maya: "Maya Kim" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Maya Kim mentioned you in #general",
+        body: null,
+        data: {
+          target: { screen: "chat", channelId: "c1" },
+          senderId: "maya",
+          mentioned: true,
+        },
+      },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    expect(panel.querySelector("[data-face-badge]")).toHaveTextContent("@");
+    const entry = within(panel).getAllByRole("button").at(-1)!;
+    expect(entry.textContent).toContain("Mentioned you: Maya Kim mentioned you");
   });
 
   it("says plainly when the list didn't load", async () => {

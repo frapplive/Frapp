@@ -9,6 +9,7 @@ import {
 import {
   groupNotificationsBySource,
   isTileKind,
+  NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
   NOTIFICATION_TILE_GLYPH,
@@ -18,6 +19,7 @@ import {
   splitNotificationsByDay,
   type NotificationEntry,
   type NotificationFilter,
+  type NotificationKind,
 } from "@repo/hooks/notification-rows";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
@@ -28,7 +30,7 @@ import { Screen } from "../ui/screen";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import type { SymbolName } from "../ui/symbol";
+import { Symbol, type SymbolName } from "../ui/symbol";
 import { notificationPath } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
@@ -62,6 +64,34 @@ const TILE_SYMBOLS: Record<
 };
 
 /**
+ * The symbol of a notice no person is behind: its tile's, an announcement's
+ * megaphone, or the bell for a message no member sent. Web's `noticeSymbol`.
+ */
+function noticeSymbol(kind: NotificationKind): SymbolName {
+  if (isTileKind(kind)) return TILE_SYMBOLS[NOTIFICATION_TILE_GLYPH[kind]];
+  return kind === "announcement" ? "announcement" : "notifications";
+}
+
+/**
+ * What a person's face wears on its corner for a kind (`NOTIFICATION_BADGE`):
+ * a typed mark, Messages' symbol for a direct message, Chat's for the rest,
+ * the megaphone for an announcement. A tile kind wears none. Web's
+ * `kindBadge`.
+ */
+function kindBadge(kind: NotificationKind) {
+  if (isTileKind(kind)) return undefined;
+  const badge = NOTIFICATION_BADGE[kind];
+  if ("mark" in badge) return badge.mark;
+  const name: SymbolName =
+    "announcement" in badge
+      ? "announcement"
+      : badge.glyph === "direct"
+        ? "messages"
+        : "chat";
+  return <Symbol name={name} size="badge" />;
+}
+
+/**
  * Notifications (R10Phones, "Notifications"; R15Shell for nothing unread and
  * for someone new): one inbox, opened by the bell atop Chat. Today, then
  * Earlier, newest first; what is unread is white and bold with a dot before
@@ -75,11 +105,14 @@ const TILE_SYMBOLS: Record<
  * report, an import), and one whose place this member's shell doesn't have
  * (`notificationPath`: the chapter turned Calendar off, say).
  *
+ * A person's face wears the kind's badge on its corner, and a notice no
+ * person is behind is a round tile with its kind's symbol (#6672).
+ *
  * Not built, and named in the PR: a row that carries its own action
  * (the board's Approve and Decline), which needs the backend brief (B0);
- * the kind's badge on a person's face and the tile's own colour (#6672);
- * and the bold name inside a title, which web draws and the phone's `Row`
- * has no slot for.
+ * the tile's own colour (the boards draw every tile neutral); and the bold
+ * name inside a title, which web draws and the phone's `Row` has no slot
+ * for.
  */
 export function NotificationsScreen() {
   const open = useShellNav();
@@ -147,17 +180,14 @@ export function NotificationsScreen() {
                         src={names.avatarFor(look.personId)}
                         tint={names.avatarTintFor(look.personId)}
                         size="medium"
+                        badge={kindBadge(look.kind)}
                       />
                     ) : (
                       <Face
                         name={null}
-                        shape="thing"
+                        shape="notice"
                         size="medium"
-                        symbol={
-                          isTileKind(look.kind)
-                            ? TILE_SYMBOLS[NOTIFICATION_TILE_GLYPH[look.kind]]
-                            : "notifications"
-                        }
+                        symbol={noticeSymbol(look.kind)}
                       />
                     )}
                   </View>

@@ -1,13 +1,21 @@
 "use client";
 
 import {
+  Activity,
+  Award,
   Bell as BellIcon,
   CalendarDays,
+  ChartNoAxesColumn,
   CircleCheck,
-  FileText,
+  Clock,
+  CreditCard,
+  Folder,
   Megaphone,
+  MessageCircle,
+  Send,
   type LucideIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
   useMarkNotificationRead,
@@ -16,8 +24,12 @@ import {
   useNotifications,
 } from "@repo/hooks";
 import {
+  NOTIFICATION_BADGE,
+  NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
+  NOTIFICATION_TILE_GLYPH,
   groupNotificationsBySource,
+  isTileKind,
   notificationChatTarget,
   notificationLook,
   notificationTitle,
@@ -94,13 +106,47 @@ export function entryAddress(row: NotificationRow): string | null {
   return kindPage(notificationLook(row).kind);
 }
 
-/** The symbol of a notice no person is behind. */
-const KIND_SYMBOL: Partial<Record<NotificationKind, LucideIcon>> = {
+/**
+ * Web's symbol for each glyph the shared table names
+ * (`NOTIFICATION_TILE_GLYPH`): the table says which glyph a kind wears, and
+ * this says how the new tree draws it, the same meanings as the phone's
+ * `TILE_SYMBOLS`, so a new kind fails the type check until it has one.
+ */
+const TILE_SYMBOLS: Record<
+  (typeof NOTIFICATION_TILE_GLYPH)[keyof typeof NOTIFICATION_TILE_GLYPH],
+  LucideIcon
+> = {
   tasks: CircleCheck,
   events: CalendarDays,
-  announcement: Megaphone,
-  recap: FileText,
+  billing: CreditCard,
+  points: Award,
+  service: Clock,
+  reports: ChartNoAxesColumn,
+  folder: Folder,
+  activity: Activity,
 };
+
+/**
+ * The symbol of a notice no person is behind: its tile's, an announcement's
+ * megaphone, or the bell for a message no member sent.
+ */
+function noticeSymbol(kind: NotificationKind): LucideIcon {
+  if (isTileKind(kind)) return TILE_SYMBOLS[NOTIFICATION_TILE_GLYPH[kind]];
+  return kind === "announcement" ? Megaphone : BellIcon;
+}
+
+/**
+ * What a person's face wears on its corner for a kind (`NOTIFICATION_BADGE`):
+ * a typed mark, Messages' symbol for a direct message, Chat's for the rest,
+ * the megaphone for an announcement. A tile kind wears none.
+ */
+function kindBadge(kind: NotificationKind): ReactNode {
+  if (isTileKind(kind)) return null;
+  const badge = NOTIFICATION_BADGE[kind];
+  if ("mark" in badge) return badge.mark;
+  if ("announcement" in badge) return <Megaphone />;
+  return badge.glyph === "direct" ? <Send /> : <MessageCircle />;
+}
 
 const FILTER_BASE_CLASS =
   "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-label";
@@ -110,7 +156,9 @@ const FILTER_CLASSES = {
 } as const;
 
 const NOTIFICATION_ROW_CLASS =
-  "fr:flex fr:w-full fr:cursor-pointer fr:items-start fr:gap-3 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-2 fr:py-2 fr:text-left fr:hover:bg-fill-hover";
+  "fr:flex fr:w-full fr:items-start fr:gap-3 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-2 fr:py-2 fr:text-left";
+/** A row that is a control: it opens its page, or reads an unread notice. */
+const NOTIFICATION_CONTROL_CLASS = "fr:cursor-pointer fr:hover:bg-fill-hover";
 
 /**
  * The bell and its panel (R10Bell; R15Shell for nothing unread, someone new
@@ -122,6 +170,11 @@ const NOTIFICATION_ROW_CLASS =
  * dot on what is unread; All and Unread are its two views, and Mark all
  * read is greyed when nothing is unread. A press opens the page the
  * notification belongs to and marks it read.
+ *
+ * A notification with nowhere to go (billing, a report, an import) is a
+ * control only while it is unread: the press reads it, its dot goes and the
+ * panel stays open. Once read it is a plain row, not drawn as a door, as on
+ * the phone (#6672).
  *
  * Not built, and named in the PR: a row that carries its own action
  * (R10Bell's Approve and Decline), which needs the backend brief (B0).
@@ -177,14 +230,10 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           const around = titleAroundName(title, person);
           const when = notificationWhen(row.created_at, now);
           const unread = entry.unreadIds.length > 0;
-          const Symbol = KIND_SYMBOL[look.kind] ?? BellIcon;
-          return (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => openEntry(entry)}
-              className={cn(NOTIFICATION_ROW_CLASS, FOCUS_CLASS)}
-            >
+          const Symbol = noticeSymbol(look.kind);
+          const pressable = unread || entryAddress(row) !== null;
+          const content = (
+            <>
               <span className="fr:flex fr:w-2 fr:shrink-0 fr:justify-center fr:pt-3.5">
                 {unread ? <UnreadDot /> : null}
               </span>
@@ -194,13 +243,17 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                   src={names.avatarFor(look.personId)}
                   tint={names.avatarTintFor(look.personId)}
                   size="medium"
+                  badge={kindBadge(look.kind)}
                 />
               ) : (
-                <Face name={null} shape="thing" size="medium">
+                <Face name={null} shape="notice" size="medium">
                   <Symbol aria-hidden="true" className="fr:size-icon-small" />
                 </Face>
               )}
               <span className="fr:min-w-0 fr:flex-1">
+                <span className="fr:sr-only">
+                  {NOTIFICATION_KIND_LABEL[look.kind]}:{" "}
+                </span>
                 <span className="fr:line-clamp-2 fr:text-label fr:text-text">
                   {around ? (
                     <>
@@ -226,7 +279,25 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                   {when.time}
                 </span>
               ) : null}
+            </>
+          );
+          return pressable ? (
+            <button
+              key={entry.key}
+              type="button"
+              onClick={() => openEntry(entry)}
+              className={cn(
+                NOTIFICATION_ROW_CLASS,
+                NOTIFICATION_CONTROL_CLASS,
+                FOCUS_CLASS,
+              )}
+            >
+              {content}
             </button>
+          ) : (
+            <div key={entry.key} className={NOTIFICATION_ROW_CLASS}>
+              {content}
+            </div>
           );
         })}
       </section>

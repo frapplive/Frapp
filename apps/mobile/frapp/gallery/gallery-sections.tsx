@@ -259,6 +259,26 @@ export function Controls({
           <Face name={null} size="medium" />
           <Face name={null} shape="thing" size="medium" />
         </Line>
+        <Note>
+          A notification: its kind as a badge on a face, a notice as a round tile
+        </Note>
+        <Line>
+          <Face name="Maya Kim" tint={tintOf(3)} size="medium" badge="@" />
+          <Face
+            name="Tess Vaughn"
+            tint={tintOf(1)}
+            size="medium"
+            badge={<Symbol name="messages" size="badge" />}
+          />
+          <Face
+            name="Cole Hartman"
+            tint={tintOf(2)}
+            size="medium"
+            badge={<Symbol name="announcement" size="badge" />}
+          />
+          <Face name="Dues" shape="notice" symbol="billing" size="medium" />
+          <Face name="Chapter" shape="notice" symbol="event" size="medium" />
+        </Line>
       </Section>
 
       <Section title="Chips">
