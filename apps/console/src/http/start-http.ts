@@ -18,7 +18,7 @@ import type { Viewer } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { kindTitle, rowAsker, type MoveTo, type Queue, type Released } from "../queue.js";
+import { kindTitle, rowAsker, type MoveTo, type NotReleased, type Queue, type Released, type RunningStart } from "../queue.js";
 import { atATime } from "../settings.js";
 import { canBeStarted, outOfUsage, queueRowLine, queueTileOf } from "../facts.js";
 import { clock } from "../day.js";
@@ -67,6 +67,19 @@ export function accountWhy(account: Account, at: Date): string | null {
   const words = flag.words.endsWith(".") ? flag.words : `${flag.words}.`;
   return words.startsWith(account.label) ? words : `${account.label}: ${words}`;
 }
+
+/** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
+export function tileOf(start: RunningStart, accounts: readonly Account[], flagHours: number, at: Date) {
+  const account = accounts.find((one) => one.githubId === start.accountGithubId && one.label === start.account);
+  return queueTileOf({ sentAt: start.startedAt, session: start.session, limitUntil: start.limitUntil, accountWhy: account ? accountWhy(account, at) : null, flagHours }, at, clock);
+}
+
+/** Why a release freed nothing, as the Queue page says it. */
+const RELEASE_REFUSED: Record<NotReleased["refused"], string> = {
+  not_holding: "That start no longer holds a slot.",
+  not_allowed: "Only the person who asked for a start, or the owner, releases it.",
+  not_stuck: "Only a stuck start is released: this one is not stuck.",
+};
 
 /** What a release says it kept (#7353): "Released start 370. Kept branch claude/x and PR #7319. …". */
 export function releasedWords(released: Released): string {
@@ -154,13 +167,7 @@ export function createStartRoutes(host: StartHost) {
       atATime: cap,
       owner,
       running: running.map((start) => {
-        // The tile reads the start's own tie to its session (#7196), never whether the Agents page lists that session (#7353).
-        const account = accounts.find((one) => one.githubId === start.accountGithubId && one.label === start.account);
-        const said = queueTileOf(
-          { sentAt: start.startedAt, session: start.session, limitUntil: start.limitUntil, accountWhy: account ? accountWhy(account, at) : null, flagHours: stall.flagHours },
-          at,
-          clock,
-        );
+        const said = tileOf(start, accounts, stall.flagHours, at);
         return {
           start: start.start,
           row: start.row,
@@ -404,19 +411,13 @@ export function createStartRoutes(host: StartHost) {
       const releasing = posting ? /^\/queue\/start\/(\d{1,12})\/release$/.exec(path) : null;
       if (releasing) {
         await host.requireCsrf(request, session);
-        const id = Number(releasing[1]);
-        const owner = host.isOwner(session.githubId);
-        const holding = (await queue.runningStarts()).find((one) => one.start === id);
-        // The tile's own rule says whether it is stuck, so the page and this answer cannot disagree.
-        const tile = holding ? (await queueData(session)).running.find((one) => one.start === id) : undefined;
-        if (!holding || !tile) host.json(response, 409, { problem: "That start no longer holds a slot." });
-        else if (!owner && holding.byGithubId !== session.githubId) host.json(response, 403, { problem: "Only the person who asked for a start, or the owner, releases it." });
-        else if (!tile.actions.includes("release")) host.json(response, 409, { problem: "Only a stuck start is released: this one is not stuck." });
-        else {
-          const released = await queue.release(id, { githubId: session.githubId, login: session.login, owner });
-          if (released) host.json(response, 200, { ok: true, notice: releasedWords(released) });
-          else host.json(response, 409, { problem: "That start no longer holds a slot." });
-        }
+        const [accounts, stall] = await Promise.all([starts.accounts(), stallSettings(db)]);
+        // The tile's own rule decides whether it is stuck, on the start as `release` reads it, so the page and this answer cannot disagree.
+        const released = await queue.release(Number(releasing[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, (holding) =>
+          tileOf(holding, accounts, stall.flagHours, now()).actions.includes("release"),
+        );
+        if ("refused" in released) host.json(response, released.refused === "not_allowed" ? 403 : 409, { problem: RELEASE_REFUSED[released.refused] });
+        else host.json(response, 200, { ok: true, notice: releasedWords(released) });
         return true;
       }
 

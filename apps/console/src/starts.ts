@@ -595,7 +595,7 @@ export interface QueueAsk extends StartAsk {
  * What came of adding a start to the queue: started at once, or waiting with its place in line (1 is next). `already`
  * says the row was in line before this ask: a build asked for again on the plan whose build is queued (#7187).
  */
-export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; place: number; reason: string | null; already?: true };
+export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; /** Null while it waits after an issue that is still open (#7353): it waits on that, not on a slot. */ place: number | null; reason: string | null; already?: true };
 
 export interface Started {
   id: number;

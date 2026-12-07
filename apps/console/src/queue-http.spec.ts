@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { QueueData } from "../web/routes.js";
 import { storeItems } from "./github-copy.js";
 import { newOnce } from "./once.js";
-import { setAtATime } from "./settings.js";
+import { setAtATime, setStallHours } from "./settings.js";
 import { PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, WEB, type Running } from "./testing/harness.js";
@@ -262,6 +262,40 @@ describe("the Queue's tiles and rows say what is true (#7353)", () => {
     });
     expect((await owner.queue()).running.map((one) => one.issue)).toEqual([2]);
     expect(await owner.write(`/queue/start/${startOf(3)}/release`)).toEqual({ status: 409, body: { problem: "That start no longer holds a slot." } });
+  });
+
+  it("gives Release to the person who asked for a stuck start, and reads the Settings flag time and the account's usage limit", async () => {
+    const { db, owner, signedIn, plan, connection } = await desk();
+    await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 5, NOON);
+    await db.query("insert into console.agent_tokens (token_hash, family, connection_id, kind, expires_at) values ('\\x01', '\\x01', $1, 'access', $2)", [connection, new Date(NOON.getTime() + 3_600_000)]);
+    await plan(1);
+    await plan(2);
+    const { rows: made } = await db.query<{ id: string | number; issue: number }>("select id, issue from console.agent_starts order by id");
+    const startOf = (issue: number) => Number(made.find((one) => one.issue === issue)?.id);
+    // #1 was asked for by someone else, 20 minutes ago, and never checked in; #2's session last called 70 minutes ago.
+    await db.query("update console.agent_starts set created_at = $2, by_github_id = $3, by_login = $4 where id = $1", [startOf(1), new Date(NOON.getTime() - 20 * 60_000), STRANGER.id, STRANGER.login]);
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, session_link, state, checked_in_at) values ($1, $2, 'claude', $3, $4, 2, 'https://claude.ai/code/session_02', 'working', $4)",
+      ["2".repeat(43), connection, NOON, new Date(NOON.getTime() - 70 * 60_000)],
+    );
+    // Under the default flag time it is still working; with the flag time at one hour it has had no activity.
+    expect((await owner.queue()).running.find((one) => one.issue === 2)?.words).toMatch(/^Working · last call /);
+    await setStallHours(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { flagHours: 1, releaseHours: 24 }, NOON);
+    expect((await owner.queue()).running.find((one) => one.issue === 2)).toMatchObject({ words: "No activity for 70 minutes", actions: ["release"] });
+    // Its account at its usage limit: paused, and nothing to release.
+    await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 3_600_000)]);
+    const paused = (await owner.queue()).running.find((one) => one.issue === 2);
+    expect(paused).toMatchObject({ symbol: "wt", actions: [] });
+    expect(paused?.words).toMatch(/^Paused by usage limit, carries on at /);
+
+    // The asker sees Release on their own stuck start only, and it frees the slot.
+    const asker = await signedIn(STRANGER);
+    expect((await asker.queue()).running.map((one) => [one.issue, one.actions])).toEqual([
+      [1, ["release"]],
+      [2, []],
+    ]);
+    expect((await asker.write(`/queue/start/${startOf(1)}/release`)).status).toBe(200);
+    expect((await owner.queue()).running.map((one) => one.issue)).toEqual([2]);
   });
 });
 

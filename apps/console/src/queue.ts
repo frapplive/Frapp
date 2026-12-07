@@ -27,7 +27,7 @@ import { fixRefusal, fixTarget } from "./fixes.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
-import { IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON } from "./plan-standing.js";
+import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
 import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
@@ -103,18 +103,21 @@ export interface Queue {
   cancel(id: number, who: { githubId: number; login: string; owner: boolean }): Promise<boolean>;
   /**
    * Frees the slot a start holds (#7353): it stops counting as running, and the line runs. Nothing on GitHub is touched, and a
-   * session of it that calls again carries on as before. Its asker or the owner may. Null when it holds no slot to free.
+   * session of it that calls again carries on as before. Its asker or the owner may, and only while `stuck` says so of the
+   * start as it is read here. The write is refused, too, when a session of it called after that read: it is at work again.
    */
-  release(start: number, who: { githubId: number; login: string; owner: boolean }): Promise<Released | null>;
+  release(start: number, who: { githubId: number; login: string; owner: boolean }, stuck: (holding: RunningStart) => boolean | Promise<boolean>): Promise<Released | NotReleased>;
 }
 
 /** What a release kept: the branch its session was on and that branch's pull request, when there are any. */
 export interface Released {
   start: number;
-  issue: number | null;
   branch: string | null;
   pull: number | null;
 }
+
+/** Why a release freed nothing: the start holds no slot, the person may not, or it is not stuck. */
+export type NotReleased = { refused: "not_holding" | "not_allowed" | "not_stuck" };
 
 /** "Plan", "Fix", "Investigation": a kind's word (starts.ts `kindWord`) as a row or a tile leads with it. */
 export const kindTitle = (kind: AnyKind) => {
@@ -230,9 +233,7 @@ export interface RunningStart {
 const clock = (at: Date) => `${at.toISOString().slice(11, 16)}Z`;
 
 /** A row's `after` has happened: the issue is closed, or a pull request that closes it merged. */
-const AFTER_MET =
-  "(q.after_issue is null or exists (select 1 from console.github_items a where a.number = q.after_issue and a.state <> 'open') " +
-  "or exists (select 1 from console.github_items m where m.is_pull and m.merged_at is not null and m.closes @> to_jsonb(array[q.after_issue])))";
+const AFTER_MET = afterMet("q");
 
 interface QueueRecord {
   id: string | number;
@@ -267,8 +268,8 @@ interface QueueRecord {
 const SELECT =
   `select q.*, i.title, ${AFTER_MET} as after_met, ` +
   "(select min(p.number) from console.github_items p where q.after_issue is not null and p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[q.after_issue])) as after_pull, " +
-  // A row whose `after` has not happened waits on that, not on a slot, so it takes no place.
-  `case when q.state in ('waiting', 'starting') and ${AFTER_MET} then row_number() over (partition by q.state in ('waiting', 'starting') and ${AFTER_MET} order by q.position, q.id) end as place, ` +
+  // A row whose `after` has not happened waits on that, not on a slot, so it takes no place (plan-standing.ts `PLACE`).
+  `${PLACE} as place, ` +
   // The card a build's yes is given on (the newest open one of its plan), as starts.ts reads a plan's card.
   "case when q.state = 'needs_yes' then (select c.id from console.agent_cards c where c.plan_id = q.plan_id and c.state = 'open' order by c.id desc limit 1) end as card " +
   "from console.agent_queue q left join console.github_items i on i.number = q.issue ";
@@ -291,7 +292,7 @@ const toRow = (row: QueueRecord): QueueRow => ({
   state: row.state,
   reason: row.reason,
   startId: num(row.start_id),
-  place: (row.state === "waiting" || row.state === "starting") && row.after_met !== false ? num(row.place) : null,
+  place: num(row.place),
   card: num(row.card),
   createdAt: new Date(row.created_at),
 });
@@ -712,7 +713,7 @@ export function createQueue({
         // since a second yes is handed the first's (#7187), and the first to finish clears what came of it: the row says it.
         if (row?.state === "needs_yes") throw new NotStarted(row.reason ?? "The build did not start. It needs a yes again.");
         changed();
-        return { state: "waiting", row: id, place: row?.place ?? 1, reason: row?.reason ?? null, ...(already ? { already: true as const } : {}) };
+        return { state: "waiting", row: id, place: row ? row.place : 1, reason: row?.reason ?? null, ...(already ? { already: true as const } : {}) };
       } finally {
         wanted.delete(id);
         outcomes.delete(id);
@@ -790,15 +791,20 @@ export function createQueue({
       changed();
       return true;
     },
-    async release(start, who) {
+    async release(start, who, stuck) {
       const holding = (await runningStarts()).find((one) => one.start === start);
-      if (!holding || (!who.owner && holding.byGithubId !== who.githubId)) return null;
+      if (!holding) return { refused: "not_holding" };
+      if (!who.owner && holding.byGithubId !== who.githubId) return { refused: "not_allowed" };
+      if (!(await stuck(holding))) return { refused: "not_stuck" };
+      // Only if no session of it called since the read above: one that tied itself or called again meanwhile is at work, not stuck.
       const { rows } = await db.query<{ id: string | number }>(
-        "update console.agent_starts set released_at = $2, released_by_login = $3 where id = $1 and released_at is null returning id",
-        [start, now(), who.login],
+        "update console.agent_starts s set released_at = $2, released_by_login = $3 where s.id = $1 and s.released_at is null " +
+          `and not exists (select 1 from console.agent_sessions g where ${SESSION_OF} and ($4::timestamptz is null or g.last_seen_at > $4::timestamptz)) returning s.id`,
+        [start, now(), who.login, holding.session ? holding.session.lastSeenAt : null],
       );
-      if (!rows[0]) return null;
-      // What was kept: the branch its tied session checked in on, and that branch's pull request, else the open one that closes its issue.
+      if (!rows[0]) return { refused: "not_stuck" };
+      // A fix's start is on its pull request itself; any other start kept its session's branch and that branch's pull request,
+      // else the open one that closes its issue.
       const { rows: kept } = await db.query<{ branch: string | null; pull: number | string | null }>(
         "select g.branch, coalesce(" +
           "(select max(d.number) from console.github_pulls d join console.github_items p on p.number = d.number and p.is_pull where g.branch is not null and d.head_ref = g.branch and p.state = 'open'), " +
@@ -806,7 +812,7 @@ export function createQueue({
           "from (select $2::text as id) w left join console.agent_sessions g on g.id = w.id",
         [holding.issue, holding.session?.id ?? null],
       );
-      const released: Released = { start, issue: holding.issue, branch: kept[0]?.branch ?? null, pull: num(kept[0]?.pull ?? null) };
+      const released: Released = { start, branch: kept[0]?.branch ?? null, pull: holding.kind === "chore" ? holding.issue : num(kept[0]?.pull ?? null) };
       await audit(db, "start_released", who, { start, kind: holding.kind, issue: holding.issue, account: holding.account, branch: released.branch, pull: released.pull });
       changed();
       // The slot it held is free: the next row takes it.

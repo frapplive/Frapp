@@ -288,10 +288,15 @@ describe("the Queue page", () => {
   it("releases a stuck tile: posts, says what was kept, and draws the slot free", async () => {
     const stuck = { ...QUEUE.running[1]!, start: 3, row: 9, words: "Did not check in", symbol: "bad" as const, reason: "Sent at Dec 7, 15:00. No session of it has reached the console.", actions: ["release" as const] };
     const { asked } = await opened({ ...QUEUE, running: [QUEUE.running[0]!, stuck] });
+    // A second press while the first is on its way sends nothing.
+    fireEvent.click(screen.getByRole("button", { name: /^Release/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Release/ }));
     expect((await screen.findByRole("status")).textContent).toBe("Released start 3. Kept branch claude/x and PR #7319. Its slot is free; if its session calls again, it carries on.");
     await waitFor(() => expect(document.querySelectorAll(".tile.free")).toHaveLength(4));
     expect(posts(asked)).toEqual(["POST /queue/start/3/release"]);
+    // The next change says its own outcome: the release's notice goes.
+    fireEvent.click(screen.getByRole("button", { name: "Remove: #7 Issue 7" }));
+    await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   });
 
   it("says why when a release is refused", async () => {

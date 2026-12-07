@@ -840,7 +840,7 @@ describe("the Queue page's tiles and rows (#7353)", () => {
       [{ session: { lastSeenAt: minutesAgo(5), state: "working" }, limitUntil: minutesAgo(1) }, "working", "Working · last call 20:55", null],
       // Silent for the flag time.
       [{ session: { lastSeenAt: minutesAgo(200), state: "working" } }, "no_activity", "No activity for 3 hours", "Its session last called at 17:40 and last checked in working."],
-      [{ session: { lastSeenAt: minutesAgo(70), state: null }, flagHours: 1 }, "no_activity", "No activity for 70 min", "Its session last called at 19:50."],
+      [{ session: { lastSeenAt: minutesAgo(70), state: null }, flagHours: 1 }, "no_activity", "No activity for 70 minutes", "Its session last called at 19:50."],
       // No session past LIVE_MINUTES: the account's own reason, else Did not check in.
       [{ accountWhy: "Burner has not picked up a start since December 7 at 3:10 PM." }, "not_picked_up", "Not picked up", "Burner has not picked up a start since December 7 at 3:10 PM."],
       [{}, "did_not_check_in", "Did not check in", "Sent at 20:00. No session of it has reached the console."],
@@ -885,7 +885,10 @@ describe("the Queue page's tiles and rows (#7353)", () => {
     expect(queueRowWords({ ...row, after: 7175, place: 2 })).toBe("Waiting for a free slot, number 2 in line.");
     expect(queueRowWords({ ...row, place: 1 })).toBe("Waiting for a free slot, number 1 in line.");
     expect(queueRowWords(row)).toBe("Waiting for a free slot.");
-    expect(queueRowWords({ ...row, state: "needs_yes", after: 1, afterMet: false })).toBe("Needs your yes");
+    expect(queueRowWords({ ...row, state: "needs_yes" })).toBe("Needs your yes");
+    // Once let go it still waits on its `after`, and says so now.
+    expect(queueRowWords({ ...row, state: "needs_yes", after: 7175, afterMet: false, afterPull: 7256 })).toBe("Needs your yes · then waiting on #7175 to merge (PR #7256)");
+    expect(queueRowWords({ ...row, state: "held", after: 8, afterMet: false })).toBe("Held · then waiting on #8 to close");
     expect(queueRowWords({ ...row, state: "held" })).toBe("Held");
     expect(queueRowWords({ ...row, state: "starting" })).toBe("Starting now");
     // The runner's reason follows a waiting row's words, never another's.

@@ -34,7 +34,7 @@ export function reordered(line: readonly Waiting[], id: number, place: Place): W
  * One slot that holds a start. It opens its agent's page once a session is tied to it; until then it is not a link, so no
  * press goes nowhere. A stuck tile says why in one line, and offers Release when the server says this reader may (#7353).
  */
-function RunningTile({ tile, marked, onRelease }: { tile: Tile; marked: boolean; onRelease: (tile: Tile) => void }) {
+function RunningTile({ tile, marked, onRelease, busy }: { tile: Tile; marked: boolean; onRelease: (tile: Tile) => void; busy: boolean }) {
   const inner = (
     <>
       <StatusMark symbol={tile.symbol} word={tile.words} />
@@ -59,7 +59,7 @@ function RunningTile({ tile, marked, onRelease }: { tile: Tile; marked: boolean;
         </Link>
       )}
       {tile.actions.includes("release") ? (
-        <Button quiet label={`Release the slot of ${tile.kind} on ${subject(tile)}`} onPress={() => onRelease(tile)}>
+        <Button quiet label={`Release the slot of ${tile.kind} on ${subject(tile)}`} onPress={() => onRelease(tile)} disabled={busy}>
           Release
         </Button>
       ) : null}
@@ -81,6 +81,8 @@ export function QueuePage() {
   const { data, isError } = useQuery(queryOf<QueueData>(QUEUE_READ));
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The start a Release is on its way for: its button is off until the console answers, so a second press sends nothing.
+  const [releasing, setReleasing] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<{ id: number; below: boolean } | null>(null);
   // The row whose grip takes the keyboard back once the line is drawn in its new order.
@@ -115,6 +117,7 @@ export function QueuePage() {
     await client.cancelQueries({ queryKey: QUEUE_READ.key });
     const before = client.getQueryData<QueueData>(QUEUE_READ.key);
     setProblem(null);
+    setNotice(null);
     if (before) client.setQueryData<QueueData>(QUEUE_READ.key, { ...before, line: drawn(before.line) });
     if (focus !== null) setHeld({ id: focus });
     let said: string | null = null;
@@ -137,6 +140,8 @@ export function QueuePage() {
   };
   /** Frees a stuck tile's slot; the server says what it kept, or why it did not. */
   const release = async (tile: Tile) => {
+    if (releasing !== null) return;
+    setReleasing(tile.start);
     setProblem(null);
     setNotice(null);
     try {
@@ -148,6 +153,7 @@ export function QueuePage() {
       setProblem("Not released. The console did not answer.");
     }
     await client.invalidateQueries({ queryKey: QUEUE_READ.key });
+    setReleasing(null);
   };
   const remove = (row: Waiting) => void send(`/queue/${row.id}/cancel`, {}, (now) => now.filter((one) => one.id !== row.id), "Not removed.");
 
@@ -203,7 +209,7 @@ export function QueuePage() {
             <h2 className="sec">Running</h2>
             <div className="tiles">
               {running.map((tile) => (
-                <RunningTile key={tile.start} tile={tile} marked={landed !== null && tile.row === landed} onRelease={(one) => void release(one)} />
+                <RunningTile key={tile.start} tile={tile} marked={landed !== null && tile.row === landed} onRelease={(one) => void release(one)} busy={releasing !== null} />
               ))}
               {Array.from({ length: free }, (_, index) => (
                 <div key={`free-${index}`} className="tile free">

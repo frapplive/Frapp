@@ -259,7 +259,7 @@ export const planApproved = (plan: { state: string; decidedAt: unknown }) => pla
  */
 export type PlanStanding =
   | { kind: "waits" }
-  | { kind: "queued"; row: number; place: number }
+  | { kind: "queued"; row: number; /** Null while the build waits after an issue still open (#7353). */ place: number | null }
   | { kind: "held"; row: number }
   | { kind: "starting"; row: number }
   | { kind: "no_build" };
@@ -276,7 +276,7 @@ export interface StandingRecord {
 /** Where a waiting plan stands, from the columns above. */
 export function standingOf(record: StandingRecord): PlanStanding {
   const row = Number(record.line_row);
-  if (record.line_state === "waiting") return { kind: "queued", row, place: Math.max(1, Number(record.line_place ?? 1)) };
+  if (record.line_state === "waiting") return { kind: "queued", row, place: record.line_place === null ? null : Math.max(1, Number(record.line_place)) };
   if (record.line_state === "starting") return { kind: "starting", row };
   if (record.line_state === "held") return { kind: "held", row };
   // A row waiting for a yes beside a card answered with no build is a build given back since (starts.ts `giveBack`): it needs a yes again.
@@ -292,7 +292,7 @@ export const waitsForYes = (standing: PlanStanding | null | undefined) => (stand
 /** The standing as a status symbol and a short label, the same on every page. */
 export function standingWords(plan: number, standing: PlanStanding | null | undefined): { words: string; symbol: "wt" | "hand" | "run" | "off" } {
   const at = standing ?? WAITS;
-  if (at.kind === "queued") return { words: `Build queued, place ${at.place}`, symbol: "wt" };
+  if (at.kind === "queued") return { words: at.place === null ? "Build queued, waiting on another issue first" : `Build queued, place ${at.place}`, symbol: "wt" };
   if (at.kind === "held") return { words: "Build held in the queue", symbol: "hand" };
   if (at.kind === "starting") return { words: "Build starting", symbol: "run" };
   if (at.kind === "no_build") return { words: "Closed, no build", symbol: "off" };
@@ -506,11 +506,14 @@ const isOpenPull = (pull: PullAt | null) => pull?.state === "open" || pull?.stat
 const firstLine = (text: string) => text.split("\n")[0]?.trim() ?? "";
 
 /** "no call for 40 minutes", "no call for 3 hours": how long a session that says it is working has been silent. */
-function silentFor(lastSeenAt: Date, now: Date): string {
-  const minutes = Math.max(0, Math.floor((now.getTime() - lastSeenAt.getTime()) / 60_000));
-  if (minutes < 120) return `no call for ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
-  return `no call for ${Math.floor(minutes / 60)} hours`;
+/** "45 minutes", "3 hours": how long since `since`, in whole minutes under two hours and whole hours past that. */
+function lengthSince(since: Date, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000));
+  if (minutes < 120) return `${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  return `${Math.floor(minutes / 60)} hours`;
 }
+
+const silentFor = (lastSeenAt: Date, now: Date) => `no call for ${lengthSince(lastSeenAt, now)}`;
 
 /**
  * Whether nothing more is expected of the agent: its pull request merged or
@@ -672,13 +675,6 @@ export interface TileSaid {
   actions: readonly TileAction[];
 }
 
-/** "3 hours", "45 min": how long a session has made no call, as a tile says it. */
-function idleFor(since: Date, now: Date): string {
-  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000));
-  if (minutes < 120) return `${minutes} min`;
-  return `${Math.floor(minutes / 60)} hours`;
-}
-
 /**
  * The one rule for a running start's tile (#7353), in this order. With a tied
  * session: a build that checked in waiting for review is that; one whose
@@ -696,7 +692,7 @@ export function queueTileOf(facts: TileFacts, now: Date, clock: (at: Date) => st
     if (facts.limitUntil && facts.limitUntil.getTime() > now.getTime())
       return said("paused", `${QUEUE_TILE_WORD.paused}, carries on at ${clock(facts.limitUntil)}`, "wt", "Its account is at its usage limit. The session carries on by itself once the limit lifts.");
     if (pastFlagTime(session.lastSeenAt, now, facts.flagHours))
-      return said("no_activity", `${QUEUE_TILE_WORD.no_activity} for ${idleFor(session.lastSeenAt, now)}`, "bad", `Its session last called at ${clock(session.lastSeenAt)}${session.state ? ` and last checked in ${session.state.replace(/_/g, " ")}` : ""}.`);
+      return said("no_activity", `${QUEUE_TILE_WORD.no_activity} for ${lengthSince(session.lastSeenAt, now)}`, "bad", `Its session last called at ${clock(session.lastSeenAt)}${session.state ? ` and last checked in ${session.state.replace(/_/g, " ")}` : ""}.`);
     return said("working", `${QUEUE_TILE_WORD.working} · last call ${clock(session.lastSeenAt)}`, "run", null);
   }
   if (isLive(facts.sentAt, now)) return said("starting", QUEUE_TILE_WORD.starting, "run", null);
@@ -726,10 +722,11 @@ export interface RowFacts {
  * "Waiting for a free slot" is only for a row a slot is all it lacks.
  */
 export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull">): string {
-  if (row.state === "needs_yes") return "Needs your yes";
-  if (row.state === "held") return "Held";
+  const waitsOn = row.after !== null && !row.afterMet ? (row.afterPull !== null ? `Waiting on #${row.after} to merge (PR #${row.afterPull})` : `Waiting on #${row.after} to close`) : null;
+  // A build that needs a yes, or a held row, says so first, and then what it will still wait on once it is let go.
+  if (row.state === "needs_yes" || row.state === "held") return `${row.state === "held" ? "Held" : "Needs your yes"}${waitsOn ? ` · then ${waitsOn.charAt(0).toLowerCase()}${waitsOn.slice(1)}` : ""}`;
   if (row.state === "starting") return "Starting now";
-  if (row.after !== null && !row.afterMet) return row.afterPull !== null ? `Waiting on #${row.after} to merge (PR #${row.afterPull})` : `Waiting on #${row.after} to close`;
+  if (waitsOn) return waitsOn;
   return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
 }
 
