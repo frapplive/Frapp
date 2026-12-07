@@ -79,6 +79,12 @@ vi.mock("@repo/hooks", async () =>
       useViewerUserId: () => null,
       useUpdateRole: idleMutation,
       useUpdateRoleTier: idleMutation,
+      useMeetingTemplate: () => ({
+        data: { sections: ["attendance", "notes"] },
+        isPending: false,
+        isError: false,
+      }),
+      useSetMeetingTemplate: idleMutation,
     },
   }),
 );
@@ -452,6 +458,43 @@ describe("Settings shows each viewer what they can use", () => {
     expect(
       screen.getByText(/^Off\. The Reports tool is hidden/),
     ).toBeInTheDocument();
+  });
+
+  it("offers Meetings' sections while Meetings is on", () => {
+    permissions.current = ["*"];
+    search.current = "tab=meetings";
+    render(<SettingsPage />);
+    expect(
+      screen.getByRole("link", { name: /sections in the minutes/i }),
+    ).toBeInTheDocument();
+  });
+
+  // `PUT /v1/meetings/template` carries `@RequireModule('meetings')`, so a
+  // switch drawn while the module is off could only fail (#5634).
+  it("offers no Meetings sections, and no switches, while Meetings is off", () => {
+    permissions.current = ["*"];
+    search.current = "tab=meetings&page=sections";
+    currentChapter.current = {
+      ...currentChapter.current,
+      enabled_modules: { meetings: false },
+    };
+    render(<SettingsPage />);
+    expect(
+      screen.queryByRole("link", { name: /sections in the minutes/i }),
+    ).toBeNull();
+    expect(screen.queryByText("Sections in the minutes")).toBeNull();
+    expect(screen.getAllByRole("switch")).toHaveLength(1);
+  });
+
+  // The template routes take `members:view` too (`MeetingController`).
+  it("offers no Meetings sections to a config editor without members:view", () => {
+    permissions.current = ["chapter-config:view", "chapter-config:manage"];
+    search.current = "tab=meetings&page=sections";
+    render(<SettingsPage />);
+    expect(
+      screen.queryByRole("link", { name: /sections in the minutes/i }),
+    ).toBeNull();
+    expect(screen.queryByText("Sections in the minutes")).toBeNull();
   });
 
   it("drops a tools-only viewer's page when its tool's module is off", () => {

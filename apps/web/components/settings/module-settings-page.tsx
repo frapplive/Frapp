@@ -54,13 +54,6 @@ type Props = {
   canEditRoles?: boolean;
   /** A line on one permission's Who can page, by permission. */
   permissionNotes?: Readonly<Record<string, ReactNode>>;
-  /**
-   * Focus the switch on mount: chat's ops-setup nudge (#492) lands an officer
-   * here to turn the module on.
-   */
-  focusSwitch?: boolean;
-  /** Called once focus landed, so the page latches the deep link. */
-  onSwitchFocused?: (moduleKey: string) => void;
 };
 
 /**
@@ -90,20 +83,10 @@ export function ModuleSettingsPage({
   canSeeWhoCan,
   canEditRoles = false,
   permissionNotes,
-  focusSwitch = false,
-  onSwitchFocused,
 }: Props) {
+  // Settings search's anchor (`module-<key>` in `settings-search.ts`): the
+  // search and chat's ops-setup nudge both land here through `?setting=`.
   const switchId = `settings-module-${module.key}-switch`;
-  useEffect(() => {
-    if (!focusSwitch) return;
-    const control = document.getElementById(switchId);
-    if (!control) return;
-    // Focus, then center: a keyboard or screen-reader officer arriving from
-    // the nudge lands on the control they were sent to, not on the body.
-    control.focus({ preventScroll: true });
-    control.scrollIntoView?.({ block: "center", behavior: "smooth" });
-    onSwitchFocused?.(module.key);
-  }, [focusSwitch, onSwitchFocused, module.key, switchId]);
 
   // Back from one of its pages, focus returns to the row that opened it, as
   // it would on a page that never went away.

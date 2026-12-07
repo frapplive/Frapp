@@ -1,5 +1,6 @@
 import {
   CHAPTER_LOGS_PERMISSIONS,
+  SEMESTER_ROLLOVER_PERMISSIONS,
   can,
   canAll,
   canAny,
@@ -131,15 +132,16 @@ export const SETTINGS_TOOLS: readonly SettingsTool[] = [
 const CHAPTER_CONFIG_VIEW = "chapter-config:view";
 
 /**
- * Tabs a holder of something other than `chapter-config:view` can still use.
- * The Roles tab needs no config read (`customization.md` § Roles Tab). The
- * Semester tab's rollover card is gated on `semester:rollover` alone and is
- * the only web surface for a rollover, a grant a custom role can carry on
- * its own.
+ * Tabs a holder of something other than `chapter-config:view` can still use,
+ * by holding every grant listed. The Roles tab needs no config read
+ * (`customization.md` § Roles Tab). The Semester tab's rollover card is the
+ * only web surface for a rollover, which takes `members:view` as well as
+ * `semester:rollover` (`SEMESTER_ROLLOVER_PERMISSIONS`); a custom role
+ * holding `semester:rollover` alone would get a tab whose card it can't see.
  */
 const TAB_EXTRA_PERMISSIONS: Readonly<Record<string, readonly string[]>> = {
   roles: ["roles:manage"],
-  semester: ["semester:rollover"],
+  semester: SEMESTER_ROLLOVER_PERMISSIONS,
 };
 
 /**
@@ -201,9 +203,10 @@ export function isSettingsTabVisible(
   }
   const only = TAB_ONLY_PERMISSIONS[tab];
   if (only) return canAny(only, permissions);
-  return canAny(
-    [CHAPTER_CONFIG_VIEW, ...(TAB_EXTRA_PERMISSIONS[tab] ?? [])],
-    permissions,
+  const extra = TAB_EXTRA_PERMISSIONS[tab];
+  return (
+    can(CHAPTER_CONFIG_VIEW, permissions) ||
+    (extra !== undefined && canAll(extra, permissions))
   );
 }
 
@@ -245,14 +248,14 @@ export function hasSettingsDestination(
 ): boolean {
   if (permissions === undefined) return false;
   if (permissions === null) return true;
-  const anyTab = canAny(
-    [
-      CHAPTER_CONFIG_VIEW,
-      ...Object.values(TAB_EXTRA_PERMISSIONS).flat(),
-      ...Object.values(TAB_ONLY_PERMISSIONS).flat(),
-    ],
-    permissions,
-  );
+  const anyTab =
+    canAny(
+      [CHAPTER_CONFIG_VIEW, ...Object.values(TAB_ONLY_PERMISSIONS).flat()],
+      permissions,
+    ) ||
+    Object.values(TAB_EXTRA_PERMISSIONS).some((extra) =>
+      canAll(extra, permissions),
+    );
   return (
     anyTab || visibleSettingsTools(permissions, isModuleEnabled).length > 0
   );

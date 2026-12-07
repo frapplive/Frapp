@@ -123,6 +123,7 @@ export function ModuleSettingsScreen() {
     : isModuleEnabled(tab.chapterQuery.data?.enabled_modules, key);
   const canSeeWhoCan = can("members:view", permissions);
   const rushReads = on && rushPipelineAccess(permissions).view;
+  const meetingSections = on && canSeeWhoCan;
   // A recruitment chair without `chapter-config:view` still runs the
   // interest form, stages and tags from the phone (#5977): Recruitment's
   // screen opens for them with its own rows, its switch read-only, and none
@@ -182,9 +183,10 @@ export function ModuleSettingsScreen() {
         />
       );
     }
-    // The template's read needs `members:view` (`MeetingController`).
+    // The template's routes need `members:view` and the module on
+    // (`MeetingController`): with Meetings off every flip is refused (#5634).
     if (key === "meetings" && page === "sections") {
-      return canSeeWhoCan ? (
+      return meetingSections ? (
         <MeetingSectionsPage canManage={tab.canManage} />
       ) : null;
     }
@@ -274,7 +276,7 @@ export function ModuleSettingsScreen() {
               patch={patch}
             />
           ) : null}
-          {key === "meetings" && canSeeWhoCan ? (
+          {key === "meetings" && meetingSections ? (
             <MeetingSectionsRow onOpen={() => open("sections")} />
           ) : null}
           {key === "rush" ? (

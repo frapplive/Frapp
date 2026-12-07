@@ -1,5 +1,6 @@
 import {
   CHAPTER_LOGS_PERMISSIONS,
+  SEMESTER_ROLLOVER_PERMISSIONS,
   canAll,
   isBetaOffModule,
   type PhoneSettingsPage,
@@ -508,8 +509,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       "archive semester",
       "promote new members",
     ],
-    // The rollover controller also carries `members:view` on its class.
-    requires: ["members:view", "semester:rollover"],
+    requires: SEMESTER_ROLLOVER_PERMISSIONS,
     web: { page: "semester", anchor: "settings-start-a-new-semester" },
   },
   {
@@ -706,7 +706,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     // turn off, so its page opens at the top and offers no switch words.
     const alwaysOn = module.alwaysOn;
     return {
-      id: `module-${module.key}`,
+      id: moduleSettingId(module.key),
       label: module.label,
       area: "chapter",
       section: "Modules",
@@ -880,7 +880,9 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     area: "chapter",
     section: "Meetings",
     keywords: ["minutes template", "agenda", "officer reports", "minutes"],
-    requires: CONFIG,
+    // `MeetingController` carries `members:view` on its class, and both
+    // clients draw the sections only with it (#5634).
+    requires: [...CONFIG, "members:view"],
     // The template's write is refused while Meetings is off.
     module: "meetings",
     web: {
@@ -1119,6 +1121,15 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
 const BY_ID: ReadonlyMap<string, SettingEntry> = new Map(
   SETTINGS_INDEX.map((entry) => [entry.id, entry]),
 );
+
+/**
+ * A module's entry: its page, lit at its switch. Settings search, chat's
+ * ops-setup nudge and old `?module=` links all land on a module's switch
+ * through it (#5634).
+ */
+export function moduleSettingId(moduleKey: string): string {
+  return `module-${moduleKey}`;
+}
 
 export function settingEntryById(
   id: string | null | undefined,
