@@ -1,5 +1,17 @@
 import { useTrackCurrentPathname } from "@/lib/current-pathname";
-import { Redirect, Stack, type ErrorBoundaryProps } from "expo-router";
+import {
+  Redirect,
+  Stack,
+  useGlobalSearchParams,
+  usePathname,
+  type ErrorBoundaryProps,
+} from "expo-router";
+import { checkInTargetFrom } from "@repo/validation";
+import { useEffect, useRef } from "react";
+import {
+  clearPendingCheckIn,
+  rememberPendingCheckIn,
+} from "@/lib/events/pending-check-in";
 import { AppErrorScreen, stackScreenLayout } from "@/components/route-error";
 import { SCREEN_TITLES } from "@/lib/back-target";
 import { resolveAuthGate } from "@/lib/auth-gate";
@@ -42,6 +54,25 @@ export default function AppLayout() {
   useTrackCurrentPathname();
   const { status, chapterId, isChapterResolving } = useAuthSession();
   const { tokens } = useFrappTheme();
+  const pathname = usePathname();
+  const params = useGlobalSearchParams<{
+    event?: string | string[];
+    t?: string | string[];
+  }>();
+
+  // A member signed out here (a sign-out, or a session the server ended)
+  // leaves nothing for whoever signs in next: only a link opened while signed
+  // out is kept across sign-in (#4767). The sign-in branch below keeps the
+  // link as it renders; this runs after it and drops one kept by a sign-out.
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (status === "authenticated") {
+      wasSignedIn.current = true;
+    } else if (status === "unauthenticated" && wasSignedIn.current) {
+      wasSignedIn.current = false;
+      clearPendingCheckIn();
+    }
+  }, [status]);
 
   const destination = resolveAuthGate({
     status,
@@ -56,6 +87,13 @@ export default function AppLayout() {
   }
 
   if (destination === "sign-in") {
+    // A check-in link scanned while signed out waits for the sign-in, and
+    // the `(auth)` gate opens it after (#4767). Nothing else is kept.
+    const checkIn =
+      pathname === "/check-in"
+        ? checkInTargetFrom(params.event, params.t)
+        : null;
+    if (checkIn) rememberPendingCheckIn(checkIn);
     return <Redirect href="/(auth)/sign-in" />;
   }
 

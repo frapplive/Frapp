@@ -90,8 +90,14 @@ export type ListedChannel = {
  */
 export function ChannelList({
   onOpen,
+  holding = false,
 }: {
   onOpen: (channelId: string) => void;
+  /**
+   * Keeps the skeleton up while launch may still open the last channel
+   * over the list (`launch-channel.ts`), so the list never flashes first.
+   */
+  holding?: boolean;
 }) {
   const channelsQuery = useChannels();
   const categoriesQuery = useCategories();
@@ -183,7 +189,7 @@ export function ChannelList({
     </View>
   );
 
-  if (channelsQuery.data === undefined) {
+  if (channelsQuery.data === undefined || holding) {
     const body = channelsQuery.isError ? (
       <View style={styles.inset}>
         <ErrorCard

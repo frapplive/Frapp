@@ -147,6 +147,7 @@ function draw(entry: ChatMessage, kit: Partial<RowKit> = {}) {
     viewerId: VIEWER,
     authorOf: () => ({ name: "Elias Brandt", src: null, tint: null }),
     nameOf: (id) => `Person ${id}`,
+    reactionsOf: (message) => message.reactions,
     quoteOf: () => null,
     menuOf: () => [],
     canReply: true,

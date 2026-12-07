@@ -134,8 +134,12 @@ vi.mock("./push-registration", async (importOriginal) => {
 const { usePushRuntime } = await import("./use-push-runtime");
 const { Alert } = await import("react-native");
 const { notifyPushPermissionGranted } = await import("./push-token-lifecycle");
-const { claimChatLaunch, resetChatLaunchForTests } =
-  await import("@/lib/chat/last-channel");
+const {
+  claimChatLaunch,
+  claimNewFrappLaunch,
+  resetChatLaunchForTests,
+  takeChatLaunch,
+} = await import("@/lib/chat/last-channel");
 
 beforeEach(() => {
   mockState.isAuthenticated = false;
@@ -291,6 +295,16 @@ describe("usePushRuntime and the chat launch jump", () => {
     renderHook(() => usePushRuntime());
     expect(mockState.launchResponse).toBeNull();
     expect(claimChatLaunch()).toBe(false);
+  });
+
+  it("a tap that launched the app also keeps the new Frapp from jumping, even when launch moves there after it (#7153)", () => {
+    mockState.launchResponse = {
+      notification: { request: { content: { data: {} } } },
+    };
+    renderHook(() => usePushRuntime());
+    // The switch's read answers after the tap was taken.
+    takeChatLaunch();
+    expect(claimNewFrappLaunch()).toBe(false);
   });
 
   it("leaves the jump to chat home when no tap launched the app", () => {
@@ -458,7 +472,10 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
     const { rerender } = renderHook(() => usePushRuntime());
 
     await waitFor(() =>
-      expect(mockState.selectChapter).toHaveBeenCalledWith("chap-x", expect.anything()),
+      expect(mockState.selectChapter).toHaveBeenCalledWith(
+        "chap-x",
+        expect.anything(),
+      ),
     );
     // Nothing goes out under the chapter the phone is leaving.
     expect(mockState.markRead).not.toHaveBeenCalled();
@@ -593,9 +610,9 @@ describe("usePushRuntime opens a push from another chapter (#3805)", () => {
       ),
     );
     expect(mockState.router.dismissTo).toHaveBeenCalledWith("/");
-    expect(
-      mockState.router.dismissTo.mock.invocationCallOrder[0],
-    ).toBeLessThan(mockState.router.push.mock.invocationCallOrder[0]!);
+    expect(mockState.router.dismissTo.mock.invocationCallOrder[0]).toBeLessThan(
+      mockState.router.push.mock.invocationCallOrder[0]!,
+    );
   });
 
   it("holds a newer tap from the active chapter until the switch out has answered", async () => {
@@ -765,7 +782,10 @@ describe("usePushRuntime acts on Approve / Decline on an excuse push (#4686)", (
     const { rerender } = renderHook(() => usePushRuntime());
 
     await waitFor(() =>
-      expect(mockState.selectChapter).toHaveBeenCalledWith("chap-1", expect.anything()),
+      expect(mockState.selectChapter).toHaveBeenCalledWith(
+        "chap-1",
+        expect.anything(),
+      ),
     );
     expect(mockState.decide).not.toHaveBeenCalled();
 

@@ -116,14 +116,24 @@ export const SHELL_PATHS = {
  * today's thread (`app/(app)/chat.tsx`) until a later step of #6851 points
  * it here.
  */
-export function channelPath(channelId: string, messageId?: string): string {
+export function channelPath(
+  channelId: string,
+  messageId?: string,
+  options?: { landing?: boolean },
+): string {
   const path = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
   // A message to go to as it opens (#6993): a link's, or a search hit's in
   // another conversation.
-  return messageId
+  const withMessage = messageId
     ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
     : path;
+  // The launch jump to the last channel lands with no slide (#7153), as
+  // chat home's does (`spec/ui/mobile/navigation.md` § Launch).
+  return options?.landing ? `${withMessage}&${LANDING_PARAM}=1` : withMessage;
 }
+
+/** The route param that opens a channel with no slide (`channelPath`). */
+export const LANDING_PARAM = "landing";
 
 /** The address's name for a thread's first message, beside `channel`. */
 export const CHAT_THREAD_PARAM = "thread";

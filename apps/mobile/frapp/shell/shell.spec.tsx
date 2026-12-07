@@ -67,7 +67,19 @@ vi.mock("@/frapp/ui/toast", () => ({
   Toaster: () => null,
 }));
 // The channel list has its own spec (`frapp/chat/channel-list.spec.tsx`).
-vi.mock("@/frapp/chat/channel-list", () => ({ ChannelList: () => null }));
+const launchJump = vi.hoisted(() => ({
+  open: null as ((channelId: string) => void) | null,
+  holding: false,
+}));
+vi.mock("@/frapp/chat/channel-list", () => ({ ChannelList: "ChannelList" }));
+// When the launch jump fires has its own spec
+// (`frapp/chat/launch-channel.spec.tsx`); here, where it goes.
+vi.mock("@/frapp/chat/launch-channel", () => ({
+  useNewFrappLaunchChannel: (open: (channelId: string) => void) => {
+    launchJump.open = open;
+    return launchJump.holding;
+  },
+}));
 
 import {
   NEW_ACTION_LABELS,
@@ -411,6 +423,19 @@ describe("the phone's shell", () => {
   });
 
   describe("the Chat tab", () => {
+    it("opens the last channel at launch with no slide, and holds the list until then (#7153)", async () => {
+      launchJump.holding = true;
+      await draw(<ChatTab />);
+      expect(tree!.root.findByType("ChannelList" as never).props.holding).toBe(
+        true,
+      );
+      act(() => launchJump.open?.("ch1"));
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        ["/x/channel?channel=ch1&landing=1"],
+      ]);
+      launchJump.holding = false;
+    });
+
     it("opens the chapter's page from the chapter's name", async () => {
       await draw(<ChatTab />);
       await press("Northfield, the chapter's page");

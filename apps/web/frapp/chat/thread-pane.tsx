@@ -16,7 +16,7 @@ import {
   messageActionsFor,
   type MemberLookup,
 } from "@repo/chat-core/message-actions";
-import { visibleTypingUsers } from "@repo/chat-core/blocks";
+import { visibleReactions, visibleTypingUsers } from "@repo/chat-core/blocks";
 import { decorateThread } from "@repo/chat-core/grouping";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
@@ -336,6 +336,8 @@ export function ThreadPane({
       viewerId,
       authorOf,
       nameOf,
+      reactionsOf: (message) =>
+        visibleReactions(message.reactions, blockState, viewerId),
       // A thread holds no quotes: a reply answers the thread.
       quoteOf: () => null,
       menuOf,
@@ -376,6 +378,7 @@ export function ThreadPane({
       viewerId,
       authorOf,
       nameOf,
+      blockState,
       menuOf,
       canReply,
       react,
