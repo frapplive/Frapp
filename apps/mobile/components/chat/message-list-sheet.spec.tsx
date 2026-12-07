@@ -48,6 +48,16 @@ vi.mock("@repo/hooks", async () => {
     usePinnedMessages: () => reads.pins,
     useBookmarks: () => reads.bookmarks,
     useActivity: () => reads.activity,
+    // The channel's own list (#5809), served here from the same links: the
+    // test's links in the channel asked for, unmarked unless a test marks one.
+    useChannelLinks: (channelId: string | null) => ({
+      ...reads.activity,
+      data: reads.activity.data?.links
+        .filter(
+          (one) => (one as { channel_id: string }).channel_id === channelId,
+        )
+        .map((one) => ({ state: null, ...(one as object) })),
+    }),
     useActivityUnread: () => ({ markRead: reads.markRead }),
     useActivityFaces: () => () => null,
   };
@@ -381,6 +391,19 @@ describe("Links (#5779)", () => {
     expect(onOpenLink).toHaveBeenLastCalledWith(
       expect.objectContaining({ key: "link:l2" }),
     );
+  });
+
+  it("marks the member's Done and Hidden links rather than leaving them out (#5809)", () => {
+    reads.activity.data = {
+      links: [
+        link({ state: "done" }),
+        link({ id: "l2", title: "Not ours", state: "hidden" }),
+      ],
+    };
+    const tree = render("links");
+    expect(rows(tree)).toHaveLength(2);
+    expect(text(tree)).toContain("Done · ");
+    expect(text(tree)).toContain("Hidden · ");
   });
 
   it("says when the channel has none", () => {

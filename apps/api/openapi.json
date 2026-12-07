@@ -22861,6 +22861,61 @@
         ]
       }
     },
+    "/v1/activity/links": {
+      "get": {
+        "description": "A channel’s own Links list (#5809, `spec/behavior/activity.md` § Links): every sign-up link still showing in the channel, newest first, at most 100, with no 30-day window (the index holds messages from about 2026-10-12 on). Unlike Activity’s `links`, it keeps the caller’s own links, the ones they marked Done or Hidden (with `state`), and links in a channel an officer left out of Activity. It leaves out links an officer removed and links from members the caller blocked. `unread` is always false and `snoozed_until` always null here: those are Activity’s, so a client takes a row’s dot from `GET /v1/activity`. 404 for a channel the caller can’t read, as for one that doesn’t exist.",
+        "operationId": "ActivityController_listChannelLinks_v1",
+        "parameters": [
+          {
+            "name": "channel_id",
+            "required": true,
+            "in": "query",
+            "description": "The channel whose links to list.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelLinkDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such channel, or one the caller can’t read."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the sign-up links posted in one channel",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
     "/v1/activity/links/{id}/state": {
       "put": {
         "description": "Per member, idempotent; either replaces the other. 404 for a link the caller can’t read (its channel isn’t in their chat list) as for one that doesn’t exist. `spec/behavior/activity.md` § Links.",
@@ -49803,6 +49858,109 @@
           "kind",
           "item_id",
           "until"
+        ]
+      },
+      "ChannelLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "The link as posted. Opens outside Frapp."
+          },
+          "host": {
+            "type": "string",
+            "description": "The link’s host, lower-cased and without `www.`.",
+            "example": "docs.google.com"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "The linked page’s own name (a form’s or sheet’s title), read in the background after the link was posted. Null when the page had none worth showing (a private file’s sign-in page, or a page that names only the product) or has not been read yet: title the row by its kind instead.",
+            "example": "5K volunteer shifts"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chat message it was posted in, for “Open in chat”."
+          },
+          "thread_root_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the message is a thread reply, which the channel’s timeline doesn’t show: “Open in chat” opens this thread."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_name": {
+            "type": "string",
+            "description": "The channel’s name. A direct message’s is server-generated, so label those from `channel_type`."
+          },
+          "channel_type": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "PRIVATE",
+              "ROLE_GATED",
+              "DM",
+              "GROUP_DM"
+            ]
+          },
+          "posted_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for an imported author with no Frapp account."
+          },
+          "posted_by_name": {
+            "type": "string",
+            "description": "Empty when the poster cannot be resolved."
+          },
+          "posted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Whether the caller hasn’t opened it from Activity since it was posted (`POST /v1/activity/reads`). Always false while `unread_since` is null."
+          },
+          "snoozed_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "hidden"
+            ],
+            "nullable": true,
+            "description": "The caller’s Done or Hide on it (`PUT /v1/activity/links/{id}/state`); null when they marked neither. Such a link is still listed here, marked, though it has left their Activity."
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "host",
+          "title",
+          "message_id",
+          "thread_root_id",
+          "channel_id",
+          "channel_name",
+          "channel_type",
+          "posted_by",
+          "posted_by_name",
+          "posted_at",
+          "unread",
+          "snoozed_until",
+          "state"
         ]
       },
       "SetActivityLinkStateDto": {
