@@ -1,8 +1,12 @@
+import { vi } from "vitest";
 import * as hooks from "@repo/hooks";
-import {
-  useWhoDirectoryOf,
-  type WhoDirectoryRead,
-} from "@repo/hooks/use-who-directory";
+import type { WhoDirectoryRead } from "@repo/hooks/use-who-directory";
+
+// The real module, not the mock this file stands in for: a plain import of
+// it would wait on that mock, and so on itself.
+const { useWhoDirectoryOf } = await vi.importActual<
+  typeof import("@repo/hooks/use-who-directory")
+>("@repo/hooks/use-who-directory");
 
 /** No roster in these specs: a failed members read reads as failed. */
 const NO_ROSTER = { data: null, isError: true, refetch: () => undefined };
@@ -37,4 +41,3 @@ export function useWhoDirectory(
   });
 }
 
-export { useWhoDirectoryOf };
