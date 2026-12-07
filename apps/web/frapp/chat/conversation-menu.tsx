@@ -67,9 +67,9 @@ export type ConversationMenuInput = {
  * list, then the way out under a line. A group is left, in red, because
  * nobody can be added back; a one-to-one is only hidden from your own list.
  *
- * The board's first row, "Name the conversation", isn't here: the API
- * refuses a change to a direct conversation (#3633), so naming one waits
- * for the cutover's backend brief (#6449).
+ * The board's first row, "Name the conversation", isn't here yet. The API
+ * for it is `PUT /v1/channels/{id}/name` (#6449: any member of the group;
+ * null clears the name); the row is the Messages step's to add (#6450).
  */
 export function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
   const { group, notify, on } = input;

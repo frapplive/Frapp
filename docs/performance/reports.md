@@ -151,5 +151,6 @@ the roster must not page on, `total` being non-unique. This is what
 tie-break on display name, which is #747.
 
 The leaderboard's own call site (`SupabasePointTransactionRepository.
-leaderboard`) does **not** page, so it is capped by `max_rows` where this read
-is not. That is tracked separately; it is not a property of the function.
+leaderboard`) pages the same way since #1695: counted, on `user_id`, then ranked
+by `total` in memory, so an award between pages can't move a member across a
+boundary.

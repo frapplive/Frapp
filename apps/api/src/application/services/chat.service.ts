@@ -14,8 +14,10 @@ import {
   isAskAnswerPostedBy,
   isDirectChannel,
   isModuleEnabled,
+  isUnnamedGroupDmName,
   mentionPicksIn,
   readMentionPicks,
+  unnamedGroupDmName,
   withoutObjectReplacement,
   type ChatMessageFlag,
   type MentionPick,
@@ -896,10 +898,80 @@ export class ChatService {
 
     return this.channelRepo.create({
       chapter_id: chapterId,
-      name: name ?? `group-dm-${Date.now()}`,
+      name: name ?? unnamedGroupDmName(),
       type: 'GROUP_DM',
       member_ids: memberIds,
     });
+  }
+
+  /**
+   * `PUT /v1/channels/:id/name`: a member of a group conversation names it,
+   * or sends `null` to go back to a conversation named for its people
+   * (#6449; R15Messages "A group conversation", "Name the conversation").
+   *
+   * Its own route, not a loosening of {@link updateChannel}: that one is the
+   * officers' settings route and keeps refusing a direct conversation whole
+   * (#3633), because none of its fields is a `channels:manage` setting. A
+   * group's name belongs to its members, as the rest of it does, so any
+   * current member may set it and no permission is asked beyond reading the
+   * conversation. `assertChannelAccess` is that check: a group admits only
+   * the ids in `member_ids`, with no wildcard, so an officer who is not in it
+   * gets the same 403 as anyone, and a channel in another chapter 404.
+   *
+   * Authorization runs before the type check, so the 400 tells nobody
+   * without access what kind of channel an id is. A one-to-one has no name
+   * (each side reads the other's), and a chapter channel is renamed by an
+   * officer through `PATCH /v1/channels/{id}`.
+   *
+   * An archived group (everyone else left) is refused: it is frozen to every
+   * write (`canAccessChannel`, #348), and the read that authorizes this does
+   * not check that, so it is checked here.
+   *
+   * "No name" is stored as the server's own `group-dm-<timestamp>`
+   * (`unnamedGroupDmName` in `@repo/validation`), the value a group made
+   * without a name has always had, which every reader (`isUnnamedGroupDmName`
+   * there: both apps' `directChannelDisplayName`, the push title) treats as
+   * unnamed. So clearing writes a fresh one rather than a null the column
+   * does not allow, and a name a member types that reads that way is refused,
+   * since no screen would ever show it.
+   *
+   * Answers what {@link getChannel} answers, so a client can put it straight
+   * where it keeps the channel.
+   */
+  async nameGroupConversation(
+    channelId: string,
+    chapterId: string,
+    userId: string,
+    name: string | null,
+  ): Promise<ChatChannelView> {
+    const channel = await this.assertChannelAccess(
+      channelId,
+      chapterId,
+      userId,
+    );
+    if (channel.type !== 'GROUP_DM') {
+      throw new BadRequestException('Only a group conversation can be named');
+    }
+    if (channel.archived_at) {
+      throw new BadRequestException(
+        "This conversation has ended, so its name can't change",
+      );
+    }
+    if (name !== null && isUnnamedGroupDmName(name)) {
+      throw new BadRequestException("That name can't be used. Try another.");
+    }
+    const updated = await this.channelRepo.update(channelId, chapterId, {
+      name: name ?? unnamedGroupDmName(),
+    });
+    // The push worker titles a group's pushes with its name from the cached
+    // row, so a rename must not wait out the cache.
+    this.channelCache.invalidate(channelId);
+    const [view] = await this.channelAccess.withPostCapability(
+      chapterId,
+      userId,
+      [updated],
+    );
+    return view;
   }
 
   /**

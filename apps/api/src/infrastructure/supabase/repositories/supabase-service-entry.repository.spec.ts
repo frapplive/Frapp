@@ -9,7 +9,13 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
-import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
+import {
+  pagedAt,
+  pagedId,
+  pagedIds,
+  pagedNs,
+  pagedRows,
+} from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `service_entries` (backs `use-service-entries`).
@@ -325,5 +331,63 @@ describe('SupabaseServiceEntryRepository — findByChapterFiltered across pages'
     );
 
     expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
+  });
+});
+
+describe('SupabaseServiceEntryRepository — leaderboard across pages', () => {
+  it('reads every ranked member past the server cap, in the function order', async () => {
+    // Minutes rise with the id, so a read ranked on anything else fails.
+    // Members 2 and 3 tie on minutes and their names run against their ids,
+    // so the name must decide them; members 0 and 1 tie on both and are canned
+    // in reverse id order, so only the `user_id` tie-break orders them.
+    const names = ['Same', 'Same', 'Bea', 'Ada', 'Cy'];
+    const member = (n: number) => ({
+      user_id: pagedId('0a', n),
+      member_name: names[n],
+      total_minutes: 60 * Math.floor(n / 2),
+      entry_count: 1,
+    });
+    const harness = createTenantHarness({
+      tables: seed(),
+      rpc: {
+        get_service_leaderboard: { data: pagedNs('descending').map(member) },
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.leaderboard(CHAPTER_A, { startDate: '2026-01-01' }),
+    );
+
+    expect(rows).toEqual([4, 3, 2, 0, 1].map(member));
+    expect(harness.rpcCalls[0].args).toEqual({
+      p_chapter_id: CHAPTER_A,
+      p_start_date: '2026-01-01',
+      p_end_date: null,
+    });
+  });
+
+  it('reads a board that fits one page in one request', async () => {
+    const harness = createTenantHarness({
+      tables: seed(),
+      rpc: {
+        get_service_leaderboard: {
+          data: [
+            {
+              user_id: USER_SHARED,
+              member_name: 'Ada',
+              total_minutes: 60,
+              entry_count: 1,
+            },
+          ],
+        },
+      },
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    await repo.leaderboard(CHAPTER_A, {});
+
+    expect(harness.rpcCalls).toHaveLength(1);
   });
 });

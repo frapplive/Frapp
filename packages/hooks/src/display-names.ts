@@ -25,6 +25,7 @@
 
 import {
   displayNameOrNull,
+  isUnnamedGroupDmName,
   memberFallbackLabel,
   memberLabel,
   SYSTEM_AUTHOR_LABEL,
@@ -72,12 +73,13 @@ export function isServerGeneratedDmName(name: string): boolean {
 
 /**
  * A group-DM name the server generated from a timestamp
- * (`group-dm-<epoch>`). Only the *fallback* looks like this — `createGroupDm`
+ * (`group-dm-<epoch>`; the rule is `isUnnamedGroupDmName` in
+ * `@repo/validation`). Only the *fallback* looks like this — `createGroupDm`
  * persists a caller-supplied title when one is given, so a name that fails this
  * test is a real title and must be left alone.
  */
 export function isServerGeneratedGroupDmName(name: string): boolean {
-  return /^group-dm-\d+$/.test(name);
+  return isUnnamedGroupDmName(name);
 }
 
 export interface DirectChannelNameInput {

@@ -38,12 +38,8 @@ export interface ICustomFieldRepository {
     visibilities: CustomFieldVisibility[],
   ): Promise<{ id: string; visibility: CustomFieldVisibility }[]>;
   /**
-   * One field in the chapter, or `null`.
-   *
-   * Also `null` when the read fails: a PostgREST error is reported as a miss,
-   * not thrown (#2459). That is the behavior this method inherited from
-   * `CustomFieldService` and kept so moving it here stayed a pure refactor;
-   * fixing #2459 means changing this method and {@link update}.
+   * One field in the chapter, or `null` when none matches. A failed read
+   * throws, so an outage is never reported as a missing field (#2459).
    */
   findById(id: string, chapterId: string): Promise<ChapterCustomField | null>;
   /** The highest `sort` in use in the chapter, or `null` when it has no fields. */
@@ -58,8 +54,8 @@ export interface ICustomFieldRepository {
    */
   seedDefaults(rows: Partial<ChapterCustomField>[]): Promise<void>;
   /**
-   * The updated row, or `null` when no row matched in the chapter. Like
-   * {@link findById}, a failed write also returns `null` (#2459).
+   * The updated row, or `null` when no row matched in the chapter (it was
+   * deleted meanwhile). A failed write throws (#2459).
    */
   update(
     id: string,
