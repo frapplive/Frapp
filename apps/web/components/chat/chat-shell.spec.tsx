@@ -1914,6 +1914,7 @@ vi.mock("./thread-panel", () => ({
     beside,
     askRefusal,
     onSchedule,
+    jumpTo,
   }: import("./thread-panel").ThreadPanelProps) => (
     <section
       aria-label="Thread"
@@ -1931,6 +1932,7 @@ vi.mock("./thread-panel", () => ({
         </button>
       ) : null}
       <span data-testid="thread-root">{rootId}</span>
+      <span data-testid="thread-jump">{jumpTo?.messageId ?? "none"}</span>
       <span data-testid="thread-held-root">{heldRoot?.content ?? "none"}</span>
       <span data-testid="thread-can-reply">{String(canReply)}</span>
       <span data-testid="thread-can-post">{String(canPost)}</span>
@@ -8024,6 +8026,46 @@ describe("ChatShell's address (#6041)", () => {
     fireEvent.click(await screen.findByTestId("trigger-thread-msg-1"));
     await waitFor(() => expect(params().get("thread")).toBe("msg-1"));
     expect(push).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a link to a thread reply in its thread, scrolled to the reply (#4975)", async () => {
+    const loadOlder = vi.fn(async () => "loaded");
+    const loadNewer = vi.fn(async () => 0);
+    mockUseChatChannel.mockReturnValue(
+      chatChannelResult({ hasOlder: true, loadOlder, loadNewer }),
+    );
+    window.history.replaceState(
+      {},
+      "",
+      "/chat?channel=chan-general&thread=msg-1&message=reply-9",
+    );
+    const { rerender } = render(<ChatShell {...fromAddress()} addressed />);
+    expect(screen.getByTestId("thread-root")).toHaveTextContent("msg-1");
+    expect(screen.getByTestId("thread-jump")).toHaveTextContent("reply-9");
+    // The reply isn't on the channel's timeline, so the timeline doesn't
+    // seek it, and message= comes off the address once handed over.
+    expect(loadNewer).not.toHaveBeenCalled();
+    expect(loadOlder).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(here()).toBe("/chat?channel=chan-general&thread=msg-1"),
+    );
+    rerender(<ChatShell {...fromAddress()} addressed />);
+    expect(screen.getByTestId("thread-jump")).toHaveTextContent("reply-9");
+  });
+
+  it("scrolls the open thread to a reply a second link names (#4975)", async () => {
+    window.history.replaceState({}, "", "/chat?channel=chan-general");
+    const { rerender } = render(<ChatShell {...fromAddress()} addressed />);
+    expect(screen.queryByTestId("thread-panel")).toBeNull();
+    window.history.replaceState(
+      {},
+      "",
+      "/chat?channel=chan-general&thread=msg-1&message=reply-3",
+    );
+    rerender(<ChatShell {...fromAddress()} addressed />);
+    expect(screen.getByTestId("thread-root")).toHaveTextContent("msg-1");
+    expect(screen.getByTestId("thread-jump")).toHaveTextContent("reply-3");
+    expect(mockScrollToMessage).not.toHaveBeenCalledWith("reply-3");
   });
 
   it("reopens a thread when Forward lands on its entry", async () => {

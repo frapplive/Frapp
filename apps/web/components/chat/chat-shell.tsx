@@ -940,10 +940,15 @@ export function ChatShell({
   // separately from "no target was requested at all", and surfaces its own
   // empty state below rather than folding into the general fallback.
   const [channelTargetDismissed, setChannelTargetDismissed] = useState(false);
+  // The address's `message=` when it is on the channel's timeline. With a
+  // `thread=` beside it the message is a reply in that thread (#4975), which
+  // the timeline doesn't hold: the open thread scrolls to it (`threadJump`
+  // below) and the timeline is left alone.
+  const timelineMessageId = initialThreadId ? null : initialMessageId;
   // State, not a ref: the jump effect below needs to re-run when *only* this
   // changes (a second message-only link into an already-active, already-
   // loaded channel touches nothing else the effect depends on).
-  const [pendingMessageId, setPendingMessageId] = useState(initialMessageId);
+  const [pendingMessageId, setPendingMessageId] = useState(timelineMessageId);
   // Which channel the pending jump's message actually lives in.
   //
   // Was read straight off `initialChannelId` (the URL param), which conflated
@@ -1017,7 +1022,7 @@ export function ChatShell({
   // link a fresh navigation intent and each Back a step.
   const [seenTarget, setSeenTarget] = useState({
     channelId: initialChannelId,
-    messageId: initialMessageId,
+    messageId: timelineMessageId,
     addressed,
   });
   // Counted whenever the address brought a target the panel wasn't showing;
@@ -1344,7 +1349,7 @@ export function ChatShell({
   let adoptedThisRender = false;
   if (
     seenTarget.channelId !== initialChannelId ||
-    seenTarget.messageId !== initialMessageId ||
+    seenTarget.messageId !== timelineMessageId ||
     seenTarget.addressed !== addressed
   ) {
     // Chat becoming the page again (Back onto `/chat`, a Message action from
@@ -1358,10 +1363,10 @@ export function ChatShell({
     const channelMoved =
       (seenTarget.channelId !== initialChannelId || arrived) && !ownDrop;
     const messageArrived =
-      initialMessageId !== null && seenTarget.messageId !== initialMessageId;
+      timelineMessageId !== null && seenTarget.messageId !== timelineMessageId;
     setSeenTarget({
       channelId: initialChannelId,
-      messageId: initialMessageId,
+      messageId: timelineMessageId,
       addressed,
     });
     if (ownDrop) setDroppedChannelId(null);
@@ -1371,7 +1376,7 @@ export function ChatShell({
         (selectedChannelId === null && initialChannelId === activeChannelId));
     const adopt =
       (channelMoved && !channelShown) ||
-      (messageArrived && initialMessageId !== pendingMessageId);
+      (messageArrived && timelineMessageId !== pendingMessageId);
     if (adopt) {
       adoptedThisRender = true;
       setAdoption((a) => ({
@@ -1381,7 +1386,7 @@ export function ChatShell({
       setRequestedChannelId(initialChannelId);
       setSelectedChannelId(initialChannelId);
       setChannelTargetDismissed(false);
-      setPendingMessageId(initialMessageId);
+      setPendingMessageId(timelineMessageId);
       setPendingJumpChannelId(initialChannelId);
       setUnreachableTarget(null);
       setJumpAttempt((n) => n + 1);
@@ -3341,7 +3346,9 @@ export function ChatShell({
   // landed, or been found unreachable, so a reload doesn't jump again.
   useEffect(() => {
     if (!addressed || initialMessageId === null) return;
+    // A reply's jump is handed to its thread as soon as it arrives (#4975).
     const settled =
+      timelineMessageId === null ||
       pendingMessageId !== initialMessageId ||
       pendingTargetHeld ||
       unreachableTarget?.messageId === initialMessageId;
@@ -3349,6 +3356,7 @@ export function ChatShell({
   }, [
     addressed,
     initialMessageId,
+    timelineMessageId,
     pendingMessageId,
     pendingTargetHeld,
     unreachableTarget,
@@ -3366,7 +3374,30 @@ export function ChatShell({
   const [threadJump, setThreadJump] = useState<{
     messageId: string;
     nonce: number;
-  } | null>(null);
+  } | null>(() =>
+    initialThreadId && initialMessageId
+      ? { messageId: initialMessageId, nonce: 1 }
+      : null,
+  );
+  // A link to a reply (#4975; `&thread=<root>&message=<reply>`, the phone's
+  // `focusMessageId`): the thread opens from the address above, and scrolls
+  // to the reply here. Adjusted while rendering, as the thread is.
+  const addressedReply =
+    initialThreadId && initialMessageId
+      ? `${initialThreadId}:${initialMessageId}`
+      : null;
+  const [seenAddressedReply, setSeenAddressedReply] = useState(addressedReply);
+  if (seenAddressedReply !== addressedReply) {
+    setSeenAddressedReply(addressedReply);
+    if (initialThreadId && initialMessageId) {
+      const messageId = initialMessageId;
+      setThreadJump((previous) => ({
+        messageId,
+        nonce: (previous?.nonce ?? 0) + 1,
+      }));
+      setNarrowPane("thread");
+    }
+  }
   const openThreadFor = useCallback(
     (message: ChatMessage) => {
       if (!activeChannel) return;
