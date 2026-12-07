@@ -34,10 +34,11 @@ const KEY_SHAPES: readonly RegExp[] = [
   /(?<![A-Za-z0-9])AIza[\w-]{30,}/,
   // Infisical
   /(?<![A-Za-z0-9])st\.[A-Za-z0-9-]{8,}\.[A-Za-z0-9]{8,}\.[A-Za-z0-9]{8,}/,
-  // Supabase, Sentry
+  // Supabase, Sentry, PostHog
   /(?<![A-Za-z0-9])sbp_[0-9a-f]{20,}/,
   /(?<![A-Za-z0-9])sb_secret_[\w-]{10,}/,
   /(?<![A-Za-z0-9])sntry[su]_[A-Za-z0-9+/=_-]{20,}/,
+  /(?<![A-Za-z0-9])phx_[A-Za-z0-9]{20,}/,
   // A private key or key block: to its end, or to the end of the text when it was cut short
   /-----BEGIN [A-Z ]*PRIVATE KEY[A-Z ]*-*(?:[\s\S]*?-----END [A-Z ]*PRIVATE KEY[A-Z ]*-----|[\s\S]*)/,
   // A signed web token

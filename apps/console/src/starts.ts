@@ -20,14 +20,13 @@
  * `createFire` below, and the rest of the console sees only `Fire`.
  */
 
-import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from "node:crypto";
-
 import type { Actor } from "./audit.js";
 import { ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
+import { deriveKey, seal, unseal } from "./seal.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -101,31 +100,11 @@ export function failureWords(reason: string): string {
 /**
  * The key tokens are sealed with, made from a secret the machine already
  * holds and the database never does. A different secret makes a different
- * key, and what was sealed with the old one can no longer be read.
+ * key, and what was sealed with the old one can no longer be read. The
+ * sealing itself is seal.ts, shared with connections.ts.
  */
 export function sealKey(secret: string): Buffer {
-  return Buffer.from(hkdfSync("sha256", secret, "frapp-console", "agent-start-token/v1", 32));
-}
-
-/** The token sealed for one account at one address: moved to another row, it does not open. */
-function seal(key: Buffer, bound: string, token: string): Buffer {
-  const nonce = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key, nonce);
-  cipher.setAAD(Buffer.from(bound));
-  const sealed = Buffer.concat([cipher.update(token, "utf8"), cipher.final()]);
-  return Buffer.concat([nonce, cipher.getAuthTag(), sealed]);
-}
-
-function unseal(key: Buffer, bound: string, sealed: Buffer): string | null {
-  if (sealed.length < 29) return null;
-  try {
-    const decipher = createDecipheriv("aes-256-gcm", key, sealed.subarray(0, 12));
-    decipher.setAAD(Buffer.from(bound));
-    decipher.setAuthTag(sealed.subarray(12, 28));
-    return Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString("utf8");
-  } catch {
-    return null;
-  }
+  return deriveKey(secret, "agent-start-token/v1");
 }
 
 const boundTo = (githubId: number, label: string, url: string) => `${githubId}\n${label}\n${url}`;
