@@ -20,6 +20,15 @@ import { cn } from "./cn";
  * strength so they still read at 4.5:1 (#6680), and the word joins the name
  * a screen reader hears. With no name, no photo and no symbol it draws the
  * bare shape: the loading look, never a made-up identity.
+ *
+ * `notice` is a thing drawn round: a notification no person is behind
+ * (R10Bell's `.fk`), so it reads as a notice beside the people in the list,
+ * not as a file. `badge` is the small round on the lower right that names a
+ * notification's kind (R10Bell's `.kb2`: a typed mark or a symbol), a
+ * `count` round with its 2px ring inside; a symbol in it is sized `1em`, so
+ * it matches the mark's caption type. It is drawn outside the face's clip, ringed in the
+ * floating surface the bell's panel sits on, and decorative: the row says
+ * the kind in words.
  */
 const FACE_SIZE_CLASSES = {
   small: "fr:size-face-small fr:text-caption",
@@ -31,6 +40,7 @@ const FACE_SIZE_CLASSES = {
 const FACE_SHAPE_CLASSES = {
   person: "fr:rounded-full",
   thing: "fr:rounded-tile",
+  notice: "fr:rounded-full",
 } as const;
 
 export type FaceSize = keyof typeof FACE_SIZE_CLASSES;
@@ -44,6 +54,7 @@ export function Face({
   size = "base",
   away = null,
   className,
+  badge,
   children,
 }: {
   /** Whose face, or what: read out, and the source of the initials. */
@@ -57,12 +68,14 @@ export function Face({
   /** The word for a person who is not around; none means they are. */
   away?: string | null;
   className?: string;
+  /** The kind's mark or symbol on the face's corner, when there is one. */
+  badge?: ReactNode;
   /** A thing's symbol, shown when it has no picture. */
   children?: ReactNode;
 }) {
   const initials = faceInitials(name);
   const fill = tint && !children ? tint.fill : null;
-  return (
+  const face = (
     <Avatar.Root
       role="img"
       aria-label={faceLabel(name, away)}
@@ -115,5 +128,18 @@ export function Face({
         {children ?? initials}
       </Avatar.Fallback>
     </Avatar.Root>
+  );
+  if (!badge) return face;
+  return (
+    <span className="fr:relative fr:inline-grid fr:shrink-0">
+      {face}
+      <span
+        aria-hidden="true"
+        data-face-badge=""
+        className="fr:absolute fr:-right-1 fr:-bottom-1 fr:grid fr:size-count fr:place-items-center fr:rounded-full fr:border-(length:--spacing-0_5) fr:border-float fr:bg-face-badge fr:text-caption fr:font-bold fr:text-text"
+      >
+        {badge}
+      </span>
+    </span>
   );
 }

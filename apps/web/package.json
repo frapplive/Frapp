@@ -39,7 +39,7 @@
     "@repo/theme": "*",
     "@repo/validation": "*",
     "@sentry/nextjs": "^11.21.0",
-    "@stripe/react-stripe-js": "^7.1.0",
+    "@stripe/react-stripe-js": "^8.0.0",
     "@stripe/stripe-js": "^10.4.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",

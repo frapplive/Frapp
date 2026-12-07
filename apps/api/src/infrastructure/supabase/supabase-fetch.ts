@@ -43,17 +43,108 @@ export function createSupabaseDispatcher(keepAliveMs?: number): Agent {
 }
 
 /**
- * Node's own `fetch`, sent through {@link createSupabaseDispatcher}'s pool.
+ * How long one PostgREST or Auth call may take before the client gives up on
+ * it (#3771).
+ *
+ * Without a bound, a call whose answer never comes waits for undici's own
+ * 300-second header timeout, past Cloud Run's request deadline. A stall is
+ * also shared: a guard lookup joined by the other requests of a resume burst
+ * (`InFlightLookups`, #3753) holds every one of them. With the bound, the call
+ * fails, each guard answers the 503 a failed lookup already gets
+ * (`lookupUnavailable`), and the next request starts a fresh lookup.
+ *
+ * Set far above request latency: on staging a PostgREST read takes about 30
+ * to 50 ms at the median, and the slowest route's whole request (`GET
+ * /v1/bootstrap`, several reads) 1.7 s at p95 (#7112, 2026-12-06). The
+ * heavier RPCs (`rollover_semester`, `anonymize_user`, `purge_expired_pnms`,
+ * the corpus writes) were not measured: each is scoped to one chapter or
+ * batched, so 30 s is assumed to cover them, not shown to. Giving up doesn't
+ * stop a statement Postgres is already running (no `statement_timeout` is set
+ * for the service role), so such an RPC that ran past the bound would commit
+ * while its caller reports a failure.
+ *
+ * The bound is per call. A caller that answers a failed call with a second
+ * read (`ChapterGuard`'s `lookupAppUser` after `get_request_context` fails)
+ * can wait one bound for each.
+ */
+export const SUPABASE_CALL_TIMEOUT_MS = 30_000;
+
+/**
+ * Which calls {@link SUPABASE_CALL_TIMEOUT_MS} bounds: PostgREST (RPCs
+ * included) and Auth. Storage is left out: an upload or a download takes as
+ * long as its bytes do, a Drive copy or a report export can be large, and a
+ * stalled transfer still ends at undici's 300-second timeouts.
+ */
+function boundedPath(pathname: string): boolean {
+  return pathname.startsWith('/rest/v1/') || pathname.startsWith('/auth/v1/');
+}
+
+type PooledInit = RequestInit & { dispatcher: Agent };
+
+function requestUrl(input: Parameters<typeof fetch>[0]): URL | null {
+  try {
+    if (input instanceof URL) return input;
+    if (typeof input === 'string') return new URL(input);
+    return new URL(input.url);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Node's own `fetch`, sent through {@link createSupabaseDispatcher}'s pool,
+ * with a PostgREST or Auth call bounded by `timeoutMs`
+ * ({@link SUPABASE_CALL_TIMEOUT_MS}).
  *
  * The global `fetch` and not the `undici` package's: the package's `fetch`
  * does not recognise the global `FormData` that `storage-js` wraps a `Blob`
  * upload in, and sends it as the text `[object FormData]`. The global one
  * takes the package's `Agent` as its `dispatcher` (checked on Node 22 and 24),
  * and Sentry traces each call as an `http.client` span as before.
+ *
+ * A caller's own signal (`.abortSignal()` on a query) still applies: the call
+ * ends at whichever comes first. The bound runs until the response's headers
+ * arrive, then its timer is cleared, so a finished call holds nothing for the
+ * rest of the bound. A body that stalls after its headers ends at undici's own
+ * `bodyTimeout` (300 s); PostgREST and Auth send small JSON bodies whole.
+ *
+ * A timed-out call is aborted with an `AbortError`, not the `TimeoutError`
+ * `AbortSignal.timeout()` gives. postgrest-js retries a failed `GET` up to
+ * three more times (1, 2 and 4 s apart) unless the error is an `AbortError`
+ * or the caller's own signal fired, so a `TimeoutError` raised here would
+ * stretch one stall to about two minutes. An `AbortError` comes back at once
+ * as the query's `error`, and auth-js returns it as an
+ * `AuthRetryableFetchError`. The guards answer both with a 503
+ * (`lookupUnavailable`, `isAuthOutage`), never a 401 or 403.
  */
-export function createSupabaseFetch(dispatcher: Agent): typeof fetch {
-  return (input, init) =>
-    fetch(input, { ...init, dispatcher } as RequestInit & {
-      dispatcher: Agent;
-    });
+export function createSupabaseFetch(
+  dispatcher: Agent,
+  timeoutMs: number = SUPABASE_CALL_TIMEOUT_MS,
+): typeof fetch {
+  return (input, init) => {
+    const url = requestUrl(input);
+    const callerSignal =
+      init?.signal ?? (input instanceof Request ? input.signal : undefined);
+    if (url !== null && boundedPath(url.pathname)) {
+      const timeout = new AbortController();
+      const timer = setTimeout(() => {
+        timeout.abort(
+          new DOMException(
+            `Supabase call to ${url.pathname} gave up after ${timeoutMs} ms`,
+            'AbortError',
+          ),
+        );
+      }, timeoutMs);
+      timer.unref();
+      const signal = callerSignal
+        ? AbortSignal.any([callerSignal, timeout.signal])
+        : timeout.signal;
+      return fetch(input, {
+        ...init,
+        signal,
+        dispatcher,
+      } as PooledInit).finally(() => clearTimeout(timer));
+    }
+    return fetch(input, { ...init, dispatcher } as PooledInit);
+  };
 }

@@ -17,9 +17,14 @@ const state = vi.hoisted(() => ({
   markOne: vi.fn(),
   markAll: vi.fn(),
   names: {} as Record<string, string>,
+  modules: { events: true } as Record<string, boolean>,
 }));
 
 vi.mock("@repo/hooks", () => ({
+  useCurrentChapter: () => ({
+    data: { id: "c1", kind: "chapter", enabled_modules: state.modules },
+  }),
+  useMyPermissions: () => ({ data: { permissions: ["members:view"] } }),
   useNotifications: () => ({
     data: state.rows,
     isError: state.isError,
@@ -66,6 +71,7 @@ describe("the bell", () => {
     state.markOne.mockReset();
     state.markAll.mockReset();
     state.names = {};
+    state.modules = { events: true };
   });
 
   it("says how many are unread in its name, and nothing when none are", () => {
@@ -167,7 +173,7 @@ describe("the bell", () => {
   });
 
   it("filters to unread, and offers the way back when nothing is", async () => {
-    state.rows = [row("1", now)];
+    state.rows = [{ ...row("1", now), data: { target: { screen: "events" } } }];
     const { user, panel } = await openBell();
     await user.click(
       within(panel).getByRole("button", { name: NOTIFICATIONS_WORDS.unread }),
@@ -190,6 +196,145 @@ describe("the bell", () => {
       }),
     );
     expect(state.markAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads a notice with nowhere to go, staying open, and draws no door once it is read (#6672)", async () => {
+    const billing = { target: { screen: "billing" } };
+    state.rows = [
+      { ...row("1", null), title: "Payment received", data: billing },
+    ];
+    const onNavigate = vi.fn();
+    const user = userEvent.setup();
+    const { unmount } = render(<Bell onNavigate={onNavigate} />);
+    await user.click(
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Notifications" });
+    await user.click(
+      within(panel).getByRole("button", { name: /Payment received/ }),
+    );
+    expect(state.markOne).toHaveBeenCalledWith("1");
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole("dialog", { name: "Notifications" }),
+    ).toBeInTheDocument();
+    unmount();
+
+    // Read while the panel is open, it stays a button, so a keyboard
+    // press doesn't drop focus to the page.
+    let rerenderOpen = () => {};
+    state.rows = [
+      { ...row("1", null), title: "Payment received", data: billing },
+    ];
+    const kept = render(<Bell onNavigate={vi.fn()} />);
+    rerenderOpen = () => kept.rerender(<Bell onNavigate={vi.fn()} />);
+    await user.click(
+      screen.getByRole("button", { name: "Notifications, 1 unread" }),
+    );
+    const press = within(
+      await screen.findByRole("dialog", { name: "Notifications" }),
+    ).getByRole("button", { name: /Payment received/ });
+    press.focus();
+    await user.keyboard("{Enter}");
+    state.rows = [
+      { ...row("1", now), title: "Payment received", data: billing },
+    ];
+    rerenderOpen();
+    expect(
+      within(screen.getByRole("dialog", { name: "Notifications" })).getByRole(
+        "button",
+        { name: /Payment received/ },
+      ),
+    ).toHaveFocus();
+    kept.unmount();
+
+    state.rows = [
+      { ...row("1", now), title: "Payment received", data: billing },
+    ];
+    const opened = await openBell();
+    expect(
+      within(opened.panel).queryByRole("button", { name: /Payment received/ }),
+    ).toBeNull();
+    expect(opened.panel).toHaveTextContent("Payment received");
+  });
+
+  it("draws a notice's symbol from the shared table, on a round tile (#6672)", async () => {
+    state.rows = [
+      {
+        ...row("1", now),
+        title: "Payment received",
+        data: { target: { screen: "billing" } },
+      },
+    ];
+    const { panel } = await openBell();
+    expect(panel.querySelector(".lucide-credit-card")).not.toBeNull();
+    expect(panel.querySelector(".lucide-bell")).toBeNull();
+    expect(panel.querySelector('[role="img"]')?.className).toContain(
+      "fr:rounded-full",
+    );
+  });
+
+  it("puts the kind's badge on a person's face, and says the kind in words (#6672)", async () => {
+    state.names = { maya: "Maya Kim" };
+    state.rows = [
+      {
+        ...row("1", null),
+        title: "Maya Kim mentioned you in #general",
+        body: null,
+        data: {
+          target: { screen: "chat", channelId: "c1" },
+          senderId: "maya",
+          mentioned: true,
+        },
+      },
+    ];
+    const { panel } = await openBell("Notifications, 1 unread");
+    expect(panel.querySelector("[data-face-badge]")).toHaveTextContent("@");
+    expect(
+      within(panel).getByRole("button", {
+        name: /^Unread, Mentioned you, Maya Kim mentioned you in #general, /,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("goes nowhere this member's shell doesn't have, as the phone (#6672)", async () => {
+    state.modules = { events: false };
+    const events = { target: { screen: "events" } };
+    state.rows = [
+      { ...row("1", now), title: "Chapter is tomorrow", data: events },
+    ];
+    const { panel } = await openBell();
+    expect(
+      within(panel).queryByRole("button", { name: /Chapter is tomorrow/ }),
+    ).toBeNull();
+    expect(panel).toHaveTextContent("Chapter is tomorrow");
+  });
+
+  it("draws each badge and notice symbol the shared rule names (#6672)", async () => {
+    const chat = (chatKind: string, senderId: string | null = "sam") => ({
+      target: { screen: "chat", channelId: `c-${chatKind}-${senderId}` },
+      chatKind,
+      ...(senderId ? { senderId } : {}),
+    });
+    state.names = { sam: "Sam" };
+    state.rows = [
+      { ...row("1", now), title: "Sam", data: chat("dm") },
+      { ...row("2", now), title: "Sam in #general", data: chat("group") },
+      { ...row("3", now), title: "Sam in #news", data: chat("announcement") },
+      { ...row("4", now), title: "Notice", data: chat("announcement", null) },
+    ];
+    const { panel } = await openBell();
+    const badgeOf = (title: string) =>
+      within(panel)
+        .getByRole("button", { name: new RegExp(`, ${title}, `) })
+        .querySelector("[data-face-badge] svg")
+        ?.getAttribute("class");
+    expect(badgeOf("Sam")).toContain("lucide-send");
+    expect(badgeOf("Sam in #general")).toContain("lucide-message-circle");
+    expect(badgeOf("Sam in #news")).toContain("lucide-megaphone");
+    expect(
+      panel.querySelectorAll('[role="img"] > span > .lucide-megaphone'),
+    ).toHaveLength(1);
   });
 
   it("says plainly when the list didn't load", async () => {

@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
 import { GIF_GLYPH } from "@repo/chat-core/gif-layout";
-import { color, size } from "../theme";
+import { color, size, text } from "../theme";
 
 /**
  * The new Frapp's line symbols on the phone, named for what they mean, so a
@@ -17,7 +17,8 @@ import { color, size } from "../theme";
  * (web's Lucide `list-filter`; Feather's `filter` is a funnel, #6681);
  * `gif`, the letters in a frame, web's own GIF symbol, as no picture says
  * "GIF" (R6Composer); and `starred`, the star filled in its tint, as web
- * fills a kept GIF's star (Feather's lines can't be filled).
+ * fills a kept GIF's star (Feather's lines can't be filled); and
+ * `announcement`, web's Lucide megaphone, as Feather has none (#6672).
  */
 const GLYPH = {
   back: "chevron-left",
@@ -121,7 +122,7 @@ const STROKE = 2;
  * its path, its line weight, and whether it is filled in its tint.
  */
 const DRAWN: Record<
-  "filter" | "gif" | "starred",
+  "filter" | "gif" | "starred" | "announcement",
   { d: string; stroke: number; filled: boolean }
 > = {
   /** The boards' Filter: three lines, each shorter than the last. */
@@ -138,6 +139,12 @@ const DRAWN: Record<
     stroke: STROKE,
     filled: true,
   },
+  /** Web's Lucide megaphone: an announcement. */
+  announcement: {
+    d: "M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14M8 6v8",
+    stroke: STROKE,
+    filled: false,
+  },
 };
 
 type DrawnName = keyof typeof DRAWN;
@@ -147,6 +154,8 @@ export type SymbolName = keyof typeof GLYPH | DrawnName;
 const isDrawn = (name: SymbolName): name is DrawnName => name in DRAWN;
 
 const SIZE = {
+  /** Inside a face's corner badge: its caption type's size, as web's `1em`. */
+  badge: text("caption").fontSize,
   small: size.iconSmall,
   regular: size.icon,
   large: size.iconLarge,

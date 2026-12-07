@@ -189,7 +189,10 @@ import {
   readPersistedSession,
   sessionStorageAdapter,
 } from "./supabase";
-import { SIGN_IN_REFRESH_UNREACHABLE_MESSAGE } from "@repo/hooks/auth-error-copy";
+import {
+  SIGN_IN_REFRESH_UNREACHABLE_MESSAGE,
+  STALE_OAUTH_RETURN_COPY,
+} from "@repo/hooks/auth-error-copy";
 import { queryClient } from "./query-client";
 import { AuthApiError, AuthRetryableFetchError } from "@supabase/supabase-js";
 
@@ -1189,6 +1192,18 @@ describe("AuthSessionProvider — magic-link callback", () => {
     const { getSupabaseClient } = await import("./supabase");
     const client = vi.mocked(getSupabaseClient)();
     expect(client!.auth.setSession).not.toHaveBeenCalled();
+  });
+
+  it("says a stale Google or Apple return expired, never a link (#5939)", async () => {
+    // GoTrue's redirect when the OAuth state no longer matches.
+    mockState.deepLinkUrl =
+      "frapp://#error=invalid_request&error_code=bad_oauth_state&error_description=OAuth+state+parameter+is+invalid";
+
+    const { result } = renderHook(() => useAuthSession(), { wrapper });
+
+    await waitFor(() =>
+      expect(result.current.callbackError).toBe(STALE_OAUTH_RETURN_COPY),
+    );
   });
 
   it("clears a stale callback error when a new link is requested", async () => {
