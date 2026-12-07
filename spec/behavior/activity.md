@@ -771,9 +771,22 @@ the routes below), and the Activity page draws it on web and the phone, with the
 on web ([`../ui/web-dashboard/README.md` § Activity](../ui/web-dashboard/README.md#activity)).**
 **Since #5779 (2026-11-20) a channel's links are listed in that channel's own menu, beside Pinned
 and Saved, on web and the phone, and no longer on Activity** (Paul's direction A: one home per
-question; Discord keeps a channel's links the same way). The read and every rule below are
-unchanged: the clients filter `links` to the channel (`activityChannelLinks` in `@repo/hooks`).
-So a channel set to Leave out of Activity also shows no Links in its menu.
+question; Discord keeps a channel's links the same way).
+
+**Since #5809 (2026-12-07) a channel's Links has its own read**, `GET /v1/activity/links?channel_id=`,
+because `links` on `GET /v1/activity` is a to-do list and a channel's list is a record of what it
+holds (as Discord's pins, WhatsApp's "Media, links and docs" and Slack's channel files are). It
+lists **every link still showing in the channel**, newest first, at most 100, whatever its age and
+whatever the chapter-wide count: the member's own, the ones they marked Done or Hidden (served
+with `state`, drawn marked "Done" or "Hidden" at the head of the row's detail, and the same
+control takes the mark back: Not done, Unhide), and links in a channel set to Leave out of
+Activity. It still leaves out links an officer removed and links from members the caller blocked,
+and needs the caller to read the channel (404 otherwise, as for a missing one). A row's unread
+dot is Activity's: the client takes it from the copy of `GET /v1/activity` it already holds, and
+the channel read serves `unread: false`. The empty state, "No sign-up links in this channel.",
+shows only when the channel holds no live sign-up link at all. The rules below describe
+Activity's `links`, which nothing draws now; the channel read shares What counts, How they are
+found, Names, Officer remove and Done and Hide.
 
 - **What counts.** An http(s) URL in a message body whose host is a sign-up host: Google Forms,
   Sheets and Docs (`docs.google.com/forms/…`, `/spreadsheets/…`, `/document/…`, with or without a

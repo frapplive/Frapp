@@ -15,6 +15,7 @@ import type {
   ChatMessageLink,
 } from '#domain/entities/chat.entity';
 import { ChannelAccessService } from './channel-access.service';
+import { ChatBlockService } from './chat-block.service';
 import { displayNamesById } from './display-names';
 
 /** How long a link shows on Activity, from when it was posted. */
@@ -27,6 +28,11 @@ const LINK_LIST_LIMIT = 25;
  * would need 175 of those inside 30 days to lose a row to it.
  */
 const LINK_SCAN_LIMIT = 200;
+/**
+ * Rows a channel's own Links list carries (#5809): its newest links, whatever
+ * their age or the chapter-wide count.
+ */
+export const CHANNEL_LINK_LIMIT = 100;
 
 /**
  * What the Activity read already knows about the caller in chat, read once
@@ -81,6 +87,15 @@ export interface ActivityLink {
 }
 
 /**
+ * A sign-up link in a channel's own Links list (#5809): every link still
+ * showing in the channel, with the caller's Done or Hide on it.
+ */
+export interface ChannelLink extends ActivityLink {
+  /** The caller's Done or Hide; null when they have marked neither. */
+  state: ChatLinkMemberStateValue | null;
+}
+
+/**
  * Links on Activity (#3897, `spec/behavior/activity.md` § Links): the read
  * behind the Links section, each member's Done and Hide, and an officer's
  * remove for everyone.
@@ -99,6 +114,7 @@ export class ActivityLinkService {
     private readonly linkRepo: IChatMessageLinkRepository,
     @Inject(USER_REPOSITORY)
     private readonly userRepo: IUserRepository,
+    private readonly chatBlocks: ChatBlockService,
   ) {}
 
   /**
@@ -169,6 +185,67 @@ export class ActivityLinkService {
     });
   }
 
+  /**
+   * One channel's Links (#5809, `spec/behavior/activity.md` § Links): every
+   * link still showing in it, newest first, at most {@link CHANNEL_LINK_LIMIT}.
+   * Unlike {@link listFor}, which is a to-do list, it keeps the caller's own
+   * links, the ones they marked Done or Hidden (with that state), links of any
+   * age, and links in a channel left out of Activity; it still leaves out
+   * links an officer removed and links from members the caller blocked, as
+   * chat masks their messages. A channel the caller can't read answers as
+   * missing, as chat's own reads do.
+   */
+  async listForChannel(
+    chapterId: string,
+    userId: string,
+    channelId: string,
+  ): Promise<ChannelLink[]> {
+    const channel = await this.readableChannel(chapterId, userId, channelId);
+    const [showing, blockedUserIds] = await Promise.all([
+      this.linkRepo.findShowing(chapterId, {
+        channelIds: [channel.id],
+        limit: CHANNEL_LINK_LIMIT,
+      }),
+      this.chatBlocks.listBlockedUserIds(chapterId, userId),
+    ]);
+    const blocked = new Set(blockedUserIds);
+    const listed = showing.filter(
+      (link) => !(link.posted_by && blocked.has(link.posted_by)),
+    );
+    if (listed.length === 0) return [];
+    const ids = listed.map((link) => link.id);
+    const [states, names] = await Promise.all([
+      this.linkRepo.findStates(chapterId, userId, ids),
+      displayNamesById(
+        this.userRepo,
+        listed.flatMap((link) => (link.posted_by ? [link.posted_by] : [])),
+      ),
+    ]);
+    const stateOf = new Map(states.map((row) => [row.link_id, row.state]));
+    return listed.map((link) => {
+      const state = stateOf.get(link.id) ?? null;
+      return {
+        id: link.id,
+        url: link.url,
+        host: link.host,
+        title: link.title ?? null,
+        message_id: link.message_id,
+        thread_root_id: link.thread_root_id ?? null,
+        channel_id: link.channel_id,
+        channel_name: channel.name,
+        channel_type: channel.type,
+        posted_by: link.posted_by,
+        posted_by_name: link.posted_by ? (names.get(link.posted_by) ?? '') : '',
+        posted_at: link.posted_at,
+        // Unread and snoozes are Activity's (`ActivityService`); a client
+        // takes a row's dot from Activity's own read.
+        unread: false,
+        snoozed_until: null,
+        state,
+      };
+    });
+  }
+
   /** Marks a link Done or Hidden for the caller. Idempotent. */
   async setState(
     chapterId: string,
@@ -207,6 +284,30 @@ export class ActivityLinkService {
       removedBy,
     );
     if (!updated) throw new NotFoundException('Link not found');
+  }
+
+  /**
+   * A channel the caller can read. One they can't answers as missing, so the
+   * route can't be used to learn which channels exist.
+   */
+  private async readableChannel(
+    chapterId: string,
+    userId: string,
+    channelId: string,
+  ): Promise<ChatChannel> {
+    try {
+      return await this.channelAccess.assertChannelAccess(
+        channelId,
+        chapterId,
+        userId,
+        'read',
+      );
+    } catch (error) {
+      if (error instanceof ForbiddenException) {
+        throw new NotFoundException('Channel not found');
+      }
+      throw error;
+    }
   }
 
   /**

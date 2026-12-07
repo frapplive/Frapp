@@ -1,9 +1,42 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { Activity, ActivityLink } from "./activity-rows";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Activity, ActivityLink, ChannelLink } from "./activity-rows";
+import { createChapterQueryKeys } from "./chapter-query-keys";
 import { activityKeys } from "./use-activity";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+
+/** Chapter-scoped keys; one channel's list is `channelLinkKeys.list(chapterId, channelId)`. */
+export const channelLinkKeys = createChapterQueryKeys("channel-links");
+
+/**
+ * One channel's own Links list (`GET /v1/activity/links`, #5809): every
+ * sign-up link still showing in the channel, newest first, with the member's
+ * Done or Hide on each. Its own small read, apart from Activity's, which
+ * lists only the links still open to the member and at most 25 across the
+ * chapter. `enabled` holds it until the list is opened.
+ */
+export function useChannelLinks(
+  channelId: string | null,
+  options: { enabled?: boolean } = {},
+) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    // `enabled` holds the query until there is a chapter and a channel, so
+    // the key is never built without them.
+    queryKey: channelLinkKeys.list(chapterId!, channelId),
+    queryFn: async ({ signal }): Promise<ChannelLink[]> => {
+      const { data, error } = await client.GET("/v1/activity/links", {
+        signal,
+        params: { query: { channel_id: channelId! } },
+      });
+      if (error) throw error;
+      return data ?? [];
+    },
+    enabled: !!chapterId && !!channelId && (options.enabled ?? true),
+  });
+}
 
 /**
  * Take one link off the cached read so its row leaves the page the moment
@@ -95,6 +128,10 @@ function useLinkWrite(
       void queryClient.invalidateQueries({
         queryKey: activityKeys.chapter(chapterId),
         exact: true,
+      });
+      // A channel's Links list keeps the row and marks its new state (#5809).
+      void queryClient.invalidateQueries({
+        queryKey: channelLinkKeys.chapter(chapterId),
       });
     },
   });

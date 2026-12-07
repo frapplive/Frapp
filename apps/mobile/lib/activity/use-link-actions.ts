@@ -97,12 +97,18 @@ export function useLinkActions(
     open: (row) => void openMessageLink(row.link.url),
     done: act(markDone, "Marked done", clearState, "Couldn't mark it done"),
     hide: act(hide, "Hidden", clearState, "Couldn't hide it"),
-    remove: act(
-      remove,
-      "Removed for everyone",
-      restore,
-      "Couldn't remove it",
-    ),
+    remove: act(remove, "Removed for everyone", restore, "Couldn't remove it"),
+    // Undo puts back the mark it cleared.
+    clear: (row) => {
+      const mark = row.link.state;
+      if (!mark) return;
+      act(
+        clearState,
+        mark === "hidden" ? "Unhidden" : "Not done",
+        mark === "hidden" ? hide : markDone,
+        "Couldn't change it",
+      )(row);
+    },
     openInChat:
       options.openInChat ??
       ((row) =>

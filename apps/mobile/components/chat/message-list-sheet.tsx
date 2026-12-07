@@ -2,11 +2,12 @@ import { forwardRef, useMemo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import {
-  activityChannelLinks,
+  channelLinkRows,
   resolveAuthorLabel,
   useActivity,
   useActivityFaces,
   useActivityUnread,
+  useChannelLinks,
   useBookmarks,
   useNowDate,
   usePinnedMessages,
@@ -58,7 +59,7 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  *   would land on a channel the list does not hold. Each row has Remove, since
  *   a deleted message's bookmark has no long-press to unsave it from.
  * - **Links** is the sign-up links posted in this channel (#5779), from
- *   Activity's own read (`activityChannelLinks`), where Discord keeps a
+ *   the channel's own read (`useChannelLinks`, #5809), where Discord keeps a
  *   channel's links beside its pins. Activity listed every channel's until
  *   Paul's direction A moved them here (`spec/behavior/activity.md` § Links).
  *   A row opens the link's sheet over this list (`onOpenLink`), with Open
@@ -89,7 +90,7 @@ export const PINNED_EMPTY =
 export const SAVED_EMPTY =
   "Nothing saved yet. Long-press a message and choose Save message to keep it here.";
 /** An empty channel's Links: web's words (`channel-links-panel.tsx`). */
-export const LINKS_EMPTY = "Nothing to sign up for in this channel.";
+export const LINKS_EMPTY = "No sign-up links in this channel.";
 /** What an inert Saved row says in place of its author. */
 export const SAVED_UNAVAILABLE = "Unavailable";
 
@@ -299,10 +300,12 @@ function SavedRows({
 }
 
 /**
- * The channel's sign-up links (#5779), drawn with Activity's own row. The
- * read is Activity's (`useActivity`), which the member's Activity tab keeps
- * warm; a failure with nothing cached says so with Retry, as Pinned does.
- * Done and Hide take a row off at once, as they took it off Activity.
+ * The channel's sign-up links (#5779), drawn with Activity's own row, from
+ * the channel's own list (`useChannelLinks`, #5809): every link it holds, the
+ * member's own and the ones they marked Done or Hidden among them, each
+ * marked so. A row's unread dot is Activity's, from the copy the member's
+ * Activity tab keeps; a failure with nothing cached says so with Retry, as
+ * Pinned does.
  */
 function LinkRows({
   channelId,
@@ -313,30 +316,32 @@ function LinkRows({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
-  const activity = useActivity();
+  const links = useChannelLinks(channelId);
+  // Only the copy already kept, for the dots: no read of the whole page.
+  const activity = useActivity({ enabled: false });
   const now = useNowDate();
   const faceFor = useActivityFaces();
   // Opening a row from here reads it, as opening it from Activity did.
   const { markRead } = useActivityUnread(activity.data);
   const rows = useMemo(
     () =>
-      activity.data && channelId
-        ? activityChannelLinks(activity.data, channelId, now).filter(isLink)
+      links.data
+        ? channelLinkRows(links.data, now, activity.data).filter(isLink)
         : [],
-    [activity.data, channelId, now],
+    [links.data, now, activity.data],
   );
 
-  if (activity.isError && activity.data === undefined) {
+  if (links.isError && links.data === undefined) {
     return (
       <ErrorState
         title="Couldn't load links"
-        body={describeLoadFailure(activity.error)}
-        onRetry={() => void activity.refetch()}
-        isRetrying={activity.isFetching}
+        body={describeLoadFailure(links.error)}
+        onRetry={() => void links.refetch()}
+        isRetrying={links.isFetching}
       />
     );
   }
-  if (!channelId || activity.isPending) {
+  if (!channelId || links.isPending) {
     return (
       <SkeletonRegion label="Loading links" flush>
         {[0, 1, 2].map((index) => (

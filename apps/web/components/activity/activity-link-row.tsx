@@ -45,6 +45,8 @@ export interface ActivityLinkActions {
   done: (row: LinkRow) => Promise<unknown>;
   hide: (row: LinkRow) => Promise<unknown>;
   remove: (row: LinkRow) => Promise<unknown>;
+  /** Clears the member's Done or Hide on a row that carries one (#5809). */
+  clear: (row: LinkRow) => Promise<unknown>;
 }
 
 /**
@@ -118,6 +120,17 @@ export function useActivityLinkActions(): ActivityLinkActions {
         restore,
         "Couldn't remove the link",
       ),
+    // Undo puts back the mark it cleared.
+    clear: (row) =>
+      row.link.state === "hidden"
+        ? act(clearState, row, "Unhidden", hide, "Couldn't unhide the link")
+        : act(
+            clearState,
+            row,
+            "Not done",
+            markDone,
+            "Couldn't change the link",
+          ),
   };
 }
 
@@ -149,14 +162,18 @@ export function ActivityLinkRow({
 }) {
   const router = useRouter();
   const { link } = row;
+  // In a channel's Links list a row keeps the member's Done or Hide, marked
+  // on the row, and the same control takes it back (#5809).
+  const done = link.state === "done";
+  const hidden = link.state === "hidden";
 
   const entries: RowMenuEntry[] = [
     {
       type: "item",
       key: "hide",
-      label: "Hide: not chapter business",
+      label: hidden ? "Unhide" : "Hide: not chapter business",
       icon: EyeOff,
-      onSelect: () => void actions.hide(row),
+      onSelect: () => void (hidden ? actions.clear(row) : actions.hide(row)),
     },
     {
       type: "item",
@@ -210,9 +227,11 @@ export function ActivityLinkRow({
             />
           </a>
           <IconButton
-            label={`Done: ${row.title}`}
-            title="I filled it in"
-            onClick={() => void actions.done(row)}
+            label={done ? `Not done: ${row.title}` : `Done: ${row.title}`}
+            title={done ? "I haven't filled it in" : "I filled it in"}
+            aria-pressed={done}
+            className={done ? "text-success" : undefined}
+            onClick={() => void (done ? actions.clear(row) : actions.done(row))}
           >
             <Check className="h-4 w-4" aria-hidden="true" />
           </IconButton>
