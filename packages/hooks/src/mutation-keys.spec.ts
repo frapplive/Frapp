@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
  * The shared query-error reporter (`@repo/observability`'s
  * `createQueryErrorReporter`) groups a failed mutation in Sentry by the first
  * element of its `mutationKey`, and one with no key reports as `unkeyed`,
- * which pools every feature's failures into one issue per status class. The
+ * which pools every feature's failures into one issue per status. The
  * root must be a string literal of the shape the reporter sends (its
  * `KEY_ROOT_RE`, copied below); a root built at runtime could be an id. Later
  * elements are never read.

@@ -94,7 +94,7 @@ export const DEFAULT_REPORT_INTERVAL_MS = 10 * 60_000;
 /**
  * How many rate keys one reporter remembers. A rate key is the fingerprint,
  * except for an `exception`, whose key is its root, error type and message.
- * Key roots and status classes are few, but an exception's message is part of
+ * Key roots and statuses are few, but an exception's message is part of
  * its key, so this bounds a session that throws many different ones.
  */
 export const MAX_REMEMBERED_RATE_KEYS = 500;
@@ -203,9 +203,11 @@ interface ReportedQuery {
 
 /**
  * The `meta` flag a mutation sets when its caller waits out a 429 and sends it
- * again (#5939): the folder import's `patiently`. Each attempt's 429 is then
- * not a failure anyone needs to read, so it is not reported. Written in
- * `@repo/hooks` as the literal key, which can't import this package.
+ * again (#5939): the folder import's `patiently`, in `@repo/hooks`'s two
+ * document batch writes. A 429 of such a mutation is not reported: the
+ * reporter can't tell an attempt that will be retried from the last one, so
+ * the caller reports the 429 it gives up on itself (web's
+ * `reportRateLimitGaveUp`).
  */
 export const RETRIES_RATE_LIMIT_META = "retriesRateLimit";
 

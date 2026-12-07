@@ -2,6 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
+import { RETRIES_RATE_LIMIT_META } from "@repo/observability";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import {
   selectChannelAccessOptions,
@@ -510,9 +511,9 @@ export function useRequestDocumentUploadUrls() {
   return useMutation({
     mutationKey: ["documents", "request-document-upload-urls"],
     // Its one caller, the folder import, waits out a 429 and sends again, so
-    // the reporter leaves each attempt's 429 out of Sentry (#5939;
-    // `RETRIES_RATE_LIMIT_META` in `@repo/observability`).
-    meta: { retriesRateLimit: true },
+    // the reporter leaves its 429s out of Sentry; the import reports the one
+    // it gives up on (#5939).
+    meta: { [RETRIES_RATE_LIMIT_META]: true },
     mutationFn: async (
       body: components["schemas"]["RequestDocumentUploadUrlsDto"],
     ) => {
@@ -536,9 +537,9 @@ export function useConfirmDocumentUploads() {
   return useMutation({
     mutationKey: ["documents", "confirm-document-uploads"],
     // Its one caller, the folder import, waits out a 429 and sends again, so
-    // the reporter leaves each attempt's 429 out of Sentry (#5939;
-    // `RETRIES_RATE_LIMIT_META` in `@repo/observability`).
-    meta: { retriesRateLimit: true },
+    // the reporter leaves its 429s out of Sentry; the import reports the one
+    // it gives up on (#5939).
+    meta: { [RETRIES_RATE_LIMIT_META]: true },
     mutationFn: async (
       body: components["schemas"]["ConfirmDocumentUploadsDto"],
     ) => {
