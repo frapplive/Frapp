@@ -544,9 +544,12 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
         now,
       );
   const live = !said.finished && (facts.state === "working" || facts.state === "starting") && isLive(facts.lastSeenAt, now);
-  const { waitsOn: _slot, ...drawn } = said;
   return {
-    ...drawn,
+    words: said.words,
+    symbol: said.symbol,
+    tone: said.tone,
+    who: said.who,
+    finished: said.finished,
     now: said.finished ? "finished" : waits ? "waiting_on_you" : stuck ? "stuck" : "working",
     fix: stuck?.fix ?? null,
     end: said.finished && facts.kind === "build" ? (facts.pull ? { kind: "pull_request", number: facts.pull.number } : { kind: "ended_without_pull", reason: said.words }) : null,

@@ -21,7 +21,6 @@ import type { Db } from "./db.js";
 import { LIVE_MINUTES, pullNow, pullStateOf, stateOf, type WorkState } from "./facts.js";
 import { dayIn, dayStartsFor } from "./day.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, waitsForYes, type StandingRecord } from "./plan-standing.js";
-import { once } from "./timing.js";
 import { stuckNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
 import { FACT_COLUMNS, factsOf, isByHand, isPriority, plainTitle, type FactRecord, type Label } from "./work.js";
