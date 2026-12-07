@@ -894,7 +894,7 @@ describe('AllExceptionsFilter', () => {
 
   describe('PostHog correlation marker and sanitized logs', () => {
     it('emits sentry-error-correlated on 5xx with allowlisted fields only', () => {
-      process.env.RENDER_GIT_COMMIT = '0ca478e91051abcd';
+      process.env.DEPLOYED_GIT_COMMIT = '0ca478e91051abcd';
       new AllExceptionsFilter().catch(
         new Error('database exploded'),
         host({ appUser: { id: USER_ID }, chapterId: CHAPTER_ID }),
@@ -916,7 +916,7 @@ describe('AllExceptionsFilter', () => {
       expect(JSON.stringify(properties)).not.toContain('database exploded');
       expect(JSON.stringify(properties)).not.toContain(USER_ID);
       expect(JSON.stringify(properties)).not.toContain('secret-code');
-      delete process.env.RENDER_GIT_COMMIT;
+      delete process.env.DEPLOYED_GIT_COMMIT;
 
       expect(enqueueSanitizedLog).toHaveBeenCalled();
       const [record] = jest.mocked(enqueueSanitizedLog).mock.calls[0] as [

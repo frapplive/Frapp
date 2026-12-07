@@ -61,6 +61,30 @@ describe('buildSentryOptions — Node tracer ownership', () => {
     expect(ignore('not a url')).toBe(false);
   });
 
+  it('names a Supabase REST span by its query keys, never its values (#5661)', () => {
+    const hook = SENTRY_NODE_FETCH_INTEGRATION_OPTIONS.requestHook;
+    const name = (method: string, path: string): string | undefined => {
+      let named: string | undefined;
+      hook({ updateName: (n) => (named = n) }, { method, path });
+      return named;
+    };
+
+    expect(
+      name(
+        'get',
+        '/rest/v1/chat_messages?select=id%2Cbody&kind=eq.text&chat_channels.chapter_id=eq.3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b&order=created_at.desc&limit=50',
+      ),
+    ).toBe(
+      'GET /rest/v1/chat_messages?select&kind&chat_channels.chapter_id&order&limit',
+    );
+    expect(name('POST', '/rest/v1/rpc/self_assign_role')).toBe(
+      'POST /rest/v1/rpc/self_assign_role',
+    );
+    // Not PostgREST: the SDK's own name stands.
+    expect(name('GET', '/v1/customers?email=a%40b.co')).toBeUndefined();
+    expect(name('GET', '/auth/v1/user')).toBeUndefined();
+  });
+
   it('does not copy headers onto fetch span attributes', () => {
     expect(
       SENTRY_NODE_FETCH_INTEGRATION_OPTIONS.headersToSpanAttributes,
@@ -162,19 +186,19 @@ describe('buildSentryOptions — Node tracer ownership', () => {
     expect(names).toContain('LinkedErrors');
   });
 
-  it('sets release from RENDER_GIT_COMMIT and omits it when unset', () => {
-    const previous = process.env.RENDER_GIT_COMMIT;
+  it('sets release from DEPLOYED_GIT_COMMIT and omits it when unset', () => {
+    const previous = process.env.DEPLOYED_GIT_COMMIT;
     try {
-      process.env.RENDER_GIT_COMMIT =
+      process.env.DEPLOYED_GIT_COMMIT =
         'd85d933302834b3376c9733a761819020d7b0939';
       expect(options().release).toBe(
         'd85d933302834b3376c9733a761819020d7b0939',
       );
-      delete process.env.RENDER_GIT_COMMIT;
+      delete process.env.DEPLOYED_GIT_COMMIT;
       expect(options().release).toBeUndefined();
     } finally {
-      if (previous === undefined) delete process.env.RENDER_GIT_COMMIT;
-      else process.env.RENDER_GIT_COMMIT = previous;
+      if (previous === undefined) delete process.env.DEPLOYED_GIT_COMMIT;
+      else process.env.DEPLOYED_GIT_COMMIT = previous;
     }
   });
 });

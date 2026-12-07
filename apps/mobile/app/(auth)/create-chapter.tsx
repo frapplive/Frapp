@@ -665,7 +665,7 @@ function CreateChapter() {
                     }
                     onValidityChange={setAccentValid}
                     showError={accentSubmitTried}
-                    orgColors={orgColorsFor(identity.name)}
+                    orgColors={orgColorsFor(matchedOrgName ?? identity.name)}
                     // House gold on purpose, as setup's other fields are
                     // (`OnboardingTextInput`): the chapter doesn't exist yet,
                     // so there is no accent for the focus border to follow.

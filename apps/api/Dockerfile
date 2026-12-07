@@ -79,7 +79,7 @@ RUN npm run build --workspace=apps/api
 # not retry it; clear the build cache to retry. No glibc shim (`gcompat`):
 # the `@sentry/cli-linux-x64` binary npm installs here is static-pie.
 ARG SENTRY_AUTH_TOKEN
-ARG RENDER_GIT_COMMIT
+ARG DEPLOYED_GIT_COMMIT
 RUN --mount=type=secret,id=sentry_auth_token node apps/api/dist/infrastructure/observability/upload-sentry-sourcemaps.js
 
 # Stage 3: Production-only dependencies (clean install, no dev deps)
@@ -142,12 +142,12 @@ COPY --from=builder --chown=frapp:frapp /app/packages/observability/package.json
 COPY --from=prod-deps --chown=frapp:frapp /app/packages/observability/node_modules/ ./packages/observability/node_modules/
 
 # The commit this image was built from, for `/health`'s `commit` and Sentry's
-# `release` (deployed-commit.ts). Render sets RENDER_GIT_COMMIT itself on a
-# git-backed service, to the same value it passes here; an image-backed
-# service has no commit of its own, so the deploy job passes it as a build
-# arg (#2506). Unset (CI, laptops) it stays empty, which reads as "no commit".
-ARG RENDER_GIT_COMMIT
-ENV RENDER_GIT_COMMIT=${RENDER_GIT_COMMIT}
+# `release` (deployed-commit.ts). The deploy job passes it as a build arg
+# (#2506) and sets it on the Cloud Run revision too. Unset (CI, laptops) it
+# stays empty, which reads as "no commit". It was RENDER_GIT_COMMIT until
+# #5378; the API reads only the new name here.
+ARG DEPLOYED_GIT_COMMIT
+ENV DEPLOYED_GIT_COMMIT=${DEPLOYED_GIT_COMMIT}
 
 USER frapp
 WORKDIR /app/apps/api

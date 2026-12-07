@@ -380,6 +380,8 @@ export function createTermWorld(
     created_at: stamp,
     updated_at: stamp,
     display_name: entry.name,
+    first_name: null,
+    last_name: null,
     avatar_url: null,
     bio: null,
     graduation_year: null,

@@ -18,7 +18,7 @@ export class ClientPolicyDto {
     type: String,
     nullable: true,
     description:
-      'Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform.',
+      'Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.',
     example: 'https://apps.apple.com/app/id6812025642',
   })
   update_url: string | null;

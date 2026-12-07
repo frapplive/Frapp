@@ -81,22 +81,31 @@ export const queryClient = new QueryClient({
 });
 
 /**
- * A query's retry: one more attempt whatever failed, except a busy server's
- * 429 (`isServerBusy`: Cloud Run's `Rate exceeded.` when every copy of the API
- * is full), which keeps trying for 45 to 90 seconds (`BUSY_READ_RETRIES`). A
- * short overload then shows as loading under the connection pill, not as a
- * "Couldn't load" state with a 429's "too many requests" (staging,
- * 2026-11-20). `spec/ui/resilience/api-retry.md` § Server busy.
+ * A query's retry: one more attempt for a failure that may pass next time (a
+ * dropped connection, a timeout, a 5xx), never for a definitive refusal (a
+ * 400, 401, 403, 404, 409, 422 or the throttler's 429, #3550). The same read
+ * gets the same answer, so a second attempt only holds the error state back
+ * and, for a 429, counts against the throttler's window. A 401 answering a
+ * request sent under an earlier token is retried by the cache listener below,
+ * once a new token arrives, not here.
+ *
+ * A busy server's 429 (`isServerBusy`: Cloud Run's `Rate exceeded.` when
+ * every copy of the API is full) keeps trying for 45 to 90 seconds
+ * (`BUSY_READ_RETRIES`). A short overload then shows as loading under the
+ * connection pill, not as a "Couldn't load" state with a 429's "too many
+ * requests" (staging, 2026-11-20).
+ *
+ * `spec/ui/resilience/api-retry.md` § Reads, § Server busy.
  */
 export function retryQuery(failureCount: number, error: unknown): boolean {
   if (isServerBusy(error)) return failureCount < BUSY_READ_RETRIES;
-  return failureCount < 1;
+  return retryOnceIfRetryable(failureCount, error);
 }
 
 /**
  * One more attempt for a failure that may pass next time (a dropped
  * connection, a 5xx), never for a definitive refusal
- * (`spec/ui/resilience/api-retry.md` § Writes).
+ * (`spec/ui/resilience/api-retry.md` § Reads, § Writes).
  */
 function retryOnceIfRetryable(failureCount: number, error: unknown): boolean {
   return failureCount < 1 && isRetryableFailure(error);

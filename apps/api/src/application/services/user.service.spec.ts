@@ -202,6 +202,97 @@ describe('UserService', () => {
     });
   });
 
+  describe('first and last name (2026-12-07)', () => {
+    const existing = userFixture({
+      display_name: 'Martin Van Buren',
+      first_name: 'Martin Van',
+      last_name: 'Buren',
+    });
+
+    beforeEach(() => {
+      mockRepo.findById.mockResolvedValue(existing);
+      mockRepo.update.mockImplementation(async (_id, data) => ({
+        ...existing,
+        ...data,
+      }));
+    });
+
+    it('writes the name as the parts joined, with both parts', async () => {
+      await service.update('user-1', { first_name: 'Ann', last_name: 'Lee' });
+      expect(mockRepo.update).toHaveBeenCalledWith('user-1', {
+        first_name: 'Ann',
+        last_name: 'Lee',
+        display_name: 'Ann Lee',
+      });
+    });
+
+    it('keeps the stored part the save leaves out', async () => {
+      await service.update('user-1', { first_name: 'Marty' });
+      expect(mockRepo.update).toHaveBeenCalledWith('user-1', {
+        first_name: 'Marty',
+        last_name: 'Buren',
+        display_name: 'Marty Buren',
+      });
+    });
+
+    it('takes a cleared last name as a one-word name', async () => {
+      await service.update('user-1', { last_name: null });
+      expect(mockRepo.update).toHaveBeenCalledWith('user-1', {
+        first_name: 'Martin Van',
+        last_name: null,
+        display_name: 'Martin Van',
+      });
+    });
+
+    it('lets a locked member move the split, since the name stays the same', async () => {
+      nameLock.isLocked.mockResolvedValue(true);
+      await service.update('user-1', {
+        first_name: 'Martin',
+        last_name: 'Van Buren',
+      });
+      expect(mockRepo.update).toHaveBeenCalled();
+      expect(nameLock.recordRename).not.toHaveBeenCalled();
+    });
+
+    it('keeps a stored name with extra spaces when only the split moves', async () => {
+      const spaced = userFixture({
+        display_name: 'Martin  Van Buren',
+        first_name: 'Martin Van',
+        last_name: 'Buren',
+      });
+      mockRepo.findById.mockResolvedValue(spaced);
+      nameLock.isLocked.mockResolvedValue(true);
+      await service.update('user-1', {
+        first_name: 'Martin',
+        last_name: 'Van Buren',
+      });
+      expect(mockRepo.update).toHaveBeenCalledWith('user-1', {
+        first_name: 'Martin',
+        last_name: 'Van Buren',
+        display_name: 'Martin  Van Buren',
+      });
+      expect(nameLock.recordRename).not.toHaveBeenCalled();
+    });
+
+    it('refuses new words while a chapter locks the name', async () => {
+      nameLock.isLocked.mockResolvedValue(true);
+      await expect(
+        service.update('user-1', { first_name: 'Paul' }),
+      ).rejects.toThrow(new ForbiddenException(NAME_LOCK_COPY.refusal));
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses parts that join longer than a name may be', async () => {
+      await expect(
+        service.update('user-1', {
+          first_name: 'a'.repeat(60),
+          last_name: 'b'.repeat(60),
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockRepo.update).not.toHaveBeenCalled();
+    });
+  });
+
   describe('birthday (#4959)', () => {
     beforeEach(() => {
       mockRepo.update.mockImplementation((_id, data) =>

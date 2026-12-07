@@ -51,7 +51,6 @@ export function useGoogleDriveStatus(options: { enabled?: boolean } = {}) {
     // A pass finished (or one ran between reads): the list has new copies.
     if ((before.syncing && !syncing) || before.lastSynced !== lastSynced) {
       void queryClient.invalidateQueries({ queryKey: ["documents"] });
-      void queryClient.invalidateQueries({ queryKey: ["document-previews"] });
     }
   }, [syncing, lastSynced, queryClient]);
 

@@ -27,6 +27,7 @@ export {
   stripAuthority,
 } from "./sentry-scrubbing";
 export { sentryDataCollection } from "./sentry-data-collection";
+export { postgrestSpanTarget } from "./postgrest-shape";
 export type {
   ScrubbableEvent,
   SentryPseudonymizer,

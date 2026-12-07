@@ -9,7 +9,7 @@ import { EXPECTED_HEADER, parseCsv } from "../../lib/chapter-directory-seed.mjs"
 // `chapter-directory-seed` CI job.
 //
 // It had none before #1225. The grammar was exercised only incidentally, by the
-// real seed flowing through `npm run check:chapter-directory-seed` on every PR —
+// real seed flowing through `npm run check:chapter-directory-seed` in CI —
 // and `default_colors` happened to use every branch at once, because
 // `{"dark":"#…","accent":"#…"}` is a quoted field containing both an embedded
 // comma and escaped quotes.
@@ -101,4 +101,31 @@ test("the seed has the RPI chapter the first seed got wrong, findable by its sch
   assert.deepEqual(tauNu[at("aliases")].split("|").sort(), ["RPI", "Rensselaer"]);
   assert.deepEqual(tauNu[at("org_aliases")].split("|").sort(), ["FIJI", "Phi Gam"]);
   assert.ok(!rows.some((r) => r[at("chapter_designation")] === "Pi Tau" && r[at("university")] === "RPI"));
+});
+
+// The job is path-gated on `changes.pglite` (#7326). A skipped required job
+// reports Success, so every file the check reads must be in that filter, and
+// the gate must keep running it on a push.
+test("ci.yml gates chapter-directory-seed on a pglite filter that lists what it reads", async () => {
+  const { CI, changesStep, filterList } = await import("./helpers/source-reads.mjs");
+  const { workflowJobs } = await import("./helpers/workflow-yaml.mjs");
+  const job = workflowJobs(CI).find((j) => j.jobId === "chapter-directory-seed");
+  assert.equal(
+    job.if,
+    "${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.pglite == 'true') }}",
+  );
+  const listed = filterList(changesStep("filter"), "pglite");
+  for (const path of [
+    "supabase/seed/**",
+    "scripts/check-chapter-directory-seed.mjs",
+    "scripts/lib/chapter-directory-seed.mjs",
+    "package.json",
+    ".github/workflows/ci.yml",
+    ".github/actions/**",
+  ]) {
+    assert.ok(listed.includes(path), `the pglite filter must list ${path}`);
+  }
+  // The check's only local import; a new one must join the filter too.
+  const imports = [...readFileSync(new URL("../../check-chapter-directory-seed.mjs", import.meta.url), "utf8").matchAll(/from "(\.[^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(imports, ["./lib/chapter-directory-seed.mjs"]);
 });
