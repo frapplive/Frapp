@@ -133,6 +133,25 @@ describe("chapterIdentityIsValid upper bounds (#5399)", () => {
       chapterIdentityIsValid({ ...at, university: `${at.university}U` }),
     ).toBe(false);
   });
+
+  it("counts an emoji as one character, as the API does", () => {
+    // Two emoji are four UTF-16 units but two characters to the API: too short.
+    expect(
+      chapterIdentityIsValid({
+        ...EMPTY_CHAPTER_IDENTITY,
+        name: "🏛🏛",
+        university: "UCLA",
+      }),
+    ).toBe(false);
+    // 200 emoji are 400 UTF-16 units but within the API's 200.
+    expect(
+      chapterIdentityIsValid({
+        ...EMPTY_CHAPTER_IDENTITY,
+        name: "🏛".repeat(CHAPTER_NAME_MAX_LENGTH),
+        university: "UCLA",
+      }),
+    ).toBe(true);
+  });
 });
 
 describe("chapterIdentityBranding", () => {

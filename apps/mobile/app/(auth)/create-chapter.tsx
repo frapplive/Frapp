@@ -996,6 +996,9 @@ function FindStep({
         onChangeText={onQueryChange}
         placeholder="Organization or school"
         autoCapitalize="none"
+        // "Not in our directory?" seeds the name from this query, so it stops
+        // where the name does (#5399).
+        maxLength={CHAPTER_NAME_MAX_LENGTH}
         autoCorrect={false}
         autoFocus
         returnKeyType="search"

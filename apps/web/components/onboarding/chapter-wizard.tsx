@@ -529,6 +529,9 @@ function FindStep({
       <Command shouldFilter={false} className="rounded-lg border border-border">
         <CommandInput
           value={rawQuery}
+          // "Not in our directory?" seeds the name from this query, so it
+          // stops where the name does (#5399).
+          maxLength={CHAPTER_NAME_MAX_LENGTH}
           onValueChange={onQueryChange}
           placeholder="e.g. Sigma Phi Epsilon, ΣΦΕ, or UCLA"
           aria-label="Search the chapter directory"

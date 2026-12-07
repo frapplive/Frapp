@@ -29,6 +29,7 @@ import {
   CHAPTER_NAME_MIN_LENGTH,
   CHAPTER_UNIVERSITY_MAX_LENGTH,
   CHAPTER_UNIVERSITY_MIN_LENGTH,
+  apiTextLength,
   resolveChapterMark,
 } from "@repo/validation";
 
@@ -164,12 +165,13 @@ export function parseFoundedYear(
  * Whether the identity step can submit. These are the API's own `MinLength`
  * and `MaxLength` bounds on `ChapterOnboardingDto`, from the shared limits in
  * `@repo/validation`, checked after a trim because the wizards send trimmed
- * values. The fields' `maxLength` stops typing past the top; this also catches
- * a directory fill that arrives longer (#5399).
+ * values, and counted as the API counts (`apiTextLength`: an emoji is one).
+ * The fields' `maxLength` stops typing past the top; this also catches a value
+ * set from code that arrives longer (#5399).
  */
 export function chapterIdentityIsValid(identity: ChapterIdentityForm): boolean {
-  const name = identity.name.trim().length;
-  const university = identity.university.trim().length;
+  const name = apiTextLength(identity.name.trim());
+  const university = apiTextLength(identity.university.trim());
   return (
     name >= CHAPTER_NAME_MIN_LENGTH &&
     name <= CHAPTER_NAME_MAX_LENGTH &&
