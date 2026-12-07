@@ -2219,6 +2219,32 @@ describe("a channel on the phone", () => {
     });
   });
 
+  it("hands the list the same viewability pairs when a message lands (#7169)", async () => {
+    // FlatList compares the array itself and throws when it changes after
+    // mount, which took the whole conversation down to the error fallback.
+    await draw();
+    const pairs = () =>
+      tree!.root.find(
+        (node) =>
+          node.props.inverted === true &&
+          Array.isArray(node.props.viewabilityConfigCallbackPairs),
+      ).props.viewabilityConfigCallbackPairs as unknown[];
+    const first = pairs();
+    state.chat = {
+      ...state.chat,
+      messages: [
+        ...(state.chat.messages as ChatMessage[]),
+        {
+          ...message("u1", "One more seat", "2026-12-04T18:05:00Z"),
+          id: "m-new",
+        } as ChatMessage,
+      ],
+    };
+    await act(async () => state.rerender());
+    expect(screenText(tree!)).toContain("One more seat");
+    expect(pairs()).toBe(first);
+  });
+
   /**
    * The swipe left on the Chat list brings a conversation back where the
    * member left it (#7155), as today's thread does (`useThreadPlace`).
