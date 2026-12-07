@@ -47,3 +47,26 @@ export function createReportingCaches(): {
     mutationCache: new MutationCache({ onError: reporter.onMutationError }),
   };
 }
+
+/**
+ * A 429 a caller waited out and then gave up on (#5939). Its mutation marks
+ * its 429s as retried (`RETRIES_RATE_LIMIT_META`), so the cache's reporter
+ * leaves every one out; the caller reports the last one here instead, under
+ * the same `react-query` fingerprint as any 429 of that root plus `gave-up`.
+ * Identifiers only, as the reporter's own events.
+ */
+export function reportRateLimitGaveUp(root: string): void {
+  const error = new Error(`mutation "${root}" answered 429 after every wait`);
+  error.name = "ApiError";
+  Sentry.captureException(error, {
+    level: "warning",
+    fingerprint: ["react-query", "mutation", root, "429", "gave-up"],
+    tags: {
+      query_kind: "mutation",
+      query_key_root: root,
+      query_failure: "http",
+      "http.status_code": "429",
+      status_class: "4xx",
+    },
+  });
+}

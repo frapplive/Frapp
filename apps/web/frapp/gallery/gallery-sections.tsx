@@ -4,15 +4,18 @@ import {
   ArrowUpRight,
   Bell,
   CalendarDays,
+  CreditCard,
   Download,
   FileText,
   Folder,
   Hash,
   Link2,
   Maximize2,
+  Megaphone,
   Pencil,
   Pin,
   Search,
+  Send,
   Trash2,
   Users,
   X,
@@ -278,6 +281,13 @@ function Faces() {
       <Sample label="not loaded yet">
         <Face name={null} size="medium" />
         <Face name={null} size="medium" shape="thing" />
+      </Sample>
+      <Sample label="a notification: the kind's badge on a face, a notice as a round tile">
+        <Face name="Maya Kim" size="medium" tint={PEOPLE[5].tint} badge="@" />
+        <Face name="Tess Vaughn" size="medium" tint={PEOPLE[1].tint} badge={<Send size="1em" />} />
+        <Face name="Sam Whitlock" size="medium" tint={PEOPLE[2].tint} badge={<Megaphone size="1em" />} />
+        <Face name="Dues" shape="notice" size="medium"><CreditCard aria-hidden="true" /></Face>
+        <Face name="Chapter" shape="notice" size="medium"><CalendarDays aria-hidden="true" /></Face>
       </Sample>
     </Samples>
   );

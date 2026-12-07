@@ -1,13 +1,21 @@
 "use client";
 
 import {
+  Activity,
+  Award,
   Bell as BellIcon,
   CalendarDays,
+  ChartNoAxesColumn,
   CircleCheck,
-  FileText,
+  Clock,
+  CreditCard,
+  Folder,
   Megaphone,
+  MessageCircle,
+  Send,
   type LucideIcon,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import {
   useMarkNotificationRead,
@@ -16,20 +24,29 @@ import {
   useNotifications,
 } from "@repo/hooks";
 import {
+  NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
   groupNotificationsBySource,
   notificationChatTarget,
+  notificationBadgeLook,
   notificationLook,
+  notificationNoticeGlyph,
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
   titleAroundName,
   type NotificationEntry,
   type NotificationFilter,
+  type NotificationBadgeGlyph,
   type NotificationKind,
+  type NotificationNoticeGlyph,
   type NotificationPlace,
 } from "@repo/hooks/notification-rows";
-import { NOTIFICATIONS_WORDS, notificationsLabel } from "@repo/validation";
+import {
+  NOTIFICATIONS_WORDS,
+  notificationsLabel,
+  type ShellPlace,
+} from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
@@ -41,6 +58,7 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { countLabel, UnreadDot } from "./count";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
+import { useShellAccess } from "./use-shell-access";
 
 /** A notification, as far as the panel reads it. */
 type NotificationRow = {
@@ -73,10 +91,23 @@ const PLACE_PAGE: Record<NotificationPlace, string> = {
   profile: PAGE_PATHS.profile,
 };
 
-/** The page a notification of this kind opens on, or `null` for nowhere. */
-export function kindPage(kind: NotificationKind): string | null {
+/**
+ * The page a notification of this kind opens on, or `null` for nowhere:
+ * none for its kind, or a place this member's shell doesn't have (the
+ * chapter turned Calendar off, say), as the phone's `notificationPath`.
+ * Chat and your profile are everyone's. Without `places` (the desktop app's
+ * system notifications, which don't read the shell) no place is dropped.
+ */
+export function kindPage(
+  kind: NotificationKind,
+  places?: ReadonlySet<ShellPlace>,
+): string | null {
   const place = NOTIFICATION_PLACE[kind];
-  return place ? PLACE_PAGE[place] : null;
+  if (!place) return null;
+  if (places && place !== "chat" && place !== "profile" && !places.has(place)) {
+    return null;
+  }
+  return PLACE_PAGE[place];
 }
 
 /**
@@ -88,19 +119,51 @@ export function kindPage(kind: NotificationKind): string | null {
  * conversation's address moves itself to Messages. Anything else opens the
  * page of its kind, or nothing.
  */
-export function entryAddress(row: NotificationRow): string | null {
+export function entryAddress(
+  row: NotificationRow,
+  places?: ReadonlySet<ShellPlace>,
+): string | null {
   const chat = notificationChatTarget(row);
   if (chat) return chatDeepLink(chat);
-  return kindPage(notificationLook(row).kind);
+  return kindPage(notificationLook(row).kind, places);
 }
 
-/** The symbol of a notice no person is behind. */
-const KIND_SYMBOL: Partial<Record<NotificationKind, LucideIcon>> = {
+/**
+ * Web's symbol for each glyph a notice can wear
+ * (`notificationNoticeGlyph` in `@repo/hooks`): the shared rule says which
+ * glyph a kind wears, and this says how the new tree draws it, the same
+ * meanings as the phone's `NOTICE_SYMBOLS`, so a new glyph fails the type
+ * check until it has a symbol.
+ */
+const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, LucideIcon> = {
   tasks: CircleCheck,
   events: CalendarDays,
+  billing: CreditCard,
+  points: Award,
+  service: Clock,
+  reports: ChartNoAxesColumn,
+  folder: Folder,
+  activity: Activity,
   announcement: Megaphone,
-  recap: FileText,
+  notifications: BellIcon,
 };
+
+/** Web's symbol for each badge glyph (`notificationBadgeLook`). */
+const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, LucideIcon> = {
+  direct: Send,
+  chat: MessageCircle,
+  announcement: Megaphone,
+};
+
+/** What a person's face wears on its corner for a kind, or nothing. */
+function kindBadge(kind: NotificationKind): ReactNode {
+  const badge = notificationBadgeLook(kind);
+  if (!badge) return null;
+  if ("mark" in badge) return badge.mark;
+  const Glyph = BADGE_SYMBOLS[badge.glyph];
+  // Sized to the badge's caption type, as the typed marks are.
+  return <Glyph size="1em" />;
+}
 
 const FILTER_BASE_CLASS =
   "fr:cursor-pointer fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-label";
@@ -110,7 +173,9 @@ const FILTER_CLASSES = {
 } as const;
 
 const NOTIFICATION_ROW_CLASS =
-  "fr:flex fr:w-full fr:cursor-pointer fr:items-start fr:gap-3 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-2 fr:py-2 fr:text-left fr:hover:bg-fill-hover";
+  "fr:flex fr:w-full fr:items-start fr:gap-3 fr:rounded-control fr:border-0 fr:bg-transparent fr:px-2 fr:py-2 fr:text-left";
+/** A row that is a control: it opens its page, or reads an unread notice. */
+const NOTIFICATION_CONTROL_CLASS = "fr:cursor-pointer fr:hover:bg-fill-hover";
 
 /**
  * The bell and its panel (R10Bell; R15Shell for nothing unread, someone new
@@ -123,6 +188,11 @@ const NOTIFICATION_ROW_CLASS =
  * read is greyed when nothing is unread. A press opens the page the
  * notification belongs to and marks it read.
  *
+ * A notification with nowhere to go (billing, a report, an import) is a
+ * control only while it is unread: the press reads it, its dot goes and the
+ * panel stays open. Once read it is a plain row, not drawn as a door, as on
+ * the phone (#6672).
+ *
  * Not built, and named in the PR: a row that carries its own action
  * (R10Bell's Approve and Decline), which needs the backend brief (B0).
  */
@@ -133,6 +203,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
   const markRead = useMarkNotificationRead();
   const markAllRead = useMarkNotificationsRead();
   const names = useMemberDisplayNames();
+  const { places } = useShellAccess();
 
   const rows = useMemo(
     () => (notifications.data ?? []) as NotificationRow[],
@@ -150,15 +221,24 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
   const now = new Date();
   const { today, earlier } = splitNotificationsByDay(entries, now);
 
+  const [readHere, setReadHere] = useState<ReadonlySet<string>>(new Set());
+  const openPanel = (next: boolean) => {
+    setOpen(next);
+    if (!next) setReadHere(new Set());
+  };
+
   const openEntry = (entry: NotificationEntry<NotificationRow>) => {
+    if (entry.unreadIds.length > 0) {
+      setReadHere((keys) => new Set(keys).add(entry.key));
+    }
     if (entry.unreadIds.length === 1 && entry.unreadIds[0]) {
       markRead.mutate(entry.unreadIds[0]);
     } else if (entry.unreadIds.length > 1) {
       markAllRead.mutate({ ids: entry.unreadIds });
     }
-    const page = entryAddress(entry.lead);
+    const page = entryAddress(entry.lead, places);
     if (page) {
-      setOpen(false);
+      openPanel(false);
       onNavigate(page);
     }
   };
@@ -177,29 +257,37 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
           const around = titleAroundName(title, person);
           const when = notificationWhen(row.created_at, now);
           const unread = entry.unreadIds.length > 0;
-          const Symbol = KIND_SYMBOL[look.kind] ?? BellIcon;
-          return (
-            <button
-              key={entry.key}
-              type="button"
-              onClick={() => openEntry(entry)}
-              className={cn(NOTIFICATION_ROW_CLASS, FOCUS_CLASS)}
-            >
+          const Symbol = NOTICE_SYMBOLS[notificationNoticeGlyph(look.kind)];
+          // A row read from here stays a button until the panel closes, so
+          // the focus a keyboard press left on it isn't dropped to the page.
+          const pressable =
+            unread ||
+            readHere.has(entry.key) ||
+            entryAddress(row, places) !== null;
+          const content = (
+            <>
+              <span className="fr:sr-only">
+                {`${NOTIFICATION_KIND_LABEL[look.kind]}, `}
+              </span>
               <span className="fr:flex fr:w-2 fr:shrink-0 fr:justify-center fr:pt-3.5">
                 {unread ? <UnreadDot /> : null}
               </span>
-              {look.personId ? (
-                <Face
-                  name={person}
-                  src={names.avatarFor(look.personId)}
-                  tint={names.avatarTintFor(look.personId)}
-                  size="medium"
-                />
-              ) : (
-                <Face name={null} shape="thing" size="medium">
-                  <Symbol aria-hidden="true" className="fr:size-icon-small" />
-                </Face>
-              )}
+              {/* The title names the person; the face only draws them. */}
+              <span aria-hidden="true" className="fr:contents">
+                {look.personId ? (
+                  <Face
+                    name={person}
+                    src={names.avatarFor(look.personId)}
+                    tint={names.avatarTintFor(look.personId)}
+                    size="medium"
+                    badge={kindBadge(look.kind)}
+                  />
+                ) : (
+                  <Face name={null} shape="notice" size="medium">
+                    <Symbol aria-hidden="true" className="fr:size-icon-small" />
+                  </Face>
+                )}
+              </span>
               <span className="fr:min-w-0 fr:flex-1">
                 <span className="fr:line-clamp-2 fr:text-label fr:text-text">
                   {around ? (
@@ -226,7 +314,34 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
                   {when.time}
                 </span>
               ) : null}
+            </>
+          );
+          return pressable ? (
+            <button
+              key={entry.key}
+              type="button"
+              onClick={() => openEntry(entry)}
+              aria-label={[
+                unread ? NOTIFICATIONS_WORDS.unread : null,
+                NOTIFICATION_KIND_LABEL[look.kind],
+                title,
+                row.body,
+                when?.time,
+              ]
+                .filter(Boolean)
+                .join(", ")}
+              className={cn(
+                NOTIFICATION_ROW_CLASS,
+                NOTIFICATION_CONTROL_CLASS,
+                FOCUS_CLASS,
+              )}
+            >
+              {content}
             </button>
+          ) : (
+            <div key={entry.key} className={NOTIFICATION_ROW_CLASS}>
+              {content}
+            </div>
           );
         })}
       </section>
@@ -239,7 +354,7 @@ export function Bell({ onNavigate }: { onNavigate: (path: string) => void }) {
   return (
     <Popover
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={openPanel}
       side="right"
       align="start"
       padded={false}
