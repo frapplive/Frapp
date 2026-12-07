@@ -158,8 +158,9 @@ the three. The member-joined row (`invite.service.ts`) carries `memberUserId`, t
 `users.id` of who joined; it is deliberately not `senderId`, which means a chat sender
 and drives the block filter. The excuse push and its row (`event-excuse.service.ts`,
 #4686) carry `excuseUserId`, the member who sent the excuse, which the push's Approve
-and Decline send back. Its row and push carried `chapterId` before every push did
-([`events.md` § Excuses](events.md#excuses)).
+and Decline send back ([`events.md` § Excuses](events.md#excuses)). Its push and row
+also carried `chapterId` from #4686 until #3805 stamped it on every push; rows written
+in between still have it in `data`, which nothing reads.
 
 Tapping the notification opens the app directly to the relevant content. If the user is not authenticated, the app shows the login screen first, then navigates to the target after authentication.
 
@@ -174,11 +175,16 @@ into a chapter-scoped screen only produces a 400).
 decision 2026-11-09). History stays active-chapter-only (step 4), so a tap on a push
 whose `chapterId` isn't the phone's active chapter runs the same switch the chapter
 picker does (`lib/select-chapter.ts`), waits for the refreshed token to carry that
-chapter, and only then marks the row read and opens its target, so neither goes out
-under the chapter being left. A switch that doesn't take (the member left that chapter,
-or the phone is offline) marks nothing and opens the notification list. A push with no
-`chapterId` (sent before 2026-12-07) and a token with no active chapter open in place,
-as before. An unrecognized screen, or one
+chapter, and only then marks the row read and opens its target, over the tabs (the
+screens on the stack were the chapter just left's), so neither goes out under the
+chapter being left. One switch is out at a time: a tap that arrives meanwhile waits for
+it. A switch that doesn't answer is tried once more, which also finishes one whose
+activate landed but whose session refresh failed (`lib/notifications/push-chapter-switch.ts`).
+A refused switch (the member left that chapter), or one that fails twice, marks nothing
+and opens the notification list. After a second failure whose activate had landed, the
+server already holds the push's chapter, and the phone follows at its next token, as it
+does after the same failure in the chapter picker. A push from a server before #3805,
+which sends no `chapterId`, and a token with no active chapter open in place, as before. An unrecognized screen, or one
 missing its required param, falls back to the notification list rather than guessing.
 Client-side mechanics: [`../ui/mobile/patterns.md`](../ui/mobile/patterns.md) § Push
 notifications.

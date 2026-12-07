@@ -128,12 +128,21 @@ export function excuseDecisionNotice(error: unknown): {
 
 /**
  * A press from another of the officer's chapters whose switch to that chapter
- * didn't take (they left it, or the phone is offline; #3805). Nothing is
- * sent: the write would go out under the active chapter and be refused there.
+ * didn't answer, twice (offline, say; #3805). Nothing is sent: the write would
+ * go out under the active chapter and be refused there.
  */
 export const EXCUSE_OTHER_CHAPTER_NOTICE = {
   title: "In another chapter",
-  body: "Switch to that chapter, then approve or decline the excuse on its event.",
+  body: "Couldn't open that chapter. Switch to it, then approve or decline the excuse on its event.",
+};
+
+/**
+ * A press from a chapter the officer has left: the switch was refused (403),
+ * so there's no event left for them to decide it on (#3805).
+ */
+export const EXCUSE_LEFT_CHAPTER_NOTICE = {
+  title: "Not in that chapter",
+  body: "You're no longer a member of that chapter, so this excuse can't be decided here.",
 };
 
 /**

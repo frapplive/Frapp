@@ -69,6 +69,7 @@ import {
 import { useAuthSession } from "../auth-session";
 import { useIsApiAuthenticated } from "../use-is-api-authenticated";
 import { useSelectChapter } from "../select-chapter";
+import { asRoute } from "../href";
 import {
   addNotificationResponseListener,
   addPushTokenListener,
@@ -82,11 +83,16 @@ import {
 } from "./push";
 import {
   claimActionPress,
+  EXCUSE_LEFT_CHAPTER_NOTICE,
   EXCUSE_OTHER_CHAPTER_NOTICE,
   excuseDecisionFrom,
   excuseDecisionNotice,
   type ExcuseDecisionAction,
 } from "./push-actions";
+import {
+  switchToPushChapter,
+  type PushChapterSwitch,
+} from "./push-chapter-switch";
 import { settleChatLaunch } from "@/lib/chat/last-channel";
 import { useLaunchHold } from "@/lib/launch/launch-gate";
 import {
@@ -132,16 +138,16 @@ import type { PushNotificationResponse } from "./push-types";
 
 let handlerConfigured = false;
 
-/** Tells one held tap from the next, so a late switch answer finds its own. */
+/** Tells one held tap from the next, so a switch answer finds its own. */
 let tapSequence = 0;
 
 /**
  * Where a held tap's chapter switch stands (#3805).
  *
- * - `none`: no switch asked for (the push is from the active chapter, or names
- *   none).
+ * - `none`: no switch asked for yet (the push is from the active chapter, or
+ *   names none, or the tap is waiting on another tap's switch).
  * - `switching`: the push is from another of the member's chapters, and the
- *   switch to it is out.
+ *   switch to it is out or has landed but not yet shown in a render.
  * - `landed`: the active chapter is now the push's. The tap is released on
  *   the render after this one, never on the commit that changed the chapter:
  *   `FrappProvider`'s effects (`lib/frapp-client.tsx`) run after this child's
@@ -149,6 +155,18 @@ let tapSequence = 0;
  *   `x-chapter-id` at the new chapter, and their cache clear would drop it.
  */
 type ChapterSwitch = "none" | "switching" | "landed";
+
+/**
+ * The one switch a tap has out (#3805), kept until its effect has shown: no
+ * tap is released, and no second switch starts, while one is out, so a newer
+ * tap can't open in the chapter the phone is about to leave, and two switches
+ * can't race to leave a tap waiting on a chapter that never comes.
+ */
+interface ChapterFlight {
+  seq: number;
+  chapterId: string;
+  outcome: PushChapterSwitch | null;
+}
 
 export function usePushRuntime(): void {
   const router = useRouter();
@@ -203,10 +221,9 @@ export function usePushRuntime(): void {
   } | null>(null);
   // The held tap's `seq`, so a switch that answers after a newer tap (or a
   // sign-out) replaced it changes nothing.
-  const pendingSeqRef = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    pendingSeqRef.current = pendingTap?.seq ?? null;
-  }, [pendingTap]);
+  const flightRef = useRef<ChapterFlight | null>(null);
+  // Re-runs the release effect when a switch answers.
+  const [flightAnswers, setFlightAnswers] = useState(0);
 
   // A tap that launched the app opens its screen once the session is back,
   // and the launch logo stays up until it has (`lib/launch/launch-gate.ts`),
@@ -316,6 +333,9 @@ export function usePushRuntime(): void {
     if (status === "unauthenticated") {
       // They signed out between the tap and now; the destination is no longer
       // theirs to open.
+      // A switch they'd started waits on a chapter this session will never
+      // carry, and must not hold the next session's taps.
+      flightRef.current = null;
       // eslint-disable-next-line react-hooks/set-state-in-effect -- drop a held tap after sign-out so it cannot navigate a later session
       setPendingTap(null);
       return;
@@ -332,6 +352,36 @@ export function usePushRuntime(): void {
       return;
 
     const { target, notificationId, decision, chapterSwitch, seq } = pendingTap;
+
+    // A switch still out holds every tap. One that took is out until the
+    // refreshed token has made its chapter the active one.
+    const flight = flightRef.current;
+    if (flight) {
+      if (flight.outcome === null) return;
+      if (flight.outcome === "switched" && activeChapterId !== flight.chapterId)
+        return;
+      flightRef.current = null;
+      if (flight.seq === seq && flight.outcome !== "switched") {
+        // Refused (they left that chapter) or not answered twice: the row
+        // can't be read from here and its target won't open, so nothing is
+        // marked and the member lands on their notification list.
+        setPendingTap(null);
+        if (decision) {
+          const notice =
+            flight.outcome === "refused"
+              ? EXCUSE_LEFT_CHAPTER_NOTICE
+              : EXCUSE_OTHER_CHAPTER_NOTICE;
+          Alert.alert(notice.title, notice.body);
+        }
+        openNotificationTarget(
+          router,
+          { pathname: NOTIFICATION_FALLBACK_PATHNAME },
+          pathnameRef.current,
+        );
+        return;
+      }
+    }
+
     // A push from another of the member's chapters switches to it first, then
     // marks its row read and opens it there (#3805, Paul's option (a)). The
     // row, the receipt and the target all belong to that chapter, and every
@@ -341,34 +391,25 @@ export function usePushRuntime(): void {
     // membership) has nothing to switch from.
     const tapChapter = pendingTap.chapterId;
     if (tapChapter && activeChapterId && tapChapter !== activeChapterId) {
-      if (chapterSwitch !== "none") return;
+      const next: ChapterFlight = { seq, chapterId: tapChapter, outcome: null };
+      flightRef.current = next;
       setPendingTap({ ...pendingTap, chapterSwitch: "switching" });
-      void selectChapterRef.current(tapChapter).then((switched) => {
-        // A switch that took lands through the refreshed token, which
-        // re-runs this effect with the push's chapter active.
-        if (switched || pendingSeqRef.current !== seq) return;
-        // Refused (they left that chapter) or not answered (offline): the
-        // row can't be read from here and its target won't open, so nothing
-        // is marked and the member lands on their notification list.
-        setPendingTap(null);
-        if (decision) {
-          Alert.alert(
-            EXCUSE_OTHER_CHAPTER_NOTICE.title,
-            EXCUSE_OTHER_CHAPTER_NOTICE.body,
-          );
-        }
-        openNotificationTarget(
-          router,
-          { pathname: NOTIFICATION_FALLBACK_PATHNAME },
-          pathnameRef.current,
-        );
-      });
+      void switchToPushChapter(selectChapterRef.current, tapChapter).then(
+        (outcome) => {
+          next.outcome = outcome;
+          setFlightAnswers((n) => n + 1);
+        },
+      );
       return;
     }
     if (chapterSwitch === "switching") {
       setPendingTap({ ...pendingTap, chapterSwitch: "landed" });
       return;
     }
+    // The screens on the stack were the chapter just left's, and now read
+    // under the new one, so the target opens over the tabs, as the chapter
+    // page's own switch goes home (`frapp/shell/chapter-page.tsx`).
+    const switched = chapterSwitch === "landed";
 
     setPendingTap(null);
     if (notificationId) markReadRef.current.mutate(notificationId);
@@ -399,8 +440,13 @@ export function usePushRuntime(): void {
     // from a tap that arrived *as* a notification stacks the list on itself.
     const rootId = target.params?.threadRootId;
     if (rootId && rootId === openRootIdRef.current) return;
+    if (switched) router.dismissTo(asRoute("/"));
     if (target.pathname !== NOTIFICATION_FALLBACK_PATHNAME || target.params) {
-      openNotificationTarget(router, target, pathnameRef.current);
+      openNotificationTarget(
+        router,
+        target,
+        switched ? "/" : pathnameRef.current,
+      );
     }
   }, [
     pendingTap,
@@ -408,6 +454,7 @@ export function usePushRuntime(): void {
     isChapterResolving,
     isAuthenticated,
     activeChapterId,
+    flightAnswers,
     router,
   ]);
 
