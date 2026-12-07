@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { markupLines } from "@/tests/stable-markup";
 
-const state = vi.hoisted(() => ({ toggle: vi.fn() }));
+const state = vi.hoisted(() => ({
+  toggle: vi.fn(),
+  extraRoles: [] as Record<string, unknown>[],
+}));
 
 const tier = (id: string, name: string, position: number) => ({
   id,
@@ -37,6 +40,7 @@ vi.mock("@/components/roles/use-roles-data", () => ({
     roles: [
       role("r-social", "Social Chair", "#ff0000", 1),
       role("r-new", "New Member", null, 2),
+      ...state.extraRoles,
     ],
     tiers: [tier("t-exec", "Exec board", 1), tier("t-chairs", "Chairs", 2)],
     // Each role's dot colour (#6744): its own, or a derived one.
@@ -90,7 +94,40 @@ async function openAdd() {
  * shares its shell with Goals' "Different goal for a role" (#4608).
  */
 describe("a permission's Who can page", () => {
-  beforeEach(() => state.toggle.mockReset());
+  beforeEach(() => {
+    state.toggle.mockReset();
+    state.extraRoles = [];
+  });
+
+  // #5820: every member holds Everyone, so its members:view can't be taken
+  // away here; the row says why instead of offering the X.
+  it("keeps members:view on the Everyone role, with no way to take it away", () => {
+    state.extraRoles = [
+      {
+        ...role("r-everyone", "Everyone", null, 3),
+        system_key: "EVERYONE",
+        is_system: true,
+        permissions: ["members:view"],
+      },
+      {
+        ...role("r-alumni", "Alumni", null, 4),
+        permissions: ["members:view"],
+      },
+    ];
+    render(<WhoCanPermissionPage permission="members:view" canEdit />);
+    expect(screen.getByText("Everyone")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Every member keeps this, so nobody without a base role is locked out.",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Take it away from Everyone" }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Take it away from Alumni" }),
+    ).toBeInTheDocument();
+  });
 
   it("draws the tiers as switches under the chapter's word for them", () => {
     render(<WhoCanPermissionPage permission="events:create" canEdit />);

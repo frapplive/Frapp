@@ -28,7 +28,12 @@ import {
   whoCanPageId,
   whoCanSummary,
 } from "@repo/hooks/module-settings";
-import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
+import {
+  everyoneKeepsPermission,
+  EVERYONE_KEEPS_PERMISSION,
+  WHO_CAN_FOOTNOTE,
+  WHO_CAN_ROLES_FOOTNOTE,
+} from "@repo/validation";
 
 /**
  * A module page's Who can (#4073, in the settings-rows shape since #6030):
@@ -221,8 +226,14 @@ export function WhoCanPermissionPage({
                   {role.name}
                 </span>
               }
+              description={
+                everyoneKeepsPermission(role, permission)
+                  ? EVERYONE_KEEPS_PERMISSION
+                  : undefined
+              }
               control={
-                mayEditRole(role) ? (
+                mayEditRole(role) &&
+                !everyoneKeepsPermission(role, permission) ? (
                   <button
                     type="button"
                     onClick={() =>

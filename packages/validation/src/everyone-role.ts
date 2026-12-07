@@ -116,6 +116,33 @@ export function isEveryoneRole(role: unknown): boolean {
 }
 
 /**
+ * What the Everyone role always keeps (#5820). Every member holds Everyone,
+ * so taking `members:view` off it would lock a member with no base role out
+ * of chat, the roster and events, with nothing to warn whoever later takes
+ * that member's base role away (Paul's pick on #5802: "a member with no base
+ * role reads and posts in the channels open to the whole chapter"). The API
+ * refuses a save that takes it away (`400`, `role.everyone_fixed`); the role
+ * pages and a module's Who can draw it locked. Everyone's other permissions
+ * stay editable.
+ */
+export const EVERYONE_KEPT_PERMISSIONS: readonly string[] = ["members:view"];
+
+/** The caption on a permission the Everyone role keeps. */
+export const EVERYONE_KEEPS_PERMISSION =
+  "Every member keeps this, so nobody without a base role is locked out.";
+
+/**
+ * Whether `permission` is one the Everyone role keeps, on that role: the
+ * role pages and Who can lists lock it on, and the API refuses its removal.
+ */
+export function everyoneKeepsPermission(
+  role: unknown,
+  permission: string,
+): boolean {
+  return isEveryoneRole(role) && EVERYONE_KEPT_PERMISSIONS.includes(permission);
+}
+
+/**
  * The chapter-wide mention a role name would read as, `everyone` or `here`,
  * or `null` when it reads as neither. The API refuses either name for a new
  * or renamed role (the Everyone role keeps its own), since the token would

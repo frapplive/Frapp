@@ -20,6 +20,8 @@ import {
   type TieredRole,
 } from "@repo/hooks/role-tiers";
 import {
+  everyoneKeepsPermission,
+  EVERYONE_KEEPS_PERMISSION,
   ROLE_CANT_CHANGE_THESE,
   WHO_CAN_FOOTNOTE,
   WHO_CAN_ROLES_FOOTNOTE,
@@ -266,6 +268,8 @@ export function WhoCanPermissionPage({
           <ListSection footnote={WHO_CAN_ROLES_FOOTNOTE}>
             {holders.roles.map((role) => {
               const failed = failedOn(role.id);
+              // Everyone keeps members:view (#5820): no way to take it away.
+              const kept = everyoneKeepsPermission(role, permission);
               return (
                 <ListRow
                   key={role.id}
@@ -273,10 +277,12 @@ export function WhoCanPermissionPage({
                   // The role's color, its own or derived, drawn as Roles
                   // draws it (#6744).
                   leading={<ColorDot color={data.hues.get(role.id)} />}
-                  description={failed}
-                  descriptionTone="destructive"
+                  description={
+                    failed ?? (kept ? EVERYONE_KEEPS_PERMISSION : undefined)
+                  }
+                  descriptionTone={failed ? "destructive" : "default"}
                   trailing={
-                    mayEditRole(role) ? (
+                    mayEditRole(role) && !kept ? (
                       <IconButton
                         label={`Take it away from ${role.name}`}
                         disabled={pendingOn(data.roleToggle.pending, role.id)}
