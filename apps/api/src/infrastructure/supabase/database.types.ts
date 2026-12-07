@@ -609,6 +609,20 @@ export interface Database {
         };
         Returns: BackworkResource[];
       };
+      backwork_course_write: {
+        Args: {
+          p_chapter_id: string;
+          p_department_id: string;
+          p_course_number: string;
+          p_set_name: boolean;
+          p_name: string | null;
+          p_may_rename: boolean;
+          p_add: string[];
+          p_remove: string[];
+          p_clamp?: boolean;
+        };
+        Returns: BackworkCourse;
+      };
       /**
        * `20261207030845` (#5237). Sets and clears keys on the uploader's
        * drafts among `p_ids` and takes them off `ai_filled`. Merged in SQL;
@@ -638,20 +652,6 @@ export interface Database {
           p_file_hash: string;
         };
         Returns: BackworkResource[];
-      };
-      backwork_course_write: {
-        Args: {
-          p_chapter_id: string;
-          p_department_id: string;
-          p_course_number: string;
-          p_set_name: boolean;
-          p_name: string | null;
-          p_may_rename: boolean;
-          p_add: string[];
-          p_remove: string[];
-          p_clamp?: boolean;
-        };
-        Returns: BackworkCourse;
       };
       /**
        * `20261129223009` (#6263). A channel's image attachments, newest
