@@ -102,7 +102,9 @@ export function AskDiagnosticsGroup() {
                 disabled={isOffline || change.isPending}
                 onClick={() => void set(endsAt === null)}
               >
-                {endsAt ? ASK_DIAGNOSTICS_COPY.stop : ASK_DIAGNOSTICS_COPY.start}
+                {endsAt
+                  ? ASK_DIAGNOSTICS_COPY.stop
+                  : ASK_DIAGNOSTICS_COPY.start}
               </Button>
             ) : null
           }

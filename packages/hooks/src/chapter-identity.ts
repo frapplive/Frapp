@@ -304,3 +304,18 @@ export function chapterMarkFor(chapter: {
     name: chapter.name,
   });
 }
+
+/**
+ * The name that keys a chapter's organization's colors in the accent pickers
+ * (`orgColorsFor`): the organization's name from the directory row the chapter
+ * was created from (`org_name` on `GET /v1/chapters/current`), which a rename
+ * leaves alone, else the chapter's own name, which is its organization's for a
+ * chapter created by hand under that name (#3372). One rule for web and the
+ * phone, so the two never offer different swatches for one chapter.
+ */
+export function accentOrgNameOf(
+  chapter:
+    { org_name?: string | null; name?: string | null } | null | undefined,
+): string | null {
+  return chapter?.org_name ?? chapter?.name ?? null;
+}

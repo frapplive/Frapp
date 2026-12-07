@@ -9161,6 +9161,8 @@ export interface components {
             needs_president?: boolean;
             /** @description Signed URL for the chapter logo, or null when none is set or signing failed. Computed, not a column. */
             logo_url: string | null;
+            /** @description The chapter's organization as the national directory names it (`chapter_directory.org_name`), or null for a chapter not created from the directory or when the lookup failed. Keys the organization's colors in the accent pickers, which the chapter's own name stops doing once it is renamed (#3372). Computed, not a column. */
+            org_name: string | null;
         };
         UpdateChapterDto: {
             /** @description The chapter's name. Trimmed; at least 3 characters. Omit it to leave it as stored. */

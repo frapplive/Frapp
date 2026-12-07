@@ -109,6 +109,7 @@ import {
 import { useSettingJump } from "@/lib/settings/use-setting-jump";
 import { moduleSettingId, settingEntryById } from "@repo/hooks/settings-search";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
+import { accentOrgNameOf } from "@repo/hooks/chapter-identity";
 import {
   MeetingSectionsRow,
   MeetingSectionsRules,
@@ -310,7 +311,6 @@ function SettingsPageContent() {
       setting: moduleSettingId(requestedModuleKey),
     });
   }, [requestedModuleKey]);
-
 
   const accentDraft = useAccentDraft(chapterQuery.data);
   const rolloverForm = useRolloverForm();
@@ -873,7 +873,7 @@ function SettingsPageContent() {
                     draft={accentDraft}
                     canEditProfile={canEditProfile}
                     updateChapter={updateChapter}
-                    orgName={chapter?.name}
+                    orgName={accentOrgNameOf(chapter)}
                   />
                 }
               />,
