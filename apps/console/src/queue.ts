@@ -32,6 +32,8 @@ import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
 import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
 import { markLimit } from "./usage.js";
+import { onAnnounce } from "./changes.js";
+import type { Live } from "./live.js";
 
 export type { Placed, QueueAsk, QueueKind };
 import { item as readItem } from "./work.js";
@@ -132,6 +134,17 @@ export interface Released {
 
 /** Why a release freed nothing: the start holds no slot, the person may not, or it is not stuck. */
 export type NotReleased = { refused: "not_holding" | "not_allowed" | "not_stuck" };
+
+/**
+ * The runner (#7018): a pass every minute, and one whenever an agent or a pull request changes (a check-in done, a merge),
+ * so a slot that frees is filled and a row whose `after` was met starts with no press (#7353).
+ */
+export function runQueueOn(queue: Pick<Queue, "nudge">, live: Live, everyMs = 60_000): void {
+  setInterval(() => queue.nudge(), everyMs).unref();
+  onAnnounce(live, (change) => {
+    if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
+  });
+}
 
 /** "Plan", "Fix", "Investigation": a kind's word (starts.ts `kindWord`) as a row or a tile leads with it. */
 export const kindTitle = (kind: AnyKind) => {
@@ -814,18 +827,21 @@ export function createQueue({
         // Under the line's lock, as `move` is, so a row added or moved meanwhile cannot take the top worked out here.
         await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
         const position = await edge(tx, true);
-        const { rows } = await tx.query("update console.agent_queue set after_issue = null, position = $2, changed_at = $3 where id = $1 and state = 'waiting' returning id", [id, position, now()]);
+        const { rows } = await tx.query("update console.agent_queue set after_issue = null, reason = null, position = $2, changed_at = $3 where id = $1 and state = 'waiting' returning id", [id, position, now()]);
         return rows.length > 0;
       });
       if (!moved) return { refused: "not_waiting" };
       // The `after` it dropped is kept here, since the row no longer carries it.
       await audit(db, "queue_started_now", who, { row: id, kind: before.kind, issue: before.issue, after: before.after });
       changed();
-      await runOnce();
+      // The move is saved whatever the pass does: a pass that fails is logged, as a nudged one is, and the row waits first in line.
+      await runOnce().catch((error: unknown) => logged("queue_start_failed", id, error));
       const after = await one(id);
       if (after?.state === "started" && after.startId !== null) return { started: after.startId, issue: before.issue };
       // Refused when it reached the top (its issue closed meanwhile, say): it has left the line, and says why.
       if (after && after.state !== "waiting" && after.state !== "starting") return { refused: "not_started", reason: after.reason ?? "It was not started." };
+      // Until the console holds the key a stored token opens with, the pass starts nothing, whatever slots are free.
+      if (!starts.canStore()) return { top: true, issue: before.issue, reason: "The console cannot start agents until it is connected to GitHub again." };
       return { top: true, issue: before.issue, reason: after?.reason ?? null };
     },
     async release(start, who, stuck) {

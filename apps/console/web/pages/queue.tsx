@@ -91,8 +91,8 @@ export function QueuePage() {
   const [releasing, setReleasing] = useState<number | null>(null);
   // The row a Start now or a Build it is on its way for: a second press sends nothing until the console answers.
   const [pressing, setPressing] = useState<number | null>(null);
-  // The row whose Start now waits for "Start anyway": it waits on an issue that has not closed.
-  const [confirming, setConfirming] = useState<number | null>(null);
+  // The row whose Start now waits for "Start anyway", and the question: it waits on an issue that has not closed.
+  const [confirming, setConfirming] = useState<{ id: number; words: string } | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<{ id: number; below: boolean } | null>(null);
   // The row whose grip takes the keyboard back once the line is drawn in its new order.
@@ -117,6 +117,8 @@ export function QueuePage() {
     if (held) document.querySelector<HTMLElement>(`.qr[data-row="${held.id}"] .grip`)?.focus();
   }, [held]);
 
+  // One press at a time across the page (Release, Start now, Build it), so no answer clears what another press said.
+  const busy = releasing !== null || pressing !== null;
   const line = data?.line ?? [];
   const running = data?.running ?? [];
   const free = Math.max(0, (data?.atATime ?? 0) - running.length);
@@ -150,7 +152,7 @@ export function QueuePage() {
   };
   /** Frees a stuck tile's slot; the server says what it kept, or why it did not. */
   const release = async (tile: Tile) => {
-    if (releasing !== null) return;
+    if (busy) return;
     setReleasing(tile.start);
     setProblem(null);
     setNotice(null);
@@ -167,15 +169,17 @@ export function QueuePage() {
   };
   /** A press the server answers with a notice (Start now, Build it): said here, then the line is read again. */
   const press = async (row: Waiting, path: string, fields: Record<string, string>, refused: string) => {
-    if (pressing !== null) return;
+    if (busy) return;
     setPressing(row.id);
     setConfirming(null);
     setProblem(null);
     setNotice(null);
     try {
       const response = await postForm(path, fields);
-      const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string } | null;
+      const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; confirm?: boolean } | null;
       if (response.ok) setNotice(body?.notice ?? null);
+      // The row came to wait on an issue after the page was drawn: the server asks the question this page did not.
+      else if (body?.confirm && body.problem) setConfirming({ id: row.id, words: body.problem });
       else setProblem(`${refused} ${body?.problem ?? `The console answered ${response.status}.`}`);
     } catch {
       setProblem(`${refused} The console did not answer.`);
@@ -186,7 +190,7 @@ export function QueuePage() {
   /** Start now: a row that waits on an issue asks first, under the row; any other starts at once, or goes first in line. */
   const startNow = (row: Waiting, again = false) => {
     if (row.confirm !== null && !again) {
-      setConfirming(row.id);
+      setConfirming({ id: row.id, words: row.confirm });
       return;
     }
     void press(row, `/queue/${row.id}/start-now`, again ? { again: "1" } : {}, "Not started.");
@@ -246,7 +250,7 @@ export function QueuePage() {
             <h2 className="sec">Running</h2>
             <div className="tiles">
               {running.map((tile) => (
-                <RunningTile key={tile.start} tile={tile} marked={landed !== null && tile.row === landed} onRelease={(one) => void release(one)} busy={releasing !== null} />
+                <RunningTile key={tile.start} tile={tile} marked={landed !== null && tile.row === landed} onRelease={(one) => void release(one)} busy={busy} />
               ))}
               {Array.from({ length: free }, (_, index) => (
                 <div key={`free-${index}`} className="tile free">
@@ -298,7 +302,7 @@ export function QueuePage() {
               </span>
               {row.mayBuild ? (
                 <span className="qb">
-                  <Button label={`Build it: ${subject(row)}`} onPress={() => build(row)} disabled={pressing !== null}>
+                  <Button label={`Build it: ${subject(row)}`} onPress={() => build(row)} disabled={busy}>
                     Build it
                   </Button>
                   {row.href ? (
@@ -311,15 +315,15 @@ export function QueuePage() {
               <Menu
                 label={`More for ${subject(row)}`}
                 items={[
-                  ...(row.mayStartNow ? [{ label: "Start now", onPress: () => startNow(row), disabled: pressing !== null }] : []),
+                  ...(row.mayStartNow ? [{ label: "Start now", onPress: () => startNow(row), disabled: busy }] : []),
                   ...(row.mayRemove ? [{ label: "Remove", onPress: () => remove(row) }] : []),
                 ]}
               />
             </div>,
-            confirming === row.id && row.confirm !== null ? (
+            confirming?.id === row.id ? (
               <div key={`confirm-${row.id}`} className="r qc" role="group" aria-label={`Start ${subject(row)} now?`}>
-                <span className="mt">{row.confirm}</span>
-                <Button label={`Start anyway: ${subject(row)}`} onPress={() => startNow(row, true)} disabled={pressing !== null}>
+                <span className="mt">{confirming.words}</span>
+                <Button label={`Start anyway: ${subject(row)}`} onPress={() => startNow(row, true)} disabled={busy}>
                   Start anyway
                 </Button>
                 <Button quiet onPress={() => setConfirming(null)}>

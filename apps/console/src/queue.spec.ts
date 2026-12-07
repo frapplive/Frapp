@@ -227,6 +227,8 @@ describe("the start queue", () => {
       [6, null],
       [7, 8],
     ]);
+    // An earlier pass's reason is not said again: the pass this press runs says why it still waits, or nothing does.
+    await db.query("update console.agent_queue set reason = 'Every account is full this hour.' where id = $1", [seven]);
     // Every slot is full: it goes first, no longer waits on #8, and says it is first in line.
     expect(await queue.startNow(seven, paul, true)).toEqual({ top: true, issue: 7, reason: null });
     expect((await queue.line()).map((one) => [one.issue, one.after, one.place])).toEqual([

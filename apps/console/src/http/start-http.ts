@@ -22,7 +22,7 @@ import { kindTitle, rowAsker, type MoveTo, type NotReleased, type Queue, type Qu
 import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
-import { canBeStarted, outOfUsage, queueRowLine, queueTileOf, startNowConfirm } from "../facts.js";
+import { canBeStarted, outOfUsage, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
 import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
 import { accountNeeds, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
@@ -43,7 +43,7 @@ export interface StartHost {
   /** The start queue every start but a test goes through (queue.ts, #7018). */
   queue: Queue;
   /** The plans' cards: the Queue's "Build it" answers one exactly as the Inbox does (#7353). */
-  cards: Pick<Cards, "get" | "answer">;
+  cards: Pick<Cards, "get" | "open" | "answer">;
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
   /** Answers a React page's read or write as JSON. */
@@ -186,9 +186,9 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const [running, line, cap, accounts, stall] = await Promise.all([queue.runningStarts(), queue.line(), atATime(db), starts.accounts(), stallSettings(db)]);
-    // The open card of each build that waits for a yes, so its row can offer "Build it" to whoever may answer it.
-    const cardsOf = new Map(await Promise.all(line.flatMap((row) => (row.state === "needs_yes" && row.card !== null ? [row.card] : [])).map(async (id) => [id, await host.cards.get(id)] as const)));
     const reader = { githubId: session.githubId, owner };
+    // The open cards this reader may answer, read once, so a build that waits for a yes offers "Build it" to whoever may give it.
+    const cardsOf = line.some((row) => row.state === "needs_yes" && row.card !== null) ? new Map((await host.cards.open(500, reader)).map((card) => [card.id, card])) : new Map<number, Card>();
     const issueHref = (kind: AnyKind, issue: number | null) => (issue === null ? null : hrefOf({ isPull: kind === "chore", number: issue }));
     return {
       atATime: cap,
@@ -489,7 +489,7 @@ export function createStartRoutes(host: StartHost) {
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
         else if (answered.started) host.json(response, 200, { ok: true, notice: `Build started on #${number}.` });
         else if (answered.queued?.already) host.json(response, 200, { ok: true, notice: `The build on #${number} was already in line.` });
-        else if (answered.queued) host.json(response, 200, { ok: true, notice: answered.queued.place !== null ? `Build queued, place ${answered.queued.place}.` : `Build queued on #${number}, waiting on another issue first.` });
+        else if (answered.queued) host.json(response, 200, { ok: true, notice: `${standingWords(press.card.planId ?? 0, { kind: "queued", row: answered.queued.row, place: answered.queued.place }).words}.` });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });
         return true;
       }

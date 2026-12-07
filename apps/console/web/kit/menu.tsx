@@ -16,8 +16,8 @@ export interface MenuItem {
  */
 export function Menu({ label, items }: { label: string; items: readonly MenuItem[] }) {
   const [open, setOpen] = useState(false);
-  // Where the list is drawn: fixed under the ⋮, so a row's rounded group (overflow hidden) never cuts it off.
-  const [at, setAt] = useState<{ top: number; right: number } | null>(null);
+  // Where the ⋮ is: the list is drawn fixed beside it, so a row's rounded group (overflow hidden) never cuts it off.
+  const [at, setAt] = useState<{ top: number; bottom: number; right: number } | null>(null);
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -32,8 +32,12 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
   // Placed before it is painted, so it never shows where it was not meant to be.
   useLayoutEffect(() => {
     if (!open || !at || !list.current) return;
-    list.current.style.top = `${at.top}px`;
-    list.current.style.right = `${at.right}px`;
+    const style = list.current.style;
+    style.right = `${at.right}px`;
+    // Under the ⋮ when it fits; above it near the bottom of the screen, where scrolling to it would close it.
+    const below = at.bottom + 4;
+    if (below + list.current.offsetHeight > window.innerHeight && at.top - 4 - list.current.offsetHeight >= 0) style.bottom = `${window.innerHeight - at.top + 4}px`;
+    else style.top = `${below}px`;
   }, [open, at]);
 
   useEffect(() => {
@@ -70,7 +74,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
 
   if (!items.length) return null;
   return (
-    <div className="menu" ref={box} onKeyDown={open ? keys : undefined}>
+    <div className="rmenu" ref={box} onKeyDown={open ? keys : undefined}>
       <button
         ref={button}
         type="button"
@@ -81,11 +85,11 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
         aria-controls={open ? id : undefined}
         onClick={() => {
           const rect = button.current?.getBoundingClientRect();
-          setAt(rect ? { top: rect.bottom + 4, right: Math.max(8, window.innerWidth - rect.right) } : null);
+          setAt(rect ? { top: rect.top, bottom: rect.bottom, right: Math.max(8, window.innerWidth - rect.right) } : null);
           setOpen((was) => !was);
         }}
       >
-        <Icon name="more" />
+        <Icon name="kebab" />
       </button>
       {open ? (
         <div className="mnl" role="menu" id={id} aria-label={label} ref={list}>

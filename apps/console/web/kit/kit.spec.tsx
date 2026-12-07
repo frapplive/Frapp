@@ -215,7 +215,7 @@ describe("Menu", () => {
         <Menu label="More for #8" items={[]} />
       </>,
     );
-    expect(container.querySelectorAll(".menu")).toHaveLength(1);
+    expect(container.querySelectorAll(".rmenu")).toHaveLength(1);
     const more = screen.getByRole("button", { name: "More for #7" });
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.click(more);

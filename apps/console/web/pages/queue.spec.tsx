@@ -36,10 +36,10 @@ const QUEUE: QueueData = {
 };
 
 /** The page at `/queue`, with a console that keeps the line: a move or a removal changes what the next read answers. */
-async function opened(data: QueueData = QUEUE, at = "/queue", refuse?: { status: number; problem: string }) {
+async function opened(data: QueueData = QUEUE, at = "/queue", refuse?: { status: number; problem: string; confirm?: true }) {
   const reads: Record<string, unknown> = { "/shell.json": SHELL, "/queue.json": data };
   const asked = answer(reads, 200, (path, form) => {
-    if (refuse) return { status: refuse.status, body: { problem: refuse.problem } };
+    if (refuse) return { status: refuse.status, body: { problem: refuse.problem, ...(refuse.confirm ? { confirm: true } : {}) } };
     const now = reads["/queue.json"] as QueueData;
     const moving = /^\/queue\/(\d+)\/move$/.exec(path);
     const removing = /^\/queue\/(\d+)\/cancel$/.exec(path);
@@ -195,6 +195,14 @@ describe("the Queue page", () => {
     expect((screen.getByRole("menuitem", { name: "Start now" }) as HTMLButtonElement).disabled).toBe(true);
     expect((await screen.findByRole("status")).textContent).toBe("Started #7.");
     expect(posts(asked)).toEqual(["POST /queue/12/start-now again=1"]);
+  });
+
+  it("asks the server's question when the row came to wait on an issue after the page was drawn", async () => {
+    const question = "#6 waits for #5, which is still open. Start anyway?";
+    await opened(QUEUE, "/queue", { status: 409, problem: question, confirm: true });
+    pick("#6 Issue 6", "Start now");
+    expect((await screen.findByRole("group", { name: "Start #6 Issue 6 now?" })).textContent).toBe(`${question}Start anywayCancel`);
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("says why when Start now is refused", async () => {

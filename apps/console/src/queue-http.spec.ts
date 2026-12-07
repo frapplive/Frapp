@@ -1,9 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { QueueData } from "../web/routes.js";
 import { announce } from "./changes.js";
 import { storeItems } from "./github-copy.js";
 import { createLive } from "./live.js";
+import { runQueueOn } from "./queue.js";
 import { newOnce } from "./once.js";
 import { setAtATime, setStallHours } from "./settings.js";
 import { PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
@@ -446,5 +447,56 @@ describe("a row starts by itself once its after is met (#7353)", () => {
     announce(live, ["pulls"]);
     await expect.poll(async () => (await owner.queue()).running.map((tile) => tile.issue), { timeout: 5_000 }).toEqual([1, 4]);
     expect((await owner.queue()).line).toEqual([]);
+  });
+});
+
+describe("the runner's wiring (#7353)", () => {
+  it("runs a pass every minute, and on every agents or pulls change, and on nothing else", () => {
+    vi.useFakeTimers();
+    try {
+      const live = createLive();
+      let passes = 0;
+      runQueueOn({ nudge: () => void (passes += 1) }, live);
+      vi.advanceTimersByTime(59_000);
+      expect(passes).toBe(0);
+      vi.advanceTimersByTime(1_000);
+      expect(passes).toBe(1);
+      announce(live, ["pulls"]);
+      announce(live, ["agents"]);
+      announce(live, ["playbook"]);
+      expect(passes).toBe(3);
+      vi.advanceTimersByTime(120_000);
+      expect(passes).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Build it with a free slot (#7353)", () => {
+  it("starts the build at once and says so", async () => {
+    const { db, owner, plan } = await desk();
+    await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 2, NOON);
+    await plan(1);
+    const { rows } = await db.query<{ id: string | number }>("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (3, 'The plan.', $1, $2, 'Account A', 'planner') returning id", [OWNER.id, OWNER.login]);
+    const planId = Number(rows[0]?.id);
+    const { rows: queued } = await db.query<{ id: string | number }>(
+      "insert into console.agent_queue (kind, issue, plan_id, by_github_id, by_login, position, state, reason) values ('build', 3, $1, $2, $3, 50, 'needs_yes', 'Needs your yes.') returning id",
+      [planId, OWNER.id, OWNER.login],
+    );
+    await db.query("insert into console.agent_cards (issue, by_github_id, by_login, by_label, plan_id, question, options, reason) values (3, $1, $2, 'Account A', $3, 'Build it?', $4::jsonb, '')", [
+      OWNER.id,
+      OWNER.login,
+      planId,
+      JSON.stringify([
+        { label: "Build it", effect: "Starts the build.", recommended: true, builds: true },
+        { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false },
+      ]),
+    ]);
+    expect(await owner.write(`/queue/${Number(queued[0]?.id)}/build`)).toEqual({ status: 200, body: { ok: true, notice: "Build started on #3." } });
+    expect((await owner.queue()).running.map((tile) => [tile.kind, tile.issue])).toEqual([
+      ["Plan", 1],
+      ["Build", 3],
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-/** The console's line icons, each one path on a 24 by 24 grid (the server pages' drawings, src/http/pages.ts, with a row of lines for Queue, sliders for Settings and six dots for a row's grip). */
+/** The console's line icons, each one path on a 24 by 24 grid (the server pages' drawings, src/http/pages.ts, with a row of lines for Queue, sliders for Settings, six dots for a row's grip, and three stacked dots for a row's ⋮ menu). */
 const ICONS = {
   mark: "M6 8l4 4-4 4M13 16h5",
   find: "M17.5 11a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0zM16 16l4.5 4.5",
@@ -13,6 +13,7 @@ const ICONS = {
   playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
   signout: "M10 4H6a1 1 0 00-1 1v14a1 1 0 001 1h4M15 8l4 4-4 4M19 12H10",
   more: "M5 12h.01M12 12h.01M19 12h.01",
+  kebab: "M12 5h.01M12 12h.01M12 19h.01",
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
 } as const;
