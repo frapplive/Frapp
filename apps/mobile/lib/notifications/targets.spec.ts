@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { phoneAddressFor } from "@repo/validation";
 import {
   chatChannelIdFrom,
   notificationHref,
@@ -39,6 +40,10 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "activity" }))).toEqual({
       pathname: "/activity",
     });
+    // A recruitment follow-up or interest-form submission (#5934, #5977).
+    expect(
+      resolveNotificationTarget(payload({ screen: "rush", candidateId: "p1" })),
+    ).toEqual({ pathname: "/rush-prospect", params: { candidateId: "p1" } });
   });
 
   it("opens the suggested tasks list for a new batch (#4313)", () => {
@@ -130,6 +135,32 @@ describe("resolveNotificationTarget", () => {
       payload({ screen: "events", eventId: "e9" }),
     );
     expect(target.params).toEqual({ id: "e9" });
+  });
+
+  it("opens the screen a web link to the same record opens (#6191)", () => {
+    // Both doors read one table (`WEB_ADDRESSES`), so a rename there can't
+    // send a push to a screen that reads the parameter under another name.
+    const pairs: [Record<string, string>, string, string][] = [
+      [{ screen: "chat", channelId: "r1" }, "/chat", "channel=r1"],
+      [{ screen: "events", eventId: "r1" }, "/events", "event=r1"],
+      [{ screen: "rush", candidateId: "r1" }, "/rush", "prospect=r1"],
+      [
+        { screen: "tasks", taskId: "r1", view: "review" },
+        "/activity",
+        "review=r1",
+      ],
+      [
+        { screen: "tasks", taskId: "r1", view: "extension" },
+        "/activity",
+        "extension=r1",
+      ],
+    ];
+    for (const [target, webPath, query] of pairs) {
+      expect(
+        resolveNotificationTarget(payload(target)),
+        `${webPath}?${query}`,
+      ).toEqual(phoneAddressFor(webPath, query));
+    }
   });
 
   it("falls back to the notification list rather than guessing", () => {
