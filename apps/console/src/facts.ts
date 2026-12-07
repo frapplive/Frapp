@@ -769,6 +769,16 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
   return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
 }
 
+/**
+ * The question "Start now" asks first when a row's `after` has not happened (#7353): "#7177 waits for #7175 (PR #7256),
+ * which hasn't merged. Start anyway?". Null when nothing is waited on, so the press starts it at once.
+ */
+export function startNowConfirm(row: Pick<RowFacts, "after" | "afterMet" | "afterPull"> & { issue: number | null }): string | null {
+  if (row.after === null || row.afterMet) return null;
+  const who = row.issue === null ? "This row" : `#${row.issue}`;
+  return row.afterPull !== null ? `${who} waits for #${row.after} (PR #${row.afterPull}), which hasn't merged. Start anyway?` : `${who} waits for #${row.after}, which is still open. Start anyway?`;
+}
+
 /** A row's whole line of words: what it waits on, and why the runner kept it waiting. */
 export const queueRowLine = (row: RowFacts) => `${queueRowWords(row)}${row.state === "waiting" && row.reason ? ` · ${row.reason}` : ""}`;
 

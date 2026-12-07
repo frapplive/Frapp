@@ -93,6 +93,12 @@ export interface QueueData {
     symbol: StatusSymbol;
     mayMove: boolean;
     mayRemove: boolean;
+    /** The owner's "Start now", in the row's ⋮ menu: on a row that waits, never on a hold or a yes still owed (#7353). */
+    mayStartNow: boolean;
+    /** What "Start now" asks first when the row waits on an issue that has not closed; null when it starts at once. */
+    confirm: string | null;
+    /** "Build it" on a build waiting for its plan's yes, for whoever may answer that plan's card (#7353). */
+    mayBuild: boolean;
     /** Its issue's page, or its card in the Inbox while it waits for a yes. */
     href: string | null;
   }[];

@@ -19,7 +19,7 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
-import { createQueue } from "../queue.js";
+import { createQueue, runQueueOn } from "../queue.js";
 import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
@@ -1009,11 +1009,7 @@ export function createApp(options: AppOptions) {
   const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
   const cards = createCards({ db, queue, now });
   if (options.runQueue) {
-    // The runner: every minute, and whenever an agent or a pull request changes (a check-in done, a merge), so a slot that frees is filled.
-    setInterval(() => queue.nudge(), 60_000).unref();
-    onAnnounce(live, (change) => {
-      if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
-    });
+    runQueueOn(queue, live);
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.
     setInterval(
@@ -1114,6 +1110,7 @@ export function createApp(options: AppOptions) {
     db,
     starts,
     queue,
+    cards,
     now,
     send,
     json,
