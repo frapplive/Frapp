@@ -70,8 +70,13 @@ export interface QueueRow {
   startId: number | null;
   /** Its place among the rows still in line, 1 first; null once it has left the line. */
   place: number | null;
+  /** The open card of the plan a build waits on a yes for; null for any other row, or once the card is answered. */
+  card: number | null;
   createdAt: Date;
 }
+
+/** Where a row is moved to: above every row in line, under them all, or right above one of them. */
+export type MoveTo = { top: true } | { end: true } | { before: number };
 
 export interface Queue {
   /** Adds a start to the line and runs the line at once. Throws NotStarted when the start itself is refused, now or by the runner straight away. */
@@ -84,6 +89,8 @@ export interface Queue {
   runningStarts(): Promise<RunningStart[]>;
   /** How many agents are running now: the length of `runningStarts`, so the two cannot disagree. */
   running(): Promise<number>;
+  /** Moves a row that has not started to another place in the line, and runs the line. Only the owner reorders (#7018). False when it was not moved. */
+  move(id: number, to: MoveTo, who: { githubId: number; login: string; owner: boolean }): Promise<boolean>;
   /** Starts rows from the top while there are free slots. Answers once the pass, and any asked for meanwhile, are done. */
   runOnce(): Promise<void>;
   /** Asks for a pass soon, without waiting for it: a timer or a change calls it. */
@@ -93,7 +100,36 @@ export interface Queue {
 }
 
 /** "Waiting for a free slot, number 2 in line.": the one sentence for a waiting row. */
-export const waitingWords = (place: number) => `Waiting for a free slot, number ${place} in line.`;
+const waitingWords = (place: number) => `Waiting for a free slot, number ${place} in line.`;
+
+/** What a row of the line says of itself, wherever it is drawn: the Queue page and an issue's page. */
+export const rowWords = (row: Pick<QueueRow, "state" | "place">) =>
+  row.state === "needs_yes"
+    ? "Needs your yes"
+    : row.state === "held"
+      ? "Held"
+      : row.state === "starting"
+        ? "Starting now"
+        : row.place !== null
+          ? waitingWords(row.place)
+          : "Waiting for a free slot.";
+
+/** "Plan", "Fix", "Investigation": a kind's word (starts.ts `kindWord`) as a row or a tile leads with it. */
+export const kindTitle = (kind: AnyKind) => {
+  const word = kindWord(kind);
+  return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+};
+
+/** A row's whole line of words: what it says of itself, the issue it waits after, and why it still waits. */
+export const rowLine = (row: Pick<QueueRow, "state" | "place" | "after" | "reason">) =>
+  `${rowWords(row)}${row.after !== null ? ` · After #${row.after}` : ""}${row.state === "waiting" && row.reason ? ` · ${row.reason}` : ""}`;
+
+/** Who asked for a row: the person, and their Claude account's name when an agent asked for them. */
+export const rowAsker = (row: Pick<QueueRow, "by" | "byAgent">) => (row.byAgent ? `${row.by} (${row.byAgent})` : row.by);
+
+/** The states of every row the line draws (a build waiting for its yes too), and of one that can still be moved or cancelled: not one being started. */
+const LINE_ROWS = "('needs_yes', 'waiting', 'held', 'starting')";
+const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
 
 /**
  * Which sessions a start became (#7196). Three ties, any one is enough.
@@ -158,8 +194,9 @@ const STOPPED = "(coalesce(g.state, '') in ('done', 'limit_hit', 'blocked') or (
  * one said done. $1 is the silent cutoff, $2 the RUNNING_DAYS one.
  */
 const RUNNING_STARTS =
-  "select s.id, s.kind, s.issue, s.account_label, s.created_at, g.id as session, g.last_seen_at, g.state, g.tied_by " +
-  "from console.agent_starts s left join lateral (" +
+  "select s.id, s.kind, s.issue, i.title, s.account_label, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
+  "g.id as session, g.last_seen_at, g.state, g.tied_by " +
+  "from console.agent_starts s left join console.github_items i on i.number = s.issue left join lateral (" +
   `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +
   ") g on true where s.outcome = 'started' and s.kind <> 'test' and s.created_at >= $2 and (" +
   "(g.id is null and s.created_at >= $1) " +
@@ -172,10 +209,14 @@ export interface RunningStart {
   start: number;
   kind: AnyKind;
   issue: number | null;
+  /** The issue's title; null when it has none or the console has not read it. */
+  title: string | null;
   account: string;
   startedAt: Date;
-  /** Null while no session of it has reached the console: it then holds its slot until `until`. */
-  session: { lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
+  /** The row of the line it was started from; null for a start made before the queue. */
+  row: number | null;
+  /** Its newest session; null while none has reached the console: it then holds its slot until `until`. */
+  session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
   /** When a start with no session yet stops holding its slot. */
   until: Date;
   /** One sentence a person or an agent reads in queue_list. */
@@ -213,11 +254,14 @@ interface QueueRecord {
   start_id: string | number | null;
   created_at: Date | string;
   place: string | number | null;
+  card: string | number | null;
 }
 
 /** Its place counts only the rows the runner will start: a build waiting for a yes, or a held row, has none. */
 const SELECT =
-  "select q.*, i.title, case when q.state in ('waiting', 'starting') then row_number() over (partition by q.state in ('waiting', 'starting') order by q.position, q.id) end as place " +
+  "select q.*, i.title, case when q.state in ('waiting', 'starting') then row_number() over (partition by q.state in ('waiting', 'starting') order by q.position, q.id) end as place, " +
+  // The card a build's yes is given on (the newest open one of its plan), as starts.ts reads a plan's card.
+  "case when q.state = 'needs_yes' then (select c.id from console.agent_cards c where c.plan_id = q.plan_id and c.state = 'open' order by c.id desc limit 1) end as card " +
   "from console.agent_queue q left join console.github_items i on i.number = q.issue ";
 const num = (value: string | number | null) => (value === null ? null : Number(value));
 
@@ -237,6 +281,7 @@ const toRow = (row: QueueRecord): QueueRow => ({
   reason: row.reason,
   startId: num(row.start_id),
   place: row.state === "waiting" || row.state === "starting" ? num(row.place) : null,
+  card: num(row.card),
   createdAt: new Date(row.created_at),
 });
 
@@ -279,8 +324,10 @@ export function createQueue({
       id: string | number;
       kind: AnyKind;
       issue: number | null;
+      title: string | null;
       account_label: string;
       created_at: Date | string;
+      queue_row: string | number | null;
       session: string | null;
       last_seen_at: Date | string | null;
       state: string | null;
@@ -289,13 +336,15 @@ export function createQueue({
     return rows.map((row) => {
       const startedAt = new Date(row.created_at);
       const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);
-      const session = row.session !== null && row.last_seen_at !== null && row.tied_by !== null ? { lastSeenAt: new Date(row.last_seen_at), state: row.state, tiedBy: row.tied_by } : null;
+      const session = row.session !== null && row.last_seen_at !== null && row.tied_by !== null ? { id: row.session, lastSeenAt: new Date(row.last_seen_at), state: row.state, tiedBy: row.tied_by } : null;
       return {
         start: Number(row.id),
         kind: row.kind,
         issue: row.issue,
+        title: row.title,
         account: row.account_label,
         startedAt,
+        row: num(row.queue_row),
         session,
         until,
         why: session
@@ -434,7 +483,7 @@ export function createQueue({
       if (!next.named && (full.any || (steps && full.steps))) continue;
       if (running >= cap) break;
       const { rows } = await db.query<QueueRecord>(
-        "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::bigint as place",
+        "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::bigint as place, null::bigint as card",
         [next.id, now()],
       );
       const row = rows[0];
@@ -495,6 +544,10 @@ export function createQueue({
     })();
     return pass;
   }
+
+  const nudge = () => {
+    void runOnce().catch((error: unknown) => log(JSON.stringify({ event: "queue_pass_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })));
+  };
 
   /** The start a row made, read back when another pass started it. */
   async function startedOf(startId: number): Promise<Started> {
@@ -658,10 +711,55 @@ export function createQueue({
     },
     runningStarts,
     running: runningCount,
-    runOnce,
-    nudge() {
-      void runOnce().catch((error: unknown) => log(JSON.stringify({ event: "queue_pass_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })));
+    async move(id, to, who) {
+      if (!who.owner) return false;
+      const moved = await db.transaction(async (tx) => {
+        // Under the line's lock, so a row added or moved meanwhile cannot take the place worked out here.
+        await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
+        const { rows: mine } = await tx.query<{ kind: QueueKind; issue: number | null }>(`select kind, issue from console.agent_queue where id = $1 and state in ${NOT_STARTED}`, [id]);
+        const row = mine[0];
+        if (!row) return null;
+        let position: number;
+        if ("before" in to) {
+          if (to.before === id) return null;
+          // The row it goes before, and the row above that one, itself left out. Halfway between the two; with none above, one whole place up.
+          const gap = async () => {
+            const { rows: there } = await tx.query<{ position: number | string }>(`select position from console.agent_queue where id = $1 and state in ${LINE_ROWS}`, [to.before]);
+            if (!there[0]) return null;
+            const under = Number(there[0].position);
+            const { rows: above } = await tx.query<{ at: number | string | null }>(
+              `select max(position) as at from console.agent_queue where state in ${LINE_ROWS} and id <> $1 and (position, id) < ($2::double precision, $3::bigint)`,
+              [id, under, to.before],
+            );
+            const over = above[0]?.at;
+            return { under, over: over === null || over === undefined ? null : Number(over) };
+          };
+          let found = await gap();
+          if (!found) return null;
+          const between = ({ under, over }: { under: number; over: number | null }) => (over === null ? under - 1 : (over + under) / 2);
+          // Halving the same gap some fifty times leaves no number between its ends. The line is then spaced out again, one whole
+          // place apart from its first row, in the order it has, and the gap is read again.
+          if (found.over !== null && !(found.over < between(found) && between(found) < found.under)) {
+            await tx.query(
+              `update console.agent_queue q set position = r.first + r.n - 1 from (select id, row_number() over (order by position, id) as n, min(position) over () as first from console.agent_queue where state in ${LINE_ROWS}) r where q.id = r.id`,
+            );
+            found = await gap();
+            if (!found) return null;
+          }
+          position = between(found);
+        } else position = await edge(tx, "top" in to);
+        await tx.query("update console.agent_queue set position = $2, changed_at = $3 where id = $1", [id, position, now()]);
+        return row;
+      });
+      if (!moved) return false;
+      await audit(db, "queue_moved", who, { row: id, kind: moved.kind, issue: moved.issue, to: "before" in to ? "before" : "top" in to ? "top" : "end", before: "before" in to ? to.before : null });
+      changed();
+      // A row moved to the top takes a free slot at once.
+      nudge();
+      return true;
     },
+    runOnce,
+    nudge,
     async cancel(id, who) {
       const { rows } = await db.query<{ id: string | number; issue: number | null; kind: QueueKind; plan_id: string | number | null; was: QueueState }>(
         "update console.agent_queue q set state = 'removed', reason = $3, changed_at = $4 from (select id, state as was from console.agent_queue where id = $1) w " +

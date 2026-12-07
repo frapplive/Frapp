@@ -95,6 +95,7 @@ describeIntegration('Chapter logo replacement against live storage', () => {
       unused,
       auditLog,
       unused,
+      unused,
     );
   });
 

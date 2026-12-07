@@ -1,14 +1,14 @@
 /**
  * The routes for starting agents (src/starts.ts): Settings, Starting agents,
  * the setup that opens over it for one account, replacing and removing a
- * stored start address, and the Start control on an
- * issue's page. Every one needs a signed-in person, and every change checks
+ * stored start address, the Start control on an
+ * issue's page, and the Queue page's read and its writes (web/pages/queue.tsx). Every one needs a signed-in person, and every change checks
  * the form's token first.
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import type { WorkingAgent } from "../agent-talk.js";
+import { agentsAtWork, type WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
 import type { Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
@@ -18,10 +18,11 @@ import type { Viewer } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import type { Queue } from "../queue.js";
+import { kindTitle, rowAsker, rowLine, type MoveTo, type Queue } from "../queue.js";
 import { atATime } from "../settings.js";
-import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
-import { item as readItem, type Item } from "../work.js";
+import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { hrefOf, item as readItem, type Item } from "../work.js";
+import { QUEUE_PATH, type QueueData } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { startFix } from "../fixes.js";
@@ -29,7 +30,7 @@ import { incidentFacts, investigateView, startInvestigation } from "../investiga
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { CARDS_PATH } from "./card-pages.js";
 import { isRoadmapBack } from "./roadmap-pages.js";
-import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
+import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, startState, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
   db: Db;
@@ -38,6 +39,10 @@ export interface StartHost {
   queue: Queue;
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
+  /** Answers a React page's read or write as JSON. */
+  json(response: ServerResponse, status: number, body: unknown): void;
+  /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
+  wantsJson(request: IncomingMessage): boolean;
   redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
   /** Shows an issue's page with a sentence saying what was not done, or with a start it asks about first. */
@@ -68,16 +73,13 @@ export function createStartRoutes(host: StartHost) {
     const setup = shown.setup;
     const address = shown.address;
     // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
-    const [accounts, made, lastTest, gaps, reach, usage, line, running, cap] = await Promise.all([
+    const [accounts, made, lastTest, gaps, reach, usage] = await Promise.all([
       starts.accounts(),
       starts.recent(),
       setup ? starts.lastTest(session, setup.label) : null,
       openGaps(db),
       reachOf(db),
       accountUsage(db, now()),
-      queue.line(),
-      queue.running(),
-      atATime(db),
     ]);
     const canStore = starts.canStore();
     const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
@@ -108,8 +110,59 @@ export function createStartRoutes(host: StartHost) {
         : "";
     // What was refused outside a dialog is said in the frame's notice line; a dialog says its own.
     const viewer: Viewer = refusedFor(session, problem);
-    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, reader: { githubId: session.githubId, owner: host.isOwner(session.githubId) }, queue: { line, running, atATime: cap } }, over));
+    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, reader: { githubId: session.githubId, owner: host.isOwner(session.githubId) } }, over));
   };
+
+  /**
+   * `GET /queue.json`: the starts that hold a slot and the line under them, with every word the page shows
+   * (#7179). Nothing a row says is typed in the browser.
+   */
+  async function queueData(session: Session): Promise<QueueData> {
+    const at = now();
+    const owner = host.isOwner(session.githubId);
+    const [running, line, cap, agents] = await Promise.all([queue.runningStarts(), queue.line(), atATime(db), agentsAtWork(db, at)]);
+    const issueHref = (kind: AnyKind, issue: number | null) => (issue === null ? null : hrefOf({ isPull: kind === "chore", number: issue }));
+    return {
+      atATime: cap,
+      owner,
+      running: running.map((start) => {
+        // Once its session has reached the console, the tile says what the Agents page says of it, and opens it.
+        const agent = start.session === null ? undefined : agents.find((one) => one.id === start.session?.id);
+        // With no session yet it is on its way, then "Did not check in". A session the Agents page does not list
+        // (it has called no tool yet) did reach the console, so its start is never said not to have.
+        const state = agent ? { symbol: agent.summary.symbol, word: agent.summary.words } : startState({ outcome: "started", reason: null, kind: start.kind, at: start.startedAt }, at, start.session === null);
+        return {
+          start: start.start,
+          row: start.row,
+          kind: kindTitle(start.kind),
+          issue: start.issue,
+          title: start.title,
+          issueHref: issueHref(start.kind, start.issue),
+          account: start.account,
+          words: state.word,
+          symbol: state.symbol,
+          agentHref: agent ? `/agents/${agent.id}` : null,
+        };
+      }),
+      line: line.map((row) => {
+        return {
+          id: row.id,
+          kind: kindTitle(row.kind),
+          issue: row.issue,
+          title: row.title,
+          account: row.account ?? "Console chooses",
+          by: rowAsker(row),
+          words: rowLine(row),
+          symbol: row.state === "starting" ? ("run" as const) : ("wt" as const),
+          // A row being started this second is the runner's: it can be neither moved nor removed.
+          mayMove: owner && row.state !== "starting",
+          mayRemove: (owner || row.byGithubId === session.githubId) && row.state !== "starting",
+          // A build still waiting for its yes is answered on its card, in the Inbox.
+          href: row.state === "needs_yes" ? (row.card !== null ? `${CARDS_PATH}#card-${row.card}` : CARDS_PATH) : issueHref(row.kind, row.issue),
+        };
+      }),
+    };
+  }
 
   return {
     /**
@@ -165,6 +218,10 @@ export function createStartRoutes(host: StartHost) {
 
       if (path === ACCOUNTS_PATH && !posting) {
         await showAccounts(response, session, 200);
+        return true;
+      }
+      if (path === `${QUEUE_PATH}.json` && !posting) {
+        host.json(response, 200, await queueData(session));
         return true;
       }
       if (path === SETUP_PATH && !posting) {
@@ -297,14 +354,28 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      // Cancel on a start waiting in line (#7018): its asker's, or the owner's.
+      // Cancel on a start waiting in line (#7018): its asker's, or the owner's. The Queue page asks for JSON; an issue's page sends a form.
       const cancelling = posting ? /^\/queue\/(\d{1,12})\/cancel$/.exec(path) : null;
       if (cancelling) {
         const form = await host.requireCsrf(request, session);
         const asked = form.get("back") ?? "";
-        const back = /^\/issues\/\d{1,9}$/.test(asked) ? asked : ACCOUNTS_PATH;
+        const back = /^\/issues\/\d{1,9}$/.test(asked) ? asked : QUEUE_PATH;
         const removed = await queue.cancel(Number(cancelling[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) });
-        redirect(response, removed ? done(back, "queue_cancelled") : doneAgain(done(back, "queue_cancelled")));
+        if (host.wantsJson(request)) host.json(response, removed ? 200 : 409, removed ? { ok: true } : { problem: "That start is no longer waiting in line." });
+        else redirect(response, removed ? done(back, "queue_cancelled") : doneAgain(done(back, "queue_cancelled")));
+        return true;
+      }
+
+      // The owner moves a row of the line (#7179): to the top, to the end, or right above another row.
+      const moving = posting ? /^\/queue\/(\d{1,12})\/move$/.exec(path) : null;
+      if (moving) {
+        const form = await host.requireCsrf(request, session);
+        const before = /^\d{1,12}$/.test(form.get("before") ?? "") ? Number(form.get("before")) : null;
+        const to: MoveTo | null = form.get("to") === "top" ? { top: true } : form.get("to") === "end" ? { end: true } : form.get("to") === "before" && before !== null ? { before } : null;
+        if (!to) host.json(response, 400, { problem: "That is not a place in the line." });
+        else if (!host.isOwner(session.githubId)) host.json(response, 403, { problem: "Only the owner reorders the line." });
+        else if (await queue.move(Number(moving[1]), to, { githubId: session.githubId, login: session.login, owner: true })) host.json(response, 200, { ok: true });
+        else host.json(response, 409, { problem: "That start is no longer waiting in line where it was." });
         return true;
       }
 
@@ -338,10 +409,9 @@ export function createStartRoutes(host: StartHost) {
         }
         // Through the start queue (#7018): it starts now when a slot is free, else waits in line, and the line says so.
         const placed = await queue.add({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
-        const to = back ?? `/issues/${found.number}`;
-        // A build asked for again on the plan whose build is already in line is not refused (#7187): the line says where it stands.
-        if (placed.state === "waiting" && placed.already) redirect(response, doneAgain(done(to, "in_line", { row: placed.row })));
-        else redirect(response, placed.state === "started" ? done(to, "started", { start: placed.started.id }) : done(to, "queued", { n: found.number }));
+        // It lands on its own row of the Queue, running or waiting (#7179), from an issue's page and from the Roadmap alike.
+        // A build asked for again on the plan whose build is already in line is not refused (#7187): it lands on that row.
+        redirect(response, `${QUEUE_PATH}?row=${placed.row}`);
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
         if (back) await host.showRoadmap(response, session, error.failed ? 502 : 409, back, error.message);

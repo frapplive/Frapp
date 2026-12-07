@@ -32,6 +32,8 @@ import {
 import { ChapterAuditLogService } from './chapter-audit-log.service';
 import { channelAccessColumns } from './channel-access-list.service';
 import { CHAPTER_REPOSITORY } from '#domain/repositories/chapter.repository.interface';
+import { CHAPTER_DIRECTORY_REPOSITORY } from '#domain/repositories/chapter-directory.repository.interface';
+import type { IChapterDirectoryRepository } from '#domain/repositories/chapter-directory.repository.interface';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
 import type { IRoleRepository } from '#domain/repositories/role.repository.interface';
@@ -224,6 +226,8 @@ export class ChapterService {
     private readonly auditLog: ChapterAuditLogService,
     @Inject(TENANT_SLUG_REPOSITORY)
     private readonly tenantSlugRepo: ITenantSlugRepository,
+    @Inject(CHAPTER_DIRECTORY_REPOSITORY)
+    private readonly directoryRepo: IChapterDirectoryRepository,
   ) {}
 
   /**
@@ -261,7 +265,10 @@ export class ChapterService {
   }
 
   /**
-   * `findById` plus a signed URL for the chapter logo.
+   * `findById` plus the two computed fields `GET /v1/chapters/current` adds:
+   * a signed URL for the chapter logo, and the organization's directory name
+   * (`resolveOrgName`, one `chapter_directory` read when the chapter has a
+   * directory row). Each degrades to null on its own failure.
    *
    * The `branding` bucket is private, so `logo_path` on its own renders
    * nothing — a client has no way to sign it. Mirrors the download-URL
@@ -274,15 +281,48 @@ export class ChapterService {
    */
   async findByIdWithLogoUrl(
     id: string,
-  ): Promise<ChapterMemberView & { logo_url: string | null }> {
+  ): Promise<
+    ChapterMemberView & { logo_url: string | null; org_name: string | null }
+  > {
     const chapter = await this.findById(id);
+    const [logo_url, org_name] = await Promise.all([
+      this.resolveLogoUrl(chapter),
+      this.resolveOrgName(chapter),
+    ]);
     return {
       // Projected rather than spread. `findById` returns `select('*')`, and
       // this is the one caller whose result reaches a member-permissioned
       // route — see `chapter-member-view.ts` (#930).
       ...toChapterMemberView(chapter),
-      logo_url: await this.resolveLogoUrl(chapter),
+      logo_url,
+      org_name,
     };
+  }
+
+  /**
+   * The organization a chapter created from the directory belongs to, read
+   * off the directory row it was created from (#3372). The accent pickers key
+   * the organization's colors on it; the chapter's own name only matches
+   * until an officer renames it ("FIJI at RPI").
+   *
+   * Null for a chapter with no directory row (manual entry), and, like the
+   * logo, null rather than a failed read when the lookup fails: the pickers
+   * then offer the presets, as they did before.
+   */
+  private async resolveOrgName(chapter: Chapter): Promise<string | null> {
+    if (!chapter.directory_id) return null;
+
+    try {
+      return await this.directoryRepo.findOrgNameById(chapter.directory_id);
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `Could not read the directory organization for chapter ${chapter.id}`,
+        error,
+      );
+      return null;
+    }
   }
 
   private async resolveLogoUrl(chapter: Chapter): Promise<string | null> {

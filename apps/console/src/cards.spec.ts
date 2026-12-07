@@ -751,16 +751,17 @@ describe("the Inbox page", () => {
     if (row?.kind !== "queued") throw new Error(`Not queued: ${row?.kind}`);
     expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/inbox?done=in_line&row=${row.row}`]);
     const landed = await (await browser.get(pressed.headers.get("location") ?? "")).text();
-    expect(landed).toMatch(new RegExp(`<div class="ntc" role="status" data-notice="go">.*?In line, <a href="/settings/accounts#queue-${row.row}">number 1</a>`));
+    expect(landed).toMatch(new RegExp(`<div class="ntc" role="status" data-notice="go">.*?In line, <a href="/queue\\?row=${row.row}">number 1</a>`));
     // The same press again, from a page drawn before: nothing new in line, and the line says it was there already.
     const again = await browser.post(`/inbox/${card}/answer`, { csrf: csrfOf(html), option: "1" });
     expect(again.headers.get("location")).toBe(`/inbox?done=in_line&row=${row.row}&again=1`);
     expect(textOf(await (await browser.get(again.headers.get("location") ?? "")).text())).toContain("Build already in line, number 1");
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
-    // "Build the plan" pressed again on the issue's page is told the same, not "Waiting in line" as if it had been added.
+    // "Build the plan" pressed again on the issue's page lands on that same row of the Queue (#7179), with nothing added.
     const built = await browser.post("/issues/1/start", { csrf: csrfOf(html), kind: "build", plan: String(posted.plan), account: "" });
-    expect([built.status, built.headers.get("location")]).toEqual([303, `/issues/1?done=in_line&row=${row.row}&again=1`]);
+    expect([built.status, built.headers.get("location")]).toEqual([303, `/queue?row=${row.row}`]);
+    expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
     // On their issues' pages, neither plan reads as waiting for a yes once it was answered: one is queued, one closed with no build.
     await browser.post(`/inbox/${other}/answer`, { csrf: csrfOf(html), option: "2" });

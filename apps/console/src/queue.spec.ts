@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { checkIn } from "./agent-door.js";
 import type { Db } from "./db.js";
@@ -43,6 +43,8 @@ async function desk({
    */
   ids?: "in_link" | "cse" | "url_only" | "none";
 } = {}) {
+  /** How many times the queue said the line moved: what tells open pages to read it again. */
+  const told = { changed: 0 };
   const db = await testDatabase();
   open.push(db);
   await storeItems(db, Array.from({ length: 9 }, (_, at) => issue(at + 1)), NOON);
@@ -71,7 +73,7 @@ async function desk({
     // Its task runs the current prompt, as a test start would have shown.
     await db.query("update console.agent_start_addresses set prompt_seen_at = $2, prompt_version = $3 where label = $1", [label, NOON, PROMPT_VERSION]);
   }
-  const queue = createQueue({ db, starts, now: () => clock, hub });
+  const queue = createQueue({ db, starts, now: () => clock, hub, changed: () => void (told.changed += 1) });
   const plan = (number: number, extra: { after?: number } = {}) => queue.add({ kind: "plan", issue: number, account: null, by: owner, ...extra });
   /** A session of the start the queue made for `start`, checked in on its issue: what Anthropic's session does first. */
   const checkedIn = async (start: number, state: string, issueNumber: number | null = null, at = clock) => {
@@ -101,6 +103,7 @@ async function desk({
     db,
     starts,
     queue,
+    told,
     plan,
     fired,
     checkedIn,
@@ -206,6 +209,130 @@ describe("the start queue", () => {
     expect(await queue.cancel(row, { githubId: 99, login: "paul", owner: true })).toBe(true);
     expect(await queue.cancel(row, { githubId: 99, login: "paul", owner: true })).toBe(false);
     expect(await queue.line()).toEqual([]);
+  });
+
+  it("lets the owner move a waiting row to the top, between two rows, and to the end, and writes it down", async () => {
+    const { db, queue, plan } = await desk();
+    for (const number of [1, 2, 3, 4, 5]) await plan(number);
+    const rows = new Map<number, number>();
+    for (const number of [6, 7, 8, 9]) {
+      const placed = await plan(number);
+      rows.set(number, placed.row);
+    }
+    const row = (number: number) => rows.get(number) ?? 0;
+    const paul = { githubId: OWNER.id, login: OWNER.login, owner: true };
+    const order = async () => (await queue.line()).map((one) => [one.issue, one.place]);
+
+    expect(await queue.move(row(9), { top: true }, paul)).toBe(true);
+    expect(await order()).toEqual([[9, 1], [6, 2], [7, 3], [8, 4]]);
+    // Right above #8: between #7 and #8.
+    expect(await queue.move(row(9), { before: row(8) }, paul)).toBe(true);
+    expect(await order()).toEqual([[6, 1], [7, 2], [9, 3], [8, 4]]);
+    // Above the first row is the top.
+    expect(await queue.move(row(8), { before: row(6) }, paul)).toBe(true);
+    expect(await order()).toEqual([[8, 1], [6, 2], [7, 3], [9, 4]]);
+    expect(await queue.move(row(8), { end: true }, paul)).toBe(true);
+    expect(await order()).toEqual([[6, 1], [7, 2], [9, 3], [8, 4]]);
+    // Before the row under it already: it stays where it is.
+    expect(await queue.move(row(7), { before: row(9) }, paul)).toBe(true);
+    expect(await order()).toEqual([[6, 1], [7, 2], [9, 3], [8, 4]]);
+
+    const { rows: written } = await db.query<{ detail: Record<string, unknown> }>("select detail from console.audit_log where action = 'queue_moved' order by id");
+    expect(written.map((one) => one.detail)).toEqual([
+      { row: row(9), kind: "plan", issue: 9, to: "top", before: null },
+      { row: row(9), kind: "plan", issue: 9, to: "before", before: row(8) },
+      { row: row(8), kind: "plan", issue: 8, to: "before", before: row(6) },
+      { row: row(8), kind: "plan", issue: 8, to: "end", before: null },
+      { row: row(7), kind: "plan", issue: 7, to: "before", before: row(9) },
+    ]);
+  });
+
+  it("refuses a move by anyone but the owner, of a row that started or was removed, and before a row that left the line", async () => {
+    const { queue, plan } = await desk();
+    const first = await plan(1);
+    for (const number of [2, 3, 4, 5]) await plan(number);
+    const sixth = await plan(6);
+    const seventh = await plan(7);
+    const paul = { githubId: OWNER.id, login: OWNER.login, owner: true };
+    // Its own asker, when not the owner, may cancel it but not reorder the line.
+    expect(await queue.move(seventh.row, { top: true }, { githubId: OWNER.id, login: OWNER.login, owner: false })).toBe(false);
+    expect(await queue.move(first.row, { end: true }, paul)).toBe(false);
+    expect(await queue.move(seventh.row, { before: first.row }, paul)).toBe(false);
+    expect(await queue.move(seventh.row, { before: seventh.row }, paul)).toBe(false);
+    expect(await queue.cancel(sixth.row, paul)).toBe(true);
+    expect(await queue.move(sixth.row, { top: true }, paul)).toBe(false);
+    expect(await queue.move(seventh.row, { before: sixth.row }, paul)).toBe(false);
+    expect((await queue.line()).map((one) => one.issue)).toEqual([7]);
+  });
+
+  it("starts the row the owner moved to the top first, at once when a slot is free", async () => {
+    const { queue, plan, fired, checkedIn } = await desk();
+    const first = startedId(await plan(1));
+    for (const number of [2, 3, 4, 5]) await plan(number);
+    await plan(6);
+    const seventh = await plan(7);
+    await queue.move(seventh.row, { top: true }, { githubId: OWNER.id, login: OWNER.login, owner: true });
+    await checkedIn(first, "done", 1);
+    await queue.runOnce();
+    expect(JSON.parse(fired[5]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 7 });
+    expect((await queue.line()).map((one) => one.issue)).toEqual([6]);
+  });
+
+  it("tells open pages the line moved, and runs the line at once so the moved row takes a slot that was free", async () => {
+    const { queue, plan, fired, checkedIn, told } = await desk();
+    const first = startedId(await plan(1));
+    for (const number of [2, 3, 4, 5]) await plan(number);
+    await plan(6);
+    const seventh = await plan(7);
+    const paul = { githubId: OWNER.id, login: OWNER.login, owner: true };
+
+    // Every slot taken: the move starts nothing, and says once that the line moved.
+    const before = told.changed;
+    await queue.move(seventh.row, { top: true }, paul);
+    expect(told.changed).toBe(before + 1);
+    expect(fired).toHaveLength(5);
+
+    // A slot frees and no pass has run since. The move runs one itself: nothing here calls runOnce.
+    await checkedIn(first, "done", 1);
+    await queue.move(seventh.row, { end: true }, paul);
+    await vi.waitFor(() => expect(fired).toHaveLength(6));
+    expect(JSON.parse(fired[5]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 6 });
+  });
+
+  it("still puts a row between two others after the same gap has been halved more times than a number can hold", async () => {
+    const { queue, plan } = await desk();
+    for (const number of [1, 2, 3, 4, 5]) await plan(number);
+    const rows = new Map<number, number>();
+    for (const number of [6, 7, 8]) rows.set(number, (await plan(number)).row);
+    const row = (number: number) => rows.get(number) ?? 0;
+    const paul = { githubId: OWNER.id, login: OWNER.login, owner: true };
+    // #7 and #8 take turns going right above the other, under #6: each move halves the gap under #6.
+    for (let turn = 0; turn < 70; turn += 1) {
+      const [moved, other] = turn % 2 === 0 ? [8, 7] : [7, 8];
+      expect(await queue.move(row(moved), { before: row(other) }, paul)).toBe(true);
+      expect((await queue.line()).map((one) => one.issue), `turn ${turn}`).toEqual([6, moved, other]);
+    }
+  }, 60_000);
+
+  it("lists the starts that hold a slot, as many as it counts, each with its row and the session it became", async () => {
+    const { queue, plan, checkedIn, tick } = await desk();
+    const placed = [];
+    for (const number of [1, 2, 3]) placed.push(await plan(number));
+    const second = startedId(placed[1] as Placed);
+    await checkedIn(second, "working", 2);
+    const [first, , third] = placed.map((one) => startedId(one as Placed));
+    expect((await queue.runningStarts()).map(({ start, issue, title, account, startedAt, row, session }) => ({ start, issue, title, account, startedAt, row, session: session?.id ?? null }))).toEqual([
+      { start: first, issue: 1, title: "Issue 1", account: "Account A", startedAt: NOON, row: placed[0]?.row, session: null },
+      { start: second, issue: 2, title: "Issue 2", account: "Account A", startedAt: NOON, row: placed[1]?.row, session: `mcp-${second}` },
+      { start: third, issue: 3, title: "Issue 3", account: "Account A", startedAt: NOON, row: placed[2]?.row, session: null },
+    ]);
+    // One done: it holds no slot, in the list as in the count.
+    await checkedIn(second, "done", 2);
+    expect((await queue.runningStarts()).map((one) => one.issue)).toEqual([1, 3]);
+    expect(await queue.running()).toBe(2);
+    tick(SILENT_SLOT_HOURS * 60 + 1);
+    expect(await queue.runningStarts()).toEqual([]);
+    expect(await queue.running()).toBe(0);
   });
 
   it("takes a row out of the line once its issue is closed, so nothing starts on it", async () => {

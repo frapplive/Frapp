@@ -1,0 +1,240 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useSearchParams } from "react-router";
+
+import { postForm } from "../api.js";
+import { Button, LinkButton } from "../kit/button.js";
+import { Icon } from "../kit/icon.js";
+import { PageHeader } from "../kit/page-header.js";
+import { Section } from "../kit/section.js";
+import { StatusMark } from "../kit/status-mark.js";
+import { Link } from "../link.js";
+import { queryOf } from "../query.js";
+import { QUEUE_READ, type QueueData } from "../routes.js";
+
+type Tile = QueueData["running"][number];
+type Waiting = QueueData["line"][number];
+/** Where a row is moved to, as `POST /queue/:id/move` reads it. */
+type Place = { to: "top" } | { to: "end" } | { to: "before"; before: number };
+
+/** "#7179 Console rebuild 5", or what it is when it names no issue. */
+const subject = (one: { issue: number | null; title: string | null; kind: string }) => (one.issue === null ? one.kind : `#${one.issue}${one.title ? ` ${one.title}` : ""}`);
+
+/** The line with one row taken out and put back at `place`: what the server will answer, drawn before it does. */
+export function reordered(line: readonly Waiting[], id: number, place: Place): Waiting[] {
+  const moved = line.find((row) => row.id === id);
+  if (!moved) return [...line];
+  const rest = line.filter((row) => row.id !== id);
+  const at = place.to === "top" ? 0 : place.to === "end" ? rest.length : rest.findIndex((row) => row.id === place.before);
+  if (at < 0) return [...line];
+  return [...rest.slice(0, at), moved, ...rest.slice(at)];
+}
+
+/** One slot that holds a start. It opens its agent's page once there is one; until then it is not a link, so no press goes nowhere. */
+function RunningTile({ tile, marked }: { tile: Tile; marked: boolean }) {
+  const inner = (
+    <>
+      <StatusMark symbol={tile.symbol} word={tile.words} />
+      <span className="bx">
+        <span className="tt el">{subject(tile)}</span>
+        <span className="mt el">
+          {tile.kind} · {tile.account} · {tile.words}
+        </span>
+      </span>
+    </>
+  );
+  return (
+    <div className={`tile${marked ? " hit" : ""}`} data-row={tile.row ?? undefined}>
+      {tile.agentHref === null ? (
+        <div className="tin">{inner}</div>
+      ) : (
+        <Link to={tile.agentHref} className="tin" title="Open its agent">
+          {inner}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Queue (#7018, #7179): the slots that run agents now, one tile each, and
+ * the line waiting for one. The owner reorders the line by dragging a row,
+ * with the arrow keys on its grip, or with "Move to top"; a row's asker or
+ * the owner removes it. A change is drawn at once and sent; a refused one
+ * puts the line back and says why. It reads `/queue.json` and listens for
+ * the changes that move the line, so it never needs a reload.
+ */
+export function QueuePage() {
+  const client = useQueryClient();
+  const [search] = useSearchParams();
+  const { data, isError } = useQuery(queryOf<QueueData>(QUEUE_READ));
+  const [problem, setProblem] = useState<string | null>(null);
+  const [dragging, setDragging] = useState<number | null>(null);
+  const [over, setOver] = useState<{ id: number; below: boolean } | null>(null);
+  // The row whose grip takes the keyboard back once the line is drawn in its new order.
+  const [held, setHeld] = useState<{ id: number } | null>(null);
+  // Where "Start plan" lands (src/http/start-http.ts): the row or tile its start became.
+  const landed = /^\d+$/.test(search.get("row") ?? "") ? Number(search.get("row")) : null;
+  const ready = data !== undefined;
+
+  useEffect(() => {
+    document.title = "Queue · Frapp Console";
+  }, []);
+  useEffect(() => {
+    if (landed === null || !ready) return;
+    const found = document.querySelector<HTMLElement>(`[data-row="${landed}"]`);
+    // jsdom has no layout, so a spec has nothing to scroll.
+    if (found && typeof found.scrollIntoView === "function") found.scrollIntoView({ block: "center" });
+  }, [landed, ready]);
+
+  // Moving a row moves its element, which drops the keyboard's focus in a browser; and "Move to top" is gone from
+  // the row it put first. The grip of the row that moved takes the focus back, so the next arrow press still moves it.
+  useEffect(() => {
+    if (held) document.querySelector<HTMLElement>(`.qr[data-row="${held.id}"] .grip`)?.focus();
+  }, [held]);
+
+  const line = data?.line ?? [];
+  const running = data?.running ?? [];
+  const free = Math.max(0, (data?.atATime ?? 0) - running.length);
+
+  /** Draws the change, sends it, and reads the line again. A refusal puts the line back as it was. */
+  const send = async (path: string, fields: Record<string, string>, drawn: (line: readonly Waiting[]) => Waiting[], refused: string, focus: number | null = null) => {
+    // A read already on its way would land after the change is drawn and put the old line back.
+    await client.cancelQueries({ queryKey: QUEUE_READ.key });
+    const before = client.getQueryData<QueueData>(QUEUE_READ.key);
+    setProblem(null);
+    if (before) client.setQueryData<QueueData>(QUEUE_READ.key, { ...before, line: drawn(before.line) });
+    if (focus !== null) setHeld({ id: focus });
+    let said: string | null = null;
+    try {
+      const response = await postForm(path, fields);
+      if (!response.ok) said = ((await response.json().catch(() => null)) as { problem?: string } | null)?.problem ?? `The console answered ${response.status}.`;
+    } catch {
+      said = "The console did not answer.";
+    }
+    if (said !== null) {
+      if (before) client.setQueryData<QueueData>(QUEUE_READ.key, before);
+      setProblem(`${refused} ${said}`);
+    }
+    await client.invalidateQueries({ queryKey: QUEUE_READ.key });
+  };
+  const move = (row: Waiting, place: Place, keys = false) => {
+    // Already there: nothing is sent.
+    if (reordered(line, row.id, place).every((one, index) => one.id === line[index]?.id)) return;
+    void send(`/queue/${row.id}/move`, place.to === "before" ? { to: "before", before: String(place.before) } : { to: place.to }, (now) => reordered(now, row.id, place), "Not moved.", keys ? row.id : null);
+  };
+  const remove = (row: Waiting) => void send(`/queue/${row.id}/cancel`, {}, (now) => now.filter((one) => one.id !== row.id), "Not removed.");
+
+  /** One place up or down from the grip's arrow keys. */
+  const step = (event: KeyboardEvent, row: Waiting, index: number) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    if (event.key === "ArrowUp") {
+      const above = line[index - 1];
+      if (above) move(row, { to: "before", before: above.id }, true);
+    } else if (index < line.length - 1) {
+      const next = line[index + 2];
+      move(row, next ? { to: "before", before: next.id } : { to: "end" }, true);
+    }
+  };
+  /** A drop on a row's upper half goes above it; on its lower half, above the row after it. */
+  const drop = (event: DragEvent, target: Waiting, index: number) => {
+    event.preventDefault();
+    const moved = line.find((row) => row.id === dragging);
+    const below = over?.id === target.id && over.below;
+    setDragging(null);
+    setOver(null);
+    if (!moved || moved.id === target.id) return;
+    const next = below ? line.slice(index + 1).find((row) => row.id !== moved.id) : target;
+    move(moved, next ? { to: "before", before: next.id } : { to: "end" });
+  };
+
+  return (
+    <>
+      <PageHeader title="Queue">
+        <LinkButton to="/settings#queue" quiet>
+          Settings: At a time
+        </LinkButton>
+      </PageHeader>
+      <div className="col">
+        {isError ? (
+          <p className="note" role="alert">
+            The console did not answer. Open the page again.
+          </p>
+        ) : null}
+        {problem ? (
+          <p className="note bad" role="alert">
+            {problem}
+          </p>
+        ) : null}
+        {data ? (
+          <section className="st" aria-label="Running">
+            <h2 className="sec">Running</h2>
+            <div className="tiles">
+              {running.map((tile) => (
+                <RunningTile key={tile.start} tile={tile} marked={landed !== null && tile.row === landed} />
+              ))}
+              {Array.from({ length: free }, (_, index) => (
+                <div key={`free-${index}`} className="tile free">
+                  <span className="tin mu">Free slot</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        <Section title="Waiting">
+          {line.map((row, index) => (
+            <div
+              key={row.id}
+              className={`r qr${dragging === row.id ? " lift" : ""}${over?.id === row.id && dragging !== row.id ? (over.below ? " under" : " above") : ""}${landed === row.id ? " hit" : ""}`}
+              data-row={row.id}
+              draggable={row.mayMove}
+              onDragStart={(event) => {
+                if (!row.mayMove) return;
+                event.dataTransfer.effectAllowed = "move";
+                // Firefox starts no drag without data.
+                event.dataTransfer.setData("text/plain", String(row.id));
+                setDragging(row.id);
+              }}
+              onDragOver={(event) => {
+                if (dragging === null) return;
+                event.preventDefault();
+                const box = event.currentTarget.getBoundingClientRect();
+                const below = event.clientY > box.top + box.height / 2;
+                if (over?.id !== row.id || over.below !== below) setOver({ id: row.id, below });
+              }}
+              onDrop={(event) => drop(event, row, index)}
+              onDragEnd={() => {
+                setDragging(null);
+                setOver(null);
+              }}
+            >
+              {row.mayMove ? (
+                <button type="button" className="grip" aria-label={`Reorder ${row.kind} on ${subject(row)}: drag, or press the up or down arrow`} title="Drag to reorder" onKeyDown={(event) => step(event, row, index)}>
+                  <Icon name="grip" />
+                </button>
+              ) : null}
+              <StatusMark symbol={row.symbol} word={row.words} />
+              <span className="bx">
+                <span className="tt el">{row.href === null ? subject(row) : <Link to={row.href}>{subject(row)}</Link>}</span>
+                <span className="mt el">
+                  {row.kind} · {row.account} · {row.words} · Asked by {row.by}
+                </span>
+              </span>
+              {row.mayMove && index > 0 ? (
+                <Button quiet label={`Move to top: ${subject(row)}`} onPress={() => move(row, { to: "top" }, true)}>
+                  Move to top
+                </Button>
+              ) : null}
+              {row.mayRemove ? (
+                <Button quiet label={`Remove: ${subject(row)}`} onPress={() => remove(row)}>
+                  Remove
+                </Button>
+              ) : null}
+            </div>
+          ))}
+        </Section>
+      </div>
+    </>
+  );
+}
