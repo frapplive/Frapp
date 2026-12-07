@@ -219,6 +219,59 @@ describe("push isolation module", () => {
     expect(order).toEqual(["channel", "permission"]);
   });
 
+  describe("presentLocalNotification (#3431)", () => {
+    it("names the app's channel on Android, after creating it", async () => {
+      const push = await importPush();
+      const mod = fakeModule();
+      push.setPushLoaderForTests(() => mod);
+      const order: string[] = [];
+      mod.setNotificationChannelAsync.mockImplementation(async () => {
+        order.push("channel");
+        return null;
+      });
+      mod.scheduleNotificationAsync.mockImplementation(async () => {
+        order.push("schedule");
+        return "local-1";
+      });
+
+      const { Platform } = await import("react-native");
+      const platform = Platform as { OS: string };
+      const original = platform.OS;
+      platform.OS = "android";
+      try {
+        await expect(
+          push.presentLocalNotification({ title: "Paused", body: "Come back" }),
+        ).resolves.toBe("local-1");
+      } finally {
+        platform.OS = original;
+      }
+
+      // A `null` trigger names no channel, so expo-notifications posts the
+      // notice to its fallback channel; a channel that doesn't exist yet
+      // falls back too, so the channel comes first.
+      expect(mod.scheduleNotificationAsync).toHaveBeenCalledWith({
+        content: { title: "Paused", body: "Come back" },
+        trigger: { channelId: push.ANDROID_CHANNEL_ID },
+      });
+      expect(order).toEqual(["channel", "schedule"]);
+    });
+
+    it("presents at once with no channel on iOS", async () => {
+      // The suite's react-native stub is iOS.
+      const push = await importPush();
+      const mod = fakeModule();
+      push.setPushLoaderForTests(() => mod);
+
+      await push.presentLocalNotification({ title: "Paused" });
+
+      expect(mod.scheduleNotificationAsync).toHaveBeenCalledWith({
+        content: { title: "Paused", body: undefined },
+        trigger: null,
+      });
+      expect(mod.setNotificationChannelAsync).not.toHaveBeenCalled();
+    });
+  });
+
   describe("isPushChannelBlocked", () => {
     async function onAndroid<T>(run: () => Promise<T>): Promise<T> {
       const { Platform } = await import("react-native");

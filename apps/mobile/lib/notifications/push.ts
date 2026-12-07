@@ -283,16 +283,29 @@ export function addPushTokenListener(
   });
 }
 
-/** Presents a local notification immediately. Returns its id, or `null`. */
+/**
+ * Presents a local notification immediately, on "Chapter notifications" on
+ * Android. Returns its id, or `null`.
+ *
+ * Android: a `null` trigger names no channel, so expo-notifications posts it
+ * to its own fallback channel, which the member never set up and whose
+ * settings "Chapter notifications" doesn't govern (#3431). The channel
+ * trigger (`{ channelId }`) also delivers at once and puts it on ours. The
+ * channel must exist when the notice is drawn, or native falls back again,
+ * and boot creates it without waiting, so it is created here first.
+ * Elsewhere `null` delivers at once, and there are no channels.
+ */
 export async function presentLocalNotification(input: {
   title: string;
   body?: string;
 }): Promise<string | null> {
   const mod = localOnlyModule();
   if (!mod) return null;
+  const onAndroid = Platform.OS === "android";
+  if (onAndroid) await ensureAndroidChannel();
   return mod.scheduleNotificationAsync({
     content: { title: input.title, body: input.body },
-    trigger: null,
+    trigger: onAndroid ? { channelId: ANDROID_CHANNEL_ID } : null,
   });
 }
 
@@ -300,7 +313,7 @@ export async function presentLocalNotification(input: {
  * Clears a local notification, whether or not it has already been delivered.
  *
  * Both calls are needed and neither is redundant: `presentLocalNotification`
- * schedules with `trigger: null`, which delivers immediately, so the tray copy
+ * schedules for immediate delivery, so the tray copy
  * is removed by `dismissNotificationAsync` — `cancelScheduledNotificationAsync`
  * only cancels something still pending. The cancel is kept for the narrow race
  * where the OS has not yet delivered. Both are best-effort: a stale notice is a

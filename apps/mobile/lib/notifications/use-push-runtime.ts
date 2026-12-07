@@ -297,10 +297,10 @@ export function usePushRuntime(): void {
     // notifications" (`components/notifications/push-ask.tsx`), the chat
     // home's reminder, and Settings' push switch, which a member may never tap — so relying on that alone would leave the
     // `"default"` channel uncreated for them, while `app.json`'s plugin
-    // config points FCM's `default_notification_channel_id` at it. The
-    // study-pause notice (#1065) is a **local** notification that needs no
-    // token and therefore works in a real build today; it would have landed in
-    // expo's fallback channel with the wrong name and importance.
+    // config points FCM's `default_notification_channel_id` at it: a push
+    // that names no channel, drawn by FCM while the app is in the background,
+    // shows on it only once it exists. Creating it here doesn't route local
+    // notices; `presentLocalNotification` names the channel itself (#3431).
     //
     // Creating a channel is not a permission request and shows the member
     // nothing — the "channel before permission" ordering in `patterns.md` is
