@@ -409,7 +409,7 @@ export function ProfilePanel() {
                     : (profile.display_name ?? "")
                 }
                 readOnly={nameLocked}
-                aria-invalid={nameError || undefined}
+                aria-invalid={(nameError && !nameLocked) || undefined}
                 aria-describedby={
                   nameLocked
                     ? "display-name-hint"
@@ -429,7 +429,7 @@ export function ProfilePanel() {
               />
               {/*
                 A cleared name is refused here, on Save, in the API's own words
-                (#3392), as the phone's Edit sheet refuses it before sending.
+                (#3392); the phone's Edit sheet also refuses it before sending.
               */}
               {nameError && !nameLocked ? (
                 <p

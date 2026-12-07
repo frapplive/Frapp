@@ -15,6 +15,7 @@ import {
 import {
   CUSTOM_FIELD_AUDIENCE_LINE,
   customFieldTextMaxLength,
+  keepsTypedValue,
   OWN_CUSTOM_FIELDS_COPY as COPY,
   ownCustomFieldRule,
   PHONE_MAX_LENGTH,
@@ -67,7 +68,8 @@ export function OwnCustomFieldsSection({ enabled }: { enabled: boolean }) {
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [problems, setProblems] = useState<Record<string, string>>({});
   // The values the draft was last seeded from, so a refetch keeps what the
-  // member typed and hasn't saved (the Directory profile form does the same).
+  // member typed and hasn't saved, while a stray space follows a value another
+  // device saved (`keepsTypedValue`, the Directory profile form's rule, #3392).
   const seededFrom = useRef<Record<string, string> | null>(null);
   useEffect(() => {
     if (!fields) return;
@@ -78,7 +80,7 @@ export function OwnCustomFieldsSection({ enabled }: { enabled: boolean }) {
       if (!previous) return next;
       const merged = { ...next };
       for (const [id, typed] of Object.entries(current)) {
-        if (typed !== previous[id]) merged[id] = typed;
+        if (keepsTypedValue(typed, previous[id], next[id])) merged[id] = typed;
       }
       return merged;
     });

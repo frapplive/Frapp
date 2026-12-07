@@ -97,8 +97,8 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * the member changed. A field typed to the profile's value leaves the edits,
  * and on a refetch a moved field that held no change (spaces aside) follows
  * the new profile
- * (`lib/more/edit-profile.ts` `applyEdit`, `rebaseEdits`, which says how this
- * differs from the web form's `seededFrom` merge, #3392).
+ * (`lib/more/edit-profile.ts` `applyEdit`, `rebaseEdits`; the refetch rule is
+ * `keepsTypedValue` in `@repo/validation`, which web `/profile` shares, #3392).
  *
  * Dismissing, saving or cancelling drops the edits, except that a sheet closed
  * mid-save keeps them until the save settles, and a save closes only the visit
