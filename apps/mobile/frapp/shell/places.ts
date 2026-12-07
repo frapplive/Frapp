@@ -133,7 +133,7 @@ export function channelPath(
     ? `${withMessage}&${LANDING_PARAM}=1`
     : withMessage;
   // The swipe left on Chat brings it back at the member's place (#7155,
-  // `lib/chat/swipe-to-last.ts`).
+  // `frapp/chat/swipe-to-last.tsx`).
   return options?.resume ? `${landed}&${RESUME_PARAM}=1` : landed;
 }
 

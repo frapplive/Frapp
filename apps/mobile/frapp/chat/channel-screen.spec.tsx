@@ -4,6 +4,8 @@ import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
   scrolledTo: [] as string[],
+  /** Where each recorded jump put its row (`useJumpToMessage`'s placement). */
+  placements: [] as unknown[],
   channels: undefined as Record<string, unknown>[] | undefined,
   chat: {} as Record<string, unknown>,
   held: 0,
@@ -272,6 +274,7 @@ vi.mock("@/lib/chat/use-jump-to-message", async () => {
       const recorded = React.useCallback(
         (id: string, placement?: Parameters<typeof jumpToMessage>[1]) => {
           state.scrolledTo.push(id);
+          state.placements.push(placement);
           jumpToMessage(id, placement);
         },
         [jumpToMessage],
@@ -512,6 +515,7 @@ describe("a channel on the phone", () => {
     state.saved = new Set();
     state.copied = [];
     state.scrolledTo = [];
+    state.placements = [];
     resetJumpRequests();
   });
   afterEach(() => {
@@ -2250,10 +2254,40 @@ describe("a channel on the phone", () => {
       );
     };
 
-    it("opens at the message the member left at the top of the screen", async () => {
+    it("opens at the message the member left at the top of the screen, without a scroll to watch", async () => {
       rememberThreadPlace("ch1", "m1");
       await draw({ resume: true });
       expect(state.scrolledTo).toEqual(["m1"]);
+      // `viewPosition: 1` is the top of the screen on the inverted list.
+      expect(state.placements).toEqual([{ viewPosition: 1, animated: false }]);
+    });
+
+    it("opens at the place rather than on the New line", async () => {
+      // Unread from "I can take four" (m2) on; the place is older (m1).
+      state.mark = { lastReadAt: "2026-12-04T18:00:30Z", count: 2 };
+      state.chat = { ...state.chat, viewerId: "u9" };
+      rememberThreadPlace("ch1", "m1");
+      await draw({ resume: true });
+      expect(state.scrolledTo).toEqual(["m1"]);
+      // The line still draws.
+      expect(screenText(tree!)).toContain(MESSAGE_WORDS.newDivider);
+    });
+
+    it("never scrolls to the place once the member has dragged", async () => {
+      // The place's row isn't loaded yet when the conversation opens.
+      rememberThreadPlace("ch1", "m-old");
+      await draw({ resume: true });
+      act(() => timelineList().props.onScrollBeginDrag());
+      const older = {
+        ...message("u1", "From last week", "2026-11-28T18:00:00Z"),
+        id: "m-old",
+      } as ChatMessage;
+      state.chat = {
+        ...state.chat,
+        messages: [older, ...(state.chat.messages as ChatMessage[])],
+      };
+      await act(async () => state.rerender());
+      expect(state.scrolledTo).not.toContain("m-old");
     });
 
     it("opens as any open does from a tap on the list", async () => {

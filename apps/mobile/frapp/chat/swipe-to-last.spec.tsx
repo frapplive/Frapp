@@ -32,7 +32,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 
+import { Button, IconButton } from "../ui/button";
+import { Header } from "../ui/header";
 import { Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
 import { useSwipeToLast } from "./swipe-to-last";
 
 type Pan = {
@@ -58,9 +61,9 @@ function Harness({ children }: { children?: ReactNode }) {
 
 let tree: ReactTestRenderer | undefined;
 
-async function draw() {
+async function draw(children?: ReactNode) {
   await act(async () => {
-    tree = create(<Harness />);
+    tree = create(<Harness>{children}</Harness>);
   });
   // The stored conversation is read when the tab comes into view.
   await act(async () => {
@@ -185,5 +188,56 @@ describe("the new Chat list's swipe to the last conversation", () => {
     });
     act(() => rowPressable().props.onPress());
     expect(rowOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("never also presses a heading, a link, a button or the title the swipe started on", async () => {
+    const pressed = vi.fn<(what: string) => void>();
+    await draw(
+      <>
+        <Header
+          title="Northfield"
+          titleLabel="Northfield, the chapter's page"
+          onTitle={() => pressed("title")}
+          action={
+            <IconButton
+              symbol="search"
+              label="Search"
+              onPress={() => pressed("icon")}
+            />
+          }
+        />
+        <SectionHeader
+          title="Social"
+          onFoldedChange={() => pressed("fold")}
+          action={
+            <LinkButton label="Show all" onPress={() => pressed("link")} />
+          }
+        />
+        <Button label="Try again" onPress={() => pressed("button")} />
+      </>,
+    );
+    const presses = tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Pressable" &&
+          typeof node.props.onPress === "function",
+      )
+      .map((node) => node.props.onPress as () => void);
+    // The title door, its chevron, the icon, the fold and its chevron (if
+    // drawn), the link and the button.
+    expect(presses.length).toBeGreaterThanOrEqual(5);
+    swipe(-120, () => presses.forEach((press) => press()));
+    expect(pressed).not.toHaveBeenCalled();
+
+    // A plain tap after it presses as ever.
+    const { handlers } = pan();
+    act(() => {
+      handlers.onBegin?.({});
+      handlers.onFinalize?.({}, false);
+    });
+    act(() => presses.forEach((press) => press()));
+    expect(new Set(pressed.mock.calls.map(([what]) => what))).toEqual(
+      new Set(["title", "icon", "fold", "link", "button"]),
+    );
   });
 });

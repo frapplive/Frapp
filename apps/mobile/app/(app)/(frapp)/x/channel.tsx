@@ -37,7 +37,8 @@ export default function NewFrappChannel() {
     if (landing) navigation.setParams({ [LANDING_PARAM]: undefined });
   }, [landing, navigation]);
   // `resume` brings the conversation back where the member left it: the
-  // swipe left on the Chat list (#7155, `lib/chat/swipe-to-last.ts`). Kept
+  // swipe left on the Chat list (#7155, `frapp/chat/swipe-to-last.tsx`;
+  // the place is `useThreadPlace` in `lib/chat/swipe-to-last.ts`). Kept
   // from the first render, since the timeline that reads it may mount only
   // once the messages are in, and then dropped like `landing`.
   const [resume] = useState(() => params[RESUME_PARAM] !== undefined);

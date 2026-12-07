@@ -87,6 +87,11 @@ const swipeBack = vi.hoisted(() => ({
   open: null as ((channelId: string) => void) | null,
   returnTo: null as { label: string; onSelect: () => void } | null,
 }));
+// Reduced motion, as the system says it is now (`lib/use-reduce-motion.ts`).
+const reduceMotion = vi.hoisted(() => ({ value: false }));
+vi.mock("@/lib/use-reduce-motion", () => ({
+  useReduceMotion: () => reduceMotion.value,
+}));
 vi.mock("@/frapp/chat/swipe-to-last", () => ({
   useSwipeToLast: (open: (channelId: string) => void) => {
     swipeBack.open = open;
@@ -456,14 +461,27 @@ describe("the phone's shell", () => {
       const returnTo = { label: "Return to #Brothers", onSelect: vi.fn() };
       swipeBack.returnTo = returnTo;
       await draw(<ChatTab />);
-      expect(
-        tree!.root.findByType("ChannelList" as never).props.returnTo,
-      ).toBe(returnTo);
+      expect(tree!.root.findByType("ChannelList" as never).props.returnTo).toBe(
+        returnTo,
+      );
       act(() => swipeBack.open?.("ch1"));
       expect(vi.mocked(router.push).mock.calls).toEqual([
         ["/x/channel?channel=ch1&resume=1"],
       ]);
       swipeBack.returnTo = null;
+    });
+
+    it("brings it back without the slide when reduced motion is on (#7155)", async () => {
+      reduceMotion.value = true;
+      try {
+        await draw(<ChatTab />);
+        act(() => swipeBack.open?.("ch1"));
+        expect(vi.mocked(router.push).mock.calls).toEqual([
+          ["/x/channel?channel=ch1&landing=1&resume=1"],
+        ]);
+      } finally {
+        reduceMotion.value = false;
+      }
     });
 
     it("opens the chapter's page from the chapter's name", async () => {

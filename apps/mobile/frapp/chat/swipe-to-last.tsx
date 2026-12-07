@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector } from "react-native-gesture-handler";
 import {
   conversationTitle,
   useActiveChapterId,
@@ -11,10 +11,8 @@ import {
 } from "@repo/hooks";
 import { isDirectChannel } from "@repo/validation";
 import {
-  isSwipeForward,
   returnToLabel,
-  SWIPE_ACTIVATE_PX,
-  SWIPE_VERTICAL_SLOP_PX,
+  swipeToLastPan,
   useLastConversation,
 } from "@/lib/chat/swipe-to-last";
 import { createSwipeClaim, SwipeClaimProvider } from "@/lib/swipe-claim";
@@ -38,12 +36,13 @@ type SwipeChannel = LandingChannel & {
  * visible since is not brought back, and with none the swipe does nothing.
  * Swiping back to the list is the channel's own back gesture.
  *
- * `open` pushes the conversation; `resume` asks it to open at the member's
- * place. Returns the action a screen reader is offered on each row instead
- * ("Return to #Brothers"), or `null` with nothing to bring back.
+ * `open` pushes the conversation (the caller opens it at the member's place,
+ * `channelPath`'s `resume`). Returns the action a screen reader is offered
+ * on each row instead ("Return to #Brothers"), or `null` with nothing to
+ * bring back, and `area`, which wraps the screen the swipe covers.
  */
 export function useSwipeToLast(open: (channelId: string) => void): {
-  /** Spread on each row's `spokenActions`. */
+  /** Given to each row as its one spoken action (`ChannelList`'s `returnTo`). */
   returnTo: SpokenAction | null;
   /** Wraps the screen the swipe covers. */
   area: (children: ReactNode) => ReactNode;
@@ -79,24 +78,15 @@ export function useSwipeToLast(open: (channelId: string) => void): {
   // Once the pan takes the touch, the row it started on must not also open
   // (`lib/swipe-claim.ts`, #4615).
   const [claim] = useState(createSwipeClaim);
+  // A menu or a sheet draws in the layer over the screen, outside this
+  // area, so the pan never sees their touches.
   const gesture = useMemo(
     () =>
-      Gesture.Pan()
-        // Leftward only, and the touch goes back to the list's scroll as
-        // soon as the finger moves up or down. A menu or a sheet draws in
-        // the layer over the screen, outside this area, so it never sees
-        // their touches.
-        .enabled(returnTo !== null)
-        .activeOffsetX(-SWIPE_ACTIVATE_PX)
-        .failOffsetX(SWIPE_ACTIVATE_PX)
-        .failOffsetY([-SWIPE_VERTICAL_SLOP_PX, SWIPE_VERTICAL_SLOP_PX])
-        .runOnJS(true)
-        .onBegin(() => claim.begin())
-        .onStart(() => claim.claim())
-        .onEnd((event, success) => {
-          if (success && isSwipeForward(event)) returnTo?.onSelect();
-        })
-        .onFinalize(() => claim.release()),
+      swipeToLastPan({
+        enabled: returnTo !== null,
+        claim,
+        onSwipe: () => returnTo?.onSelect(),
+      }),
     [returnTo, claim],
   );
   return {
