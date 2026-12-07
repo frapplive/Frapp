@@ -2172,11 +2172,11 @@ So:
 
 - **No tier resolves it**, and neither does a picked id (`matchMentionRole`, `pickedTargets`).
   A member or a role named exactly "Frapp" can't be mentioned by that name, the pickers don't offer them (the pick would reach nobody), and a message menu's Mention writes nothing for them.
-  Since #4858 (2026-12-07) no new or renamed role or tier may take such a name ([`rbac.md`](../rbac.md)); one named before keeps it.
 - **No name reads on past it.**
   A member or a role whose name opens on the handle ("Frapp Fan", "Frapp What") lends no spaced name (`spacedMentionNames`), so `@Frapp Fan are you in` is `@Frapp` and prose for a send and for the question (`askMentionQuestion`), and the pickers don't offer them.
   Otherwise a member could rename themselves "Frapp What" and have `@Frapp what do I owe`, meant for the assistant, posted to the channel and pushed to them.
   Such a member can't be mentioned by name; the cost is accepted for a name nobody is expected to carry.
+  Since #4858 (2026-12-07) no new or renamed role or tier may take a name that is or opens on the handle ([`rbac.md`](../rbac.md)); one named so before keeps it.
 - **The handle is one word.**
   `@frapp` and `@FRAPP` are the handle.
   A member named "F Rapp" is not: their spaced name is read and reaches them.

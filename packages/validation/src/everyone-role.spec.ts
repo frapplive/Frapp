@@ -13,6 +13,7 @@ import {
   withHereMention,
   type EveryoneSaveRole,
 } from "./everyone-role";
+import { ROLE_RESERVED_NAME_COPY, refusalCopy } from "./error-copy";
 
 const roles: EveryoneSaveRole[] = [
   { id: "president", system_key: "PRESIDENT", permissions: ["*"] },
@@ -218,5 +219,17 @@ describe("everyoneKeepsPermission (#5820)", () => {
     expect(everyoneKeepsPermission(everyone, "events:create")).toBe(false);
     expect(everyoneKeepsPermission(actives, "members:view")).toBe(false);
     expect(everyoneKeepsPermission(null, "members:view")).toBe(false);
+  });
+});
+
+describe("a refused role or tier name", () => {
+  it("reads as one fixed sentence on web and the phone (#4858)", () => {
+    expect(
+      refusalCopy({
+        status: 409,
+        code: "role.everyone_name",
+        message: '"Frapp Team" starts with @Frapp. Pick another name.',
+      }),
+    ).toBe(ROLE_RESERVED_NAME_COPY);
   });
 });
