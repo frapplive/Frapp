@@ -68,6 +68,7 @@ describe('maskBlockedMessages', () => {
     link_preview: null,
     is_pinned: false,
     pinned_at: null,
+    pinned_by: null,
     flag: null,
     flagged_by: null,
     flagged_at: null,
@@ -415,6 +416,41 @@ describe('maskBlockedMessages', () => {
     });
     expect(clear).toMatchObject({ flag: 'important', flagged_by: null });
     expect(untouched).toMatchObject({ flag: 'important', flagged_by: FRIEND });
+  });
+
+  // #6449: a pin is chapter state; only a blocked pinner's id is withheld,
+  // on a clear row and on a masked one alike. A pin from before pinners were
+  // recorded stays null.
+  it('keeps a pin and withholds only a blocked pinner', () => {
+    const pin = {
+      is_pinned: true,
+      pinned_at: '2026-03-02T00:00:00.000Z',
+    };
+    const [byBlocked, byFriend, maskedByFriend, maskedByBlocked, old] =
+      maskBlockedMessages(
+        [
+          servedRow({ ...pin, pinned_by: BLOCKED }),
+          servedRow({ ...pin, pinned_by: FRIEND }),
+          servedRow({ sender_id: BLOCKED, ...pin, pinned_by: FRIEND }),
+          servedRow({ sender_id: BLOCKED, ...pin, pinned_by: BLOCKED }),
+          servedRow({ ...pin, pinned_by: null }),
+        ],
+        [BLOCKED],
+      );
+
+    expect(byBlocked).toMatchObject({ ...pin, pinned_by: null });
+    expect(byFriend).toMatchObject({ ...pin, pinned_by: FRIEND });
+    expect(maskedByFriend).toMatchObject({
+      sender_blocked: true,
+      ...pin,
+      pinned_by: FRIEND,
+    });
+    expect(maskedByBlocked).toMatchObject({
+      sender_blocked: true,
+      ...pin,
+      pinned_by: null,
+    });
+    expect(old).toMatchObject({ ...pin, pinned_by: null });
   });
 
   it('withholds a blocked sender’s link preview card (#4806)', () => {

@@ -9975,6 +9975,11 @@ export interface components {
             is_pinned: boolean;
             pinned_at: string | null;
             /**
+             * Format: uuid
+             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and when the viewer blocked the member who pinned it: the pin stays, the name is withheld.
+             */
+            pinned_by?: string | null;
+            /**
              * @description The flag a member added after the message was sent (#3921), or null. Null on a masked row: a tombstone draws no flag.
              * @enum {string|null}
              */
@@ -10108,6 +10113,11 @@ export interface components {
             metadata: Record<string, never>;
             is_pinned: boolean;
             pinned_at: string | null;
+            /**
+             * Format: uuid
+             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and when the viewer blocked the member who pinned it: the pin stays, the name is withheld.
+             */
+            pinned_by?: string | null;
             /**
              * @description The flag a member added after the message was sent (#3921), or null. Null on a masked row: a tombstone draws no flag.
              * @enum {string|null}

@@ -32086,6 +32086,12 @@
             "type": "string",
             "nullable": true
           },
+          "pinned_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and when the viewer blocked the member who pinned it: the pin stays, the name is withheld."
+          },
           "flag": {
             "type": "string",
             "enum": [
@@ -32523,6 +32529,12 @@
           "pinned_at": {
             "type": "string",
             "nullable": true
+          },
+          "pinned_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and when the viewer blocked the member who pinned it: the pin stays, the name is withheld."
           },
           "flag": {
             "type": "string",

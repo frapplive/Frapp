@@ -5767,6 +5767,20 @@ describe('ChatService', () => {
       expect(result.is_pinned).toBe(true);
     });
 
+    it('records who pinned it beside when (#6449)', async () => {
+      mockMessageRepo.findById.mockResolvedValue(baseMessage);
+      mockMessageRepo.countPinnedByChannel.mockResolvedValue(0);
+      mockMessageRepo.update.mockResolvedValue(baseMessage);
+
+      await service.pinMessage('msg-1', 'ch-1', 'user-1');
+
+      expect(mockMessageRepo.update).toHaveBeenCalledWith('msg-1', {
+        is_pinned: true,
+        pinned_at: expect.any(String),
+        pinned_by: 'user-1',
+      });
+    });
+
     it('should reject pinning already pinned message', async () => {
       mockMessageRepo.findById.mockResolvedValue({
         ...baseMessage,
@@ -5814,6 +5828,24 @@ describe('ChatService', () => {
 
       const result = await service.unpinMessage('msg-1', 'ch-1', 'user-1');
       expect(result.is_pinned).toBe(false);
+    });
+
+    it('clears who pinned it with the pin (#6449)', async () => {
+      mockMessageRepo.findById.mockResolvedValue({
+        ...baseMessage,
+        is_pinned: true,
+        pinned_at: '2026-12-01T00:00:00.000Z',
+        pinned_by: 'user-2',
+      });
+      mockMessageRepo.update.mockResolvedValue(baseMessage);
+
+      await service.unpinMessage('msg-1', 'ch-1', 'user-1');
+
+      expect(mockMessageRepo.update).toHaveBeenCalledWith('msg-1', {
+        is_pinned: false,
+        pinned_at: null,
+        pinned_by: null,
+      });
     });
 
     it('answers a deleted message without the card data a pre-#1575 delete left behind', async () => {
@@ -5974,6 +6006,7 @@ describe('ChatService', () => {
         expect(mockMessageRepo.update).toHaveBeenCalledWith('msg-1', {
           is_pinned: false,
           pinned_at: null,
+          pinned_by: null,
         });
       });
     });

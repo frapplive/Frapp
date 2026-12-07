@@ -338,6 +338,12 @@ export interface ChatMessage {
   is_pinned: boolean;
   pinned_at: string | null;
   /**
+   * Who pinned it (#6449): set with `is_pinned` and `pinned_at`, cleared on
+   * unpin. Null on a pin made before the column existed. Optional because not
+   * every read selects it (the activity card RPC's rows don't).
+   */
+  pinned_by?: string | null;
+  /**
    * The message's flag (#3921): one of `CHAT_MESSAGE_FLAGS` in
    * `@repo/validation`, or null. Who added it and when ride beside it, and
    * all three are null together (`chat_messages_flag_cleared`).
