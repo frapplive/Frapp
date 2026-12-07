@@ -25,7 +25,7 @@ export const MEETING_NOTES_MAX_LENGTH = 160_000;
 export const MEETING_DRAFT_SOURCES_MAX_LENGTH = 200_000;
 
 /** The prompt this build ships, stamped on the usage ledger. */
-export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v15";
+export const MEETING_DRAFT_PROMPT_VERSION = "minutes-draft@v16";
 
 const DueDate = z
   .string()
@@ -157,20 +157,16 @@ export const MeetingDraftOutputSchema = z.object({
             source: z.string(),
             quote: z.string(),
             text: z.string(),
-            // No `details` here (2026-12-01): with it the schema compiled
-            // past the provider's structured-output grammar limit ("The
-            // compiled grammar is too large"), and every draft failed. A
-            // contested action item settled from its versions has no
-            // details; the officer adds them. The schema sits near that
-            // limit: check any new field against the provider before it
-            // ships.
-            vote: z
-              .object({
-                for: z.number(),
-                against: z.number(),
-                abstain: z.number(),
-              })
-              .nullable(),
+            // No `details` (2026-12-01) and no `vote` (2026-12-07) here:
+            // with them the schema compiled past the provider's
+            // structured-output grammar limit ("The compiled grammar is too
+            // large"), and every draft failed before the model ran (#6539,
+            // and again from #6696's `tell`). A contested decision's count
+            // is read from its version's text (`voteInText`); a contested
+            // action item settled from its versions has no details. The
+            // schema sits at that limit with no room to spare: a new field
+            // anywhere in it must be checked against the provider first
+            // (`npm run check:ai-schemas -w apps/api`).
             owner: z.string().nullable(),
             due_date: DueDate,
           }),

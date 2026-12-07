@@ -11,6 +11,7 @@ import {
   settle,
   sourcesInPrompt,
   verifyMinutesDraft,
+  voteInText,
   type MinutesDraftRequest,
   type MinutesSource,
   type MinutesRosterMember,
@@ -84,7 +85,7 @@ describe('buildMinutesDraftPrompt', () => {
   it('carries the notes whole, between markers, and reads them back', () => {
     const prompt = buildMinutesDraftPrompt(request());
     expect(notesInPrompt(prompt.messages[0].content)).toBe(NOTES);
-    expect(prompt.promptVersion).toBe('minutes-draft@v15');
+    expect(prompt.promptVersion).toBe('minutes-draft@v16');
   });
 
   it('says the day of the week, so "by Wednesday" resolves', () => {
@@ -1163,8 +1164,8 @@ describe('several sources (#4935)', () => {
   ) => ({
     source,
     quote,
+    // No vote field on a version: the count is read from its text.
     text: `Approved a DJ for formal, ${f} to ${a}.`,
-    vote: { for: f, against: a, abstain: 0 },
     owner: null,
     due_date: null,
   });
@@ -1299,7 +1300,6 @@ describe('several sources (#4935)', () => {
                   'Caleb will email the 6 by Wednesday',
                   '2026-10-21',
                 ),
-                vote: null,
                 source: 'S2',
               },
               {
@@ -1309,7 +1309,6 @@ describe('several sources (#4935)', () => {
                   'Priya will email the 6 by Wednesday',
                   '2026-10-21',
                 ),
-                vote: null,
                 source: 'S1',
               },
             ],
@@ -1463,5 +1462,24 @@ describe('several sources (#4935)', () => {
     ).messages[0];
     expect(notesInPrompt(content)).toContain('Motion passed 22-5');
     expect(content.match(/<source /g)).toHaveLength(1);
+  });
+});
+
+describe('voteInText (a contested decision version has no vote field)', () => {
+  it.each([
+    ['Approved a DJ for formal, 21 to 6.', { for: 21, against: 6, abstain: 0 }],
+    ['Passed 22-5-1', { for: 22, against: 5, abstain: 1 }],
+    ['Passed 22\u20135.', { for: 22, against: 5, abstain: 0 }],
+  ])('reads "%s"', (text, vote) => {
+    expect(voteInText(text)).toEqual(vote);
+  });
+
+  it.each([
+    'Approved the budget.',
+    'Approved up to $1,200 for a DJ.',
+    'Moved formal to 2026-12-04.',
+    'Approved 1.5-2 hours of cleanup.',
+  ])('reads no count in "%s"', (text) => {
+    expect(voteInText(text)).toBeNull();
   });
 });

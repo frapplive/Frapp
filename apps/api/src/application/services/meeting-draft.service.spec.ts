@@ -1396,7 +1396,6 @@ describe('MeetingDraftService', () => {
               quote:
                 'formal: motion to spend up to $1,200 on a DJ. passed 22-5',
               text: 'Approved up to $1,200 for a DJ at formal, 22 to 5.',
-              vote: { for: 22, against: 5, abstain: 0 },
               owner: null,
               due_date: null,
             },
@@ -1404,7 +1403,6 @@ describe('MeetingDraftService', () => {
               source: 'S2',
               quote: 'formal DJ vote went 21-6',
               text: 'Approved a DJ at formal, 21 to 6.',
-              vote: { for: 21, against: 6, abstain: 0 },
               owner: null,
               due_date: null,
             },

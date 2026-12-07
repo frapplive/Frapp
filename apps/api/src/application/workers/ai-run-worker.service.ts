@@ -19,6 +19,10 @@ import {
   type IAiRunRepository,
 } from '#domain/repositories/ai-run.repository.interface';
 import {
+  LanguageModelError,
+  type LanguageModelErrorKind,
+} from '#domain/adapters/language-model.interface';
+import {
   MEMBER_REPOSITORY,
   type IMemberRepository,
 } from '#domain/repositories/member.repository.interface';
@@ -489,7 +493,15 @@ export class AiRunWorkerService implements OnApplicationShutdown {
 
     const failure = error instanceof AiRunFailure ? error : null;
     const timedOut = error instanceof TryStopped;
-    const retryable = timedOut || failure === null || failure.retryable;
+    // A provider error that says the request itself is wrong (a malformed
+    // request, a reply format past the provider's limits, a bad key) fails
+    // the same way on every try: the run ends now, and is reported as an
+    // error, not a warning, because it is ours to fix (2026-12-07: every
+    // minutes draft failed for four days in an issue nobody was told of).
+    const ours =
+      error instanceof LanguageModelError && OUR_FAULT.has(error.kind);
+    const retryable =
+      !ours && (timedOut || failure === null || failure.retryable);
 
     if (failure) {
       this.logger.warn(
@@ -501,7 +513,7 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       );
     } else {
       reportCaughtFailure(this.logger, {
-        level: 'warning',
+        level: ours ? 'error' : 'warning',
         site: 'ai-run-handler-threw',
         message: `AI run ${run.id} (${run.kind}) threw on try ${run.attempt_count} of ${run.max_attempts}`,
         error: withoutMessage(error),
@@ -521,6 +533,19 @@ export class AiRunWorkerService implements OnApplicationShutdown {
     const reason: AiRunFailureReason =
       retryable || !failure ? 'attempts_exhausted' : failure.reason;
     await this.runs.fail(run.id, token, reason, now);
+    if (reason === 'attempts_exhausted' || reason === 'handler_failed') {
+      // The run is over and whoever asked got nothing: say so on its own,
+      // keyed by kind and reason, so a feature that starts failing opens an
+      // issue of its own (and the new-issue alert) instead of adding events
+      // to an old warning nobody watches.
+      reportCaughtFailure(this.logger, {
+        level: 'error',
+        site: 'ai-run-failed',
+        message: `AI run ${run.id} (${run.kind}) failed: ${reason}`,
+        error: runEnded(run.kind, reason),
+        tags: { kind: run.kind, reason },
+      });
+    }
     return reason;
   }
 }
@@ -536,14 +561,43 @@ export function withoutMessage(error: unknown): Error {
     error instanceof Error
       ? error.constructor.name || error.name || 'Error'
       : typeof error;
-  const safe = new Error(`AI run handler threw ${name}`);
+  // A provider error's kind and status are codes, never the provider's
+  // words: keep them, so one kind of failure is told from another (an
+  // invalid request is not an overload) in the message and the grouping.
+  const code =
+    error instanceof LanguageModelError
+      ? [error.kind, error.details.status]
+          .filter((p) => p !== undefined)
+          .join('.')
+      : undefined;
+  const safe = new Error(
+    `AI run handler threw ${name}${code ? ` (${code})` : ''}`,
+  ) as Error & { code?: string };
   safe.name = name;
+  if (code) safe.code = code;
   const frames =
     error instanceof Error && typeof error.stack === 'string'
       ? error.stack.split('\n').filter((line) => /^\s+at /.test(line))
       : [];
-  safe.stack = [`${name}: AI run handler threw ${name}`, ...frames].join('\n');
+  safe.stack = [`${name}: ${safe.message}`, ...frames].join('\n');
   return safe;
+}
+
+/** Provider errors that mean the request is wrong: no retry fixes them. */
+const OUR_FAULT: ReadonlySet<LanguageModelErrorKind> = new Set([
+  'invalid_request',
+  'auth',
+  'unsupported',
+]);
+
+/** A run that ended failed, as a reportable error: codes only. */
+function runEnded(kind: string, reason: AiRunFailureReason): Error {
+  const ended = new Error(`AI run ${kind} ended: ${reason}`) as Error & {
+    code?: string;
+  };
+  ended.name = 'AiRunEnded';
+  ended.code = `${kind}.${reason}`;
+  return ended;
 }
 
 /** What a handler sees of its run: no lease, no dedupe key. */
