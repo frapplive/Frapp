@@ -1,13 +1,12 @@
 import { createServer, type Server, type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, isAuthRetryableFetchError } from '@supabase/supabase-js';
 import {
   SUPABASE_CALL_TIMEOUT_MS,
   createSupabaseDispatcher,
   createSupabaseFetch,
 } from './supabase-fetch';
 import { InFlightLookups } from './in-flight-lookups';
-import { isAuthOutage } from '../../interface/guards/guard-lookup';
 
 /**
  * A Supabase stand-in that never answers a path under `/stall/`-style
@@ -99,7 +98,9 @@ describe('the Supabase client gives up on a stalled call (#3771)', () => {
     const { supabase } = await setUp((path) => path.startsWith('/auth/v1/'));
     const { error } = await supabase.auth.getUser('a-token');
     expect(error).not.toBeNull();
-    expect(isAuthOutage(error)).toBe(true);
+    // `isAuthOutage` (interface/guards/guard-lookup.ts) counts this class
+    // as an outage, so `SupabaseAuthGuard` answers 503, not 401.
+    expect(isAuthRetryableFetchError(error)).toBe(true);
   });
 
   it('fails every request that joined a stalled guard lookup, and the next one reads afresh', async () => {
