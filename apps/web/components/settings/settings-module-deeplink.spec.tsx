@@ -167,6 +167,28 @@ describe("settings ?module= deep link", () => {
 
     await waitFor(() => expect(eventsSwitch()).toHaveFocus());
   });
+
+  // The jump gives up after a few seconds without its setting. It starts
+  // only once the page draws, so a load slower than that still lands.
+  it("still lights the switch after a cold load slower than the jump's wait", async () => {
+    window.history.replaceState(null, "", "/settings?tab=events&module=events");
+    activeChapterId = null;
+    const now = vi.spyOn(performance, "now");
+    now.mockReturnValue(0);
+    const { rerender } = render(<SettingsPage />);
+    // Ten seconds pass on the no-chapter state.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    now.mockReturnValue(10_000);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(new URLSearchParams(window.location.search).get("setting")).toBe(
+      "module-events",
+    );
+
+    activeChapterId = "chap-1";
+    rerender(<SettingsPage />);
+    now.mockRestore();
+    await waitFor(() => expect(eventsSwitch()).toHaveFocus());
+  });
 });
 
 /**

@@ -162,6 +162,13 @@ describe("the new-semester page (#6028)", () => {
     rerender();
   };
 
+  it("opens the Semester page instead without members:view, which the rollover also needs (#5634)", () => {
+    h.allowed = new Set(["semester:rollover", "roles:manage"]);
+    setup({ page: "new" });
+    expect(screen.queryByLabelText(/first day/i)).toBeNull();
+    expect(screen.getByText("Spring 2026")).toBeInTheDocument();
+  });
+
   it("fills First day from the last archive and waits for a name", () => {
     const { rerender, form } = setup({ page: "new" });
     expect(

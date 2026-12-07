@@ -486,6 +486,17 @@ describe("Settings shows each viewer what they can use", () => {
     expect(screen.getAllByRole("switch")).toHaveLength(1);
   });
 
+  // The template routes take `members:view` too (`MeetingController`).
+  it("offers no Meetings sections to a config editor without members:view", () => {
+    permissions.current = ["chapter-config:view", "chapter-config:manage"];
+    search.current = "tab=meetings&page=sections";
+    render(<SettingsPage />);
+    expect(
+      screen.queryByRole("link", { name: /sections in the minutes/i }),
+    ).toBeNull();
+    expect(screen.queryByText("Sections in the minutes")).toBeNull();
+  });
+
   it("drops a tools-only viewer's page when its tool's module is off", () => {
     permissions.current = ["members:view", "reports:export"];
     currentChapter.current = {

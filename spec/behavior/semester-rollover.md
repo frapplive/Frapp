@@ -1,6 +1,6 @@
 # Semester Rollover
 
-Admins with `semester:rollover` permission can trigger a "New Semester" action from chapter settings.
+Admins with `semester:rollover` (and the `members:view` its routes also take) can trigger a "New Semester" action from chapter settings.
 
 ## On Rollover
 

@@ -514,7 +514,9 @@ const SURFACE_GATES: readonly { file: string; match: string }[] = [
   },
   {
     file: "components/settings/settings-semester-tab.tsx",
-    match: 'permission="semester:rollover"',
+    // The new-semester page's gate (`allOf={SEMESTER_ROLLOVER_PERMISSIONS}`);
+    // the row's gate inside the page shares its allOf, not its fallback.
+    match: "deniedFallback={main}",
   },
   {
     file: "components/chat-admin/chat-admin-page.tsx",

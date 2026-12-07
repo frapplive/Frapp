@@ -880,7 +880,9 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     area: "chapter",
     section: "Meetings",
     keywords: ["minutes template", "agenda", "officer reports", "minutes"],
-    requires: CONFIG,
+    // `MeetingController` carries `members:view` on its class, and both
+    // clients draw the sections only with it (#5634).
+    requires: [...CONFIG, "members:view"],
     // The template's write is refused while Meetings is off.
     module: "meetings",
     web: {

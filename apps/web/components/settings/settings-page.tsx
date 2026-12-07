@@ -311,8 +311,6 @@ function SettingsPageContent() {
     });
   }, [requestedModuleKey]);
 
-  // `?setting=` from settings search: scroll to the setting and light it.
-  useSettingJump();
 
   const accentDraft = useAccentDraft(chapterQuery.data);
   const rolloverForm = useRolloverForm();
@@ -802,6 +800,14 @@ function SettingsPageContent() {
   // address's mark, so that page's back arrow goes Back to it (#6049).
   return (
     <div className="space-y-6" onClickCapture={pushSameRouteLink}>
+      {/*
+        `?setting=` from settings search, the ops-setup nudge or an old
+        `?module=` link: scroll to the setting and light it. Mounted here, past
+        the no-chapter and loading/offline/error states, so the jump's wait
+        starts once the page draws and a slow cold load can't run it out
+        before the setting exists (#5634).
+      */}
+      <SettingJump />
       <SettingsTabAddress
         rawTab={rawTabParam}
         resolvedTab={activeTab}
@@ -1109,4 +1115,10 @@ export function SettingsPage() {
       </Suspense>
     </>
   );
+}
+
+/** Runs the `?setting=` jump; renders nothing. */
+function SettingJump() {
+  useSettingJump();
+  return null;
 }

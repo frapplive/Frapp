@@ -114,8 +114,9 @@ export const ONE_SHOT_ADDRESS_PARAMS = {
   message: CHAT_LINK_MESSAGE_PARAM,
   excuse: "excuse",
   setting: "setting",
-  // Chapter settings: a module's switch focused (chat's setup nudge), and a
-  // channel's Description focused ("Add a description"), #6049.
+  // Chapter settings: an old link's module, rewritten to `setting` (the
+  // `module-<key>` jump that lights its switch, #5634), and a channel's
+  // Description focused ("Add a description"), #6049.
   module: "module",
   focus: "focus",
 } as const;

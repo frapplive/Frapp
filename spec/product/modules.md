@@ -241,7 +241,7 @@ Not every paid module has a slash command: a module gets one only when it has a 
 
 ## Ops-setup nudges
 
-Enabling paid ops modules is never a gate — it is surfaced as a dismissible inline nudge in chat once a chapter is settled there ([`spec/product/positioning.md`](./positioning.md)). **One nudge per module**, shown in the fixed priority order **Dues > Events > Tasks > Points**, so a chapter is never asked two things at once. Nudge copy renders the chapter's terms through the vocabulary helper rather than hardcoding "rush" or "pledge". The dismissed state is persisted **per user per chapter**: one officer dismissing a nudge neither hides it from the rest of the exec board nor carries across their other chapters. Clicking a nudge opens the Settings → Modules surface on the module it names ([`spec/behavior/settings/README.md`](../behavior/settings/README.md)).
+Enabling paid ops modules is never a gate — it is surfaced as a dismissible inline nudge in chat once a chapter is settled there ([`spec/product/positioning.md`](./positioning.md)). **One nudge per module**, shown in the fixed priority order **Dues > Events > Tasks > Points**, so a chapter is never asked two things at once. Nudge copy renders the chapter's terms through the vocabulary helper rather than hardcoding "rush" or "pledge". The dismissed state is persisted **per user per chapter**: one officer dismissing a nudge neither hides it from the rest of the exec board nor carries across their other chapters. Clicking a nudge opens the module's own page in Settings' Modules group with its switch lit, the way settings search opens it ([`spec/behavior/settings/README.md`](../behavior/settings/README.md)).
 
 ## Setup checklist
 
