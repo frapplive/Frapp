@@ -530,14 +530,21 @@ export class AiRunWorkerService implements OnApplicationShutdown {
       );
       return null;
     }
-    const reason: AiRunFailureReason =
-      retryable || !failure ? 'attempts_exhausted' : failure.reason;
+    // A request the provider called wrong ran once, not out of tries: it
+    // ends as "Something went wrong", never "stopped after 3 tries".
+    const reason: AiRunFailureReason = ours
+      ? 'handler_failed'
+      : retryable || !failure
+        ? 'attempts_exhausted'
+        : failure.reason;
     await this.runs.fail(run.id, token, reason, now);
-    if (reason === 'attempts_exhausted' || reason === 'handler_failed') {
-      // The run is over and whoever asked got nothing: say so on its own,
-      // keyed by kind and reason, so a feature that starts failing opens an
-      // issue of its own (and the new-issue alert) instead of adding events
-      // to an old warning nobody watches.
+    if (reason === 'attempts_exhausted') {
+      // Every try failed and whoever asked got nothing: say so on its own,
+      // keyed by kind, so a feature that starts failing opens an issue of
+      // its own (and the new-issue alert) instead of adding events to an
+      // old warning nobody watches. Not for `handler_failed`, which handlers
+      // also use for outcomes that are nobody's fault (a silent recording,
+      // a refused draft); a provider error that is ours was reported above.
       reportCaughtFailure(this.logger, {
         level: 'error',
         site: 'ai-run-failed',

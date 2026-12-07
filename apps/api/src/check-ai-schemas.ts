@@ -4,40 +4,49 @@ import { z } from 'zod';
 import {
   AI_STRUCTURED_SCHEMAS,
   providerSchemaFingerprint,
+  structuredModels,
 } from './ai-structured-schemas';
 import { providerAcceptsSchema } from './infrastructure/ai/anthropic-language-model';
 
 /**
- * Sends every structured reply format to the real provider and reports which
- * it refuses (`ai-structured-schemas.ts` says why). Needs ANTHROPIC_API_KEY
- * (Infisical); each call stops at one output token, so a run costs cents. On
- * success it writes the fingerprints `ai-structured-schemas.spec.ts` checks.
+ * Sends every structured reply format to the real provider, on every model a
+ * structured task runs on, and reports which it refuses
+ * (`ai-structured-schemas.ts` says why). Each call stops at one output token,
+ * so a run costs cents. On success it writes the fingerprints and models
+ * `ai-structured-schemas.spec.ts` checks. The key comes from Infisical, never
+ * typed on the command line:
  *
- *   ANTHROPIC_API_KEY=... npm run check:ai-schemas -w apps/api
- *
- * AI_SCHEMA_CHECK_MODEL picks the model (default: the minutes draft's).
+ *   npm run infisical -- run --env=staging --path=/ -- npm run check:ai-schemas -w apps/api
  */
 async function main(): Promise<void> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
-    console.log('ANTHROPIC_API_KEY is not set');
+    console.log('ANTHROPIC_API_KEY is not set: run this through Infisical');
     process.exit(2);
   }
-  const model = process.env.AI_SCHEMA_CHECK_MODEL ?? 'claude-opus-5-5';
+  const models = structuredModels();
   const fingerprints: Record<string, string> = {};
   let refused = 0;
   for (const [name, schema] of Object.entries(AI_STRUCTURED_SCHEMAS)) {
-    const result = await providerAcceptsSchema(
-      apiKey,
-      model,
-      z.toJSONSchema(schema),
-    );
-    if (result.ok) {
+    let accepted = true;
+    for (const model of models) {
+      const result = await providerAcceptsSchema(
+        apiKey,
+        model,
+        z.toJSONSchema(schema),
+      );
+      if (!result.ok) {
+        accepted = false;
+        console.log(
+          `REFUSED  ${name} on ${model}: ${result.said.slice(0, 200)}`,
+        );
+      }
+    }
+    if (accepted) {
       fingerprints[name] = providerSchemaFingerprint(schema);
       console.log(`ok       ${name}`);
     } else {
       refused += 1;
-      console.log(`REFUSED  ${name} ${result.said.slice(0, 200)}`);
     }
   }
   if (refused > 0) {
@@ -45,8 +54,8 @@ async function main(): Promise<void> {
     process.exit(1);
   }
   const file = join(__dirname, 'ai-structured-schemas.checked.json');
-  writeFileSync(file, `${JSON.stringify({ model, fingerprints }, null, 2)}\n`);
-  console.log(`all accepted; wrote ${file}`);
+  writeFileSync(file, `${JSON.stringify({ models, fingerprints }, null, 2)}\n`);
+  console.log(`all accepted on ${models.join(', ')}; wrote ${file}`);
 }
 
 void main();

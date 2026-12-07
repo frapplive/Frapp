@@ -162,8 +162,9 @@ export const MeetingDraftOutputSchema = z.object({
             // structured-output grammar limit ("The compiled grammar is too
             // large"), and every draft failed before the model ran (#6539,
             // and again from #6696's `tell`). A contested decision's count
-            // is read from its version's text (`voteInText`); a contested
-            // action item settled from its versions has no details. The
+            // rides in a "(vote 22-5-1)" marker ending its version's text
+            // (`versionVote`); a contested action item settled from its
+            // versions has no details. The
             // schema sits at that limit with no room to spare: a new field
             // anywhere in it must be checked against the provider first
             // (`npm run check:ai-schemas -w apps/api`).

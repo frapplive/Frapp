@@ -346,7 +346,7 @@ describe('AiRunWorkerService', () => {
       expect.objectContaining({
         status: 'failed',
         attempt_count: 1,
-        failure_reason: 'attempts_exhausted',
+        failure_reason: 'handler_failed',
       }),
     );
     const sites = report.mock.calls.map(([, failure]) => failure);
@@ -362,8 +362,39 @@ describe('AiRunWorkerService', () => {
         }),
       }),
     );
-    // And the run's end is its own report, by kind and reason.
-    expect(sites).toContainEqual(
+    report.mockRestore();
+  });
+
+  it('reports a run whose every try failed on its own, by kind', async () => {
+    const report = jest
+      .spyOn(caught, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    registry.register(
+      handler({
+        run: jest.fn().mockRejectedValue(new Error('socket hang up')),
+      }),
+    );
+    const queued = await runs.enqueue({
+      chapterId: CHAPTER,
+      kind: 'minutes_draft',
+      dedupeKey: `meeting:${MEETING}`,
+      requestedBy: OFFICER,
+      actingUserId: OFFICER,
+      input: { meeting_id: MEETING },
+      maxAttempts: 1,
+    });
+
+    const w = worker();
+    await w.drain(T0);
+    await w.idle();
+
+    expect(runs.row(queued.id)).toEqual(
+      expect.objectContaining({
+        status: 'failed',
+        failure_reason: 'attempts_exhausted',
+      }),
+    );
+    expect(report.mock.calls.map(([, failure]) => failure)).toContainEqual(
       expect.objectContaining({
         level: 'error',
         site: 'ai-run-failed',

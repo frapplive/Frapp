@@ -193,10 +193,10 @@ function placeItems(
         source: version.at.source,
         quote: version.entry.quote,
         // A version has no vote field (the reply format's size limit): a
-        // decision's count is in its text, as the prompt asks.
+        // decision's count ends its text as a marker, as the prompt asks.
         text:
           version.kind === 'decision' && version.entry.vote
-            ? `${version.entry.text} (${version.entry.vote.for}-${version.entry.vote.against})`
+            ? `${version.entry.text} (vote ${version.entry.vote.for}-${version.entry.vote.against}-${version.entry.vote.abstain})`
             : version.entry.text,
         owner: version.kind === 'action_item' ? version.entry.owner : null,
         due_date: null,

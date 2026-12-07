@@ -1,5 +1,9 @@
 {
-  "model": "claude-opus-5-5",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5",
+    "claude-sonnet-5-5"
+  ],
   "fingerprints": {
     "ActMatchSchema": "f76bafe0cd62529a",
     "ActPlanSchema": "67bdc2d278d1233a",

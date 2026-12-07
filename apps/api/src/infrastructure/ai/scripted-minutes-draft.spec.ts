@@ -123,11 +123,11 @@ describe('scriptedMinutesDraft', () => {
         versions: [
           expect.objectContaining({
             source: 'S1',
-            text: expect.stringContaining('22-5'),
+            text: expect.stringMatching(/\(vote 22-5-0\)$/),
           }),
           expect.objectContaining({
             source: 'S2',
-            text: expect.stringContaining('21-6'),
+            text: expect.stringMatching(/\(vote 21-6-0\)$/),
           }),
         ],
       }),

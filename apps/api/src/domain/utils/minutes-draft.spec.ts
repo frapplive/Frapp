@@ -11,7 +11,7 @@ import {
   settle,
   sourcesInPrompt,
   verifyMinutesDraft,
-  voteInText,
+  versionVote,
   type MinutesDraftRequest,
   type MinutesSource,
   type MinutesRosterMember,
@@ -1164,8 +1164,8 @@ describe('several sources (#4935)', () => {
   ) => ({
     source,
     quote,
-    // No vote field on a version: the count is read from its text.
-    text: `Approved a DJ for formal, ${f} to ${a}.`,
+    // No vote field on a version: the count rides in its text's marker.
+    text: `Approved a DJ for formal, ${f} to ${a}. (vote ${f}-${a}-0)`,
     owner: null,
     due_date: null,
   });
@@ -1465,21 +1465,33 @@ describe('several sources (#4935)', () => {
   });
 });
 
-describe('voteInText (a contested decision version has no vote field)', () => {
+describe('versionVote (a contested decision version has no vote field)', () => {
   it.each([
-    ['Approved a DJ for formal, 21 to 6.', { for: 21, against: 6, abstain: 0 }],
-    ['Passed 22-5-1', { for: 22, against: 5, abstain: 1 }],
-    ['Passed 22\u20135.', { for: 22, against: 5, abstain: 0 }],
-  ])('reads "%s"', (text, vote) => {
-    expect(voteInText(text)).toEqual(vote);
+    [
+      'Approved a DJ for formal. (vote 21-6-0)',
+      'Approved a DJ for formal.',
+      { for: 21, against: 6, abstain: 0 },
+    ],
+    [
+      'Passed the budget (vote 22-5-1)',
+      'Passed the budget',
+      { for: 22, against: 5, abstain: 1 },
+    ],
+    [
+      'Passed the budget (Vote 22-5)',
+      'Passed the budget',
+      { for: 22, against: 5, abstain: 0 },
+    ],
+  ])('reads the marker on "%s"', (text, rest, vote) => {
+    expect(versionVote(text)).toEqual({ text: rest, vote });
   });
 
   it.each([
-    'Approved the budget.',
-    'Approved up to $1,200 for a DJ.',
-    'Moved formal to 2026-12-04.',
-    'Approved 1.5-2 hours of cleanup.',
-  ])('reads no count in "%s"', (text) => {
-    expect(voteInText(text)).toBeNull();
+    'Approved 2-3 kegs, passed 21 to 6.',
+    'Moved the retreat to Feb 14-15, passed 22-5',
+    'Approved 10 to 12 volunteers for setup.',
+    'Approved formal (vote 22-5) on Friday.',
+  ])('reads no count outside a closing marker in "%s"', (text) => {
+    expect(versionVote(text)).toEqual({ text, vote: null });
   });
 });
