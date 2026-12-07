@@ -1,3 +1,4 @@
+import { memberLabel } from '@repo/validation';
 import {
   Inject,
   Injectable,
@@ -709,7 +710,7 @@ export class PointsService {
       input.targetUserId,
     ]);
     const nameOf = (id: string): string =>
-      users.find((u) => u.id === id)?.display_name ?? 'Unknown member';
+      memberLabel(users.find((u) => u.id === id)?.display_name, id);
     const actorName = nameOf(input.adminUserId);
     const recipientName = nameOf(input.targetUserId);
 

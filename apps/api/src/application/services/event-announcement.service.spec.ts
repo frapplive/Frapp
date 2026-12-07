@@ -532,6 +532,18 @@ describe('EventAnnouncementService', () => {
       expect(arg.content).toContain('Chapter Meeting');
     });
 
+    it('names a creator with no display name by id prefix, never a blank (#2765)', async () => {
+      mockEventRepo.create.mockResolvedValue(baseEvent);
+      mockUserRepo.findByIds.mockResolvedValue([
+        { id: 'user-1', display_name: '' },
+      ] as never);
+
+      await service.create(chatInput);
+
+      const arg = mockChatService.sendMessage.mock.calls[0][0];
+      expect(arg.content).toMatch(/^Member user-1 scheduled "Chapter Meeting"/);
+    });
+
     it("carries the event's own role lists, so the card can tell whom it requires (#4660)", async () => {
       // Everyone is invited (a card is refused otherwise); one role is
       // required and another optional on top of that.

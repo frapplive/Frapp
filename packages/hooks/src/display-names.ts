@@ -4,9 +4,9 @@
  * Deliberately pure: no `"use client"`, no React, no react-query. Mobile's
  * `lib/chat/channel-list.ts` selectors are plain functions with a plain-node
  * spec, and they must be able to import this rule without dragging a query
- * client into that graph. Its one import is `@repo/validation`'s
- * `SYSTEM_SENDER_ID` and `SYSTEM_AUTHOR_LABEL` (#3347), constants from a
- * package with no React in it.
+ * client into that graph. Its one import is `@repo/validation`, a package with
+ * no React in it: the system author constants (#3347) and the member-naming
+ * rule the API shares (#2765).
  *
  * ## Why names are resolved by id rather than joined onto the message
  *
@@ -24,9 +24,13 @@
  */
 
 import {
+  displayNameOrNull,
   isUnnamedGroupDmName,
+  memberFallbackLabel,
+  memberLabel,
   SYSTEM_AUTHOR_LABEL,
   SYSTEM_SENDER_ID,
+  UNKNOWN_MEMBER_LABEL,
 } from "@repo/validation";
 
 /** `users.id` → `display_name`, as served by `GET /v1/members/roster`. */
@@ -53,92 +57,11 @@ export function resolveDisplayName(
   return displayNameOrNull(names[userId]);
 }
 
-/**
- * The same rule as {@link resolveDisplayName}, for a caller holding the member
- * row rather than the id-keyed map.
- *
- * Worth having rather than writing `name || fallback` per site, because the
- * mistake it prevents is the one the codebase keeps making: `display_name` is
- * `NOT NULL DEFAULT ''` and `MemberProfileDto` types it `string`, so
- * `member.display_name ?? fallback` is a guard that cannot fire and renders a
- * blank label for a member who never set a name. Trimming is part of the rule,
- * not a nicety — a name of spaces is as unset as an empty one.
- *
- * `null` rather than a fallback string for the reason {@link resolveDisplayName}
- * gives. This shares the *rule*, not the wording; for a member, the wording is
- * shared too, in {@link memberLabel}. Never write `displayNameOrNull(x) ?? "…"`
- * for a member: that is how the tree grew four spellings of one person (#2422).
- *
- * Takes `string | null | undefined` rather than `string`, for the same reason
- * {@link resolveDisplayName} type-guards the value it reads out of the map: not
- * every caller holds a contract-typed row. `/v1/search` ships no response DTO,
- * so the Find bar's member rows are hand-narrowed and nullable, and a spec may
- * hand a component a partial row. A non-string is "no name", not a `.trim()`
- * that throws mid-render.
- */
-export function displayNameOrNull(
-  name: string | null | undefined,
-): string | null {
-  if (typeof name !== "string") return null;
-  const trimmed = name.trim();
-  return trimmed.length > 0 ? trimmed : null;
-}
-
-/** How many characters of a user id the fallback label shows. */
-const FALLBACK_ID_CHARS = 6;
-
-/**
- * What to render in a name slot when the roster cannot name someone.
- *
- * One definition so the label is genuinely shared rather than re-typed per
- * surface: `resolveAuthorLabel` below uses the same rule for chat, and the
- * points leaderboard and audit list call this directly. A departed member keeps
- * their rows on those surfaces, so this is a permanent state for them, not a
- * transient one — two surfaces disagreeing about how to spell it means an
- * officer cannot tell that two rows are the same person.
- *
- * Not a bare uuid: a 36-character id in a name column is unreadable and, per
- * `spec/ui/design-system/foundations.md` §7, would drag mono type into a slot
- * that otherwise holds a person.
- */
-export function memberFallbackLabel(userId: string): string {
-  return `Member ${userId.slice(0, FALLBACK_ID_CHARS)}`;
-}
-
-/** Rendered in a name slot when there is neither a name nor an id. */
-const UNKNOWN_MEMBER = "Unknown member";
-
-/**
- * The label for a member row: their name, or {@link memberFallbackLabel}.
- *
- * The rule: **one fallback spelling for a member, on every surface, web and
- * mobile.** A member with no name set reads `Member 2f4a1c` in the directory,
- * on the leaderboard, in a task card, in a picker and in chat alike. The cost
- * is that an unnamed member never gets a generic "no name" label anywhere; the
- * gain is that an officer comparing two surfaces can see the rows are the same
- * person, which a generic label on one and an id prefix on the other made
- * impossible (#2422). A caller that shows extra identity beside the label (an
- * email, the full id in a fine's picker) adds it around this, never instead of
- * it.
- *
- * Both arguments are `unknown` because not every caller holds a contract-typed
- * row: the Find bar's search results are hand-narrowed and the member detail
- * sheet reads a loosely-typed record. A non-string is treated as absent. With
- * neither a name nor an id, the row reads `Unknown member`, the same words chat
- * uses for an author it cannot name.
- */
-export function memberLabel(displayName: unknown, userId: unknown): string {
-  const name = displayNameOrNull(
-    typeof displayName === "string" ? displayName : null,
-  );
-  if (name) return name;
-  // `typeof`, not truthiness, for the reason `displayNameOrNull` guards its
-  // input: a hand-narrowed row can carry a non-string id, and `.slice` on it
-  // would throw mid-render.
-  return typeof userId === "string" && userId.length > 0
-    ? memberFallbackLabel(userId)
-    : UNKNOWN_MEMBER;
-}
+// The member-naming rule lives in `@repo/validation` so the API's own name
+// slots (system chat cards, rush, reports) name an unnamed member the way
+// clients do (#2765). Re-exported here so web and the phone keep importing it from
+// `@repo/hooks`.
+export { displayNameOrNull, memberFallbackLabel, memberLabel };
 
 /**
  * A DM channel name the server generated from participant ids
@@ -389,7 +312,7 @@ export function authorNameAwaitsRoster(
  * a message always has a Signet user behind it.
  *
  * Order: the viewer is "You", then a resolved name, then a truncated id for an
- * unresolvable member, then `UNKNOWN_MEMBER`. The last branch is unreachable
+ * unresolvable member, then `UNKNOWN_MEMBER_LABEL`. The last branch is unreachable
  * against a healthy database — `chat_messages_author_present` guarantees a null
  * `sender_id` comes with an `author_name` — but a label has to render something,
  * and a blank one reads as a broken layout rather than as missing data.
@@ -403,7 +326,7 @@ export function resolveAuthorLabel(
   const name = resolveAuthorName(author, nameFor);
   if (name) return name;
   if (author.sender_id) return memberFallbackLabel(author.sender_id);
-  return UNKNOWN_MEMBER;
+  return UNKNOWN_MEMBER_LABEL;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   eventIsDated,
   eventTiming,
   isRepeatRule,
+  memberLabel,
 } from '@repo/validation';
 import { NotificationService } from './notification.service';
 import type { NotifyPayload, NotifyRecipient } from './notification.service';
@@ -225,8 +226,10 @@ export class EventAnnouncementService {
   ): Promise<void> {
     const createdBy = input.created_by!;
     const users = await this.userRepo.findByIds([createdBy]);
-    const creatorName =
-      users.find((u) => u.id === createdBy)?.display_name ?? 'Unknown member';
+    const creatorName = memberLabel(
+      users.find((u) => u.id === createdBy)?.display_name,
+      createdBy,
+    );
 
     const payload = {
       event_id: event.id,

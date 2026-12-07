@@ -55,6 +55,7 @@ import {
   type TaskProofKind,
   readFrappLinks,
   sameFrappLinks,
+  memberLabel,
 } from '@repo/validation';
 import {
   normalizeFrappLinks,
@@ -2465,7 +2466,7 @@ export class TaskService {
       task.assignee_id,
     ]);
     const nameOf = (id: string): string =>
-      users.find((u) => u.id === id)?.display_name ?? 'Unknown member';
+      memberLabel(users.find((u) => u.id === id)?.display_name, id);
     const assignerName = nameOf(card.assigner_id);
     const assigneeName = nameOf(task.assignee_id);
 

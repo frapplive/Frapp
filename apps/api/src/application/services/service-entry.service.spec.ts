@@ -930,6 +930,29 @@ describe('ServiceEntryService', () => {
       );
     });
 
+    it('names a member with no display name by id prefix on the hours card (#2765)', async () => {
+      mockServiceEntryRepo.create.mockResolvedValue(baseEntry);
+      mockUserRepo.findByIds.mockResolvedValue([
+        { id: 'user-1', display_name: '' } as User,
+      ]);
+
+      await service.create({
+        chapter_id: 'ch-1',
+        user_id: 'user-1',
+        date: '2026-02-26',
+        duration_minutes: 60,
+        description: 'Community cleanup',
+        channel_id: 'channel-1',
+        client_message_id: 'cmid-1',
+      });
+
+      expect(mockChatService.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({ user_name: 'Member user-1' }),
+        }),
+      );
+    });
+
     it('does not post a card for a dashboard create (no channel)', async () => {
       mockServiceEntryRepo.create.mockResolvedValue(baseEntry);
 

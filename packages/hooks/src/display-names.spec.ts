@@ -34,14 +34,11 @@ const names: DisplayNameMap = {
   "user-deleted": "Deleted User",
 };
 
-describe("memberFallbackLabel", () => {
-  it("renders the first six characters of the id", () => {
-    expect(memberFallbackLabel("8f14e45f-ceea-467a-9f1c-1a2b3c4d5e6f")).toBe(
-      "Member 8f14e4",
-    );
-  });
-
-  it("is what resolveAuthorLabel falls back to, so the two cannot drift", () => {
+describe("the member-naming rule from @repo/validation", () => {
+  // The rule itself is tested where it lives
+  // (`packages/validation/src/member-label.spec.ts`). These pin that the
+  // chat resolvers here agree with it, so the two can't drift.
+  it("resolveAuthorLabel falls back to memberFallbackLabel", () => {
     // The label is a cross-surface identity: the same departed member has to
     // read identically in chat and on the points board, or an officer cannot
     // tell the two rows are one person.
@@ -51,41 +48,20 @@ describe("memberFallbackLabel", () => {
     );
   });
 
-  it("tolerates an id shorter than the truncation", () => {
-    expect(memberFallbackLabel("abc")).toBe("Member abc");
-  });
-});
-
-describe("memberLabel", () => {
-  const id = "8f14e45f-ceea-467a-9f1c-1a2b3c4d5e6f";
-
-  it("is the member's trimmed name when one is set", () => {
-    expect(memberLabel("  Rush Chair ", id)).toBe("Rush Chair");
-  });
-
-  it("falls back to memberFallbackLabel for an empty or whitespace name", () => {
-    // `display_name` is NOT NULL DEFAULT '', so '' is the real unset case,
-    // and a name of spaces is as unset as an empty one.
-    expect(memberLabel("", id)).toBe(memberFallbackLabel(id));
-    expect(memberLabel("   ", id)).toBe(memberFallbackLabel(id));
-    expect(memberLabel(null, id)).toBe(memberFallbackLabel(id));
-  });
-
-  it("reads 'Unknown member' when there is no id to fall back to", () => {
-    expect(memberLabel("", undefined)).toBe("Unknown member");
-    expect(memberLabel(undefined, null)).toBe("Unknown member");
-  });
-
-  it("treats a non-string name or id as absent rather than throwing", () => {
-    // Hand-narrowed rows (the Find bar's search results) can carry anything.
-    expect(memberLabel(42, id)).toBe(memberFallbackLabel(id));
-    expect(memberLabel("", 12345)).toBe("Unknown member");
-  });
-
-  it("uses the same words chat uses for an author it cannot name", () => {
+  it("memberLabel uses the same words chat uses for an author it cannot name", () => {
     expect(memberLabel("", null)).toBe(
       resolveAuthorLabel({ sender_id: null }, () => null, null),
     );
+  });
+
+  it("displayNameOrNull agrees with resolveDisplayName, the same rule over a map", () => {
+    // If these two ever disagree the codebase is back to two answers for one
+    // question, which is what folding the rule into one helper prevents.
+    for (const userId of Object.keys(names)) {
+      expect(displayNameOrNull(names[userId] as string)).toBe(
+        resolveDisplayName(names, userId),
+      );
+    }
   });
 });
 
@@ -107,47 +83,6 @@ describe("resolveDisplayName", () => {
   it("resolves a tombstoned account like any other name", () => {
     // anonymize_user writes 'Deleted User', so no special case is needed.
     expect(resolveDisplayName(names, "user-deleted")).toBe("Deleted User");
-  });
-});
-
-describe("displayNameOrNull", () => {
-  it("returns the name when one is set", () => {
-    expect(displayNameOrNull("Alice Chen")).toBe("Alice Chen");
-  });
-
-  it("returns null for the empty name a `?? fallback` passes through", () => {
-    // The whole point of the helper. `MemberProfileDto.display_name` is
-    // `string` (the column is NOT NULL DEFAULT ''), so `name ?? fallback`
-    // cannot fire and renders a blank label. This is the regression guard for
-    // the seven `apps/web` sites that used to spell it that way.
-    expect(displayNameOrNull("")).toBeNull();
-  });
-
-  it("treats a whitespace-only name as unset", () => {
-    expect(displayNameOrNull("   ")).toBeNull();
-  });
-
-  it("trims a padded name rather than returning it verbatim", () => {
-    expect(displayNameOrNull("  Bob Ortiz  ")).toBe("Bob Ortiz");
-  });
-
-  it("treats a non-string as unset rather than throwing on .trim()", () => {
-    // Not every caller holds a contract-typed row: `/v1/search` ships no
-    // response DTO, so the Find bar's member rows are nullable, and a spec can
-    // hand a component a partial row. `resolveDisplayName` has always guarded
-    // this; the row-shaped sibling has to as well.
-    expect(displayNameOrNull(null)).toBeNull();
-    expect(displayNameOrNull(undefined)).toBeNull();
-  });
-
-  it("agrees with resolveDisplayName, which is the same rule over a map", () => {
-    // If these two ever disagree the codebase is back to two answers for one
-    // question, which is what folding the rule into one helper prevents.
-    for (const userId of Object.keys(names)) {
-      expect(displayNameOrNull(names[userId] as string)).toBe(
-        resolveDisplayName(names, userId),
-      );
-    }
   });
 });
 

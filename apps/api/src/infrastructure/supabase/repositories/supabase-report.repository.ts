@@ -97,6 +97,7 @@ export class SupabaseReportRepository implements IReportRepository {
         .from('event_attendance')
         .select(
           `
+        user_id,
         status,
         check_in_time,
         events!inner (id, name, start_time),

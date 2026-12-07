@@ -14,6 +14,7 @@ import {
   RUSH_STALE_DAYS_MAX,
   RUSH_STALE_DAYS_MIN,
   rushNewMembersTier,
+  memberLabel,
 } from '@repo/validation';
 import { RUSH_PIPELINE_REPOSITORY } from '#domain/repositories/rush-pipeline.repository.interface';
 import type { IRushPipelineRepository } from '#domain/repositories/rush-pipeline.repository.interface';
@@ -310,7 +311,7 @@ export class RushSettingsService {
     return skipped
       .map((id) => ({
         user_id: id,
-        display_name: names.get(id) ?? 'Unknown member',
+        display_name: memberLabel(names.get(id), id),
       }))
       .sort((a, b) => a.display_name.localeCompare(b.display_name));
   }

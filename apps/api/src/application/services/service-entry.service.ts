@@ -12,6 +12,7 @@ import {
   SERVICE_RECEIPT_REQUIRED_CODE,
   SERVICE_RECEIPT_REQUIRED_MESSAGE,
   servicePointsForDuration,
+  memberLabel,
 } from '@repo/validation';
 import { SERVICE_ENTRY_REPOSITORY } from '#domain/repositories/service-entry.repository.interface';
 import type { IServiceEntryRepository } from '#domain/repositories/service-entry.repository.interface';
@@ -568,9 +569,10 @@ export class ServiceEntryService {
     entry: ServiceEntry,
   ): Promise<void> {
     const users = await this.userRepo.findByIds([input.user_id]);
-    const userName =
-      users.find((u) => u.id === input.user_id)?.display_name ??
-      'Unknown member';
+    const userName = memberLabel(
+      users.find((u) => u.id === input.user_id)?.display_name,
+      input.user_id,
+    );
 
     const payload = {
       entry_id: entry.id,
