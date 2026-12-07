@@ -573,8 +573,7 @@ export interface AccountFacts {
 }
 
 /** Every way an account can need its person (#6879), in the order setting one up meets them. */
-const ACCOUNT_FLAGS = ["no_address", "signed_out", "start_refused", "silent", "prompt"] as const;
-export type AccountFlagKind = (typeof ACCOUNT_FLAGS)[number];
+export type AccountFlagKind = "no_address" | "signed_out" | "start_refused" | "silent" | "prompt";
 
 /** True once a start made since the address was stored reported this version of the saved prompt or a higher one (#6986). */
 export const promptIsCurrent = (account: Pick<AccountFacts, "promptVersion">, version: number = PROMPT_VERSION) => account.promptVersion !== null && account.promptVersion >= version;
