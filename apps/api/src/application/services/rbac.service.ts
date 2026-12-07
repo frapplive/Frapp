@@ -895,7 +895,8 @@ export class RbacService {
     // The Everyone role is the floor every member holds: it keeps its name,
     // which `@everyone` reads, and stays outside the tiers, so no tier lends
     // every member more than the chapter gave Everyone itself. Its
-    // permissions and its `@everyone` switch stay editable.
+    // permissions and its `@everyone` switch stay editable, except that it
+    // keeps `members:view` (`assertEveryoneKeepsFloor` in `updateAsMember`).
     if (role.system_key === SystemRoleKeys.EVERYONE) {
       if (data.name !== undefined && data.name !== role.name) {
         throw new BadRequestException({

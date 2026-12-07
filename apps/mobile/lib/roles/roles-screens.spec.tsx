@@ -864,6 +864,35 @@ describe("A role's permissions (#4074)", () => {
     });
   });
 
+  // #5820: every member holds Everyone, so it keeps members:view; its other
+  // permissions stay live switches.
+  it("locks members:view on the Everyone role and leaves the rest live", async () => {
+    h.roles = [
+      ...h.roles,
+      role({
+        id: "r-all",
+        name: "Everyone",
+        tier_id: null,
+        permissions: ["members:view"],
+        is_system: true,
+        system_key: "EVERYONE",
+      }),
+    ];
+    vi.mocked(useLocalSearchParams).mockReturnValue({ roleId: "r-all" });
+    const tree = render(<RoleScreen />);
+    expect(switchFor(tree, "See the full directory").props.disabled).toBe(true);
+    expect(screenText(tree)).toContain(
+      "Every member keeps this, so nobody without a base role is locked out.",
+    );
+    await act(async () => {
+      switchFor(tree, "Create events").props.onValueChange(true);
+    });
+    expect(h.updateRole).toHaveBeenCalledWith({
+      id: "r-all",
+      body: { permissions: ["members:view", "events:create"] },
+    });
+  });
+
   it("keeps the President's role still", () => {
     vi.mocked(useLocalSearchParams).mockReturnValue({ roleId: "r-pres" });
     const tree = render(<RoleScreen />);
