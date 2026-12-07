@@ -120,7 +120,10 @@ the same as a read.
   the Profile tab's "..." menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
   if the switch is read within the launch window (10 seconds from app start, the same window as the
   jump to the last channel); a notification or a link still opens the screen it names. The new Frapp
-  opens over today's tabs, so back from the new Frapp's tabs lands on them.
+  opens over today's tabs, so back from the new Frapp's tabs lands on them. The jump to the last
+  channel moves with the launch: the new Frapp's Chat tab opens it, landing with no slide, and both
+  Frapps keep the same per-device last channel, so one opened in either is the one launch opens
+  ([#7153](https://github.com/frapplive/Frapp/issues/7153); `apps/mobile/frapp/chat/launch-channel.ts`).
 - **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
   the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
   off, the account isn't allowed or the first read fails, clears the cookie and reloads the same

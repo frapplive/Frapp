@@ -113,6 +113,8 @@ const LAUNCH_WINDOW_MS = 10_000;
 let launchStartedAt = Date.now();
 let launchSettled = false;
 let launchTaken = false;
+// Launch went to the new Frapp, whose Chat tab still owes the jump.
+let newFrappLaunchOwed = false;
 
 /**
  * Called by anything else that decides where launch goes: a notification tap
@@ -124,16 +126,43 @@ export function settleChatLaunch(): void {
 }
 
 /**
- * Launch went somewhere chat home must not open a channel over: the new
- * Frapp, for an account whose preview switch is on
- * (`components/new-frapp-row.tsx`). It settles the launch, and it also stops
- * a jump chat home has already claimed and is still reading storage for,
- * which `settleChatLaunch` cannot. Chat home's own blur never calls this, so
- * its effects re-running leave a claimed jump alone.
+ * A notification tap decides where the member goes, in either Frapp: chat
+ * home's jump stands aside, and so does the new Frapp's Chat tab's.
+ */
+export function standAsideForTap(): void {
+  launchSettled = true;
+  newFrappLaunchOwed = false;
+}
+
+/**
+ * Launch went to the new Frapp, for an account whose preview switch is on
+ * (`components/new-frapp-row.tsx`), so chat home must not open a channel
+ * over it. It settles the launch, and it also stops a jump chat home has
+ * already claimed and is still reading storage for, which `settleChatLaunch`
+ * cannot. Chat home's own blur never calls this, so its effects re-running
+ * leave a claimed jump alone.
+ *
+ * The jump moves with the launch: the new Frapp's Chat tab makes it instead
+ * (`claimNewFrappLaunch`), so the member lands in their last channel in
+ * either Frapp (#7153).
  */
 export function takeChatLaunch(): void {
   launchSettled = true;
   launchTaken = true;
+  newFrappLaunchOwed = true;
+}
+
+/**
+ * Whether the new Frapp's Chat tab may make the launch jump that
+ * `takeChatLaunch` handed it. Claims it on `true`, so it happens at most
+ * once, and only inside the launch window, with no tap waiting to be taken.
+ * The tab spends it with `false` when it loses focus first.
+ */
+export function claimNewFrappLaunch(now: number = Date.now()): boolean {
+  if (!newFrappLaunchOwed) return false;
+  newFrappLaunchOwed = false;
+  if (now - launchStartedAt > LAUNCH_WINDOW_MS) return false;
+  return !hasLaunchNotificationTap();
 }
 
 /** Whether launch was taken from under a jump chat home had claimed. */
@@ -175,5 +204,6 @@ export function chatLaunchWindowLeftMs(now: number = Date.now()): number {
 export function resetChatLaunchForTests(startedAt: number = Date.now()): void {
   launchSettled = false;
   launchTaken = false;
+  newFrappLaunchOwed = false;
   launchStartedAt = startedAt;
 }

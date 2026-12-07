@@ -9,10 +9,12 @@ vi.mock("@/lib/notifications/push", () => ({
 const {
   chatLaunchTaken,
   claimChatLaunch,
+  claimNewFrappLaunch,
   readRecentChannels,
   rememberRecentChannel,
   resetChatLaunchForTests,
   settleChatLaunch,
+  standAsideForTap,
   takeChatLaunch,
 } = await import("./last-channel");
 
@@ -56,6 +58,47 @@ describe("claimChatLaunch", () => {
     resetChatLaunchForTests(1_000);
     expect(chatLaunchTaken()).toBe(false);
     takeChatLaunch();
+    expect(claimChatLaunch(2_000)).toBe(false);
+  });
+});
+
+describe("claimNewFrappLaunch (#7153)", () => {
+  beforeEach(() => {
+    pushState.tapPending = false;
+    resetChatLaunchForTests(1_000);
+  });
+
+  it("owes nothing until launch is handed to the new Frapp", () => {
+    expect(claimNewFrappLaunch(2_000)).toBe(false);
+  });
+
+  it("is claimed once after takeChatLaunch, inside the launch window", () => {
+    takeChatLaunch();
+    expect(claimNewFrappLaunch(2_000)).toBe(true);
+    expect(claimNewFrappLaunch(2_001)).toBe(false);
+  });
+
+  it("outlives chat home settling, since chat home blurs under the new Frapp", () => {
+    takeChatLaunch();
+    settleChatLaunch();
+    expect(claimNewFrappLaunch(2_000)).toBe(true);
+  });
+
+  it("never jumps once the launch window has passed", () => {
+    takeChatLaunch();
+    expect(claimNewFrappLaunch(1_000 + 10_001)).toBe(false);
+  });
+
+  it("stands aside for a tap, waiting or already taken", () => {
+    takeChatLaunch();
+    pushState.tapPending = true;
+    expect(claimNewFrappLaunch(2_000)).toBe(false);
+
+    resetChatLaunchForTests(1_000);
+    pushState.tapPending = false;
+    takeChatLaunch();
+    standAsideForTap();
+    expect(claimNewFrappLaunch(2_000)).toBe(false);
     expect(claimChatLaunch(2_000)).toBe(false);
   });
 });
