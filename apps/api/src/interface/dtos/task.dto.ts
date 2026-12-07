@@ -370,8 +370,8 @@ export class TaskGroupSummaryDto implements TaskGroupSummary {
  *
  * Drift between this class and the task row is caught the same way as
  * `AdjustPointsResponseDto`: `implements Task` for type drift, and the
- * `AssertNever<Exclude<…>>` aliases below for key drift. `card_posted` is the one
- * deliberate extra field.
+ * `AssertNever<Exclude<…>>` aliases below for key drift. The deliberate extra
+ * fields are `card_posted`, `photos`, `group` and `followed_by_name` (#5654).
  */
 export class CreateTaskResponseDto implements Task {
   @ApiProperty({ format: 'uuid' })
@@ -549,6 +549,14 @@ export class CreateTaskResponseDto implements Task {
       'On a task for everyone: its group, as task reads carry it (#4295 step 3).',
   })
   group?: TaskGroupSummaryDto;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The name of the tier, role or group in `followed_by` as it reads now, as task reads carry it (#5654); null when there is none, it was deleted, or the name couldn't be read.",
+  })
+  followed_by_name: string | null;
 }
 
 /** How a task repeats, on task reads (#5119). */
@@ -966,14 +974,14 @@ export type CreateTaskResponseDtoMissingFields = AssertNever<
 
 /**
  * Fields {@link CreateTaskResponseDto} declares that the task row does not
- * carry. Must be `never`. `card_posted` is excluded because it is this route's
- * own outcome flag, not a column — the one deliberate addition.
+ * carry. Must be `never`. `card_posted` is this route's own outcome flag, and
+ * `photos`, `group` and `followed_by_name` are what reads add to the row.
  * @driftguard
  */
 export type CreateTaskResponseDtoExtraFields = AssertNever<
   Exclude<
     keyof CreateTaskResponseDto,
-    keyof Task | 'card_posted' | 'photos' | 'group'
+    keyof Task | 'card_posted' | 'photos' | 'group' | 'followed_by_name'
   >
 >;
 

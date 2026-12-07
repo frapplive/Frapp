@@ -13030,6 +13030,8 @@ export interface components {
             photos: components["schemas"]["TaskPhotoDto"][];
             /** @description On a task for everyone: its group, as task reads carry it (#4295 step 3). */
             group?: components["schemas"]["TaskGroupSummaryDto"];
+            /** @description The name of the tier, role or group in `followed_by` as it reads now, as task reads carry it (#5654); null when there is none, it was deleted, or the name couldn't be read. */
+            followed_by_name: string | null;
         };
         ShareTaskToChatDto: {
             /**

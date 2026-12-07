@@ -451,6 +451,8 @@ export type CreateTaskResult = Task & {
   card_posted?: boolean;
   /** On a task for everyone: its group, as reads carry it (#4295 step 3). */
   group?: TaskGroupSummary;
+  /** Who it is from, named as reads name it (#5654); null when no one. */
+  followed_by_name: string | null;
 };
 
 /** Copies written or pushed at once when a group task is made or edited. */
@@ -946,6 +948,33 @@ export class TaskService {
       if (name) byEntry.set(entry, name);
     }
     return byEntry;
+  }
+
+  /**
+   * The name of the tier, role or group one task is from, as reads carry it,
+   * or null. A failed read is reported under `site` and costs only the name,
+   * never the write it goes with: the create response (#5654), so a client
+   * drawing from it doesn't show a live group as deleted, and the followers'
+   * "finished" push.
+   */
+  private async followerNameOf(
+    chapterId: string,
+    task: Task,
+    site: string,
+  ): Promise<string | null> {
+    if (!task.followed_by) return null;
+    try {
+      const names = await this.followerNames(chapterId, [task]);
+      return names.get(task.followed_by) ?? null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site,
+        message: `could not read who task ${task.id} is from`,
+        error,
+      });
+      return null;
+    }
   }
 
   /**
@@ -1623,11 +1652,19 @@ export class TaskService {
     // `undefined` means no card was attempted (a dashboard create), which is
     // reported as an ABSENT field rather than a `false` that would claim a card
     // failed when none was ever due.
-    const cardPosted = await this.tryPostTaskCard(input, task);
+    const [cardPosted, followedByName] = await Promise.all([
+      this.tryPostTaskCard(input, task),
+      this.followerNameOf(task.chapter_id, task, 'task-create-follower-name'),
+    ]);
 
     return cardPosted === undefined
-      ? { ...task, photos }
-      : { ...task, photos, card_posted: cardPosted };
+      ? { ...task, photos, followed_by_name: followedByName }
+      : {
+          ...task,
+          photos,
+          followed_by_name: followedByName,
+          card_posted: cardPosted,
+        };
   }
 
   /**
@@ -1688,13 +1725,16 @@ export class TaskService {
       fixed_deadline: input.fixed_deadline ?? false,
     });
 
-    await this.notifyEachAssigned(copies, input.created_by);
-
     const own =
       copies.find((copy) => copy.assignee_id === input.created_by) ?? copies[0];
+    const [, followedByName] = await Promise.all([
+      this.notifyEachAssigned(copies, input.created_by),
+      this.followerNameOf(input.chapter_id, own, 'task-create-follower-name'),
+    ]);
     return {
       ...own,
       photos: [],
+      followed_by_name: followedByName,
       group: {
         id: own.group_id ?? '',
         audience,
@@ -2777,7 +2817,7 @@ export class TaskService {
       actorUserId,
     ]);
     if (recipients.length === 0) return;
-    const [name, confirmers, names] = await Promise.all([
+    const [name, confirmers, followerName] = await Promise.all([
       this.displayNameOf(task.assignee_id),
       // A failed read sends the informational push to everyone, and says so.
       this.audiences.canConfirm(chapterId, recipients).catch((error) => {
@@ -2789,18 +2829,9 @@ export class TaskService {
         });
         return new Set<string>();
       }),
-      this.followerNames(chapterId, [task]).catch((error) => {
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'task-followers-name',
-          message: `could not read who task ${task.id} is from`,
-          error,
-        });
-        return new Map<string, string>();
-      }),
+      this.followerNameOf(chapterId, task, 'task-followers-name'),
     ]);
     const who = name ?? 'A member';
-    const followerName = names.get(task.followed_by ?? '') ?? null;
     for (let i = 0; i < recipients.length; i += GROUP_NOTIFY_CONCURRENCY) {
       await Promise.all(
         recipients.slice(i, i + GROUP_NOTIFY_CONCURRENCY).map((userId) =>
