@@ -876,6 +876,67 @@ describe('AiSuggestionService (#4309)', () => {
         ]);
       });
 
+      it('numbers rows written before the column on the next save', async () => {
+        const { service, repo } = build();
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+          item('c', 'Order shirts'),
+        ]);
+        for (const row of repo.rows) row.source_position = null;
+
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b2', 'Send the invoice to the house corporation'),
+          item('c', 'Order shirts'),
+        ]);
+
+        expect(inSourceOrder(repo)).toEqual([
+          ['a', 0],
+          ['b2', 1],
+          ['c', 2],
+        ]);
+      });
+
+      it('still writes what is new when the order cannot be moved', async () => {
+        const { service, repo, notifications } = build();
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+        ]);
+        repo.setSourcePositions.mockRejectedValueOnce(new Error('timeout'));
+
+        const { created } = await reconcile(
+          service,
+          [
+            item('d', 'Reserve the van'),
+            item('a', 'Book the venue'),
+            item('b', 'Send the invoice'),
+          ],
+          [OFFICER],
+        );
+
+        expect(created.map((row) => row.dedupe_key)).toEqual(['d']);
+        expect(created[0].source_position).toBe(0);
+        expect(notifications.notifyMembers).toHaveBeenCalledTimes(2);
+      });
+
+      it('numbers no place past what one batch may hold', async () => {
+        const { service, repo } = build();
+        const items = Array.from({ length: 201 }, (_, i) =>
+          item(`k${i}`, `Item ${i}`),
+        );
+        const first = await reconcile(service, items);
+        const second = await reconcile(service, items);
+
+        expect(first.created).toHaveLength(200);
+        expect(second.created.map((row) => row.dedupe_key)).toEqual(['k200']);
+        expect(second.created[0].source_position).toBeNull();
+        expect(
+          Math.max(...repo.rows.map((row) => row.source_position ?? -1)),
+        ).toBe(199);
+      });
+
       it('leaves a decided suggestion where it was', async () => {
         const { service, repo } = build();
         const { created } = await reconcile(service, [

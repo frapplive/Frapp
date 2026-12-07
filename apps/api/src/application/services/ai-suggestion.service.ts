@@ -384,8 +384,10 @@ export class AiSuggestionService {
         sourceType: input.source.type,
       });
       if (!payload || wanted.has(proposal.dedupeKey)) continue;
-      // Places past what a batch may hold have no number: those rows are
-      // never written (`proposeBatch` drops them), and the column stops there.
+      // The column stops at what one batch may hold. A thing past that has
+      // no number: a first batch drops it (`proposeBatch`), and a later save
+      // that writes it leaves it unnumbered, so it lists after the rest,
+      // which is where it sits in the source.
       const position =
         wanted.size < AI_SUGGESTION_BATCH_MAX ? wanted.size : null;
       wanted.set(proposal.dedupeKey, {
@@ -438,7 +440,19 @@ export class AiSuggestionService {
           : [{ id: row.id, position }];
       });
       if (moved.length > 0) {
-        await this.repo.setSourcePositions(input.chapterId, moved);
+        // Only the order rides on this, so a failed move is reported and the
+        // save goes on: it must never cost the new suggestions or their push.
+        // The next save moves them again.
+        try {
+          await this.repo.setSourcePositions(input.chapterId, moved);
+        } catch (error) {
+          logThrowable(
+            this.logger,
+            'warn',
+            'AI suggestion order not updated',
+            error,
+          );
+        }
       }
       const taken = new Set(kept.map((row) => row.dedupe_key));
       const fresh = [...wanted].filter(([key]) => !taken.has(key));

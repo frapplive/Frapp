@@ -121,6 +121,7 @@ describe('SupabaseAiSuggestionRepository — tenant scope', () => {
 
   it("listPending reads one source in the source's order, ahead of newest first (#5489)", async () => {
     const LATER = '0a000000-0000-4000-8000-000000000306';
+    const UNPLACED = '0a000000-0000-4000-8000-000000000308';
     // Written by a later edit, for an item further down the minutes.
     const later = (batch: string) => ({
       ...waiting(batch),
@@ -141,6 +142,19 @@ describe('SupabaseAiSuggestionRepository — tenant scope', () => {
             id: '0b000000-0000-4000-8000-000000000306',
             ...later('0b000000-0000-4000-8000-000000000307'),
           }),
+          // No place yet (written before the column): after the numbered.
+          inA({
+            id: UNPLACED,
+            ...waiting('0a000000-0000-4000-8000-000000000309'),
+            dedupe_key: 'k3',
+            created_at: '2026-11-12T11:50:00.000Z',
+          }),
+          inB({
+            id: '0b000000-0000-4000-8000-000000000308',
+            ...waiting('0b000000-0000-4000-8000-000000000309'),
+            dedupe_key: 'k3',
+            created_at: '2026-11-12T11:50:00.000Z',
+          }),
         ],
       },
       collisionExempt: { ai_suggestions: ['batch_id'] },
@@ -154,7 +168,7 @@ describe('SupabaseAiSuggestionRepository — tenant scope', () => {
         limit: 10,
       }),
     );
-    expect(rows.map((row) => row.id)).toEqual([SUG_A, LATER]);
+    expect(rows.map((row) => row.id)).toEqual([SUG_A, LATER, UNPLACED]);
   });
 
   it('setSourcePositions stays in the chapter and moves only waiting rows (#5489)', async () => {
