@@ -6,7 +6,6 @@ import type { MeetingActionItemTask, MeetingMinutes } from "@repo/hooks";
 import { memberLabel } from "@repo/hooks/display-names";
 import {
   MEETING_COPY,
-  MEETING_LIST_COPY,
   MINUTES_PREVIEW,
   MINUTES_READ_COPY,
   meetingTabledFromLabel,
