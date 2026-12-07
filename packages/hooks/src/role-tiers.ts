@@ -1,5 +1,13 @@
 import {
+  ASSIGN_OWN_LEVEL_PERMISSION,
+  assignsAtRank,
+  holderRank,
   isEveryoneRole,
+  OUTSIDE_TIERS_RANK,
+  ranksAtOrAbove,
+  reachesRank,
+  roleRank,
+  tierPositionsOf,
   PERMISSION_REGISTRY,
   permissionLabel,
   permissionsNotGivable,
@@ -154,22 +162,11 @@ export function isWildcardRole(role: Pick<TieredRole, "permissions">): boolean {
 }
 
 /*
- * The rank rules, as the API enforces them (`apps/api/src/domain/utils/
- * role-rank.ts`, #4071), mirrored here only to disable controls that would
- * 403 and say why. The API stays the authority: a refusal it sends still
- * lands as a toast.
- *
- * A rank is a tier position: lower is higher. A role holding `*` ranks above
- * every tier; a role outside the tiers ranks below every tier.
+ * The rank rules, as the API enforces them (#4071), from the one copy in
+ * `@repo/validation` (`rank-reach.ts`, #5881), used here only to disable
+ * controls that would 403 and say why. The API stays the authority: a refusal
+ * it sends still lands as a toast.
  */
-const WILDCARD_RANK = 0;
-const OUTSIDE_TIERS_RANK = Number.POSITIVE_INFINITY;
-
-function roleRank(role: TieredRole, positions: ReadonlyMap<string, number>) {
-  if (isWildcardRole(role)) return WILDCARD_RANK;
-  if (role.tier_id === null) return OUTSIDE_TIERS_RANK;
-  return positions.get(role.tier_id) ?? OUTSIDE_TIERS_RANK;
-}
 
 export type Reach = {
   /** Holds `*`: reaches everything. */
@@ -191,7 +188,7 @@ export type Reach = {
  * With `roles:manage`, reach your own rank as well as below it when giving
  * and taking roles (Paul, 2026-11-20, #5725): the API's `canAssignAt`.
  */
-export const ASSIGN_OWN_LEVEL_PERMISSION = "roles:assign_own_level";
+export { ASSIGN_OWN_LEVEL_PERMISSION };
 
 export function callerReach(
   myRoleIds: readonly string[] | null,
@@ -201,13 +198,10 @@ export function callerReach(
   tiers: readonly TierRow[],
   viewerUserId: string | null = null,
 ): Reach {
-  const positions = new Map(tiers.map((tier) => [tier.id, tier.position]));
-  let rank = OUTSIDE_TIERS_RANK;
-  for (const role of roles) {
-    if (myRoleIds?.includes(role.id)) {
-      rank = Math.min(rank, roleRank(role, positions));
-    }
-  }
+  const rank = holderRank(
+    roles.filter((role) => myRoleIds?.includes(role.id)),
+    tierPositionsOf(tiers),
+  );
   const wildcard = myPermissions?.includes("*") ?? false;
   return {
     wildcard,
@@ -223,7 +217,7 @@ export function callerReach(
 
 /** Whether the caller may edit a tier: only one ranked below their own. */
 export function reachesTier(reach: Reach, tier: TierRow): boolean {
-  return reach.wildcard || tier.position > reach.rank;
+  return reachesRank(reach, tier.position);
 }
 
 /**
@@ -245,23 +239,7 @@ export function reachesRole(
   tiers: readonly TierRow[],
 ): boolean {
   if (isWildcardRole(role)) return false;
-  if (reach.wildcard) return true;
-  const positions = new Map(tiers.map((tier) => [tier.id, tier.position]));
-  return roleRank(role, positions) > reach.rank;
-}
-
-/**
- * Whether the caller may give or take away something at `rank` on a
- * member: below their own, or at it too with `roles:assign_own_level`
- * (#5725). Never above, and nothing from outside the tiers.
- */
-function assignsAt(reach: Reach, rank: number): boolean {
-  if (reach.wildcard || rank > reach.rank) return true;
-  return (
-    reach.held.has(ASSIGN_OWN_LEVEL_PERMISSION) &&
-    Number.isFinite(reach.rank) &&
-    rank === reach.rank
-  );
+  return reachesRank(reach, roleRank(role, tierPositionsOf(tiers)));
 }
 
 /**
@@ -279,8 +257,14 @@ export function assignsRole(
   if (isWildcardRole(role)) return false;
   if (standing === "out-of-reach") return false;
   if (standing === "above") return reachesRole(reach, role, tiers);
-  const positions = new Map(tiers.map((tier) => [tier.id, tier.position]));
-  return assignsAt(reach, roleRank(role, positions));
+  return assignsAtRank(
+    {
+      wildcard: reach.wildcard,
+      rank: reach.rank,
+      assignsOwnLevel: reach.held.has(ASSIGN_OWN_LEVEL_PERMISSION),
+    },
+    roleRank(role, tierPositionsOf(tiers)),
+  );
 }
 
 /**
@@ -305,14 +289,11 @@ export function memberStanding(
   if (reach.wildcard) return "reachable";
   if (reach.userId && reach.userId === member.userId) return "reachable";
   if (!Number.isFinite(reach.rank)) return "out-of-reach";
-  const positions = new Map(tiers.map((tier) => [tier.id, tier.position]));
-  let rank = OUTSIDE_TIERS_RANK;
-  for (const role of roles) {
-    if (member.roleIds.includes(role.id)) {
-      rank = Math.min(rank, roleRank(role, positions));
-    }
-  }
-  return rank >= reach.rank ? "reachable" : "above";
+  const rank = holderRank(
+    roles.filter((role) => member.roleIds.includes(role.id)),
+    tierPositionsOf(tiers),
+  );
+  return ranksAtOrAbove(reach.rank, rank) ? "reachable" : "above";
 }
 
 /**
