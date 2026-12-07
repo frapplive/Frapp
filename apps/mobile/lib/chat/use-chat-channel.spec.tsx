@@ -282,7 +282,7 @@ afterEach(() => {
 
 describe("send() re-entry", () => {
   it("collapses two taps landing in the same tick into exactly one sendMessage", async () => {
-    // The regression: without `sendingRef`, a send held open by a slow POST
+    // The regression: without the re-entry guard, a send held open by a slow POST
     // leaves the composer full and the button live. A second tap mints a *fresh*
     // client_message_id, which the server's dedupe index keys on and therefore
     // cannot collapse — the channel gets two identical messages. A state flag
@@ -318,7 +318,7 @@ describe("send() re-entry", () => {
   // The composer reads this on the tap to skip its jump for a message `send`
   // would refuse, a second tap inside the same render included, so it has to
   // hold from the call itself rather than from a later render.
-  it("reports a send in flight from the moment it is called until it settles", async () => {
+  it("reports the message on its way from the moment it is called until it settles", async () => {
     const gate = deferred();
     mocks.sendMessage.mockImplementation(async () => {
       await gate.promise;
@@ -338,6 +338,187 @@ describe("send() re-entry", () => {
       await sent;
     });
     expect(result.current.sendInFlight()).toBe(false);
+  });
+});
+
+describe("a message written while an earlier send is out (#3464)", () => {
+  // The regression: the re-entry guard refused every send while one was out,
+  // so on a slow network a member who typed the next message and tapped Send
+  // saw nothing happen, with the words left in the composer and Send live.
+  it("goes at once, while the earlier POST is still out", async () => {
+    const gate = deferred();
+    mocks.sendMessage.mockImplementation(async () => {
+      await gate.promise;
+      return {};
+    });
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    act(() => {
+      result.current.setDraft("second message");
+    });
+    expect(result.current.sendInFlight()).toBe(false);
+
+    let second!: Promise<boolean>;
+    act(() => {
+      second = result.current.send("second message");
+    });
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+    expect(mocks.sendMessage.mock.calls[1]?.[1]).toMatchObject({
+      content: "second message",
+    });
+    expect(result.current.draft).toBe("");
+    // The tap that sent it, landing again in the same render, is still that
+    // message and is refused.
+    expect(result.current.sendInFlight()).toBe(true);
+    await act(async () => {
+      expect(await result.current.send("second message")).toBe(false);
+    });
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      gate.resolve();
+      await Promise.all([first, second]);
+    });
+    expect(result.current.sendInFlight()).toBe(false);
+  });
+
+  it("lets a follow-up with only a photo go while the earlier POST is still out", async () => {
+    const gate = deferred();
+    mocks.sendMessage.mockImplementation(async () => {
+      await gate.promise;
+      return {};
+    });
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    act(() => {
+      result.current.addPhotos([
+        {
+          previewUri: "file:///a.jpg",
+          width: 3,
+          height: 4,
+          upload: (() => new Promise(() => {})) as never,
+        },
+      ]);
+    });
+    expect(result.current.sendInFlight()).toBe(false);
+
+    await act(async () => {
+      gate.resolve();
+      await first;
+    });
+  });
+
+  it("lets a send in another channel go while one is still out", async () => {
+    const gate = deferred();
+    mocks.sendMessage.mockImplementation(async () => {
+      await gate.promise;
+      return {};
+    });
+    const { result, rerender } = renderHook(
+      ({ channelId }: { channelId: string }) => useChatChannel(channelId),
+      {
+        initialProps: { channelId: CHANNEL },
+        wrapper: createWrapper(createClient(), newQueryClient()),
+      },
+    );
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    rerender({ channelId: "channel-2" });
+    expect(result.current.sendInFlight()).toBe(false);
+    act(() => {
+      void result.current.send("over here");
+    });
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      gate.resolve();
+      await first;
+    });
+  });
+
+  it("names an earlier send that then fails as discarded, not put back after the later one", async () => {
+    const gate = deferred();
+    mocks.sendMessage
+      .mockImplementationOnce(async () => {
+        await gate.promise;
+        return {};
+      })
+      .mockImplementationOnce(async () => ({}));
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    act(() => {
+      result.current.setDraft("second message");
+    });
+    await act(async () => {
+      await result.current.send("second message");
+    });
+
+    await act(async () => {
+      gate.reject(new Error("storage full"));
+      await first;
+    });
+
+    expect(result.current.draft).toBe("");
+    expect(result.current.sendError).toBe(
+      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+    );
+  });
+
+  it("lets a failed send that came back to the composer go again while an earlier one is out", async () => {
+    const slow = deferred();
+    mocks.sendMessage
+      .mockImplementationOnce(async () => {
+        await slow.promise;
+        return {};
+      })
+      .mockImplementationOnce(async () => {
+        throw new Error("storage full");
+      })
+      .mockImplementation(async () => ({}));
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    act(() => {
+      result.current.setDraft("second message");
+    });
+    await act(async () => {
+      expect(await result.current.send("second message")).toBe(false);
+    });
+    expect(result.current.draft).toBe("second message");
+    expect(result.current.sendInFlight()).toBe(false);
+
+    await act(async () => {
+      expect(await result.current.send("second message")).toBe(true);
+    });
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      slow.resolve();
+      await first;
+    });
   });
 });
 

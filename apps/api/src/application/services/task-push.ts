@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { displayNameOrNull } from '@repo/validation';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type {
@@ -18,8 +19,7 @@ export async function displayNameFor(
 ): Promise<string | null> {
   try {
     const [user] = await userRepo.findByIds([userId]);
-    const name = user?.display_name?.trim();
-    return name ? name : null;
+    return displayNameOrNull(user?.display_name);
   } catch {
     return null;
   }

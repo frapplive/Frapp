@@ -77,10 +77,10 @@ export class SupabaseAttendanceRepository implements IAttendanceRepository {
       // the server's row cap in a big chapter, silently (#4792).
       rows.push(
         ...(await fetchAllPages(
-          (from, to) =>
+          (from, to, withCount) =>
             this.supabase
               .from('event_attendance')
-              .select('*')
+              .select('*', withCount ? { count: 'exact' } : undefined)
               .in('event_id', chunk)
               .order('id', { ascending: true })
               .range(from, to),

@@ -7,6 +7,7 @@ import { RbacService } from './rbac.service';
 import { ChatBlockService } from './chat-block.service';
 import { maskBlockedMessages, type MaskedChatMessage } from './chat-block-mask';
 import { filterVisibleEvents } from './event-role-targeting';
+import { SEARCH_QUERY_MAX_LENGTH } from '#domain/constants/field-limits';
 import { SystemPermissions } from '#domain/constants/permissions';
 import type { BackworkResource } from '#domain/entities/backwork.entity';
 import type { Event } from '#domain/entities/event.entity';
@@ -68,19 +69,33 @@ function messageFiltersOf(
 
 /**
  * The query to run, or `null` when the request is refused before the database.
- * Text needs {@link MIN_QUERY_LENGTH} characters (spec/behavior/search.md).
+ * Text needs {@link MIN_QUERY_LENGTH} characters (spec/behavior/search.md),
+ * and only its first {@link SEARCH_QUERY_MAX_LENGTH} run ({@link withinMaxLength}).
  * No text at all is allowed only beside a message filter ("everything Ryan
  * posted this week", #3958); a channel alone is not one, since that is the
  * channel's own timeline.
  */
 function runnableQuery(query: string, filters: SearchFilters): string | null {
-  const q = query.trim();
+  const q = withinMaxLength(query.trim());
   if (q.length >= MIN_QUERY_LENGTH) return q;
   if (q.length === 0 && messageFiltersOf(filters)) return '';
   return null;
 }
 
 const MIN_QUERY_LENGTH = 3;
+
+/**
+ * `query` cut to its first {@link SEARCH_QUERY_MAX_LENGTH} characters (#3604).
+ * Counted in code points, so an emoji is one character and is never split in
+ * half. Cut, not refused: no client caps or explains a longer query, so a 400
+ * would read as "search is unavailable" on a pasted paragraph.
+ */
+function withinMaxLength(query: string): string {
+  if (query.length <= SEARCH_QUERY_MAX_LENGTH) return query;
+  const chars = Array.from(query);
+  if (chars.length <= SEARCH_QUERY_MAX_LENGTH) return query;
+  return chars.slice(0, SEARCH_QUERY_MAX_LENGTH).join('').trimEnd();
+}
 const SEARCH_TIMEOUT_MS = 500;
 
 function emptyResult(): SearchResult {

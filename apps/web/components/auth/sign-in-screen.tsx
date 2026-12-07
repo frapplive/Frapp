@@ -24,6 +24,7 @@ import { reportAuthFailure } from "@/lib/sentry/auth-failures";
 import {
   EMAIL_CONFIRMED_AUTH_ERROR,
   describeAuthError,
+  describeAuthErrorTitle,
   resolveRedirectPath,
 } from "@/lib/auth/redirect";
 import { requestEmailCode } from "@/lib/auth/email-code";
@@ -130,7 +131,7 @@ function SignInPageContent() {
       return;
     }
     toast({
-      title: "That link didn't sign you in",
+      title: describeAuthErrorTitle(authError),
       description: describeAuthError(authError),
       variant: "destructive",
     });

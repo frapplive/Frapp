@@ -190,6 +190,8 @@ const TASKS = [
   },
 ];
 
+// The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
+vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   // `actionStatus` stays real; only the data hooks are stubbed.
   ...(await importOriginal<typeof import("@repo/hooks")>()),

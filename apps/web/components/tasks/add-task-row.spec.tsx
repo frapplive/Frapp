@@ -17,6 +17,8 @@ const photo = vi.hoisted(() => ({
   put: vi.fn(),
 }));
 
+// The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
+vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: photo.requestUrl }),

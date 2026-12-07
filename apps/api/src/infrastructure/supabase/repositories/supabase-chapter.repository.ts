@@ -105,10 +105,13 @@ export class SupabaseChapterRepository implements IChapterRepository {
 
   async findForRecapPush(): Promise<ChapterRecapPushTarget[]> {
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chapters')
-          .select('id, name, enabled_modules')
+          .select(
+            'id, name, enabled_modules',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .neq('subscription_status', 'canceled')
           // The recap is a chapter's week in Activity, which serves the
           // chapter kind only (#5933): a council has nothing to recap.
@@ -126,11 +129,12 @@ export class SupabaseChapterRepository implements IChapterRepository {
 
   async findWithBirthdayChannel(): Promise<ChapterBirthdayChannel[]> {
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chapters')
           .select(
             'id, birthday_channel_id, subscription_status, past_due_since',
+            withCount ? { count: 'exact' } : undefined,
           )
           .not('birthday_channel_id', 'is', null)
           .order('id', { ascending: true })

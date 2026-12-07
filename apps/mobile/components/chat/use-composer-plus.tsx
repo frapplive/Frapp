@@ -17,7 +17,7 @@ import {
   useMyPermissions,
   type GifResult,
 } from "@repo/hooks";
-import { can, canAll, isModuleEnabled } from "@repo/validation";
+import { canAll, isModuleEnabled } from "@repo/validation";
 import {
   plusMenuForms,
   plusMenuModel,
@@ -417,7 +417,6 @@ export function useComposerPlus({
         key={`poll-${key}`}
         ref={pollRef}
         onPost={postPollHere}
-        canCloseEarly={can("polls:create", granted)}
       />
       <NewFindTimeSheet
         key={`find-time-${key}`}

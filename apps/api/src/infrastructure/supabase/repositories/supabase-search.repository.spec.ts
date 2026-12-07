@@ -5,7 +5,6 @@ import {
   SupabaseSearchRepository,
 } from './supabase-search.repository';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { ID_CHUNK_SIZE } from '#domain/utils/chunk-ids';
 import type { FrappSupabaseClient } from '../database.types';
 import {
   CHAPTER_A,
@@ -210,11 +209,40 @@ describe('SupabaseSearchRepository — tenant scope', () => {
     expect(channels).toEqual([]);
   });
 
-  it('searchMessages reads only the channels it is handed, and skips deleted rows', async () => {
+  it('searchMessages hands the text function only the channels it was given', async () => {
+    // The function's own channel, deleted-row and thread filters are proven
+    // against real Postgres in `scripts/pglite/tiers/chat-search-text.mjs`;
+    // this pins that the repository passes the caller's channels through.
+    harness = createTenantHarness({
+      tables: seed(),
+      untenantedTables: ['chat_messages'],
+      parentTenant: {
+        chat_messages: { column: 'channel_id', table: 'chat_channels' },
+      },
+      rpc: {
+        search_chat_messages_text: { data: [seed().chat_messages[1]] },
+      },
+    });
+    repo = new SupabaseSearchRepository(harness.client);
+
     const hits = await repo.searchMessages([CHANNEL_B], 'budget', 10);
 
     expect(hits.map((h) => h.id)).toEqual([
       '0b000000-0000-4000-8000-000000000504',
+    ]);
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'search_chat_messages_text',
+        args: {
+          p_channel_ids: [CHANNEL_B],
+          p_query: 'budget',
+          p_sender_id: null,
+          p_after: null,
+          p_before: null,
+          p_has: [],
+          p_limit: 10,
+        },
+      },
     ]);
   });
 });
@@ -297,17 +325,20 @@ describe('SupabaseSearchRepository — query shape', () => {
     await repo.searchMembers('ch-1', hostile, 10);
     await repo.searchMessages(['c-1'], hostile, 10);
 
-    // Backwork: one named argument to a function that parses it with
-    // `websearch_to_tsquery('english', …)` itself.
+    // Backwork and messages: one named argument to a function that parses
+    // it with `websearch_to_tsquery('english', …)` itself.
     expect(rpc).toHaveBeenCalledWith('search_backwork_resources', {
       p_chapter_id: 'ch-1',
       p_query: hostile,
       p_limit: 10,
     });
+    expect(rpc).toHaveBeenCalledWith(
+      'search_chat_messages_text',
+      expect.objectContaining({ p_query: hostile }),
+    );
     for (const [table, column] of [
       ['events', 'search_vector'],
       ['members', 'users.display_name_search'],
-      ['chat_messages', 'content_search'],
     ] as const) {
       // `websearch`, never `to_tsquery`: stray punctuation ("?", "&", a
       // quote) must not become a syntax error and a 500. Confirmed end to end
@@ -392,35 +423,44 @@ describe('SupabaseSearchRepository — query shape', () => {
     ]);
   });
 
-  it('message search drops deleted rows, newest first, capped', async () => {
-    const { client, chains } = recordingClient();
+  it('message search with text asks the text function, never the table (#3604)', async () => {
+    const { client, from, rpc, chains } = recordingClient();
     const repo = new SupabaseSearchRepository(client);
 
     await repo.searchMessages(['c-1', 'c-2'], 'budget', 10);
 
-    const messages = chains.chat_messages;
-    expect(messages.in).toHaveBeenCalledWith('channel_id', ['c-1', 'c-2']);
-    expect(messages.eq).toHaveBeenCalledWith('is_deleted', false);
-    // Thread replies are not timeline hits (#3785).
-    expect(messages.is).toHaveBeenCalledWith('thread_root_id', null);
-    expect(messages.limit).toHaveBeenCalledWith(10);
-    expect(messages.order).toHaveBeenCalledWith('created_at', {
-      ascending: false,
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('search_chat_messages_text', {
+      p_channel_ids: ['c-1', 'c-2'],
+      p_query: 'budget',
+      p_sender_id: null,
+      p_after: null,
+      p_before: null,
+      p_has: [],
+      p_limit: 10,
     });
-    // The tie-break the batch merge repeats (#3265).
-    expect(messages.order).toHaveBeenCalledWith('id', { ascending: false });
     // Not `*`: that would ship the stored tsvector back with every hit.
-    expect(messages.select).not.toHaveBeenCalledWith('*');
-    expect(String(messages.select.mock.calls[0][0])).not.toContain(
+    expect(chains.rpc.select).not.toHaveBeenCalledWith('*');
+    expect(String(chains.rpc.select.mock.calls[0][0])).not.toContain(
       'content_search',
     );
+  });
+
+  it('message search with text and no channels calls nothing', async () => {
+    const { client, from, rpc } = recordingClient();
+    const repo = new SupabaseSearchRepository(client);
+
+    expect(await repo.searchMessages([], 'budget', 10)).toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(from).not.toHaveBeenCalled();
   });
 
   describe('message filters (#3958)', () => {
     const SENDER = '99999999-9999-4999-8999-999999999999';
 
-    it('adds each filter to the channel-scoped query, never in place of it', async () => {
-      const { client, chains } = recordingClient();
+    it('hands every filter to the text function beside the query (#3604)', async () => {
+      const { client, rpc } = recordingClient();
       const repo = new SupabaseSearchRepository(client);
 
       await repo.searchMessages(['c-1'], 'budget', 10, {
@@ -430,59 +470,27 @@ describe('SupabaseSearchRepository — query shape', () => {
         has: ['image', 'link', 'poll'],
       });
 
-      const messages = chains.chat_messages;
-      expect(messages.in).toHaveBeenCalledWith('channel_id', ['c-1']);
-      expect(messages.eq).toHaveBeenCalledWith('is_deleted', false);
-      expect(messages.eq).toHaveBeenCalledWith('sender_id', SENDER);
-      expect(messages.gte).toHaveBeenCalledWith(
-        'created_at',
-        '2026-11-01T00:00:00.000Z',
-      );
-      expect(messages.lt).toHaveBeenCalledWith(
-        'created_at',
-        '2026-11-08T00:00:00.000Z',
-      );
-      expect(messages.eq).toHaveBeenCalledWith('kind', 'poll');
-      expect(messages.ilike).toHaveBeenCalledWith('content', '%http%://%');
-      expect(messages.like).toHaveBeenCalledWith(
-        'chat_message_attachments.content_type',
-        'image/%',
-      );
-      // The inner join is what makes the attachment filter restrict messages.
-      expect(String(messages.select.mock.calls[0][0])).toContain(
-        'chat_message_attachments!inner(id)',
-      );
+      expect(rpc).toHaveBeenCalledWith('search_chat_messages_text', {
+        p_channel_ids: ['c-1'],
+        p_query: 'budget',
+        p_sender_id: SENDER,
+        p_after: '2026-11-01T00:00:00.000Z',
+        p_before: '2026-11-08T00:00:00.000Z',
+        p_has: ['image', 'link', 'poll'],
+        p_limit: 10,
+      });
     });
 
-    it('has:file joins attachments without a content-type condition, and strips the embed', async () => {
-      const { client, chains } = recordingClient({
-        data: [{ id: 'm-1', chat_message_attachments: [{ id: 'a-1' }] }],
-        error: null,
+    it('surfaces a text function error rather than an empty result', async () => {
+      const { client } = recordingClient({
+        data: null,
+        error: { message: 'boom', code: 'XX000' },
       });
       const repo = new SupabaseSearchRepository(client);
 
-      const hits = await repo.searchMessages(['c-1'], 'budget', 10, {
-        has: ['file'],
-      });
-
-      expect(String(chains.chat_messages.select.mock.calls[0][0])).toContain(
-        'chat_message_attachments!inner(id)',
-      );
-      // A file is any attachment, one with a null content type included.
-      expect(chains.chat_messages.like).not.toHaveBeenCalled();
-      // The embed filters; it is not returned as part of a message.
-      expect(hits).toEqual([{ id: 'm-1' }]);
-    });
-
-    it('joins nothing unasked on the text path', async () => {
-      const { client, chains } = recordingClient();
-      const repo = new SupabaseSearchRepository(client);
-
-      await repo.searchMessages(['c-1'], 'budget', 10, { fromUserId: SENDER });
-
-      expect(
-        String(chains.chat_messages.select.mock.calls[0][0]),
-      ).not.toContain('chat_message_attachments');
+      await expect(
+        repo.searchMessages(['c-1'], 'budget', 10),
+      ).rejects.toBeInstanceOf(SupabaseQueryError);
     });
 
     it('with no text, asks the filter function once for every channel, never the table (#3965)', async () => {
@@ -657,261 +665,67 @@ describe('SupabaseSearchRepository — query shape', () => {
 /**
  * A chapter-wide search hands `searchMessages` every channel the caller may
  * read. A Discord-imported chapter has hundreds, and one `.in()` list of them
- * overflows the request line (`414 URI Too Long` past ~200 uuids), which used
- * to fail the source and turn the search into a 500 (#3265).
+ * overflows the request line (`414 URI Too Long` past ~200 uuids, #3265).
+ * Batching them fixed that but repeated the full-text match per batch and
+ * still put the query in each URL (#3604), so the text path is one function
+ * call whose arguments travel in the request body.
  */
-describe('SupabaseSearchRepository — message search over many channels (#3265)', () => {
-  const CHANNEL_COUNT = 250;
-  const channelId = (n: number) =>
-    `0a000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const messageId = (n: number) =>
-    `0a000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
-  const at = (minute: number) =>
-    new Date(Date.UTC(2026, 2, 1, 0, minute)).toISOString();
-  const otherChapterChannelId = (n: number) =>
-    `0b000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-  const OTHER_CHAPTER_CHANNEL = otherChapterChannelId(0);
+describe('SupabaseSearchRepository — message search over many channels (#3265, #3604)', () => {
+  const channels = Array.from(
+    { length: 600 },
+    (_, n) => `0a000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  );
 
-  type SeededMessage = {
-    id: string;
-    channel_id: string;
-    content: string;
-    content_search: string;
-    is_deleted: boolean;
-    created_at: string;
+  const rpcClient = (data: unknown[]) => {
+    const select = jest.fn(() => ({
+      then: (resolve: (v: unknown) => unknown) =>
+        Promise.resolve({ data, error: null }).then(resolve),
+    }));
+    const rpc = jest.fn(() => ({ select }));
+    const from = jest.fn();
+    return {
+      client: { rpc, from } as unknown as FrappSupabaseClient,
+      rpc,
+      from,
+    };
   };
 
-  const message = (
-    n: number,
-    channel: number,
-    minute: number,
-    overrides: Partial<SeededMessage> = {},
-  ): SeededMessage => ({
-    id: messageId(n),
-    channel_id: channelId(channel),
-    content: 'budget is due',
-    content_search: 'budget is due',
-    is_deleted: false,
-    created_at: at(minute),
-    ...overrides,
-  });
+  it('sends every channel and a long query in one call, nothing in the URL', async () => {
+    const { client, rpc, from } = rpcClient([]);
+    const repo = new SupabaseSearchRepository(client);
+    // 300 emoji, about 3.6 KB percent-encoded: past what one GET carried
+    // beside 100 channel ids.
+    const longQuery = '🎉'.repeat(300);
 
-  // Thirty matches spread over every batch of 100: message i lands in
-  // channel (i * 37) % 250, so consecutive timestamps alternate batches and
-  // the newest ten come from all three. Two of them share a timestamp across
-  // batches right at the cut (10th and 11th newest), and the newest rows of
-  // all are deleted or don't match, so the merge has to drop them.
-  const matches = Array.from({ length: 30 }, (_, i) =>
-    message(i, (i * 37) % CHANNEL_COUNT, i),
-  );
-  matches[19] = message(19, 5, 20);
-  matches[20] = message(20, 205, 20);
-  const messages: SeededMessage[] = [
-    ...matches,
-    message(100, 120, 500, { is_deleted: true }),
-    message(101, 230, 501, {
-      content: 'lunch order',
-      content_search: 'lunch order',
-    }),
-    // The newest match of all, in another chapter's channel that is not in
-    // the list: only the channels handed in are read.
-    {
-      ...message(102, 0, 502),
-      channel_id: OTHER_CHAPTER_CHANNEL,
-    },
-  ];
+    await repo.searchMessages(channels, longQuery, 10);
 
-  const allChannels = Array.from({ length: CHANNEL_COUNT }, (_, n) =>
-    channelId(n),
-  );
-
-  const newestTen = () =>
-    messages
-      .filter(
-        (m) =>
-          m.channel_id !== OTHER_CHAPTER_CHANNEL &&
-          !m.is_deleted &&
-          m.content_search.includes('budget'),
-      )
-      .sort((a, b) =>
-        a.created_at === b.created_at
-          ? b.id.localeCompare(a.id)
-          : b.created_at.localeCompare(a.created_at),
-      )
-      .slice(0, 10)
-      .map((m) => m.id);
-
-  let harness: TenantHarness;
-  let repo: SupabaseSearchRepository;
-
-  beforeEach(() => {
-    harness = createTenantHarness({
-      tables: {
-        chat_channels: [
-          ...allChannels.map((id) =>
-            inA({
-              id,
-              type: 'PUBLIC',
-              member_ids: null,
-              who_can_see: null,
-              who_can_post: null,
-            }),
-          ),
-          // Chapter B's twins, one of which holds the newest match of all.
-          ...allChannels.map((_, n) =>
-            inB({
-              id: otherChapterChannelId(n),
-              type: 'PUBLIC',
-              member_ids: null,
-              who_can_see: null,
-              who_can_post: null,
-            }),
-          ),
-        ],
-        chat_messages: messages,
-      },
-      untenantedTables: ['chat_messages'],
-      parentTenant: {
-        chat_messages: { column: 'channel_id', table: 'chat_channels' },
-      },
-    });
-    repo = new SupabaseSearchRepository(harness.client);
-  });
-
-  /** Every `.in('channel_id', …)` list the repository sent. */
-  const channelFilters = (from: jest.SpyInstance) =>
-    from.mock.results.flatMap(
-      (result) =>
-        (result.value as { in: jest.Mock }).in.mock.calls as [
-          string,
-          string[],
-        ][],
-    );
-
-  it('returns the newest matches across every channel, capped at the limit', async () => {
-    const from = jest.spyOn(harness.client, 'from');
-
-    const hits = await repo.searchMessages(allChannels, 'budget', 10);
-
-    expect(hits.map((h) => h.id)).toEqual(newestTen());
-    // The tie at the cut resolves by id, as the query's own order does.
-    expect(hits[9].id).toBe(messageId(20));
-
-    const filters = channelFilters(from);
-    expect(filters.length).toBe(3);
-    for (const [column, ids] of filters) {
-      expect(column).toBe('channel_id');
-      expect(ids.length).toBeLessThanOrEqual(ID_CHUNK_SIZE);
-    }
-    // Every channel is searched exactly once.
-    expect(filters.flatMap(([, ids]) => ids).sort()).toEqual(
-      [...allChannels].sort(),
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith(
+      'search_chat_messages_text',
+      expect.objectContaining({ p_channel_ids: channels, p_query: longQuery }),
     );
   });
 
-  it('merges batches by instant, then by the microseconds Date drops', async () => {
-    // Each pair sits in two different batches (channel 5 and channel 205), so
-    // only the merge decides between them. 01:00+01:00 is 00:00Z: older than
-    // 00:30Z, though it is the later string. And .123456 is newer than
-    // .123400, which Date cannot tell apart; the newer one has the lower id,
-    // so falling through to the id tie-break would get it wrong.
-    harness = createTenantHarness({
-      tables: {
-        chat_channels: [
-          inA({
-            id: channelId(5),
-            type: 'PUBLIC',
-            member_ids: null,
-            who_can_see: null,
-            who_can_post: null,
-          }),
-          inA({
-            id: channelId(205),
-            type: 'PUBLIC',
-            member_ids: null,
-            who_can_see: null,
-            who_can_post: null,
-          }),
-          inB({
-            id: otherChapterChannelId(5),
-            type: 'PUBLIC',
-            member_ids: null,
-            who_can_see: null,
-            who_can_post: null,
-          }),
-          inB({
-            id: otherChapterChannelId(205),
-            type: 'PUBLIC',
-            member_ids: null,
-            who_can_see: null,
-            who_can_post: null,
-          }),
-        ],
-        chat_messages: [
-          message(1, 205, 0, { created_at: '2026-03-01T01:00:00+01:00' }),
-          message(2, 5, 0, { created_at: '2026-03-01T00:30:00+00:00' }),
-          message(3, 5, 0, { created_at: '2026-03-01T02:00:00.123456+00:00' }),
-          message(4, 205, 0, {
-            created_at: '2026-03-01T02:00:00.123400+00:00',
-          }),
-        ],
-      },
-      untenantedTables: ['chat_messages'],
-      parentTenant: {
-        chat_messages: { column: 'channel_id', table: 'chat_channels' },
-      },
-    });
-    repo = new SupabaseSearchRepository(harness.client);
-
-    const hits = await repo.searchMessages(allChannels, 'budget', 10);
-
-    expect(hits.map((h) => h.id)).toEqual([
-      messageId(3),
-      messageId(4),
-      messageId(2),
-      messageId(1),
+  it('orders by instant, then by the microseconds Date drops, then by id, cut to the limit', async () => {
+    // 01:00+01:00 is 00:00Z: older than 00:30Z, though it is the later
+    // string. And .123456 is newer than .123400, which Date cannot tell
+    // apart; the newer one has the lower id, so falling through to the id
+    // tie-break would get it wrong. The last pair ties exactly, and the
+    // higher id wins, as the function's own order does.
+    const { client } = rpcClient([
+      { id: 'm-1', created_at: '2026-03-01T01:00:00+01:00' },
+      { id: 'm-2', created_at: '2026-03-01T00:30:00+00:00' },
+      { id: 'm-3', created_at: '2026-03-01T02:00:00.123456+00:00' },
+      { id: 'm-4', created_at: '2026-03-01T02:00:00.123400+00:00' },
+      { id: 'm-5', created_at: '2026-02-01T00:00:00+00:00' },
+      { id: 'm-6', created_at: '2026-02-01T00:00:00+00:00' },
     ]);
-  });
+    const repo = new SupabaseSearchRepository(client);
 
-  it('keeps a short channel list to the one query it always was', async () => {
-    const from = jest.spyOn(harness.client, 'from');
-    const few = allChannels.slice(0, ID_CHUNK_SIZE);
+    const hits = await repo.searchMessages(channels, 'budget', 5);
 
-    const hits = await repo.searchMessages(few, 'budget', 10);
-
-    expect(channelFilters(from)).toEqual([['channel_id', few]]);
-    expect(hits.length).toBe(10);
-  });
-
-  it('fails the source when any batch fails, rather than returning part of it', async () => {
-    const from = jest.spyOn(harness.client, 'from');
-    let calls = 0;
-    from.mockImplementation(() => {
-      calls += 1;
-      const chain: Record<string, jest.Mock> & { then?: unknown } = {};
-      for (const method of [
-        'select',
-        'in',
-        'textSearch',
-        'eq',
-        'is',
-        'order',
-        'limit',
-      ]) {
-        chain[method] = jest.fn(() => chain);
-      }
-      const result =
-        calls === 2
-          ? { data: null, error: { code: '414', message: 'URI Too Long' } }
-          : { data: [], error: null };
-      chain.then = (resolve: (v: unknown) => unknown) =>
-        Promise.resolve(result).then(resolve);
-      return chain as never;
-    });
-
-    await expect(
-      repo.searchMessages(allChannels, 'budget', 10),
-    ).rejects.toBeInstanceOf(SupabaseQueryError);
+    expect(hits.map((h) => h.id)).toEqual(['m-3', 'm-4', 'm-2', 'm-1', 'm-6']);
   });
 });
 

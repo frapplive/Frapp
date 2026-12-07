@@ -231,6 +231,9 @@ export function MessageThreadScreen({
     () => selectPostCapability(channelQuery.data),
     [channelQuery.data],
   );
+  // A card in an archived conversation takes no answer or Close (#5388): the
+  // server refuses both there.
+  const takesAnswers = postCapability.takesCardAnswers;
   const canReply = channelAllowsThreadReplies({
     can_post: postCapability.canPost,
     is_read_only: postCapability.isReadOnly,
@@ -939,6 +942,7 @@ export function MessageThreadScreen({
               maskedRefresh={maskedRefresh}
               onReload={onReload}
               memberAvatarFor={memberAvatarFor}
+              takesAnswers={takesAnswers}
             />
           </SeeReactionsContext.Provider>
         </MessageMenuCell>
@@ -968,6 +972,7 @@ export function MessageThreadScreen({
       onReload,
       memberAvatarFor,
       openReactors,
+      takesAnswers,
     ],
   );
 

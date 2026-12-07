@@ -281,30 +281,34 @@ describe("useComposerStaging — onSending", () => {
     expect(onSending).toHaveBeenCalledTimes(1);
   });
 
-  // `send` refuses a message while an earlier one is out, and claims that
-  // guard as it is called, so `sendInFlight` already holds for a second tap
-  // inside the same render.
+  // As the channel hook's: `send` refuses a tap that carries the message
+  // already on its way, and records it as it is called, so `sendInFlight`
+  // already holds for a second tap inside the same render. Anything the member
+  // writes after it is the next message, which goes at once (#3464).
   function heldSend() {
-    let inFlight = false;
+    let sameMessage = false;
     let settle!: (queued: boolean) => void;
     const send = vi.fn(() => {
-      inFlight = true;
+      sameMessage = true;
       return new Promise<boolean>((resolve) => {
         settle = (queued) => {
-          inFlight = false;
+          sameMessage = false;
           resolve(queued);
         };
       });
     });
     return {
       send,
-      sendInFlight: () => inFlight,
+      sendInFlight: () => sameMessage,
+      typed: () => {
+        sameMessage = false;
+      },
       settle: (q: boolean) => settle(q),
     };
   }
 
-  it("does not run while an earlier send is still in flight, and does once it settles", async () => {
-    const { send, sendInFlight, settle } = heldSend();
+  it("runs again for a message written while an earlier send is still out (#3464)", () => {
+    const { send, sendInFlight, typed } = heldSend();
     const onSending = vi.fn();
     const { result, rerender, input } = setup({
       onSending,
@@ -314,17 +318,11 @@ describe("useComposerStaging — onSending", () => {
     act(() => result.current.submit());
     expect(onSending).toHaveBeenCalledTimes(1);
 
+    typed();
     rerender({ ...input, draft: "the next one" });
     act(() => result.current.submit());
-    expect(onSending).toHaveBeenCalledTimes(1);
-    expect(send).toHaveBeenCalledTimes(1);
-
-    await act(async () => {
-      settle(true);
-      await Promise.resolve();
-    });
-    act(() => result.current.submit());
     expect(onSending).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledTimes(2);
     expect(send).toHaveBeenLastCalledWith("the next one", {
       mentionPicks: [],
       replyToId: null,

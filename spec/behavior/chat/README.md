@@ -326,8 +326,16 @@ A message thread (#3785) opened from the channel shows the same background behin
 - **No officer edits or deletes one** ([#3633](https://github.com/pdcarlson/Frapp/issues/3633)).
   A DM or group DM belongs to its members, not the chapter, so `channels:manage` reaches no field of one: `PATCH /v1/channels/:id` refuses it whatever the body (400 "A DM or group DM has no channel settings to change"), and `DELETE /v1/channels/:id` refuses it and deletes nothing (400 "A DM or group DM can't be deleted").
   Neither client offers Edit or Delete on one (§ Sidebar arrangement, "Row menu").
+  A group DM's name is its members' to set (#6449; R15Messages "A group conversation", "Name the conversation"): `PUT /v1/channels/:id/name` with `{ name }` takes a name of 1 to 100 characters after trimming, the limit creating one has, from any current member, and `{ name: null }` goes back to a conversation named for its people.
+  It asks no permission beyond being in the group, so an officer outside it gets the 403 anyone would, a channel in another chapter is a 404, and a 1:1 DM or a chapter channel is a 400 (a 1:1 has no name; an officer renames a channel in its settings).
+  "No name" is stored as the server's own `group-dm-<timestamp>`, which both apps (`directChannelDisplayName` in `@repo/hooks`) and the push title already read as unnamed (`isUnnamedGroupDmName` in `@repo/validation` is the one rule), so today's screens show a name set this way and fall back to the people when it is cleared.
+  A name a member types that reads as that internal form (`group-dm-` and digits) is a 400, since no screen would show it, and so is naming an archived group (everyone else left), which is frozen to every write.
+  The answer is the channel as `GET /v1/channels/:id` serves it.
+  The other members see it the next time their app reads the channel list, as with an officer's rename of a channel: `chat_channels` is not in the Realtime publication, so no channel change is pushed. It leaves no line in the conversation.
+  No screen offers it yet; the new look's conversation menu is where it goes (#6450).
 - A user can leave a Group DM (`POST /v1/channels/:id/leave`), which removes them from the channel's member list.
   Once membership drops to one remaining member, the Group DM is archived (`chat_channels.archived_at` set) and drops out of the active channel list; it stays directly readable by id, so the last member's history is not deleted.
+  Nobody can post, reply in a thread, or answer or close a card there: the API refuses each with its own sentence to a member who can still read it (`ARCHIVED_CHANNEL_REFUSAL` in `@repo/validation`, thrown by `ChannelAccessService`), and the phone and web's new look draw a card's answers, Close and Find a time's Schedule as unavailable (`channelTakesCardAnswers`) (#5388). A member's own form answers still open to be read.
   No client offers Leave on a Group DM yet, except web's new look behind the preview, in the conversation's three-dot menu since 2026-12-03 (#6450); it asks first.
 - **A user can hide a 1-on-1 DM from their own list** (#2303).
   The same route does it: on a `DM` it hides rather than leaves, and on any non-DM channel it is still rejected, since there is no exit from a chapter channel.
@@ -2168,6 +2176,7 @@ So:
   A member or a role whose name opens on the handle ("Frapp Fan", "Frapp What") lends no spaced name (`spacedMentionNames`), so `@Frapp Fan are you in` is `@Frapp` and prose for a send and for the question (`askMentionQuestion`), and the pickers don't offer them.
   Otherwise a member could rename themselves "Frapp What" and have `@Frapp what do I owe`, meant for the assistant, posted to the channel and pushed to them.
   Such a member can't be mentioned by name; the cost is accepted for a name nobody is expected to carry.
+  Since #4858 (2026-12-07) no new or renamed role or tier may take a name that is or opens on the handle ([`rbac.md`](../rbac.md)); one named so before keeps it.
 - **The handle is one word.**
   `@frapp` and `@FRAPP` are the handle.
   A member named "F Rapp" is not: their spaced name is read and reaches them.

@@ -50,7 +50,7 @@ const SHA = /^[0-9a-f]{40}$/;
 /** Refuses a directory that is not the build of `release`. */
 export function checkBuild(dist, release) {
   if (!SHA.test(release)) throw new Error(`CONSOLE_RELEASE must be a full commit SHA (got ${JSON.stringify(release)}).`);
-  for (const file of ["server.mjs", "config.json", "migrations"]) {
+  for (const file of ["server.mjs", "config.json", "migrations", "assets/manifest.json"]) {
     if (!existsSync(path.join(dist, file))) throw new Error(`${dist} has no ${file}. Build first: npm run build -w frapp-console`);
   }
   const config = JSON.parse(readFileSync(path.join(dist, "config.json"), "utf8"));

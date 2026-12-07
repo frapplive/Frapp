@@ -92,7 +92,7 @@ export class MeetingActionItemTasksController {
   @ApiCreatedResponse({ type: MeetingActionItemTaskDto })
   @ApiConflictResponse({
     description:
-      'The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs)',
+      'The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs and nobody has claimed it; once claimed, the claimed task is answered as any existing task is)',
   })
   async makeTask(
     @CurrentChapterId() chapterId: string,

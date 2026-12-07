@@ -84,10 +84,12 @@ export {
 } from "./api-error-codes";
 export {
   createQueryErrorReporter,
+  RETRIES_RATE_LIMIT_META,
 } from "./query-errors";
 export { createReportOnce } from "./report-once";
 export {
   buildAuthFailureReport,
   createAuthFailureReporter,
+  createRefreshRefusalLogger,
 } from "./auth-failures";
 export type { AuthFailureInput } from "./auth-failures";

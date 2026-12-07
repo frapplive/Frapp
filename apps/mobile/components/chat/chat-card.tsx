@@ -69,6 +69,13 @@ export interface ChatCardFrameProps {
    * screen-reader twin of the tappable quote above the row.
    */
   onJumpToParent?: () => void;
+  /**
+   * Whether the conversation takes a card's answers and its Close
+   * (`channelTakesCardAnswers` in `@repo/validation`): not an archived
+   * conversation, where the server refuses both (#5388). Left out, it does,
+   * as on Activity's sheet.
+   */
+  takesAnswers?: boolean;
 }
 
 export function ChatCardShell({
@@ -177,14 +184,16 @@ function CardDeliveryChrome({
         <View style={styles.failedRow}>
           <Text style={styles.metaFailed}>{chrome.error}</Text>
           <View style={styles.failedActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Retry sending this message"
-              hitSlop={8}
-              onPress={() => onRetry(clientMessageId)}
-            >
-              <Text style={styles.retryText}>Retry</Text>
-            </Pressable>
+            {chrome.retryable ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Retry sending this message"
+                hitSlop={8}
+                onPress={() => onRetry(clientMessageId)}
+              >
+                <Text style={styles.retryText}>Retry</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Discard this message"

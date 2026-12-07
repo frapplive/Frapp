@@ -1048,6 +1048,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name a group DM, or clear its name
+         * @description Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter.
+         */
+        put: operations["ChatController_nameGroupConversation_v1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/members": {
         parameters: {
             query?: never;
@@ -9879,6 +9899,10 @@ export interface components {
             member_ids: string[];
             name?: string;
         };
+        NameGroupConversationDto: {
+            /** @description The name, 1 to 100 characters after trimming, or null to go back to a conversation named for its people. */
+            name: string | null;
+        };
         ChannelMemberDto: {
             /**
              * Format: uuid
@@ -12922,6 +12946,13 @@ export interface components {
             created_by: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @description On `GET /v1/tasks` and `GET /v1/tasks/:id` only (#4646): a link to the photo that works until `url_expires_at`, signed with the rest of the read in one batch. Null when it could not be signed; then, or once it has expired, read it through `GET /v1/tasks/:id/photos/:photoId/url`. */
+            url?: string | null;
+            /**
+             * Format: date-time
+             * @description When `url` stops working; null with it.
+             */
+            url_expires_at?: string | null;
         };
         CreateTaskResponseDto: {
             /** Format: uuid */
@@ -13835,7 +13866,7 @@ export interface components {
              * @enum {string}
              */
             status: "todo" | "overdue" | "done";
-            /** @description The task, for a caller with `tasks:manage`; null for everyone else. */
+            /** @description The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
             task: components["schemas"]["ActionItemTaskRefDto"] | null;
         };
         MakeActionItemTaskDto: {
@@ -20412,6 +20443,38 @@ export interface operations {
         requestBody?: never;
         responses: {
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_nameGroupConversation_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameGroupConversationDto"];
+            };
+        };
+        responses: {
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -28302,7 +28365,7 @@ export interface operations {
                     "application/json": components["schemas"]["MeetingActionItemTaskDto"];
                 };
             };
-            /** @description The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs) */
+            /** @description The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs and nobody has claimed it; once claimed, the claimed task is answered as any existing task is) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -33025,8 +33088,6 @@ export interface operations {
     SearchController_search_v1: {
         parameters: {
             query: {
-                /** @description Search query */
-                q: string;
                 /** @description Message hits that carry all of these, comma-separated: `file` (any attachment), `image`, `link`, `poll`. A message filter: it narrows the messages source inside the caller’s accessible-channel set, makes the search messages-only, and lets `q` be empty. */
                 has?: string;
                 /** @description Message hits sent before this instant: ISO 8601 with an explicit offset. A message filter: it narrows the messages source inside the caller’s accessible-channel set, makes the search messages-only, and lets `q` be empty. */
@@ -33037,6 +33098,8 @@ export interface operations {
                 fromUserId?: string;
                 /** @description Narrow the search to one chat channel. This is the single-channel form of search specified in spec/behavior/chat/README.md: only the `messages` source runs and `backwork`, `events` and `members` come back empty. The channel is still resolved through the caller’s accessible-channel set, so an unreadable or unknown id returns no matches rather than an error. */
                 channelId?: string;
+                /** @description Search query. Past 200 characters it is cut to its first 200 (spec/behavior/search.md § MVP defaults). */
+                q: string;
             };
             header?: never;
             path?: never;

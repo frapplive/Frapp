@@ -8,7 +8,7 @@ import { NOTICE_PARAMS } from "./notice.js";
  * is working until the next page draws and sending a form only once, a copy button, a button held off until a name is typed, the related issues under a new issue's title, the
  * call log's rows that open and arrive as calls are made, and every other
  * page fetching itself again when what it shows changes. Every
- * page works without it (Find is also a page, `/find`, menus are `details`,
+ * server page works without it (menus are `details`; Find's own page, `/find`, is a React page since #7176 and needs its bundle,
  * and the server itself files no second copy of an issue just filed, or
  * still being filed).
  *

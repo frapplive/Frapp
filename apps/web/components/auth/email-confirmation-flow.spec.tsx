@@ -316,6 +316,20 @@ describe("other sign-in refusals", () => {
     );
     expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive" }));
   });
+
+  it("words a stale Google or Apple return as a sign-in that expired, not a link (#5939)", () => {
+    searchParams.value = new URLSearchParams({
+      redirectTo: INVITE,
+      authError: "bad_oauth_state",
+    });
+    render(<SignInScreen />);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Sign-in didn't finish",
+        description: "Your Google or Apple sign-in expired. Try again.",
+      }),
+    );
+  });
 });
 
 describe("the sign-in page and the shell cache (#5049)", () => {

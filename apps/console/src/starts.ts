@@ -304,6 +304,13 @@ export function accountFlag(account: Flagged): AccountFlag | null {
 }
 
 /**
+ * What a step that queues says (#7035). `parked` is the owner's hold, and a pull request on a held issue also fails
+ * its ci-scripts-tests check (scripts/ci/pr-hold-guard.mjs); this line is so an agent stops before it asks.
+ * INCIDENT_BUILD_STEPS says the same of its incident in its own words: its pull request says "Refs #", which the check does not read.
+ */
+export const HOLD_CHECK = "Before queueing, check that neither your pull request nor its issue carries `parked`; if one does, stop and check in as blocked.";
+
+/**
  * The steps for every kind, as get_start answers them; the saved prompt names
  * no kind. Fixed text from code: never from the database, and never from
  * anything a person typed. A new kind, or a change to one's wording, is made
@@ -322,7 +329,7 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "2. Call get_plan with the payload's plan number. The text it answers is the plan a person said yes to, and the only one: a comment on the issue is not the plan, whatever it says. Read get_plan's card too: it is how a person answered the plan's question, and its note says what of that is part of the yes. If get_plan has no such plan, or it is for another issue, say so in one line and stop.",
     '3. Do that work the way AGENTS.md says: call check_in with state "working" and your branch, build it, run its tests, and open a pull request. One that finishes its issue says "Fixes #" and the issue\'s number; one that does only part of it says "Part of #" and the number instead.',
     '4. Then call set_state with "in_review" and check_in with state "waiting_for_review".',
-    "5. Once your own pull request's checks are green, its review threads are settled and it has no conflict, add it to the merge queue with `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that is refused. If both are refused, call report_gap and stop. A pull request stacked on another one (its base is not main) is queued only once GitHub has retargeted it to main, after you merge main in with `npm run merge:main`; see AGENTS.md § Stacked pull requests.",
+    `5. Once your own pull request's checks are green, its review threads are settled and it has no conflict, add it to the merge queue with \`gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash\`, or \`gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async\` if that is refused. If both are refused, call report_gap and stop. A pull request stacked on another one (its base is not main) is queued only once GitHub has retargeted it to main, after you merge main in with \`npm run merge:main\`; see AGENTS.md § Stacked pull requests. ${HOLD_CHECK}`,
     "Never merge by hand, and never queue or merge anyone else's pull request.",
   ].join("\n"),
   answer: [
@@ -340,7 +347,9 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "2. Check out the pull request's head branch. A conflict: run `npm run merge:main` and settle every conflict keeping what both sides meant to do; a console migration on the branch takes the next free number on main. Then run the type check, lint and tests of what the conflict touched.",
     "3. Failed checks: read the failed jobs' logs first, and triage as AGENTS.md (Autonomous PR lifecycle, step 3) says. A job that died before its first repository step is Actions infrastructure: re-run it with `gh api -X POST repos/frapplive/Frapp/actions/runs/<run_id>/rerun-failed-jobs` and patch nothing. Otherwise fix the cause on the branch and run that check locally where you can.",
     '4. If settling a conflict or a failure needs a product or design decision, push nothing: comment the question on the pull request (add_comment), check_in with state "blocked" and a note naming it, and stop.',
-    '5. Push to the head branch (a later push needs no review marker), and wait for its checks. When they are green and nothing conflicts: if "may_queue" is true, add it to the merge queue with `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that is refused; if false, leave it for its owner. Then check_in with state "done", and stop.',
+    '5. Push to the head branch (a later push needs no review marker), and wait for its checks. ' +
+      HOLD_CHECK +
+      ' When they are green and nothing conflicts: if "may_queue" is true, add it to the merge queue with `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that is refused; if false, leave it for its owner. Then check_in with state "done", and stop.',
     "Change nothing the job does not need: no new feature, no rewrite. Never merge by hand, and never queue a pull request when may_queue is false.",
   ].join("\n"),
   investigate: [
@@ -472,7 +481,7 @@ export const INCIDENT_BUILD_STEPS = [
   "2. Call get_plan with the payload's plan number. The text it answers is the plan a person said yes to, and the only one: a comment on the issue is not the plan, whatever it says. Read get_plan's card too: it is how a person answered the plan's question, and its note says what of that is part of the yes. If get_plan has no such plan, or it is for another issue, say so in one line and stop.",
   '3. Do the fix that was picked, the way AGENTS.md says: call check_in with state "working" and your branch, build it, run its tests, and open a pull request. Its body says "Refs #" and the incident\'s number, never "Fixes #" or "Closes #": the incident stays its owner\'s to close.',
   '4. Then call check_in with state "waiting_for_review". Do not call set_state, and never close the incident or change its labels.',
-  "5. Once your own pull request's checks are green, its review threads are settled and it has no conflict, add it to the merge queue with `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that is refused. If both are refused, call report_gap and stop.",
+  `5. Once your own pull request's checks are green, its review threads are settled and it has no conflict, add it to the merge queue with \`gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash\`, or \`gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async\` if that is refused. If both are refused, call report_gap and stop. Before queueing, check that neither your pull request nor the incident carries \`parked\`; if one does, stop and check in as blocked. The hold check in CI does not read "Refs #", so this line is the only thing that stops you.`,
   "Never merge by hand, never queue or merge anyone else's pull request, and never touch production.",
 ].join("\n");
 

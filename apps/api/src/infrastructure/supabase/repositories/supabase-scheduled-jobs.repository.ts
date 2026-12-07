@@ -4,6 +4,7 @@ import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 // Aliased: the private method below wraps this one to swallow errors, and the
 // alias keeps which of the two is which readable at the call site.
 import {
+  type PageReader,
   type PagedQueryResult,
   fetchAllPages as fetchAllPagesOrThrow,
 } from '../supabase.utils';
@@ -41,8 +42,9 @@ import type {
  * This is a request size, not an assumption about the server's cap. An earlier
  * version of this comment argued the value had to sit **below** `max_rows`
  * because "a short page unambiguously means the rows ran out" — that rule was
- * the bug (#1628), not the safeguard. The shared helper stops only on an
- * *empty* page and advances by the rows actually returned, so a cap at or
+ * the bug (#1628), not the safeguard. The shared helper never takes a short
+ * page for the end (it stops on an empty page, or on a counted first page
+ * that holds every row, #5756) and advances by the rows actually returned, so a cap at or
  * below this value now costs extra round-trips rather than dropped rows, and
  * the headroom is no longer load-bearing.
  */
@@ -124,11 +126,12 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     const rows = await this.fetchAllPages<EventCandidateRow>(
       'auto-absent',
       'auto-absent sweep: event lookup failed',
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('events')
           .select(
             'id, chapter_id, end_time, is_mandatory, required_role_ids, required_user_ids, others_invited',
+            withCount ? { count: 'exact' } : undefined,
           )
           .gte('end_time', endedAfter.toISOString())
           .lte('end_time', endedBefore.toISOString())
@@ -173,11 +176,12 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     const rows = await this.fetchAllPages<SweepUpcomingEventRow>(
       'event-reminder',
       'event-reminder sweep: event lookup failed',
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('events')
           .select(
             'id, chapter_id, name, start_time, location, is_mandatory, required_role_ids, optional_role_ids, excluded_role_ids, required_user_ids, optional_user_ids, excluded_user_ids, others_invited',
+            withCount ? { count: 'exact' } : undefined,
           )
           .gt('start_time', startAfter.toISOString())
           .lte('start_time', startOnOrBefore.toISOString())
@@ -227,10 +231,13 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     return this.fetchAllPages<SweepInvoiceRow>(
       'invoice',
       'invoice sweep: lookup failed',
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('financial_invoices')
-          .select('id, chapter_id, user_id, title, amount, due_date')
+          .select(
+            'id, chapter_id, user_id, title, amount, due_date',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('status', 'OPEN')
           .gte('due_date', dueOnOrAfter)
           .lte('due_date', dueOnOrBefore)
@@ -248,20 +255,24 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
         follow_up_on: string | null;
         follow_up_user_id: string | null;
       }
-    >('rush-follow-up', 'rush follow-up sweep: lookup failed', (from, to) =>
-      this.supabase
-        .from('rush_candidates')
-        .select(
-          'id, chapter_id, display_name, follow_up_on, follow_up_note, follow_up_user_id',
-        )
-        .is('closed_reason', null)
-        // An accepted bid closes the work (#5973, `isRushWorkOpen`).
-        .neq('bid_state', 'accepted')
-        .not('follow_up_user_id', 'is', null)
-        .gte('follow_up_on', dueOnOrAfter)
-        .lte('follow_up_on', dueOnOrBefore)
-        .order('id', { ascending: true })
-        .range(from, to),
+    >(
+      'rush-follow-up',
+      'rush follow-up sweep: lookup failed',
+      (from, to, withCount) =>
+        this.supabase
+          .from('rush_candidates')
+          .select(
+            'id, chapter_id, display_name, follow_up_on, follow_up_note, follow_up_user_id',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .is('closed_reason', null)
+          // An accepted bid closes the work (#5973, `isRushWorkOpen`).
+          .neq('bid_state', 'accepted')
+          .not('follow_up_user_id', 'is', null)
+          .gte('follow_up_on', dueOnOrAfter)
+          .lte('follow_up_on', dueOnOrBefore)
+          .order('id', { ascending: true })
+          .range(from, to),
     );
     return rows.flatMap((row) =>
       row.follow_up_on && row.follow_up_user_id
@@ -287,11 +298,12 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
   async findOwnedOpenRushCandidates(): Promise<SweepRushOwnedRow[]> {
     const rows = await this.fetchAllPages<
       Omit<SweepRushOwnedRow, 'owner_id'> & { owner_id: string | null }
-    >('rush-stale', 'rush stale sweep: lookup failed', (from, to) =>
+    >('rush-stale', 'rush stale sweep: lookup failed', (from, to, withCount) =>
       this.supabase
         .from('rush_candidates')
         .select(
           'id, chapter_id, display_name, owner_id, closed_reason, bid_state, last_contact_on, created_at',
+          withCount ? { count: 'exact' } : undefined,
         )
         .is('closed_reason', null)
         .neq('bid_state', 'accepted')
@@ -408,11 +420,12 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     const rows = await this.fetchAllPages<UndatedSweepTaskRow>(
       'task',
       'timed task sweep: lookup failed',
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('tasks')
           .select(
             'id, chapter_id, assignee_id, created_by, title, due_date, due_at, followed_by, group_id',
+            withCount ? { count: 'exact' } : undefined,
           )
           .in('status', [
             TaskStatus.TODO,
@@ -435,11 +448,12 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     const rows = await this.fetchAllPages<UndatedSweepTaskRow>(
       'task',
       'task sweep: lookup failed',
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('tasks')
           .select(
             'id, chapter_id, assignee_id, created_by, title, due_date, followed_by, group_id',
+            withCount ? { count: 'exact' } : undefined,
           )
           .in('status', [
             TaskStatus.TODO,
@@ -475,7 +489,7 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     const rows = await this.fetchAllPages<PollCandidateRow>(
       'poll-expiry',
       'poll-expiry sweep: lookup failed',
-      (from, to) =>
+      (from, to, withCount) =>
         // Cast at the query boundary: the generated `Database` type has no
         // `Relationships` metadata for `chat_messages` (it's a hand-written
         // `TableDefinition` shim, not full `supabase gen types` output), so
@@ -487,6 +501,7 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
           .from('chat_messages')
           .select(
             'id, channel_id, expires_at:metadata->>expires_at, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id)',
+            withCount ? { count: 'exact' } : undefined,
           )
           .eq('type', 'POLL')
           .eq('is_deleted', false)
@@ -547,11 +562,14 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
     return this.fetchAllPages<StalePaletteRow>(
       'palette',
       'palette sweep: chapter lookup failed',
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chapters')
           // Every kind (#5933): a council's shell reads its palette too.
-          .select('id, seed:branding->colors->>accent')
+          .select(
+            'id, seed:branding->colors->>accent',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .or(stalePaletteFilter(engineVersion))
           .order('id', { ascending: true })
           .range(from, to),
@@ -711,7 +729,7 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
   private async fetchAllPages<T>(
     sweep: SweepName,
     errorMessage: string,
-    page: (from: number, to: number) => PromiseLike<PagedQueryResult<T>>,
+    page: PageReader<T>,
   ): Promise<T[]> {
     try {
       return await fetchAllPagesOrThrow<T>(page, { pageSize: SWEEP_PAGE_SIZE });

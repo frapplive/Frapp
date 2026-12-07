@@ -90,6 +90,7 @@ export function SignupCard(props: SignupCardProps) {
     message,
     viewerId,
     isConfirmed,
+    takesAnswers = true,
     nameFor,
     onClaim,
     onCloseSignup,
@@ -130,9 +131,10 @@ export function SignupCard(props: SignupCardProps) {
 
   const closed = isCardClosed(payload, now);
   const headcount = isHeadcountSignup(payload);
-  const canClaim = isConfirmed && !!viewerId && !closed;
+  const canClaim = isConfirmed && !!viewerId && !closed && takesAnswers;
   const showClose =
     !!onCloseSignup &&
+    takesAnswers &&
     canCloseCard(message, payload, viewerId, now, canManageChannels);
   const showExport =
     tally.people > 0 && canExportSignup(message, viewerId, canManageChannels);

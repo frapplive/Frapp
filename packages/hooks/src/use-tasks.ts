@@ -1,9 +1,11 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
 import {
+  TASK_PHOTO_LINK_SECONDS,
   taskNeedsSignOff,
   type TaskAudience,
   type TaskProofKind,
@@ -719,24 +721,97 @@ export function useRequestTaskPhotoUploadUrl() {
 }
 
 /**
+ * What the photo-link hook reads of a task photo: its id, and the link a task
+ * read signed with it (`LiveTaskPhoto` carries both; declared here, not
+ * imported, because `task-card.ts` already imports this module).
+ */
+export interface TaskPhotoLinkSource {
+  id: string;
+  url?: string | null;
+  url_expires_at?: string | null;
+}
+
+/** A task photo's link lifetime, as the API signs it, in ms. */
+const TASK_PHOTO_LINK_MS = TASK_PHOTO_LINK_SECONDS * 1000;
+/**
+ * How long a cached photo link is used before it is read again: well inside
+ * its lifetime, so a cached link is never handed out expired.
+ */
+const TASK_PHOTO_LINK_STALE_MS = (TASK_PHOTO_LINK_MS * 3) / 4;
+
+/**
+ * The link a task read signed with a photo (#4646) and when to date it, or
+ * null when it has none or is too old to cache. Dated by the earlier of now
+ * (this device, when it first meets the link) and the API's own signing time
+ * (`url_expires_at` less the lifetime), so a device clock running slow never
+ * dates it later than it was signed, and one running fast only dates it
+ * earlier: it goes stale sooner and the per-photo route answers, never an
+ * expired link.
+ */
+export function taskPhotoReadLink(
+  photo: Pick<TaskPhotoLinkSource, "url" | "url_expires_at"> | null,
+  now = Date.now(),
+): { url: string; signedAt: number } | null {
+  if (!photo?.url || !photo.url_expires_at) return null;
+  const expiresAt = Date.parse(photo.url_expires_at);
+  if (!Number.isFinite(expiresAt)) return null;
+  const signedAt = Math.min(now, expiresAt - TASK_PHOTO_LINK_MS);
+  if (now - signedAt >= TASK_PHOTO_LINK_STALE_MS) return null;
+  return { url: photo.url, signedAt };
+}
+
+/**
  * A short-lived link to one of a task's photos (#4635), for its assignee or a
  * `tasks:manage` holder. Keyed on the photo's id, which a replaced photo never
  * reuses, and kept well inside the link's lifetime so a cached link never
- * outlives it. Pass `photoId: null` to read nothing.
+ * outlives it. Pass `photo: null` to read nothing.
+ *
+ * The task list and one-task reads sign their photos in one batch (#4646), so
+ * a board of them draws with no request per photo: one request each counted
+ * against the read throttle, and past it the thumbnails drew nothing. A
+ * cached link is kept while fresh, so a list refetch's new signature never
+ * changes an image's `src`; once it is stale or missing, the read's link
+ * takes its place. The per-photo route is asked only when there is neither.
  */
-export function useTaskPhotoUrl(taskId: string, photoId: string | null) {
+export function useTaskPhotoUrl(
+  taskId: string,
+  photo: TaskPhotoLinkSource | null,
+): { data: string | undefined; isError: boolean } {
   const client = useFrappClient();
+  const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
-  return useQuery({
-    // Its own root, not under `["tasks"]`: a task write invalidates the
-    // task keys, and a photo link refetched with them would be signed anew,
-    // change its `src` and send the browser for the whole image again.
-    queryKey: ["task-photo-url", chapterId, taskId, photoId],
-    enabled: Boolean(photoId && taskId),
-    // Under the link's hour (`getSignedDownloadUrl`'s default), so a cached
-    // link is never handed out expired.
-    staleTime: 45 * 60 * 1000,
-    gcTime: 50 * 60 * 1000,
+  const photoId = photo?.id ?? null;
+  // Its own root, not under `["tasks"]`: a task write invalidates the task
+  // keys, and a photo link refetched with them would be signed anew, change
+  // its `src` and send the browser for the whole image again.
+  const queryKey = ["task-photo-url", chapterId, taskId, photoId];
+  const cachedQuery = queryClient.getQueryCache().find<string>({
+    queryKey,
+    exact: true,
+  });
+  const cached = cachedQuery?.state;
+  const cachedFresh =
+    cached?.data !== undefined &&
+    !cachedQuery!.isStaleByTime(TASK_PHOTO_LINK_STALE_MS);
+  const seed = cachedFresh ? null : taskPhotoReadLink(photo);
+  const seedUrl = seed?.url;
+  useEffect(() => {
+    // A stale entry the read's link replaces (`initialData` fills only an
+    // empty one).
+    if (seed && cached?.data !== undefined) {
+      queryClient.setQueryData(queryKey, seed.url, {
+        updatedAt: seed.signedAt,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the link itself
+  }, [queryClient, chapterId, taskId, photoId, seedUrl]);
+  const query = useQuery({
+    queryKey,
+    enabled: Boolean(photoId && taskId) && !seed,
+    initialData: seed?.url,
+    initialDataUpdatedAt: seed?.signedAt,
+    staleTime: TASK_PHOTO_LINK_STALE_MS,
+    gcTime: TASK_PHOTO_LINK_STALE_MS + 5 * 60 * 1000,
     refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET(
@@ -747,6 +822,7 @@ export function useTaskPhotoUrl(taskId: string, photoId: string | null) {
       return data.url;
     },
   });
+  return { data: seedUrl ?? query.data, isError: !seed && query.isError };
 }
 
 /**

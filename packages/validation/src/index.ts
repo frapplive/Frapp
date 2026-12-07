@@ -58,6 +58,8 @@ export * from "./chapter-logs";
 // ── Chapter mark (logo → short name → Greek letters → initials) ─────────────
 export * from "./chapter-mark";
 export * from "./chapter-settings-copy";
+// An archived group DM (#348): read-only for its last member.
+export * from "./chat-archive";
 // The audit log (#3909): what may change on a line already in it.
 export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
@@ -154,6 +156,8 @@ export {
   mentionRoleHint,
   needsBaseRole,
   reservedMentionName,
+  reservedRoleName,
+  reservedRoleNameReason,
   rolesAfterSave,
   withHereMention,
 } from "./everyone-role";
@@ -192,6 +196,8 @@ export * from "./meetings";
 export * from "./member-contact-copy";
 // Both apps' Member fields rules: picker order, a new field's checks and body (#6029).
 export * from "./member-field-rules";
+// How a member is named, on web, the phone and the API's name slots (#2765).
+export * from "./member-label";
 // Member nudges (#4781): the one card on Activity the AI writes for a member.
 export * from "./member-nudge";
 // ── `@`-mention resolution (C1 of #937) ──────────────────────────────────────

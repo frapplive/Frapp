@@ -34,16 +34,16 @@ import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 /** One stored photo, or a quiet box while its link loads. */
 function StoredTaskPhoto({
   taskId,
-  photoId,
+  photo,
   style,
   contain = false,
 }: {
   taskId: string;
-  photoId: string;
+  photo: LiveTaskPhoto;
   style: object;
   contain?: boolean;
 }) {
-  const url = useTaskPhotoUrl(taskId, photoId);
+  const url = useTaskPhotoUrl(taskId, photo);
   const { tokens } = useFrappTheme();
   if (!url.data && contain) {
     // Full size in the pager: its spinner while the link loads, and its line
@@ -73,14 +73,15 @@ function StoredTaskPhoto({
  */
 function SaveTaskPhoto({
   taskId,
-  photoId,
+  photo,
   saver,
 }: {
   taskId: string;
-  photoId: string;
+  photo: LiveTaskPhoto;
   saver: ReturnType<typeof useSavePhotos>;
 }) {
-  const url = useTaskPhotoUrl(taskId, photoId);
+  const url = useTaskPhotoUrl(taskId, photo);
+  const photoId = photo.id;
   if (!url.data) return null;
   const link = url.data;
   return (
@@ -123,7 +124,7 @@ function TaskPhotoStrip({
           >
             <StoredTaskPhoto
               taskId={taskId}
-              photoId={photo.id}
+              photo={photo}
               style={styles.thumb}
             />
           </Pressable>
@@ -136,14 +137,14 @@ function TaskPhotoStrip({
         renderPhoto={(photo) => (
           <StoredTaskPhoto
             taskId={taskId}
-            photoId={photo.id}
+            photo={photo}
             style={styles.full}
             contain
           />
         )}
         actions={(photo) =>
           saver.available ? (
-            <SaveTaskPhoto taskId={taskId} photoId={photo.id} saver={saver} />
+            <SaveTaskPhoto taskId={taskId} photo={photo} saver={saver} />
           ) : null
         }
         note={(photo) => <SavePhotoNote state={saver.stateFor(photo.id)} />}
@@ -308,7 +309,7 @@ export function TaskPhotoPicker({
             <View key={photo.id} style={styles.tile}>
               <StoredTaskPhoto
                 taskId={taskId}
-                photoId={photo.id}
+                photo={photo}
                 style={styles.tileImage}
               />
               <View style={styles.remove}>

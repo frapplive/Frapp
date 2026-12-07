@@ -53,7 +53,7 @@ import {
   type WhoMode,
 } from "@repo/hooks/task-who-picker";
 import { whoRows, type WhoRow, type WhoTab } from "@/lib/tasks/who-rows";
-import type { WhoReadState } from "@/lib/tasks/use-who-directory";
+import type { WhoReadState } from "@repo/hooks/use-who-directory";
 
 export interface WhoPickerSheetProps {
   /** Who is picked now; the picker is controlled and saves nothing itself. */

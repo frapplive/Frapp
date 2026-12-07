@@ -1007,6 +1007,21 @@ describe('MeetingRecordingService', () => {
       expect([...harness.files]).toEqual([target.path]);
     });
 
+    it('reaches audio past the first 200 chapter and meeting folders (#5418)', async () => {
+      const harness = setup();
+      const target = await harness.upload();
+      const id = (n: number) =>
+        `0b000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
+      // 250 other chapters, then 250 meetings in this one, each folder
+      // holding one file no recording names.
+      for (let n = 0; n < 250; n += 1) {
+        harness.files.add(`${id(n)}/${id(1000 + n)}/old.m4a`);
+        harness.files.add(`${CHAPTER}/${id(2000 + n)}/old.m4a`);
+      }
+      await expect(harness.service.sweepAudio()).resolves.toBe(500);
+      expect([...harness.files]).toEqual([target.path]);
+    });
+
     it('deletes recordings thirty days after upload', async () => {
       const { service, recordings } = setup();
       await expect(

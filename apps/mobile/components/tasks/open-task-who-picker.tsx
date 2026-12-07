@@ -9,7 +9,7 @@ import {
   type TaskWho,
 } from "@repo/validation";
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
-import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 
 /**
  * Who can claim a task up for grabs, changed in place (#6302): the Assign to

@@ -78,6 +78,7 @@ function render(
   message: ChatMessage,
   onClaim = vi.fn(),
   onCloseSignup?: (id: string) => void,
+  takesAnswers?: boolean,
 ): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
@@ -90,6 +91,7 @@ function render(
           nameFor={(id) => names[id] ?? null}
           onClaim={onClaim}
           onCloseSignup={onCloseSignup}
+          takesAnswers={takesAnswers}
           onRetry={vi.fn()}
           onDiscard={vi.fn()}
           onReact={vi.fn()}
@@ -242,5 +244,16 @@ describe("SignupCard on the phone (#3926)", () => {
       "Try again in a moment.",
     );
     exported.ok = true;
+  });
+
+  // #5388: an archived conversation, or the audit log, takes no claim or
+  // Close, so the rows draw unavailable and Close sign-ups isn't offered.
+  it("takes no claim and offers no Close where the conversation takes no answers", () => {
+    myPermissions.current = ["channels:manage"];
+    const onClaim = vi.fn();
+    const tree = render(card([]), onClaim, vi.fn(), false);
+    expect(button(tree, "Sign up: Saturday").props.disabled).toBe(true);
+    expect(() => button(tree, "Close sign-ups")).toThrow();
+    myPermissions.current = [];
   });
 });

@@ -87,7 +87,7 @@ import type { NewEventDraft } from "@/lib/events/create-event";
 import { lastYearTemplate } from "@/lib/events/last-year-template";
 import { selectEventDetail } from "@/lib/events/select";
 import { suggestionSeed } from "@/components/tasks/suggestion-seed";
-import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { whoLabel } from "@repo/hooks/task-who-picker";
 import { fontFamilyFor, typeRole, useFrappTheme } from "@/lib/theme";
 import { focusReturnOf } from "@/lib/overlay";

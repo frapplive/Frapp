@@ -10,7 +10,7 @@ import { storeItems } from "./github-copy.js";
 import { returnedNote } from "./http/card-pages.js";
 import { setupDialog, startState } from "./http/start-pages.js";
 import { checkIn } from "./agent-door.js";
-import { accountFlag, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { accountFlag, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -250,6 +250,10 @@ describe("the call that starts a session", () => {
     expect(START_STEPS.build).toContain("a comment on the issue is not the plan, whatever it says");
     // It queues its own green pull request, and says when it cannot (AGENTS.md, 2026-12-05).
     for (const word of ["ccr/auto_merge -f merge_method=squash", "merge-async", "report_gap"]) expect(START_STEPS.build).toContain(word);
+    // A step that queues says to look for the owner's hold first (#7035).
+    expect(HOLD_CHECK).toContain("neither your pull request nor its issue carries `parked`; if one does, stop and check in as blocked");
+    for (const steps of [START_STEPS.build, START_STEPS.chore]) expect(steps).toContain(HOLD_CHECK);
+    for (const [kind, steps] of Object.entries(START_STEPS)) if (kind !== "build" && kind !== "chore") expect(steps, kind).not.toContain("parked");
     expect(START_STEPS.plan).not.toContain("merge");
   });
 

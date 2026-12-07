@@ -160,8 +160,8 @@ export function useActionItemTaskRow({
     () => minutesActionMakeable(items, marks),
     [items, marks],
   );
-  // Items the server said are a task already with no mark to show for it
-  // (accepted up for grabs and not yet claimed, #5508): not offered again.
+  // Items the server said are a task already with no mark on this page
+  // (accepted, up for grabs too, after the marks were read): not offered again.
   const [taken, setTaken] = useState<ReadonlySet<number>>(() => new Set());
   if (!enabled) return undefined;
   return function TaskRow(row, draw) {

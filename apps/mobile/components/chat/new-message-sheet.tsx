@@ -18,7 +18,7 @@ import { buildWhoDirectory, peopleToAdd } from "@repo/hooks/task-who-picker";
 import type { TaskWho } from "@repo/validation";
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
 import { MessagesGlyph } from "@/components/tab-glyphs";
-import type { WhoReadState } from "@/lib/tasks/use-who-directory";
+import type { WhoReadState } from "@repo/hooks/use-who-directory";
 
 const NONE: ReadonlySet<string> = new Set();
 

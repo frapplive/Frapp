@@ -225,6 +225,24 @@ describe("FolderImport", () => {
     expect(run.getSnapshot().queue.items[0]!.status).toBe("done");
   });
 
+  it("reports the 429 it stops waiting out, and only that one (#5939)", async () => {
+    const gaveUp = vi.fn();
+    const { run, deps } = harness({
+      mint: vi.fn(async () => {
+        throw { statusCode: 429 };
+      }),
+      onRateLimitGaveUp: gaveUp,
+    });
+    run.add([file("Drop/bylaws.pdf")], CONTEXT);
+    await prepared(run);
+    run.apply();
+    await settled(run);
+    expect(deps.sleep).toHaveBeenCalledTimes(3);
+    expect(gaveUp).toHaveBeenCalledTimes(1);
+    expect(gaveUp).toHaveBeenCalledWith({ statusCode: 429 });
+    expect(run.getSnapshot().queue.items[0]!.status).toBe("failed");
+  });
+
   it("moves a whole group to another folder", () => {
     const { run } = harness();
     run.add(
