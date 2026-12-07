@@ -4,6 +4,7 @@ import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 // Aliased: the private method below wraps this one to swallow errors, and the
 // alias keeps which of the two is which readable at the call site.
 import {
+  type PageReader,
   type PagedQueryResult,
   fetchAllPages as fetchAllPagesOrThrow,
 } from '../supabase.utils';
@@ -41,8 +42,9 @@ import type {
  * This is a request size, not an assumption about the server's cap. An earlier
  * version of this comment argued the value had to sit **below** `max_rows`
  * because "a short page unambiguously means the rows ran out" — that rule was
- * the bug (#1628), not the safeguard. The shared helper stops only on an
- * *empty* page and advances by the rows actually returned, so a cap at or
+ * the bug (#1628), not the safeguard. The shared helper never takes a short
+ * page for the end (it stops on an empty page, or on a counted first page
+ * that holds every row, #5756) and advances by the rows actually returned, so a cap at or
  * below this value now costs extra round-trips rather than dropped rows, and
  * the headroom is no longer load-bearing.
  */
@@ -727,11 +729,7 @@ export class SupabaseScheduledJobsRepository implements IScheduledJobsRepository
   private async fetchAllPages<T>(
     sweep: SweepName,
     errorMessage: string,
-    page: (
-      from: number,
-      to: number,
-      withCount: boolean,
-    ) => PromiseLike<PagedQueryResult<T> & { count?: number | null }>,
+    page: PageReader<T>,
   ): Promise<T[]> {
     try {
       return await fetchAllPagesOrThrow<T>(page, { pageSize: SWEEP_PAGE_SIZE });

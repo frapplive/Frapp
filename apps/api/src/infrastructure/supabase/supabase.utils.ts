@@ -50,6 +50,18 @@ export interface PagedQueryResult<T> {
 }
 
 /**
+ * One page of a paged read: rows `from` to `to`, and, when `withCount`, the
+ * exact count of every matching row, which the query asks for by passing
+ * `withCount ? { count: 'exact' } : undefined` to `select`. A reader that
+ * ignores `withCount` still reads every row, one empty request later.
+ */
+export type PageReader<T> = (
+  from: number,
+  to: number,
+  withCount: boolean,
+) => PromiseLike<PagedQueryResult<T> & { count?: number | null }>;
+
+/**
  * Runaway guard for {@link fetchAllPages}. Far above any legitimate read here —
  * the largest is a Discord import manifest — so crossing it means the backend
  * is not honouring the window, not that a chapter got big.
@@ -79,7 +91,9 @@ const MAX_PAGED_ROWS = 1_000_000;
  *    {@link fetchCountedPages} makes): an insert between pages shifts the
  *    window, so the read still runs to an empty page and repeats a row rather
  *    than drop one. A read under `limit` asks for no count, which would cover
- *    every matching row to return a few.
+ *    every matching row to return a few. Nor does one that passes
+ *    `count: false`: a read that routinely spans several pages pays the count
+ *    and still reads to an empty page, so it is cheaper without.
  * 2. **Advance by what arrived, never by what was asked for.** If the server
  *    capped the page, the un-returned tail of the requested window has not been
  *    read yet, and stepping over it drops those rows outright with no error.
@@ -101,26 +115,25 @@ const MAX_PAGED_ROWS = 1_000_000;
  * themselves; this helper does not infer truncation.
  */
 export async function fetchAllPages<T>(
-  page: (
-    from: number,
-    to: number,
-    withCount: boolean,
-  ) => PromiseLike<PagedQueryResult<T> & { count?: number | null }>,
-  { pageSize, limit }: { pageSize: number; limit?: number },
+  page: PageReader<T>,
+  {
+    pageSize,
+    limit,
+    count = true,
+  }: { pageSize: number; limit?: number; count?: boolean },
 ): Promise<T[]> {
   const { rows } = await readPages(page, {
     pageSize,
     limit,
-    count: limit === undefined ? 'first-page' : 'none',
+    count: count && limit === undefined ? 'first-page' : 'none',
   });
   return rows;
 }
 
 /**
- * The one paging loop: {@link fetchAllPages}, and with `count` a read that
- * also learns its total (#5746). Both rules of `fetchAllPages` hold: it
- * advances by what arrived, and without a count only an empty page (or
- * `limit`) ends the read.
+ * {@link fetchAllPages}, and with `count` a read that also learns its total
+ * (#5746). Both rules of `fetchAllPages` hold: it advances by what arrived,
+ * and without a count only an empty page (or `limit`) ends the read.
  *
  * With `count`, the first page asks PostgREST for the exact count of the
  * matching rows (`withCount`), so the loop stops once it holds them all, or
@@ -129,7 +142,9 @@ export async function fetchAllPages<T>(
  * to count:
  *
  * - **The caller wants the total**, which then costs no request of its own.
- * - **An uncapped read**, to save its terminating empty page.
+ * - **An uncapped read of several pages that tolerates the trade-off below**,
+ *   to save its terminating empty page. A read that fits one page is one
+ *   request through `fetchAllPages` too (#5756), without the trade-off.
  * - **Not** a capped read whose total is thrown away: it already stops once
  *   `limit` rows arrived, and the count is a second pass over every matching
  *   row on the database.
@@ -145,11 +160,7 @@ export async function fetchAllPages<T>(
  * which none here does).
  */
 export async function fetchCountedPages<T>(
-  page: (
-    from: number,
-    to: number,
-    withCount: boolean,
-  ) => PromiseLike<PagedQueryResult<T> & { count?: number | null }>,
+  page: PageReader<T>,
   {
     pageSize,
     limit,
@@ -167,11 +178,7 @@ export async function fetchCountedPages<T>(
  * otherwise reads to an empty page; `'none'` asks for no count.
  */
 async function readPages<T>(
-  page: (
-    from: number,
-    to: number,
-    withCount: boolean,
-  ) => PromiseLike<PagedQueryResult<T> & { count?: number | null }>,
+  page: PageReader<T>,
   {
     pageSize,
     limit,
@@ -189,7 +196,7 @@ async function readPages<T>(
     );
 
   for (let from = 0; from < ceiling();) {
-    // Terminating only on an empty page means a backend that ignored the
+    // Terminating on an empty page means a backend that ignored the
     // window would hand back a full page forever, so the loop is bounded too —
     // the same guard, for the same reason, as `listEntries` in
     // `infrastructure/storage/supabase-storage.service.ts`. Most callers pass
@@ -232,9 +239,9 @@ async function readPages<T>(
  * missed or read twice. The caller sorts the result if it wants another order.
  *
  * `page` must filter `id > after` when `after` is set, order by `id`
- * ascending, and limit the page. The same two rules as `fetchAllPages` hold:
- * only an empty page ends the read, since a server cap below the asked-for
- * size makes every page short.
+ * ascending, and limit the page. The same two rules as `fetchAllPages` hold,
+ * without its counted first page: only an empty page ends the read, since a
+ * server cap below the asked-for size makes every page short.
  */
 export async function fetchAllById<T extends { id: string }>(
   page: (after: string | null) => PromiseLike<PagedQueryResult<T>>,

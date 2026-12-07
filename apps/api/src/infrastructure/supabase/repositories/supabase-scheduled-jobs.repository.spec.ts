@@ -203,8 +203,10 @@ describe('SupabaseScheduledJobsRepository', () => {
       expect(supabase.ranges).toHaveLength(2);
     });
 
-    // The cost of the guarantee above: one extra, empty round-trip once the
-    // rows run out. Cheap next to a silently short sweep.
+    // The cost of the guarantee above when the backend sends no count: one
+    // extra, empty round-trip once the rows run out. Cheap next to a silently
+    // short sweep. With the count, a first page that holds every row is the
+    // whole read (#5756; `supabase.utils.spec.ts`).
     it('confirms a short page with one more request before stopping', async () => {
       const { repo, supabase } = await buildRepo([
         { data: rows(3, { due_date: '2026-08-06' }), error: null },
