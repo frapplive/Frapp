@@ -27,6 +27,8 @@ const WEB_PLUMBING_MODULES = [
   // The session: its browser client, its token, who is signed in, signing
   // out, and what happens when the API stops accepting it.
   "supabase/client",
+  // The browser client's fetch, which bounds a sign-in refresh (#5402).
+  "supabase/auth-fetch",
   "auth/session",
   "auth/request-token",
   "auth/use-auth-user-id",
