@@ -51,7 +51,10 @@ export const CI_CHECKS = [
   "mobile-tests-tokyo",
   // `node --test` over `scripts/ci/__tests__/` (`npm run test:ci-scripts`),
   // covering the gate and deploy scripts under both `scripts/` and
-  // `scripts/ci/`, plus every `*.test.sh` shell suite (#802).
+  // `scripts/ci/`, plus every `*.test.sh` shell suite (#802). On a pull
+  // request and in the merge queue its first step is the hold guard
+  // (`scripts/ci/pr-hold-guard.mjs`, #7035): red while the pull request or an
+  // issue its body names carries `parked`.
   "ci-scripts-tests",
   // Secret scanning (gitleaks; ADR-17).
   // ROLLOUT: list a check in the PR that adds its job; listing writes nothing to

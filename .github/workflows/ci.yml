@@ -1032,6 +1032,11 @@ jobs:
     if: ${{ needs.changes.outputs.queue_tested != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The hold guard's reads: the pull request and the issues its body names.
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -1040,6 +1045,19 @@ jobs:
         uses: ./.github/actions/node-setup
         with:
           install: none
+
+      # The owner's hold (#7035): red while this pull request, or an issue its
+      # body names with Fixes, Closes, Resolves or Part of, carries `parked`.
+      # It lives in this job because the job is required and runs in the merge
+      # queue even for a docs-only change, so a held pull request that gets
+      # queued fails here and GitHub takes it out. Labels are read when the
+      # step runs: ci.yml does not run on a label change, so a pull request
+      # held after its last run stays green until a push, a re-run or the queue.
+      - name: Refuse a pull request that is on hold
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/ci/pr-hold-guard.mjs
 
       - name: Run deploy-gate script tests
         # No npm ci needed — these tests have no dependencies beyond node:test.
