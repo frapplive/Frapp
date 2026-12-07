@@ -199,3 +199,9 @@ POST /v1/rush/candidates the response property 'created_by' became nullable for 
 GET /v1/rush/candidates/{id} the response property 'created_by' became nullable for the status '200'
 POST /v1/rush/candidates/{id}/bid the response property 'created_by' became nullable for the status '201'
 POST /v1/rush/candidates/{id}/vote the response property 'created_by' became nullable for the status '201'
+
+# #4394 limits PATCH /v1/chapters/{id}/config's org_archetype to the archetype keys. No shipped
+# binary sends it there: at every shipped SHA (0426149e 108b7ac7 218b178c 2d929f32 547c1364 55922eab 5615e8b2 5e43a27b 5f0bd6c9 68a47019 6928a014 728fb69e b61c20c3 c85e2c3a c91ec8d8 cca52dec cfc2b102 dcdfde42 e83a0109 ea9bc12c fdab1ebf), `git grep org_archetype <sha> -- apps/mobile`
+# finds it only in create-chapter's POST to the onboarding route, and the PATCH hook in
+# packages/hooks only declares it in the OrgConfig type. The binaries change no chapter's archetype.
+PATCH /v1/chapters/{id}/config request property 'org_archetype' was restricted to a list of enum values

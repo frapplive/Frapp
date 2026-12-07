@@ -30268,7 +30268,17 @@
         "type": "object",
         "properties": {
           "org_archetype": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ifc",
+              "npc",
+              "nphc",
+              "mgc",
+              "professional",
+              "service",
+              "honor",
+              "colony"
+            ]
           },
           "enabled_modules": {
             "type": "object",
