@@ -36,7 +36,7 @@ import {
   TASK_EDIT_COPY,
 } from "@/lib/tasks/task-edit";
 import type { TaskEditing } from "@/lib/tasks/use-task-edit";
-import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 
 type TextKey = "title" | "description" | "points";
 

@@ -59,6 +59,13 @@ export const STATUS_ERROR_COPY: Readonly<Record<number, string>> = {
   429: "Too many requests in a short time. Wait a minute, then try again.",
 };
 
+/** The API's code for a role or tier name kept for a mention. */
+const ROLE_RESERVED_NAME_CODE = "role.everyone_name";
+
+/** What a refused role or tier name tells the officer, on web and the phone. */
+export const ROLE_RESERVED_NAME_COPY =
+  "That name is kept for @everyone, @here or @Frapp, so nobody could mention it. Pick another name.";
+
 /**
  * What a refusal itself says, in the chapter's words, or `null`: a code the
  * API names, a guard sentence the shared matchers read (module off,
@@ -104,6 +111,10 @@ export function copyForErrorCode(code: string | null): string | null {
   if (code === ROLE_ASSIGN_PERMISSION_NOT_HELD_CODE) {
     return "This role has a permission your role doesn't, so you can't give it. Your president can give it, or give your role that permission.";
   }
+  // A role or tier name kept for a mention: `@everyone`, `@here`, or one that
+  // is or opens on `@Frapp` (#4191, #4858). Web's role and tier forms read
+  // no server sentence, so without this they fell back to "try again".
+  if (code === ROLE_RESERVED_NAME_CODE) return ROLE_RESERVED_NAME_COPY;
   if (code === "service_entry.receipt_required") {
     return "Add a photo of your proof, then submit.";
   }

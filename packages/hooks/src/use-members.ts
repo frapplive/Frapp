@@ -107,7 +107,7 @@ export const CachedRosterProvider = CachedRosterContext.Provider;
  * which invalidate `["members", chapterId]`, prefix-match it — removing a member
  * drops them from the roster with no extra wiring.
  */
-export function useChapterRoster() {
+export function useChapterRoster(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
@@ -120,7 +120,7 @@ export function useChapterRoster() {
       return data;
     },
     staleTime: 60_000,
-    enabled: !!chapterId,
+    enabled: !!chapterId && (options?.enabled ?? true),
   });
 }
 

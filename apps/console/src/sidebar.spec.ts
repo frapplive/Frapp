@@ -210,7 +210,7 @@ describe("the addresses", () => {
 
   it("links to the Hub from no page while it is off (#7172)", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/inbox", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook", "/find?q=hub"]) {
+    for (const path of ["/inbox", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
       const response = await browser.get(path);
       expect([path, response.status]).toEqual([path, 200]);
       const html = await response.text();

@@ -5,7 +5,7 @@ import { useAddToTaskGroup } from "@repo/hooks";
 import { peopleToAdd } from "@repo/hooks/task-who-picker";
 import { TASK_AUDIENCE_COPY, type TaskWho } from "@repo/validation";
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
-import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 
 /**
  * Add people to a group task (#5905): the Who picker for people only, with
