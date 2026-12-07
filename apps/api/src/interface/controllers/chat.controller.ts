@@ -64,6 +64,7 @@ import {
   UpdateChannelDto,
   CreateDmDto,
   CreateGroupDmDto,
+  NameGroupConversationDto,
   AddChannelMemberDto,
   ChannelMemberDto,
   CreateCategoryDto,
@@ -496,6 +497,32 @@ export class ChatController {
   ) {
     await this.chatService.leaveChannel(channelId, chapterId, userId);
     return { success: true };
+  }
+
+  /**
+   * No extra `@RequirePermissions`, as for `leave` above: a group
+   * conversation belongs to its members, and the authorization that matters
+   * (being one of them) is `assertChannelAccess` in the service. An officer
+   * who is not in the group gets the same 403 as anyone.
+   */
+  @Put(':id/name')
+  @ApiOperation({
+    summary: 'Name a group DM, or clear its name',
+    description:
+      'Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter.',
+  })
+  async nameGroupConversation(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: NameGroupConversationDto,
+  ) {
+    return this.chatService.nameGroupConversation(
+      channelId,
+      chapterId,
+      userId,
+      dto.name,
+    );
   }
 
   /**

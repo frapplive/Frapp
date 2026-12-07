@@ -3,6 +3,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -410,6 +411,30 @@ export class CreateGroupDmDto {
   @IsString()
   @MaxLength(100)
   name?: string;
+}
+
+/** `PUT /v1/channels/:id/name`: a group conversation's name, or null for none. */
+export class NameGroupConversationDto {
+  /**
+   * Trimmed before it is checked, so a name of only spaces is refused as
+   * empty. `null` clears the name; leaving the field out is a 400, so a
+   * malformed body never clears one by accident.
+   */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: 100,
+    description:
+      'The name, 1 to 100 characters after trimming, or null to go back to a conversation named for its people.',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @ValidateIf((dto: NameGroupConversationDto) => dto.name !== null)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name: string | null;
 }
 
 export class CreateCategoryDto {

@@ -12,6 +12,7 @@ import {
   CreateDmDto,
   CreateGroupDmDto,
   GetChannelMessagesQueryDto,
+  NameGroupConversationDto,
   SendMessageDto,
   SetChapterChatLevelDto,
   UpdateChannelDto,
@@ -341,5 +342,40 @@ describe('ListMessagesAttachmentsQueryDto', () => {
     await expect(
       transform({ message_ids: `${id(1)},not-an-id` }),
     ).rejects.toBeInstanceOf(BadRequestException);
+  });
+});
+
+describe('NameGroupConversationDto (#6449)', () => {
+  const pipe = new ValidationPipe(VALIDATION_PIPE_OPTIONS);
+  const meta: ArgumentMetadata = {
+    type: 'body',
+    metatype: NameGroupConversationDto,
+  };
+  const transform = (body: Record<string, unknown>) =>
+    pipe.transform(body, meta) as Promise<NameGroupConversationDto>;
+
+  it('trims a name and keeps it', async () => {
+    await expect(transform({ name: '  Formal committee ' })).resolves.toEqual({
+      name: 'Formal committee',
+    });
+  });
+
+  it('takes null as "no name"', async () => {
+    await expect(transform({ name: null })).resolves.toEqual({ name: null });
+  });
+
+  it('takes a name of exactly 100 characters, as creating a group does', async () => {
+    const name = 'n'.repeat(100);
+    await expect(transform({ name })).resolves.toEqual({ name });
+  });
+
+  it.each([
+    ['a name over 100 characters', { name: 'n'.repeat(101) }],
+    ['an empty name', { name: '' }],
+    ['a name of only spaces', { name: '   ' }],
+    ['a body without the field, which must not clear a name', {}],
+    ['a name that is not text', { name: 42 }],
+  ])('refuses %s', async (_label, body) => {
+    await expect(transform(body)).rejects.toThrow(BadRequestException);
   });
 });

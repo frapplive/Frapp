@@ -1816,6 +1816,106 @@ describe('ChatService', () => {
     });
   });
 
+  // #6449: any member of a group conversation names it; nobody else does,
+  // and nothing else has a name to give this way.
+  describe('nameGroupConversation', () => {
+    const groupDm: ChatChannel = {
+      ...baseChannel,
+      type: 'GROUP_DM',
+      name: 'group-dm-1764000000000',
+      member_ids: ['user-1', 'user-2', 'user-3'],
+    };
+
+    it('lets a member of the group set its name, and evicts the push cache', async () => {
+      mockChannelRepo.findById.mockResolvedValue(groupDm);
+      mockChannelRepo.update.mockResolvedValue({
+        ...groupDm,
+        name: 'Formal committee',
+      });
+
+      const result = await service.nameGroupConversation(
+        'ch-chan-1',
+        'ch-1',
+        'user-2',
+        'Formal committee',
+      );
+
+      expect(mockChannelRepo.update).toHaveBeenCalledWith('ch-chan-1', 'ch-1', {
+        name: 'Formal committee',
+      });
+      expect(result.name).toBe('Formal committee');
+      expect(mockChannelCache.invalidate).toHaveBeenCalledWith('ch-chan-1');
+    });
+
+    it('goes back to no name as the server-made name every reader treats as unnamed', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...groupDm,
+        name: 'Formal committee',
+      });
+      mockChannelRepo.update.mockImplementation(
+        async (_id: string, _chapter: string, data: { name?: string }) => ({
+          ...groupDm,
+          ...data,
+        }),
+      );
+
+      const result = await service.nameGroupConversation(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+        null,
+      );
+
+      // The pattern `isUnnamedGroupDm` (`@repo/hooks`) and the push worker
+      // (`UNNAMED_GROUP_DM`) match.
+      expect(result.name).toMatch(/^group-dm-\d+$/);
+    });
+
+    it('refuses someone who is not in the group, an officer included', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...groupDm,
+        member_ids: ['user-2', 'user-3'],
+      });
+
+      await expect(
+        service.nameGroupConversation('ch-chan-1', 'ch-1', 'user-1', 'Mine'),
+      ).rejects.toThrow(ForbiddenException);
+      expect(mockChannelRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('answers a channel in another chapter as not found', async () => {
+      mockChannelRepo.findById.mockResolvedValue(null);
+
+      await expect(
+        service.nameGroupConversation('ch-chan-x', 'ch-other', 'user-1', 'X'),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockChannelRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a one-to-one', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...baseChannel,
+        type: 'DM',
+        member_ids: ['user-1', 'user-2'],
+      });
+
+      await expect(
+        service.nameGroupConversation('ch-chan-1', 'ch-1', 'user-1', 'Us'),
+      ).rejects.toThrow('Only a group conversation can be named');
+      expect(mockChannelRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses a chapter channel, which an officer renames through its settings', async () => {
+      mockChannelRepo.findById.mockResolvedValue(baseChannel); // PUBLIC
+
+      await expect(
+        service.nameGroupConversation('ch-chan-1', 'ch-1', 'user-1', 'general'),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockChannelRepo.update).not.toHaveBeenCalled();
+      expect(mockChannelCache.invalidate).not.toHaveBeenCalled();
+    });
+  });
+
   describe('leaveChannel', () => {
     const groupDm: ChatChannel = {
       ...baseChannel,
