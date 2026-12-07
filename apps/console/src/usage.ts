@@ -20,7 +20,8 @@
 
 import type { Db } from "./db.js";
 import { dayIn, dayStartsFor } from "./day.js";
-import { isLimited, NEVER_PICKED_UP, type AnyKind } from "./starts.js";
+import { outOfUsage } from "./facts.js";
+import { NEVER_PICKED_UP, type AnyKind } from "./starts.js";
 
 /** The days a strip shows, today included. */
 export const USAGE_DAYS = 7;
@@ -73,7 +74,7 @@ export const recentNoReset = (limit: Pick<AccountLimit, "until" | "hitAt"> | nul
   Boolean(limit && !limit.until && now.getTime() - limit.hitAt.getTime() < NO_RESET_HOURS * 3_600_000);
 
 /** Whether an account is at its limit now: someone said when it lifts, and that is still ahead. */
-export const atLimit = (limit: Pick<AccountLimit, "until"> | null, now: Date) => isLimited({ limitUntil: limit?.until ?? null }, now);
+export const atLimit = (limit: Pick<AccountLimit, "until"> | null, now: Date) => outOfUsage({ limitUntil: limit?.until ?? null }, now);
 
 /**
  * The usage of every account that has an open connection, made a start or

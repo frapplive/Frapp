@@ -20,7 +20,7 @@
  */
 
 import type { Db } from "../db.js";
-import { fixingPhrase, isFixJob } from "../fix-jobs.js";
+import { fixingPhrase, isFixJob } from "../facts.js";
 import { PLACE } from "../plan-standing.js";
 import { QUEUE_PATH } from "../../web/routes.js";
 

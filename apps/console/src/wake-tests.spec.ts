@@ -4,7 +4,7 @@ import { checkIn } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue } from "./queue.js";
-import { accountFlag, AFTER_RESET_MINUTES, BUILD_HOLD_MINUTES, createStarts, flaggedAccounts, nextTest, nextTestWords, PROMPT_VERSION, sealKey, SILENT_MINUTES, testDue, WAKE_TEST_HOURS, WAKE_TEST_MINUTES, type Fire, type Fired } from "./starts.js";
+import { accountNeeds, AFTER_RESET_MINUTES, BUILD_HOLD_MINUTES, createStarts, flaggedAccounts, nextTest, nextTestWords, PROMPT_VERSION, sealKey, SILENT_MINUTES, testDue, WAKE_TEST_HOURS, WAKE_TEST_MINUTES, type Fire, type Fired } from "./starts.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, signedIn, testDatabase } from "./testing/harness.js";
 import { dueTests, sendDueTests } from "./wake-tests.js";
@@ -69,11 +69,11 @@ describe("when the console tests an account (`nextTest`)", () => {
     expect(nextTestWords(minutes(52), NOON)).toBe("The console tests it again on Dec 7, 12:52.");
     expect(nextTestWords(minutes(2 * 24 * 60), NOON)).toBe("The console tests it again on Dec 9, 12:00.");
     const flagged = { label: "Account A", ready: true, signedIn: true, refusedFor: null, silentSince: minutes(-15), promptVersion: PROMPT_VERSION };
-    expect(accountFlag(flagged, { at: NOON, facts: { limitUntil: null, lastTestAt: minutes(-8), testOut: false, buildUntakenAt: null } })?.words).toMatch(
+    expect(accountNeeds(flagged, { at: NOON, facts: { limitUntil: null, lastTestAt: minutes(-8), testOut: false, buildUntakenAt: null } })?.words).toMatch(
       /^Account A has not picked up a start since .+\. The console tests it again on Dec 7, 12:22\. Open its scheduled task\.$/,
     );
     // Without the test facts, the flag reads as before.
-    expect(accountFlag(flagged)?.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
+    expect(accountNeeds(flagged)?.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
   });
 });
 

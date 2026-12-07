@@ -8,7 +8,8 @@ import { SCRIPT } from "./http/script.js";
 import { parseFilter } from "./http/work-pages.js";
 import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
 import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
-import { find, issueBoard, item, pullBoard, stateOf } from "./work.js";
+import { stateOf } from "./facts.js";
+import { find, issueBoard, item, pullBoard } from "./work.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -735,7 +736,7 @@ describe("the Work pages", () => {
     await details(db, 74, {});
     const card = await planWaiting(db, 32);
     const { html, text } = await page("/roadmap");
-    expect(text).toContain("Active 5 Quiet 1 Finished 1");
+    expect(text).toContain("Active 5 Idle 1 Finished 1");
     expect(html).toContain('<a href="/roadmap" class="on" aria-current="page">Active');
     // Every tile is drawn, a 0 as well as the rest; the old chart is gone.
     expect(text).toContain("5 Epics moving 0 Agents on them 3 Ready to land Queue all 0 Stuck");
@@ -775,7 +776,7 @@ describe("the Work pages", () => {
     expect(refused.status).toBe(409);
     expect(html).toContain('class="ntc bad"');
     expect(textOf(html)).toContain("#11 is closed.");
-    expect(html).toContain('<a href="/roadmap?tab=quiet" class="on" aria-current="page">Quiet');
+    expect(html).toContain('<a href="/roadmap?tab=quiet" class="on" aria-current="page">Idle');
     // Anywhere else is not the Roadmap: the refusal is shown on the issue, as before.
     const elsewhere = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "", back: "https://example.test/" });
     const other = await elsewhere.text();

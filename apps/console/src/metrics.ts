@@ -21,6 +21,7 @@
 
 import type { Db } from "./db.js";
 import { dayIn, dayStartsFor, ZONE } from "./day.js";
+import { planApproved } from "./facts.js";
 import type { DayValue, DayValues } from "./http/charts.js";
 import { readAccounts, STARTS_AN_HOUR } from "./starts.js";
 import { median } from "./timing.js";
@@ -363,8 +364,8 @@ export async function readByAccount(db: Db, period: Period, now: Date): Promise<
         .reduce<Date | null>((latest, row) => (!latest || row.at > latest ? row.at : latest), null);
       if (wrote) account.planning.push(hoursBetween(wrote, posted));
     }
-    // A yes is a plan that was built; a replaced plan also has `decided_at`, and is not one.
-    if (plan.state === "built" && plan.decided_at && inPeriod(new Date(plan.decided_at))) account.funnel.approved += 1;
+    // A yes is a plan that was built (facts.ts `planApproved`); a replaced plan also has `decided_at`, and is not one.
+    if (planApproved({ state: plan.state, decidedAt: plan.decided_at }) && plan.decided_at && inPeriod(new Date(plan.decided_at))) account.funnel.approved += 1;
   }
 
   for (const card of cards.rows) entry(card.by_github_id, card.by_label).waiting.push(hoursBetween(new Date(card.created_at), new Date(card.answered_at)));

@@ -20,7 +20,8 @@ import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, record
 import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
 import { markLimit, resetTime } from "./usage.js";
-import { stallOf, stallsOf, type Stall } from "./stalls.js";
+import { stallOf, stallsOf, stuckFixes, type Stall } from "./stalls.js";
+import { conflictsOf, jobOf, pullNow, STATE_WORD, type PullNow, type PullState, type StuckFix } from "./facts.js";
 import { mustWrite, ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { agentTools } from "./tools-agents.js";
@@ -31,7 +32,6 @@ import { waitingOnTool } from "./tools-home.js";
 import { HUB_TOOLS } from "./tools-hub.js";
 import { talkTools } from "./tools-talk.js";
 import {
-  conflictsOf,
   find,
   hrefOf,
   issueBoard,
@@ -39,13 +39,11 @@ import {
   MERGED_DAYS,
   pullBoard,
   SECTIONS,
-  STATE_WORD,
   type IssueRow,
   type Item,
   type Linked,
   type PullFacts,
   type PullRow,
-  type Readiness,
 } from "./work.js";
 
 // ── The tracker ──────────────────────────────────────────────────────────────
@@ -75,28 +73,38 @@ const rowOf = (issue: IssueRow) => ({
 });
 
 /**
- * What the stalled-claim rule (stalls.ts) says of an issue: since when it
- * has been stalled, or when it was released back to the board. Nothing when
- * it has neither, so a row stays short.
+ * What the stuck rule (facts.ts `stuckOf`, stalls.ts) says of an issue: since
+ * when it has been stuck, who was last on it and its fix, or when it was
+ * released back to the board. Nothing when it has neither, so a row stays
+ * short.
  */
-const stallFields = (stall: Stall | undefined | null) =>
+const stuckFields = (stall: Stall | undefined | null, fix: StuckFix | undefined) =>
   !stall
     ? {}
     : stall.releasedAt
       ? { released_at: stall.releasedAt.toISOString() }
-      : { stalled_since: stall.stalledSince.toISOString(), stalled_last_by: stall.lastBy };
+      : { stuck_since: stall.stalledSince.toISOString(), stuck_last_by: stall.lastBy, ...(fix ? { fix } : {}) };
+
 
 const linkedOf = (linked: Linked) => ({ number: linked.number, title: linked.title, kind: linked.isPull ? "pull_request" : "issue", state: linked.state });
 
 /**
- * A pull request's way to a merge, as the copy last read it: the same facts
- * and the same verdict the Pull requests tab shows. Null for one never read.
+ * A pull request's way to a merge, as the copy last read it: the facts the
+ * Pull requests page shows, and its one state (facts.ts `pullNow`). The page
+ * still draws three groups (ready, in the merge queue, not ready) until it is
+ * rebuilt (#7182): its "Not ready" is `needs_fix` and `open` here. Null for
+ * one never read.
  */
-const mergingOf = (facts: PullFacts | null, ready: Readiness | null) =>
-  facts === null
+const mergingOf = (pull: { state: PullState; facts: PullFacts | null }, fix?: StuckFix) => {
+  const { facts } = pull;
+  const stands = pullNow(pull);
+  return facts === null
     ? null
     : {
-        ...(ready ? { state: ready.state, why_not: ready.reasons } : {}),
+        // The one state of a pull request (facts.ts `pullNow`): ready_to_merge, merge_queue, needs_fix, open, draft.
+        ...(pull.state === "open" ? { state: stands.state, why_not: stands.reasons } : {}),
+        // Stuck: it needs this fix and nobody is on it.
+        ...(fix ? { fix } : {}),
         checks: facts.checks ? { passed: facts.checks.passed, failed: facts.checks.failed, running: facts.checks.running, of: facts.checks.total, failed_names: facts.checks.failedNames } : null,
         review: facts.review,
         conflicts: conflictsOf(facts) ? true : facts.mergeable === null ? null : false,
@@ -109,6 +117,7 @@ const mergingOf = (facts: PullFacts | null, ready: Readiness | null) =>
         files: facts.files,
         read_from_github: facts.readAt.toISOString(),
       };
+};
 
 /** The issue a write is for: one the copy holds, and not a pull request unless the act allows it. */
 async function target(context: ToolContext, number: number, { pulls = false }: { pulls?: boolean } = {}): Promise<Item> {
@@ -237,7 +246,7 @@ const TRACKER: Tool[] = [
     name: "list_board",
     title: "Read the board",
     description:
-      "The open issues by where they stand: in review, in progress, the backlog (most urgent first), triage, parked. Each section says how many it holds in all and lists its first rows. Name one state to read it at length. Narrow by priority, area, epic, who asked, or who is on it. An issue held with no activity past the flag time has `stalled_since`; one the console gave back to the board has `released_at`: take it up from its branch or pull request.",
+      "The open issues by where they stand: in review, in progress, the backlog (most urgent first), triage, parked. Each section says how many it holds in all and lists its first rows. Name one state to read it at length. Narrow by priority, area, epic, who asked, or who is on it. An issue whose agent has had no activity past the flag time is stuck: it has `stuck_since`, `stuck_last_by` and its `fix` (restart or give_back); one the console gave back to the board has `released_at`: take it up from its branch or pull request.",
     writes: false,
     input: {
       state: { type: "string", description: "Show this one section alone, up to 200 rows.", enum: SECTIONS, optional: true },
@@ -257,13 +266,15 @@ const TRACKER: Tool[] = [
         ...(args.on_it ? { onIt: args.on_it } : {}),
       });
       const stalls = await stallsOf(context.db, board.sections.flatMap((section) => section.rows.map((row) => row.number)));
+      // The fix needs the whole Stuck list, so it is read only when a row here is stuck.
+      const fixes = [...stalls.values()].some((stall) => !stall.releasedAt) ? await stuckFixes(context.db, context.now) : new Map<number, StuckFix>();
       return {
         copied_from_github: board.readAt?.toISOString() ?? null,
         sections: board.sections.map((section) => ({
           state: section.state,
           name: STATE_WORD[section.state],
           total: section.total,
-          issues: section.rows.map((row) => ({ ...rowOf(row), ...stallFields(stalls.get(row.number)) })),
+          issues: section.rows.map((row) => ({ ...rowOf(row), ...stuckFields(stalls.get(row.number), fixes.get(row.number)) })),
         })),
       };
     },
@@ -272,11 +283,13 @@ const TRACKER: Tool[] = [
     name: "list_pulls",
     title: "Read the pull requests",
     description:
-      "The open pull requests by whether they can merge: ready, in the merge queue, not ready (with why: failed checks by name, a conflict, changes asked for, checks still running or not started) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
+      "The open pull requests by where they stand (each group's key is its state, with underscores): ready to merge (green, review-clean, not in the merge queue), in the merge queue, needs a fix (with why: failed checks by name, a conflict, changes asked for; `fix` when it is stuck, which is one with a conflict or failed checks and nobody on it), open (it only waits: checks still running or not started, a stack below it) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
     writes: false,
     input: {},
     async run(context) {
       const board = await pullBoard(context.db, context.now);
+      // Only when a pull request here needs a job, and from the board already read.
+      const fixes = board.open.some((pull) => jobOf(pull) !== null) ? await stuckFixes(context.db, context.now, board) : new Map<number, StuckFix>();
       const row = (pull: PullRow) => ({
         number: pull.number,
         title: pull.title,
@@ -284,16 +297,17 @@ const TRACKER: Tool[] = [
         asked_by: pull.askedBy,
         closes: pull.closes,
         changed: pull.changedAt.toISOString(),
-        merging: mergingOf(pull.facts, pull.ready),
+        merging: mergingOf(pull, fixes.get(pull.number)),
         url: githubUrl(pull.number, true),
         console_url: consoleUrl(context.publicUrl, { number: pull.number, isPull: true }),
       });
-      const of = (state: Readiness["state"]) => board.open.filter((pull) => pull.ready?.state === state).map(row);
+      const of = (state: PullNow) => board.open.filter((pull) => pullNow(pull).state === state).map(row);
       return {
         copied_from_github: board.readAt?.toISOString() ?? null,
-        ready: of("ready"),
-        in_merge_queue: of("queued"),
-        not_ready: of("not_ready"),
+        ready_to_merge: of("ready_to_merge"),
+        merge_queue: of("merge_queue"),
+        needs_fix: of("needs_fix"),
+        open: of("open"),
         drafts: board.drafts.map(row),
         [`merged_in_the_last_${MERGED_DAYS}_days`]: board.mergedTotal,
       };
@@ -318,7 +332,7 @@ const TRACKER: Tool[] = [
     name: "get_issue",
     title: "Read an issue or pull request",
     description:
-      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: whether it can merge and why not, its checks with the failed ones by name, its review, whether it conflicts, and whether it is in the merge queue. An issue held with no activity has `stalled_since`, and one released back to the board has `released_at`.",
+      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: its state as list_pulls names it (ready to merge, in the merge queue, needs a fix, open) and why it is not ready, its checks with the failed ones by name, its review, whether it conflicts, and its `fix` when it is stuck. A stuck issue has `stuck_since`, `stuck_last_by` and its `fix`, and one released back to the board has `released_at`.",
     writes: false,
     input: {
       number: { ...NUMBER, description: "The issue's or pull request's number." },
@@ -328,6 +342,10 @@ const TRACKER: Tool[] = [
     async run(context, args) {
       const found = await readItem(context.db, args.number);
       if (!found) throw new NotValid(`The console's copy of GitHub has no #${args.number}.`);
+      // Its fix, when it is stuck: read only for a flagged claim, or a pull request that needs a job.
+      const stall = found.isPull ? null : await stallOf(context.db, found.number);
+      const mayBeStuck = found.isPull ? jobOf({ number: found.number, state: found.state as PullState, facts: found.facts }) !== null : Boolean(stall && !stall.releasedAt);
+      const fixes = mayBeStuck ? await stuckFixes(context.db, context.now) : new Map<number, StuckFix>();
       const body = cut(found.body ?? "", BODY_MOST);
       const read = args.comments !== false && found.comments > 0 ? await context.comments(found.number, found.comments) : null;
       const newest = read ? read.comments.slice(-COMMENTS_MOST) : [];
@@ -342,14 +360,14 @@ const TRACKER: Tool[] = [
         opened_by: found.author,
         on_it: found.claimedBy ? [...found.assignees, found.claimedBy] : found.assignees,
         done_by_hand: found.byHand,
-        ...(found.isPull ? {} : stallFields(await stallOf(context.db, found.number))),
+        ...(found.isPull ? {} : stuckFields(stall, fixes.get(found.number))),
         opened: found.createdAt.toISOString(),
         changed: found.changedAt.toISOString(),
         closed: found.closedAt?.toISOString() ?? null,
         epic: found.epic ? linkedOf(found.epic) : null,
         under_it: found.children.map(linkedOf),
         linked: found.linked.map(linkedOf),
-        ...(found.isPull ? { merging: mergingOf(found.facts, found.ready) } : {}),
+        ...(found.isPull ? { merging: mergingOf({ state: found.state as PullState, facts: found.facts }, fixes.get(found.number)) } : {}),
         description: body.text,
         ...(body.cut ? { description_cut_at: BODY_MOST } : {}),
         comment_count: found.comments,

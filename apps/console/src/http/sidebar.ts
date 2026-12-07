@@ -7,6 +7,7 @@
  * database: no GitHub call holds a page for it.
  */
 
+import { isReadyToMerge } from "../facts.js";
 import { agentsAtWork, rowsOf } from "../agent-talk.js";
 import type { Cards } from "../cards.js";
 import { CARDS_MOST } from "./card-http.js";
@@ -28,7 +29,7 @@ async function waitingStarts(db: Db): Promise<number> {
 
 /**
  * The sidebar for `person` at `now`. It lists the Agents page's first two
- * groups, "Waiting on you" then "Working" (agent-state.ts), one row per issue per
+ * groups, "Waiting on you" then "Working" (facts.ts `SESSION_STATES`), one row per issue per
  * account, so its count is theirs and never every session seen. The dot
  * says something waits on a person, and shows only to whoever can act on it.
  */
@@ -43,7 +44,7 @@ export async function readSidebar({ db, cards }: SidebarSource, person: Person, 
   // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once.
   const waiting = await waitingOn(db, person, now, undefined, new Set(open.map((card) => card.issue)));
   const rows = rowsOf(seen);
-  const running: SidebarAgent[] = [...rows.filter((row) => row.summary.group === "needs_you"), ...rows.filter((row) => row.summary.group === "working")].map((agent) => ({
+  const running: SidebarAgent[] = [...rows.filter((row) => row.summary.now === "waiting_on_you"), ...rows.filter((row) => row.summary.now === "working")].map((agent) => ({
     id: agent.id,
     label: agent.label,
     on: agent.workingOn === null ? "No issue named" : `#${agent.workingOn}${agent.title ? ` ${agent.title}` : ""}`,
@@ -59,7 +60,7 @@ export async function readSidebar({ db, cards }: SidebarSource, person: Person, 
     // Starts waiting for a slot: not a build still waiting for its yes, and not a held row.
     queue,
     // The owner's ready pull requests are in the Inbox, each its own row, so they are not counted a second time here.
-    pulls: board ? board.open.filter((pull) => pull.ready?.state === "ready").length : 0,
+    pulls: board ? board.open.filter(isReadyToMerge).length : 0,
     incident: waiting.anyIncident,
     agents: running.slice(0, SIDEBAR_AGENTS),
     moreAgents: Math.max(0, running.length - SIDEBAR_AGENTS),

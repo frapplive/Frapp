@@ -20,7 +20,8 @@ import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
 import { kindTitle, rowAsker, rowLine, type MoveTo, type Queue } from "../queue.js";
 import { atATime } from "../settings.js";
-import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { canBeStarted } from "../facts.js";
+import { NotStarted, notStartable, START_KINDS, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { QUEUE_PATH, type QueueData } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
@@ -184,7 +185,7 @@ export function createStartRoutes(host: StartHost) {
       const investigate = incident ? investigateView({ number: found.number, incident, open: true }, (await incidentFacts(db, [found.number], at)).get(found.number)) : null;
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,
       // never a refusal: read once for every account, and a failure to read it shows the page without it.
-      const ready = accounts.filter((account) => account.ready && !isLimited(account, at) && !isSilent(account));
+      const ready = accounts.filter((account) => canBeStarted(account, at));
       const warnings =
         refusal || !ready.length
           ? []
@@ -314,7 +315,7 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      // "Fix conflicts" / "Fix CI" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
+      // "Fix conflicts" / "Fix checks" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
       const fixing = posting ? /^\/pulls\/(\d{1,9})\/fix$/.exec(path) : null;
       if (fixing) {
         const form = await host.requireCsrf(request, session);

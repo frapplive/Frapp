@@ -10,7 +10,7 @@ import { storeItems } from "./github-copy.js";
 import { returnedNote } from "./http/card-pages.js";
 import { setupDialog, startState } from "./http/start-pages.js";
 import { checkIn } from "./agent-door.js";
-import { accountFlag, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { accountNeeds, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -684,8 +684,9 @@ describe("the tools for starting agents", () => {
 
     expect(await run("list_accounts", "hub")).toEqual({
       accounts: [
-        { name: "Account A", person: OWNER.login, can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, plan_room_this_hour: STARTS_AN_HOUR - ANSWER_RESERVE, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
-        { name: "Account B", person: OWNER.login, can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, plan_room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
+        // Each account's one state (facts.ts `accountState`): its task has reported no prompt version yet; Account B has no start address.
+        { name: "Account A", person: OWNER.login, state: "needs_setup", step: "prompt", can_be_started: true, working_on: [], started_in_the_last_hour: 0, room_this_hour: STARTS_AN_HOUR, plan_room_this_hour: STARTS_AN_HOUR - ANSWER_RESERVE, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
+        { name: "Account B", person: OWNER.login, state: "needs_setup", step: "no_address", can_be_started: false, working_on: [], started_in_the_last_hour: 0, room_this_hour: 0, plan_room_this_hour: 0, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, silent_since: null, usage: NO_USAGE, limit: null },
       ],
       plans_waiting: [],
     });
@@ -694,7 +695,7 @@ describe("the tools for starting agents", () => {
       "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, 'Account A', 'test', null, $1, $2, 'started', $3)",
       [OWNER.id, OWNER.login, new Date(NOON.getTime() - 11 * 60_000)],
     );
-    expect(((await run("list_accounts", "hub")).accounts as unknown[])[0]).toMatchObject({ can_be_started: false, silent_since: new Date(NOON.getTime() - 11 * 60_000).toISOString() });
+    expect(((await run("list_accounts", "hub")).accounts as unknown[])[0]).toMatchObject({ state: "not_picking_up", since: new Date(NOON.getTime() - 11 * 60_000).toISOString(), can_be_started: false, silent_since: new Date(NOON.getTime() - 11 * 60_000).toISOString() });
     await db.query("update console.agent_starts set taken_at = created_at");
 
     const planned = await run("start_agent", "hub", { issue: 1, kind: "plan" });
@@ -1020,15 +1021,15 @@ describe("the pages for starting agents", () => {
 
     const frozen = await read("/issues/5");
     // The first thing under the title says it is stalled, whose it is, and what can be done; nothing spins.
-    const top = frozen.text.indexOf("Stalled: Account B, no activity for 25 hours.");
+    const top = frozen.text.indexOf("Stuck: Account B, no activity for 25 hours.");
     expect(top).toBeGreaterThan(-1);
     expect(top).toBeLessThan(frozen.text.indexOf("opened this"));
     // Released from here, since the Inbox stopped listing stalls (#7076), or another agent started from the Agents section.
     expect(frozen.html).toMatch(/<div class="grp now">[\s\S]*?<form method="post" action="\/inbox\/stalls\/5\/release" data-once>[\s\S]*?>Release it<\/button><\/form><a class="btn gh sm" href="#agents">Start another agent<\/a>/);
     expect(frozen.html).not.toContain('class="s run"');
     // The State block: Stalled leads, and the board's label is a small fact under it, never with the running symbol.
-    const state = frozen.text.slice(frozen.text.indexOf("State Stalled"));
-    expect(state).toMatch(/^State Stalled since .* On the board: In progress, changed /);
+    const state = frozen.text.slice(frozen.text.indexOf("State Stuck"));
+    expect(state).toMatch(/^State Stuck since .* On the board: In progress, changed /);
 
     // A stalled claim is not live: the start goes straight through.
     const first = await post("/issues/5/start", { kind: "plan", account: `${OWNER.id}:Account A` });
@@ -1255,40 +1256,40 @@ describe("the pages for starting agents", () => {
   });
 });
 
-describe("what an account needs of its person (#6879, `accountFlag`)", () => {
+describe("what an account needs of its person (#6879, `accountNeeds`)", () => {
   const healthy = { label: "Account A", ready: true, signedIn: true, refusedFor: null, silentSince: null, promptVersion: PROMPT_VERSION };
 
   it("is nothing for a healthy account", () => {
-    expect(accountFlag(healthy)).toBeNull();
+    expect(accountNeeds(healthy)).toBeNull();
   });
 
   it("is one flag for each case, with the one place that puts it right", () => {
-    expect(accountFlag({ ...healthy, ready: false })).toEqual({ kind: "no_address", words: "Set up starting", fix: { label: "Set up", href: "/settings/accounts/setup?label=Account+A", outside: false } });
-    expect(accountFlag({ ...healthy, signedIn: false })).toEqual({ kind: "signed_out", words: "Sign this account in to the console again: reconnect the console's connector in Claude", fix: { label: "MCP gateway", href: "/settings/gateway", outside: false } });
-    expect(accountFlag({ ...healthy, refusedFor: "http_401" })).toMatchObject({ kind: "start_refused", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A" } });
-    expect(accountFlag({ ...healthy, refusedFor: "http_401" })?.words).toBe("Anthropic did not take the token. Make a new one in this account");
+    expect(accountNeeds({ ...healthy, ready: false })).toEqual({ kind: "no_address", words: "Set up starting", fix: { label: "Set up", href: "/settings/accounts/setup?label=Account+A", outside: false } });
+    expect(accountNeeds({ ...healthy, signedIn: false })).toEqual({ kind: "signed_out", words: "Sign this account in to the console again: reconnect the console's connector in Claude", fix: { label: "MCP gateway", href: "/settings/gateway", outside: false } });
+    expect(accountNeeds({ ...healthy, refusedFor: "http_401" })).toMatchObject({ kind: "start_refused", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A" } });
+    expect(accountNeeds({ ...healthy, refusedFor: "http_401" })?.words).toBe("Anthropic did not take the token. Make a new one in this account");
     // Other failures only storing the address or token again puts right say their own reason, with the same fix.
-    expect(accountFlag({ ...healthy, refusedFor: "token_unreadable" })).toMatchObject({ kind: "start_refused", words: "The stored token can no longer be read. Store it again", fix: { label: "Replace" } });
-    expect(accountFlag({ ...healthy, refusedFor: "http_404" })?.words).toBe("Anthropic has no task at that address");
-    expect(accountFlag({ ...healthy, silentSince: NOON })).toMatchObject({ kind: "silent", fix: { label: "Claude tasks", href: "https://claude.ai/code/routines", outside: true } });
-    expect(accountFlag({ ...healthy, silentSince: NOON })?.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
-    expect(accountFlag({ ...healthy, promptVersion: null })).toMatchObject({ kind: "prompt", words: "Saved prompt is out of date" });
-    expect(accountFlag({ ...healthy, promptVersion: PROMPT_VERSION - 1 })?.kind).toBe("prompt");
+    expect(accountNeeds({ ...healthy, refusedFor: "token_unreadable" })).toMatchObject({ kind: "start_refused", words: "The stored token can no longer be read. Store it again", fix: { label: "Replace" } });
+    expect(accountNeeds({ ...healthy, refusedFor: "http_404" })?.words).toBe("Anthropic has no task at that address");
+    expect(accountNeeds({ ...healthy, silentSince: NOON })).toMatchObject({ kind: "silent", fix: { label: "Claude tasks", href: "https://claude.ai/code/routines", outside: true } });
+    expect(accountNeeds({ ...healthy, silentSince: NOON })?.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
+    expect(accountNeeds({ ...healthy, promptVersion: null })).toMatchObject({ kind: "prompt", words: "Saved prompt is out of date" });
+    expect(accountNeeds({ ...healthy, promptVersion: PROMPT_VERSION - 1 })?.kind).toBe("prompt");
   });
 
   it("is the earliest step of setting one up when several apply, since fixing it may clear the rest", () => {
     const everything = { label: "Account A", ready: true, signedIn: false, refusedFor: "http_401", silentSince: NOON, promptVersion: null };
-    expect(accountFlag({ ...everything, ready: false })?.kind).toBe("no_address");
-    expect(accountFlag(everything)?.kind).toBe("signed_out");
-    expect(accountFlag({ ...everything, signedIn: true })?.kind).toBe("start_refused");
-    expect(accountFlag({ ...everything, signedIn: true, refusedFor: null })?.kind).toBe("silent");
-    expect(accountFlag({ ...everything, signedIn: true, refusedFor: null, silentSince: null })?.kind).toBe("prompt");
+    expect(accountNeeds({ ...everything, ready: false })?.kind).toBe("no_address");
+    expect(accountNeeds(everything)?.kind).toBe("signed_out");
+    expect(accountNeeds({ ...everything, signedIn: true })?.kind).toBe("start_refused");
+    expect(accountNeeds({ ...everything, signedIn: true, refusedFor: null })?.kind).toBe("silent");
+    expect(accountNeeds({ ...everything, signedIn: true, refusedFor: null, silentSince: null })?.kind).toBe("prompt");
   });
 
   it("names no token or address in what it says", () => {
     const label = "Account A";
     for (const over of [{ ready: false }, { signedIn: false }, { refusedFor: "http_401" }, { silentSince: NOON }, { promptVersion: null }]) {
-      const flag = accountFlag({ ...healthy, label, ...over });
+      const flag = accountNeeds({ ...healthy, label, ...over });
       expect(JSON.stringify(flag)).not.toMatch(/trig_|sk-ant|Bearer|api\.anthropic\.com/);
     }
   });

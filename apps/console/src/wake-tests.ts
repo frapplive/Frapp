@@ -1,7 +1,7 @@
 /**
  * The console tests a silent account by itself (#7347, step 1).
  *
- * An account stops being chosen once a start in it goes untaken (starts.ts `isSilent`, #7087), and only a check-in from the
+ * An account stops being chosen once a start in it goes untaken (facts.ts `notPickingUp`, #7087), and only a check-in from the
  * account clears that. When the account went silent because it hit its usage limit and nothing of it was paused mid-work, no
  * session is left to check in after the reset, and the queue's waiting rows stayed put for up to a day (rows 57 and 58,
  * 2026-12-07). Here the console sends such an account a test start, on the rule in starts.ts `nextTest`. The test's check-in

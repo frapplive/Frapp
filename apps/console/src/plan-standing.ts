@@ -17,18 +17,15 @@
  * - `waits`: anything else. Its card is open, or it has none, or its build
  *   was given back and needs a yes again. Only this one is "on a person".
  *
- * Only SQL and words here, and no import of queue.ts, so starts.ts and
- * agent-talk.ts can both read it without a cycle.
+ * Only SQL here, and no import of queue.ts, so starts.ts and agent-talk.ts can
+ * both read it without a cycle. The standing itself, the rule that draws it
+ * from these columns (`standingOf`) and its words are facts.ts's, with every
+ * other state word (#7175); they are passed on from here for the readers.
  */
 
 import type { Db } from "./db.js";
 
-export type PlanStanding =
-  | { kind: "waits" }
-  | { kind: "queued"; row: number; place: number }
-  | { kind: "held"; row: number }
-  | { kind: "starting"; row: number }
-  | { kind: "no_build" };
+export { standingOf, standingWords, waitsForYes, WAITS, type PlanStanding, type StandingRecord } from "./facts.js";
 
 /** True when `c`, an answered card, was answered with something that starts no build: typed words, or an option that does not build. */
 export const NO_BUILD_ANSWER = "(c.answer_text is not null or (c.answer_option is not null and not coalesce((c.options -> c.answer_option::int ->> 'builds')::boolean, false)))";
@@ -66,37 +63,3 @@ export async function buildInLine(db: Db, plan: number): Promise<{ row: number; 
 
 /** The columns `standingOf` reads, from `STANDING_JOIN`. */
 export const STANDING_COLUMNS = "sq.id as line_row, sq.state as line_state, sq.place as line_place, sc.state as card_state, sc.no_build as card_no_build";
-
-export interface StandingRecord {
-  line_row: string | number | null;
-  line_state: string | null;
-  line_place: string | number | null;
-  card_state: string | null;
-  card_no_build: boolean | null;
-}
-
-/** Where a waiting plan stands, from the columns above. */
-export function standingOf(record: StandingRecord): PlanStanding {
-  const row = Number(record.line_row);
-  if (record.line_state === "waiting") return { kind: "queued", row, place: Math.max(1, Number(record.line_place ?? 1)) };
-  if (record.line_state === "starting") return { kind: "starting", row };
-  if (record.line_state === "held") return { kind: "held", row };
-  // A row waiting for a yes beside a card answered with no build is a build given back since (starts.ts `giveBack`): it needs a yes again.
-  if (record.card_state === "answered" && record.card_no_build === true && record.line_state !== "needs_yes") return { kind: "no_build" };
-  return { kind: "waits" };
-}
-
-export const WAITS: PlanStanding = { kind: "waits" };
-
-/** True when the plan waits on a person: nobody has said yes, or the yes has to be given again. */
-export const waitsForYes = (standing: PlanStanding | null | undefined) => (standing ?? WAITS).kind === "waits";
-
-/** The standing as a symbol (one of the pages' status symbols, pages.ts `Symbol`) and a short label, the same on every page. */
-export function standingWords(plan: number, standing: PlanStanding | null | undefined): { words: string; symbol: "wt" | "hand" | "run" | "off" } {
-  const at = standing ?? WAITS;
-  if (at.kind === "queued") return { words: `Build queued, place ${at.place}`, symbol: "wt" };
-  if (at.kind === "held") return { words: "Build held in the queue", symbol: "hand" };
-  if (at.kind === "starting") return { words: "Build starting", symbol: "run" };
-  if (at.kind === "no_build") return { words: "Closed, no build", symbol: "off" };
-  return { words: `Plan ${plan} waits for a yes`, symbol: "wt" };
-}

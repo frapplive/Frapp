@@ -19,10 +19,10 @@
  * makes one short session.
  */
 
-import { SESSION_ID } from "./agent-state.js";
+import { SESSION_ID } from "./agent-talk.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
-import type { FixJob } from "./fix-jobs.js";
+import type { FixJob } from "./facts.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
@@ -142,7 +142,7 @@ const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
  * - `get_start`: the session that called get_start for it (starts.ts `steps`
  *   records it for every kind).
  * - `link`: the checked-in link names the start's Claude session, as text, or
- *   by the `session_…` id both carry (agent-state.ts `sessionKey`).
+ *   by the `session_…` id both carry (agent-talk.ts `sessionKey`).
  * - `account_and_issue`: a session of the start's account, checked in on the
  *   start's issue, that began after the start was made and before the next
  *   start Anthropic took on that issue in that account. It is the tie for a

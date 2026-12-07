@@ -7,7 +7,8 @@ import { checksOf, DUE_AT_MOST, queuedIn, reviewOf } from "./github-pulls.js";
 import { copyLines } from "./http/pages.js";
 import { pullAnswers, pullFixture, SHA, type PullFixture } from "./testing/fake-github.js";
 import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
-import { item, pullBoard, readinessOf, type PullFacts } from "./work.js";
+import { readinessOf } from "./facts.js";
+import { item, pullBoard, type PullFacts } from "./work.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const later = (minutes: number, from = NOON) => new Date(from.getTime() + minutes * 60_000);

@@ -153,7 +153,7 @@ describe("the sidebar", () => {
     ]);
     const side = sidebarOf(await (await browser.get("/issues")).text());
     const rows = [...side.matchAll(/<a class="sbr" href="\/agents\/(\w+)"[\s\S]*?<\/a>/g)].map((match) => ({ id: match[1]?.[0], text: textOf(match[0]).trim(), dot: match[0].includes('class="sbd"') }));
-    // What needs a person comes first, then what is working (agent-state.ts groups).
+    // What needs a person comes first, then what is working (facts.ts `SESSION_STATES`).
     expect(rows).toEqual([
       { id: "b", text: "Paul Personal No issue named", dot: true },
       { id: "c", text: "Frapp Devs Admin #6875", dot: true },
