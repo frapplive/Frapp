@@ -26,8 +26,8 @@ const QUEUE: QueueData = {
   atATime: 5,
   owner: true,
   running: [
-    { start: 1, row: 7, kind: "Build", issue: 7179, title: "The Queue page", issueHref: "/issues/7179", account: "Frapp Devs Admin", words: "Working", symbol: "run", agentHref: "/agents/abc" },
-    { start: 2, row: 8, kind: "Plan", issue: 7180, title: "Agents page", issueHref: "/issues/7180", account: "Paul Personal", words: "Starting", symbol: "run", agentHref: null },
+    { start: 1, row: 7, kind: "Build", issue: 7179, title: "The Queue page", issueHref: "/issues/7179", account: "Frapp Devs Admin", words: "Working", symbol: "run", reason: null, actions: [], lastSeenAt: "2026-12-07T20:44:00.000Z", agentHref: "/agents/abc" },
+    { start: 2, row: 8, kind: "Plan", issue: 7180, title: "Agents page", issueHref: "/issues/7180", account: "Paul Personal", words: "Starting", symbol: "run", reason: null, actions: [], lastSeenAt: null, agentHref: null },
   ],
   line: [waiting(11, 6), waiting(12, 7), waiting(13, 8)],
 };
@@ -40,6 +40,11 @@ async function opened(data: QueueData = QUEUE, at = "/queue", refuse?: { status:
     const now = reads["/queue.json"] as QueueData;
     const moving = /^\/queue\/(\d+)\/move$/.exec(path);
     const removing = /^\/queue\/(\d+)\/cancel$/.exec(path);
+    const releasing = /^\/queue\/start\/(\d+)\/release$/.exec(path);
+    if (releasing) {
+      reads["/queue.json"] = { ...now, running: now.running.filter((tile) => tile.start !== Number(releasing[1])) };
+      return { status: 200, body: { ok: true, notice: `Released start ${releasing[1]}. Kept branch claude/x and PR #7319. Its slot is free; if its session calls again, it carries on.` } };
+    }
     if (moving) {
       const to = form.get("to");
       const place = to === "before" ? ({ to, before: Number(form.get("before")) } as const) : to === "end" ? ({ to } as const) : ({ to: "top" } as const);
@@ -73,8 +78,8 @@ describe("the Queue page", () => {
     const tiles = [...document.querySelectorAll(".tile")];
     expect(tiles).toHaveLength(5);
     expect(tiles.map((tile) => tile.textContent)).toEqual([
-      "#7179 The Queue pageBuild · Frapp Devs Admin · Working",
-      "#7180 Agents pagePlan · Paul Personal · Starting",
+      "#7179 The Queue pageBuild · Frapp Devs AdminWorking",
+      "#7180 Agents pagePlan · Paul PersonalStarting",
       "Free slot",
       "Free slot",
       "Free slot",
@@ -256,6 +261,44 @@ describe("the Queue page", () => {
     // What the Queue does not show changes nothing here.
     act(() => stream.send("changed", { areas: ["playbook"] }));
     expect(asked.filter((one) => one === "/queue.json")).toHaveLength(2);
+  });
+
+  it("draws a stuck tile's reason and Release, and Release on no tile that is working", async () => {
+    const stuck: QueueData["running"][number] = {
+      start: 3,
+      row: 9,
+      kind: "Build",
+      issue: 3984,
+      title: "Stuck build",
+      issueHref: "/issues/3984",
+      account: "Burner",
+      words: "Not picked up",
+      symbol: "bad",
+      reason: "Burner has not picked up a start since December 7 at 3:10 PM.",
+      actions: ["release"],
+      lastSeenAt: null,
+      agentHref: null,
+    };
+    await opened({ ...QUEUE, running: [...QUEUE.running, stuck] });
+    const tiles = [...document.querySelectorAll(".tile")];
+    expect(tiles[2]?.textContent).toBe("#3984 Stuck buildBuild · BurnerNot picked upBurner has not picked up a start since December 7 at 3:10 PM.Release");
+    expect(screen.getAllByRole("button", { name: /^Release/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Release the slot of Build on #3984 Stuck build"]);
+  });
+
+  it("releases a stuck tile: posts, says what was kept, and draws the slot free", async () => {
+    const stuck = { ...QUEUE.running[1]!, start: 3, row: 9, words: "Did not check in", symbol: "bad" as const, reason: "Sent at Dec 7, 15:00. No session of it has reached the console.", actions: ["release" as const] };
+    const { asked } = await opened({ ...QUEUE, running: [QUEUE.running[0]!, stuck] });
+    fireEvent.click(screen.getByRole("button", { name: /^Release/ }));
+    expect((await screen.findByRole("status")).textContent).toBe("Released start 3. Kept branch claude/x and PR #7319. Its slot is free; if its session calls again, it carries on.");
+    await waitFor(() => expect(document.querySelectorAll(".tile.free")).toHaveLength(4));
+    expect(posts(asked)).toEqual(["POST /queue/start/3/release"]);
+  });
+
+  it("says why when a release is refused", async () => {
+    const stuck = { ...QUEUE.running[1]!, start: 3, actions: ["release" as const] };
+    await opened({ ...QUEUE, running: [stuck] }, "/queue", { status: 409, problem: "Only a stuck start is released: this one is not stuck." });
+    fireEvent.click(screen.getByRole("button", { name: /^Release/ }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not released. Only a stuck start is released: this one is not stuck.");
   });
 
   it("says so when the console does not answer", async () => {

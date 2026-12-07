@@ -65,10 +65,14 @@ export interface QueueRow {
   /** The connection's name when an agent asked, else null: a person on a page. */
   byAgent: string | null;
   after: number | null;
+  /** True once `after` happened, or when there is none (`AFTER_MET`). */
+  afterMet: boolean;
+  /** The open pull request that closes `after`, when there is one: what the row waits to merge. */
+  afterPull: number | null;
   state: QueueState;
   reason: string | null;
   startId: number | null;
-  /** Its place among the rows still in line, 1 first; null once it has left the line. */
+  /** Its place among the rows that wait only for a slot, 1 first; null for any other (one whose `after` has not happened, say). */
   place: number | null;
   /** The open card of the plan a build waits on a yes for; null for any other row, or once the card is answered. */
   card: number | null;
@@ -97,32 +101,26 @@ export interface Queue {
   nudge(): void;
   /** Takes a row out of the line. Its asker or the owner may. False when it was no longer in line. */
   cancel(id: number, who: { githubId: number; login: string; owner: boolean }): Promise<boolean>;
+  /**
+   * Frees the slot a start holds (#7353): it stops counting as running, and the line runs. Nothing on GitHub is touched, and a
+   * session of it that calls again carries on as before. Its asker or the owner may. Null when it holds no slot to free.
+   */
+  release(start: number, who: { githubId: number; login: string; owner: boolean }): Promise<Released | null>;
 }
 
-/** "Waiting for a free slot, number 2 in line.": the one sentence for a waiting row. */
-const waitingWords = (place: number) => `Waiting for a free slot, number ${place} in line.`;
-
-/** What a row of the line says of itself, wherever it is drawn: the Queue page and an issue's page. */
-export const rowWords = (row: Pick<QueueRow, "state" | "place">) =>
-  row.state === "needs_yes"
-    ? "Needs your yes"
-    : row.state === "held"
-      ? "Held"
-      : row.state === "starting"
-        ? "Starting now"
-        : row.place !== null
-          ? waitingWords(row.place)
-          : "Waiting for a free slot.";
+/** What a release kept: the branch its session was on and that branch's pull request, when there are any. */
+export interface Released {
+  start: number;
+  issue: number | null;
+  branch: string | null;
+  pull: number | null;
+}
 
 /** "Plan", "Fix", "Investigation": a kind's word (starts.ts `kindWord`) as a row or a tile leads with it. */
 export const kindTitle = (kind: AnyKind) => {
   const word = kindWord(kind);
   return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
 };
-
-/** A row's whole line of words: what it says of itself, the issue it waits after, and why it still waits. */
-export const rowLine = (row: Pick<QueueRow, "state" | "place" | "after" | "reason">) =>
-  `${rowWords(row)}${row.after !== null ? ` · After #${row.after}` : ""}${row.state === "waiting" && row.reason ? ` · ${row.reason}` : ""}`;
 
 /** Who asked for a row: the person, and their Claude account's name when an agent asked for them. */
 export const rowAsker = (row: Pick<QueueRow, "by" | "byAgent">) => (row.byAgent ? `${row.by} (${row.byAgent})` : row.by);
@@ -189,16 +187,17 @@ const STOPPED = "(coalesce(g.state, '') in ('done', 'limit_hit', 'blocked') or (
  * session (the one that called last) called within that time, has not stopped
  * (`STOPPED`), and its work is not over (starts.ts `WORK_NOT_OVER`: its issue
  * open, its pull request not merged or closed) nor waiting only for the merge
- * queue. The newest session decides alone (#7196): after a reconnect the old
+ * queue, and nobody released it (#7353). The newest session decides alone (#7196): after a reconnect the old
  * session's row still says working, and must not keep the slot once the new
  * one said done. $1 is the silent cutoff, $2 the RUNNING_DAYS one.
  */
 const RUNNING_STARTS =
-  "select s.id, s.kind, s.issue, i.title, s.account_label, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
-  "g.id as session, g.last_seen_at, g.state, g.tied_by " +
-  "from console.agent_starts s left join console.github_items i on i.number = s.issue left join lateral (" +
+  "select s.id, s.kind, s.issue, i.title, s.account_github_id, s.account_label, s.by_github_id, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
+  "g.id as session, g.last_seen_at, g.state, g.tied_by, l.until as limit_until " +
+  "from console.agent_starts s left join console.github_items i on i.number = s.issue " +
+  "left join console.account_limits l on l.github_id = s.account_github_id and l.label = s.account_label left join lateral (" +
   `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +
-  ") g on true where s.outcome = 'started' and s.kind <> 'test' and s.created_at >= $2 and (" +
+  ") g on true where s.outcome = 'started' and s.kind <> 'test' and s.created_at >= $2 and s.released_at is null and (" +
   "(g.id is null and s.created_at >= $1) " +
   `or (g.id is not null and g.last_seen_at >= $1 and not ${STOPPED} and ${WORK_NOT_OVER} and not ${QUEUED_PULL})) order by s.id`;
 
@@ -212,11 +211,16 @@ export interface RunningStart {
   /** The issue's title; null when it has none or the console has not read it. */
   title: string | null;
   account: string;
+  accountGithubId: number;
+  /** Who asked for it: with the owner, the one person who may release it. */
+  byGithubId: number;
   startedAt: Date;
   /** The row of the line it was started from; null for a start made before the queue. */
   row: number | null;
   /** Its newest session; null while none has reached the console: it then holds its slot until `until`. */
   session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
+  /** While this is ahead, its account is at its usage limit (usage.ts): a tile with a session says it is paused. */
+  limitUntil: Date | null;
   /** When a start with no session yet stops holding its slot. */
   until: Date;
   /** One sentence a person or an agent reads in queue_list. */
@@ -249,6 +253,8 @@ interface QueueRecord {
   job: FixJob | null;
   may_queue: boolean | null;
   after_issue: number | null;
+  after_met: boolean | null;
+  after_pull: number | string | null;
   state: QueueState;
   reason: string | null;
   start_id: string | number | null;
@@ -257,9 +263,12 @@ interface QueueRecord {
   card: string | number | null;
 }
 
-/** Its place counts only the rows the runner will start: a build waiting for a yes, or a held row, has none. */
+/** Its place counts only the rows the runner will start: a build waiting for a yes, a held row, or one waiting after an issue still open, has none. */
 const SELECT =
-  "select q.*, i.title, case when q.state in ('waiting', 'starting') then row_number() over (partition by q.state in ('waiting', 'starting') order by q.position, q.id) end as place, " +
+  `select q.*, i.title, ${AFTER_MET} as after_met, ` +
+  "(select min(p.number) from console.github_items p where q.after_issue is not null and p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[q.after_issue])) as after_pull, " +
+  // A row whose `after` has not happened waits on that, not on a slot, so it takes no place.
+  `case when q.state in ('waiting', 'starting') and ${AFTER_MET} then row_number() over (partition by q.state in ('waiting', 'starting') and ${AFTER_MET} order by q.position, q.id) end as place, ` +
   // The card a build's yes is given on (the newest open one of its plan), as starts.ts reads a plan's card.
   "case when q.state = 'needs_yes' then (select c.id from console.agent_cards c where c.plan_id = q.plan_id and c.state = 'open' order by c.id desc limit 1) end as card " +
   "from console.agent_queue q left join console.github_items i on i.number = q.issue ";
@@ -277,10 +286,12 @@ const toRow = (row: QueueRecord): QueueRow => ({
   byGithubId: Number(row.by_github_id),
   byAgent: row.by_connection_id !== null ? row.by_label : null,
   after: row.after_issue,
+  afterMet: row.after_met !== false,
+  afterPull: num(row.after_pull),
   state: row.state,
   reason: row.reason,
   startId: num(row.start_id),
-  place: row.state === "waiting" || row.state === "starting" ? num(row.place) : null,
+  place: (row.state === "waiting" || row.state === "starting") && row.after_met !== false ? num(row.place) : null,
   card: num(row.card),
   createdAt: new Date(row.created_at),
 });
@@ -325,9 +336,12 @@ export function createQueue({
       kind: AnyKind;
       issue: number | null;
       title: string | null;
+      account_github_id: string | number;
       account_label: string;
+      by_github_id: string | number;
       created_at: Date | string;
       queue_row: string | number | null;
+      limit_until: Date | string | null;
       session: string | null;
       last_seen_at: Date | string | null;
       state: string | null;
@@ -343,7 +357,10 @@ export function createQueue({
         issue: row.issue,
         title: row.title,
         account: row.account_label,
+        accountGithubId: Number(row.account_github_id),
+        byGithubId: Number(row.by_github_id),
         startedAt,
+        limitUntil: row.limit_until === null ? null : new Date(row.limit_until),
         row: num(row.queue_row),
         session,
         until,
@@ -483,7 +500,7 @@ export function createQueue({
       if (!next.named && (full.any || (steps && full.steps))) continue;
       if (running >= cap) break;
       const { rows } = await db.query<QueueRecord>(
-        "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::bigint as place, null::bigint as card",
+        "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::boolean as after_met, null::bigint as after_pull, null::bigint as place, null::bigint as card",
         [next.id, now()],
       );
       const row = rows[0];
@@ -772,6 +789,29 @@ export function createQueue({
       await audit(db, "queue_cancelled", who, { row: id, kind: rows[0].kind, issue: rows[0].issue });
       changed();
       return true;
+    },
+    async release(start, who) {
+      const holding = (await runningStarts()).find((one) => one.start === start);
+      if (!holding || (!who.owner && holding.byGithubId !== who.githubId)) return null;
+      const { rows } = await db.query<{ id: string | number }>(
+        "update console.agent_starts set released_at = $2, released_by_login = $3 where id = $1 and released_at is null returning id",
+        [start, now(), who.login],
+      );
+      if (!rows[0]) return null;
+      // What was kept: the branch its tied session checked in on, and that branch's pull request, else the open one that closes its issue.
+      const { rows: kept } = await db.query<{ branch: string | null; pull: number | string | null }>(
+        "select g.branch, coalesce(" +
+          "(select max(d.number) from console.github_pulls d join console.github_items p on p.number = d.number and p.is_pull where g.branch is not null and d.head_ref = g.branch and p.state = 'open'), " +
+          "(select min(p.number) from console.github_items p where $1::int is not null and p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[$1::int]))) as pull " +
+          "from (select $2::text as id) w left join console.agent_sessions g on g.id = w.id",
+        [holding.issue, holding.session?.id ?? null],
+      );
+      const released: Released = { start, issue: holding.issue, branch: kept[0]?.branch ?? null, pull: num(kept[0]?.pull ?? null) };
+      await audit(db, "start_released", who, { start, kind: holding.kind, issue: holding.issue, account: holding.account, branch: released.branch, pull: released.pull });
+      changed();
+      // The slot it held is free: the next row takes it.
+      nudge();
+      return released;
     },
   };
 }

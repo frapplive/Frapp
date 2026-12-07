@@ -9,7 +9,7 @@
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
 import { madeBy } from "../agent-talk.js";
-import { isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime } from "../facts.js";
+import { isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime, queueRowLine, queueRowWords } from "../facts.js";
 import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -36,7 +36,7 @@ import {
 } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { standingWords } from "../plan-standing.js";
-import { kindTitle, rowAsker, rowLine, rowWords, type QueueRow } from "../queue.js";
+import { kindTitle, rowAsker, type QueueRow } from "../queue.js";
 import { agentRow } from "./agent-view-pages.js";
 import { accountAnchor, copyPrompt, flagStatus } from "./prompt-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
@@ -144,14 +144,14 @@ const promptSection = (title: string, frame: (code: string) => string) =>
  * the Queue page (web/pages/queue.tsx).
  */
 function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back }: { cancel: boolean; back: string }): string {
-  const words = rowWords(row);
+  const words = queueRowWords(row);
   const press =
     cancel && row.state !== "starting"
       ? post(session, `/queue/${row.id}/cancel`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">Cancel</button>`, " data-once")
       : "";
   return (
     `<div class="r t${press ? " ac" : ""}" id="queue-${row.id}">${status(row.state === "starting" ? "run" : "wt", words)}<div class="bx"><div class="tt el">${escapeHtml(kindTitle(row.kind))}</div>` +
-    `<div class="mt el">${escapeHtml(rowLine(row))} · ${escapeHtml(rowAsker(row))} · ${escapeHtml(agoInline(row.createdAt, now))}</div></div>${press}</div>`
+    `<div class="mt el">${escapeHtml(queueRowLine(row))} · ${escapeHtml(rowAsker(row))} · ${escapeHtml(agoInline(row.createdAt, now))}</div></div>${press}</div>`
   );
 }
 

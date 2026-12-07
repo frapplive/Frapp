@@ -819,6 +819,75 @@ describe("the start queue", () => {
     });
   });
 
+  describe("what the Queue page says, and Release (#7353)", () => {
+    it("says what a row waits on: a row after an open issue has no place, and the pull request that closes it is named", async () => {
+      const { db, queue, plan } = await desk();
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      startedId(await plan(1));
+      await plan(2, { after: 9 });
+      await plan(3, { after: 8 });
+      await plan(4);
+      // #9 has an open pull request that closes it; #8 has none.
+      await storeItems(db, [issue(31, { title: "Pull 31", pull_request: { merged_at: null }, body: "Fixes #9" } as never)], NOON);
+      expect((await queue.line()).map((row) => [row.issue, row.place, row.after, row.afterMet, row.afterPull])).toEqual([
+        [2, null, 9, false, 31],
+        [3, null, 8, false, null],
+        // Only the row that waits for a slot alone is numbered.
+        [4, 1, null, true, null],
+      ]);
+      // Once #8 closes, its row waits for a slot too, and takes its place.
+      await db.query("update console.github_items set state = 'closed' where number = 8");
+      expect((await queue.line()).map((row) => [row.issue, row.place, row.afterMet])).toEqual([
+        [2, null, false],
+        [3, 1, true],
+        [4, 2, true],
+      ]);
+    });
+
+    it("carries the account's usage limit on a running start", async () => {
+      const { db, queue, plan } = await desk();
+      const first = startedId(await plan(1));
+      await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $3, $2, 'octo')", [OWNER.id, new Date(NOON.getTime() + 3_600_000), NOON]);
+      expect((await queue.runningStarts()).find((one) => one.start === first)).toMatchObject({ limitUntil: new Date(NOON.getTime() + 3_600_000), accountGithubId: OWNER.id, byGithubId: OWNER.id });
+    });
+
+    it("frees a released start's slot so the next row starts, keeps its branch and pull request, and writes it down", async () => {
+      const { db, queue, plan, fired, checkedIn, tick } = await desk();
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      await checkedIn(first, "working", 1);
+      await db.query("update console.agent_sessions set branch = 'claude/one' where id = $1", [`mcp-${first}`]);
+      await storeItems(db, [issue(41, { title: "Pull 41", pull_request: { merged_at: null }, body: "Fixes #1" } as never)], NOON);
+      await db.query(
+        "insert into console.github_pulls (number, head_sha, head_ref, base_ref, mergeable, mergeable_state, auto_merge, checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) values (41, $1, 'claude/one', 'main', true, 'clean', false, 1, 1, 0, 0, '[]'::jsonb, 'none', false, $2, $2)",
+        ["b".repeat(40), NOON],
+      );
+      tick(30);
+      // Someone else's press frees nothing.
+      expect(await queue.release(first, { githubId: 999, login: "someone", owner: false })).toBeNull();
+      expect(fired).toHaveLength(1);
+      expect(await queue.release(first, { ...owner, owner: true })).toEqual({ start: first, issue: 1, branch: "claude/one", pull: 41 });
+      await queue.runOnce();
+      expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([1, 2]);
+      expect((await queue.runningStarts()).map((one) => one.start)).not.toContain(first);
+      // Its session calling again takes no slot back, and a second release has nothing to free.
+      await checkedIn(first, "working", 1);
+      expect((await queue.runningStarts()).map((one) => one.start)).not.toContain(first);
+      expect(await queue.release(first, { ...owner, owner: true })).toBeNull();
+      const { rows } = await db.query<{ action: string; detail: Record<string, unknown> }>("select action, detail from console.audit_log where action = 'start_released'");
+      expect(rows).toEqual([{ action: "start_released", detail: { start: first, kind: "plan", issue: 1, account: "Account A", branch: "claude/one", pull: 41 } }]);
+    });
+
+    it("lets the start's asker release it, and says it had no branch or pull request when it had none", async () => {
+      const { queue } = await desk();
+      const asker = { githubId: 4242, login: "asker" };
+      const made = await queue.add({ kind: "plan", issue: 1, account: null, by: asker });
+      const id = startedId(made);
+      expect(await queue.release(id, { ...asker, owner: false })).toEqual({ start: id, issue: 1, branch: null, pull: null });
+    });
+  });
+
   it("runs as many at a time as the owner sets", async () => {
     const { db, queue, plan } = await desk();
     await setAtATime(db, { ...owner, owner: true }, 2, NOON);

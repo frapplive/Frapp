@@ -620,6 +620,122 @@ export function startNow(start: { inQueue: boolean; sentAt: Date | null; session
   return start.sentAt && isLive(start.sentAt, now) ? "on_its_way" : "finished";
 }
 
+// ── Queue ────────────────────────────────────────────────────────────────────
+
+/**
+ * What a slot's tile on the Queue page says of the start holding it (#7353).
+ * It reads the start's tie to its session (queue.ts `runningStarts`, #7196),
+ * never whether the Agents page happens to list that session.
+ */
+export const QUEUE_TILES = ["starting", "working", "waiting_for_review", "paused", "not_picked_up", "no_activity", "did_not_check_in"] as const;
+export type QueueTile = (typeof QUEUE_TILES)[number];
+
+/** A tile's lead word. "Working" and "No activity" add a time, "Paused" when it carries on. */
+export const QUEUE_TILE_WORD: Record<QueueTile, string> = {
+  starting: "Starting",
+  working: "Working",
+  // A build that checked in waiting for review watches its pull request's checks, and keeps its slot while it does (#7292).
+  waiting_for_review: "Watching its pull request",
+  paused: "Paused by usage limit",
+  not_picked_up: "Not picked up",
+  no_activity: "No activity",
+  did_not_check_in: "Did not check in",
+};
+
+/** The tiles that are stuck: they say why in one line, and offer Release. A tile that is working never does. */
+export const STUCK_TILES: readonly QueueTile[] = ["not_picked_up", "no_activity", "did_not_check_in"];
+
+/** What a stuck tile offers. Nudge is step 2 of #7353. */
+export type TileAction = "release";
+
+/** What `queueTileOf` reads of a start that holds a slot. */
+export interface TileFacts {
+  /** When Anthropic was asked to start it. */
+  sentAt: Date;
+  /** The session it is tied to (#7196); null while none has reached the console. */
+  session: { lastSeenAt: Date; state: string | null } | null;
+  /** While this is ahead, its account is at its usage limit. */
+  limitUntil: Date | null;
+  /** Why its account would not pick it up, as the account's own flag says it ("Burner has not picked up a start since …"); null when it shows no reason. */
+  accountWhy: string | null;
+  /** The Settings flag time, in hours (settings.ts `stall_flag_hours`). */
+  flagHours: number;
+}
+
+export interface TileSaid {
+  tile: QueueTile;
+  /** The tile's words: its lead word and, for some, a time. */
+  words: string;
+  symbol: Symbol;
+  /** One line saying why it is stuck or paused; null for a tile doing what it should. */
+  reason: string | null;
+  actions: readonly TileAction[];
+}
+
+/** "3 hours", "45 min": how long a session has made no call, as a tile says it. */
+function idleFor(since: Date, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 60_000));
+  if (minutes < 120) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} hours`;
+}
+
+/**
+ * The one rule for a running start's tile (#7353), in this order. With a tied
+ * session: a build that checked in waiting for review is that; one whose
+ * account is at its limit is paused; one silent past the flag time has had no
+ * activity; else it is working, with when it last called. With none: under
+ * `LIVE_MINUTES` it is starting; past that it was not picked up when its
+ * account says why, and "Did not check in" only when no session was ever
+ * tied and the account shows no reason. `clock` writes a time as the pages do.
+ */
+export function queueTileOf(facts: TileFacts, now: Date, clock: (at: Date) => string): TileSaid {
+  const said = (tile: QueueTile, words: string, symbol: Symbol, reason: string | null): TileSaid => ({ tile, words, symbol, reason, actions: STUCK_TILES.includes(tile) ? ["release"] : [] });
+  const session = facts.session;
+  if (session) {
+    if (session.state === "waiting_for_review") return said("waiting_for_review", QUEUE_TILE_WORD.waiting_for_review, "wt", null);
+    if (facts.limitUntil && facts.limitUntil.getTime() > now.getTime())
+      return said("paused", `${QUEUE_TILE_WORD.paused}, carries on at ${clock(facts.limitUntil)}`, "wt", "Its account is at its usage limit. The session carries on by itself once the limit lifts.");
+    if (pastFlagTime(session.lastSeenAt, now, facts.flagHours))
+      return said("no_activity", `${QUEUE_TILE_WORD.no_activity} for ${idleFor(session.lastSeenAt, now)}`, "bad", `Its session last called at ${clock(session.lastSeenAt)}${session.state ? ` and last checked in ${session.state.replace(/_/g, " ")}` : ""}.`);
+    return said("working", `${QUEUE_TILE_WORD.working} · last call ${clock(session.lastSeenAt)}`, "run", null);
+  }
+  if (isLive(facts.sentAt, now)) return said("starting", QUEUE_TILE_WORD.starting, "run", null);
+  if (facts.accountWhy) return said("not_picked_up", QUEUE_TILE_WORD.not_picked_up, "bad", facts.accountWhy);
+  return said("did_not_check_in", QUEUE_TILE_WORD.did_not_check_in, "bad", `Sent at ${clock(facts.sentAt)}. No session of it has reached the console.`);
+}
+
+/** What `queueRowOf` reads of a row of the line. */
+export interface RowFacts {
+  /** A row in line is one of the first four; the rest have left it. */
+  state: "needs_yes" | "waiting" | "held" | "starting" | "started" | "refused" | "removed";
+  /** Its place among the rows that wait only for a slot, 1 first; null for any other. */
+  place: number | null;
+  /** The issue it waits after, or null. */
+  after: number | null;
+  /** True once `after` happened: the issue closed, or a pull request that closes it merged. */
+  afterMet: boolean;
+  /** The open pull request that closes `after`, when there is one. */
+  afterPull: number | null;
+  /** Why it still waits, when the runner said (an account full, say). */
+  reason: string | null;
+}
+
+/**
+ * The one rule for what a row of the line says (#7353): the Queue page and an
+ * issue's page. A row whose `after` has not happened says what it waits on;
+ * "Waiting for a free slot" is only for a row a slot is all it lacks.
+ */
+export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull">): string {
+  if (row.state === "needs_yes") return "Needs your yes";
+  if (row.state === "held") return "Held";
+  if (row.state === "starting") return "Starting now";
+  if (row.after !== null && !row.afterMet) return row.afterPull !== null ? `Waiting on #${row.after} to merge (PR #${row.afterPull})` : `Waiting on #${row.after} to close`;
+  return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
+}
+
+/** A row's whole line of words: what it waits on, and why the runner kept it waiting. */
+export const queueRowLine = (row: RowFacts) => `${queueRowWords(row)}${row.state === "waiting" && row.reason ? ` · ${row.reason}` : ""}`;
+
 // ── Account ──────────────────────────────────────────────────────────────────
 
 /**

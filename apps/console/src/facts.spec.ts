@@ -32,6 +32,11 @@ import {
   PULL_NOW_WORD,
   pullNow,
   pullStateOf,
+  QUEUE_TILE_WORD,
+  QUEUE_TILES,
+  queueRowLine,
+  queueRowWords,
+  queueTileOf,
   START_STATES,
   START_WORD,
   startNow,
@@ -39,6 +44,7 @@ import {
   stateOf,
   stateSentence,
   STUCK_FIXES,
+  STUCK_TILES,
   stallVerdict,
   stuckOf,
   type AccountFacts,
@@ -800,7 +806,7 @@ describe("one module owns the state words (#7175)", () => {
   });
 
   it("no file but facts.ts exports a state rule", () => {
-    const rules = ["stateOf", "pullStateOf", "readinessOf", "conflictsOf", "pullNow", "stateSentence", "stallVerdict", "releaseAtOf", "stuckOf", "jobOf", "accountFlag", "accountState", "planStateOf"];
+    const rules = ["stateOf", "pullStateOf", "readinessOf", "conflictsOf", "pullNow", "stateSentence", "stallVerdict", "releaseAtOf", "stuckOf", "jobOf", "accountFlag", "accountState", "planStateOf", "queueTileOf", "queueRowWords"];
     const exported = new RegExp(`export\\s+(?:async\\s+)?(?:function|const)\\s+(${rules.join("|")})\\b|export\\s*\\{[^}]*\\b(${rules.join("|")})\\b[^}]*\\}`, "g");
     const elsewhere = sources().flatMap(({ file, code }) => (file === "facts.ts" ? [] : [...code.matchAll(exported)].map((match) => `${file}: ${match[1] ?? match[2]}`)));
     expect(elsewhere).toEqual([]);
@@ -808,5 +814,82 @@ describe("one module owns the state words (#7175)", () => {
     for (const rule of rules) expect(own).toMatch(new RegExp(`export (?:function|const) ${rule}\\b`));
     // Pure: nothing it imports runs, so any file may import it.
     expect(own).not.toMatch(/^import (?!type )/m);
+  });
+});
+
+describe("the Queue page's tiles and rows (#7353)", () => {
+  const NOON = new Date("2026-12-07T21:00:00.000Z");
+  const minutesAgo = (minutes: number) => new Date(NOON.getTime() - minutes * 60_000);
+  const clock = (at: Date) => at.toISOString().slice(11, 16);
+  const base = { sentAt: minutesAgo(60), session: null, limitUntil: null, accountWhy: null, flagHours: 3 };
+  const tile = (over: Partial<Parameters<typeof queueTileOf>[0]>) => queueTileOf({ ...base, ...over }, NOON, clock);
+
+  it("says one state per tile, from the start's tie to its session, with its words and reason", () => {
+    const cases: [Partial<Parameters<typeof queueTileOf>[0]>, string, string, string | null][] = [
+      // No session yet, sent under LIVE_MINUTES ago.
+      [{ sentAt: minutesAgo(LIVE_MINUTES - 1) }, "starting", "Starting", null],
+      // Tied and calling: Working, with when it last called (the 21:00Z screenshot's builds).
+      [{ session: { lastSeenAt: minutesAgo(16), state: "working" } }, "working", "Working · last call 20:44", null],
+      // Silent past LIVE_MINUTES but not the flag time: still working.
+      [{ session: { lastSeenAt: minutesAgo(150), state: "working" } }, "working", "Working · last call 18:30", null],
+      // A build waiting for review (it watches its checks).
+      [{ session: { lastSeenAt: minutesAgo(5), state: "waiting_for_review" } }, "waiting_for_review", "Watching its pull request", null],
+      // Its account is at its limit.
+      [{ session: { lastSeenAt: minutesAgo(5), state: "working" }, limitUntil: new Date(NOON.getTime() + 3_600_000) }, "paused", "Paused by usage limit, carries on at 22:00", "Its account is at its usage limit. The session carries on by itself once the limit lifts."],
+      // A limit already lifted is no pause.
+      [{ session: { lastSeenAt: minutesAgo(5), state: "working" }, limitUntil: minutesAgo(1) }, "working", "Working · last call 20:55", null],
+      // Silent for the flag time.
+      [{ session: { lastSeenAt: minutesAgo(200), state: "working" } }, "no_activity", "No activity for 3 hours", "Its session last called at 17:40 and last checked in working."],
+      [{ session: { lastSeenAt: minutesAgo(70), state: null }, flagHours: 1 }, "no_activity", "No activity for 70 min", "Its session last called at 19:50."],
+      // No session past LIVE_MINUTES: the account's own reason, else Did not check in.
+      [{ accountWhy: "Burner has not picked up a start since December 7 at 3:10 PM." }, "not_picked_up", "Not picked up", "Burner has not picked up a start since December 7 at 3:10 PM."],
+      [{}, "did_not_check_in", "Did not check in", "Sent at 20:00. No session of it has reached the console."],
+    ];
+    for (const [over, state, words, reason] of cases) expect(tile(over)).toMatchObject({ tile: state, words, reason });
+    expect(new Set(cases.map(([, state]) => state))).toEqual(new Set(QUEUE_TILES));
+  });
+
+  it("draws Did not check in only with no tied session and no reason from the account", () => {
+    for (const session of [{ lastSeenAt: minutesAgo(5), state: "working" }, { lastSeenAt: minutesAgo(500), state: null }]) {
+      expect(tile({ session }).words).not.toBe(QUEUE_TILE_WORD.did_not_check_in);
+    }
+    expect(tile({ accountWhy: "Burner is out of usage until Dec 7, 23:00." }).words).not.toBe(QUEUE_TILE_WORD.did_not_check_in);
+    expect(tile({ sentAt: minutesAgo(1) }).words).not.toBe(QUEUE_TILE_WORD.did_not_check_in);
+  });
+
+  it("offers Release on a stuck tile only, never on one starting, working, waiting for review or paused", () => {
+    for (const state of QUEUE_TILES) {
+      const over: Record<string, Partial<Parameters<typeof queueTileOf>[0]>> = {
+        starting: { sentAt: minutesAgo(1) },
+        working: { session: { lastSeenAt: minutesAgo(1), state: "working" } },
+        waiting_for_review: { session: { lastSeenAt: minutesAgo(1), state: "waiting_for_review" } },
+        paused: { session: { lastSeenAt: minutesAgo(1), state: "working" }, limitUntil: new Date(NOON.getTime() + 60_000) },
+        no_activity: { session: { lastSeenAt: minutesAgo(400), state: "working" } },
+        not_picked_up: { accountWhy: "Burner: Saved prompt is out of date." },
+        did_not_check_in: {},
+      };
+      const said = tile(over[state] ?? {});
+      expect(said.tile).toBe(state);
+      expect(said.actions).toEqual(STUCK_TILES.includes(state) ? ["release"] : []);
+      // A stuck tile always says why.
+      if (STUCK_TILES.includes(state)) expect(said.reason).toBeTruthy();
+    }
+    expect([...STUCK_TILES].sort()).toEqual(["did_not_check_in", "no_activity", "not_picked_up"]);
+  });
+
+  it("says what a row of the line waits on: an issue and its pull request, an issue to close, or a free slot", () => {
+    const row = { state: "waiting" as const, place: null, after: null, afterMet: true, afterPull: null, reason: null };
+    expect(queueRowWords({ ...row, after: 7175, afterMet: false, afterPull: 7256 })).toBe("Waiting on #7175 to merge (PR #7256)");
+    expect(queueRowWords({ ...row, after: 7175, afterMet: false })).toBe("Waiting on #7175 to close");
+    // An `after` that happened waits only for a slot, and says nothing of it.
+    expect(queueRowWords({ ...row, after: 7175, place: 2 })).toBe("Waiting for a free slot, number 2 in line.");
+    expect(queueRowWords({ ...row, place: 1 })).toBe("Waiting for a free slot, number 1 in line.");
+    expect(queueRowWords(row)).toBe("Waiting for a free slot.");
+    expect(queueRowWords({ ...row, state: "needs_yes", after: 1, afterMet: false })).toBe("Needs your yes");
+    expect(queueRowWords({ ...row, state: "held" })).toBe("Held");
+    expect(queueRowWords({ ...row, state: "starting" })).toBe("Starting now");
+    // The runner's reason follows a waiting row's words, never another's.
+    expect(queueRowLine({ ...row, place: 3, reason: "Every account is full." })).toBe("Waiting for a free slot, number 3 in line. · Every account is full.");
+    expect(queueRowLine({ ...row, state: "held", reason: "Every account is full." })).toBe("Held");
   });
 });

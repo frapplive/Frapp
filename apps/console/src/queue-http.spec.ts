@@ -118,7 +118,21 @@ describe("the Queue's read", () => {
       atATime: 1,
       owner: true,
       running: [
-        { start: expect.any(Number), row: rowIn(first.location), kind: "Plan", issue: 1, title: "Issue 1", issueHref: "/issues/1", account: "Account A", words: "Starting", symbol: "run", agentHref: null },
+        {
+          start: expect.any(Number),
+          row: rowIn(first.location),
+          kind: "Plan",
+          issue: 1,
+          title: "Issue 1",
+          issueHref: "/issues/1",
+          account: "Account A",
+          words: "Starting",
+          symbol: "run",
+          reason: null,
+          actions: [],
+          lastSeenAt: null,
+          agentHref: null,
+        },
       ],
       line: [
         {
@@ -137,15 +151,15 @@ describe("the Queue's read", () => {
       ],
     });
 
-    // Its session reaches the console: the tile says what the Agents page says of it, and opens its page.
+    // Its session reaches the console: the tile says it is working from the start's own tie (#7353), and opens its page.
     await db.query(
       "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, session_link, state, checked_in_at) values ('qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq', $1, 'claude', $2, $2, 1, 'https://claude.ai/code/session_01', 'working', $2)",
       [connection, NOON],
     );
     await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, 'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq', 'tools/call', 'check_in', 'ok')", [NOON]);
     const [tile] = (await owner.queue()).running;
-    expect(tile).toMatchObject({ issue: 1, agentHref: "/agents/qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", symbol: "run" });
-    expect(tile?.words).not.toBe("Starting");
+    expect(tile).toMatchObject({ issue: 1, agentHref: "/agents/qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", symbol: "run", reason: null, actions: [], lastSeenAt: NOON.toISOString() });
+    expect(tile?.words).toMatch(/^Working · last call /);
     expect((await owner.get("/agents/qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq")).status).toBe(200);
   });
 
@@ -162,7 +176,8 @@ describe("the Queue's read", () => {
     expect(line.map((row) => [row.issue, row.kind, row.words, row.href, row.by])).toEqual([
       [2, "Plan", "Waiting for a free slot, number 1 in line.", "/issues/2", OWNER.login],
       [3, "Build", "Needs your yes", "/inbox", OWNER.login],
-      [4, "Plan", "Waiting for a free slot, number 2 in line. · After #5", "/issues/4", `${STRANGER.login} (Their Claude)`],
+      // It waits on #5, not on a slot, so it takes no number (#7353).
+      [4, "Plan", "Waiting on #5 to close", "/issues/4", `${STRANGER.login} (Their Claude)`],
     ]);
 
     // Once the plan has an open card, the row goes to that card.
@@ -187,6 +202,66 @@ describe("the Queue's read", () => {
     expect(await other.write(`/queue/${mine}/move`, { to: "end" })).toEqual({ status: 403, body: { problem: "Only the owner reorders the line." } });
     expect(await other.write(`/queue/${mine}/cancel`)).toEqual({ status: 409, body: { problem: "That start is no longer waiting in line." } });
     expect((await owner.queue()).line.map((row) => row.issue)).toEqual([2, 3, 4]);
+  });
+});
+
+describe("the Queue's tiles and rows say what is true (#7353)", () => {
+  /** A session of Account A, checked in on `issue` with the link of start `n`'s Claude session. */
+  const sessionOf = (db: Awaited<ReturnType<typeof desk>>["db"], connection: number, n: number, issue: number, state: string) =>
+    db.query(
+      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, session_link, state, checked_in_at) values ($1, $2, 'claude', $3, $3, $4, $5, $6, $3)",
+      [String(n).repeat(43).slice(0, 43), connection, NOON, issue, `https://claude.ai/code/session_0${n}`, state],
+    );
+
+  it("reproduces the 21:00Z screenshot: a finished plan frees its tile, a working build reads Working, a row after an issue names it and its pull request, and only a stuck start offers Release", async () => {
+    const { db, owner, signedIn, plan, connection } = await desk();
+    await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 5, NOON);
+    // The account is signed in to the console, so the only thing it can show is whether it picks its starts up.
+    await db.query("insert into console.agent_tokens (token_hash, family, connection_id, kind, expires_at) values ('\\x01', '\\x01', $1, 'access', $2)", [connection, new Date(NOON.getTime() + 3_600_000)]);
+    await plan(1);
+    await plan(2);
+    await plan(3);
+    // Start 3 went to Anthropic 20 minutes ago and no session of it has reached the console.
+    const { rows: made } = await db.query<{ id: string | number; issue: number }>("select id, issue from console.agent_starts order by id");
+    const startOf = (issue: number) => Number(made.find((one) => one.issue === issue)?.id);
+    await db.query("update console.agent_starts set created_at = $2 where id = $1", [startOf(3), new Date(NOON.getTime() - 20 * 60_000)]);
+
+    // Before anything of the account checks in, the account says why: it has not picked up a start.
+    const before = (await owner.queue()).running.find((one) => one.issue === 3);
+    expect(before).toMatchObject({ words: "Not picked up", symbol: "bad", actions: ["release"] });
+    expect(before?.reason).toMatch(/^Account A has not picked up a start since /);
+
+    // The plan on #1 finished (its steps end at waiting for review); the build on #2 is working.
+    await sessionOf(db, connection, 1, 1, "waiting_for_review");
+    await sessionOf(db, connection, 2, 2, "working");
+    // A row waits after #5, which an open pull request closes; another after #4, which nothing closes yet.
+    await storeItems(db, [issue(6, { title: "Pull 6", pull_request: { merged_at: null }, body: "Fixes #5" } as never)], NOON);
+    await db.query("insert into console.agent_queue (kind, issue, by_github_id, by_login, position, state, after_issue) values ('plan', 4, $1, $2, 60, 'waiting', 5), ('plan', 5, $1, $2, 70, 'waiting', 4)", [OWNER.id, OWNER.login]);
+
+    const seen = await owner.queue();
+    expect(seen.running.map((one) => [one.issue, one.words.replace(/last call .+$/, "last call …"), one.symbol, one.actions])).toEqual([
+      [2, "Working · last call …", "run", []],
+      [3, "Did not check in", "bad", ["release"]],
+    ]);
+    expect(seen.running.find((one) => one.issue === 3)?.reason).toMatch(/^Sent at .+\. No session of it has reached the console\.$/);
+    expect(seen.running.find((one) => one.issue === 2)).toMatchObject({ reason: null, agentHref: `/agents/${"2".repeat(43)}` });
+    expect(seen.line.map((one) => [one.issue, one.words])).toEqual([
+      [4, "Waiting on #5 to merge (PR #6)"],
+      [5, "Waiting on #4 to close"],
+    ]);
+    expect(JSON.stringify(seen)).not.toMatch(/free slot/);
+
+    // Someone who did not ask for it may not release it; a working start is not released; a stuck one is, and says what it kept.
+    const other = await signedIn(STRANGER);
+    expect((await other.queue()).running.every((one) => one.actions.length === 0)).toBe(true);
+    expect(await other.write(`/queue/start/${startOf(3)}/release`)).toEqual({ status: 403, body: { problem: "Only the person who asked for a start, or the owner, releases it." } });
+    expect(await owner.write(`/queue/start/${startOf(2)}/release`)).toEqual({ status: 409, body: { problem: "Only a stuck start is released: this one is not stuck." } });
+    expect(await owner.write(`/queue/start/${startOf(3)}/release`)).toEqual({
+      status: 200,
+      body: { ok: true, notice: `Released start ${startOf(3)}. It had no branch or pull request yet. Its slot is free; if its session calls again, it carries on.` },
+    });
+    expect((await owner.queue()).running.map((one) => one.issue)).toEqual([2]);
+    expect(await owner.write(`/queue/start/${startOf(3)}/release`)).toEqual({ status: 409, body: { problem: "That start no longer holds a slot." } });
   });
 });
 
