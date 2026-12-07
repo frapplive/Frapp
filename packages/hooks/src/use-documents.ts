@@ -135,17 +135,21 @@ function useInvalidateDocumentFolders() {
   };
 }
 
+/**
+ * Makes a folder: at the top level (`chapter_docs:manage`), or, with
+ * `inside_folder_id`, inside a folder the member may add a file to (#6605,
+ * `chapter-docs.md` § Folder levels). One made inside another is named
+ * under it ("Rush / Flyers" from "Flyers") and starts with its lists, so
+ * `who_can_see` isn't sent with it.
+ */
 export function useCreateDocumentFolder() {
   const client = useFrappClient();
   const invalidate = useInvalidateDocumentFolders();
   return useMutation({
     mutationKey: ["documents", "create-document-folder"],
-    mutationFn: async (body: {
-      name: string;
-      sort_order?: number;
-      /** `null` or absent is everyone (#3642 piece 1). */
-      who_can_see?: string[] | null;
-    }) => {
+    mutationFn: async (
+      body: components["schemas"]["CreateDocumentFolderDto"],
+    ) => {
       const { data, error } = await client.POST("/v1/documents/folders", {
         body,
       });
@@ -153,6 +157,39 @@ export function useCreateDocumentFolder() {
       return data;
     },
     onSuccess: invalidate,
+  });
+}
+
+/**
+ * Sets who can see, edit and manage a folder (#6605, § Folder levels; board
+ * R4Access): the three lists together, for someone who can manage it.
+ * `who_can_see: null` is "Everyone else: Can view". With
+ * `include_folders_inside`, the folders inside that held the same lists
+ * take the new ones, and the answer counts those and the ones that kept
+ * their own, so a screen can say "Covers the 6 folders inside".
+ *
+ * A 409 means the lists changed since they were read: nothing was saved,
+ * and the folders are re-read either way.
+ */
+export function useSetFolderLevels() {
+  const client = useFrappClient();
+  const invalidate = useInvalidateDocumentFolders();
+  return useMutation({
+    mutationKey: ["documents", "set-folder-levels"],
+    mutationFn: async ({
+      id,
+      ...body
+    }: {
+      id: string;
+    } & components["schemas"]["SetDocumentFolderAccessDto"]) => {
+      const { data, error } = await client.PUT(
+        "/v1/documents/folders/{id}/access",
+        { params: { path: { id } }, body },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSettled: invalidate,
   });
 }
 
@@ -286,6 +323,30 @@ export function useUpdateDocument() {
     } & components["schemas"]["UpdateDocumentDto"]) => {
       const { data, error } = await client.PATCH("/v1/documents/{id}", {
         params: { path: { id } },
+        body,
+      });
+      if (error) throw error;
+      return data;
+    },
+    // Folders too: a move into a new name makes that folder.
+    onSuccess: invalidate,
+  });
+}
+
+/**
+ * Moves up to 200 files into one folder, or to the top level with
+ * `folder: null` (`POST /v1/documents/move`, `chapter-docs.md` § Rename and
+ * move). All or none: one file the member may not move, or a copy from the
+ * connected Drive folder, refuses the whole move in a member's words. It
+ * answers the files as moved; one deleted meanwhile is left out.
+ */
+export function useMoveDocuments() {
+  const client = useFrappClient();
+  const invalidate = useInvalidateDocumentFolders();
+  return useMutation({
+    mutationKey: ["documents", "move-documents"],
+    mutationFn: async (body: components["schemas"]["MoveDocumentsDto"]) => {
+      const { data, error } = await client.POST("/v1/documents/move", {
         body,
       });
       if (error) throw error;

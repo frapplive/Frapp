@@ -74,6 +74,8 @@ export interface LinkSheetActions {
   hide: (row: RowOf<"link">) => void;
   openInChat: (row: RowOf<"link">) => void;
   remove: (row: RowOf<"link">) => void;
+  /** Clears the member's Done or Hide on a row that carries one (#5809). */
+  clear: (row: RowOf<"link">) => void;
 }
 
 /**
@@ -390,6 +392,10 @@ function LinkSheet({
     onNavigate();
     action(row);
   };
+  // In a channel's Links list a row keeps the member's Done or Hide, and the
+  // same button takes it back (#5809).
+  const done = row.link.state === "done";
+  const hidden = row.link.state === "hidden";
   return (
     <>
       <View style={styles.head}>
@@ -408,18 +414,34 @@ function LinkSheet({
           accessibilityHint="Opens the form in the browser."
           onPress={() => actions.open(row)}
         />
-        <CardButton
-          label="Done"
-          accessibilityHint="You filled it in. Takes it off your list."
-          onPress={then(actions.done)}
-        />
+        {done ? (
+          <CardButton
+            label="Not done"
+            accessibilityHint="You haven't filled it in after all."
+            onPress={then(actions.clear)}
+          />
+        ) : (
+          <CardButton
+            label="Done"
+            accessibilityHint="You filled it in. Takes it off your list."
+            onPress={then(actions.done)}
+          />
+        )}
       </CardActions>
       <CardActions>
-        <CardButton
-          label="Hide"
-          accessibilityHint="Not chapter business. Takes it off your list."
-          onPress={then(actions.hide)}
-        />
+        {hidden ? (
+          <CardButton
+            label="Unhide"
+            accessibilityHint="Puts it back on your list."
+            onPress={then(actions.clear)}
+          />
+        ) : (
+          <CardButton
+            label="Hide"
+            accessibilityHint="Not chapter business. Takes it off your list."
+            onPress={then(actions.hide)}
+          />
+        )}
         <CardButton
           label="Open in chat"
           accessibilityHint={

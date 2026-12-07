@@ -9,15 +9,14 @@ import { useNativeApp } from "@/lib/use-phone-platform";
  * During the beta the apps aren't on the stores' public listings. The iPhone
  * app comes from a TestFlight external group's public link, which anyone can
  * open without being added by Apple ID, and the Android app from Play's tester
- * page. Each app's links live with the app (`installUrls` in
- * `@repo/validation`'s `native-app.ts`, 2026-12-01), the same default the
- * API's update screen reads, so neither depends on a setting someone has to
- * remember. `NEXT_PUBLIC_IOS_INSTALL_URL` / `NEXT_PUBLIC_ANDROID_INSTALL_URL`
- * still override them (public, inlined at build, so a changed value reaches
- * the page at the next web deploy).
+ * page. `NEXT_PUBLIC_IOS_INSTALL_URL` / `NEXT_PUBLIC_ANDROID_INSTALL_URL` hold
+ * them (public, inlined at build, so a changed value reaches the page at the
+ * next web deploy). Unset, each app falls back to its own links (`installUrls`
+ * in `@repo/validation`'s `native-app.ts`, the same default the API's update
+ * screen reads): the store listings for Frapp, and none for Frapp Staging,
+ * whose tester links stay out of this public repository (2026-12-07).
  *
- * A platform with no link (Frapp Staging on Android until its tester link is
- * recorded, #6487) offers no install button.
+ * A platform with no link offers no install button.
  */
 export function appInstallUrl(
   platform: NativePlatform,

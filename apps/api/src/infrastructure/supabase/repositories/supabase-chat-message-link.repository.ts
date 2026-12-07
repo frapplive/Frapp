@@ -40,16 +40,17 @@ export class SupabaseChatMessageLinkRepository implements IChatMessageLinkReposi
    */
   async findShowing(
     chapterId: string,
-    options: { since: string; channelIds: string[]; limit: number },
+    options: { since?: string; channelIds: string[]; limit: number },
   ): Promise<ChatMessageLink[]> {
     const batches = await Promise.all(
       chunkIds(options.channelIds).map(async (channelIds) => {
-        const { data, error } = await this.supabase
+        let query = this.supabase
           .from('chat_message_links')
           .select('*')
           .eq('chapter_id', chapterId)
-          .is('removed_at', null)
-          .gt('posted_at', options.since)
+          .is('removed_at', null);
+        if (options.since) query = query.gt('posted_at', options.since);
+        const { data, error } = await query
           .in('channel_id', channelIds)
           .order('posted_at', { ascending: false })
           .limit(options.limit);

@@ -606,6 +606,15 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     usePinnedMessages: () => ({ data: [], isPending: false, isError: false }),
     // Links (#5779): Activity's read, its dots and the link writes.
     useActivity: () => channelLinks.activity,
+    // The channel's own list (#5809), served from the same links.
+    useChannelLinks: (channelId: string | null) => ({
+      ...channelLinks.activity,
+      data: (
+        channelLinks.activity.data as { links: { channel_id: string }[] }
+      )?.links
+        .filter((one) => one.channel_id === channelId)
+        .map((one) => ({ state: null, ...one })),
+    }),
     useActivityUnread: () => ({ markRead: channelLinks.markRead }),
     useActivityFaces: () => () => null,
     useSetActivityLinkState: (state: "done" | "hidden") => ({

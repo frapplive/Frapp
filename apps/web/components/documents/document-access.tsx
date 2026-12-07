@@ -8,7 +8,6 @@ import {
   useSetDocumentAccess,
 } from "@repo/hooks";
 import { isEmptyChannelAccessChoice } from "@repo/hooks/channel-access";
-import { isMinutesDocument } from "@repo/hooks/document-library";
 import {
   FILE_ALWAYS_LINE,
   FOLDER_ALWAYS_LINE,
@@ -43,23 +42,6 @@ export { FILE_ALWAYS_LINE, FOLDER_ALWAYS_LINE };
  */
 export function useDocumentAccessChoices(enabled = true) {
   return documentAccessChoices(useDocumentAccessOptions({ enabled }));
-}
-
-/**
- * Whether `userId` may set who can see this file: whoever uploaded it, or a
- * member who manages documents. A Drive copy has no uploader in that sense.
- * The uploader also needs Upload documents, which the field's choices are
- * read with, so the control isn't offered to someone whose list can't load.
- */
-export function canSetDocumentAccess(
-  doc: Pick<ChapterDocument, "uploaded_by" | "drive_file_id" | "meeting_id">,
-  userId: string | null,
-  { manages, uploads }: { manages: boolean; uploads: boolean },
-): boolean {
-  // Minutes are seen by who their meeting invites, set on the event (#5949).
-  if (isMinutesDocument(doc)) return false;
-  if (manages) return true;
-  return uploads && !!userId && doc.uploaded_by === userId && !isDriveCopy(doc);
 }
 
 /**

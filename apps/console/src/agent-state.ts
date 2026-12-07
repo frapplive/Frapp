@@ -14,6 +14,7 @@
  */
 
 import type { Symbol } from "./http/pages.js";
+import { standingWords, waitsForYes, type PlanStanding } from "./plan-standing.js";
 import { DEFAULT_FLAG_HOURS } from "./settings.js";
 import type { AnyKind } from "./starts.js";
 import { conflictsOf, readinessOf, type PullAt, type PullState, type WorkState } from "./work.js";
@@ -75,8 +76,8 @@ export interface StateFacts {
   issueState: WorkState | PullState | null;
   /** The pull request for its work (`pullOf`). */
   pull: PullAt | null;
-  /** A plan on its issue that waits for a yes. */
-  planWaiting: { id: number } | null;
+  /** A plan on its issue that has not been built, and where it stands (plan-standing.ts); left out, it waits for a yes. */
+  planWaiting: { id: number; standing?: PlanStanding } | null;
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
   /** What the console started it for, when it was started from the console. */
@@ -168,8 +169,8 @@ export const isQuiet = (lastSeenAt: Date, now: Date, hours: number = QUIET_HOURS
  * Whether nothing more is expected of the agent: its pull request merged or
  * closed, its issue closed, it checked in as done, it was a plan session
  * whose plan was built or replaced, or it has been quiet for the flag time
- * with no open pull request. A row that waits on a person (a plan waiting
- * for a yes, a green pull request waiting on the merge, a blocked agent, one
+ * with no open pull request, or its plan was answered with something that
+ * builds nothing. A row that waits on a person (a plan waiting for a yes, a green pull request waiting on the merge, a blocked agent, one
  * that says it is done with no pull request found) never counts as
  * finished, however long it has been quiet.
  */
@@ -194,10 +195,24 @@ function sentenceOf(facts: StateFacts, now: Date): StateSentence {
     const note = facts.note ? firstLine(facts.note) : "";
     return sentence(note ? `Blocked: ${note}` : "Blocked", "wt", "warn", "person", false, quiet);
   }
-  if (facts.planWaiting) return sentence(`Plan ${facts.planWaiting.id} waits for a yes`, "wt", "plain", "person", false, quiet);
+  const answered = facts.planWaiting && !waitsForYes(facts.planWaiting.standing) ? facts.planWaiting : null;
+  if (facts.planWaiting && !answered) return sentence(standingWords(facts.planWaiting.id, facts.planWaiting.standing).words, "wt", "plain", "person", false, quiet);
   if (pull && isOpenPull(pull)) {
     const open = openPullState(pull);
     return sentence(open.words, open.symbol, open.tone, open.who, false, quiet);
+  }
+  // Answered (#7187), and said only after an open pull request, which is what is happening now. A plan answered with no
+  // build stays `waiting` for good and is tied to every session of its account on the issue, so a session at work there
+  // keeps its own sentence below; any other is finished. A build in the start queue waits on a free slot, not on a person
+  // and not on this session, so its row is under Working however long the session has been quiet.
+  const atWork = facts.state === "working" || facts.state === "starting";
+  if (answered && answered.standing?.kind !== "no_build") {
+    const said = standingWords(answered.id, answered.standing);
+    return sentence(said.words, said.symbol, "plain", null, false, false);
+  }
+  if (answered && !atWork && facts.state !== "done") {
+    const said = standingWords(answered.id, answered.standing);
+    return sentence(said.words, said.symbol, "plain", null, true, quiet);
   }
   if (facts.state === "done") return sentence("Done", "ok", "good", null, true, quiet);
   // A plan session is finished once its plan was built or replaced: the build is its own session.

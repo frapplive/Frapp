@@ -57,6 +57,7 @@ import {
   applyActionUpdate,
   applyReactionInsert,
   emptyCache,
+  patchLoadedCache,
   locateRow,
   markFailed,
   type RowPlacement,
@@ -1108,43 +1109,51 @@ export async function hydrateOutboxIntoCache(
   const rows = await ctx.outbox.listForChannel(channelId);
   const notices = readNotices(channelId, ctx.userId, ctx.kv);
   if (rows.length === 0 && notices.length === 0) return;
-  patchCache(ctx.queryClient, channelId, (cache) => {
-    let next = cache;
-    for (const row of rows) {
-      if (locateRow(next, row.clientId) === "confirmed") {
-        continue;
+  ctx.queryClient.setQueryData<ChannelCache>(
+    chatMessagesKey(channelId),
+    (prev) => {
+      let next = prev ?? emptyCache();
+      for (const row of rows) {
+        if (locateRow(next, row.clientId) === "confirmed") {
+          continue;
+        }
+        const optimistic = optimisticMessage({
+          clientMessageId: row.clientId,
+          channelId: row.channelId,
+          senderId: ctx.userId!,
+          content: row.body,
+          kind: coerceKind(row.kind),
+          payload: row.payload ?? null,
+          replyToId: row.replyToId ?? null,
+          // So a queued photo or GIF redraws as itself after a reload, not as
+          // an empty bubble.
+          attachmentCount: row.attachments?.length ?? 0,
+          gif: row.gif ?? null,
+        });
+        next = upsertOptimistic(next, optimistic);
+        if (row.status === "failed") {
+          // Through the same mapping as a live refusal: a row persisted before
+          // the mapping existed still carries the guard's sentence to an officer.
+          next = markFailed(
+            next,
+            row.clientId,
+            memberFacingRefusal(row.lastError ?? "Send failed"),
+            { final: isFinalOutboxRow(row) },
+          );
+        }
       }
-      const optimistic = optimisticMessage({
-        clientMessageId: row.clientId,
-        channelId: row.channelId,
-        senderId: ctx.userId!,
-        content: row.body,
-        kind: coerceKind(row.kind),
-        payload: row.payload ?? null,
-        replyToId: row.replyToId ?? null,
-        // So a queued photo or GIF redraws as itself after a reload, not as
-        // an empty bubble.
-        attachmentCount: row.attachments?.length ?? 0,
-        gif: row.gif ?? null,
+      next = mergePersistedNotices(next, {
+        channelId,
+        viewerId: ctx.userId,
+        kv: ctx.kv,
       });
-      next = upsertOptimistic(next, optimistic);
-      if (row.status === "failed") {
-        // Through the same mapping as a live refusal: a row persisted before
-        // the mapping existed still carries the guard's sentence to an officer.
-        next = markFailed(
-          next,
-          row.clientId,
-          memberFacingRefusal(row.lastError ?? "Send failed"),
-          { final: isFinalOutboxRow(row) },
-        );
-      }
-    }
-    return mergePersistedNotices(next, {
-      channelId,
-      viewerId: ctx.userId,
-      kv: ctx.kv,
-    });
-  });
+      // Every notice expired and no row was queued: nothing to show, so no cache
+      // is made. An empty one would end the channel query's pending state while
+      // its first page is in flight, and the timeline would draw the channel's
+      // start over a channel with history (#6019).
+      return prev === undefined && next.order.length === 0 ? prev : next;
+    },
+  );
 }
 
 /**
@@ -1539,23 +1548,6 @@ export async function scheduleFindTime(
 export interface DetachedCardContext {
   queryClient: QueryClient;
   apiClient: FrappApiClient;
-}
-
-/**
- * Merge into the channel's cache only when that channel is already loaded.
- * `patchCache` seeds an empty cache for a channel that has none, which is
- * right inside a thread (the thread is about to fill it) and wrong from
- * outside one: it would leave a cache holding nothing for a channel the
- * member has not opened.
- */
-function patchLoadedCache(
-  qc: QueryClient,
-  channelId: string,
-  updater: (cache: ChannelCache) => ChannelCache,
-): void {
-  qc.setQueryData<ChannelCache>(chatMessagesKey(channelId), (prev) =>
-    prev ? updater(prev) : prev,
-  );
 }
 
 /**
