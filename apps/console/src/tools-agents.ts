@@ -58,9 +58,11 @@ const placedFields = (placed: Placed, caller: { githubId: number }) =>
 
 /** What a waiting start's `next` says. */
 const WAITING_NEXT = "It waits in the start queue and starts on its own when a slot frees; queue_list shows its place. Send nothing again.";
+/** The same for a row that waits after an issue still open (#7353): it has no place until that is done. */
+const AFTER_NEXT = "It waits in the start queue until the issue it waits after is closed or a pull request closing it merged, then for a free slot; it starts on its own. Send nothing again.";
 /** The same for a build that was in line before this call (#7187): the yes had been given, so nothing new was queued. */
 const ALREADY_NEXT = "This plan's build was already in the start queue, so nothing new was added and nothing about its row was changed (not its account, and not what it waits after): it starts on its own when a slot frees. Send nothing again.";
-const waitingNext = (placed: Placed) => (placed.state === "waiting" && placed.already ? ALREADY_NEXT : WAITING_NEXT);
+const waitingNext = (placed: Placed) => (placed.state === "waiting" && placed.already ? ALREADY_NEXT : placed.state === "waiting" && placed.place === null ? AFTER_NEXT : WAITING_NEXT);
 
 /** An account's one state as a tool says it, with the time or the step that goes with it. */
 const accountStateFields = (account: Account, now: Date) => {
@@ -260,7 +262,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "queue_list",
     title: "The start queue",
     description:
-      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place, kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
+      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place (null for a row that waits after an issue still open: it waits on that, not on a slot, #7353), kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and nobody released it from the Queue page (#7353), and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
     writes: false,
     input: {},
     async run(context) {

@@ -72,7 +72,13 @@ export interface QueueData {
     account: string;
     words: string;
     symbol: StatusSymbol;
-    /** Its agent's page, once its session has reached the console; null until then. */
+    /** One line saying why it is stuck or paused; null for a tile doing what it should (#7353). */
+    reason: string | null;
+    /** What this reader may press on it: Release on a stuck tile, for its asker or the owner. Never on one that is working. */
+    actions: readonly "release"[];
+    /** When its session last called the console, as ISO 8601; null while none has. */
+    lastSeenAt: string | null;
+    /** Its agent's page, once a session is tied to it; null until then. */
     agentHref: string | null;
   }[];
   line: readonly {
