@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { CoalescingRunner } from './coalescing-runner';
 import {
   CHAT_LINK_PREVIEW_REPOSITORY,
   MAX_LINK_PREVIEW_ATTEMPTS,
@@ -78,11 +79,18 @@ const LINK_PREVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 @Injectable()
 export class LinkPreviewSweepService {
   private readonly logger = new Logger(LinkPreviewSweepService.name);
-  private running = false;
-  /** A wake came while a sweep was running: sweep once more when it ends. */
-  private sweepAgain = false;
-  /** A tick asked for the gone rows' reap, which the running sweep owes. */
-  private reapWanted = false;
+  /**
+   * One sweep at a time per process. A wake that lands while one is running
+   * asks it to look once more when it ends, since its read may have been
+   * made before the new row was queued; a tick that lands then hands it the
+   * reap, so a busy stretch of wakes never skips the gone rows. A pass that
+   * left links waiting goes again too, so a burst of more than one batch
+   * doesn't wait for the tick.
+   */
+  private readonly sweeps = new CoalescingRunner<{ reap: boolean }>({
+    merge: (waiting, arrived) => ({ reap: waiting.reap || arrived.reap }),
+    maxPasses: LINK_PREVIEW_MAX_PASSES,
+  });
 
   constructor(
     @Inject(CHAT_LINK_PREVIEW_REPOSITORY)
@@ -126,34 +134,12 @@ export class LinkPreviewSweepService {
     });
   }
 
-  /**
-   * One sweep at a time per process. A wake that lands while one is running
-   * asks it to look once more when it ends, since its read may have been
-   * made before the new row was queued; a tick that lands then hands it the
-   * reap, so a busy stretch of wakes never skips the gone rows. A pass that
-   * left links waiting goes again too, so a burst of more than one batch
-   * doesn't wait for the tick.
-   */
   private async runSweep(reap: boolean): Promise<void> {
-    if (reap) this.reapWanted = true;
-    if (this.running) {
-      this.sweepAgain = true;
-      return;
-    }
-    this.running = true;
-    try {
-      for (let pass = 0; pass < LINK_PREVIEW_MAX_PASSES; pass++) {
-        this.sweepAgain = false;
-        const { more } = await this.sweep(Date.now());
-        if (this.reapWanted) {
-          this.reapWanted = false;
-          await this.reapGone();
-        }
-        if (!more && !this.sweepAgain) break;
-      }
-    } finally {
-      this.running = false;
-    }
+    await this.sweeps.run({ reap }, async (ask) => {
+      const { more } = await this.sweep(Date.now());
+      if (ask.reap) await this.reapGone();
+      return more ? { again: { reap: false } } : undefined;
+    });
   }
 
   /**

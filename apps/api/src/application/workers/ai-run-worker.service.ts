@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
+import { CoalescingRunner, laterDate } from './coalescing-runner';
 import { ReportedCron } from './reported-cron.decorator';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import type {
@@ -87,12 +88,11 @@ export class AiRunWorkerService implements OnApplicationShutdown {
   /**
    * Stops one process running two claim loops at once (a cron tick landing
    * during a wake). The database claim is what keeps separate processes
-   * apart; this keeps the in-process count honest.
+   * apart; this keeps the in-process count honest. A wake that arrives while
+   * claiming makes the loop claim once more, with the later clock, before it
+   * stops.
    */
-  private claiming = false;
-
-  /** A wake that arrived while claiming: claim once more before stopping. */
-  private claimAgain = false;
+  private readonly claims = new CoalescingRunner<Date>({ merge: laterDate });
 
   /** Claims started because a run finished and freed a slot. */
   private readonly refills = new Set<Promise<void>>();
@@ -194,26 +194,19 @@ export class AiRunWorkerService implements OnApplicationShutdown {
    * claim's clock.
    */
   async drain(now: Date): Promise<number> {
-    if (this.claiming) {
-      // The loop in progress may already have found nothing; make it look
-      // once more, so the work this wake was for is not left to the tick.
-      this.claimAgain = true;
-      return 0;
-    }
     // Only kinds this build serves: an old replica mid-deploy leaves a new
     // kind to the replicas that know it.
     const kinds = this.registry.kinds();
     if (kinds.length === 0 || this.stopping) return 0;
-    this.claiming = true;
     let started = 0;
-    try {
-      do {
-        this.claimAgain = false;
-        started += await this.claimUpTo(now, kinds);
-      } while (this.claimAgain && this.active.size < AI_RUN_MAX_CONCURRENT);
-    } finally {
-      this.claiming = false;
-    }
+    // A drain that joins one already going returns 0: the loop in progress
+    // may already have found nothing, so it looks once more for this one.
+    await this.claims.run(now, async (at) => {
+      started += await this.claimUpTo(at, kinds);
+      // At the limit a finishing run's refill claims the next, so a wake
+      // that came meanwhile needs no pass of its own.
+      return { stop: this.active.size >= AI_RUN_MAX_CONCURRENT };
+    });
     return started;
   }
 
