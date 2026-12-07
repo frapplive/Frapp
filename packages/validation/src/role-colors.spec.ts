@@ -334,6 +334,8 @@ describe("topRoleColor", () => {
       "#F2994A",
     );
     expect(topRoleColor(roles, ["member", "treasurer"])).toBe("#6FD08C");
+    // `role_ids` may hold an uppercase id; the title matches it too (#6449).
+    expect(topRoleColor(roles, ["member", "TREASURER"])).toBe("#6FD08C");
   });
 
   it("skips uncolored and off-palette roles instead of letting them win", () => {

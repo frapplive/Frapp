@@ -7630,7 +7630,7 @@
             "bearer": []
           }
         ],
-        "summary": "Display roster for the chapter — id, name, avatar and role color only",
+        "summary": "Display roster for the chapter — id, name, avatar, role color and title only",
         "tags": [
           "Members"
         ]

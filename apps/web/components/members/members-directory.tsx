@@ -100,6 +100,7 @@ import {
 } from "@repo/hooks/presence-status";
 import {
   can,
+  heldRoles,
   highestRankedRole,
   isBaseRole,
   tierPositionsOf,
@@ -727,9 +728,8 @@ export function MembersDirectory() {
     (tiersQuery.data !== undefined || tiersQuery.isError);
   const primaryRoleName = (member: MemberProfile): string | null => {
     if (!rankReady) return member.role_ids[0] ?? null;
-    const held = new Set(member.role_ids);
     const top = highestRankedRole(
-      allRoles.filter((role) => held.has(role.id)),
+      heldRoles(allRoles, member.role_ids),
       tierPositions,
     );
     if (!top || top.everyone) return null;

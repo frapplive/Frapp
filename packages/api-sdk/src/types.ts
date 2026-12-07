@@ -2313,7 +2313,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Display roster for the chapter — id, name, avatar and role color only */
+        /** Display roster for the chapter — id, name, avatar, role color and title only */
         get: operations["MemberController_roster_v1"];
         put?: never;
         post?: never;
