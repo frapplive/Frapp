@@ -3805,6 +3805,53 @@
         ]
       }
     },
+    "/v1/channels/messages/deleted": {
+      "post": {
+        "operationId": "ChatController_findDeletedMessages_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindDeletedMessagesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeletedMessagesResponseDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Which of these messages were deleted, among those the caller can read",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/messages/{messageId}": {
       "patch": {
         "operationId": "ChatController_editMessage_v1",
@@ -32384,6 +32431,39 @@
         },
         "required": [
           "message_ids"
+        ]
+      },
+      "FindDeletedMessagesDto": {
+        "type": "object",
+        "properties": {
+          "message_ids": {
+            "description": "IDs of messages the phone holds pushes for in its notification tray.",
+            "maxItems": 100,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "message_ids"
+        ]
+      },
+      "DeletedMessagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "deleted_ids": {
+            "description": "The asked-about messages that were deleted, in channels the caller reads. An id in a channel the caller cannot read, still live, or unknown is left out.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        },
+        "required": [
+          "deleted_ids"
         ]
       },
       "EditMessageDto": {
