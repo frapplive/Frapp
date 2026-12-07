@@ -366,7 +366,8 @@ export function FolderDialog({
     Controlled with no `DialogTrigger` — it is opened from any of the
     per-folder rename buttons or the header's New folder button, so there is
     no single trigger element to wrap. Focus goes back to whichever opened it
-    (#5595), unless the gate already sent it to its notice.
+    (#5595), unless the gate already placed it (its notice, or the connection
+    pill when offline).
   */
   return (
     <Dialog {...folderDialog.dialogProps}>

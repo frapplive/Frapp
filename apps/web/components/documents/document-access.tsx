@@ -97,8 +97,9 @@ export function DocumentAccessDialog({
   gate: SubscriptionGate;
   onClose: () => void;
 }) {
-  // Opened from a row's control or its menu, with no `DialogTrigger`: focus
-  // goes back there on close (#5595).
+  // Opened from a row's control or its ⋯ menu, with no `DialogTrigger`: focus
+  // goes back to that control, or the menu's button, on close (#5595). A
+  // right-click menu names no button, so that route ends on the page's landmark.
   const returnFocus = useOpenerFocus(doc !== null);
   return (
     <Dialog

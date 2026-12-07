@@ -11,6 +11,10 @@ import {
 } from "@/components/ui/sheet";
 import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@/lib/utils";
+import {
+  openerOf,
+  useOpenerTracking,
+} from "@/components/shared/dialog-opener-focus";
 
 /**
  * The panel: the web surface for content that should be big.
@@ -203,92 +207,6 @@ export function Panel({
  * the form. Focus moves in on open and goes back where it was on close.
  * Escape goes back, unless a field or an open popover had it first.
  */
-/**
- * The control last pressed, and when. Safari doesn't focus a clicked button,
- * so at the moment a docked panel opens `activeElement` is `<body>` (or
- * wherever focus was before), not the button that opened it; this is how the
- * panel still finds its opener to hand focus back to.
- *
- * A press on a menu item records the menu's trigger instead (Radix names the
- * menu by it, `aria-labelledby`): the item is gone once the menu closes, so
- * the button that opened the menu is where focus goes back, as it would after
- * any other choice from that menu. Enter and Space on a focused item count as
- * a press too, since a keyboard choice also unmounts it.
- */
-let lastPressed: { control: HTMLElement; at: number } | null = null;
-let pressListeners = 0;
-function recordPress(target: EventTarget | null) {
-  if (!(target instanceof Element)) return;
-  let control = target.closest<HTMLElement>(
-    'button, a[href], [role="button"], [role="menuitem"]',
-  );
-  const menu = control?.closest('[role="menu"]');
-  const triggerId = menu?.getAttribute("aria-labelledby");
-  if (triggerId) control = document.getElementById(triggerId) ?? control;
-  lastPressed = control ? { control, at: Date.now() } : null;
-}
-function onPress(event: PointerEvent) {
-  recordPress(event.target);
-}
-function onKeyPress(event: KeyboardEvent) {
-  if (event.key !== "Enter" && event.key !== " ") return;
-  if (!(event.target instanceof Element)) return;
-  // Only a menu item: a focused button already is `activeElement`.
-  if (!event.target.closest('[role="menu"]')) return;
-  recordPress(event.target);
-}
-/** Records presses while a docked `Panel` is on the page. */
-function useOpenerTracking(enabled: boolean) {
-  React.useEffect(() => {
-    if (!enabled) return;
-    if (pressListeners++ === 0) {
-      document.addEventListener("pointerdown", onPress, true);
-      document.addEventListener("keydown", onKeyPress, true);
-    }
-    return () => {
-      if (--pressListeners === 0) {
-        document.removeEventListener("pointerdown", onPress, true);
-        document.removeEventListener("keydown", onKeyPress, true);
-        lastPressed = null;
-      }
-    };
-  }, [enabled]);
-}
-/** How recent a press must be to count as what opened the panel. */
-const OPENER_WINDOW_MS = 1000;
-
-function openerOf(box: HTMLElement): HTMLElement | null {
-  const pressed = lastPressed;
-  const active = document.activeElement;
-  // A press inside a popover that closes as the panel opens (a name's
-  // popout, whose View profile opens the profile): the popover hands focus
-  // to what it belongs to before it goes, and that is where focus returns,
-  // since the pressed button leaves with the popover.
-  const popover = pressed?.control.closest(
-    "[data-radix-popper-content-wrapper]",
-  );
-  if (
-    popover &&
-    active instanceof HTMLElement &&
-    active !== document.body &&
-    !popover.contains(active) &&
-    !box.contains(active)
-  ) {
-    return active;
-  }
-  if (
-    pressed &&
-    Date.now() - pressed.at < OPENER_WINDOW_MS &&
-    pressed.control.isConnected &&
-    !box.contains(pressed.control)
-  ) {
-    return pressed.control;
-  }
-  return active instanceof HTMLElement && active !== document.body
-    ? active
-    : null;
-}
-
 /**
  * A stable reader of the latest value, for an effect that runs once and must
  * see what the caller passes at its cleanup.

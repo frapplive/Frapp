@@ -58,7 +58,8 @@ import { Textarea } from "@/components/ui/textarea";
  * otherwise inside a dialog still open under this one (the Terms prompt, a
  * detail sheet), since the page behind a modal is hidden; otherwise on the
  * shell's `#main-content` landmark, the target the "Skip to main content" link
- * already uses.
+ * already uses. That order lives in `focusOpenerOrFallback`
+ * (`dialog-opener-focus.ts`), shared with Documents' folder and access dialogs.
  */
 
 type ConfirmTone = "destructive" | "default";
