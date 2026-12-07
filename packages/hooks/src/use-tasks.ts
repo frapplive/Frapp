@@ -10,7 +10,6 @@ import {
   type TaskAudience,
   type TaskProofKind,
 } from "@repo/validation";
-import type { LiveTaskPhoto } from "./task-card";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useViewerUserId } from "./use-user";
 import { useChapterScope } from "./chapter-scope";
@@ -721,6 +720,17 @@ export function useRequestTaskPhotoUploadUrl() {
   });
 }
 
+/**
+ * What the photo-link hook reads of a task photo: its id, and the link a task
+ * read signed with it (`LiveTaskPhoto` carries both; declared here, not
+ * imported, because `task-card.ts` already imports this module).
+ */
+export interface TaskPhotoLinkSource {
+  id: string;
+  url?: string | null;
+  url_expires_at?: string | null;
+}
+
 /** A task photo's link lifetime, as the API signs it, in ms. */
 const TASK_PHOTO_LINK_MS = TASK_PHOTO_LINK_SECONDS * 1000;
 /**
@@ -739,7 +749,7 @@ const TASK_PHOTO_LINK_STALE_MS = (TASK_PHOTO_LINK_MS * 3) / 4;
  * expired link.
  */
 export function taskPhotoReadLink(
-  photo: Pick<LiveTaskPhoto, "url" | "url_expires_at"> | null,
+  photo: Pick<TaskPhotoLinkSource, "url" | "url_expires_at"> | null,
   now = Date.now(),
 ): { url: string; signedAt: number } | null {
   if (!photo?.url || !photo.url_expires_at) return null;
@@ -765,7 +775,7 @@ export function taskPhotoReadLink(
  */
 export function useTaskPhotoUrl(
   taskId: string,
-  photo: Pick<LiveTaskPhoto, "id" | "url" | "url_expires_at"> | null,
+  photo: TaskPhotoLinkSource | null,
 ): { data: string | undefined; isError: boolean } {
   const client = useFrappClient();
   const queryClient = useQueryClient();
