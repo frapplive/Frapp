@@ -24,9 +24,11 @@ import { cn } from "./cn";
  * `notice` is a thing drawn round: a notification no person is behind
  * (R10Bell's `.fk`), so it reads as a notice beside the people in the list,
  * not as a file. `badge` is the small round on the lower right that names a
- * notification's kind (R10Bell's `.kb2`: a typed mark or a symbol). It is
- * drawn outside the face's clip, ringed in the floating surface the bell's
- * panel sits on, and decorative: the row says the kind in words.
+ * notification's kind (R10Bell's `.kb2`: a typed mark or a symbol), a
+ * `count` round with its 2px ring inside; a symbol in it is sized `1em`, so
+ * it matches the mark's caption type. It is drawn outside the face's clip, ringed in the
+ * floating surface the bell's panel sits on, and decorative: the row says
+ * the kind in words.
  */
 const FACE_SIZE_CLASSES = {
   small: "fr:size-face-small fr:text-caption",
@@ -134,7 +136,7 @@ export function Face({
       <span
         aria-hidden="true"
         data-face-badge=""
-        className="fr:absolute fr:-right-face-badge-offset fr:-bottom-face-badge-offset fr:box-content fr:grid fr:size-face-badge fr:place-items-center fr:rounded-full fr:border-(length:--spacing-face-badge-ring) fr:border-float fr:bg-face-badge fr:text-caption fr:font-bold fr:text-text fr:[&>svg]:size-face-badge-symbol"
+        className="fr:absolute fr:-right-1 fr:-bottom-1 fr:grid fr:size-count fr:place-items-center fr:rounded-full fr:border-(length:--spacing-0_5) fr:border-float fr:bg-face-badge fr:text-caption fr:font-bold fr:text-text"
       >
         {badge}
       </span>

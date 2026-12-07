@@ -182,7 +182,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 Who or what a row is about.
 A circle is a person; a rounded square is a thing or a place; a notice (a notification no person is behind) is a thing drawn round, as R10Bell's and R10Phones' `.fk` tiles are (#6672).
-A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in the colour of the surface under it (`float` in web's bell panel, `pane` in a phone group); its sizes and fill are the `faceBadge` tokens.
+A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in the colour of the surface under it (`float` in web's bell panel, `pane` in a phone group); its fill is the `faceBadge` colour and its round is the `count` size, ring inside.
 Which kind wears which mark or symbol is `notificationBadgeLook` and `notificationNoticeGlyph` in `@repo/hooks/notification-rows`, read by both apps.
 The badge is decorative: the row says the kind in words.
 The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.

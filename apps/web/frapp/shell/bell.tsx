@@ -161,7 +161,8 @@ function kindBadge(kind: NotificationKind): ReactNode {
   if (!badge) return null;
   if ("mark" in badge) return badge.mark;
   const Glyph = BADGE_SYMBOLS[badge.glyph];
-  return <Glyph />;
+  // Sized to the badge's caption type, as the typed marks are.
+  return <Glyph size="1em" />;
 }
 
 const FILTER_BASE_CLASS =

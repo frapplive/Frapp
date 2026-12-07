@@ -342,7 +342,11 @@ export const size = {
    * caption buttons and macOS's traffic lights (`apps/desktop`).
    */
   titleStrip: 30,
-  /** A count on a sidebar row, and the smaller one on a channel. */
+  /**
+   * A count on a sidebar row, and the smaller one on a channel; also the
+   * round a notification's kind wears on a face's corner, its 2px ring
+   * inside (R10Bell's `.kb2`, #6672).
+   */
   count: 22,
   countSmall: 20,
   /**
@@ -439,15 +443,6 @@ export const size = {
   face: 28,
   faceMedium: 36,
   faceLarge: 40,
-  /**
-   * The badge on a face's corner (R10Bell's `.kb2`): its round, the ring in
-   * the colour of the surface under it that cuts it from the face, how far
-   * it sits past the face's corner, and the mark or symbol inside it.
-   */
-  faceBadge: 18,
-  faceBadgeRing: 2,
-  faceBadgeOffset: 5,
-  faceBadgeSymbol: 10,
   /** The chapter's mark in the sidebar. */
   mark: 30,
 

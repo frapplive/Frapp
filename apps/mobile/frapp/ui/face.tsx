@@ -2,7 +2,7 @@ import { Image } from "expo-image";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { faceInitials, faceLabel } from "@repo/validation";
-import { color, opacity, radius, size, text } from "../theme";
+import { color, opacity, radius, size, space, text } from "../theme";
 import { Symbol, type SymbolName } from "./symbol";
 
 export type FaceSize = "small" | "base" | "medium" | "large";
@@ -37,7 +37,8 @@ type FaceProps = {
   /**
    * The kind's mark or symbol on the face's lower right (R10Phones' `.kb2`),
    * drawn outside the face's clip and ringed in `pane`, the surface a
-   * group's rows sit on. Decorative: the row says the kind in words.
+   * group's rows sit on. Its sizes are web's: a `count` round, its ring inside.
+   * Decorative: the row says the kind in words.
    */
   badge?: ReactNode;
 };
@@ -124,13 +125,11 @@ export function Face({
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <View style={styles.badgeInside}>
-          {typeof badge === "string" ? (
-            <Text style={styles.badgeMark}>{badge}</Text>
-          ) : (
-            badge
-          )}
-        </View>
+        {typeof badge === "string" ? (
+          <Text style={styles.badgeMark}>{badge}</Text>
+        ) : (
+          badge
+        )}
       </View>
     </View>
   );
@@ -148,18 +147,16 @@ const styles = StyleSheet.create({
   badged: { flexShrink: 0 },
   badge: {
     position: "absolute",
-    right: -size.faceBadgeOffset,
-    bottom: -size.faceBadgeOffset,
-    borderRadius: radius.full,
-    borderWidth: size.faceBadgeRing,
-    borderColor: color.pane,
-    backgroundColor: color.faceBadge,
-  },
-  badgeInside: {
-    width: size.faceBadge,
-    height: size.faceBadge,
+    width: size.count,
+    height: size.count,
     alignItems: "center",
     justifyContent: "center",
+    right: -space[1],
+    bottom: -space[1],
+    borderRadius: radius.full,
+    borderWidth: space[0.5],
+    borderColor: color.pane,
+    backgroundColor: color.faceBadge,
   },
   badgeMark: { ...text("caption", "bold"), color: color.text },
   away: { opacity: opacity.away },

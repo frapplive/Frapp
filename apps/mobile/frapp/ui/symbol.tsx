@@ -2,7 +2,7 @@ import type { ComponentProps } from "react";
 import { Feather } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
 import { GIF_GLYPH } from "@repo/chat-core/gif-layout";
-import { color, size } from "../theme";
+import { color, size, text } from "../theme";
 
 /**
  * The new Frapp's line symbols on the phone, named for what they mean, so a
@@ -154,8 +154,8 @@ export type SymbolName = keyof typeof GLYPH | DrawnName;
 const isDrawn = (name: SymbolName): name is DrawnName => name in DRAWN;
 
 const SIZE = {
-  /** Inside a face's corner badge. */
-  badge: size.faceBadgeSymbol,
+  /** Inside a face's corner badge: its caption type's size, as web's `1em`. */
+  badge: text("caption").fontSize,
   small: size.iconSmall,
   regular: size.icon,
   large: size.iconLarge,
