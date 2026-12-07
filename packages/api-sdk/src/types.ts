@@ -1221,6 +1221,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/messages/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Which of these messages were deleted, among those the caller can read */
+        post: operations["ChatController_findDeletedMessages_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/messages/{messageId}": {
         parameters: {
             query?: never;
@@ -10057,6 +10074,14 @@ export interface components {
         ResolveAuthorAvatarsDto: {
             /** @description IDs of already-fetched messages in this channel to resolve avatar paths for. The server derives the avatar path set itself (`chat_messages.author_avatar_path` for rows matching both this channel and this id list) rather than trusting a caller-supplied storage path — the `chat-archive` bucket has no storage RLS, and an avatar path is otherwise indistinguishable from another message's attachment path. */
             message_ids: string[];
+        };
+        FindDeletedMessagesDto: {
+            /** @description IDs of messages the phone holds pushes for in its notification tray, at most 100. */
+            message_ids: string[];
+        };
+        DeletedMessagesResponseDto: {
+            /** @description The asked-about messages that were deleted, in channels the caller reads. An id in a channel the caller cannot read, still live, or unknown is left out. */
+            deleted_ids: string[];
         };
         EditMessageDto: {
             content: string;
@@ -20779,6 +20804,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_findDeletedMessages_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindDeletedMessagesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedMessagesResponseDto"];
+                };
             };
             /** @description Error */
             default: {

@@ -5,7 +5,10 @@ import { createIsolatedModule } from "../isolated-module";
 import { requireNotifications } from "./push-module";
 import { isRecord, str } from "../more/narrow";
 import { chatChannelIdFrom, isThreadChatPush } from "./targets";
-import { pushesQuotingMessages } from "./deleted-message-pushes";
+import {
+  chatPushMessageId,
+  pushesQuotingMessages,
+} from "./deleted-message-pushes";
 import { PUSH_ACTION_CATEGORIES } from "./push-actions";
 import type {
   NotificationsModule,
@@ -378,6 +381,27 @@ export async function dismissDeletedMessagePushes(
   await dismissPresented((presented) =>
     pushesQuotingMessages(presented, messageIds),
   );
+}
+
+/**
+ * The messages the single-message chat pushes still in the tray quote
+ * (`chatPushMessageId`), for the foreground check that asks the server which
+ * of them were deleted while the app was closed (#5154). Empty wherever the
+ * tray can't be read, as in `presentedChatChannelIds`.
+ */
+export async function presentedChatPushMessageIds(): Promise<string[]> {
+  const ids = new Set<string>();
+  const mod = localOnlyModule();
+  if (!mod) return [];
+  try {
+    for (const n of await mod.getPresentedNotificationsAsync()) {
+      const id = chatPushMessageId(n.request.content.data);
+      if (id !== null) ids.add(id);
+    }
+  } catch {
+    // As in `clearReadChatNotifications`: leave it at what was read.
+  }
+  return [...ids];
 }
 
 /**

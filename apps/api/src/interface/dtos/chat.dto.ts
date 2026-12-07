@@ -1395,6 +1395,38 @@ export class ResolveAuthorAvatarsDto {
 }
 
 /**
+ * At most this many tray pushes asked about at once (#5154): well over what a
+ * phone's notification tray holds of one app's single-message chat pushes.
+ */
+const MAX_DELETED_MESSAGE_IDS_PER_REQUEST = 100;
+
+/** `POST messages/deleted` (#5154). */
+export class FindDeletedMessagesDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'IDs of messages the phone holds pushes for in its notification tray, at most 100.',
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_DELETED_MESSAGE_IDS_PER_REQUEST)
+  @IsUUID(undefined, { each: true })
+  message_ids: string[];
+}
+
+/** What `POST messages/deleted` answers (#5154). */
+export class DeletedMessagesResponseDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'The asked-about messages that were deleted, in channels the caller reads. An id in a channel the caller cannot read, still live, or unknown is left out.',
+  })
+  deleted_ids: string[];
+}
+
+/**
  * Server cap on one batched attachments request (#5667). Clients chunk at
  * this size (`ATTACHMENT_REQUEST_CHUNK_SIZE` in `@repo/hooks`). With at most
  * 10 attachments a message, a full request stays under PostgREST's 1000-row

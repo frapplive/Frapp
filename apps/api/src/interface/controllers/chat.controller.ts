@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   InternalServerErrorException,
   Param,
   ParseUUIDPipe,
@@ -60,6 +61,8 @@ import {
 import { isReactionActionType } from '#domain/utils/message-action-types';
 import {
   CreateChannelDto,
+  DeletedMessagesResponseDto,
+  FindDeletedMessagesDto,
   SetChannelDisplayLockDto,
   UpdateChannelDto,
   CreateDmDto,
@@ -823,6 +826,34 @@ export class ChatController {
       userId,
       dto.message_ids,
     );
+  }
+
+  /**
+   * Which tray pushes quote a deleted message (#5154). The phone sends the
+   * `messageId`s of the single-message chat pushes still in its tray when it
+   * comes to the foreground, and takes the answered ones out, so a message
+   * deleted while the app was closed doesn't sit in Notification Center.
+   * A POST because the id list can be long; it changes nothing.
+   */
+  @Post('messages/deleted')
+  @HttpCode(200)
+  @ApiOperation({
+    summary:
+      'Which of these messages were deleted, among those the caller can read',
+  })
+  @ApiOkResponse({ type: DeletedMessagesResponseDto })
+  async findDeletedMessages(
+    @Body() dto: FindDeletedMessagesDto,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<DeletedMessagesResponseDto> {
+    return {
+      deleted_ids: await this.chatService.findDeletedMessageIds(
+        chapterId,
+        userId,
+        dto.message_ids,
+      ),
+    };
   }
 
   @Patch('messages/:messageId')

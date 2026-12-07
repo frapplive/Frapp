@@ -4,6 +4,7 @@ import { useKeptShellRuntime } from "@/lib/launch/kept-shell-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-runtime";
 import { useConnectionRuntime } from "@/lib/connection/use-connection";
 import { useBadgeSyncRuntime } from "@/lib/notifications/use-badge-sync";
+import { useDeletedPushSweepRuntime } from "@/lib/notifications/use-deleted-push-sweep";
 import { useNotificationSyncRuntime } from "@/lib/notifications/use-notification-sync";
 import { usePushRuntime } from "@/lib/notifications/use-push-runtime";
 import { useMeetingRecorderRuntime } from "@/lib/minutes/recorder/use-recorder-runtime";
@@ -89,6 +90,8 @@ export function AppRuntime(): null {
   // this one reads (`lib/chat/use-unread-first-paint-runtime.ts`).
   useUnreadFirstPaintRuntime();
   useBadgeSyncRuntime();
+  // Pushes of messages deleted while the app was closed (#5154).
+  useDeletedPushSweepRuntime();
   useNotificationSyncRuntime();
   useChapterPresenceRuntime();
   useMeetingRecorderRuntime();
