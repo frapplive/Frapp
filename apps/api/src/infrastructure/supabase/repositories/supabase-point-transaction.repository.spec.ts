@@ -8,7 +8,13 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
-import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
+import {
+  pagedAt,
+  pagedId,
+  pagedIds,
+  pagedNs,
+  pagedRows,
+} from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `point_transactions` — the points ledger. Every method here
@@ -286,5 +292,41 @@ describe('SupabasePointTransactionRepository — findByUser across pages', () =>
     );
 
     expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
+  });
+});
+
+describe('SupabasePointTransactionRepository — leaderboard across pages', () => {
+  it('reads every ranked member past the server cap, ties broken by user id', async () => {
+    // An unpaged read stops at the cap, and because the board is ranked the
+    // members it drops are the lowest scorers, who then show no standing at
+    // all (#1695). Members `2k` and `2k + 1` tie on total and are canned in
+    // reverse id order, so a read that pages without the `user_id` tie-break
+    // hands a pair back swapped.
+    const board = pagedNs('descending').map((n) => ({
+      user_id: pagedId('0a', n),
+      total: 10 - Math.floor(n / 2),
+    }));
+    const harness = createTenantHarness({
+      tables: seed(),
+      rpc: { get_points_leaderboard: { data: board } },
+      maxRows: 2,
+    });
+    const repo = new SupabasePointTransactionRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.leaderboard(CHAPTER_A, { since: '2026-01-01T00:00:00.000Z' }),
+    );
+
+    expect(rows).toEqual(
+      pagedIds('ascending').map((user_id, n) => ({
+        user_id,
+        total: 10 - Math.floor(n / 2),
+      })),
+    );
+    expect(harness.rpcCalls[0].args).toEqual({
+      p_chapter_id: CHAPTER_A,
+      p_since: '2026-01-01T00:00:00.000Z',
+      p_until: null,
+    });
   });
 });

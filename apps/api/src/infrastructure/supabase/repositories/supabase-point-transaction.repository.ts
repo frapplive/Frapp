@@ -11,7 +11,7 @@ import {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { PointTransaction } from '#domain/entities/point-transaction.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchAllById } from '../supabase.utils';
+import { fetchAllById, fetchAllPages } from '../supabase.utils';
 
 /** Newest first, `id` breaking a `created_at` tie (one award's rows share `now()`). */
 function newestFirst(a: PointTransaction, b: PointTransaction): number {
@@ -92,17 +92,33 @@ export class SupabasePointTransactionRepository implements IPointTransactionRepo
     return rows.sort(newestFirst);
   }
 
+  /**
+   * Paged: PostgREST caps an RPC's result set at `max_rows` exactly as it caps
+   * a table read, with a 200 and no error, so a chapter with more scoring
+   * members than the cap lost its lowest scorers from the board, and they read
+   * as "no standing yet" (#1695). The order is the function's own (`total`
+   * descending) with `user_id` last, which the function groups by, so it is
+   * total and no tie can repeat or drop a member at a page boundary. A paged
+   * read is several statements, so an award landing between pages can still
+   * shift one; the same caveat as `SupabaseReportRepository.findMemberBalances`.
+   */
   async leaderboard(
     chapterId: string,
     window: PointsLeaderboardWindow,
   ): Promise<PointsLeaderboardRow[]> {
-    const { data, error } = await this.supabase.rpc('get_points_leaderboard', {
-      p_chapter_id: chapterId,
-      p_since: window.since ?? null,
-      p_until: window.until ?? null,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    return fetchAllPages<PointsLeaderboardRow>(
+      (from, to) =>
+        this.supabase
+          .rpc('get_points_leaderboard', {
+            p_chapter_id: chapterId,
+            p_since: window.since ?? null,
+            p_until: window.until ?? null,
+          })
+          .order('total', { ascending: false })
+          .order('user_id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
   }
 
   async findByChapterFiltered(

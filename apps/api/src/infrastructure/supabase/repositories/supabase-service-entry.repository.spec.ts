@@ -9,7 +9,13 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
-import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
+import {
+  pagedAt,
+  pagedId,
+  pagedIds,
+  pagedNs,
+  pagedRows,
+} from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `service_entries` (backs `use-service-entries`).
@@ -325,5 +331,38 @@ describe('SupabaseServiceEntryRepository — findByChapterFiltered across pages'
     );
 
     expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
+  });
+});
+
+describe('SupabaseServiceEntryRepository — leaderboard across pages', () => {
+  it('reads every ranked member past the server cap, in the function order', async () => {
+    // Members `2k` and `2k + 1` tie on minutes and on name, and are canned in
+    // reverse id order, so only the `user_id` tie-break orders a pair. The last
+    // member is ranked by minutes alone.
+    const row = (n: number) => ({
+      user_id: pagedId('0a', n),
+      member_name: `Member ${Math.floor(n / 2)}`,
+      total_minutes: 600 - 60 * Math.floor(n / 2),
+      entry_count: 1,
+    });
+    const harness = createTenantHarness({
+      tables: seed(),
+      rpc: {
+        get_service_leaderboard: { data: pagedNs('descending').map(row) },
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.leaderboard(CHAPTER_A, { startDate: '2026-01-01' }),
+    );
+
+    expect(rows).toEqual(pagedNs('ascending').map(row));
+    expect(harness.rpcCalls[0].args).toEqual({
+      p_chapter_id: CHAPTER_A,
+      p_start_date: '2026-01-01',
+      p_end_date: null,
+    });
   });
 });

@@ -8,7 +8,7 @@ import {
   ServiceLeaderboardRow,
 } from '#domain/entities/service-entry.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchCountedPages } from '../supabase.utils';
+import { fetchAllPages, fetchCountedPages } from '../supabase.utils';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
 @Injectable()
@@ -77,17 +77,31 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
     return rows;
   }
 
+  /**
+   * Paged, like the points leaderboard: `max_rows` caps an RPC's result set
+   * with a 200 and no error (#1695). The order is the function's own
+   * (`total_minutes` descending, then name, in Postgres's collation) with
+   * `user_id` last, which the function groups by, so two members sharing a
+   * name and a total can't repeat or vanish at a page boundary.
+   */
   async leaderboard(
     chapterId: string,
     range: { startDate?: string; endDate?: string },
   ): Promise<ServiceLeaderboardRow[]> {
-    const { data, error } = await this.supabase.rpc('get_service_leaderboard', {
-      p_chapter_id: chapterId,
-      p_start_date: range.startDate ?? null,
-      p_end_date: range.endDate ?? null,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    return fetchAllPages<ServiceLeaderboardRow>(
+      (from, to) =>
+        this.supabase
+          .rpc('get_service_leaderboard', {
+            p_chapter_id: chapterId,
+            p_start_date: range.startDate ?? null,
+            p_end_date: range.endDate ?? null,
+          })
+          .order('total_minutes', { ascending: false })
+          .order('member_name', { ascending: true })
+          .order('user_id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
   }
 
   /**
