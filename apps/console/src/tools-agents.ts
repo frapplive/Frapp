@@ -16,9 +16,10 @@ import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, NotStarted, notStartable, prom
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
-import { accountState, canBeStarted, FIX_LABEL } from "./facts.js";
+import { accountState, canBeStarted, FIX_LABEL, JOURNEY_ENDS, JOURNEY_STAGES } from "./facts.js";
 import { startFix } from "./fixes.js";
 import { investigatesIt, startInvestigation } from "./investigations.js";
+import { journeyAnswer, journeyOfPlan, JOURNEYS_MOST, listJourneys } from "./journeys.js";
 import { standingWords } from "./plan-standing.js";
 import type { Placed, Queue } from "./queue.js";
 import { atATime } from "./settings.js";
@@ -457,7 +458,29 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         state: plan.state,
         text: plan.body,
         ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
+        // What became of it since (journeys.ts); null for a plan posted moments ago, before its journey was worked out.
+        journey: await journeyOfPlan(context.db, plan.id).then((journey) => (journey ? journeyAnswer(journey) : null)),
       };
+    },
+  }),
+  tool({
+    name: "list_journeys",
+    title: "What became of each plan",
+    description:
+      `Every plan's journey, newest plan first (at most ${JOURNEYS_MOST}): when it was approved and by whom, each build start in whatever account it ran, its pull requests ("Fixes", "Part of", or the build's own branch for a stacked one), and where it stands: ` +
+      `${JOURNEY_STAGES.join(", ")}, or, once it stopped short of a merge, an end: ${JOURNEY_ENDS.join(", ")}. A rebuild after a dead account is the same journey. ` +
+      'Give "end" to list, for example, every plan whose build ended without a pull request; "none" keeps the ones still going.',
+    writes: false,
+    input: {
+      stage: { type: "string", description: "Only journeys at this stage.", enum: JOURNEY_STAGES, optional: true },
+      end: { type: "string", description: 'Only journeys that ended this way, or "none" for the ones still going.', enum: [...JOURNEY_ENDS, "none"] as const, optional: true },
+      since: { type: "string", description: "Only plans posted at or after this time, ISO 8601 (2026-12-01T00:00:00Z).", max: 40, optional: true },
+    },
+    async run(context, args) {
+      const since = args.since === undefined ? undefined : new Date(args.since);
+      if (since && Number.isNaN(since.getTime())) throw new NotValid(`"since" is not a time: ${args.since}. Give it as ISO 8601, such as 2026-12-01T00:00:00Z.`);
+      const journeys = await listJourneys(context.db, { stage: args.stage, end: args.end, since });
+      return { journeys: journeys.map(journeyAnswer), most: JOURNEYS_MOST };
     },
   }),
   tool({
