@@ -12,7 +12,7 @@ import type { components } from "@repo/api-sdk/types";
 import {
   isChatMessageFlag,
   isDecodableThumbhash,
-  MAX_VIDEO_SECONDS,
+  keptVideoSeconds,
   type ChatMessageFlag,
   videoEmbedOf,
   type VideoEmbed,
@@ -960,22 +960,16 @@ export interface AttachmentVideo extends AttachmentPhoto {
 /**
  * Reads `metadata.attachment_videos` the way {@link attachmentPhotosField}
  * reads the photos: absent or malformed is no field, and each entry gets the
- * API's own checks, with a length outside 1 to `MAX_VIDEO_SECONDS` dropped.
+ * API's own checks, with a length the API would not keep dropped
+ * (`keptVideoSeconds` in `@repo/validation`).
  */
 function attachmentVideosField(metadata: unknown): {
   attachment_videos?: AttachmentVideo[];
 } {
   const videos = geometryEntries(metadata, "attachment_videos", (entry) => {
-    const { seconds } = entry;
     return {
       ...photoGeometry(entry),
-      seconds:
-        typeof seconds === "number" &&
-        Number.isInteger(seconds) &&
-        seconds >= 1 &&
-        seconds <= MAX_VIDEO_SECONDS
-          ? seconds
-          : null,
+      seconds: keptVideoSeconds(entry.seconds),
     };
   });
   return videos ? { attachment_videos: videos } : {};

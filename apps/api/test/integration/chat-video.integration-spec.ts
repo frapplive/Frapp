@@ -6,7 +6,9 @@
 // carries opens Storage's resumable route for a chat object (the route a
 // meeting's recording uses, on another bucket), that a signed forced-download
 // URL serves a byte range, which is what a `<video>` element asks for, and
-// that a storage listing reports the size the stored-size check reads.
+// that Storage reports the size of one object, and its absence, the way the
+// stored-file check reads them, and that a signed upload URL cannot replace
+// an object once it is there.
 //
 // The last is the one the bucket change made necessary. The bucket allows
 // 100 MB so it can hold a video, so it now stores a 26 MB photo; the spec
@@ -203,14 +205,14 @@ describeIntegration('Chat video against live storage (#3478)', () => {
         await uploadResumable(ticket.resumable!, contentType, body),
       ).toEqual({ created: 201, finished: 204 });
 
-      // What the stored-size check reads.
-      const folder = ticket.storagePath.slice(
-        0,
-        ticket.storagePath.lastIndexOf('/'),
-      );
-      expect(await storage.listObjects(BUCKET, folder)).toEqual([
-        expect.objectContaining({ path: ticket.storagePath, sizeBytes: 4096 }),
-      ]);
+      // What the stored-file check reads, and what it reads for a path
+      // nothing was uploaded to.
+      expect(await storage.statObject(BUCKET, ticket.storagePath)).toEqual({
+        sizeBytes: 4096,
+      });
+      expect(
+        await storage.statObject(BUCKET, `${ticket.storagePath}.missing`),
+      ).toBeNull();
 
       // What a reader is handed: a forced download, which a media element
       // plays anyway, asking for ranges as it seeks.
@@ -248,7 +250,21 @@ describeIntegration('Chat video against live storage (#3478)', () => {
     });
 
     expect(put.ok).toBe(true);
-    expect(await storage.downloadFile(BUCKET, previewPath)).not.toBeNull();
+    const [kept] = await chat.checkStoredFiles(
+      chat.validateAttachmentInputs(
+        [
+          {
+            storage_path: ticket.storagePath,
+            filename: 'framed.mp4',
+            content_type: 'video/mp4',
+            preview_storage_path: previewPath,
+          },
+        ],
+        chapterId,
+        channelId,
+      ),
+    );
+    expect(kept.preview_storage_path).toBe(previewPath);
   });
 
   it('still refuses, at the bucket, a type chat does not take and a file over 100 MB', async () => {
@@ -298,9 +314,26 @@ describeIntegration('Chat video against live storage (#3478)', () => {
       chapterId,
       channelId,
     );
-    await expect(chat.assertStoredSizes([checked])).rejects.toEqual(
+    await expect(chat.checkStoredFiles([checked])).rejects.toEqual(
       new BadRequestException('File exceeds the 25 MB upload limit'),
     );
+
+    // Nor can it be sent before it is uploaded, to be uploaded after.
+    const [early] = chat.validateAttachmentInputs(
+      [{ ...claim, storage_path: path.replace('huge.png', 'later.png') }],
+      chapterId,
+      channelId,
+    );
+    await expect(chat.checkStoredFiles([early])).rejects.toEqual(
+      new BadRequestException('Attachment has not been uploaded'),
+    );
+    // And what is there cannot be replaced through the same signed URL.
+    const again = await fetch(signedUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'image/png' },
+      body: new Uint8Array(8),
+    });
+    expect(again.ok).toBe(false);
 
     // Calling it a video does not lift the limit: its key says what it is.
     expect(() =>

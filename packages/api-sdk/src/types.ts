@@ -10076,7 +10076,7 @@ export interface components {
             thumbhash?: string;
             /** @description The `preview_storage_path` the upload-url call returned, once the preview copy is uploaded. */
             preview_storage_path?: string;
-            /** @description A video’s length in whole seconds, as the client measured it. Kept only on a video. */
+            /** @description A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file. */
             duration_seconds?: number;
         };
         MessageGifDto: {
@@ -10249,7 +10249,7 @@ export interface components {
             size_bytes?: number;
             /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video. */
             with_preview?: boolean;
-            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused over 180; ignored for any other file. */
+            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file. */
             duration_seconds?: number;
             /** @description The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement. */
             for_thread?: boolean;

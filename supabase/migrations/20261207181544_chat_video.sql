@@ -11,10 +11,13 @@
 --    beside it.
 --
 --    104857600 = 100 MB = MAX_VIDEO_UPLOAD_BYTES. A bucket has one size limit,
---    so this also lifts the bucket's ceiling for photos and PDFs. They stay at
---    25 MB (MAX_UPLOAD_BYTES): the API refuses a larger one when the upload URL
---    is asked for, and again when a message claims the file, by reading the
---    stored object's size (ChatAttachmentService.assertStoredSizes).
+--    so this also lifts the bucket's ceiling for photos, PDFs and preview
+--    copies. Those are held to 25 MB (MAX_UPLOAD_BYTES) by the API instead: it
+--    refuses a larger declared size when the upload URL is asked for, and when
+--    a message claims a file it reads the stored object's size
+--    (ChatAttachmentService.checkStoredFiles). That check lets a message
+--    through when Storage cannot be read, so the bucket's 100 MB is the only
+--    limit nothing can get past.
 --
 --    Only `allowed_mime_types` and `file_size_limit` change. `public` is not
 --    written, so the bucket stays private, and no existing object is touched.

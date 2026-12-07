@@ -2595,6 +2595,8 @@ describe("sendMessage with attachments still uploading", () => {
           height: 1920,
           thumbhash: "3OcRJYB4d3h/iIeHeEh3eIhw+j3A",
           previewStoragePath: "chapters/c/chat/m/preview/preview.jpg",
+          // A video's length rides the same body (#3478).
+          durationSeconds: 42,
         },
       ],
     });
@@ -2609,6 +2611,7 @@ describe("sendMessage with attachments still uploading", () => {
               height: 1920,
               thumbhash: "3OcRJYB4d3h/iIeHeEh3eIhw+j3A",
               preview_storage_path: "chapters/c/chat/m/preview/preview.jpg",
+              duration_seconds: 42,
             }),
           ],
         }),

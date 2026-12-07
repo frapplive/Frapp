@@ -9,6 +9,7 @@ import {
   isAllowedUploadExtension,
   isAllowedUploadMime,
   isWithinUploadSizeLimit,
+  keptVideoSeconds,
   MAX_UPLOAD_LABEL,
   MAX_VIDEO_LENGTH_LABEL,
   MAX_VIDEO_SECONDS,
@@ -146,16 +147,6 @@ function mayHavePreview(contentType: string | null | undefined): boolean {
   );
 }
 
-/** A claimed video length to keep: whole seconds, 1 to the cap, else `null`. */
-function keptVideoSeconds(value: unknown): number | null {
-  return typeof value === 'number' &&
-    Number.isInteger(value) &&
-    value >= 1 &&
-    value <= MAX_VIDEO_SECONDS
-    ? value
-    : null;
-}
-
 /**
  * The message metadata a send stamps for its attachments (#3879).
  *
@@ -282,7 +273,7 @@ export class ChatAttachmentService {
     // A video (#3478) is its own kind with its own ceiling; every other chat
     // file stays a `document` at the shared 25 MB. The bucket allows 100 MB
     // for both, so for a photo or a PDF this refusal and the stored-size
-    // check on the claim (`assertStoredSizes`) are what hold 25 MB.
+    // check on the claim (`checkStoredFiles`) are what hold 25 MB.
     const video = isVideoType(contentType);
     assertUploadRequestAllowed(
       video ? 'video' : 'document',
@@ -428,7 +419,7 @@ export class ChatAttachmentService {
         );
       }
       // A claim's type is the sender's word, and calling a file a video is
-      // what lifts it from 25 MB to 100 MB (`assertStoredSizes`). The key is
+      // what lifts it from 25 MB to 100 MB (`checkStoredFiles`). The key is
       // not the sender's word: the mint put the file's own extension on it,
       // after checking it against the kind. So a video claim must name a key
       // the mint could have handed out for a video.
@@ -502,57 +493,76 @@ export class ChatAttachmentService {
   }
 
   /**
-   * Refuses a claimed file that is stored larger than its kind allows
-   * (#3478; the owner's pick, 2026-12-07).
+   * Checks a message's claimed files against what Storage holds, and answers
+   * the claims to send (#3478; the owner's pick, 2026-12-07).
    *
    * The `chat` bucket takes 100 MB so it can hold a video, and a bucket has
    * one limit, so it no longer stops a 60 MB photo. The mint refuses one by
    * the size the client declares, which a client can leave out or misstate.
-   * This reads what Storage actually holds: one listing of each file's own
-   * folder, for every file that is not a video. A video's 100 MB stays the
-   * bucket's to enforce.
+   * This reads each object's own metadata, one request apiece:
    *
-   * A file Storage lists no size for, or does not list, passes: whether a
-   * claimed path exists was never checked here, and this adds only the size
-   * rule. A listing that fails passes too, and is logged, since a Storage
-   * hiccup must not lose a member's message and the bucket's own limit still
-   * holds. Run after `validateAttachmentInputs`, which is what makes each
-   * path one under this channel's prefix.
+   * - A file that is not a video must be there, and at most 25 MB, or the
+   *   message is refused. It must be there because a size read before the
+   *   upload proves nothing: a client could claim the path first and upload
+   *   afterwards. Once it is there the same signed URL cannot replace it,
+   *   since a member upload is minted without `upsert`.
+   * - A video is not read: its 100 MB is the bucket's to enforce.
+   * - A preview copy (a photo's, or a video's first frame) is display
+   *   metadata, so one that is missing or over 25 MB is **dropped from the
+   *   claim, never refused**, as `displayMetadataOf` drops a malformed one.
+   *   Readers then draw the original, and the purge still deletes whatever
+   *   sits at the preview path, which it derives from the original's.
+   *
+   * A read that fails passes, and is logged: a Storage hiccup must not lose
+   * a member's message, a client cannot cause one, and the bucket's own
+   * 100 MB still holds. So does an object Storage reports no size for. Run
+   * after `validateAttachmentInputs`, which is what makes each path one
+   * under this channel's prefix, and use what this answers from then on.
    */
-  async assertStoredSizes(
+  async checkStoredFiles(
     attachments: readonly SendMessageAttachmentInput[],
-  ): Promise<void> {
-    const capped = attachments.filter(
-      (attachment) => !isVideoType(attachment.content_type),
-    );
-    const sizes = await Promise.all(
-      capped.map(async ({ storage_path }) => {
-        try {
-          const folder = storage_path.slice(0, storage_path.lastIndexOf('/'));
-          const stored = await this.storageProvider.listObjects(
-            CHAT_BUCKET,
-            folder,
-          );
-          return stored.find((object) => object.path === storage_path)
-            ?.sizeBytes;
-        } catch (error) {
-          logThrowable(
-            this.logger,
-            'warn',
-            "Could not read a chat upload's stored size; sending without the check",
-            error,
-          );
-          return undefined;
+  ): Promise<SendMessageAttachmentInput[]> {
+    /** `undefined` when the read failed: the caller lets that one pass. */
+    const stat = async (path: string) => {
+      try {
+        return await this.storageProvider.statObject(CHAT_BUCKET, path);
+      } catch (error) {
+        logThrowable(
+          this.logger,
+          'warn',
+          "Could not read a chat upload's stored size; sending without the check",
+          error,
+        );
+        return undefined;
+      }
+    };
+    const tooLarge = (stored: { sizeBytes?: number }) =>
+      stored.sizeBytes !== undefined &&
+      !isWithinUploadSizeLimit(stored.sizeBytes);
+
+    return Promise.all(
+      attachments.map(async (attachment) => {
+        const [original, preview] = await Promise.all([
+          isVideoType(attachment.content_type)
+            ? undefined
+            : stat(attachment.storage_path),
+          attachment.preview_storage_path
+            ? stat(attachment.preview_storage_path)
+            : undefined,
+        ]);
+        if (original === null) {
+          throw new BadRequestException('Attachment has not been uploaded');
         }
+        if (original && tooLarge(original)) {
+          throw new BadRequestException(
+            `File exceeds the ${MAX_UPLOAD_LABEL} upload limit`,
+          );
+        }
+        return preview === null || (preview && tooLarge(preview))
+          ? { ...attachment, preview_storage_path: null }
+          : attachment;
       }),
     );
-    if (
-      sizes.some((size) => size !== undefined && !isWithinUploadSizeLimit(size))
-    ) {
-      throw new BadRequestException(
-        `File exceeds the ${MAX_UPLOAD_LABEL} upload limit`,
-      );
-    }
   }
 
   /**
@@ -573,8 +583,9 @@ export class ChatAttachmentService {
       CHAT_BUCKET,
       attachments.flatMap((attachment) => [
         attachment.storage_path,
-        // Kept only when it is the copy minted beside this photo
-        // (`photoMetadataOf`); current clients encode it fresh, but a reader
+        // Kept only when it is the copy minted beside this photo or video
+        // (`displayMetadataOf`) and no larger than a photo may be
+        // (`checkStoredFiles`); current clients encode it fresh, but a reader
         // is handed it, so it gets the same treatment.
         ...(attachment.preview_storage_path
           ? [attachment.preview_storage_path]

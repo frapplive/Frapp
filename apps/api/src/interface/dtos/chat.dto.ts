@@ -36,7 +36,6 @@ import {
   type ChatChapterLevel,
   type ChatMessageFlag,
   MAX_DELETED_MESSAGE_IDS_PER_REQUEST,
-  MAX_VIDEO_SECONDS,
   VIDEO_EMBED_PROVIDERS,
   type VideoEmbedProvider,
 } from '@repo/validation';
@@ -592,15 +591,14 @@ export class MessageAttachmentDto {
   preview_storage_path?: string;
 
   @ApiPropertyOptional({
-    minimum: 1,
-    maximum: MAX_VIDEO_SECONDS,
     description:
-      'A video’s length in whole seconds, as the client measured it. Kept only on a video.',
+      'A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file.',
   })
+  // The column's range only, like `width`: what is kept, dropped and refused
+  // is `ChatAttachmentService.validateAttachmentInputs`'s to say.
   @IsOptional()
   @IsInt()
-  @Min(1)
-  @Max(MAX_VIDEO_SECONDS)
+  @Max(INT4_MAX)
   duration_seconds?: number;
 }
 
@@ -969,15 +967,14 @@ export class RequestChatUploadUrlDto {
   with_preview?: boolean;
 
   @ApiPropertyOptional({
-    minimum: 1,
     description:
-      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused over 180; ignored for any other file.',
+      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file.',
   })
-  // Bounded at the column's range here; the product's cap is the service's,
-  // so its 400 can say what the limit is.
+  // Bounded at the column's range here; what a video's length may be is the
+  // service's, so its 400 can say what the limit is and a file that is not a
+  // video is not refused over a field it ignores.
   @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
-  @Min(1)
   @Max(INT4_MAX)
   duration_seconds?: number;
 

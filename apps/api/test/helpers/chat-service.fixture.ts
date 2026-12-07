@@ -197,6 +197,8 @@ export async function createChatServiceFixture() {
     deleteFile: jest.fn(),
     listFiles: jest.fn(),
     listObjects: jest.fn().mockResolvedValue([]),
+    // Every claimed file is there, and small: a send checks before it writes.
+    statObject: jest.fn().mockResolvedValue({ sizeBytes: 1024 }),
     listFolders: jest.fn().mockResolvedValue([]),
     deleteFiles: jest.fn(),
   };

@@ -391,6 +391,7 @@ export {
   isAllowedUploadExtension,
   isAllowedUploadMime,
   isWithinUploadSizeLimit,
+  keptVideoSeconds,
   MAX_BACKWORK_DRAFT_BATCH,
   MAX_BACKWORK_UPLOAD_BYTES,
   MAX_BACKWORK_UPLOAD_LABEL,

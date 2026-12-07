@@ -61,6 +61,7 @@ describe('UserService', () => {
       deleteFile: jest.fn(),
       listFiles: jest.fn(),
       listObjects: jest.fn().mockResolvedValue([]),
+      statObject: jest.fn(),
       listFolders: jest.fn().mockResolvedValue([]),
       deleteFiles: jest.fn(),
     };

@@ -2108,6 +2108,22 @@ describe('ChatAttachmentService', () => {
       });
     });
 
+    it('clears attachment_videos with the count when the rows cannot be written', async () => {
+      mockAttachmentRepo.createMany.mockRejectedValue(new Error('db down'));
+      mockMessageRepo.findById.mockResolvedValue({
+        ...baseMessage,
+        metadata: { keep: true, ...attachmentMetadataOf([claim]) },
+      });
+
+      await expect(
+        attachments.persistAttachments('msg-1', 'ch-chan-1', [claim]),
+      ).rejects.toThrow('db down');
+
+      expect(mockMessageRepo.update).toHaveBeenCalledWith('msg-1', {
+        metadata: { keep: true },
+      });
+    });
+
     describe('attachmentMetadataOf', () => {
       const photo = {
         storage_path: `${dir}/IMG_1.jpg`,
@@ -2238,31 +2254,38 @@ describe('ChatAttachmentService', () => {
     // The bucket takes 100 MB so it can hold a video, so it no longer stops
     // a 60 MB photo; the claim reads what Storage holds (the owner's pick,
     // 2026-12-07).
-    describe('assertStoredSizes', () => {
+    describe('checkStoredFiles', () => {
       const photoPath = `${dir}/IMG_1.jpg`;
+      const photoPreview = `${dir}/preview/preview.jpg`;
       const photo = {
         storage_path: photoPath,
         filename: 'IMG_1.jpg',
         content_type: 'image/jpeg',
+        preview_storage_path: photoPreview,
       };
-      const stored = (path: string, sizeBytes?: number) => ({
-        path,
-        createdAt: null,
-        ...(sizeBytes === undefined ? {} : { sizeBytes }),
-      });
-
-      it('reads each file’s own folder, and passes a photo at exactly 25 MB', async () => {
-        mockStorageProvider.listObjects.mockResolvedValue([
-          stored(photoPath, MAX_UPLOAD_BYTES),
-        ]);
-
-        await expect(
-          attachments.assertStoredSizes([photo]),
-        ).resolves.toBeUndefined();
-        expect(mockStorageProvider.listObjects).toHaveBeenCalledWith(
-          'chat',
-          dir,
+      /** Storage answers by path; a path not named is not there. */
+      const stores = (sizes: Record<string, number | undefined>) =>
+        mockStorageProvider.statObject.mockImplementation(
+          (_bucket: string, path: string) =>
+            Promise.resolve(
+              path in sizes
+                ? sizes[path] === undefined
+                  ? {}
+                  : { sizeBytes: sizes[path] }
+                : null,
+            ),
         );
+
+      it('reads each file and its preview in the chat bucket, and passes a photo at exactly 25 MB as it was claimed', async () => {
+        stores({ [photoPath]: MAX_UPLOAD_BYTES, [photoPreview]: 90_000 });
+
+        await expect(attachments.checkStoredFiles([photo])).resolves.toEqual([
+          photo,
+        ]);
+        expect(mockStorageProvider.statObject.mock.calls).toEqual([
+          ['chat', photoPath],
+          ['chat', photoPreview],
+        ]);
       });
 
       it.each([
@@ -2276,30 +2299,22 @@ describe('ChatAttachmentService', () => {
           },
         ],
       ])('refuses %s stored one byte over 25 MB', async (_label, file) => {
-        mockStorageProvider.listObjects.mockResolvedValue([
-          stored(file.storage_path, MAX_UPLOAD_BYTES + 1),
-        ]);
+        stores({ [file.storage_path]: MAX_UPLOAD_BYTES + 1 });
 
-        await expect(attachments.assertStoredSizes([file])).rejects.toThrow(
+        await expect(attachments.checkStoredFiles([file])).rejects.toThrow(
           new BadRequestException('File exceeds the 25 MB upload limit'),
         );
       });
 
       it('refuses the message when any one of its files is too large', async () => {
-        mockStorageProvider.listObjects.mockImplementation(
-          (_bucket: string, folder: string) =>
-            Promise.resolve(
-              folder === 'chapters/ch-1/chat/ch-chan-1/big'
-                ? [stored(`${folder}/big.png`, MAX_UPLOAD_BYTES + 1)]
-                : [stored(photoPath, 1000)],
-            ),
-        );
+        const big = `${dir}/big.png`;
+        stores({ [photoPath]: 1000, [big]: MAX_UPLOAD_BYTES + 1 });
 
         await expect(
-          attachments.assertStoredSizes([
+          attachments.checkStoredFiles([
             photo,
             {
-              storage_path: 'chapters/ch-1/chat/ch-chan-1/big/big.png',
+              storage_path: big,
               filename: 'big.png',
               content_type: 'image/png',
             },
@@ -2307,36 +2322,67 @@ describe('ChatAttachmentService', () => {
         ).rejects.toBeInstanceOf(BadRequestException);
       });
 
-      it('leaves a video to the bucket: its size is never read', async () => {
-        await attachments.assertStoredSizes([claim]);
+      // A size read before the upload proves nothing: the client could
+      // upload 100 MB to the same signed URL after the message is sent.
+      it('refuses a file that has not been uploaded', async () => {
+        stores({});
 
-        expect(mockStorageProvider.listObjects).not.toHaveBeenCalled();
+        await expect(attachments.checkStoredFiles([photo])).rejects.toThrow(
+          new BadRequestException('Attachment has not been uploaded'),
+        );
       });
 
-      it.each([
-        ['is not listed', []],
-        ['is listed with no size', [stored(photoPath)]],
-        [
-          'shares its folder with a larger object that is not it',
-          [stored(`${dir}/other.jpg`, MAX_UPLOAD_BYTES + 1)],
-        ],
-      ])('passes a file that %s', async (_label, listing) => {
-        mockStorageProvider.listObjects.mockResolvedValue(listing);
+      it('leaves a video to the bucket, but still reads its first frame', async () => {
+        stores({ [poster]: 90_000 });
 
-        await expect(
-          attachments.assertStoredSizes([photo]),
-        ).resolves.toBeUndefined();
+        await expect(attachments.checkStoredFiles([claim])).resolves.toEqual([
+          claim,
+        ]);
+        expect(mockStorageProvider.statObject.mock.calls).toEqual([
+          ['chat', poster],
+        ]);
+      });
+
+      // Before the bucket took 100 MB it held a preview to 25 MB. A reader's
+      // timeline draws the preview, and the send reads it back to strip it.
+      it.each([
+        ['over 25 MB', MAX_UPLOAD_BYTES + 1],
+        ['never uploaded', null],
+      ])(
+        'drops a preview that is %s and still sends the file',
+        async (_label, previewSize) => {
+          stores({
+            [photoPath]: 1000,
+            ...(previewSize === null ? {} : { [photoPreview]: previewSize }),
+            ...(previewSize === null ? {} : { [poster]: previewSize }),
+          });
+
+          await expect(
+            attachments.checkStoredFiles([photo, claim]),
+          ).resolves.toEqual([
+            { ...photo, preview_storage_path: null },
+            { ...claim, preview_storage_path: null },
+          ]);
+        },
+      );
+
+      it('passes a file Storage reports no size for', async () => {
+        stores({ [photoPath]: undefined, [photoPreview]: undefined });
+
+        await expect(attachments.checkStoredFiles([photo])).resolves.toEqual([
+          photo,
+        ]);
       });
 
       it('passes, and says so, when Storage cannot be read: a hiccup must not lose the message', async () => {
-        mockStorageProvider.listObjects.mockRejectedValue(new Error('down'));
+        mockStorageProvider.statObject.mockRejectedValue(new Error('down'));
         const warn = jest
           .spyOn(Logger.prototype, 'warn')
           .mockImplementation(() => undefined);
 
-        await expect(
-          attachments.assertStoredSizes([photo]),
-        ).resolves.toBeUndefined();
+        await expect(attachments.checkStoredFiles([photo])).resolves.toEqual([
+          photo,
+        ]);
         expect(warn).toHaveBeenCalledWith(
           expect.stringContaining('stored size'),
         );

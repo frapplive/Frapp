@@ -1284,7 +1284,7 @@ export class ChatService {
     const input = { ...sent, content: withoutObjectReplacement(sent.content) };
     // Validated before anything else, because the emptiness rule below depends
     // on it: a message that is nothing but a file is a real message.
-    const attachments = this.attachments.validateAttachmentInputs(
+    let attachments = this.attachments.validateAttachmentInputs(
       input.attachments ?? [],
       input.chapter_id,
       input.channel_id,
@@ -1451,8 +1451,9 @@ export class ChatService {
     }
 
     // Last before the insert, so a send that is refused above costs no read.
-    // The size check first: a file refused for its size is never read back.
-    await this.attachments.assertStoredSizes(attachments);
+    // The stored files first: one refused for its size is never read back,
+    // and a preview copy it drops is neither stripped nor stored.
+    attachments = await this.attachments.checkStoredFiles(attachments);
     await this.attachments.stripPhotoMetadata(attachments);
 
     let message: ChatMessage;
@@ -1475,7 +1476,8 @@ export class ChatService {
         // attachments. Without it a file-only message renders as an empty bubble
         // for everyone except its sender. `attachment_photos` rides beside it
         // for the same reason: each photo's size, so a reader draws its box
-        // before the attachments read returns (#3879).
+        // before the attachments read returns (#3879), and
+        // `attachment_videos` beside that on a message with a video (#3478).
         // Both keys are the server's: a client's own copies are dropped, so a
         // text message can't claim files, or photo boxes, it doesn't have.
         metadata: {

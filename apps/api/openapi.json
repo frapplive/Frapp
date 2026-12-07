@@ -32378,9 +32378,7 @@
           },
           "duration_seconds": {
             "type": "number",
-            "minimum": 1,
-            "maximum": 180,
-            "description": "A video’s length in whole seconds, as the client measured it. Kept only on a video."
+            "description": "A video’s length in whole seconds, as the client measured it. Kept only on a video, where one over 180 refuses the message and one under 1 is dropped; dropped on any other file."
           }
         },
         "required": [
@@ -32916,8 +32914,7 @@
           },
           "duration_seconds": {
             "type": "number",
-            "minimum": 1,
-            "description": "A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused over 180; ignored for any other file."
+            "description": "A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused under 1 or over 180; ignored for any other file."
           },
           "for_thread": {
             "type": "boolean",

@@ -41,9 +41,9 @@
  * **not** one number, and `supabase/config.toml`'s `[storage] file_size_limit`
  * is not `MAX_UPLOAD_BYTES`: it caps the **local stack** and overrides a higher
  * per-bucket column there. What the hosted projects enforce per object is not
- * measured here, and so is not claimed. See the `archive` kind and
- * `MAX_BACKWORK_UPLOAD_BYTES` below for the two deliberately held off this
- * cap; the per-bucket values are owned by
+ * measured here, and so is not claimed. See the `archive` kind,
+ * `MAX_BACKWORK_UPLOAD_BYTES` and `MAX_VIDEO_UPLOAD_BYTES` below for the
+ * three deliberately held off this cap; the per-bucket values are owned by
  * `spec/architecture/README.md` § 7 (Storage).
  *
  * ## What the bucket allowlist actually enforces
@@ -120,7 +120,8 @@ export const MAX_BACKWORK_UPLOAD_LABEL = "100 MB";
  * photos and PDFs in chat stay at `MAX_UPLOAD_BYTES`. The `chat` bucket's
  * `file_size_limit` mirrors it (`supabase/migrations/20261207181544_chat_video.sql`),
  * and since a bucket has one limit, the API holds every other chat file to
- * 25 MB itself, by reading the stored object's size when a message claims it.
+ * 25 MB itself, by reading the stored object's size when a message claims it
+ * (`ChatAttachmentService.checkStoredFiles`).
  *
  * The length is the sender's word: the API never opens the file, so it can
  * only refuse the number a client declares.
@@ -129,6 +130,20 @@ export const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_VIDEO_UPLOAD_LABEL = "100 MB";
 export const MAX_VIDEO_SECONDS = 180;
 export const MAX_VIDEO_LENGTH_LABEL = "3 minutes";
+
+/**
+ * A video's declared length to keep: whole seconds from 1 to
+ * `MAX_VIDEO_SECONDS`, else `null`. One rule for the API, which stores and
+ * stamps it, and for chat-core, which reads the stamp back.
+ */
+export function keptVideoSeconds(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_VIDEO_SECONDS
+    ? value
+    : null;
+}
 
 /**
  * The backwork zip's caps (owner's rule, 2026-11-05): a zip is offered only

@@ -124,12 +124,12 @@ export class ChatScheduledMessageService {
     input: ScheduleMessageInput,
     now = Date.now(),
   ): Promise<ChatScheduledMessage> {
-    const attachments = this.attachmentService.validateAttachmentInputs(
+    const claimed = this.attachmentService.validateAttachmentInputs(
       input.attachments ?? [],
       chapterId,
       input.channel_id,
     );
-    const content = cleanContent(input.content, attachments.length > 0);
+    const content = cleanContent(input.content, claimed.length > 0);
     const sendAt = checkSendAt(input.send_at, now);
     const replyToId = input.reply_to_id ?? null;
     const threadRootId = input.thread_root_id ?? null;
@@ -146,8 +146,8 @@ export class ChatScheduledMessageService {
       reply_to_id: replyToId,
       thread_root_id: threadRootId,
     });
-    // Said now, as the rules above are; the send reads the sizes again.
-    await this.attachmentService.assertStoredSizes(attachments);
+    // Said now, as the rules above are; the send reads the files again.
+    const attachments = await this.attachmentService.checkStoredFiles(claimed);
     // A soft cap: two requests at once may land one over it.
     const pending = await this.repo.countPending(chapterId, userId);
     if (pending >= SCHEDULE_MAX_PENDING) {

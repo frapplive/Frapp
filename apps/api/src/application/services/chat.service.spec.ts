@@ -3271,13 +3271,9 @@ describe('ChatService', () => {
       // holds a photo or a PDF to 25 MB, by the size Storage reports.
       it('refuses a file stored over 25 MB before it reads it back or writes the message (#3478)', async () => {
         mockChannelRepo.findById.mockResolvedValue(baseChannel);
-        mockStorageProvider.listObjects.mockResolvedValue([
-          {
-            path: PHOTO.storage_path,
-            createdAt: null,
-            sizeBytes: 25 * 1024 * 1024 + 1,
-          },
-        ]);
+        mockStorageProvider.statObject.mockResolvedValue({
+          sizeBytes: 25 * 1024 * 1024 + 1,
+        });
         const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
 
         await expect(
@@ -3307,8 +3303,6 @@ describe('ChatService', () => {
           channel_id: 'ch-chan-1',
           sender_id: 'user-1',
           content: '',
-          // A client's own copy is dropped, as the photos' is.
-          metadata: { attachment_videos: [{ seconds: 9999 }] },
           attachments: [
             {
               storage_path: `${folder}/clip.mp4`,
@@ -3333,6 +3327,63 @@ describe('ChatService', () => {
             },
           }),
         );
+      });
+
+      // The key is the server's: a forged one would draw a video tile on
+      // every reader of a message that has no video.
+      it('drops a client’s own attachment_videos, as it drops its attachment_photos (#3478)', async () => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'look',
+          metadata: { attachment_videos: [{ seconds: 9 }] },
+          attachments: [PHOTO],
+        });
+
+        const sent = mockMessageRepo.create.mock.calls[0][0] as {
+          metadata: Record<string, unknown>;
+        };
+        expect(sent.metadata).toMatchObject({ attachment_count: 1 });
+        expect(sent.metadata).not.toHaveProperty('attachment_videos');
+      });
+
+      it('sends without a preview copy the stored-file check dropped, and never reads it back (#3478)', async () => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+        const folder = PHOTO.storage_path.slice(
+          0,
+          PHOTO.storage_path.lastIndexOf('/'),
+        );
+        const preview = `${folder}/preview/preview.jpg`;
+        mockStorageProvider.statObject.mockImplementation(
+          (_bucket: string, path: string) =>
+            Promise.resolve({
+              sizeBytes: path === preview ? 25 * 1024 * 1024 + 1 : 1024,
+            }),
+        );
+        const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
+
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: 'look',
+          attachments: [{ ...PHOTO, preview_storage_path: preview }],
+        });
+
+        expect(strip).toHaveBeenCalledWith([
+          expect.objectContaining({ preview_storage_path: null }),
+        ]);
+        expect(mockAttachmentRepo.createMany).toHaveBeenCalledWith([
+          expect.objectContaining({
+            storage_path: PHOTO.storage_path,
+            preview_storage_path: null,
+          }),
+        ]);
       });
 
       it('strips nothing for a send it refuses first (#6470)', async () => {

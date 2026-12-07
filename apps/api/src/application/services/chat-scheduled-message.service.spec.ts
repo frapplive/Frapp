@@ -57,7 +57,7 @@ describe('ChatScheduledMessageService', () => {
   let messageRepo: { findByClientMessageId: jest.Mock; findById: jest.Mock };
   let attachmentService: {
     validateAttachmentInputs: jest.Mock;
-    assertStoredSizes: jest.Mock;
+    checkStoredFiles: jest.Mock;
     discardUnsentAttachments: jest.Mock;
   };
   let chapterRepo: { findById: jest.Mock };
@@ -105,7 +105,7 @@ describe('ChatScheduledMessageService', () => {
     };
     attachmentService = {
       validateAttachmentInputs: jest.fn((claims: unknown[]) => claims),
-      assertStoredSizes: jest.fn().mockResolvedValue(undefined),
+      checkStoredFiles: jest.fn((claims: unknown[]) => Promise.resolve(claims)),
       discardUnsentAttachments: jest.fn().mockResolvedValue(undefined),
     };
     chapterRepo = {
@@ -526,7 +526,7 @@ describe('ChatScheduledMessageService', () => {
     });
 
     it('refuses a file stored larger than its kind allows, as a send does (#3478)', async () => {
-      attachmentService.assertStoredSizes.mockRejectedValue(
+      attachmentService.checkStoredFiles.mockRejectedValue(
         new BadRequestException('File exceeds the 25 MB upload limit'),
       );
       await expect(
@@ -538,8 +538,23 @@ describe('ChatScheduledMessageService', () => {
           NOW,
         ),
       ).rejects.toThrow('File exceeds the 25 MB upload limit');
-      expect(attachmentService.assertStoredSizes).toHaveBeenCalledWith([photo]);
+      expect(attachmentService.checkStoredFiles).toHaveBeenCalledWith([photo]);
       expect(repo.create).not.toHaveBeenCalled();
+    });
+
+    it('stores the files as the stored-file check answers them (#3478)', async () => {
+      const checked = { ...photo, preview_storage_path: null };
+      attachmentService.checkStoredFiles.mockResolvedValue([checked]);
+      await service.schedule(
+        'ch-1',
+        'u-1',
+        'm-1',
+        input({ attachments: [photo] }),
+        NOW,
+      );
+      expect(repo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ attachments: [checked] }),
+      );
     });
 
     it('refuses a file outside the channel, as a send does', async () => {
