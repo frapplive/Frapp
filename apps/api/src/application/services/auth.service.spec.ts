@@ -27,6 +27,7 @@ describe('AuthService', () => {
       update: jest.fn(),
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      correctSingleChapterProfile: jest.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({

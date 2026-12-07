@@ -865,6 +865,24 @@ export interface Database {
         Returns: Task[];
       };
       /**
+       * `20261207201429` (#4484). An officer's name or graduation year
+       * correction: locks the live `users` row, refuses when the person is
+       * in a chapter other than `p_chapter_id` or no longer in it, else
+       * writes the fields whose `p_set_*` flag is true.
+       * `written | other_chapter | not_member | missing`.
+       */
+      correct_single_chapter_user_profile: {
+        Args: {
+          p_user_id: string;
+          p_chapter_id: string;
+          p_set_display_name: boolean;
+          p_display_name: string | null;
+          p_set_graduation_year: boolean;
+          p_graduation_year: number | null;
+        };
+        Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
+      };
+      /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
        * another, named under it and starting with its three lists, under the
        * parent's lock.
