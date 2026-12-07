@@ -543,8 +543,10 @@ describe("the tools", () => {
     await call(b, "check_in", { issue: 2, state: "waiting_for_review", branch: "claude/b" });
     const listed = (await call(a, "list_agents")).value?.agents as Record<string, unknown>[];
     const byConnection = new Map(listed.map((one) => [one.connection, one]));
-    expect(byConnection.get("Account A")).toMatchObject({ state: "blocked", summary: "Blocked: Which migration number? The next line is dropped into one.", finished: false });
-    expect(byConnection.get("Account B")).toMatchObject({ state: "waiting_for_review", summary: "#20 merged", finished: true });
+    expect(byConnection.get("Account A")).toMatchObject({ state: "blocked", now: "waiting_on_you", summary: "Blocked: Which migration number? The next line is dropped into one.", finished: false });
+    expect(byConnection.get("Account B")).toMatchObject({ state: "waiting_for_review", now: "finished", summary: "#20 merged", finished: true });
+    // Only a stuck session says a fix.
+    expect(byConnection.get("Account A")).not.toHaveProperty("fix");
     // A note is one line of at most 200 characters, and anything shaped like a token is blanked before it is kept.
     expect((await call(a, "check_in", { issue: 1, state: "blocked", note: "x".repeat(201) })).isError).toBe(true);
     await call(a, "check_in", { issue: 1, state: "blocked", note: `The key is ghp_${"A1b2".repeat(9)} now` });

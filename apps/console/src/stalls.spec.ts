@@ -658,6 +658,11 @@ describe("the Stuck page", () => {
     expect(((await tool("get_issue")?.run(context, { number: 300, comments: false }))?.result as { fix?: string }).fix).toBe("fix_checks");
     expect(((await tool("get_issue")?.run(context, { number: 401, comments: false }))?.result as { merging: { state: string; fix?: string } }).merging).toMatchObject({ state: "needs_fix", fix: "fix_checks" });
     expect(((await tool("get_issue")?.run(context, { number: 404, comments: false }))?.result as { merging: { fix?: string } }).merging).not.toHaveProperty("fix");
+    const board = (await tool("list_board")?.run(context, { state: "in_progress" }))?.result as { sections: { issues: { number: number; fix?: string; stuck_since?: string }[] }[] };
+    expect(board.sections.flatMap((section) => section.issues).find((row) => row.number === 300)).toMatchObject({ fix: "fix_checks", stuck_since: after(3).toISOString() });
+    // A claim no agent can be started on any more (parked since it was flagged) is given back, not restarted.
+    await db.query(`update console.github_items set labels = labels || '[{"name": "parked", "color": ""}]'::jsonb where number = 111`);
+    expect((await stuckNow(db, after(4))).find((item) => item.number === 111)?.fix).toBe("give_back");
   });
 
   it("draws a row with one status symbol and its press in the trailing slot, and says so when nothing is stuck", async () => {
