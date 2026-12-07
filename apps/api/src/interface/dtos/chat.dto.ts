@@ -36,10 +36,11 @@ import {
   type ChatChapterLevel,
   type ChatMessageFlag,
   MAX_DELETED_MESSAGE_IDS_PER_REQUEST,
+  MAX_VIDEO_SECONDS,
   VIDEO_EMBED_PROVIDERS,
   type VideoEmbedProvider,
 } from '@repo/validation';
-import { POSITION_MAX } from '#domain/constants/field-limits';
+import { INT4_MAX, POSITION_MAX } from '#domain/constants/field-limits';
 import {
   CHAT_CARD_PAYLOAD_MAX_CHARS,
   CHAT_FORM_CARD_PAYLOAD_MAX_CHARS,
@@ -589,6 +590,18 @@ export class MessageAttachmentDto {
   @IsString()
   @MaxLength(1024)
   preview_storage_path?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: MAX_VIDEO_SECONDS,
+    description:
+      'A video’s length in whole seconds, as the client measured it. Kept only on a video.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(MAX_VIDEO_SECONDS)
+  duration_seconds?: number;
 }
 
 /**
@@ -949,11 +962,24 @@ export class RequestChatUploadUrlDto {
 
   @ApiPropertyOptional({
     description:
-      'Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline. Ignored unless content_type is an image.',
+      'Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video.',
   })
   @IsOptional()
   @IsStrictBoolean()
   with_preview?: boolean;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    description:
+      'A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused over 180; ignored for any other file.',
+  })
+  // Bounded at the column's range here; the product's cap is the service's,
+  // so its 400 can say what the limit is.
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsInt()
+  @Min(1)
+  @Max(INT4_MAX)
+  duration_seconds?: number;
 
   @ApiPropertyOptional({
     description:
@@ -962,6 +988,21 @@ export class RequestChatUploadUrlDto {
   @IsOptional()
   @IsStrictBoolean()
   for_thread?: boolean;
+}
+
+/**
+ * The object a video upload is for, as Storage's resumable route takes it
+ * (`/storage/v1/upload/resumable`): the same object `upload_url` writes.
+ */
+export class ChatResumableUploadDto {
+  @ApiProperty()
+  bucket: string;
+
+  @ApiProperty()
+  path: string;
+
+  @ApiProperty({ description: 'The API’s signature for this one object.' })
+  token: string;
 }
 
 export class ChatUploadUrlResponseDto {
@@ -992,6 +1033,13 @@ export class ChatUploadUrlResponseDto {
       'Only with preview_upload_url: send back as the attachment preview_storage_path.',
   })
   preview_storage_path?: string;
+
+  @ApiPropertyOptional({
+    type: ChatResumableUploadDto,
+    description:
+      'Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both.',
+  })
+  resumable?: ChatResumableUploadDto;
 }
 
 /**
@@ -1753,7 +1801,7 @@ export class ChatMessageDto {
   @ApiProperty({
     type: Object,
     description:
-      'Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads.',
+      'Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads.',
   })
   metadata: Record<string, any>;
 

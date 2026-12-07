@@ -10019,7 +10019,7 @@ export interface components {
             client_message_id?: string | null;
             /** Format: uuid */
             reply_to_id: string | null;
-            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
+            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
             metadata: Record<string, never>;
             is_pinned: boolean;
             pinned_at: string | null;
@@ -10076,6 +10076,8 @@ export interface components {
             thumbhash?: string;
             /** @description The `preview_storage_path` the upload-url call returned, once the preview copy is uploaded. */
             preview_storage_path?: string;
+            /** @description A video’s length in whole seconds, as the client measured it. Kept only on a video. */
+            duration_seconds?: number;
         };
         MessageGifDto: {
             id: string;
@@ -10166,7 +10168,7 @@ export interface components {
             client_message_id?: string | null;
             /** Format: uuid */
             reply_to_id: string | null;
-            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
+            /** @description Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads. */
             metadata: Record<string, never>;
             is_pinned: boolean;
             pinned_at: string | null;
@@ -10245,10 +10247,18 @@ export interface components {
             content_type: string;
             /** @description File size in bytes, if known. Rejected server-side against the upload size ceiling when present. */
             size_bytes?: number;
-            /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline. Ignored unless content_type is an image. */
+            /** @description Also mint an upload URL for a smaller JPEG copy of this photo, which readers draw in the timeline, or for a video’s first frame. Ignored unless content_type is an image or a video. */
             with_preview?: boolean;
+            /** @description A video’s length in whole seconds, as the client measured it. Required for a video, with size_bytes, and refused over 180; ignored for any other file. */
+            duration_seconds?: number;
             /** @description The file is for a reply inside a message thread (#3785). Authorizes as a thread write, which a read-only channel allows, so mint and send agree for a thread reply under an announcement. */
             for_thread?: boolean;
+        };
+        ChatResumableUploadDto: {
+            bucket: string;
+            path: string;
+            /** @description The API’s signature for this one object. */
+            token: string;
         };
         ChatUploadUrlResponseDto: {
             /** @description Short-lived signed URL; PUT the bytes to it. */
@@ -10261,6 +10271,8 @@ export interface components {
             preview_upload_url?: string;
             /** @description Only with preview_upload_url: send back as the attachment preview_storage_path. */
             preview_storage_path?: string;
+            /** @description Only for a video: the same object for a resumable upload, which survives a dropped connection. Use it or upload_url, not both. */
+            resumable?: components["schemas"]["ChatResumableUploadDto"];
         };
         ChannelReadStampDto: {
             /** Format: uuid */

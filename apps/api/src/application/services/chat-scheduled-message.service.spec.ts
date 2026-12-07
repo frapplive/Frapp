@@ -57,6 +57,7 @@ describe('ChatScheduledMessageService', () => {
   let messageRepo: { findByClientMessageId: jest.Mock; findById: jest.Mock };
   let attachmentService: {
     validateAttachmentInputs: jest.Mock;
+    assertStoredSizes: jest.Mock;
     discardUnsentAttachments: jest.Mock;
   };
   let chapterRepo: { findById: jest.Mock };
@@ -104,6 +105,7 @@ describe('ChatScheduledMessageService', () => {
     };
     attachmentService = {
       validateAttachmentInputs: jest.fn((claims: unknown[]) => claims),
+      assertStoredSizes: jest.fn().mockResolvedValue(undefined),
       discardUnsentAttachments: jest.fn().mockResolvedValue(undefined),
     };
     chapterRepo = {
@@ -521,6 +523,23 @@ describe('ChatScheduledMessageService', () => {
       expect(repo.create).toHaveBeenCalledWith(
         expect.objectContaining({ attachments: [photo], content: '  ' }),
       );
+    });
+
+    it('refuses a file stored larger than its kind allows, as a send does (#3478)', async () => {
+      attachmentService.assertStoredSizes.mockRejectedValue(
+        new BadRequestException('File exceeds the 25 MB upload limit'),
+      );
+      await expect(
+        service.schedule(
+          'ch-1',
+          'u-1',
+          'm-1',
+          input({ attachments: [photo] }),
+          NOW,
+        ),
+      ).rejects.toThrow('File exceeds the 25 MB upload limit');
+      expect(attachmentService.assertStoredSizes).toHaveBeenCalledWith([photo]);
+      expect(repo.create).not.toHaveBeenCalled();
     });
 
     it('refuses a file outside the channel, as a send does', async () => {

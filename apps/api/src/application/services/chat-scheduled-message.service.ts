@@ -146,6 +146,8 @@ export class ChatScheduledMessageService {
       reply_to_id: replyToId,
       thread_root_id: threadRootId,
     });
+    // Said now, as the rules above are; the send reads the sizes again.
+    await this.attachmentService.assertStoredSizes(attachments);
     // A soft cap: two requests at once may land one over it.
     const pending = await this.repo.countPending(chapterId, userId);
     if (pending >= SCHEDULE_MAX_PENDING) {

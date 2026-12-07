@@ -608,6 +608,7 @@ export interface NewChatMessageAttachment {
   height?: number | null;
   thumbhash?: string | null;
   preview_storage_path?: string | null;
+  duration_seconds?: number | null;
   external_url?: string | null;
 }
 

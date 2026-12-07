@@ -3267,6 +3267,74 @@ describe('ChatService', () => {
         );
       });
 
+      // #3478: the chat bucket takes 100 MB for a video, so the send is what
+      // holds a photo or a PDF to 25 MB, by the size Storage reports.
+      it('refuses a file stored over 25 MB before it reads it back or writes the message (#3478)', async () => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockStorageProvider.listObjects.mockResolvedValue([
+          {
+            path: PHOTO.storage_path,
+            createdAt: null,
+            sizeBytes: 25 * 1024 * 1024 + 1,
+          },
+        ]);
+        const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
+
+        await expect(
+          service.sendMessage({
+            chapter_id: 'ch-1',
+            channel_id: 'ch-chan-1',
+            sender_id: 'user-1',
+            content: 'look',
+            attachments: [PHOTO],
+          }),
+        ).rejects.toThrow('File exceeds the 25 MB upload limit');
+
+        expect(strip).not.toHaveBeenCalled();
+        expect(mockMessageRepo.create).not.toHaveBeenCalled();
+      });
+
+      it('stamps a video’s geometry and length beside the count, never among the photos (#3478)', async () => {
+        mockChannelRepo.findById.mockResolvedValue(baseChannel);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+        const folder = PHOTO.storage_path.slice(
+          0,
+          PHOTO.storage_path.lastIndexOf('/'),
+        );
+
+        await service.sendMessage({
+          chapter_id: 'ch-1',
+          channel_id: 'ch-chan-1',
+          sender_id: 'user-1',
+          content: '',
+          // A client's own copy is dropped, as the photos' is.
+          metadata: { attachment_videos: [{ seconds: 9999 }] },
+          attachments: [
+            {
+              storage_path: `${folder}/clip.mp4`,
+              filename: 'clip.mp4',
+              content_type: 'video/mp4',
+              byte_size: 4_000_000,
+              width: 1280,
+              height: 720,
+              duration_seconds: 42,
+            },
+          ],
+        });
+
+        expect(mockMessageRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            metadata: {
+              attachment_count: 1,
+              attachment_photos: [],
+              attachment_videos: [
+                { width: 1280, height: 720, thumbhash: null, seconds: 42 },
+              ],
+            },
+          }),
+        );
+      });
+
       it('strips nothing for a send it refuses first (#6470)', async () => {
         const strip = jest.spyOn(attachments, 'stripPhotoMetadata');
         mockChannelRepo.findById.mockResolvedValue(baseChannel);
@@ -4973,6 +5041,7 @@ describe('ChatService', () => {
         height: null,
         thumbhash: null,
         preview_storage_path: null,
+        duration_seconds: null,
         external_url: null,
         created_at: '2026-01-01T00:00:00.000Z',
       };

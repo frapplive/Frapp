@@ -526,6 +526,46 @@ describe("photo geometry (#3879)", () => {
     expect(normalizeRow(toRawRow(message)).attachment_photos).toEqual([photo]);
   });
 
+  // #3478: a video's tile, with its length, beside the photos and never
+  // among them.
+  test("reads metadata.attachment_videos, and keeps it through toRawRow", () => {
+    const video = { ...photo, seconds: 42 };
+    const message = normalizeRow(
+      row({
+        kind: "text",
+        metadata: {
+          attachment_count: 3,
+          attachment_photos: [photo],
+          attachment_videos: [video, { width: 1280, seconds: 9999 }],
+        },
+      }),
+    );
+
+    expect(message.attachment_photos).toEqual([photo]);
+    expect(message.attachment_videos).toEqual([
+      video,
+      // A lone width says nothing about the shape, and no video runs 9999 s.
+      { width: null, height: null, thumbhash: null, seconds: null },
+    ]);
+    expect(normalizeRow(toRawRow(message)).attachment_videos).toEqual(
+      message.attachment_videos,
+    );
+  });
+
+  test.each([
+    ["absent", { attachment_count: 1, attachment_photos: [photo] }],
+    [
+      "longer than the count",
+      { attachment_count: 1, attachment_videos: [{}, {}] },
+    ],
+    ["not a list", { attachment_count: 1, attachment_videos: "long" }],
+  ])("reads attachment_videos %s as no field", (_, metadata) => {
+    const message = normalizeRow(row({ kind: "text", metadata }));
+
+    expect(message.attachment_videos).toBeUndefined();
+    expect(toRawRow(message).metadata).not.toHaveProperty("attachment_videos");
+  });
+
   test("is absent on a message sent before it existed, and stays absent", () => {
     const message = normalizeRow(
       row({ kind: "text", metadata: { attachment_count: 1 } }),

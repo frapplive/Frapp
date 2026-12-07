@@ -1451,6 +1451,8 @@ export class ChatService {
     }
 
     // Last before the insert, so a send that is refused above costs no read.
+    // The size check first: a file refused for its size is never read back.
+    await this.attachments.assertStoredSizes(attachments);
     await this.attachments.stripPhotoMetadata(attachments);
 
     let message: ChatMessage;
@@ -2730,8 +2732,8 @@ function withPicks(
 
 /**
  * A send's own `metadata`, without the keys only the server stamps.
- * `attachment_count` and `attachment_photos` describe the attachment rows, so
- * they come from `attachmentMetadataOf`, never the client: a forged count
+ * `attachment_count`, `attachment_photos` and `attachment_videos` describe the
+ * attachment rows, so they come from `attachmentMetadataOf`, never the client: a forged count
  * drew a placeholder per claimed file on every reader (#3879 review).
  */
 function clientMetadata(
@@ -2740,6 +2742,7 @@ function clientMetadata(
   const own = { ...(metadata ?? {}) };
   delete own.attachment_count;
   delete own.attachment_photos;
+  delete own.attachment_videos;
   // The server's own too (#4631): a GIF's URL is checked against the
   // provider's media host on the way in, so a client can't write one here.
   delete own.gif;

@@ -1,7 +1,8 @@
 /**
  * Shared upload MIME / extension allowlists and the size caps: 25 MB for
- * every kind but two exceptions, `archive` and backwork's 100 MB
- * (`MAX_BACKWORK_UPLOAD_BYTES`).
+ * every kind but three exceptions, `archive`, backwork's 100 MB
+ * (`MAX_BACKWORK_UPLOAD_BYTES`) and a chat video's 100 MB
+ * (`MAX_VIDEO_UPLOAD_BYTES`).
  *
  * One table per kind; MIME types, extensions, the HTML `accept` attribute, and
  * the size bound all derive from it. Application services, web upload pages,
@@ -15,6 +16,8 @@
  *   because the `tasks` bucket mirrors it and must not move when avatars do
  * - `document` — chapter files, backwork, and chat attachments (images + PDF +
  *   Office + text/csv)
+ * - `video` — a video sent in chat (#3478): mp4, QuickTime and WebM. Chat
+ *   takes `document` and `video`; no other surface takes `video`
  *
  * Documents, backwork, and chat share `document` on purpose. The live GIF bug
  * (Documents accepted `image/gif`; the structurally identical Backwork page
@@ -112,6 +115,22 @@ export const MAX_BACKWORK_UPLOAD_BYTES = 100 * 1024 * 1024;
 export const MAX_BACKWORK_UPLOAD_LABEL = "100 MB";
 
 /**
+ * A chat video's ceilings (#3478; the owner's picks, 2026-12-07): 100 MB and
+ * three minutes. The size is its own constant for the reason backwork's is:
+ * photos and PDFs in chat stay at `MAX_UPLOAD_BYTES`. The `chat` bucket's
+ * `file_size_limit` mirrors it (`supabase/migrations/20261207181544_chat_video.sql`),
+ * and since a bucket has one limit, the API holds every other chat file to
+ * 25 MB itself, by reading the stored object's size when a message claims it.
+ *
+ * The length is the sender's word: the API never opens the file, so it can
+ * only refuse the number a client declares.
+ */
+export const MAX_VIDEO_UPLOAD_BYTES = 100 * 1024 * 1024;
+export const MAX_VIDEO_UPLOAD_LABEL = "100 MB";
+export const MAX_VIDEO_SECONDS = 180;
+export const MAX_VIDEO_LENGTH_LABEL = "3 minutes";
+
+/**
  * The backwork zip's caps (owner's rule, 2026-11-05): a zip is offered only
  * once a search or filter has narrowed the library, and holds at most this
  * many files and bytes, so nobody pulls a chapter's whole archive at once.
@@ -151,7 +170,7 @@ export const MAX_BACKWORK_DRAFT_BATCH = 50;
  */
 
 export type UploadKind =
-  "image" | "proof" | "task_photo" | "document" | "archive";
+  "image" | "proof" | "task_photo" | "document" | "video" | "archive";
 
 /**
  * Surfaces that must share the `document` kind. Adding a fourth member-upload
@@ -178,6 +197,17 @@ const IMAGE_BINDINGS: readonly MimeBinding[] = [
   { mime: "image/webp", extensions: ["webp"] },
 ];
 
+/**
+ * The video types chat takes (#3478). A subset of what an imported archive
+ * carries: `avi` and `mkv` play in no browser, so live chat never accepts
+ * them. The `chat` bucket's list is `document` plus these.
+ */
+const VIDEO_BINDINGS: readonly MimeBinding[] = [
+  { mime: "video/mp4", extensions: ["mp4"] },
+  { mime: "video/quicktime", extensions: ["mov"] },
+  { mime: "video/webm", extensions: ["webm"] },
+];
+
 const PDF_BINDING: MimeBinding = {
   mime: "application/pdf",
   extensions: ["pdf"],
@@ -195,9 +225,7 @@ const ARCHIVE_MEDIA_BINDINGS: readonly MimeBinding[] = [
   { mime: "image/tiff", extensions: ["tif", "tiff"] },
   { mime: "image/avif", extensions: ["avif"] },
   { mime: "image/heic", extensions: ["heic"] },
-  { mime: "video/mp4", extensions: ["mp4"] },
-  { mime: "video/webm", extensions: ["webm"] },
-  { mime: "video/quicktime", extensions: ["mov"] },
+  ...VIDEO_BINDINGS,
   { mime: "video/x-msvideo", extensions: ["avi"] },
   { mime: "video/x-matroska", extensions: ["mkv"] },
   { mime: "audio/mpeg", extensions: ["mp3"] },
@@ -277,6 +305,8 @@ const KINDS: Record<UploadKind, KindTable> = {
     PDF_BINDING,
     ...OFFICE_AND_TEXT_BINDINGS,
   ]),
+  // Mirrored, with `document`, by the `chat` bucket (20261207181544_chat_video.sql).
+  video: freezeKind(VIDEO_BINDINGS),
   archive: freezeKind([
     ...IMAGE_BINDINGS,
     PDF_BINDING,
@@ -350,7 +380,8 @@ export function isAllowedUploadMime(
 
 /**
  * `maxBytes` defaults to the shared member-upload cap. Backwork passes
- * `MAX_BACKWORK_UPLOAD_BYTES`; nothing else should pass a value.
+ * `MAX_BACKWORK_UPLOAD_BYTES` and a chat video `MAX_VIDEO_UPLOAD_BYTES`;
+ * nothing else should pass a value.
  */
 export function isWithinUploadSizeLimit(
   byteLength: number,

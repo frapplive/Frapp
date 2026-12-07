@@ -5,10 +5,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import { MAX_UPLOAD_BYTES } from '@repo/validation';
+import {
+  MAX_UPLOAD_BYTES,
+  MAX_VIDEO_SECONDS,
+  MAX_VIDEO_UPLOAD_BYTES,
+} from '@repo/validation';
 import type { ReportedAttachment } from '#domain/entities/chat-moderation.entity';
 import { MEMBER_ACCESS_HOLDER } from '#domain/utils/channel-access';
-import { ChatAttachmentService } from './chat-attachment.service';
+import {
+  attachmentMetadataOf,
+  ChatAttachmentService,
+} from './chat-attachment.service';
 import {
   baseChannel,
   baseMessage,
@@ -75,6 +82,7 @@ describe('ChatAttachmentService', () => {
       height: 10,
       thumbhash: null,
       preview_storage_path: null,
+      duration_seconds: null,
       external_url: null,
       created_at: '2026-01-01T00:00:00.000Z',
       sender_id: senderId,
@@ -193,6 +201,7 @@ describe('ChatAttachmentService', () => {
       height: null,
       thumbhash: null,
       preview_storage_path: null,
+      duration_seconds: null,
       external_url: null,
       created_at: '2026-01-01T00:00:00.000Z',
     };
@@ -598,6 +607,7 @@ describe('ChatAttachmentService', () => {
       height: 480,
       thumbhash: null,
       preview_storage_path: null,
+      duration_seconds: null,
       external_url: null,
       created_at: '2026-01-01T00:00:00.000Z',
     };
@@ -1284,6 +1294,7 @@ describe('ChatAttachmentService', () => {
       height: 1920,
       thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A',
       preview_storage_path: preview,
+      duration_seconds: null,
       external_url: null,
       created_at: '2026-11-07T00:00:00.000Z',
     };
@@ -1352,7 +1363,7 @@ describe('ChatAttachmentService', () => {
       };
       expect(
         attachments.validateAttachmentInputs([claim], 'ch-1', 'ch-chan-1'),
-      ).toEqual([claim]);
+      ).toEqual([{ ...claim, duration_seconds: null }]);
     });
 
     const claimOf = (override: Record<string, unknown>) => ({
@@ -1841,6 +1852,496 @@ describe('ChatAttachmentService', () => {
 
       expect(result.signedUrl).toBe('https://signed/original');
       expect('previewSignedUrl' in result).toBe(false);
+    });
+  });
+
+  // #3478, step 1: chat takes a video. Nothing a member sees until the apps
+  // send one; these hold what the storage and the API do with it.
+  describe('video (#3478)', () => {
+    const dir =
+      'chapters/ch-1/chat/ch-chan-1/aaaaaaaa-0000-4000-8000-000000000002';
+    const video = `${dir}/clip.mp4`;
+    const poster = `${dir}/preview/preview.jpg`;
+    const claim = {
+      storage_path: video,
+      filename: 'clip.mp4',
+      content_type: 'video/mp4',
+      byte_size: 4_000_000,
+      width: 1280,
+      height: 720,
+      thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A',
+      preview_storage_path: poster,
+      duration_seconds: 42,
+    };
+    const mint = (
+      filename: string,
+      contentType: string,
+      sizeBytes?: number,
+      durationSeconds?: number,
+      withPreview = false,
+    ) =>
+      attachments.requestChatUploadUrl(
+        'ch-chan-1',
+        'ch-1',
+        'user-1',
+        filename,
+        contentType,
+        sizeBytes,
+        withPreview,
+        false,
+        durationSeconds,
+      );
+
+    describe('the upload mint', () => {
+      beforeEach(() => {
+        mockStorageProvider.getSignedUploadUrl.mockResolvedValue(
+          'https://storage.example.com/object/upload/sign/chat/x?token=signed-token',
+        );
+      });
+
+      it.each([
+        ['clip.mp4', 'video/mp4'],
+        ['clip.mov', 'video/quicktime'],
+        ['clip.webm', 'video/webm'],
+      ])(
+        'mints %s with the object named for a resumable upload',
+        async (filename, contentType) => {
+          const result = await mint(filename, contentType, 4_000_000, 42);
+
+          expect(result.storagePath).toMatch(
+            new RegExp(
+              `^chapters/ch-1/chat/ch-chan-1/[0-9a-f-]{36}/${filename.replace('.', '\\.')}$`,
+            ),
+          );
+          expect(result.resumable).toEqual({
+            bucket: 'chat',
+            path: result.storagePath,
+            token: 'signed-token',
+          });
+        },
+      );
+
+      it('names no resumable target for a photo, whose answer is as it was', async () => {
+        const result = await mint('photo.png', 'image/png', 1000);
+
+        expect(result.resumable).toBeUndefined();
+      });
+
+      it('takes a video at exactly 100 MB and three minutes', async () => {
+        await expect(
+          mint(
+            'clip.mp4',
+            'video/mp4',
+            MAX_VIDEO_UPLOAD_BYTES,
+            MAX_VIDEO_SECONDS,
+          ),
+        ).resolves.toMatchObject({ resumable: expect.any(Object) });
+      });
+
+      it.each([
+        [
+          'one byte over 100 MB',
+          MAX_VIDEO_UPLOAD_BYTES + 1,
+          42,
+          'File exceeds the 100 MB upload limit',
+        ],
+        [
+          'one second over three minutes',
+          4_000_000,
+          MAX_VIDEO_SECONDS + 1,
+          'Videos can be at most 3 minutes long',
+        ],
+        [
+          'no declared size',
+          undefined,
+          42,
+          'A video upload must give its size and its length',
+        ],
+        [
+          'no declared length',
+          4_000_000,
+          undefined,
+          'A video upload must give its size and its length',
+        ],
+        ['a zero length', 4_000_000, 0, 'Invalid video length'],
+        ['a fractional length', 4_000_000, 41.5, 'Invalid video length'],
+      ])(
+        'refuses a video with %s, and signs nothing',
+        async (_label, sizeBytes, seconds, message) => {
+          await expect(
+            mint('clip.mp4', 'video/mp4', sizeBytes, seconds),
+          ).rejects.toThrow(new BadRequestException(message));
+          expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+        },
+      );
+
+      it('keeps a photo at 25 MB: the video ceiling is the video kind’s alone', async () => {
+        await expect(
+          mint('photo.png', 'image/png', MAX_UPLOAD_BYTES + 1),
+        ).rejects.toThrow('File exceeds the 25 MB upload limit');
+      });
+
+      it.each([
+        ['a video type on a file named as a document', 'clip.pdf', 'video/mp4'],
+        ['a document type on a file named as a video', 'clip.mp4', 'image/png'],
+        ['a video type chat does not play', 'clip.mkv', 'video/x-matroska'],
+        [
+          'a video type chat does not play (avi)',
+          'clip.avi',
+          'video/x-msvideo',
+        ],
+      ])('refuses %s', async (_label, filename, contentType) => {
+        await expect(
+          mint(filename, contentType, 4_000_000, 42),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(mockStorageProvider.getSignedUploadUrl).not.toHaveBeenCalled();
+      });
+
+      it('mints a video’s first-frame upload where a photo’s preview goes', async () => {
+        const result = await mint('clip.mp4', 'video/mp4', 4_000_000, 42, true);
+
+        const folder = result.storagePath.slice(
+          0,
+          result.storagePath.lastIndexOf('/'),
+        );
+        expect(
+          'previewStoragePath' in result && result.previewStoragePath,
+        ).toBe(`${folder}/preview/preview.jpg`);
+        expect(result.resumable).toMatchObject({ path: result.storagePath });
+        expect(mockStorageProvider.getSignedUploadUrl).toHaveBeenLastCalledWith(
+          'chat',
+          `${folder}/preview/preview.jpg`,
+          'image/jpeg',
+        );
+      });
+    });
+
+    describe('the claim', () => {
+      it('keeps a video’s shape, blur, first frame and length', () => {
+        expect(
+          attachments.validateAttachmentInputs([claim], 'ch-1', 'ch-chan-1'),
+        ).toEqual([claim]);
+      });
+
+      it.each([
+        ['a zero length', { duration_seconds: 0 }],
+        ['a fractional length', { duration_seconds: 41.5 }],
+        ['a length that is not a number', { duration_seconds: '42' }],
+      ])('drops %s and still sends the video', (_label, override) => {
+        const [kept] = attachments.validateAttachmentInputs(
+          [{ ...claim, ...override } as typeof claim],
+          'ch-1',
+          'ch-chan-1',
+        );
+        expect(kept).toMatchObject({
+          storage_path: video,
+          duration_seconds: null,
+        });
+      });
+
+      it('refuses a video claimed longer than three minutes', () => {
+        expect(() =>
+          attachments.validateAttachmentInputs(
+            [{ ...claim, duration_seconds: MAX_VIDEO_SECONDS + 1 }],
+            'ch-1',
+            'ch-chan-1',
+          ),
+        ).toThrow('Videos can be at most 3 minutes long');
+      });
+
+      it('keeps no length on a file that is not a video', () => {
+        const [kept] = attachments.validateAttachmentInputs(
+          [
+            {
+              storage_path: `${dir}/IMG_1.jpg`,
+              filename: 'IMG_1.jpg',
+              content_type: 'image/jpeg',
+              duration_seconds: 42,
+            },
+          ],
+          'ch-1',
+          'ch-chan-1',
+        );
+        expect(kept.duration_seconds).toBeNull();
+      });
+
+      // Calling a file a video is what lifts it from 25 MB to 100 MB, so the
+      // claim must name a key the mint could have handed out for one.
+      it('refuses a file claimed as a video whose key the mint named as something else', () => {
+        expect(() =>
+          attachments.validateAttachmentInputs(
+            [{ ...claim, storage_path: `${dir}/scan.png` }],
+            'ch-1',
+            'ch-chan-1',
+          ),
+        ).toThrow('Attachment is not a video');
+      });
+
+      it('still refuses a video type chat does not take', () => {
+        expect(() =>
+          attachments.validateAttachmentInputs(
+            [
+              {
+                ...claim,
+                storage_path: `${dir}/clip.mkv`,
+                content_type: 'video/x-matroska',
+              },
+            ],
+            'ch-1',
+            'ch-chan-1',
+          ),
+        ).toThrow('Content type "video/x-matroska" is not allowed');
+      });
+
+      it('stores the length with the row', async () => {
+        mockAttachmentRepo.createMany.mockResolvedValue([]);
+
+        await attachments.persistAttachments('msg-1', 'ch-chan-1', [claim]);
+
+        expect(mockAttachmentRepo.createMany).toHaveBeenCalledWith([
+          expect.objectContaining({
+            storage_path: video,
+            preview_storage_path: poster,
+            duration_seconds: 42,
+          }),
+        ]);
+      });
+    });
+
+    describe('attachmentMetadataOf', () => {
+      const photo = {
+        storage_path: `${dir}/IMG_1.jpg`,
+        filename: 'IMG_1.jpg',
+        content_type: 'image/jpeg',
+        width: 2560,
+        height: 1920,
+        thumbhash: claim.thumbhash,
+      };
+
+      // A build from before video reserves a photo tile per
+      // `attachment_photos` entry, and draws the rest as file rows.
+      it('stamps a video under attachment_videos, never as a photo', () => {
+        expect(attachmentMetadataOf([photo, claim])).toEqual({
+          attachment_count: 2,
+          attachment_photos: [
+            { width: 2560, height: 1920, thumbhash: claim.thumbhash },
+          ],
+          attachment_videos: [
+            {
+              width: 1280,
+              height: 720,
+              thumbhash: claim.thumbhash,
+              seconds: 42,
+            },
+          ],
+        });
+      });
+
+      it('stamps no attachment_videos on a message without one', () => {
+        expect(attachmentMetadataOf([photo])).toEqual({
+          attachment_count: 1,
+          attachment_photos: [
+            { width: 2560, height: 1920, thumbhash: claim.thumbhash },
+          ],
+        });
+      });
+    });
+
+    describe('the first frame goes with its video', () => {
+      const row = {
+        id: 'att-v',
+        message_id: 'msg-1',
+        channel_id: 'ch-chan-1',
+        bucket: 'chat',
+        storage_path: video,
+        filename: 'clip.mp4',
+        content_type: 'video/mp4',
+        byte_size: 4_000_000,
+        width: 1280,
+        height: 720,
+        thumbhash: claim.thumbhash,
+        preview_storage_path: poster,
+        duration_seconds: 42,
+        external_url: null,
+        created_at: '2026-12-07T00:00:00.000Z',
+      };
+
+      it('when the message is removed', async () => {
+        mockAttachmentRepo.findByMessage.mockResolvedValue([row]);
+        mockAttachmentRepo.findSharedObjects.mockResolvedValue([]);
+
+        await attachments.purgeRemovedMessageAttachments('msg-1', 'ch-1');
+
+        expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith('chat', [
+          video,
+          poster,
+        ]);
+      });
+
+      it('when a scheduled message carrying it is deleted before it posts', async () => {
+        await attachments.discardUnsentAttachments('ch-1', 'sched-1', [
+          { storage_path: video, content_type: 'video/mp4' },
+        ]);
+
+        expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith('chat', [
+          video,
+          poster,
+        ]);
+      });
+
+      it('is signed for readers beside the video', async () => {
+        mockAttachmentRepo.findByMessage.mockResolvedValue([row]);
+        mockMessageRepo.findById.mockResolvedValue({
+          ...baseMessage,
+          id: 'msg-1',
+          channel_id: 'ch-chan-1',
+        });
+        mockStorageProvider.getSignedDownloadUrls.mockResolvedValue({
+          [video]: 'https://signed/video',
+          [poster]: 'https://signed/poster',
+        });
+
+        const [listed] = await attachments.listMessageAttachments(
+          'ch-chan-1',
+          'ch-1',
+          'user-1',
+          'msg-1',
+        );
+
+        expect(listed).toMatchObject({
+          download_url: 'https://signed/video',
+          preview_url: 'https://signed/poster',
+          duration_seconds: 42,
+        });
+        // Forced download, as every chat URL: a video element plays it anyway.
+        expect(mockStorageProvider.getSignedDownloadUrls).toHaveBeenCalledWith(
+          'chat',
+          [video, poster],
+          3600,
+          true,
+        );
+      });
+    });
+
+    it('never reads a video back to strip it, only its first frame', async () => {
+      mockStorageProvider.downloadFile.mockResolvedValue(null);
+
+      await attachments.stripPhotoMetadata([claim]);
+
+      expect(mockStorageProvider.downloadFile).toHaveBeenCalledTimes(1);
+      expect(mockStorageProvider.downloadFile).toHaveBeenCalledWith(
+        'chat',
+        poster,
+      );
+    });
+
+    // The bucket takes 100 MB so it can hold a video, so it no longer stops
+    // a 60 MB photo; the claim reads what Storage holds (the owner's pick,
+    // 2026-12-07).
+    describe('assertStoredSizes', () => {
+      const photoPath = `${dir}/IMG_1.jpg`;
+      const photo = {
+        storage_path: photoPath,
+        filename: 'IMG_1.jpg',
+        content_type: 'image/jpeg',
+      };
+      const stored = (path: string, sizeBytes?: number) => ({
+        path,
+        createdAt: null,
+        ...(sizeBytes === undefined ? {} : { sizeBytes }),
+      });
+
+      it('reads each file’s own folder, and passes a photo at exactly 25 MB', async () => {
+        mockStorageProvider.listObjects.mockResolvedValue([
+          stored(photoPath, MAX_UPLOAD_BYTES),
+        ]);
+
+        await expect(
+          attachments.assertStoredSizes([photo]),
+        ).resolves.toBeUndefined();
+        expect(mockStorageProvider.listObjects).toHaveBeenCalledWith(
+          'chat',
+          dir,
+        );
+      });
+
+      it.each([
+        ['a photo', photo],
+        [
+          'a PDF',
+          {
+            storage_path: `${dir}/scan.pdf`,
+            filename: 'scan.pdf',
+            content_type: 'application/pdf',
+          },
+        ],
+      ])('refuses %s stored one byte over 25 MB', async (_label, file) => {
+        mockStorageProvider.listObjects.mockResolvedValue([
+          stored(file.storage_path, MAX_UPLOAD_BYTES + 1),
+        ]);
+
+        await expect(attachments.assertStoredSizes([file])).rejects.toThrow(
+          new BadRequestException('File exceeds the 25 MB upload limit'),
+        );
+      });
+
+      it('refuses the message when any one of its files is too large', async () => {
+        mockStorageProvider.listObjects.mockImplementation(
+          (_bucket: string, folder: string) =>
+            Promise.resolve(
+              folder === 'chapters/ch-1/chat/ch-chan-1/big'
+                ? [stored(`${folder}/big.png`, MAX_UPLOAD_BYTES + 1)]
+                : [stored(photoPath, 1000)],
+            ),
+        );
+
+        await expect(
+          attachments.assertStoredSizes([
+            photo,
+            {
+              storage_path: 'chapters/ch-1/chat/ch-chan-1/big/big.png',
+              filename: 'big.png',
+              content_type: 'image/png',
+            },
+          ]),
+        ).rejects.toBeInstanceOf(BadRequestException);
+      });
+
+      it('leaves a video to the bucket: its size is never read', async () => {
+        await attachments.assertStoredSizes([claim]);
+
+        expect(mockStorageProvider.listObjects).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        ['is not listed', []],
+        ['is listed with no size', [stored(photoPath)]],
+        [
+          'shares its folder with a larger object that is not it',
+          [stored(`${dir}/other.jpg`, MAX_UPLOAD_BYTES + 1)],
+        ],
+      ])('passes a file that %s', async (_label, listing) => {
+        mockStorageProvider.listObjects.mockResolvedValue(listing);
+
+        await expect(
+          attachments.assertStoredSizes([photo]),
+        ).resolves.toBeUndefined();
+      });
+
+      it('passes, and says so, when Storage cannot be read: a hiccup must not lose the message', async () => {
+        mockStorageProvider.listObjects.mockRejectedValue(new Error('down'));
+        const warn = jest
+          .spyOn(Logger.prototype, 'warn')
+          .mockImplementation(() => undefined);
+
+        await expect(
+          attachments.assertStoredSizes([photo]),
+        ).resolves.toBeUndefined();
+        expect(warn).toHaveBeenCalledWith(
+          expect.stringContaining('stored size'),
+        );
+        warn.mockRestore();
+      });
     });
   });
 });

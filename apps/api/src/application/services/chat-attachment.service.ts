@@ -5,7 +5,16 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { isAllowedUploadMime } from '@repo/validation';
+import {
+  isAllowedUploadExtension,
+  isAllowedUploadMime,
+  isWithinUploadSizeLimit,
+  MAX_UPLOAD_LABEL,
+  MAX_VIDEO_LENGTH_LABEL,
+  MAX_VIDEO_SECONDS,
+  MAX_VIDEO_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_LABEL,
+} from '@repo/validation';
 import {
   CHAT_MESSAGE_ATTACHMENT_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
@@ -54,6 +63,7 @@ import { stripUploadedPhotosMetadata } from './uploaded-photo-metadata';
 import {
   assertUploadRequestAllowed,
   mintChapterUpload,
+  uploadTokenOf,
 } from './chapter-upload';
 
 const CHAT_BUCKET = 'chat';
@@ -97,8 +107,13 @@ export interface SendMessageAttachmentInput {
   height?: number | null;
   /** ThumbHash, base64: the reader's placeholder until the photo loads. */
   thumbhash?: string | null;
-  /** Must be `chatPreviewPathFor(storage_path)`, the path the mint handed out. */
+  /**
+   * Must be `chatPreviewPathFor(storage_path)`, the path the mint handed out:
+   * a photo's smaller copy, or a video's first frame.
+   */
   preview_storage_path?: string | null;
+  /** A video's length in whole seconds, as the sender measured it (#3478). */
+  duration_seconds?: number | null;
 }
 
 /** One photo's display geometry, as `metadata.attachment_photos` carries it. */
@@ -106,6 +121,39 @@ export interface AttachmentPhotoGeometry {
   width: number | null;
   height: number | null;
   thumbhash: string | null;
+}
+
+/** One video's display geometry, as `metadata.attachment_videos` carries it. */
+export interface AttachmentVideoGeometry extends AttachmentPhotoGeometry {
+  seconds: number | null;
+}
+
+/** A content type chat takes as a video (#3478): the `video` upload kind. */
+function isVideoType(contentType: string | null | undefined): boolean {
+  return contentType != null && isAllowedUploadMime('video', contentType);
+}
+
+/**
+ * Whether a file of this type may have a copy at `chatPreviewPathFor` of its
+ * path: a photo's smaller copy, or a video's first frame. The mint, the claim
+ * and both deletes ask this one question, so a type that gains a preview
+ * gains it in all four (a delete that didn't would leave the copy behind).
+ */
+function mayHavePreview(contentType: string | null | undefined): boolean {
+  return (
+    contentType != null &&
+    (contentType.startsWith('image/') || isVideoType(contentType))
+  );
+}
+
+/** A claimed video length to keep: whole seconds, 1 to the cap, else `null`. */
+function keptVideoSeconds(value: unknown): number | null {
+  return typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value >= 1 &&
+    value <= MAX_VIDEO_SECONDS
+    ? value
+    : null;
 }
 
 /**
@@ -124,19 +172,40 @@ export interface AttachmentPhotoGeometry {
  * Display metadata, not a copy of the rows: the rows stay the source of truth.
  * Readers lay the entries out in any order, so this list's order need not match
  * the read's (a column of boxes is as tall in any order).
+ *
+ * `attachment_videos` (#3478) does the same for videos, with each one's
+ * length, and is stamped only on a message that has one. A video is
+ * deliberately **not** an `attachment_photos` entry: builds from before video
+ * reserve a photo tile per entry and count album offers from them, and they
+ * draw a video as a file row, which is what the count minus the photo entries
+ * already tells them it is.
  */
 export function attachmentMetadataOf(
   attachments: readonly SendMessageAttachmentInput[],
-): { attachment_count: number; attachment_photos: AttachmentPhotoGeometry[] } {
+): {
+  attachment_count: number;
+  attachment_photos: AttachmentPhotoGeometry[];
+  attachment_videos?: AttachmentVideoGeometry[];
+} {
+  const geometry = (
+    attachment: SendMessageAttachmentInput,
+  ): AttachmentPhotoGeometry => ({
+    width: attachment.width ?? null,
+    height: attachment.height ?? null,
+    thumbhash: attachment.thumbhash ?? null,
+  });
+  const videos = attachments
+    .filter((attachment) => isVideoType(attachment.content_type))
+    .map((attachment) => ({
+      ...geometry(attachment),
+      seconds: attachment.duration_seconds ?? null,
+    }));
   return {
     attachment_count: attachments.length,
     attachment_photos: attachments
       .filter((attachment) => attachment.content_type.startsWith('image/'))
-      .map((attachment) => ({
-        width: attachment.width ?? null,
-        height: attachment.height ?? null,
-        thumbhash: attachment.thumbhash ?? null,
-      })),
+      .map(geometry),
+    ...(videos.length > 0 ? { attachment_videos: videos } : {}),
   };
 }
 
@@ -186,6 +255,7 @@ export class ChatAttachmentService {
     sizeBytes?: number,
     withPreview = false,
     forThread = false,
+    durationSeconds?: number,
   ) {
     // Authorized as a "post", for the same reason `editMessage` is: a signed
     // URL lets the caller put bytes under this channel's storage prefix, so it
@@ -209,11 +279,41 @@ export class ChatAttachmentService {
       throw new BadRequestException('This channel does not take threads');
     }
 
-    assertUploadRequestAllowed('document', {
-      filename,
-      contentType,
-      sizeBytes,
-    });
+    // A video (#3478) is its own kind with its own ceiling; every other chat
+    // file stays a `document` at the shared 25 MB. The bucket allows 100 MB
+    // for both, so for a photo or a PDF this refusal and the stored-size
+    // check on the claim (`assertStoredSizes`) are what hold 25 MB.
+    const video = isVideoType(contentType);
+    assertUploadRequestAllowed(
+      video ? 'video' : 'document',
+      { filename, contentType, sizeBytes },
+      video
+        ? {
+            limit: {
+              bytes: MAX_VIDEO_UPLOAD_BYTES,
+              label: MAX_VIDEO_UPLOAD_LABEL,
+            },
+          }
+        : {},
+    );
+    if (video) {
+      // Both are the sender's word: the API never opens the file. The bucket
+      // enforces the size on the upload; nothing can enforce the length, so
+      // what is refused here is a client that says it is sending a longer one.
+      if (sizeBytes === undefined || durationSeconds === undefined) {
+        throw new BadRequestException(
+          'A video upload must give its size and its length',
+        );
+      }
+      if (!Number.isInteger(durationSeconds) || durationSeconds < 1) {
+        throw new BadRequestException('Invalid video length');
+      }
+      if (durationSeconds > MAX_VIDEO_SECONDS) {
+        throw new BadRequestException(
+          `Videos can be at most ${MAX_VIDEO_LENGTH_LABEL} long`,
+        );
+      }
+    }
     const {
       signedUrl,
       storagePath,
@@ -225,12 +325,25 @@ export class ChatAttachmentService {
       { filename, contentType },
     );
 
-    // A photo's smaller copy, for the timeline (2026-11-07). Minted here, with
-    // the original, so its key is fixed by the original's: the claim check
-    // accepts only `chatPreviewPathFor(storage_path)`, and the purge deletes
-    // it with the original. Only for images; for any other file the flag is
-    // ignored rather than refused, since an old client never sends it.
-    if (withPreview && contentType.startsWith('image/')) {
+    // A video is large enough to need an upload that survives a dropped
+    // connection, so its answer also names the object for Storage's resumable
+    // route, signed by the same token the URL carries (the way a meeting's
+    // recording is uploaded). Either route stores the same object.
+    const resumable = video
+      ? {
+          bucket: CHAT_BUCKET,
+          path: storagePath,
+          token: uploadTokenOf(signedUrl),
+        }
+      : undefined;
+
+    // A photo's smaller copy, for the timeline (2026-11-07), or a video's
+    // first frame (#3478). Minted here, with the original, so its key is
+    // fixed by the original's: the claim check accepts only
+    // `chatPreviewPathFor(storage_path)`, and the purge deletes it with the
+    // original. For any other file the flag is ignored rather than refused,
+    // since an old client never sends it.
+    if (withPreview && mayHavePreview(contentType)) {
       const previewStoragePath = chatPreviewPathFor(storagePath);
       try {
         const previewSignedUrl = await this.storageProvider.getSignedUploadUrl(
@@ -244,6 +357,7 @@ export class ChatAttachmentService {
           messageId,
           previewSignedUrl,
           previewStoragePath,
+          resumable,
         };
       } catch (error) {
         // Best effort, like every other part of a preview: the photo still
@@ -251,13 +365,13 @@ export class ChatAttachmentService {
         logThrowable(
           this.logger,
           'warn',
-          `Could not mint a chat photo preview upload ${JSON.stringify({ channelId })}; sending without one`,
+          `Could not mint a chat preview upload ${JSON.stringify({ channelId })}; sending without one`,
           error,
         );
       }
     }
 
-    return { signedUrl, storagePath, messageId };
+    return { signedUrl, storagePath, messageId, resumable };
   }
 
   /**
@@ -307,9 +421,27 @@ export class ChatAttachmentService {
       }
       seen.add(storagePath);
 
-      if (!isAllowedUploadMime('document', attachment.content_type)) {
+      const video = isVideoType(attachment.content_type);
+      if (!video && !isAllowedUploadMime('document', attachment.content_type)) {
         throw new BadRequestException(
           `Content type "${attachment.content_type}" is not allowed`,
+        );
+      }
+      // A claim's type is the sender's word, and calling a file a video is
+      // what lifts it from 25 MB to 100 MB (`assertStoredSizes`). The key is
+      // not the sender's word: the mint put the file's own extension on it,
+      // after checking it against the kind. So a video claim must name a key
+      // the mint could have handed out for a video.
+      if (video && !isAllowedUploadExtension('video', storagePath)) {
+        throw new BadRequestException('Attachment is not a video');
+      }
+      if (
+        video &&
+        typeof attachment.duration_seconds === 'number' &&
+        attachment.duration_seconds > MAX_VIDEO_SECONDS
+      ) {
+        throw new BadRequestException(
+          `Videos can be at most ${MAX_VIDEO_LENGTH_LABEL} long`,
         );
       }
       if (
@@ -320,24 +452,27 @@ export class ChatAttachmentService {
       }
     }
 
-    return attachments.map((attachment) => this.photoMetadataOf(attachment));
+    return attachments.map((attachment) => this.displayMetadataOf(attachment));
   }
 
   /**
-   * The photo fields a claim may carry, kept only when well formed.
+   * The display fields a photo's or a video's claim may carry, kept only when
+   * well formed.
    *
    * Display metadata, so a bad field is **dropped, never refused**: a photo
    * whose size, hash or preview the API will not store is still sent, and
    * readers draw it the way they draw a photo from before previews. A 400
    * here would fail the whole message over a blur. (A 30000 px panorama is a
-   * real photo; its size is simply not recorded.)
+   * real photo; its size is simply not recorded.) A video's length is kept
+   * the same way, and only on a video; one over the cap was refused above,
+   * because that is a rule and not a display field.
    *
    * The preview path is the one location rule, for the same reason
    * `storage_path` has one: it is signed for readers, and the purge deletes
    * it. Only `chatPreviewPathFor(storage_path)` is kept, the path the mint
    * handed out beside this original.
    */
-  private photoMetadataOf(
+  private displayMetadataOf(
     attachment: SendMessageAttachmentInput,
   ): SendMessageAttachmentInput {
     const width = keptPhotoEdge(attachment.width);
@@ -348,7 +483,7 @@ export class ChatAttachmentService {
     const thumbhash = keptThumbhash(attachment.thumbhash);
     const preview =
       attachment.preview_storage_path != null &&
-      attachment.content_type.startsWith('image/') &&
+      mayHavePreview(attachment.content_type) &&
       attachment.preview_storage_path ===
         chatPreviewPathFor(attachment.storage_path)
         ? attachment.preview_storage_path
@@ -360,7 +495,64 @@ export class ChatAttachmentService {
       height: sized ? height : null,
       thumbhash,
       preview_storage_path: preview,
+      duration_seconds: isVideoType(attachment.content_type)
+        ? keptVideoSeconds(attachment.duration_seconds)
+        : null,
     };
+  }
+
+  /**
+   * Refuses a claimed file that is stored larger than its kind allows
+   * (#3478; the owner's pick, 2026-12-07).
+   *
+   * The `chat` bucket takes 100 MB so it can hold a video, and a bucket has
+   * one limit, so it no longer stops a 60 MB photo. The mint refuses one by
+   * the size the client declares, which a client can leave out or misstate.
+   * This reads what Storage actually holds: one listing of each file's own
+   * folder, for every file that is not a video. A video's 100 MB stays the
+   * bucket's to enforce.
+   *
+   * A file Storage lists no size for, or does not list, passes: whether a
+   * claimed path exists was never checked here, and this adds only the size
+   * rule. A listing that fails passes too, and is logged, since a Storage
+   * hiccup must not lose a member's message and the bucket's own limit still
+   * holds. Run after `validateAttachmentInputs`, which is what makes each
+   * path one under this channel's prefix.
+   */
+  async assertStoredSizes(
+    attachments: readonly SendMessageAttachmentInput[],
+  ): Promise<void> {
+    const capped = attachments.filter(
+      (attachment) => !isVideoType(attachment.content_type),
+    );
+    const sizes = await Promise.all(
+      capped.map(async ({ storage_path }) => {
+        try {
+          const folder = storage_path.slice(0, storage_path.lastIndexOf('/'));
+          const stored = await this.storageProvider.listObjects(
+            CHAT_BUCKET,
+            folder,
+          );
+          return stored.find((object) => object.path === storage_path)
+            ?.sizeBytes;
+        } catch (error) {
+          logThrowable(
+            this.logger,
+            'warn',
+            "Could not read a chat upload's stored size; sending without the check",
+            error,
+          );
+          return undefined;
+        }
+      }),
+    );
+    if (
+      sizes.some((size) => size !== undefined && !isWithinUploadSizeLimit(size))
+    ) {
+      throw new BadRequestException(
+        `File exceeds the ${MAX_UPLOAD_LABEL} upload limit`,
+      );
+    }
   }
 
   /**
@@ -431,6 +623,7 @@ export class ChatAttachmentService {
           height: attachment.height ?? null,
           thumbhash: attachment.thumbhash ?? null,
           preview_storage_path: attachment.preview_storage_path ?? null,
+          duration_seconds: attachment.duration_seconds ?? null,
         })),
       );
     } catch (error) {
@@ -439,6 +632,7 @@ export class ChatAttachmentService {
         const metadata = { ...(message?.metadata ?? {}) };
         delete metadata.attachment_count;
         delete metadata.attachment_photos;
+        delete metadata.attachment_videos;
         await this.messageRepo.update(messageId, { metadata });
       } catch (cleanupError) {
         // Best effort. If even this fails the message keeps a count it cannot
@@ -821,7 +1015,7 @@ export class ChatAttachmentService {
     const doomed = unshared.filter(
       (object) => !heldKeys.has(objectKey(object)),
     );
-    // Each unshared photo's preview goes too, unless another live message
+    // Each unshared photo's preview, or video's first frame, goes too, unless another live message
     // still names that object (as its preview, or as its own original: a
     // claim's path is checked only against the channel prefix). The candidate
     // is derived from the original's path, not read off this row, so a row
@@ -835,7 +1029,7 @@ export class ChatAttachmentService {
       attachments
         .filter(
           (row) =>
-            row.content_type?.startsWith('image/') &&
+            mayHavePreview(row.content_type) &&
             unsharedKeys.has(objectKey(row)),
         )
         .map((row) => ({
@@ -911,8 +1105,8 @@ export class ChatAttachmentService {
    * file someone else's message uses. Kept, then: what a live message or
    * another scheduled message names (a send of this one that posted and died
    * before deleting the row included), and what a report holds as evidence
-   * (#2481), whose own message may already be deleted. Each photo's preview
-   * goes with it, under the same checks.
+   * (#2481), whose own message may already be deleted. Each photo's preview,
+   * and each video's first frame, goes with it, under the same checks.
    */
   async discardUnsentAttachments(
     chapterId: string,
@@ -996,7 +1190,7 @@ export class ChatAttachmentService {
           bucket: CHAT_BUCKET,
           storage_path: attachment.storage_path,
         };
-        return attachment.content_type.startsWith('image/')
+        return mayHavePreview(attachment.content_type)
           ? [
               original,
               {
