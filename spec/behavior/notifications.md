@@ -91,14 +91,17 @@ Every notification payload includes a `target` object with screen and parameters
 ```json
 {
   "target": { "screen": "chat", "channelId": "uuid" },
-  "notificationId": "uuid"
+  "notificationId": "uuid",
+  "chapterId": "uuid"
 }
 ```
 
 **That is the payload as sent, not an illustration.** `notifyUser` stamps
 `notificationId` — the id of the `notifications` row it has just written — onto every
 push (`apps/api/src/application/services/notification.service.ts`), which is what lets
-a tap mark the row read without a lookup. The `target` itself carries **only** the keys
+a tap mark the row read without a lookup, and `chapterId`, the chapter that row is in
+(#3805): push tokens are per user, not per chapter, so a member of two chapters gets
+both chapters' pushes, and a tap uses it to open the push in its own chapter (below). The `target` itself carries **only** the keys
 its emitter sets: `chat` sends `channelId`, plus `threadRootId` for a thread reply
 (mobile opens that as the thread over its channel; web's drawer opens the channel,
 [`chat/README.md`](./chat/README.md#messages), Message threads), `events` sends `eventId` (and `meetingId` for "Minutes posted", "Minutes drafted" and "Minutes not drafted", which web opens at `/meetings/<id>` and mobile at the minutes; "Minutes posted" opened the event on mobile until it showed minutes. "Meeting recording uploaded" sends the event alone: the minutes are still a draft its readers cannot open), `tasks` sends
@@ -155,8 +158,8 @@ the three. The member-joined row (`invite.service.ts`) carries `memberUserId`, t
 `users.id` of who joined; it is deliberately not `senderId`, which means a chat sender
 and drives the block filter. The excuse push and its row (`event-excuse.service.ts`,
 #4686) carry `excuseUserId`, the member who sent the excuse, which the push's Approve
-and Decline send back, and `chapterId`, so a press from a chapter that isn't the
-phone's active one isn't sent there ([`events.md` § Excuses](events.md#excuses)).
+and Decline send back. Its row and push carried `chapterId` before every push did
+([`events.md` § Excuses](events.md#excuses)).
 
 Tapping the notification opens the app directly to the relevant content. If the user is not authenticated, the app shows the login screen first, then navigates to the target after authentication.
 
@@ -165,7 +168,17 @@ resolves a payload to a route — and is the same resolver the in-app history (s
 for its rows, so an in-app tap and a push tap cannot name different screens — while
 `use-push-runtime.ts` **holds** a cold-start target until the member is authenticated
 _with a chapter_, and drops it if they sign out first (navigating a signed-out member
-into a chapter-scoped screen only produces a 400). An unrecognized screen, or one
+into a chapter-scoped screen only produces a 400).
+
+**A push from another of the member's chapters switches to it first** (#3805, Paul's
+decision 2026-11-09). History stays active-chapter-only (step 4), so a tap on a push
+whose `chapterId` isn't the phone's active chapter runs the same switch the chapter
+picker does (`lib/select-chapter.ts`), waits for the refreshed token to carry that
+chapter, and only then marks the row read and opens its target, so neither goes out
+under the chapter being left. A switch that doesn't take (the member left that chapter,
+or the phone is offline) marks nothing and opens the notification list. A push with no
+`chapterId` (sent before 2026-12-07) and a token with no active chapter open in place,
+as before. An unrecognized screen, or one
 missing its required param, falls back to the notification list rather than guessing.
 Client-side mechanics: [`../ui/mobile/patterns.md`](../ui/mobile/patterns.md) § Push
 notifications.

@@ -65,13 +65,6 @@ export interface ExcuseDecisionAction {
   eventId: string;
   userId: string;
   decision: "APPROVED" | "DECLINED";
-  /**
-   * The chapter the excuse is in, from the push. The write goes out under
-   * the phone's active chapter (`x-chapter-id`), so a press from another of
-   * the officer's chapters can't be decided as it is. Null on a push from a
-   * server before the field.
-   */
-  chapterId: string | null;
 }
 
 /**
@@ -94,7 +87,7 @@ export function excuseDecisionFrom(
   const eventId = isRecord(data.target) ? str(data.target, "eventId") : null;
   const userId = str(data, "excuseUserId");
   if (!eventId || !userId) return null;
-  return { eventId, userId, decision, chapterId: str(data, "chapterId") };
+  return { eventId, userId, decision };
 }
 
 /**
@@ -134,8 +127,9 @@ export function excuseDecisionNotice(error: unknown): {
 }
 
 /**
- * A press from another of the officer's chapters. Nothing is sent: the write
- * would go out under the active chapter and be refused there.
+ * A press from another of the officer's chapters whose switch to that chapter
+ * didn't take (they left it, or the phone is offline; #3805). Nothing is
+ * sent: the write would go out under the active chapter and be refused there.
  */
 export const EXCUSE_OTHER_CHAPTER_NOTICE = {
   title: "In another chapter",

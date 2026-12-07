@@ -26,6 +26,9 @@ const mockState = vi.hoisted(() => ({
   decide: vi.fn<(vars: unknown) => Promise<unknown>>(async () => ({})),
   dismissed: [] as string[],
   activeChapterId: "chap-1" as string | null,
+  selectChapter: vi.fn<(chapterId: string) => Promise<boolean>>(
+    async () => true,
+  ),
   pathname: "/",
   searchParams: {} as Record<string, string>,
   router: {
@@ -47,6 +50,10 @@ vi.mock("../auth-session", () => ({
     status: mockState.status,
     isChapterResolving: mockState.isChapterResolving,
   }),
+}));
+
+vi.mock("../select-chapter", () => ({
+  useSelectChapter: () => mockState.selectChapter,
 }));
 
 vi.mock("../use-is-api-authenticated", () => ({
@@ -139,6 +146,8 @@ beforeEach(() => {
   mockState.decide.mockResolvedValue({});
   mockState.dismissed = [];
   mockState.activeChapterId = "chap-1";
+  mockState.selectChapter.mockReset();
+  mockState.selectChapter.mockResolvedValue(true);
   mockState.pathname = "/";
   mockState.searchParams = {};
   mockState.register.mockClear();
@@ -409,6 +418,99 @@ describe("usePushRuntime opens a tapped thread reply (#4054)", () => {
   });
 });
 
+/**
+ * #3805, Paul's option (a). Push tokens are per user, so a push can come from
+ * a chapter that isn't the phone's active one. Its tap switches there first,
+ * then marks the row read and opens the target in that chapter.
+ */
+describe("usePushRuntime opens a push from another chapter (#3805)", () => {
+  const tap = (chapterId: string | undefined) => ({
+    notification: {
+      request: {
+        content: {
+          data: {
+            notificationId: "notif-x",
+            target: { screen: "chat", channelId: "c-x" },
+            ...(chapterId ? { chapterId } : {}),
+          },
+        },
+      },
+    },
+  });
+
+  beforeEach(() => {
+    mockState.isAuthenticated = true;
+    mockState.status = "authenticated";
+    mockState.activeChapterId = "chap-y";
+  });
+
+  it("switches to the push's chapter, then marks the row read and opens it", async () => {
+    mockState.launchResponse = tap("chap-x");
+    const { rerender } = renderHook(() => usePushRuntime());
+
+    await waitFor(() =>
+      expect(mockState.selectChapter).toHaveBeenCalledWith("chap-x"),
+    );
+    // Nothing goes out under the chapter the phone is leaving.
+    expect(mockState.markRead).not.toHaveBeenCalled();
+    expect(mockState.router.push).not.toHaveBeenCalled();
+
+    // The refreshed token carries the push's chapter.
+    mockState.activeChapterId = "chap-x";
+    rerender();
+
+    await waitFor(() =>
+      expect(mockState.markRead).toHaveBeenCalledWith("notif-x"),
+    );
+    expect(mockState.markRead).toHaveBeenCalledTimes(1);
+    expect(mockState.router.push).toHaveBeenCalledWith(
+      "/chat-thread?channelId=c-x",
+    );
+    expect(mockState.selectChapter).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for the switch once while it is out", async () => {
+    mockState.selectChapter.mockReturnValue(new Promise(() => {}));
+    mockState.launchResponse = tap("chap-x");
+    const { rerender } = renderHook(() => usePushRuntime());
+    rerender();
+    rerender();
+
+    await waitFor(() =>
+      expect(mockState.selectChapter).toHaveBeenCalledTimes(1),
+    );
+    expect(mockState.markRead).not.toHaveBeenCalled();
+  });
+
+  it("marks nothing and lands on the notification list when the switch is refused", async () => {
+    mockState.selectChapter.mockResolvedValue(false);
+    mockState.launchResponse = tap("chap-left");
+    renderHook(() => usePushRuntime());
+
+    await waitFor(() =>
+      expect(mockState.router.push).toHaveBeenCalledWith("/notifications"),
+    );
+    expect(mockState.markRead).not.toHaveBeenCalled();
+    expect(mockState.router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens in place for a push from the active chapter", () => {
+    mockState.launchResponse = tap("chap-y");
+    renderHook(() => usePushRuntime());
+
+    expect(mockState.selectChapter).not.toHaveBeenCalled();
+    expect(mockState.markRead).toHaveBeenCalledWith("notif-x");
+  });
+
+  it("opens in place for a push that names no chapter", () => {
+    mockState.launchResponse = tap(undefined);
+    renderHook(() => usePushRuntime());
+
+    expect(mockState.selectChapter).not.toHaveBeenCalled();
+    expect(mockState.markRead).toHaveBeenCalledWith("notif-x");
+  });
+});
+
 describe("usePushRuntime acts on Approve / Decline on an excuse push (#4686)", () => {
   let pressCount = 0;
   const press = (actionIdentifier: string) => ({
@@ -507,19 +609,46 @@ describe("usePushRuntime acts on Approve / Decline on an excuse push (#4686)", (
     );
   });
 
-  it("sends nothing for a press from another chapter, and says to switch", () => {
+  it("switches to the press's chapter, then decides there (#3805)", async () => {
     signIn();
     mockState.activeChapterId = "chap-2";
+    mockState.launchResponse = press("excuse-approve");
+    const { rerender } = renderHook(() => usePushRuntime());
+
+    await waitFor(() =>
+      expect(mockState.selectChapter).toHaveBeenCalledWith("chap-1"),
+    );
+    expect(mockState.decide).not.toHaveBeenCalled();
+
+    mockState.activeChapterId = "chap-1";
+    rerender();
+
+    await waitFor(() =>
+      expect(mockState.decide).toHaveBeenCalledWith({
+        eventId: "evt-1",
+        userId: "user-sam",
+        decision: "APPROVED",
+      }),
+    );
+  });
+
+  it("sends nothing when the switch to the press's chapter fails, and says to switch", async () => {
+    signIn();
+    mockState.activeChapterId = "chap-2";
+    mockState.selectChapter.mockResolvedValue(false);
     const alert = vi.mocked(Alert.alert);
     alert.mockClear();
     mockState.launchResponse = press("excuse-approve");
     renderHook(() => usePushRuntime());
 
-    expect(mockState.decide).not.toHaveBeenCalled();
-    expect(alert).toHaveBeenCalledWith(
-      "In another chapter",
-      expect.any(String),
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith(
+        "In another chapter",
+        expect.any(String),
+      ),
     );
+    expect(mockState.decide).not.toHaveBeenCalled();
+    expect(mockState.markRead).not.toHaveBeenCalled();
   });
 
   it("decides once when the same press is handed over twice", () => {
