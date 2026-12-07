@@ -197,7 +197,7 @@ const SINCE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", 
 const SILENT_HOURS = 24;
 
 /*
- * The console's own test of a silent account (#7347). Nothing but a check-in from the account clears `notPickingUp`, and an account
+ * The console's own test of a silent account (#7347). Nothing but a check-in from the account clears facts.ts `notPickingUp`, and an account
  * that went silent at its usage limit has no session left to check in once the limit lifts, so the queue would pass it over for
  * up to SILENT_HOURS. The console sends it a test instead (wake-tests.ts), no oftener than every WAKE_TEST_MINUTES, and the test's
  * check-in is what clears it.
