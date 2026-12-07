@@ -13,6 +13,7 @@ import type { Cards } from "../cards.js";
 import { CARDS_MOST } from "./card-http.js";
 import type { Db } from "../db.js";
 import { inboxCount, waitingOn, type Person } from "../home.js";
+import { afterMet } from "../plan-standing.js";
 import { pullBoard } from "../work.js";
 import { SIDEBAR_AGENTS, type Sidebar, type SidebarAgent } from "./pages.js";
 
@@ -23,7 +24,8 @@ export interface SidebarSource {
 
 /** How many starts wait for a slot: the Queue's count. One count, not the whole line (queue.ts `line`), since every page asks. */
 async function waitingStarts(db: Db): Promise<number> {
-  const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.agent_queue where state = 'waiting'");
+  // A row waiting after an issue still open waits on that, not on a slot (#7353), so it is not counted.
+  const { rows } = await db.query<{ n: string | number }>(`select count(*) as n from console.agent_queue q where q.state = 'waiting' and ${afterMet("q")}`);
   return Number(rows[0]?.n ?? 0);
 }
 

@@ -30,5 +30,6 @@
   "0029_start_queue.sql": "e3e69c736ab90fdc3e0347b0b21863314e231b37000478cb25d168120a65c72c",
   "0030_speed.sql": "99f39e5d9be43ea47c018013ae006b95161137477a12ff1e69de1c545ed41b5f",
   "0031_provider_keys.sql": "138a6a4e67d9a1d9882a07792d9a79e6707469e7f1aac662e3d99cfcdc11951b",
+  "0032_start_release.sql": "f28cfc8808edc4b2f05b188cb5db45f1937062649b0cecfc30d2f209b1ffce77",
   "0033_plan_journeys.sql": "3ded3991fadd55d018cb0ac702e29fbd694b30ad0b92d5ea894aef0d8b912ebd"
 }

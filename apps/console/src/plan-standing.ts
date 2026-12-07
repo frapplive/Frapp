@@ -39,8 +39,19 @@ export const IN_LINE = "('waiting', 'held', 'starting')";
 /** Why a build row left the line when its plan's card was answered with something that builds nothing (cards.ts, and the queue's pass). */
 export const NO_BUILD_REASON = "Answered, no build.";
 
-/** How many rows the runner will start stand at or before `q`: its place in line, as queue.ts counts it. */
-export const PLACE = "(select count(*) from console.agent_queue o where o.state in ('waiting', 'starting') and (o.position < q.position or (o.position = q.position and o.id <= q.id)))";
+/** True when row `alias` of the start queue has nothing to wait after: no `after`, or that issue closed, or a pull request that closes it merged. */
+export const afterMet = (alias: string) =>
+  `(${alias}.after_issue is null or exists (select 1 from console.github_items a where a.number = ${alias}.after_issue and a.state <> 'open') ` +
+  `or exists (select 1 from console.github_items m where m.is_pull and m.merged_at is not null and m.closes @> to_jsonb(array[${alias}.after_issue])))`;
+
+/**
+ * Row `q`'s place in line: how many rows that wait only for a slot stand at or before it (#7353). Null for a row that waits on
+ * something else first (its `after` has not happened) or is not waiting or starting. The one count the Queue page, a plan's
+ * standing, the notice after a start and a second yes all read.
+ */
+export const PLACE =
+  `(case when q.state in ('waiting', 'starting') and ${afterMet("q")} then (select count(*) from console.agent_queue o where o.state in ('waiting', 'starting') and ${afterMet("o")} ` +
+  "and (o.position < q.position or (o.position = q.position and o.id <= q.id))) end)";
 
 /**
  * Joined to a query over `console.agent_plans p`: the plan's build row still
@@ -56,12 +67,12 @@ export const STANDING_JOIN =
  * The build of a plan that is in line now, with its place: what a second yes is told. A held row (nothing holds one
  * yet: holding is #7018's next step) is counted as if it were let go now.
  */
-export async function buildInLine(db: Db, plan: number): Promise<{ row: number; place: number } | null> {
-  const { rows } = await db.query<{ id: string | number; place: string | number }>(
+export async function buildInLine(db: Db, plan: number): Promise<{ row: number; place: number | null } | null> {
+  const { rows } = await db.query<{ id: string | number; place: string | number | null }>(
     `select q.id, ${PLACE} as place from console.agent_queue q where q.plan_id = $1 and q.kind = 'build' and q.state in ${IN_LINE} order by q.id desc limit 1`,
     [plan],
   );
-  return rows[0] ? { row: Number(rows[0].id), place: Math.max(1, Number(rows[0].place)) } : null;
+  return rows[0] ? { row: Number(rows[0].id), place: rows[0].place === null ? null : Math.max(1, Number(rows[0].place)) } : null;
 }
 
 /** The columns `standingOf` reads, from `STANDING_JOIN`. */
