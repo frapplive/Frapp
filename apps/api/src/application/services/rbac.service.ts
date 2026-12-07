@@ -40,6 +40,7 @@ import {
   roleListKey,
   roleOrderWrites,
   rolesInList,
+  EVERYONE_KEPT_PERMISSIONS,
 } from '@repo/validation';
 import {
   AI_PERMISSIONS,
@@ -135,6 +136,30 @@ function assertSafeToPick(role: {
       // classification spec sees all three.
       code: refusal,
       message: SELF_ASSIGNABLE_REFUSAL_COPY[refusal],
+    });
+  }
+}
+
+/**
+ * Refuse (400) a save that takes away a permission the Everyone role keeps
+ * (#5820; `EVERYONE_KEPT_PERMISSIONS`): every member holds Everyone, so
+ * without `members:view` a member with no base role is refused on chat, the
+ * roster and events. Only a save that removes it is refused, so a chapter
+ * whose Everyone already lacks it can still edit the role, and add it back.
+ */
+function assertEveryoneKeepsFloor(
+  role: Pick<Role, 'system_key' | 'permissions'>,
+  after: readonly string[],
+): void {
+  if (role.system_key !== SystemRoleKeys.EVERYONE) return;
+  const removed = EVERYONE_KEPT_PERMISSIONS.filter(
+    (permission) =>
+      role.permissions.includes(permission) && !after.includes(permission),
+  );
+  if (removed.length > 0) {
+    throw new BadRequestException({
+      code: 'role.everyone_fixed',
+      message: `Every member keeps ${removed.join(', ')} through the Everyone role, so it can't be turned off there.`,
     });
   }
 }
@@ -383,6 +408,7 @@ export class RbacService {
       ...addedPermissions(role.permissions, after),
       ...switchedOn,
     ]);
+    assertEveryoneKeepsFloor(role, after);
     this.assertSelfAssignableSave(context, role, data, tierId, after);
 
     const changes: Partial<Role> = {
@@ -869,7 +895,8 @@ export class RbacService {
     // The Everyone role is the floor every member holds: it keeps its name,
     // which `@everyone` reads, and stays outside the tiers, so no tier lends
     // every member more than the chapter gave Everyone itself. Its
-    // permissions and its `@everyone` switch stay editable.
+    // permissions and its `@everyone` switch stay editable, except that it
+    // keeps `members:view` (`assertEveryoneKeepsFloor` in `updateAsMember`).
     if (role.system_key === SystemRoleKeys.EVERYONE) {
       if (data.name !== undefined && data.name !== role.name) {
         throw new BadRequestException({

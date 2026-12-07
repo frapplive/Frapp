@@ -879,6 +879,29 @@ describe("a role's page", () => {
     });
   });
 
+  // #5820: every member holds Everyone, so it keeps members:view; its other
+  // permissions stay live switches.
+  it("locks members:view on the Everyone role and leaves the rest live", async () => {
+    const user = userEvent.setup();
+    rolePage("everyone");
+    const kept = screen.getByRole("switch", {
+      name: /see the full directory for everyone/i,
+    });
+    expect(kept).toBeDisabled();
+    expect(
+      screen.getByText(
+        "Every member keeps this, so nobody without a base role is locked out.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("switch", { name: /create events for everyone/i }),
+    );
+    expect(h.updateRole).toHaveBeenCalledWith({
+      id: "everyone",
+      body: { permissions: ["members:view", "events:create"] },
+    });
+  });
+
   it("leaves out the retired permissions a role holds, and keeps them on save (#5728)", async () => {
     const user = userEvent.setup();
     h.roles = h.roles.map((r) =>

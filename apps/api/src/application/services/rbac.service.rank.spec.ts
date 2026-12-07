@@ -286,4 +286,99 @@ describe('RbacService rank rules (#4071)', () => {
       }),
     ).rejects.toBeInstanceOf(ForbiddenException);
   });
+
+  // #5820: every member holds Everyone, so its members:view is the floor a
+  // member with no base role stands on. Its other permissions stay editable.
+  describe('the Everyone role keeps members:view', () => {
+    const EVERYONE = 'role-everyone';
+    const everyoneRole = (permissions: string[]): Role => ({
+      ...roles.find((r) => r.id === ROLE.brother)!,
+      id: EVERYONE,
+      name: 'Everyone',
+      system_key: 'EVERYONE',
+      is_system: true,
+      tier_id: null,
+      permissions,
+      permission_overrides: Object.fromEntries(
+        permissions.map((permission) => [permission, true]),
+      ),
+    });
+    const harnessWith = async (permissions: string[]) => {
+      const base = (await createTieredRbacHarness()).roles;
+      roles = base;
+      ({ service, roleRepo } = await createTieredRbacHarness([
+        ...base,
+        everyoneRole(permissions),
+      ]));
+    };
+
+    it('refuses a permission list without it', async () => {
+      await harnessWith(['members:view', 'service:log']);
+      await expect(
+        service.updateAsMember(EVERYONE, CHAPTER_ID, USER.president, {
+          permissions: ['service:log'],
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+      });
+      expect(roleRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses an override that switches it off', async () => {
+      await harnessWith(['members:view']);
+      await expect(
+        service.updateAsMember(EVERYONE, CHAPTER_ID, USER.president, {
+          permission_overrides: { 'members:view': false },
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+      });
+      await expect(
+        service.updateAsMember(EVERYONE, CHAPTER_ID, USER.president, {
+          permission_overrides: { 'members:view': null },
+        }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'role.everyone_fixed' }),
+      });
+      expect(roleRepo.update).not.toHaveBeenCalled();
+    });
+
+    it('leaves its other permissions editable', async () => {
+      await harnessWith(['members:view', 'service:log']);
+      const updated = await service.updateAsMember(
+        EVERYONE,
+        CHAPTER_ID,
+        USER.president,
+        { permissions: ['members:view'] },
+      );
+      expect(updated.permissions).toEqual(['members:view']);
+    });
+
+    it('lets a chapter whose Everyone already lacks it save, and add it back', async () => {
+      await harnessWith([]);
+      await expect(
+        service.updateAsMember(EVERYONE, CHAPTER_ID, USER.president, {
+          color: '#336699',
+        }),
+      ).resolves.toBeDefined();
+      const updated = await service.updateAsMember(
+        EVERYONE,
+        CHAPTER_ID,
+        USER.president,
+        { permissions: ['members:view'] },
+      );
+      expect(updated.permissions).toEqual(['members:view']);
+    });
+
+    it('lets any other role lose members:view', async () => {
+      await harnessWith(['members:view']);
+      const updated = await service.updateAsMember(
+        ROLE.alumni,
+        CHAPTER_ID,
+        USER.president,
+        { permissions: ['alumni:post'] },
+      );
+      expect(updated.permissions).toEqual(['alumni:post']);
+    });
+  });
 });
