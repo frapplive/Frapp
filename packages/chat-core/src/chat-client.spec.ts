@@ -1527,6 +1527,26 @@ describe("hydrateOutboxIntoCache — recorded notices (#1789)", () => {
     expect(setSpy).not.toHaveBeenCalled();
   });
 
+  it("does not seed an empty cache when every stored notice has expired (#6019)", async () => {
+    const kv = memoryStore();
+    persistNotice(
+      unconfirmedNotice({
+        createdAt: new Date(
+          Date.now() - UNCONFIRMED_NOTICE_TTL_MS - 60_000,
+        ).toISOString(),
+      }),
+      kv,
+    );
+    const queryClient = new QueryClient();
+    await hydrateOutboxIntoCache(
+      buildCtx({ queryClient, outbox: stubOutbox(), kv }),
+      "chan-1",
+    );
+    // An empty cache would end the channel query's pending state mid-read, and
+    // the timeline would draw the channel's start over its history.
+    expect(queryClient.getQueryData(chatMessagesKey("chan-1"))).toBeUndefined();
+  });
+
   it("restores a recorded row when the outbox is empty", async () => {
     const kv = memoryStore();
     persistNotice(recordedNotice(), kv);

@@ -73,6 +73,7 @@ import {
   mergeHeldPage,
   mergeServerRow,
   mergeSincePage,
+  patchLoadedCache,
   removeMessage,
 } from "./cache";
 import type { FrappApiClient } from "./chat-client";
@@ -1204,8 +1205,8 @@ class ChatRealtimeManager {
         // last-seen (a delete is not a new tail). A channel whose first read
         // hasn't landed holds nothing to remove, so no cache is made for it.
         const old = payload.old as { id?: string } | undefined;
-        if (old?.id) {
-          this.patchLoadedCache(state.channelId, (cache) =>
+        if (old?.id && this.ctx) {
+          patchLoadedCache(this.ctx.queryClient, state.channelId, (cache) =>
             removeMessage(cache, old.id!),
           );
         }
@@ -2075,7 +2076,7 @@ class ChatRealtimeManager {
     updater: (cache: ChannelCache) => ChannelCache,
   ): void {
     if (!this.ctx) return;
-    this.patchLoadedCache(channelId, updater);
+    patchLoadedCache(this.ctx.queryClient, channelId, updater);
     const threads = this.ctx.queryClient.getQueriesData<unknown>({
       queryKey: [CHAT_MESSAGE_QUERY_ROOT, channelId, "thread"],
     });
@@ -2101,24 +2102,6 @@ class ChatRealtimeManager {
     this.ctx.queryClient.setQueryData<ChannelCache>(
       chatMessagesKey(channelId),
       (prev) => updater(prev ?? emptyCache()),
-    );
-  }
-
-  /**
-   * `patchCache` for a write that only changes rows a cache already holds (a
-   * delete, a reaction or vote). It never creates the cache: an empty one made
-   * while the channel's first read is in flight ends that query's pending
-   * state, and the timeline draws the channel's start over a channel with
-   * history (#6019).
-   */
-  private patchLoadedCache(
-    channelId: string,
-    updater: (cache: ChannelCache) => ChannelCache,
-  ): void {
-    if (!this.ctx) return;
-    this.ctx.queryClient.setQueryData<ChannelCache>(
-      chatMessagesKey(channelId),
-      (prev) => (prev ? updater(prev) : prev),
     );
   }
 

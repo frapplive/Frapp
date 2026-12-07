@@ -941,6 +941,42 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
     ).toBeUndefined();
   });
 
+  test("a delete still takes its row out of a loaded timeline (#6019)", () => {
+    chatRealtime.subscribe("channel-1");
+    current("channel-1").trigger("SUBSCRIBED");
+    queryClient.setQueryData<ChannelCache>(
+      chatMessagesKey("channel-1"),
+      mergeServerRows(emptyCache(), [
+        {
+          id: "m-1",
+          channel_id: "channel-1",
+          sender_id: "user-9",
+          kind: "text",
+          content: "kept",
+          created_at: "2026-11-10T00:00:00.000Z",
+        },
+        {
+          id: "m-2",
+          channel_id: "channel-1",
+          sender_id: "user-9",
+          kind: "text",
+          content: "purged",
+          created_at: "2026-11-10T00:00:01.000Z",
+        },
+      ] as RawChatMessage[]),
+    );
+
+    current("channel-1").emitPostgresChange({
+      eventType: "DELETE",
+      old: { id: "m-2" },
+    });
+
+    expect(
+      queryClient.getQueryData<ChannelCache>(chatMessagesKey("channel-1"))!
+        .order,
+    ).toEqual(["m-1"]);
+  });
+
   test("a reaction on a thread's parent reaches the panel's read of it (#4034)", () => {
     chatRealtime.subscribe("channel-1");
     current("channel-1").trigger("SUBSCRIBED");
