@@ -801,28 +801,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   /** Uploads waiting for a slot, oldest first, and how many are running. */
   const photoQueueRef = useRef<(() => void)[]>([]);
   const photoRunningRef = useRef(0);
-  useEffect(() => {
-    if (!channelId) return;
-    let cancelled = false;
-    void drafts.load(channelId).then(({ body, picks }) => {
-      if (cancelled) return;
-      latestDraftRef.current = body;
-      setDraftState(body);
-      latestDraftPicksRef.current = picks;
-      setDraftPicksState(picks);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [channelId, drafts]);
-  const draft = channelId ? draftState : "";
-  const draftPicks = channelId ? draftPicksState : NO_DRAFT_PICKS;
-
   /** How many sends are in flight; see the re-entry guard in `send`. */
   const sendsOutRef = useRef(0);
   /**
-   * Bumped whenever the member changes what the composer holds (typing,
-   * picks, photos) or a failed send is put back, never by a send emptying it.
+   * Bumped whenever what the composer holds changes (typing, picks, photos, a
+   * channel's saved draft loading, a failed send put back), never by a send
+   * emptying it.
    * A tap in the same channel that finds the revision the newest send went
    * out with is that message again.
    */
@@ -831,6 +815,27 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const lastSentRef = useRef<{ channelId: string; revision: number } | null>(
     null,
   );
+  const composerChanged = useCallback(() => {
+    composerRevisionRef.current += 1;
+  }, []);
+  useEffect(() => {
+    if (!channelId) return;
+    let cancelled = false;
+    void drafts.load(channelId).then(({ body, picks }) => {
+      if (cancelled) return;
+      composerChanged();
+      latestDraftRef.current = body;
+      setDraftState(body);
+      latestDraftPicksRef.current = picks;
+      setDraftPicksState(picks);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [channelId, drafts, composerChanged]);
+  const draft = channelId ? draftState : "";
+  const draftPicks = channelId ? draftPicksState : NO_DRAFT_PICKS;
+
   /** Last send failure, surfaced by the composer since mobile has no toast. */
   const [sendError, setSendError] = useState<string | null>(null);
   /** Last react/unreact failure, surfaced the same way (#999). */
@@ -1037,11 +1042,14 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
    * text) onto whichever channel is on screen once it finally rejects — the
    * exact race `errorResetChannelId`'s reset above cannot catch by itself,
    * since the reset only clears an error already set, not one still to
-   * arrive (#1431). The catch checks the channel for that; a newer
-   * generation means a later send went out since, so a failed earlier one is
-   * named as discarded rather than put back to land after it (#3464).
+   * arrive (#1431). The catch checks the channel for that; a newer send in
+   * the same channel (`newestSendRef`) means one went out after it, so a
+   * failed earlier one is named as discarded rather than put back to land
+   * after it (#3464).
    */
   const sendGenerationRef = useRef(0);
+  /** The generation of the newest send in each channel, photo sends included. */
+  const newestSendRef = useRef(new Map<string, number>());
 
   /** Photos a send has taken out of the tray whose message isn't confirmed yet. */
   const sentPhotoKeysRef = useRef(new Set<string>());
@@ -1223,6 +1231,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // one in its own channel, with Retry and Discard (`retry` / `discard`
       // below), never a restore into a composer the member has moved on from.
       if (staged.length > 0 && !allReady) {
+        newestSendRef.current.set(channelId, ++sendGenerationRef.current);
         const keys = staged.map((photo) => photo.key);
         for (const key of keys) sentPhotoKeysRef.current.add(key);
         pendingPhotoSendsRef.current.set(clientMessageId, {
@@ -1252,6 +1261,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       let queued = false;
       const forChannelId = channelId;
       const generation = ++sendGenerationRef.current;
+      newestSendRef.current.set(channelId, generation);
       // Cancel the debounce first, or a keystroke from under 400ms ago
       // re-persists the draft after the send has already cleared it.
       cancelDraftTimer();
@@ -1305,7 +1315,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         if (currentChannelIdRef.current === forChannelId) {
           if (
             latestDraftRef.current.trim() ||
-            sendGenerationRef.current !== generation
+            newestSendRef.current.get(forChannelId) !== generation
           ) {
             // The member has started the next message since, or already sent
             // it (#3464): putting this one back would overwrite what they are
