@@ -1139,6 +1139,12 @@ export function createStarts({
           if (row.bound_session && row.bound_session !== session) throw new NotValid(`Start ${id} was already taken by another session.`);
           if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
+        // A plan, a build and a fix record the session that took them too (#7196): it is how the start queue knows which session a
+        // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its
+        // steps again takes the start over. No other reader of bound_session looks at these kinds.
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore") && session && row.bound_session !== session) {
+          await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
+        }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
         // A test proves the task calls get_start (the prompt before versions did so only for a test); any start that reports a version proves that too,
         // and the version kept is the newest report, not the highest: a test from a prompt that reports none leaves it unknown.
