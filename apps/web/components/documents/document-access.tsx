@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { ChannelAccessField } from "@/components/chat-admin/channel-access-field";
 import type { SubscriptionGate } from "@/components/shared/subscription-gate";
+import { useOpenerFocus } from "@/components/shared/dialog-opener-focus";
 import type { ChapterDocument } from "@/components/documents/document-types";
 import { useToast } from "@/lib/hooks/use-toast";
 import { cn, getErrorMessage } from "@/lib/utils";
@@ -96,6 +97,10 @@ export function DocumentAccessDialog({
   gate: SubscriptionGate;
   onClose: () => void;
 }) {
+  // Opened from a row's control or its ⋯ menu, with no `DialogTrigger`: focus
+  // goes back to that control, or the menu's button, on close (#5595). A
+  // right-click menu names no button, so that route ends on the page's landmark.
+  const returnFocus = useOpenerFocus(doc !== null);
   return (
     <Dialog
       open={doc !== null}
@@ -103,7 +108,7 @@ export function DocumentAccessDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={returnFocus}>
         {doc ? (
           <DocumentAccessForm
             key={doc.id}

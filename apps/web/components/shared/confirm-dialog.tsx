@@ -2,6 +2,7 @@
 
 import * as React from "react";
 
+import { focusOpenerOrFallback } from "@/components/shared/dialog-opener-focus";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -57,7 +58,8 @@ import { Textarea } from "@/components/ui/textarea";
  * otherwise inside a dialog still open under this one (the Terms prompt, a
  * detail sheet), since the page behind a modal is hidden; otherwise on the
  * shell's `#main-content` landmark, the target the "Skip to main content" link
- * already uses.
+ * already uses. That order lives in `focusOpenerOrFallback`
+ * (`dialog-opener-focus.ts`), shared with Documents' folder and access dialogs.
  */
 
 type ConfirmTone = "destructive" | "default";
@@ -160,52 +162,11 @@ export function useConfirmDialog(): {
   }, []);
 
   function handleCloseAutoFocus(event: Event) {
-    const opener = openerRef.current;
-    const openerUsable =
-      opener instanceof HTMLElement &&
-      // `document.activeElement` is `<body>` when nothing holds focus, and
-      // `<body>` passes every check below — WebKit does not focus a button on
-      // mouse-down, so treating it as usable reproduces exactly the drop to
-      // `<body>` this function exists to prevent.
-      opener !== document.body &&
-      opener.isConnected &&
-      !opener.hasAttribute("disabled") &&
-      opener.getAttribute("aria-disabled") !== "true";
     // Always ours to place. Left alone, Radix's modal content focuses its
     // trigger, and these dialogs have none, so focus would drop to `<body>`
     // even on a plain cancel.
     event.preventDefault();
-    if (openerUsable) {
-      opener.focus({ preventScroll: true });
-      return;
-    }
-    // A dialog still open under this one (the Terms prompt, a detail sheet,
-    // a docked panel):
-    // focus goes back into it, because the page's landmark sits behind it,
-    // hidden from assistive tech. Found by what is open, not by the opener's
-    // ancestors, since the opener may be gone. The closing confirmation has
-    // already left the document (FocusScope calls this after unmount), so it
-    // can't match; the last open one is the topmost.
-    //
-    // A docked panel (`panel.tsx`) counts: it is no dialog, but it is where
-    // the confirmation came from, and it sits in the page, before every
-    // portalled dialog in document order, so one stacked over it still wins.
-    const stillOpen = document.querySelectorAll<HTMLElement>(
-      '[data-docked-panel], [role="dialog"][data-state="open"]',
-    );
-    const under = stillOpen[stillOpen.length - 1];
-    if (under) {
-      under.focus({ preventScroll: true });
-      return;
-    }
-    // The shell's own landmark, which the "Skip to main content" link already
-    // targets. `tabindex="-1"` is the standard skip-link pattern: a landmark is
-    // not focusable on its own.
-    const main = document.getElementById("main-content");
-    if (main) {
-      main.setAttribute("tabindex", "-1");
-      main.focus({ preventScroll: true });
-    }
+    focusOpenerOrFallback(openerRef.current);
   }
 
   // Exact match, the way GitHub's repository delete asks: a near miss is a
