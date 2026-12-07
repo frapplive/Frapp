@@ -37,6 +37,7 @@ import {
 import { OUTBOX_ANALYTICS_EVENTS } from "./outbox-analytics";
 import {
   assertContentFreeProperties,
+  MODULE_OFF_COPY,
   moduleDisabledMessage,
   SERVER_BUSY_COPY,
 } from "@repo/validation";
@@ -1262,6 +1263,7 @@ describe("outbox analytics", () => {
     expect(outbox.markFailed).toHaveBeenCalledWith(
       expect.any(String),
       POLLS_OFF_COPY,
+      { final: true },
     );
     const cache = ctx.queryClient.getQueryData<ChannelCache>(
       chatMessagesKey("chan-1"),
@@ -1269,6 +1271,8 @@ describe("outbox analytics", () => {
     expect(selectMessages(cache!).map((m) => m._error)).toEqual([
       POLLS_OFF_COPY,
     ]);
+    // No Retry: Polls stays off whatever the member resends (#5448).
+    expect(selectMessages(cache!).map((m) => m._final)).toEqual([true]);
   });
 
   it.each([
@@ -1305,6 +1309,7 @@ describe("outbox analytics", () => {
       expect(outbox.markFailed).toHaveBeenCalledWith(
         expect.any(String),
         RATE_LIMITED_COPY,
+        { final: false },
       );
       expect(outbox.bumpAttempt).not.toHaveBeenCalled();
       const cache = ctx.queryClient.getQueryData<ChannelCache>(
@@ -1563,7 +1568,51 @@ describe("hydrateOutboxIntoCache — recorded notices (#1789)", () => {
       chatMessagesKey("chan-1"),
     );
     expect(cache?.byId["c-poll"]?._error).toBe(POLLS_OFF_COPY);
+    // Final either way: a reload never brings back a Retry that can't work (#5448).
+    expect(cache?.byId["c-poll"]?._final).toBe(true);
   });
+
+  it.each<[string, Partial<OutboxRow>, boolean]>([
+    ["one this build marked final", { final: true, lastError: "Gone" }, true],
+    [
+      "one an older build saved with the polls-off copy",
+      { lastError: POLLS_OFF_COPY },
+      true,
+    ],
+    [
+      "a dues card an older build saved with the module-off copy",
+      { kind: "dues", lastError: MODULE_OFF_COPY },
+      true,
+    ],
+    ["an ordinary refusal", { lastError: "Try again in a moment." }, false],
+  ])(
+    "restores a failed row, %s, with Retry only when a resend can work (#5448)",
+    async (_label, fields, final) => {
+      const queryClient = new QueryClient();
+      const outbox = stubOutbox({
+        listForChannel: vi.fn().mockResolvedValue([
+          {
+            clientId: "c-1",
+            channelId: "chan-1",
+            body: "Formal venue?",
+            kind: "poll",
+            attempts: 1,
+            status: "failed",
+            queuedAt: Date.now() - 5000,
+            ...fields,
+          } satisfies OutboxRow,
+        ]),
+      });
+      await hydrateOutboxIntoCache(
+        buildCtx({ queryClient, outbox, kv: memoryStore() }),
+        "chan-1",
+      );
+      const cache = queryClient.getQueryData<ChannelCache>(
+        chatMessagesKey("chan-1"),
+      );
+      expect(cache?.byId["c-1"]?._final === true).toBe(final);
+    },
+  );
 
   it("redraws a queued GIF as its GIF after a reload, not an empty bubble (#4631)", async () => {
     const queryClient = new QueryClient();
@@ -2260,6 +2309,7 @@ describe("classifyChatError", () => {
       status: 403,
       message: "You don't have access to this channel.",
       busy: false,
+      final: false,
     });
   });
 
@@ -2275,6 +2325,7 @@ describe("classifyChatError", () => {
       status: 400,
       message: "Try again in a moment.",
       busy: false,
+      final: false,
     });
   });
 
@@ -2298,6 +2349,7 @@ describe("classifyChatError", () => {
       status: 404,
       message: "It may have been deleted. Refresh and try again.",
       busy: false,
+      final: false,
     });
   });
 
@@ -2311,7 +2363,47 @@ describe("classifyChatError", () => {
       status: 429,
       message: "Frapp is busy right now. Try again in a moment.",
       busy: true,
+      final: false,
     });
+  });
+
+  it.each([
+    ["its code", { code: "chapter.module.disabled", message: "Forbidden" }],
+    ["the guard's sentence", { message: moduleDisabledMessage("dues") }],
+  ])(
+    "reads a module-off 403 by %s as final: Discard only (#5448)",
+    (_label, body) => {
+      expect(classifyChatError({ statusCode: 403, ...body })).toMatchObject({
+        terminal: true,
+        status: 403,
+        final: true,
+      });
+    },
+  );
+
+  it("words a module-off 403 that lost its sentence as the module being off, not the member's role", () => {
+    expect(
+      classifyChatError({
+        statusCode: 403,
+        code: "chapter.module.disabled",
+        message: "Forbidden",
+      }).message,
+    ).toBe(MODULE_OFF_COPY);
+  });
+
+  it("keeps a permission 403 and a module sentence on another status retryable", () => {
+    expect(
+      classifyChatError({
+        statusCode: 403,
+        message: "You do not have access to this channel",
+      }).final,
+    ).toBe(false);
+    expect(
+      classifyChatError({
+        statusCode: 500,
+        message: moduleDisabledMessage("polls"),
+      }).final,
+    ).toBe(false);
   });
 
   it("treats an Error with no status as transient", () => {
@@ -2320,6 +2412,7 @@ describe("classifyChatError", () => {
       status: undefined,
       message: "Couldn't reach Frapp. Check your connection and try again.",
       busy: false,
+      final: false,
     });
   });
 });

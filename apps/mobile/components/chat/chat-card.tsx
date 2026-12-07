@@ -184,14 +184,16 @@ function CardDeliveryChrome({
         <View style={styles.failedRow}>
           <Text style={styles.metaFailed}>{chrome.error}</Text>
           <View style={styles.failedActions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Retry sending this message"
-              hitSlop={8}
-              onPress={() => onRetry(clientMessageId)}
-            >
-              <Text style={styles.retryText}>Retry</Text>
-            </Pressable>
+            {chrome.retryable ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Retry sending this message"
+                hitSlop={8}
+                onPress={() => onRetry(clientMessageId)}
+              >
+                <Text style={styles.retryText}>Retry</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Discard this message"

@@ -325,13 +325,22 @@ export function locateRow(
   return merged ? "confirmed" : "absent";
 }
 
-/** Marks an optimistic message as failed (4xx) so the UI can offer retry. */
+/**
+ * Marks an optimistic message as failed (4xx) so the UI can offer retry, or,
+ * with `final`, only Discard: the server refused it because its module is
+ * off (#5448).
+ */
 export function markFailed(
   cache: ChannelCache,
   clientMessageId: string,
   error: string,
+  options: { final?: boolean } = {},
 ): ChannelCache {
-  return patchRow(cache, clientMessageId, { _status: "failed", _error: error });
+  return patchRow(cache, clientMessageId, {
+    _status: "failed",
+    _error: error,
+    _final: options.final === true ? true : undefined,
+  });
 }
 
 /**
