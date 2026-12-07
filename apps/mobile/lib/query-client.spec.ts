@@ -5,7 +5,8 @@ import { queryClient, retryQuery } from "./query-client";
  * A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
  * API is full) is retried quietly for up to about a minute and a half, so a
  * short overload reads as loading rather than as "Couldn't load" (staging,
- * 2026-11-20). Everything else keeps the one retry it had. Read off the
+ * 2026-11-20). A failure that may pass next time gets one retry; a
+ * definitive refusal gets none (#3550). Read off the
  * product client's own defaults, so dropping them from it fails here.
  */
 describe("query retry", () => {
@@ -33,16 +34,28 @@ describe("query retry", () => {
     expect(retryDelay(5, busy)).toBeGreaterThanOrEqual(15_000);
   });
 
-  it("gives anything else, the throttler's 429 included, one retry", () => {
+  it("gives a failure that may pass next time one retry", () => {
+    for (const error of [
+      { statusCode: 500 },
+      { statusCode: 503 },
+      { statusCode: 408 },
+      new TypeError("Network request failed"),
+    ]) {
+      expect(retry(0, error)).toBe(true);
+      expect(retry(1, error)).toBe(false);
+    }
+    expect(retryDelay(0, { statusCode: 500 })).toBe(1000);
+  });
+
+  it("never retries a definitive refusal, the throttler's 429 included (#3550)", () => {
     const throttled = {
       statusCode: 429,
       message: "Too many requests in a short time. Wait a minute, then try again.",
       requestId: "r",
     };
-    for (const error of [throttled, { statusCode: 500 }, new TypeError("x")]) {
-      expect(retry(0, error)).toBe(true);
-      expect(retry(1, error)).toBe(false);
+    for (const statusCode of [400, 401, 403, 404, 409, 422]) {
+      expect(retry(0, { statusCode, message: "no" })).toBe(false);
     }
-    expect(retryDelay(0, { statusCode: 500 })).toBe(1000);
+    expect(retry(0, throttled)).toBe(false);
   });
 });
