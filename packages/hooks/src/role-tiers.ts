@@ -298,7 +298,7 @@ export function memberStanding(
  * tier, so anyone who sits in a tier reaches it.
  */
 export function reachesOutside(reach: Reach): boolean {
-  return reach.wildcard || reach.rank < OUTSIDE_TIERS_RANK;
+  return reachesRank(reach, OUTSIDE_TIERS_RANK);
 }
 
 /** Whether the caller may switch this permission on for someone else. */
