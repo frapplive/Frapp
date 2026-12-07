@@ -192,6 +192,8 @@ export * from "./meetings";
 export * from "./member-contact-copy";
 // Both apps' Member fields rules: picker order, a new field's checks and body (#6029).
 export * from "./member-field-rules";
+// How a member is named, on every surface and in server-written copy (#2765).
+export * from "./member-label";
 // Member nudges (#4781): the one card on Activity the AI writes for a member.
 export * from "./member-nudge";
 // ── `@`-mention resolution (C1 of #937) ──────────────────────────────────────

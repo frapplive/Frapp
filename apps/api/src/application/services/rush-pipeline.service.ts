@@ -26,6 +26,7 @@ import {
   rushStagesProblem,
   sortRushStages,
   type RushStageCategory,
+  memberLabel,
 } from '@repo/validation';
 import { RUSH_PIPELINE_REPOSITORY } from '#domain/repositories/rush-pipeline.repository.interface';
 import type {
@@ -210,7 +211,7 @@ export class RushPipelineService {
       ]),
     );
     const nameOf = (id: string | null) =>
-      id === null ? null : (names.get(id) ?? 'Unknown member');
+      id === null ? null : memberLabel(names.get(id), id);
 
     const tagIds = groupBy(candidateTags, (row) => row.candidate_id);
     const ratingsBy = groupBy(ratings, (row) => row.candidate_id);
@@ -237,7 +238,7 @@ export class RushPipelineService {
           bid_status: candidate.bid_status,
           created_by: candidate.created_by,
           created_by_name: candidate.created_by
-            ? (names.get(candidate.created_by) ?? 'Unknown member')
+            ? memberLabel(names.get(candidate.created_by), candidate.created_by)
             : null,
           origin: candidate.origin,
           created_at: candidate.created_at,
@@ -415,7 +416,7 @@ export class RushPipelineService {
       id: note.id,
       candidate_id: note.candidate_id,
       author_id: note.author_id,
-      author_name: names.get(note.author_id) ?? 'Unknown member',
+      author_name: memberLabel(names.get(note.author_id), note.author_id),
       body: note.body,
       created_at: note.created_at,
       updated_at: note.updated_at,
@@ -522,7 +523,7 @@ export class RushPipelineService {
       id: row.id,
       candidate_id: row.candidate_id,
       logged_by: row.logged_by,
-      logged_by_name: names.get(row.logged_by) ?? 'Unknown member',
+      logged_by_name: memberLabel(names.get(row.logged_by), row.logged_by),
       kind: row.kind,
       contacted_on: row.contacted_on,
       ...(notes ? { note: row.note } : {}),
@@ -599,7 +600,7 @@ export class RushPipelineService {
       id: contact.id,
       candidate_id: contact.candidate_id,
       logged_by: contact.logged_by,
-      logged_by_name: names.get(userId) ?? 'Unknown member',
+      logged_by_name: memberLabel(names.get(userId), userId),
       kind: contact.kind,
       contacted_on: contact.contacted_on,
       note: contact.note,
@@ -684,7 +685,7 @@ export class RushPipelineService {
       owner_name:
         saved.owner_id === null
           ? null
-          : (names.get(saved.owner_id) ?? 'Unknown member'),
+          : memberLabel(names.get(saved.owner_id), saved.owner_id),
     };
   }
 
@@ -802,7 +803,10 @@ export class RushPipelineService {
       follow_up_user_name:
         row.follow_up_user_id === null
           ? null
-          : (names.get(row.follow_up_user_id) ?? 'Unknown member'),
+          : memberLabel(
+              names.get(row.follow_up_user_id),
+              row.follow_up_user_id,
+            ),
     };
   }
 
@@ -913,7 +917,7 @@ export class RushPipelineService {
     const names = await this.userNames([note.author_id]);
     return {
       ...note,
-      author_name: names.get(note.author_id) ?? 'Unknown member',
+      author_name: memberLabel(names.get(note.author_id), note.author_id),
     };
   }
 

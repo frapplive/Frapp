@@ -13,6 +13,7 @@ import {
   RUSH_BID_RESCIND_REASON_MAX,
   assertHttpsJoinOrigin,
   canExtendRushBid,
+  memberLabel,
 } from '@repo/validation';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
 import type {
@@ -646,7 +647,7 @@ function nameOf(
   names: ReadonlyMap<string, string>,
   id: string | null,
 ): string | null {
-  return id === null ? null : (names.get(id) ?? 'Unknown member');
+  return id === null ? null : memberLabel(names.get(id), id);
 }
 
 function expired(row: RushCandidateRow, now: Date): boolean {

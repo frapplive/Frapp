@@ -787,6 +787,23 @@ describe('RushPipelineService', () => {
       ]);
     });
 
+    it('names an author with no display name, or no user row, by id prefix (#2765)', async () => {
+      // `''` is the unset case (`display_name` is NOT NULL DEFAULT ''), and a
+      // departed author has no row; neither may come back as a blank name.
+      userRepo.findByIds.mockResolvedValue([
+        { id: 'author-1', display_name: '' },
+      ] as never);
+      pipelineRepo.listNotes.mockResolvedValue([
+        note(),
+        note({ id: 'note-2', author_id: 'gone-99' }),
+      ]);
+      const notes = await service.listNotes('cand-1', CHAPTER, VIEWER);
+      expect(notes.map((row) => row.author_name)).toEqual([
+        'Member author',
+        'Member gone-9',
+      ]);
+    });
+
     it("returns no notes on the viewer's own candidate, without reading them", async () => {
       own();
       await expect(
