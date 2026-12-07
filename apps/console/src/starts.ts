@@ -249,6 +249,54 @@ export const promptFields = (account: Pick<Account, "promptVersion">) => {
 /** "has version 1, current is 2", or "has not reported a version": what an out-of-date row says under its name. */
 export const promptWords = (state: PromptState) => (state.has === null ? "has not reported a version" : `has version ${state.has}, current is ${state.now}`);
 
+/** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog. One home, read by start-pages.ts too. */
+export const ACCOUNTS_PATH = "/settings/accounts";
+export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
+export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
+/** The setup for one account, at a step when one is named. */
+export const setupHref = (label: string, step?: number) => `${SETUP_PATH}?${new URLSearchParams({ label, ...(step ? { step: String(step) } : {}) }).toString()}`;
+/** Where a person makes the scheduled task, in their own Claude account. */
+export const TASKS_URL = "https://claude.ai/code/routines";
+/** The MCP gateway: an account's connections to the console, and the call log (call-pages.ts reads it from here). */
+export const GATEWAY_PATH = "/settings/gateway";
+
+/** Every way an account can need its person (#6879), in the order setting one up meets them. */
+export const ACCOUNT_FLAGS = ["no_address", "signed_out", "start_refused", "silent", "prompt"] as const;
+export type AccountFlagKind = (typeof ACCOUNT_FLAGS)[number];
+
+/** What an account needs of its person: the sentence a row leads with, and the one place that puts it right. */
+export interface AccountFlag {
+  kind: AccountFlagKind;
+  words: string;
+  fix: { label: string; href: string; outside: boolean };
+}
+
+type Flagged = Pick<Account, "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion">;
+
+/**
+ * The one rule for whether an account needs its person (#6879), read by the
+ * Inbox, Starting agents and `waiting_on`, so they cannot disagree. Null for a
+ * healthy account. When several apply, the earliest step of setting one up
+ * wins, since fixing it may clear the ones after: no start address, then its
+ * connection signed out, then a start refused until the address or token is
+ * stored again, then not picking up starts, then an older saved prompt.
+ */
+export function accountFlag(account: Flagged): AccountFlag | null {
+  const label = account.label;
+  if (!account.ready) return { kind: "no_address", words: "Set up starting", fix: { label: "Set up", href: setupHref(label), outside: false } };
+  // The gateway lists the account's connections; signing in again is reconnecting the console's connector in that Claude account.
+  if (!account.signedIn) return { kind: "signed_out", words: "Sign this account in to the console again: reconnect the console's connector in Claude", fix: { label: "MCP gateway", href: GATEWAY_PATH, outside: false } };
+  if (account.refusedFor)
+    return {
+      kind: "start_refused",
+      words: account.refusedFor === "http_401" ? "Anthropic did not take the token. Make a new one in this account" : failureWords(account.refusedFor).replace(/\.$/, ""),
+      fix: { label: "Replace", href: `${REPLACE_PATH}?${new URLSearchParams({ label }).toString()}`, outside: false },
+    };
+  if (isSilent(account)) return { kind: "silent", words: `${silentWords(account)} Open its scheduled task.`, fix: { label: "Claude tasks", href: TASKS_URL, outside: true } };
+  if (!promptCurrent(account).current) return { kind: "prompt", words: "Saved prompt is out of date", fix: { label: "Claude tasks", href: TASKS_URL, outside: true } };
+  return null;
+}
+
 /**
  * The steps for every kind, as get_start answers them; the saved prompt names
  * no kind. Fixed text from code: never from the database, and never from
@@ -327,6 +375,10 @@ export interface Account {
   lastCheckInAt: Date | null;
   /** When the oldest start it has not picked up was made (`isSilent`); null while it picks them up. */
   silentSince: Date | null;
+  /** True while one of its open connections holds a live access token or an unspent refresh token: it can still call the console without signing in again. */
+  signedIn: boolean;
+  /** Why the newest start made since its address was stored failed, when only storing the address or its token again puts it right (a 401, no task at the address, a token that can no longer be read); else null. */
+  refusedFor: string | null;
 }
 
 export interface StartRow {
@@ -631,6 +683,31 @@ export const TASK_PROMPT = [
  */
 export const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
 
+/*
+ * The parts of an account's row that `readAccounts` and `flaggedAccounts` both read, so the two cannot disagree. Each reads
+ * `c` (the account's person and name), `a` (its start address) and `ci` (`LAST_CHECK_IN`); the parameters are named by the caller.
+ */
+/** Not picking up starts (#7087): the oldest start no session has taken, made SILENT_MINUTES ago or more (`since`) and within SILENT_HOURS (`oldest`), with nothing from the account checked in since it. A build given back for never checking in (`giveBack`) still says so, though it no longer counts against the hour. */
+const SILENT_SINCE = (since: string, oldest: string) =>
+  "(select min(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
+  `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
+  `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as silent_since`;
+/** Signed in (#6879): an open connection still holds a live access token, or a refresh token not yet spent (agent-door.ts sweeps the expired). */
+const SIGNED_IN = (now: string) =>
+  "exists (select 1 from console.agent_tokens t join console.agent_connections k on k.id = t.connection_id where k.github_id = c.github_id and k.label = c.label " +
+  `and k.revoked_at is null and t.expires_at > ${now} and (t.kind = 'access' or (t.kind = 'refresh' and t.used_at is null))) as signed_in`;
+/** Why the newest start since the address was stored failed, or null when it did not (or none was made): `refusedFor` reads it. */
+const LAST_REASON =
+  "(select case when s.outcome = 'failed' then s.reason end from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label " +
+  "and s.created_at >= a.set_at order by s.created_at desc, s.id desc limit 1) as last_reason";
+/** The account's newest check-in, over every connection it has had: a session of a connection ended since still checked in. */
+const LAST_CHECK_IN =
+  "left join lateral (select max(g.checked_in_at) as at from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id where k.github_id = c.github_id and k.label = c.label) ci on true";
+
+/** The failures only storing the address or its token again puts right (`failureWords`): a refused or unreadable token, or no task at the address. */
+const STORE_AGAIN: ReadonlySet<string> = new Set(["http_401", "http_404", "bad_address", "token_unreadable"]);
+const refusedFor = (reason: string | null) => (reason !== null && STORE_AGAIN.has(reason) ? reason : null);
+
 /**
  * Every Claude account the console can start, as starting sees it: one row
  * for each person and name among the open connections. The one query for it,
@@ -650,27 +727,24 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
     limit_until: Stamp | null;
     last_check_in: Stamp | null;
     silent_since: Stamp | null;
+    signed_in: boolean;
+    last_reason: string | null;
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
     "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, ci.at as last_check_in, " +
-      // Not picking up starts (#7087): the oldest start no session has taken, made SILENT_MINUTES ago or more, with nothing from the account checked in since it.
-      // A build given back for never checking in (`giveBack`) still says so, though it no longer counts against the hour.
-      "(select min(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
-      `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
-      "and s.created_at <= $3 and s.created_at > $4 and (ci.at is null or s.created_at > ci.at)) as silent_since, " +
+      `${SILENT_SINCE("$3", "$4")}, ` +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
       "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
       "where k.github_id = c.github_id and k.label = c.label and k.revoked_at is null and g.checked_in_at >= $2 and g.state in ('starting', 'working') and g.working_on is not null " +
       // Work that is over is not work (agent-state.ts `isFinished`): its issue closed, or a pull request made from its branch or closing it merged or closed.
-      `and ${WORK_NOT_OVER}) as working ` +
+      `and ${WORK_NOT_OVER}) as working, ${SIGNED_IN("$5")}, ${LAST_REASON} ` +
       "from (select distinct github_id, github_login, label from console.agent_connections where revoked_at is null) c " +
       "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
-      // The account's newest check-in, over every connection it has had: a session of a connection ended since still checked in.
-      "left join lateral (select max(g.checked_in_at) as at from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id where k.github_id = c.github_id and k.label = c.label) ci on true " +
+      `${LAST_CHECK_IN} ` +
       "order by c.github_login, c.label",
-    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000)],
+    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now],
   );
   return rows.map((row) => {
     const started = Number(row.started);
@@ -690,29 +764,43 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
       promptVersion: row.prompt_version ?? null,
       lastCheckInAt: row.last_check_in ? date(row.last_check_in) : null,
       silentSince: row.silent_since ? date(row.silent_since) : null,
+      signedIn: row.signed_in,
+      refusedFor: refusedFor(row.last_reason),
     };
   });
 }
-/** An account as an out-of-date prompt's row needs it. */
-export type PromptAccount = Pick<Account, "githubId" | "label" | "promptVersion">;
+
+/** What `accountFlag` reads of an account, and no more. */
+export type FlagFacts = Pick<Account, "githubId" | "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion">;
 
 /**
- * One person's accounts that can be started (an open connection and a stored
- * start address) whose task has not reported the current saved prompt
- * (`promptCurrent`). Read for the sidebar on every page, so it reads only the
- * address table, not `readAccounts`'s counts.
+ * One person's accounts that need them (`accountFlag`), each with its flag:
+ * the Inbox's Accounts rows and `waiting_on`. Read for the sidebar on every
+ * page, so it reads only what the flag needs, not `readAccounts`'s counts,
+ * and keys an account on its person and name alone, as starting does.
  */
-export async function stalePrompts(from: Db, githubId: number): Promise<PromptAccount[]> {
-  const { rows } = await from.query<{ github_id: string | number; label: string; prompt_version: number | null }>(
-    "select a.github_id, a.label, a.prompt_version from console.agent_start_addresses a where a.github_id = $1 " +
-      "and exists (select 1 from console.agent_connections c where c.github_id = a.github_id and c.label = a.label and c.revoked_at is null) order by a.label",
-    [githubId],
+export async function flaggedAccounts(from: Db, githubId: number, now: Date): Promise<(FlagFacts & { flag: AccountFlag })[]> {
+  const { rows } = await from.query<{ github_id: string | number; label: string; set_at: Stamp | null; prompt_version: number | null; silent_since: Stamp | null; signed_in: boolean; last_reason: string | null }>(
+    `select c.github_id, c.label, a.set_at, a.prompt_version, ${SILENT_SINCE("$2", "$3")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
+      "from (select distinct github_id, label from console.agent_connections where revoked_at is null and github_id = $1) c " +
+      "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
+      `${LAST_CHECK_IN} order by c.label`,
+    [githubId, new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now],
   );
-  return rows
-    .map((row) => ({ githubId: Number(row.github_id), label: row.label, promptVersion: row.prompt_version ?? null }))
-    .filter((account) => !promptCurrent(account).current);
+  return rows.flatMap((row) => {
+    const facts: FlagFacts = {
+      githubId: Number(row.github_id),
+      label: row.label,
+      ready: row.set_at !== null,
+      promptVersion: row.prompt_version ?? null,
+      silentSince: row.silent_since ? date(row.silent_since) : null,
+      signedIn: row.signed_in,
+      refusedFor: refusedFor(row.last_reason),
+    };
+    const flag = accountFlag(facts);
+    return flag ? [{ ...facts, flag }] : [];
+  });
 }
-
 /**
  * The order accounts are chosen in when none is named (#7087): ACCOUNT_ORDER's, in its order; then one with a check-in in the last
  * hour, the most recent first; then the rest, which `choose` breaks by room. The old "fewest at work" order sent every start to an

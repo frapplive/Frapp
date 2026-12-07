@@ -1,6 +1,6 @@
 /**
  * What waits on one person: the sidebar's Inbox count and the Inbox's rows
- * (#7076: cards, merges, agents, gaps and prompts only), and the
+ * (#7076: cards, merges, agents, gaps and accounts only), and the
  * `waiting_on` tool, which keeps every kind, all read it here.
  *
  * Who is waited on is decided by four plain rules, from what the console
@@ -27,10 +27,12 @@
  * - An error Sentry opened today, or that came back today (sentry.ts), with
  *   no GitHub issue holding it yet, waits on the owner, to whom Sentry's
  *   own emails go, until someone files or links it.
- * - An account of the person's that can be started, whose task runs an
- *   older saved prompt (starts.ts `promptCurrent`), waits on that person:
- *   only they can edit its task. It is gone once a start reports the
- *   current version.
+ * - An account of the person's that needs them (starts.ts `accountFlag`,
+ *   #6879: no start address, its connection signed out, a start refused
+ *   until its address or token is stored again,
+ *   not picking up starts, or an older saved prompt) waits on that person:
+ *   only they can fix it, in their own Claude account. It is gone once what
+ *   the flag says is put right.
  * - A decision card (cards.ts) waits on whoever may answer it; the caller
  *   names their issues here so an agent waiting on the same answer is not
  *   counted a second time.
@@ -44,10 +46,10 @@ import { once } from "./timing.js";
 import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
 import { newTodayUnfiled, type SentryError } from "./sentry.js";
 import { stalledNow, stallWaitsOn, type Stall } from "./stalls.js";
-import { stalePrompts, type PromptAccount } from "./starts.js";
+import { flaggedAccounts, type AccountFlag, type FlagFacts } from "./starts.js";
 import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
-export const WAITING_KINDS = ["merge", "agents", "gaps", "stalled", "prompt", "errors", "incidents", "by_hand", "triage"] as const;
+export const WAITING_KINDS = ["merge", "agents", "gaps", "stalled", "accounts", "errors", "incidents", "by_hand", "triage"] as const;
 export type WaitingKind = (typeof WAITING_KINDS)[number];
 
 /** What each kind is called, on the page and to an agent. */
@@ -56,7 +58,7 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
   agents: "Agents",
   gaps: "Can't reach",
   stalled: "Stalled",
-  prompt: "Out-of-date prompt",
+  accounts: "Accounts",
   errors: "New errors",
   incidents: "Incidents",
   by_hand: "By hand",
@@ -70,7 +72,7 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
  * live on Issues, incidents on Health, stalled claims on Issues' rows, and
  * new errors on Health; none of them is counted in a badge.
  */
-export const INBOX_KINDS = ["merge", "agents", "gaps", "prompt"] as const satisfies readonly WaitingKind[];
+export const INBOX_KINDS = ["merge", "agents", "gaps", "accounts"] as const satisfies readonly WaitingKind[];
 export type InboxKind = (typeof INBOX_KINDS)[number];
 
 /** The Inbox's number: its open cards, and every row of its kinds. The page draws exactly these rows (card-pages.ts). */
@@ -104,6 +106,9 @@ export const personFor = (config: Pick<ConsoleConfig, "allowlist">, account: { g
   owner: config.allowlist[0]?.id === account.githubId,
 });
 
+/** An account that needs its person, and what. */
+export type FlaggedAccount = FlagFacts & { flag: AccountFlag };
+
 interface Group<Row> {
   total: number;
   rows: Row[];
@@ -119,8 +124,8 @@ export interface Waiting {
   agents: Group<WorkingAgent>;
   gaps: Group<Gap>;
   stalled: Group<Stall>;
-  /** The person's own accounts that can be started and whose task runs an older saved prompt (starts.ts `promptCurrent`). */
-  prompt: Group<PromptAccount>;
+  /** The person's own accounts that need them, each with what (starts.ts `accountFlag`). */
+  accounts: Group<FlaggedAccount>;
   errors: Group<SentryError>;
   incidents: Group<IssueRow>;
   by_hand: Group<IssueRow>;
@@ -148,7 +153,7 @@ export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind
       ),
       gaps: group("gaps", all.gaps),
       stalled: group("stalled", all.stalled),
-      prompt: group("prompt", all.prompt),
+      accounts: group("accounts", all.accounts),
       errors: group("errors", all.errors),
       incidents: group("incidents", all.incidents),
       by_hand: group("by_hand", all.by_hand),
@@ -162,7 +167,7 @@ export function waitingOn(db: Db, person: Person, now: Date, alone?: WaitingKind
 type AllWaiting = Pick<Waiting, "copied" | "readAt" | "anyIncident"> & { [Kind in WaitingKind]: Waiting[Kind]["rows"] };
 
 async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWaiting> {
-  const [issues, pulls, agents, read, gaps, stalls, errors, prompts] = await Promise.all([
+  const [issues, pulls, agents, read, gaps, stalls, errors, accounts] = await Promise.all([
     openIssues(db),
     person.owner ? pullBoard(db, now).then((board) => board.open.filter((pull) => pull.ready?.state === "ready")) : Promise.resolve([] as PullRow[]),
     agentsSeen(db, new Date(now.getTime() - AGENT_WAITS_DAYS * 86_400_000), AGENTS_MOST, { githubId: person.githubId, states: AGENT_WAITS }).then((seen) => withWork(db, seen, now)),
@@ -170,7 +175,7 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     once("openGaps", () => openGaps(db)).then((all) => all.filter((one) => waitsOnPerson(one, person))),
     once("stalledNow", () => stalledNow(db)).then((all) => all.filter((one) => stallWaitsOn(one, person))),
     person.owner ? newTodayUnfiled(db, now) : Promise.resolve([] as SentryError[]),
-    stalePrompts(db, person.githubId),
+    flaggedAccounts(db, person.githubId, now),
   ]);
   const login = person.login.toLowerCase();
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
@@ -187,8 +192,8 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     agents: rowsOf(agents).filter((agent) => agent.summary.who === "person"),
     gaps,
     stalled: stalls,
-    // Only an account's own person can edit its task, so only they are shown it; one with no start address cannot run the prompt at all.
-    prompt: prompts,
+    // Only an account's own person can fix it, in their own Claude account, so only they are shown it.
+    accounts,
     errors,
     incidents: mine.filter((issue) => issue.incident).sort(byChange),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.

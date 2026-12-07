@@ -222,14 +222,16 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   gaps: "/inbox#gaps",
   // A stalled claim is a chip on its Issues row, and its own page releases it.
   stalled: "/issues",
-  prompt: "/inbox#prompt",
+  accounts: "/inbox#accounts",
   errors: "/health",
   incidents: "/health",
   by_hand: "/issues?show=by_hand",
   triage: "/issues?show=triage",
 };
+/** Kinds renamed since a link to them was written: an old "Show all" still lands on its rows. */
+const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts" };
 const shownAt = (show: string | null) => {
-  const kind = WAITING_KINDS.find((one) => one === show);
+  const kind = WAITING_KINDS.find((one) => one === show) ?? (show ? RENAMED[show] : undefined);
   return kind ? SHOWN_AT[kind] : null;
 };
 

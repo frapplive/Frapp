@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -68,6 +69,16 @@ export const textOf = (html: string) =>
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ");
+
+/**
+ * Gives a connection what signing in leaves it: an unspent refresh token
+ * (agent-door.ts), so starts.ts `accountFlag` does not call its account signed
+ * out. Only the hash is kept, as there.
+ */
+export async function signedIn(db: Db, connectionId: number, until = new Date("2099-01-01T00:00:00Z")): Promise<void> {
+  const hash = randomBytes(32);
+  await db.query("insert into console.agent_tokens (token_hash, family, connection_id, kind, expires_at) values ($1, $1, $2, 'refresh', $3)", [hash, connectionId, until]);
+}
 
 export const OWNER = { id: 187889249, login: "octo-owner" };
 export const STRANGER = { id: 4242, login: "octo-stranger" };

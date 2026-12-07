@@ -145,7 +145,7 @@ export interface SidebarAgent {
 
 /** What the sidebar shows that changes: its counts and the agents at work. Read once per page (sidebar.ts). */
 export interface Sidebar {
-  /** What waits on this person alone, one row each on the Inbox: cards, merges, agents, gaps, prompts (home.ts `inboxCount`). */
+  /** What waits on this person alone, one row each on the Inbox: cards, merges, agents, gaps, accounts that need them (home.ts `inboxCount`). */
   inbox: number;
   /** Unread Hub messages meant for this person: an @mention, or a reply under their own message (hub.ts `unreadForYou`). */
   hub: number;
