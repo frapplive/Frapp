@@ -34,7 +34,7 @@ import { NO_BUILD_ANSWER } from "./plan-standing.js";
 // ── The rule ─────────────────────────────────────────────────────────────────
 
 /** A plan as the rule reads it. */
-export interface PlanRecord {
+interface PlanRecord {
   id: number;
   issue: number;
   postedAt: Date;
@@ -45,7 +45,7 @@ export interface PlanRecord {
 }
 
 /** A build start on the plan's issue, or one tied to the plan from elsewhere. */
-export interface BuildRecord {
+interface BuildRecord {
   id: number;
   issue: number | null;
   account: string;
@@ -60,7 +60,7 @@ export interface BuildRecord {
 }
 
 /** A start-queue row for a build of the plan. */
-export interface QueueRecord {
+interface QueueRecord {
   planId: number;
   state: string;
   startId: number | null;
@@ -69,7 +69,7 @@ export interface QueueRecord {
 }
 
 /** The plan's newest card. */
-export interface CardRecord {
+interface CardRecord {
   planId: number;
   state: string;
   /** Answered with an option that builds. */
@@ -81,7 +81,7 @@ export interface CardRecord {
 }
 
 /** A pull request from the copy. */
-export interface PullRecord {
+interface PullRecord {
   number: number;
   state: string;
   draft: boolean;
@@ -93,7 +93,7 @@ export interface PullRecord {
 }
 
 /** Everything the rule reads for the plans on one issue. */
-export interface IssueFacts {
+interface IssueFacts {
   /** Every plan on the issue. */
   plans: PlanRecord[];
   builds: BuildRecord[];
@@ -102,7 +102,7 @@ export interface IssueFacts {
   pulls: PullRecord[];
 }
 
-export interface JourneyBuild {
+interface JourneyBuild {
   start: number;
   account: string;
   login: string;
@@ -111,7 +111,7 @@ export interface JourneyBuild {
   reason: string | null;
 }
 
-export interface JourneyPull {
+interface JourneyPull {
   number: number;
   state: PullState;
   opened: string;
@@ -119,7 +119,7 @@ export interface JourneyPull {
   how: "fixes" | "part_of" | "branch";
 }
 
-export interface Journey {
+interface Journey {
   planId: number;
   issue: number;
   stage: JourneyStage;
@@ -151,7 +151,7 @@ function buildGoesOn(build: BuildRecord, now: Date): boolean {
  * holds every plan on the issue, since a plan's window ends where the next
  * one's begins.
  */
-export function journeysOf(facts: IssueFacts, now: Date): Journey[] {
+function journeysOf(facts: IssueFacts, now: Date): Journey[] {
   const plans = [...facts.plans].sort((a, b) => a.postedAt.getTime() - b.postedAt.getTime() || a.id - b.id);
   const windowEnd = (index: number) => plans[index + 1]?.postedAt ?? null;
   const inWindow = (index: number, at: Date) => {
