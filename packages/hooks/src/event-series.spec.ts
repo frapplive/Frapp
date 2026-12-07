@@ -187,57 +187,97 @@ describe("seriesCadenceLabel", () => {
   });
 
   describe("breaks a tie between two days (#3903)", () => {
-    const on = (month: number, day: number) =>
-      new Date(2027, month, day, 18).toISOString();
+    const on = (year: number, month: number, day: number) =>
+      new Date(year, month, day, 18).toISOString();
+    // Upcoming lists are read before them, the minutes of past meetings after.
+    const before = new Date(2026, 11, 1).getTime();
+    const after = new Date(2027, 11, 1).getTime();
 
-    it("keeps a monthly series' day when the head alone is moved later", () => {
+    it("keeps a monthly series' day when the next meeting alone is moved", () => {
       // Meets on the 10th; the head was moved to the 12th on its own.
-      const starts = [on(0, 12), on(1, 10)];
-      expect(seriesCadenceLabel("MONTHLY", on(0, 12), starts)).toBe(
+      const later = [on(2027, 0, 12), on(2027, 1, 10)];
+      expect(seriesCadenceLabel("MONTHLY", later[0], later, before)).toBe(
         "Every month on the 10th",
+      );
+      // Meets on the 12th; the head was moved to the 10th on its own.
+      const earlier = [on(2027, 0, 10), on(2027, 1, 12)];
+      expect(seriesCadenceLabel("MONTHLY", earlier[0], earlier, before)).toBe(
+        "Every month on the 12th",
       );
     });
 
-    it("keeps a monthly series' day when the head alone is moved earlier", () => {
-      // Meets on the 12th; the head was moved to the 10th on its own.
-      const starts = [on(0, 10), on(1, 12)];
-      expect(seriesCadenceLabel("MONTHLY", on(0, 10), starts)).toBe(
+    it("keeps a monthly series' day when its latest past meeting was moved", () => {
+      // The minutes of a series on the 12th; February's meeting moved to the 10th.
+      const minutes = [on(2027, 0, 12), on(2027, 1, 10)];
+      expect(seriesCadenceLabel("MONTHLY", minutes[1], minutes, after)).toBe(
         "Every month on the 12th",
       );
     });
 
     it("reads a clamped month-end meeting as the later day, in any order", () => {
       // On the 31st: March 31 and April's meeting clamped to the 30th.
-      const clamp = [on(2, 31), on(3, 30)];
-      expect(seriesCadenceLabel("MONTHLY", on(3, 30), clamp)).toBe(
+      const clamp = [on(2027, 2, 31), on(2027, 3, 30)];
+      expect(seriesCadenceLabel("MONTHLY", clamp[1], clamp, before)).toBe(
         "Every month on the 31st",
       );
-      // February's clamp to the 28th, then the 31st.
       expect(
-        seriesCadenceLabel("MONTHLY", on(1, 28), [on(2, 31), on(1, 28)]),
+        seriesCadenceLabel("MONTHLY", clamp[1], [...clamp].reverse(), after),
       ).toBe("Every month on the 31st");
+      // February's clamp to the 28th, and the 31st.
+      const feb = [on(2027, 2, 31), on(2027, 1, 28)];
+      expect(seriesCadenceLabel("MONTHLY", feb[1], feb, before)).toBe(
+        "Every month on the 31st",
+      );
     });
 
-    it("takes only a month-end day for a clamp", () => {
-      // Meets on the 30th; the head alone was moved to the 27th, which is no
-      // month end, so the tie goes to the meeting furthest out.
-      expect(
-        seriesCadenceLabel("MONTHLY", on(2, 27), [on(2, 27), on(3, 30)]),
-      ).toBe("Every month on the 30th");
+    it("reads clamped meetings as the later day even when they outnumber it", () => {
+      // On the 31st: April and June clamp to the 30th, May meets on the 31st.
+      const starts = [on(2027, 3, 30), on(2027, 4, 31), on(2027, 5, 30)];
+      expect(seriesCadenceLabel("MONTHLY", starts[0], starts, before)).toBe(
+        "Every month on the 31st",
+      );
     });
 
-    it("keeps a weekly series' weekday when the head alone is moved", () => {
-      // Meets on Sundays; the head was moved from Sunday Nov 15 to Monday.
+    it("takes only a month-end meeting for a clamp", () => {
+      // Meets on the 28th; March's meeting alone was moved to the 30th, which
+      // is no month end, so it is a move and votes for no later day. April 28
+      // is no month end either, so it votes for no 30th.
+      const starts = [on(2027, 2, 30), on(2027, 3, 28)];
+      expect(seriesCadenceLabel("MONTHLY", starts[0], starts, before)).toBe(
+        "Every month on the 28th",
+      );
+    });
+
+    it("judges a tied day by its meeting nearest to now", () => {
+      // Two Sundays and two Mondays: the Sunday on Nov 1 is the meeting
+      // nearest to now, so Sunday is the day a meeting was likeliest moved off.
       const starts = [
-        new Date(2026, 10, 16, 18).toISOString(),
-        new Date(2026, 10, 22, 18).toISOString(),
+        on(2026, 10, 1),
+        on(2026, 10, 9),
+        on(2026, 10, 16),
+        on(2026, 10, 22),
       ];
-      expect(seriesCadenceLabel("WEEKLY", starts[0], starts)).toBe(
+      const oct = new Date(2026, 9, 25).getTime();
+      expect(seriesCadenceLabel("WEEKLY", starts[0], starts, oct)).toBe(
+        "Every Monday",
+      );
+    });
+
+    it("keeps a weekly series' weekday when the next or latest meeting is moved", () => {
+      // Meets on Sundays; the head was moved from Sunday Nov 15 to Monday.
+      const upcoming = [on(2026, 10, 16), on(2026, 10, 22)];
+      const nov = new Date(2026, 10, 1).getTime();
+      expect(seriesCadenceLabel("WEEKLY", upcoming[0], upcoming, nov)).toBe(
         "Every Sunday",
       );
       expect(
-        seriesCadenceLabel("WEEKLY", starts[0], [...starts].reverse()),
+        seriesCadenceLabel("WEEKLY", upcoming[0], [...upcoming].reverse(), nov),
       ).toBe("Every Sunday");
+      // Minutes of Sunday Nov 8 and of Monday Nov 16, moved off Sunday.
+      const minutes = [on(2026, 10, 8), on(2026, 10, 16)];
+      expect(seriesCadenceLabel("WEEKLY", minutes[1], minutes, after)).toBe(
+        "Every Sunday",
+      );
     });
   });
 
