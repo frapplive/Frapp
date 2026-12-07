@@ -56,9 +56,9 @@ export function resolveDisplayName(
   return displayNameOrNull(names[userId]);
 }
 
-// The member-naming rule lives in `@repo/validation` so the API's own copy
-// (system chat cards, pushes) names an unnamed member the way clients do
-// (#2765). Re-exported here so web and the phone keep importing it from
+// The member-naming rule lives in `@repo/validation` so the API's own name
+// slots (system chat cards, rush, reports) name an unnamed member the way
+// clients do (#2765). Re-exported here so web and the phone keep importing it from
 // `@repo/hooks`.
 export { displayNameOrNull, memberFallbackLabel, memberLabel };
 

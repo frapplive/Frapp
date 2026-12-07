@@ -157,8 +157,11 @@ describe('RushBidService (#5973)', () => {
   let invites: { createForAcceptedProspect: jest.Mock };
   let settings: { bidExpiryDays: jest.Mock; newMemberRoleId: jest.Mock };
   let service: RushBidService;
+  /** The recording officer's display name; '' is the real unset case. */
+  let memberName: string;
 
   beforeEach(() => {
+    memberName = 'Chris';
     bids = new FakeBids();
     email = { sendBidConfirmEmail: jest.fn().mockResolvedValue(true) };
     invites = { createForAcceptedProspect: jest.fn().mockResolvedValue(true) };
@@ -181,7 +184,7 @@ describe('RushBidService (#5973)', () => {
         Promise.resolve(
           ids.map((id) => ({
             id,
-            display_name: id === MEMBER ? 'Chris' : 'Dana',
+            display_name: id === MEMBER ? memberName : 'Dana',
           })),
         ),
       ),
@@ -512,6 +515,32 @@ describe('RushBidService (#5973)', () => {
       };
       return new URL(sent.confirmUrl).hash.slice(1);
     }
+
+    it('drops an unnamed recorder from what the PNM reads, but names them to officers (#2765)', async () => {
+      // `Member 2f4a1c` is an officer's cross-surface handle; to a PNM it
+      // means nothing and would put part of a member's id in an email.
+      memberName = '';
+      await extended();
+      const view = await service.recordAcceptance(
+        'cand-1',
+        CHAPTER,
+        MEMBER,
+        'jake@rpi.edu',
+        LATER,
+      );
+      expect(view.bid_acceptance_recorded_by_name).toBe(
+        `Member ${MEMBER.slice(0, 6)}`,
+      );
+      const sent = email.sendBidConfirmEmail.mock.calls[0][0] as {
+        confirmUrl: string;
+        recorderName: string | null;
+      };
+      expect(sent.recorderName).toBeNull();
+      const token = new URL(sent.confirmUrl).hash.slice(1);
+      await expect(service.previewByToken(token, LATER)).resolves.toMatchObject(
+        { recorded_by_name: null },
+      );
+    });
 
     it('previews without confirming, then confirms on the tap', async () => {
       const token = await recorded();

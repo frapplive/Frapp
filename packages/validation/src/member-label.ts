@@ -1,7 +1,10 @@
 /**
  * How a member is named when the app or the server writes their name: web,
- * the phone and the API's own copy (system chat cards, pushes) share this one
- * rule, so the same unnamed person reads the same everywhere (#2422, #2765).
+ * the phone and the API's own name slots (system chat cards, the rush pipeline,
+ * downloaded reports) share this one rule, so the same unnamed person reads the
+ * same on each of them (#2422, #2765). API push sentences still say "A member"
+ * through `displayNameOrNull` plus their own fallback (#7231 tracks folding
+ * them in).
  *
  * Pure and dependency-free, so `@repo/hooks` re-exports it for the clients and
  * the API imports it directly (the API can't import a React package).
@@ -21,8 +24,11 @@
  * `displayNameOrNull(x) ?? "…"` for a member: that is how the tree grew four
  * spellings of one person (#2422).
  *
- * Takes `string | null | undefined` because not every caller holds a
- * contract-typed row. A non-string is "no name", not a `.trim()` that throws.
+ * Takes `string | null | undefined` rather than `string` because not every
+ * caller holds a contract-typed row: `/v1/search` ships no response DTO, so the
+ * Find bar's member rows are hand-narrowed and nullable, and a spec may hand a
+ * component a partial row. A non-string is "no name", not a `.trim()` that
+ * throws mid-render.
  */
 export function displayNameOrNull(
   name: string | null | undefined,
@@ -60,11 +66,17 @@ export const UNKNOWN_MEMBER_LABEL = "Unknown member";
  * The rule: **one fallback spelling for a member, on every surface.** A member
  * with no name set reads `Member 2f4a1c` in the directory, on the leaderboard,
  * in a task card, in a picker, in chat and in the server's own card text
- * alike. A caller that shows extra identity beside the label (an email, the
- * full id) adds it around this, never instead of it.
+ * alike. The cost is that an unnamed member never gets a generic "no name"
+ * label anywhere; the gain is that an officer comparing two surfaces can see
+ * the rows are the same person, which a generic label on one and an id prefix
+ * on the other made impossible (#2422). A caller that shows extra identity
+ * beside the label (an email, the full id in a fine's picker) adds it around
+ * this, never instead of it. Not for copy a non-member reads (a PNM's bid
+ * email): the id prefix means nothing outside the chapter.
  *
  * Both arguments are `unknown` because not every caller holds a contract-typed
- * row; a non-string is treated as absent. With neither a name nor an id, the
+ * row: the Find bar's search results are hand-narrowed and the member detail
+ * sheet reads a loosely-typed record. A non-string is treated as absent. With neither a name nor an id, the
  * label is `Unknown member`, the same words chat uses for an author it cannot
  * name.
  */

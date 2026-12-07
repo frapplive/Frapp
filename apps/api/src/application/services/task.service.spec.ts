@@ -2824,6 +2824,35 @@ describe('TaskService', () => {
       );
     });
 
+    it('names an unnamed assigner and assignee by id prefix on the card (#2765)', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.create.mockResolvedValue(baseTask);
+      mockUserRepo.findByIds.mockResolvedValue([
+        { id: 'admin-1', display_name: '' } as User,
+        { id: 'user-1', display_name: '  ' } as User,
+      ]);
+
+      await service.create({
+        chapter_id: 'ch-1',
+        title: 'Test Task',
+        assignee_id: 'user-1',
+        created_by: 'admin-1',
+        due_date: '2099-03-15',
+        point_reward: 10,
+        channel_id: 'channel-1',
+        client_message_id: 'cmid-1',
+      });
+
+      expect(mockChatService.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            assigner_name: 'Member admin-',
+            assignee_name: 'Member user-1',
+          }),
+        }),
+      );
+    });
+
     it('does not post a card for a dashboard create (no channel)', async () => {
       mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
       mockTaskRepo.create.mockResolvedValue(baseTask);

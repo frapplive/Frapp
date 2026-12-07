@@ -181,6 +181,23 @@ describe('RushService', () => {
         );
       });
 
+      it('names an officer with no display name by id prefix on the card (#2765)', async () => {
+        mockRushRepo.create.mockResolvedValue(baseCandidate);
+        mockUserRepo.findByIds.mockResolvedValue([
+          { id: 'user-1', display_name: '' },
+        ] as never);
+
+        await service.create(chatInput);
+
+        expect(mockChatService.sendMessage).toHaveBeenCalledWith(
+          expect.objectContaining({
+            payload: expect.objectContaining({
+              added_by_name: 'Member user-1',
+            }),
+          }),
+        );
+      });
+
       it('reports card_posted: false when the card post throws without rolling back', async () => {
         mockRushRepo.create.mockResolvedValue(baseCandidate);
         mockChatService.sendMessage.mockRejectedValue(new Error('chat down'));

@@ -237,9 +237,7 @@ export class RushPipelineService {
           closed_reason: candidate.closed_reason,
           bid_status: candidate.bid_status,
           created_by: candidate.created_by,
-          created_by_name: candidate.created_by
-            ? memberLabel(names.get(candidate.created_by), candidate.created_by)
-            : null,
+          created_by_name: nameOf(candidate.created_by),
           origin: candidate.origin,
           created_at: candidate.created_at,
           tag_ids: (tagIds.get(candidate.id) ?? []).map((row) => row.tag_id),

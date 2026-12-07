@@ -13,6 +13,7 @@ import {
   RUSH_BID_RESCIND_REASON_MAX,
   assertHttpsJoinOrigin,
   canExtendRushBid,
+  displayNameOrNull,
   memberLabel,
 } from '@repo/validation';
 import { RUSH_BID_REPOSITORY } from '#domain/repositories/rush-bid.repository.interface';
@@ -334,7 +335,10 @@ export class RushBidService {
       chapterId: confirmation.chapter_id,
       preview: {
         chapter_name: chapter?.name ?? 'The chapter',
-        recorded_by_name: nameOf(names, candidate.bid_acceptance_recorded_by),
+        recorded_by_name: pnmFacingName(
+          names,
+          candidate.bid_acceptance_recorded_by,
+        ),
         expires_at: candidate.bid_expires_at,
         status: open ? 'waiting' : 'closed',
       },
@@ -525,7 +529,7 @@ export class RushBidService {
         to: email,
         confirmUrl: url.toString(),
         chapterName: chapter?.name ?? 'Your chapter',
-        recorderName: nameOf(names, row.bid_acceptance_recorded_by),
+        recorderName: pnmFacingName(names, row.bid_acceptance_recorded_by),
         expiresInDays: row.bid_expires_at
           ? Math.max(
               1,
@@ -643,11 +647,25 @@ export function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
 
+/** An officer-facing name: the member's name, or `Member 2f4a1c` (#2765). */
 function nameOf(
   names: ReadonlyMap<string, string>,
   id: string | null,
 ): string | null {
   return id === null ? null : memberLabel(names.get(id), id);
+}
+
+/**
+ * The recorder's name on what a PNM sees (the confirm email and the public
+ * token page): their real name, or null so the copy drops the clause. Never
+ * `Member 2f4a1c`, which is an officer's cross-surface handle, means nothing
+ * outside the chapter, and would put part of a member's id in an email.
+ */
+function pnmFacingName(
+  names: ReadonlyMap<string, string>,
+  id: string | null,
+): string | null {
+  return id === null ? null : displayNameOrNull(names.get(id));
 }
 
 function expired(row: RushCandidateRow, now: Date): boolean {

@@ -6,32 +6,78 @@ import {
   UNKNOWN_MEMBER_LABEL,
 } from "./member-label";
 
-const ID = "2f4a1c9e-0000-4000-8000-000000000000";
+describe("memberFallbackLabel", () => {
+  it("renders the first six characters of the id", () => {
+    expect(memberFallbackLabel("8f14e45f-ceea-467a-9f1c-1a2b3c4d5e6f")).toBe(
+      "Member 8f14e4",
+    );
+  });
+
+  it("tolerates an id shorter than the truncation", () => {
+    expect(memberFallbackLabel("abc")).toBe("Member abc");
+  });
+});
+
+describe("memberLabel", () => {
+  const id = "8f14e45f-ceea-467a-9f1c-1a2b3c4d5e6f";
+
+  it("is the member's trimmed name when one is set", () => {
+    expect(memberLabel("  Rush Chair ", id)).toBe("Rush Chair");
+  });
+
+  it("falls back to memberFallbackLabel for an empty or whitespace name", () => {
+    // `display_name` is NOT NULL DEFAULT '', so '' is the real unset case,
+    // and a name of spaces is as unset as an empty one.
+    expect(memberLabel("", id)).toBe(memberFallbackLabel(id));
+    expect(memberLabel("   ", id)).toBe(memberFallbackLabel(id));
+    expect(memberLabel(null, id)).toBe(memberFallbackLabel(id));
+  });
+
+  it("reads 'Unknown member' when there is no id to fall back to", () => {
+    expect(memberLabel("", undefined)).toBe("Unknown member");
+    expect(memberLabel(undefined, null)).toBe("Unknown member");
+  });
+
+  it("treats a non-string name or id as absent rather than throwing", () => {
+    // Hand-narrowed rows (the Find bar's search results) can carry anything.
+    expect(memberLabel(42, id)).toBe(memberFallbackLabel(id));
+    expect(memberLabel("", 12345)).toBe("Unknown member");
+  });
+});
 
 describe("displayNameOrNull", () => {
-  it("trims a name and treats empty, spaces and non-strings as no name", () => {
-    expect(displayNameOrNull("  Ada  ")).toBe("Ada");
+  it("returns the name when one is set", () => {
+    expect(displayNameOrNull("Alice Chen")).toBe("Alice Chen");
+  });
+
+  it("returns null for the empty name a `?? fallback` passes through", () => {
+    // The whole point of the helper. `MemberProfileDto.display_name` is
+    // `string` (the column is NOT NULL DEFAULT ''), so `name ?? fallback`
+    // cannot fire and renders a blank label. This is the regression guard for
+    // the seven `apps/web` sites that used to spell it that way.
     expect(displayNameOrNull("")).toBeNull();
+  });
+
+  it("treats a whitespace-only name as unset", () => {
     expect(displayNameOrNull("   ")).toBeNull();
+  });
+
+  it("trims a padded name rather than returning it verbatim", () => {
+    expect(displayNameOrNull("  Bob Ortiz  ")).toBe("Bob Ortiz");
+  });
+
+  it("treats a non-string as unset rather than throwing on .trim()", () => {
+    // Not every caller holds a contract-typed row: `/v1/search` ships no
+    // response DTO, so the Find bar's member rows are nullable, and a spec can
+    // hand a component a partial row. `resolveDisplayName` has always guarded
+    // this; the row-shaped sibling has to as well.
     expect(displayNameOrNull(null)).toBeNull();
     expect(displayNameOrNull(undefined)).toBeNull();
   });
 });
 
-describe("memberLabel", () => {
-  it("names a member by their trimmed name", () => {
-    expect(memberLabel(" Ada Lovelace ", ID)).toBe("Ada Lovelace");
-  });
-
-  it("names an unnamed member by the first six characters of their id", () => {
-    expect(memberLabel("", ID)).toBe("Member 2f4a1c");
-    expect(memberLabel("  ", ID)).toBe("Member 2f4a1c");
-    expect(memberLabel(undefined, ID)).toBe("Member 2f4a1c");
-    expect(memberFallbackLabel(ID)).toBe("Member 2f4a1c");
-  });
-
-  it("falls back to Unknown member with neither a name nor an id", () => {
+describe("UNKNOWN_MEMBER_LABEL", () => {
+  it("is the words memberLabel uses with neither a name nor an id", () => {
     expect(memberLabel("", "")).toBe(UNKNOWN_MEMBER_LABEL);
-    expect(memberLabel(null, 42)).toBe("Unknown member");
   });
 });

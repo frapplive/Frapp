@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { memberLabel } from '@repo/validation';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
 import {
@@ -185,7 +186,7 @@ export class ReportService {
       const eventDate = startTime ? startTime.split('T')[0] : '';
 
       return {
-        member_name: row.users?.display_name ?? '',
+        member_name: memberLabel(row.users?.display_name, row.user_id),
         event_name: row.events?.name ?? '',
         event_date: eventDate,
         status: row.status,
@@ -311,7 +312,7 @@ export class ReportService {
         (rid: string) => roleMap.get(rid) ?? rid,
       );
       return {
-        name: u?.display_name ?? '',
+        name: memberLabel(u?.display_name, m.user_id),
         email: u?.email ?? '',
         roles: roleNames,
         join_date: m.created_at.split('T')[0] ?? '',
@@ -370,7 +371,7 @@ export class ReportService {
     );
 
     const rows = entries.map((e) => ({
-      member_name: userMap.get(e.user_id) ?? '',
+      member_name: memberLabel(userMap.get(e.user_id), e.user_id),
       date: e.date,
       duration_minutes: e.duration_minutes,
       description: e.description,
