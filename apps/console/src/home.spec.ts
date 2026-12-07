@@ -253,15 +253,25 @@ describe("an account that needs its person (#6879)", () => {
     expect(await flagged(db)).toEqual([]);
     await started(db, "Account A", 20, "failed", "http_401");
     const [row] = (await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).accounts.rows;
-    expect(row?.flag).toEqual({ kind: "token_refused", words: "Anthropic did not take the token. Make a new one in this account", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A", outside: false } });
+    expect(row?.flag).toEqual({ kind: "start_refused", words: "Anthropic did not take the token. Make a new one in this account", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A", outside: false } });
     // Another failure is not the token's; and a start that went shows the token works.
     await started(db, "Account A", 15, "failed", "http_429");
     expect(await flagged(db)).toEqual([]);
     await started(db, "Account A", 12, "failed", "http_401");
-    expect(await flagged(db)).toEqual([["Account A", "token_refused"]]);
+    expect(await flagged(db)).toEqual([["Account A", "start_refused"]]);
+    // A token that can no longer be read is put right the same way.
+    await started(db, "Account A", 11, "failed", "token_unreadable");
+    expect(await flagged(db)).toEqual([["Account A", "start_refused"]]);
     await db.query("update console.agent_starts set taken_at = created_at");
     await started(db, "Account A", 1, "started");
     expect(await flagged(db)).toEqual([]);
+  });
+
+  it("is one row for an account connected under two logins, as starting keys it on its person and name", async () => {
+    const db = await copied([]);
+    await account(db, OWNER, "Account C");
+    await account(db, { id: OWNER.id, login: "octo-renamed" }, "Account C");
+    expect(await flagged(db)).toEqual([["Account C", "no_address"]]);
   });
 
   it("says not picking up starts while a start went untaken, and names its scheduled task", async () => {
@@ -383,13 +393,17 @@ describe("the old Hub landing (#6948)", () => {
     const { db, page } = await signedIn([]);
     await accounts(db);
     await account(db, OWNER, "Account E", PROMPT_VERSION, false);
+    await account(db, OWNER, "Account F", PROMPT_VERSION);
+    await started(db, "Account F", -1, "failed", "http_401");
+    await account(db, OWNER, "Account G", PROMPT_VERSION);
+    await started(db, "Account G", 15, "started");
     const needs = await page("/inbox");
     expect(needs.html).toContain('<section class="st" id="accounts">');
     // One row each, the flag's sentence first, then the account; the setup's order decides which flag (starts.ts `accountFlag`).
-    expect(needs.text).toContain("Accounts 3");
+    expect(needs.text).toContain("Accounts 5");
     expect(needs.text).toContain("Saved prompt is out of date Account B · has not reported a version");
     expect(needs.text).toContain("Set up starting Account C");
-    expect(needs.text).toContain("Sign this account in to the console again Account E");
+    expect(needs.text).toContain("Sign this account in to the console again: reconnect the console's connector in Claude Account E");
     for (const absent of ["Account A", "Account D"]) expect(needs.text).not.toContain(absent);
     const rowOf = (label: string) => {
       const at = needs.html.indexOf(`id="account-${OWNER.id}-Account-${label}"`);
@@ -409,7 +423,16 @@ describe("the old Hub landing (#6948)", () => {
     expect(rowOf("C")).toContain('title="No start address"');
     expect(rowOf("E")).toContain('href="/settings/gateway"');
     expect(rowOf("E")).toContain('title="Signed out"');
-    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="3">3<\/span>/);
+    expect(needs.text).toContain("Anthropic did not take the token. Make a new one in this account Account F");
+    expect(rowOf("F")).toContain('title="Start refused"');
+    expect(rowOf("F")).toContain('href="/settings/accounts/replace?label=Account+F"');
+    // Not picking up starts: its scheduled task, opened in a new tab, and a test start, which still goes.
+    expect(needs.text).toMatch(/Account G has not picked up a start since .+ Open its scheduled task\. Account G/);
+    expect(rowOf("G")).toContain('title="Not picking up starts"');
+    expect(rowOf("G")).toContain('href="https://claude.ai/code/routines" target="_blank"');
+    expect(rowOf("G")).toContain('action="/settings/accounts/test"');
+    expect(rowOf("C")).not.toContain('action="/settings/accounts/test"');
+    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="5">5<\/span>/);
     // No stored token reaches the page: the rows say what to do, never what is stored.
     const section = needs.html.slice(needs.html.indexOf('<section class="st" id="accounts">'), needs.html.indexOf("</section>", needs.html.indexOf('id="accounts"')));
     // (Leaving out the prompt the copy button holds, and the page's own form tokens.)
@@ -420,7 +443,9 @@ describe("the old Hub landing (#6948)", () => {
     expect(settings.text).toContain("Runs the current prompt");
     expect(settings.html.match(/title="Out of date"/g)?.length).toBe(2);
     expect(settings.html.match(/title="Signed out"/g)?.length).toBe(1);
-    expect(settings.text).toContain("Sign this account in to the console again on the MCP gateway");
+    expect(settings.html.match(/title="Start refused"/g)?.length).toBe(1);
+    expect(settings.text).toContain("Anthropic did not take the token. Make a new one in this account.");
+    expect(settings.text).toContain("Sign this account in to the console again: reconnect the console's connector in Claude.");
     // Each out-of-date row carries the copy control too: the heading's, Account B's and Account D's.
     expect(settings.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
     // At its limit, the limit's symbol wins (one per row), and the prompt can still be copied from the row.

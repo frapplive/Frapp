@@ -1234,7 +1234,7 @@ describe("the pages for starting agents", () => {
 });
 
 describe("what an account needs of its person (#6879, `accountFlag`)", () => {
-  const healthy = { label: "Account A", ready: true, signedIn: true, tokenRefused: false, silentSince: null, promptVersion: PROMPT_VERSION };
+  const healthy = { label: "Account A", ready: true, signedIn: true, refusedFor: null, silentSince: null, promptVersion: PROMPT_VERSION };
 
   it("is nothing for a healthy account", () => {
     expect(accountFlag(healthy)).toBeNull();
@@ -1242,8 +1242,12 @@ describe("what an account needs of its person (#6879, `accountFlag`)", () => {
 
   it("is one flag for each case, with the one place that puts it right", () => {
     expect(accountFlag({ ...healthy, ready: false })).toEqual({ kind: "no_address", words: "Set up starting", fix: { label: "Set up", href: "/settings/accounts/setup?label=Account+A", outside: false } });
-    expect(accountFlag({ ...healthy, signedIn: false })).toEqual({ kind: "signed_out", words: "Sign this account in to the console again", fix: { label: "MCP gateway", href: "/settings/gateway", outside: false } });
-    expect(accountFlag({ ...healthy, tokenRefused: true })).toMatchObject({ kind: "token_refused", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A" } });
+    expect(accountFlag({ ...healthy, signedIn: false })).toEqual({ kind: "signed_out", words: "Sign this account in to the console again: reconnect the console's connector in Claude", fix: { label: "MCP gateway", href: "/settings/gateway", outside: false } });
+    expect(accountFlag({ ...healthy, refusedFor: "http_401" })).toMatchObject({ kind: "start_refused", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A" } });
+    expect(accountFlag({ ...healthy, refusedFor: "http_401" })?.words).toBe("Anthropic did not take the token. Make a new one in this account");
+    // Other failures only storing the address or token again puts right say their own reason, with the same fix.
+    expect(accountFlag({ ...healthy, refusedFor: "token_unreadable" })).toMatchObject({ kind: "start_refused", words: "The stored token can no longer be read. Store it again", fix: { label: "Replace" } });
+    expect(accountFlag({ ...healthy, refusedFor: "http_404" })?.words).toBe("Anthropic has no task at that address");
     expect(accountFlag({ ...healthy, silentSince: NOON })).toMatchObject({ kind: "silent", fix: { label: "Claude tasks", href: "https://claude.ai/code/routines", outside: true } });
     expect(accountFlag({ ...healthy, silentSince: NOON })?.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
     expect(accountFlag({ ...healthy, promptVersion: null })).toMatchObject({ kind: "prompt", words: "Saved prompt is out of date" });
@@ -1251,17 +1255,17 @@ describe("what an account needs of its person (#6879, `accountFlag`)", () => {
   });
 
   it("is the earliest step of setting one up when several apply, since fixing it may clear the rest", () => {
-    const everything = { label: "Account A", ready: true, signedIn: false, tokenRefused: true, silentSince: NOON, promptVersion: null };
+    const everything = { label: "Account A", ready: true, signedIn: false, refusedFor: "http_401", silentSince: NOON, promptVersion: null };
     expect(accountFlag({ ...everything, ready: false })?.kind).toBe("no_address");
     expect(accountFlag(everything)?.kind).toBe("signed_out");
-    expect(accountFlag({ ...everything, signedIn: true })?.kind).toBe("token_refused");
-    expect(accountFlag({ ...everything, signedIn: true, tokenRefused: false })?.kind).toBe("silent");
-    expect(accountFlag({ ...everything, signedIn: true, tokenRefused: false, silentSince: null })?.kind).toBe("prompt");
+    expect(accountFlag({ ...everything, signedIn: true })?.kind).toBe("start_refused");
+    expect(accountFlag({ ...everything, signedIn: true, refusedFor: null })?.kind).toBe("silent");
+    expect(accountFlag({ ...everything, signedIn: true, refusedFor: null, silentSince: null })?.kind).toBe("prompt");
   });
 
   it("names no token or address in what it says", () => {
     const label = "Account A";
-    for (const over of [{ ready: false }, { signedIn: false }, { tokenRefused: true }, { silentSince: NOON }, { promptVersion: null }]) {
+    for (const over of [{ ready: false }, { signedIn: false }, { refusedFor: "http_401" }, { silentSince: NOON }, { promptVersion: null }]) {
       const flag = accountFlag({ ...healthy, label, ...over });
       expect(JSON.stringify(flag)).not.toMatch(/trig_|sk-ant|Bearer|api\.anthropic\.com/);
     }

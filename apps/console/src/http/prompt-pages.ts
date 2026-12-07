@@ -22,7 +22,7 @@ export const copyPrompt = (extra = "") =>
 const FLAG_STATUS: Record<AccountFlagKind, [Symbol, string]> = {
   no_address: ["off", "No start address"],
   signed_out: ["wt", "Signed out"],
-  token_refused: ["wt", "Token refused"],
+  start_refused: ["wt", "Start refused"],
   silent: ["wt", "Not picking up starts"],
   prompt: ["wt", "Out of date"],
 };

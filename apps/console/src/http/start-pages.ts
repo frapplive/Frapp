@@ -210,10 +210,10 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
         `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>` +
         // Not picking up starts (#7087): the console chooses it for nothing until something from it checks in; a test still goes.
         (account.ready && isSilent(account) ? `<div class="mt">${escapeHtml(silentWords(account))} Nothing is started in it until a session of it checks in; a test still goes.</div>` : "") +
-        // Signed out and a refused token have no words elsewhere on the row, so each gets its own line. A refused token's fix is the
-        // row's own Replace button; signing in again is on the MCP gateway.
-        (flag?.kind === "signed_out" ? `<div class="mt">${escapeHtml(flag.words)} on the <a href="${escapeHtml(flag.fix.href)}">${escapeHtml(flag.fix.label)}</a>.</div>` : "") +
-        (flag?.kind === "token_refused" ? `<div class="mt">${escapeHtml(flag.words)}.</div>` : "") +
+        // Signed out and a refused start have no words elsewhere on the row, so each gets its own line. Only the account's own person
+        // can put either right (a refused start's fix is the row's own Replace button), so only they are told what to do.
+        (flag?.kind === "signed_out" ? `<div class="mt">${own ? `${escapeHtml(flag.words)}.` : "Signed out of the console."}</div>` : "") +
+        (flag?.kind === "start_refused" ? `<div class="mt">${escapeHtml(flag.words)}.</div>` : "") +
         `${account.ready ? promptLine(account) : ""}${reachLines(account, data)}` +
         // Its usage, and for its own person the control that marks it at its limit (a person marks no one else's).
         `${usage ? usageLines(usage, data.now) : ""}${usage && own ? limitControl(session, account.label, usage, data.now) : ""}</div>` +

@@ -17,10 +17,11 @@ import { dayIn, ZONE } from "../day.js";
 import type { Session } from "../sessions.js";
 import { callHref } from "../tools-calls.js";
 import { TOOLS } from "../tools.js";
+import { GATEWAY_PATH } from "../starts.js";
 import { hrefOf } from "../work.js";
 import { count, emptyRow, escapeHtml, face, heading, icon, menu, shell, status, type Symbol } from "./pages.js";
 
-export const GATEWAY = "/settings/gateway";
+export const GATEWAY = GATEWAY_PATH;
 export const STREAM_PATH = `${GATEWAY}/stream`;
 
 type FilterKey = "person" | "connection" | "session" | "issue" | "tool" | "outcome" | "all";

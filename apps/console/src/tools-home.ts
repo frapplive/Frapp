@@ -32,9 +32,11 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
-      kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: WAITING_KINDS, optional: true },
+      // "prompt" is the name `accounts` had before #6879, still taken so a call written then keeps working.
+      kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: [...WAITING_KINDS, "prompt"], optional: true },
     },
-    async run(context: HomeContext, args: { who?: string; kind?: WaitingKind }) {
+    async run(context: HomeContext, asked_: { who?: string; kind?: WaitingKind | "prompt" }) {
+      const args = { ...asked_, kind: asked_.kind === "prompt" ? ("accounts" as const) : asked_.kind };
       const asked = args.who?.trim().toLowerCase();
       const named = asked ? context.people.find((one) => one.login.toLowerCase() === asked || one.name?.toLowerCase() === asked) : null;
       const found = asked ? named && { githubId: named.id, login: named.login } : context.caller;
@@ -87,7 +89,8 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
           flag: account.flag.kind,
           says: account.flag.kind === "prompt" ? `${account.flag.words}: ${promptWords(promptCurrent(account))}` : account.flag.words,
           fix: { label: account.flag.fix.label, url: account.flag.fix.outside ? account.flag.fix.href : `${context.publicUrl}${account.flag.fix.href}` },
-          ...promptFields(account),
+          // The prompt's versions only where the prompt is what is wrong: an account with no address runs no prompt at all.
+          ...(account.flag.kind === "prompt" ? promptFields(account) : {}),
         })),
         errors: waiting.errors.rows.map((error) => errorOf(error, context.publicUrl)),
         incidents: waiting.incidents.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),

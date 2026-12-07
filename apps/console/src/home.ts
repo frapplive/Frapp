@@ -28,7 +28,8 @@
  *   no GitHub issue holding it yet, waits on the owner, to whom Sentry's
  *   own emails go, until someone files or links it.
  * - An account of the person's that needs them (starts.ts `accountFlag`,
- *   #6879: no start address, its connection signed out, a refused token,
+ *   #6879: no start address, its connection signed out, a start refused
+ *   until its address or token is stored again,
  *   not picking up starts, or an older saved prompt) waits on that person:
  *   only they can fix it, in their own Claude account. It is gone once what
  *   the flag says is put right.
@@ -45,7 +46,7 @@ import { once } from "./timing.js";
 import { openGaps, waitsOnPerson, type Gap } from "./gaps.js";
 import { newTodayUnfiled, type SentryError } from "./sentry.js";
 import { stalledNow, stallWaitsOn, type Stall } from "./stalls.js";
-import { accountFlag, readAccounts, type Account, type AccountFlag } from "./starts.js";
+import { flaggedAccounts, type AccountFlag, type FlagFacts } from "./starts.js";
 import { byChange, byPriorityThenChange, copyRead, openIssues, pullBoard, ROWS_ALONE, type IssueRow, type PullRow } from "./work.js";
 
 export const WAITING_KINDS = ["merge", "agents", "gaps", "stalled", "accounts", "errors", "incidents", "by_hand", "triage"] as const;
@@ -106,7 +107,7 @@ export const personFor = (config: Pick<ConsoleConfig, "allowlist">, account: { g
 });
 
 /** An account that needs its person, and what. */
-export type FlaggedAccount = Account & { flag: AccountFlag };
+export type FlaggedAccount = FlagFacts & { flag: AccountFlag };
 
 interface Group<Row> {
   total: number;
@@ -174,7 +175,7 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     once("openGaps", () => openGaps(db)).then((all) => all.filter((one) => waitsOnPerson(one, person))),
     once("stalledNow", () => stalledNow(db)).then((all) => all.filter((one) => stallWaitsOn(one, person))),
     person.owner ? newTodayUnfiled(db, now) : Promise.resolve([] as SentryError[]),
-    readAccounts(db, now, { githubId: person.githubId }),
+    flaggedAccounts(db, person.githubId, now),
   ]);
   const login = person.login.toLowerCase();
   // Assignees are logins, which is all GitHub's list of issues gives. An issue an agent account has claimed is in hand: it waits on nobody.
@@ -192,10 +193,7 @@ async function readWaitingOn(db: Db, person: Person, now: Date): Promise<AllWait
     gaps,
     stalled: stalls,
     // Only an account's own person can fix it, in their own Claude account, so only they are shown it.
-    accounts: accounts.flatMap((account) => {
-      const flag = accountFlag(account);
-      return flag ? [{ ...account, flag }] : [];
-    }),
+    accounts,
     errors,
     incidents: mine.filter((issue) => issue.incident).sort(byChange),
     // A parked issue is held on purpose: it waits on nobody until it is taken off hold.
