@@ -424,10 +424,13 @@ export function ErrorState({
   body,
   onRetry,
   retryLabel = "Try again",
+  retryingText = "Retrying…",
   isRetrying = false,
 }: StateBlockProps & {
   onRetry?: () => void;
   retryLabel?: string;
+  /** The button's words while `isRetrying`, for an action that isn't a retry. */
+  retryingText?: string;
   isRetrying?: boolean;
 }) {
   const { tokens } = useFrappTheme();
@@ -456,7 +459,7 @@ export function ErrorState({
       {onRetry ? (
         <StateActionButton
           label={retryLabel}
-          text={isRetrying ? "Retrying…" : retryLabel}
+          text={isRetrying ? retryingText : retryLabel}
           disabled={isRetrying}
           onPress={onRetry}
         />
