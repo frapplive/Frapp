@@ -132,6 +132,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Directory search now finds every member whose profile details match, however big the chapter.",
       "Thread replies from someone you unblock show again right away, without reopening the thread.",
       "Minutes drafts keep an action item's owner when the recording misheard their name.",
+      "Event cards in chat offer Check-in at the event's current time, even after an officer moves it.",
     ],
     web: [
       "An upload that stops responding now fails with Retry instead of reading Uploading forever.",
