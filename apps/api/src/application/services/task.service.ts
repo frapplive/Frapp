@@ -451,6 +451,8 @@ export type CreateTaskResult = Task & {
   card_posted?: boolean;
   /** On a task for everyone: its group, as reads carry it (#4295 step 3). */
   group?: TaskGroupSummary;
+  /** Who it is from, named as reads name it (#5654); null when no one. */
+  followed_by_name: string | null;
 };
 
 /** Copies written or pushed at once when a group task is made or edited. */
@@ -946,6 +948,28 @@ export class TaskService {
       if (name) byEntry.set(entry, name);
     }
     return byEntry;
+  }
+
+  /**
+   * The name of the tier, role or group a task just made is from, as reads
+   * carry it (#5654), so a client drawing straight from the create response
+   * doesn't show a live group as deleted. A failed read costs the name,
+   * never the create: the task exists, and the next read names it.
+   */
+  private async createdFollowerName(task: Task): Promise<string | null> {
+    if (!task.followed_by) return null;
+    try {
+      const names = await this.followerNames(task.chapter_id, [task]);
+      return names.get(task.followed_by) ?? null;
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'task-create-follower-name',
+        message: `could not read who task ${task.id} is from`,
+        error,
+      });
+      return null;
+    }
   }
 
   /**
@@ -1623,11 +1647,19 @@ export class TaskService {
     // `undefined` means no card was attempted (a dashboard create), which is
     // reported as an ABSENT field rather than a `false` that would claim a card
     // failed when none was ever due.
-    const cardPosted = await this.tryPostTaskCard(input, task);
+    const [cardPosted, followedByName] = await Promise.all([
+      this.tryPostTaskCard(input, task),
+      this.createdFollowerName(task),
+    ]);
 
     return cardPosted === undefined
-      ? { ...task, photos }
-      : { ...task, photos, card_posted: cardPosted };
+      ? { ...task, photos, followed_by_name: followedByName }
+      : {
+          ...task,
+          photos,
+          followed_by_name: followedByName,
+          card_posted: cardPosted,
+        };
   }
 
   /**
@@ -1688,13 +1720,16 @@ export class TaskService {
       fixed_deadline: input.fixed_deadline ?? false,
     });
 
-    await this.notifyEachAssigned(copies, input.created_by);
-
     const own =
       copies.find((copy) => copy.assignee_id === input.created_by) ?? copies[0];
+    const [, followedByName] = await Promise.all([
+      this.notifyEachAssigned(copies, input.created_by),
+      this.createdFollowerName(own),
+    ]);
     return {
       ...own,
       photos: [],
+      followed_by_name: followedByName,
       group: {
         id: own.group_id ?? '',
         audience,
