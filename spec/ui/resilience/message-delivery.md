@@ -27,9 +27,16 @@ Chat messages are the most latency-sensitive and loss-sensitive data in the app.
 | SENDING | Subtle spinner or clock icon next to message | None needed |
 | SENT | Single checkmark (✓) | None needed |
 | DELIVERED | No mark of its own, and never ✓✓: on the Messages list a double check means **read** ([`chat/README.md` § Shown to the sender](../../behavior/chat/README.md#shown-to-the-sender), #5519) | None needed |
-| FAILED | Red warning icon (⚠) + "Failed to send" | [Retry] [Delete] buttons |
+| FAILED | Red warning icon (⚠) + "Failed to send" | [Retry] [Delete] buttons; [Delete] only when the refusal is final (below) |
 | UNCONFIRMED | Neutral note + "outcome unknown" — **never red** | [Retry] only — **never Delete** |
 | RECORDED | Neutral note — write committed, chat card missing — **never red** | None — **never Retry, never Delete** |
+
+A `FAILED` row is **final** when the server refused it for a reason a resend
+can't change: the module its kind belongs to is turned off (a `/poll` while
+Polls is off, a dues card or a Find a time while Dues or Events is off). It
+shows the reason and offers Discard with no Retry, on web and mobile, and keeps
+that after a reload (`classifyChatError`'s `final`, the row's `_final` and the
+outbox row's `final` in `@repo/chat-core`, #5448).
 
 `UNCONFIRMED` and `RECORDED` are the two rows in this table where the action
 column is a safety rule rather than a convenience.

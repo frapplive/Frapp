@@ -105,6 +105,11 @@ export interface OutboxRow {
   queuedAt: number;
   status: OutboxStatus;
   lastError?: string;
+  /**
+   * A failed row the server refused for a reason a resend can't change
+   * (#5448), so a reload restores it with Discard and no Retry.
+   */
+  final?: boolean;
 }
 
 /** `enqueue`'s input: a row minus the bookkeeping fields the store fills in. */
@@ -119,7 +124,12 @@ export interface OutboxStore {
   enqueue(row: NewOutboxRow): Promise<OutboxRow>;
   dequeue(clientId: string): Promise<void>;
   requeue(clientId: string): Promise<void>;
-  markFailed(clientId: string, error: string): Promise<void>;
+  /** `final`: a resend can't succeed, so the row offers only Discard (#5448). */
+  markFailed(
+    clientId: string,
+    error: string,
+    options?: { final?: boolean },
+  ): Promise<void>;
   bumpAttempt(clientId: string, error: string): Promise<void>;
   /** All queued rows ordered FIFO — drives the in-order flush loop. */
   listQueued(): Promise<OutboxRow[]>;

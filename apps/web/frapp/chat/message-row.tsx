@@ -258,15 +258,20 @@ function SentMessage({
         {failed ? (
           <div className="fr:mt-1 fr:flex fr:items-center fr:gap-2">
             <span className="fr:text-meta fr:text-bad">
-              {MESSAGE_WORDS.notSent}
+              {message._final && message._error
+                ? message._error
+                : MESSAGE_WORDS.notSent}
             </span>
-            <Button
-              size="small"
-              variant="quiet"
-              onClick={() => kit.retry(message)}
-            >
-              {MESSAGE_WORDS.retry}
-            </Button>
+            {/* A refusal a resend can't change keeps only Discard (#5448). */}
+            {message._final ? null : (
+              <Button
+                size="small"
+                variant="quiet"
+                onClick={() => kit.retry(message)}
+              >
+                {MESSAGE_WORDS.retry}
+              </Button>
+            )}
             <Button
               size="small"
               variant="quietDanger"

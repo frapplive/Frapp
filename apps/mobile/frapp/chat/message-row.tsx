@@ -192,9 +192,7 @@ export const MessageRow = memo(function MessageRow({
     </View>
   ) : null;
   const editedMark = edited ? (
-    <Text
-      style={[styles.edited, ink]}
-    >{` ${MESSAGE_WORDS.edited}`}</Text>
+    <Text style={[styles.edited, ink]}>{` ${MESSAGE_WORDS.edited}`}</Text>
   ) : null;
 
   const name = (inline: boolean) => (
@@ -250,15 +248,22 @@ export const MessageRow = memo(function MessageRow({
   );
   const failedLine = failed ? (
     <View style={[styles.failed, own && styles.failedOwn]}>
-      <Text style={styles.notSent}>{MESSAGE_WORDS.notSent}</Text>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={MESSAGE_WORDS.retry}
-        hitSlop={space[2]}
-        onPress={() => kit.retry(message)}
-      >
-        <Text style={styles.failedAction}>{MESSAGE_WORDS.retry}</Text>
-      </Pressable>
+      <Text style={styles.notSent}>
+        {message._final && message._error
+          ? message._error
+          : MESSAGE_WORDS.notSent}
+      </Text>
+      {/* A refusal a resend can't change keeps only Discard (#5448). */}
+      {message._final ? null : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={MESSAGE_WORDS.retry}
+          hitSlop={space[2]}
+          onPress={() => kit.retry(message)}
+        >
+          <Text style={styles.failedAction}>{MESSAGE_WORDS.retry}</Text>
+        </Pressable>
+      )}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={MESSAGE_WORDS.discard}

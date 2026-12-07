@@ -24,6 +24,7 @@ import {
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
+  moduleRefusalFromServerMessage,
   type ChatMessageFlag,
   type MentionPick,
 } from "@repo/validation";
@@ -83,7 +84,7 @@ import {
   readNotices,
   type HeavyCommandNotice,
 } from "./heavy-command-notices";
-import { memberFacingRefusal } from "./polls";
+import { memberFacingRefusal, POLLS_OFF_COPY } from "./polls";
 import { OUTBOX_ANALYTICS_EVENTS } from "./outbox-analytics";
 import {
   OFFLINE_COPY,
@@ -287,8 +288,21 @@ export function classifyChatError(error: unknown): {
   message: string;
   /** A busy server's 429 (`isServerBusy`); `message` then says so. */
   busy: boolean;
+  /**
+   * The server refused the message for a reason a resend can't change: the
+   * module its kind belongs to is turned off for the chapter (a `/poll` while
+   * Polls is off, #5448). The failed row offers Discard, not Retry.
+   */
+  final: boolean;
 } {
-  if (!error) return { terminal: false, message: "Unknown error", busy: false };
+  if (!error) {
+    return {
+      terminal: false,
+      message: "Unknown error",
+      busy: false,
+      final: false,
+    };
+  }
   const e = error as FunctionsErrorWithStatus;
   let status: number | undefined = statusOf(error);
   if (
@@ -316,6 +330,7 @@ export function classifyChatError(error: unknown): {
       status,
       message: CHAT_TIMED_OUT_REFUSAL,
       busy: false,
+      final: false,
     };
   }
   // So does a mute in this channel (#6334); the banner names the channel.
@@ -325,6 +340,7 @@ export function classifyChatError(error: unknown): {
       status,
       message: CHAT_MUTED_REFUSAL,
       busy: false,
+      final: false,
     };
   }
   // A busy server's 429 (Cloud Run's `Rate exceeded.` when every copy of the
@@ -334,7 +350,41 @@ export function classifyChatError(error: unknown): {
   const message = busy ? SERVER_BUSY_COPY : chatRefusalCopy(reason, status);
   const terminal =
     typeof status === "number" && isDefinitiveClientError(status);
-  return { terminal, status, message, busy };
+  return {
+    terminal,
+    status,
+    message,
+    busy,
+    final: status === 403 && isModuleGateRefusal(error, reason),
+  };
+}
+
+/** The module gate's code (`module-gate.ts` in the API). */
+const MODULE_DISABLED_CODE = "chapter.module.disabled";
+
+/**
+ * The module gate refused this (#5448): by its code, or, for a body that lost
+ * the code, by the guard's exact sentence (`moduleRefusalFromServerMessage`
+ * says why the sentence is the reliable signal).
+ */
+function isModuleGateRefusal(error: unknown, reason: string | null): boolean {
+  return (
+    codeOf(error) === MODULE_DISABLED_CODE ||
+    moduleRefusalFromServerMessage(reason) !== null
+  );
+}
+
+/**
+ * Whether a failed row restored from the outbox is one a resend can't fix.
+ * A row this build failed carries `final`; one an older build failed carries
+ * only its sentence, the guard's own or the polls-off copy it became.
+ */
+function isFinalOutboxRow(row: OutboxRow): boolean {
+  if (row.final === true) return true;
+  const error = row.lastError ?? null;
+  return (
+    error === POLLS_OFF_COPY || moduleRefusalFromServerMessage(error) !== null
+  );
 }
 
 /**
@@ -672,7 +722,7 @@ export async function sendMessage(
   } catch (err) {
     refreshTimeoutIfRefused(ctx.queryClient, err);
     const classified = classifyChatError(err);
-    const { terminal, status } = classified;
+    const { terminal, status, final } = classified;
     // A 429 reads as the one-minute sentence, unless it is a busy server's,
     // which `classifyChatError` words as busy. The row's Retry is the remedy
     // either way.
@@ -681,7 +731,7 @@ export async function sendMessage(
       throttled && !classified.busy ? RATE_LIMITED_COPY : classified.message;
     if (terminal) {
       patchCache(ctx.queryClient, args.channelId, (cache) =>
-        markFailed(cache, clientId, message),
+        markFailed(cache, clientId, message, { final }),
       );
       // Toast before the Dexie write: a `markFailed` throw used to skip the
       // toast and then, once swallowed, look like success to slash dispatch.
@@ -691,7 +741,7 @@ export async function sendMessage(
         variant: "destructive",
       });
       try {
-        await ctx.outbox.markFailed(clientId, message);
+        await ctx.outbox.markFailed(clientId, message, { final });
         emitOutboxEvent(ctx, OUTBOX_ANALYTICS_EVENTS.failedTerminal, {
           channel_id: args.channelId,
           elapsed_ms: Date.now() - enqueued.queuedAt,
@@ -1072,6 +1122,7 @@ export async function hydrateOutboxIntoCache(
           next,
           row.clientId,
           memberFacingRefusal(row.lastError ?? "Send failed"),
+          { final: isFinalOutboxRow(row) },
         );
       }
     }

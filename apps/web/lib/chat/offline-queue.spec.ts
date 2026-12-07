@@ -132,7 +132,9 @@ describe("dexieOutboxStore", () => {
         { clientId: "c1", body: "hello", status: "queued", attempts: 0 },
       ]);
       expect(await alice.listForChannel("chan-1")).toHaveLength(1);
-      expect(await createDexieOutboxStore(ALICE).get("c1")).toMatchObject({ body: "hello" });
+      expect(await createDexieOutboxStore(ALICE).get("c1")).toMatchObject({
+        body: "hello",
+      });
 
       await alice.dequeue("c1");
       expect(await alice.listQueued()).toEqual([]);
@@ -174,7 +176,9 @@ describe("dexieOutboxStore", () => {
       expect(await alice.listForChannel("chan-1")).toHaveLength(1);
 
       await alice.bumpAttempt("c1", "boom again");
-      expect(await createDexieOutboxStore(ALICE).get("c1")).toMatchObject({ attempts: 2 });
+      expect(await createDexieOutboxStore(ALICE).get("c1")).toMatchObject({
+        attempts: 2,
+      });
 
       await alice.requeue("c1");
       expect(await createDexieOutboxStore(ALICE).get("c1")).toMatchObject({
@@ -182,6 +186,22 @@ describe("dexieOutboxStore", () => {
         lastError: undefined,
       });
       expect(await alice.listQueued()).toHaveLength(1);
+    });
+
+    it("keeps a final failure on disk, so a reload offers no Retry (#5448)", async () => {
+      const alice = createDexieOutboxStore(ALICE);
+      await alice.enqueue({ clientId: "c1", channelId: "chan-1", body: "hi" });
+
+      await alice.markFailed("c1", "Polls are off", { final: true });
+      expect(await createDexieOutboxStore(ALICE).get("c1")).toMatchObject({
+        status: "failed",
+        final: true,
+      });
+
+      await alice.requeue("c1");
+      expect(
+        (await createDexieOutboxStore(ALICE).get("c1"))?.final,
+      ).toBeUndefined();
     });
 
     it("hands back rows in the port's shape, without the scope fields", async () => {
@@ -208,9 +228,9 @@ describe("dexieOutboxStore", () => {
       });
 
       expect(await createDexieOutboxStore(BOB).listQueued()).toEqual([]);
-      expect(await createDexieOutboxStore(BOB).listForChannel("chan-1")).toEqual(
-        [],
-      );
+      expect(
+        await createDexieOutboxStore(BOB).listForChannel("chan-1"),
+      ).toEqual([]);
       expect(await createDexieOutboxStore(BOB).get("alice-1")).toBeUndefined();
     });
 
@@ -284,7 +304,9 @@ describe("dexieOutboxStore", () => {
       await bob.bumpAttempt("alice-1", "bob's error");
 
       // Byte for byte what it was: not deleted, not failed, not a spent attempt.
-      expect(await createDexieOutboxStore(ALICE).get("alice-1")).toEqual(before);
+      expect(await createDexieOutboxStore(ALICE).get("alice-1")).toEqual(
+        before,
+      );
       expect(before).toMatchObject({
         body: "alice's unsent message",
         status: "queued",
@@ -335,7 +357,9 @@ describe("dexieOutboxStore", () => {
     it("keeps a draft's picks in the row with its words (#6844)", async () => {
       const picks = {
         people: [{ user_id: "u-riley", label: "Riley Park" }],
-        links: [{ kind: "task" as const, id: "task-1", label: "+Book the venue" }],
+        links: [
+          { kind: "task" as const, id: "task-1", label: "+Book the venue" },
+        ],
       };
       await saveDraft(ALICE, "chan-1", "@Riley Park +Book the venue", picks);
       expect(await loadDraft(ALICE, "chan-1")).toEqual({
@@ -354,7 +378,9 @@ describe("dexieOutboxStore", () => {
     it("stores only the picks the words still hold", async () => {
       await saveDraft(ALICE, "chan-1", "Book the venue", {
         people: [{ user_id: "u-riley", label: "Riley Park" }],
-        links: [{ kind: "task" as const, id: "task-1", label: "+Book the venue" }],
+        links: [
+          { kind: "task" as const, id: "task-1", label: "+Book the venue" },
+        ],
       });
       expect(await loadDraft(ALICE, "chan-1")).toEqual({
         body: "Book the venue",

@@ -446,6 +446,12 @@ export interface ChatMessage {
   _status: MessageStatus;
   _error?: string;
   /**
+   * On a `failed` row only: the server refused it for a reason a resend
+   * can't change, such as a `/poll` while the chapter has Polls off (#5448).
+   * Every failed-row renderer offers Discard and no Retry for it.
+   */
+  _final?: boolean;
+  /**
    * Present only on `_status: "unconfirmed"` rows: exactly what an explicit
    * retry must replay (#1733). Carrying it on the row is what makes the retry
    * *this attempt's* rather than a fresh one — the body and, critically, the
@@ -817,7 +823,7 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
  * derives it from `metadata`, so copying it across as a top-level field would
  * lose it.
  *
- * Client-only state (`_status`, `_error`, `_replay`) and the separately-carried
+ * Client-only state (`_status`, `_error`, `_final`, `_replay`) and the separately-carried
  * `reactions` / `actions` are deliberately not represented — the wire shape has
  * nowhere to put them, and whoever owns them re-applies them after the merge.
  *
