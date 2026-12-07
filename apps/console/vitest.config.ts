@@ -15,7 +15,7 @@ export default defineConfig({
       },
       {
         // The React pages (web/), in a DOM. JSX is compiled the way web/tsconfig.json says.
-        test: { name: "web", environment: "jsdom", include: ["web/**/*.spec.{ts,tsx}"] },
+        test: { name: "web", environment: "jsdom", include: ["web/**/*.spec.{ts,tsx}"], setupFiles: ["web/testing/setup.ts"] },
       },
     ],
   },

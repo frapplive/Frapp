@@ -16,9 +16,12 @@ export function TopBar() {
   const fetching = useIsFetching() > 0;
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    if (!fetching) return setSlow(false);
+    if (!fetching) return;
     const timer = setTimeout(() => setSlow(true), BAR_AFTER_MS);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
   }, [fetching]);
   return navigating || (fetching && slow) ? <div className="bar" role="progressbar" aria-label="Loading" /> : null;
 }

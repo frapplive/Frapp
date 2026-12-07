@@ -18,7 +18,6 @@ import {
   SECTIONS,
   STATE_LABELS,
   STATE_WORD,
-  type Found,
   type IssueBoard,
   type IssueChoices,
   type IssueFilter,

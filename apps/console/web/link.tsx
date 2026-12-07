@@ -39,7 +39,7 @@ export function Link({ to, children, current, ...rest }: LinkProps) {
   const marks = { ...rest, ...(current ? { "aria-current": "page" as const } : {}) };
   if (kind === "out") {
     return (
-      <a href={to} target="_blank" rel="noopener" {...marks}>
+      <a href={to} target="_blank" rel="noopener noreferrer" {...marks}>
         {children}
         <Icon name="out" label="Opens in a new tab" />
       </a>

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { buildConfig } from "../../../apps/console/scripts/build.mjs";
+import { buildConfig, webManifest } from "../../../apps/console/scripts/build.mjs";
 import { CONSOLE_GITHUB_ENVIRONMENT, consoleIds, loadEnvironments, parseConsoleIds, providerIdsFor } from "../lib/environments.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
@@ -97,6 +97,13 @@ describe("what a build ships", () => {
       { id: 1, login: "named", name: "Sam" },
       { id: 2, login: "plain" },
     ]);
+  });
+
+  it("names the pages' script and stylesheet for the server, and refuses a bundle that is not one of each", () => {
+    const outputs = { "dist/assets/app-F63Z76PM.js": {}, "dist/assets/app-WH2HCWC6.css": {} };
+    assert.deepEqual(webManifest(outputs), { script: "app-F63Z76PM.js", style: "app-WH2HCWC6.css" });
+    assert.throws(() => webManifest({ "dist/assets/app-F63Z76PM.js": {} }), /one script and one stylesheet/);
+    assert.throws(() => webManifest({}), /got nothing/);
   });
 
   it("sends backups to the bucket the setup script makes for them", () => {
