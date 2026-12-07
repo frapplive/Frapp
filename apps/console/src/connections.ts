@@ -30,6 +30,8 @@ export const isProvider = (value: string): value is Provider => (PROVIDERS as re
 export const POSTHOG_HOSTS = ["us.posthog.com", "eu.posthog.com"] as const;
 export type PosthogHost = (typeof POSTHOG_HOSTS)[number];
 export const isPosthogHost = (value: string): value is PosthogHost => (POSTHOG_HOSTS as readonly string[]).includes(value);
+/** What a PostHog personal API key needs for the test call and the reads. Step 1 shows them, and a 403 names them. */
+export const POSTHOG_SCOPES = ["organization:read", "user:read", "project:read", "query:read"] as const;
 
 /** A Sentry token: an organization token, a user token, or an internal integration's 64 hex characters. */
 const SENTRY_TOKEN = /^(?:sntry[su]_[A-Za-z0-9+/=_-]{20,400}|[0-9a-f]{64})$/;
@@ -93,6 +95,7 @@ export function checkInput(provider: Provider, input: ConnectionInput): Connecti
 function refusedWords(provider: Provider, status: number): string {
   const name = PROVIDER_NAME[provider];
   if (status === 401) return `${name} did not take the key (HTTP 401). Check it was copied whole.`;
+  if (status === 403 && provider === "posthog") return `PostHog refused the key. Give it ${POSTHOG_SCOPES.slice(0, -1).join(", ")} and ${POSTHOG_SCOPES.at(-1)}.`;
   if (status === 403) return `${name} refused the key (HTTP 403). It is missing a permission listed in step 1.`;
   if (status === 429) return `${name} is limiting calls right now (HTTP 429). Try again in a minute.`;
   return `${name} answered HTTP ${status}.`;
