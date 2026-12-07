@@ -17,7 +17,7 @@ export class CreateKeyTakenError extends Error {
   }
 }
 
-/** The index behind each table's key, as `20261207142226` names it. */
+/** The index behind each table's key, as `20261207202524` names it. */
 export const CREATE_DEDUPE_INDEX = {
   tasks: 'idx_tasks_create_dedupe',
   service_entries: 'idx_service_entries_create_dedupe',
