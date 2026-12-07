@@ -262,19 +262,45 @@ describe('BackworkFillService', () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
-  it('answers a draft already marked unreadable as it stands, without claiming or reading it', async () => {
-    const { run, gateway, backwork } = setup({
-      stored: { ai_fill: 'unreadable' },
+  it.each(['unreadable', 'filled', 'nothing_found'] as const)(
+    'answers a draft an earlier fill marked %s as it stands, without claiming or reading it (#5400)',
+    async (outcome) => {
+      // Fields still empty (no professor), so only the earlier outcome stops a
+      // second read of the same file.
+      const { run, gateway, backwork, extractor } = setup({
+        stored: {
+          ai_fill: outcome,
+          title: 'CHEM 1010 Exam 2',
+          department_code: 'CHEM',
+          course_number: '1010',
+          ...(outcome === 'filled'
+            ? { ai_filled: ['department_code', 'course_number'] }
+            : {}),
+        },
+      });
+      await expect(run()).resolves.toEqual({
+        status: outcome,
+        filled: [],
+        draft: expect.objectContaining({
+          id: DRAFT,
+          draft_fields: expect.objectContaining({ ai_fill: outcome }),
+        }),
+      });
+      expect(backwork.claimAiFill).not.toHaveBeenCalled();
+      expect(backwork.redactedDraftFile).not.toHaveBeenCalled();
+      expect(extractor.extract).not.toHaveBeenCalled();
+      expect(backwork.applyAiFill).not.toHaveBeenCalled();
+      expect(gateway.generateObject).not.toHaveBeenCalled();
+    },
+  );
+
+  it('reads a draft again once the page check cleared its earlier outcome', async () => {
+    // The swap removes `ai_fill` (`replaceDraftFile`), so the new file is read.
+    const { run, gateway } = setup({
+      stored: { title: 'CHEM 1010 Exam 2', department_code: 'CHEM' },
     });
-    await expect(run()).resolves.toMatchObject({
-      status: 'unreadable',
-      filled: [],
-      draft: expect.objectContaining({ id: DRAFT }),
-    });
-    expect(backwork.claimAiFill).not.toHaveBeenCalled();
-    expect(backwork.redactedDraftFile).not.toHaveBeenCalled();
-    expect(backwork.applyAiFill).not.toHaveBeenCalled();
-    expect(gateway.generateObject).not.toHaveBeenCalled();
+    await expect(run()).resolves.toMatchObject({ status: 'filled' });
+    expect(gateway.generateObject).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a second fill of a draft while one is running', async () => {

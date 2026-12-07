@@ -58,6 +58,8 @@ export function boundedFillSignal(
  *
  * - `filled`, `nothing_found`, `unreadable`: the draft says so too
  *   (`draft_fields.ai_fill`), and `draft` is the draft as it now stands.
+ *   `filled` lists what this call set: empty when an earlier fill had
+ *   already answered the draft and nothing was read.
  * - `not_redacted`: the draft was uploaded as-is, so its stored file is the
  *   original, which no model may read; unchanged, and no call is made.
  * - `not_checked`: saved with suggested boxes the uploader has not looked at
@@ -93,12 +95,17 @@ export type BackworkFillResult =
  * 1. Consent: the chapter's Questions and requests switch and the uploader's own Yes,
  *    checked before the file is read, so a member who said No costs nothing.
  * 2. The draft: the caller's own only. One uploaded as-is is refused, since
- *    its stored file is the original; one with every field already set is
- *    marked `nothing_found` without reading its file, and one already marked
- *    `unreadable` is answered as it stands, since its file can't have
- *    changed: only the check that comes before any fill swaps a draft's file
- *    (`BackworkService.checkDraft`), so the uploader fills it by hand or
- *    deletes it and uploads a smaller or text-based copy.
+ *    its stored file is the original. One an earlier fill already answered
+ *    (`draft_fields.ai_fill` set: `filled`, `nothing_found` or `unreadable`)
+ *    is answered as it stands, with that outcome and nothing newly filled,
+ *    since its file can't have changed: only the check that comes before any
+ *    fill swaps a draft's file (`BackworkService.checkDraft`), and the swap
+ *    clears `ai_fill` so the new file is read (#5400). There is no "fill
+ *    again": the same file would get the same answer, so an empty field left
+ *    after a fill is the uploader's to type, and an unreadable draft is filled
+ *    by hand or deleted and uploaded as a smaller or text-based copy. One with
+ *    every field already set is marked `nothing_found` without reading its
+ *    file.
  * 3. The redacted file's text layer, which holds only the words outside its
  *    redaction boxes, read by one fill at a time per draft (a second request
  *    while one runs is refused, 409). A file over the extractor's size cap is
@@ -148,9 +155,11 @@ export class BackworkFillService {
     if (!draft) throw new NotFoundException('Draft not found');
     if (!draft.is_redacted) return { status: 'not_redacted' };
     if (draft.draft_fields?.pages_unchecked) return { status: 'not_checked' };
-    if (draft.draft_fields?.ai_fill === 'unreadable') {
-      return { status: 'unreadable', filled: [], draft };
-    }
+    // Already answered: its file is the one that fill read, since the page
+    // check, the one thing that swaps a draft's file, clears `ai_fill`. A
+    // second read would pay for the same answer (#5400).
+    const answered = draft.draft_fields?.ai_fill;
+    if (answered) return { status: answered, filled: [], draft };
     if (!backworkDraftHasEmptyFields(draft.draft_fields ?? {})) {
       return this.record(chapterId, userId, draftId, 'nothing_found', {}, []);
     }
