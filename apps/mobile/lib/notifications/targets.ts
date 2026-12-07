@@ -176,6 +176,15 @@ export function notificationIdFrom(data: unknown): string | null {
 }
 
 /**
+ * The chapter the push's in-app row is in (#3805), or `null` for a push from a
+ * server that doesn't send it. Push tokens are per user, not per chapter, so a
+ * push can come from a chapter that isn't the phone's active one.
+ */
+export function pushChapterIdFrom(data: unknown): string | null {
+  return isRecord(data) ? str(data, "chapterId") : null;
+}
+
+/**
  * The route a tap should open.
  *
  * Never returns `null`: a member who taps a notification has asked to go

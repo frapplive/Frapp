@@ -412,6 +412,9 @@ describe('NotificationService', () => {
             data: expect.objectContaining({
               messageId: 'm-1',
               notificationId: baseNotification.id,
+              // The row's chapter, so a tap from another chapter can switch
+              // to it first (#3805).
+              chapterId: 'ch-1',
             }),
           }),
         );
@@ -1248,6 +1251,12 @@ describe('NotificationService', () => {
       ]);
       expect(mockNotificationRepo.create).not.toHaveBeenCalled();
       expect(mockPushProvider.sendToUser).toHaveBeenCalledTimes(2);
+      // Each push names the chapter its row is in (#3805).
+      for (const [, message] of mockPushProvider.sendToUser.mock.calls) {
+        expect(message.data).toEqual(
+          expect.objectContaining({ chapterId: 'ch-1' }),
+        );
+      }
     });
 
     it('skips members who disabled the category and still delivers the rest', async () => {
