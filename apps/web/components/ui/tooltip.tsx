@@ -8,9 +8,10 @@ import { cn } from "@/lib/utils";
 /*
  * The current app's hover tip, on the same Radix primitive the new tree's
  * `HoverWord` uses (`frapp/ui/hover-word.tsx`), in this app's popover paint
- * (`./popover.tsx`): elevated fill, hairline border, no shadow. It names what
- * a control already says to a screen reader; touch has no hover, so it is
- * never the only copy of anything. Shows on hover and on keyboard focus.
+ * (`./popover.tsx`): elevated fill, hairline border, no shadow. Shows on
+ * hover and on keyboard focus, and Radix ties the open tip to its trigger
+ * with `aria-describedby`, so a screen reader hears it on focus too. Touch
+ * has no hover, so nothing a member needs to act lives only in a tip.
  */
 const TooltipProvider = TooltipPrimitive.Provider;
 

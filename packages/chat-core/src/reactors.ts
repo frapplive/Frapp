@@ -1,3 +1,4 @@
+import { joinNames } from "@repo/validation";
 import { emojiFromActionType, type ReactionState } from "./types";
 
 /**
@@ -100,13 +101,6 @@ export function reactedByLabel(
     .slice(0, Math.max(1, max))
     .map((userId) => (userId === viewerId ? "You" : nameOf(userId)));
   const rest = unique.length - named.length;
-  return `Reacted with ${emoji} by ${joinNames(named, rest)}`;
-}
-
-/** "A", "A and B", "A, B and C", "A, B and 3 others". */
-function joinNames(names: string[], rest: number): string {
-  const parts =
-    rest > 0 ? [...names, `${rest} ${rest === 1 ? "other" : "others"}`] : names;
-  if (parts.length === 1) return parts[0]!;
-  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  const others = rest === 1 ? "1 other" : `${rest} others`;
+  return `Reacted with ${emoji} by ${joinNames(rest > 0 ? [...named, others] : named)}`;
 }

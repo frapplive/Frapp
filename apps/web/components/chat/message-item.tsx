@@ -1207,8 +1207,11 @@ export function MessageItem({
       <ReactionChips
         reactions={shownReactions}
         viewerId={viewerId}
-        nameOf={(userId) =>
-          resolveAuthorLabel({ sender_id: userId }, nameFor, null)
+        nameOf={
+          rosterLoading
+            ? null
+            : (userId) =>
+                resolveAuthorLabel({ sender_id: userId }, nameFor, null)
         }
         onReact={(emoji) => onReact(message.id, emoji)}
         onUnreact={(emoji) => onUnreact(message.id, emoji)}

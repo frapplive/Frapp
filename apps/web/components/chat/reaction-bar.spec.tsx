@@ -98,4 +98,18 @@ describe("ReactionChips", () => {
     fireEvent.click(screen.getByRole("button", { name: /reaction, 1/ }));
     expect(onReact).toHaveBeenCalledWith("\u{1F389}");
   });
+
+  it("shows no tip while the roster is loading, rather than placeholder names", () => {
+    render(
+      <ReactionChips
+        reactions={{ [reactionActionType("\u{1F44D}")]: ["a"] }}
+        viewerId="me"
+        nameOf={null}
+        onReact={vi.fn()}
+        onUnreact={vi.fn()}
+      />,
+    );
+    act(() => screen.getByRole("button", { name: /reaction, 1/ }).focus());
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+  });
 });

@@ -77,8 +77,12 @@ export function ReactionChips({
   onReact,
   onUnreact,
 }: ReactionBarProps & {
-  /** A reactor's name for the chip's hover line (`reactedByLabel`). */
-  nameOf: (userId: string) => string;
+  /**
+   * A reactor's name for the chip's hover line (`reactedByLabel`), or `null`
+   * while the roster is still loading, when the chip shows no tip rather
+   * than placeholder names.
+   */
+  nameOf: ((userId: string) => string) | null;
 }) {
   const entries = Object.entries(reactions)
     .map(([actionType, userIds]) => ({
@@ -102,12 +106,9 @@ export function ReactionChips({
           const mine = group.userIds.includes(viewerId);
           // Who reacted (#6627), on hover and keyboard focus. Touch keeps the
           // tap as react: Radix opens a tip on a mouse or pen hover only.
-          const reactedBy = reactedByLabel(
-            group.emoji,
-            group.userIds,
-            viewerId,
-            nameOf,
-          );
+          const reactedBy = nameOf
+            ? reactedByLabel(group.emoji, group.userIds, viewerId, nameOf)
+            : null;
           return (
             <Tooltip key={group.actionType}>
               <TooltipTrigger asChild>

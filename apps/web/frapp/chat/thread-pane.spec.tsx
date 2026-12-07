@@ -39,7 +39,8 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
     blockState: {
       status: "ready",
-      ids: new Set(),
+      // A member the viewer blocked, for the reactions' block list.
+      ids: new Set(["blocked-member"]),
       unblocked: new Set(),
       cleared: new Set(),
     },
@@ -579,6 +580,21 @@ describe("the thread pane", () => {
     await userEvent.click(chips[1]!);
     expect(react).toHaveBeenNthCalledWith(1, "root", "\u{1F44D}", null);
     expect(react).toHaveBeenNthCalledWith(2, "r1", "\u{1F44D}", "root");
+  });
+
+  it("counts and names a reply's reactors after the block list (#2632, #6627)", async () => {
+    thread.current.messages = [
+      {
+        ...REPLIES[0]!,
+        reactions: { "reaction:\u{1F44D}": ["u3", "blocked-member"] },
+      },
+    ];
+    pane();
+    const chip = screen.getByRole("button", { name: "1 reacted with \u{1F44D}" });
+    chip.focus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Reacted with \u{1F44D} by Person u3",
+    );
   });
 
   it("votes on a poll in a reply in the thread, and on the first message in the channel", async () => {
