@@ -19,8 +19,9 @@ type PointsAdjustmentDialogProps = {
    * `useGatedDialog`'s `contentProps.onCloseAutoFocus`. The parent owns `open`
    * and this component owns the content, so the gate's close-focus has to be
    * passed in: without it a dialog the gate closed (a revoked subscription, a
-   * dropped connection) would send focus back to an Adjust points button that
-   * just went `disabled`, which drops it to `<body>`, instead of to the notice.
+   * dropped connection) would skip the Adjust points button, which just went
+   * `disabled`, and land on the page's main landmark instead of on the notice
+   * or the connection pill that says why it closed.
    */
   onCloseAutoFocus?: (event: Event) => void;
 };
