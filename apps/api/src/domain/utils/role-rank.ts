@@ -39,12 +39,7 @@ export interface ActorReach {
   wildcard: boolean;
 }
 
-/**
- * Whether the actor may edit, delete, assign or take away something at
- * `targetRank`: only what ranks strictly below them. Nobody edits a role or
- * tier ranked at or above their own, so a chair cannot edit the chairs' tier
- * or their own role, and an exec officer cannot edit the President's.
- */
+/** `reachesRank` (`@repo/validation`) for an {@link ActorReach}. */
 export function canReach(actor: ActorReach, targetRank: number): boolean {
   return reachesRank(actor, targetRank);
 }
@@ -61,13 +56,9 @@ function rankCaller(actor: ActorReach): RankCaller {
 }
 
 /**
- * Whether the actor may give or take away a role at `targetRank` on a member
- * at or below their own rank (on a member ranked above them, it is
- * {@link canAssignRoleOnMemberAt}'s): what {@link canReach} allows, plus
- * their own rank when they hold `roles:assign_own_level` (Paul, 2026-11-20,
- * #5725). A chapter turns that on for its cabinet so one officer can make
- * another Stewardship Chair. A caller outside the tiers reaches nothing
- * either way.
+ * `assignsAtRank` (`@repo/validation`) for an {@link ActorReach}: on a member
+ * at or below the caller (above them, it is {@link canAssignRoleOnMemberAt}'s),
+ * below their rank, or at it with `roles:assign_own_level` (#5725).
  */
 export function canAssignAt(actor: ActorReach, targetRank: number): boolean {
   return assignsAtRank(rankCaller(actor), targetRank);

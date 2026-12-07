@@ -1,6 +1,6 @@
 import {
   ASSIGN_OWN_LEVEL_PERMISSION,
-  assignsAtRank,
+  assignsRoleOnMemberAtRank,
   holderRank,
   isEveryoneRole,
   OUTSIDE_TIERS_RANK,
@@ -184,12 +184,6 @@ export type Reach = {
   userId?: string | null;
 };
 
-/**
- * With `roles:manage`, reach your own rank as well as below it when giving
- * and taking roles (Paul, 2026-11-20, #5725): the API's `canAssignAt`.
- */
-export { ASSIGN_OWN_LEVEL_PERMISSION };
-
 export function callerReach(
   myRoleIds: readonly string[] | null,
   /** `null` until read: the reach is then unknown, as with `myRoleIds`. */
@@ -256,14 +250,17 @@ export function assignsRole(
 ): boolean {
   if (isWildcardRole(role)) return false;
   if (standing === "out-of-reach") return false;
-  if (standing === "above") return reachesRole(reach, role, tiers);
-  return assignsAtRank(
+  // The shared rule branches on the member's rank; `memberStanding` has
+  // already placed them, so stand in a rank on the matching side: above the
+  // caller, or level with them (which covers below and the caller's own).
+  return assignsRoleOnMemberAtRank(
     {
       wildcard: reach.wildcard,
       rank: reach.rank,
       assignsOwnLevel: reach.held.has(ASSIGN_OWN_LEVEL_PERMISSION),
     },
     roleRank(role, tierPositionsOf(tiers)),
+    standing === "above" ? Number.NEGATIVE_INFINITY : reach.rank,
   );
 }
 
