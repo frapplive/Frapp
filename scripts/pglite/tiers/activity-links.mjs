@@ -10,7 +10,8 @@ import { db, miss } from "../harness.mjs";
 // pins, and the edit it catches:
 // - the host list agrees with the TypeScript matcher (`signUpLinkKind` in
 //   `@repo/validation`) on every URL in `sign-up-link-fixtures.json`, which
-//   that package's spec runs through the matcher (#4215);
+//   that package's spec runs through the matcher (#4215), dot-segment paths
+//   included (#4928);
 // - the host list: a sign-up host counts, another Google file type does not,
 //   and a URL with userinfo never does (its real host is after the `@`);
 // - trailing punctuation is not part of the URL;
@@ -95,6 +96,15 @@ try {
       "utf8",
     ),
   );
+  // A dot segment is refused (#4928, the fixtures above cover it); a dot
+  // inside a segment's name is not one.
+  checks.push([
+    (await extracted(
+      "https://docs.google.com/forms/d/e/a.b/viewform https://calendly.com/olive/.rush",
+    )) ===
+      "calendly.com https://calendly.com/olive/.rush | docs.google.com https://docs.google.com/forms/d/e/a.b/viewform",
+    "a dot inside a path segment still counts; only a . or .. segment is refused",
+  ]);
   for (const { url, kind } of fixtures) {
     const gathered = (await extracted(url)) !== "";
     checks.push([

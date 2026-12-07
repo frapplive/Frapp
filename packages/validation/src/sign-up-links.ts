@@ -11,9 +11,7 @@
  * package's spec runs them through the matcher, and the PGlite
  * `activity-links` tier runs them through the database function. That holds
  * the copies together only on the URLs listed, so a widening changes both
- * copies and adds a fixture. One known difference: a caller passes
- * `URL.pathname`, whose dot segments are resolved, where the database reads
- * the path as written (#4928).
+ * copies and adds a fixture.
  */
 
 export type SignUpLinkKind =

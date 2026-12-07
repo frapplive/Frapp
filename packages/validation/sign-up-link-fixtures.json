@@ -25,6 +25,10 @@
     { "url": "https://accounts.google.com/ServiceLogin", "kind": null },
     { "url": "https://eviltypeform.com/to/abc", "kind": null },
     { "url": "https://typeform.com.evil.example/to/abc", "kind": null },
-    { "url": "https://example.com/forms/abc", "kind": null }
+    { "url": "https://example.com/forms/abc", "kind": null },
+    { "url": "https://docs.google.com/forms/../presentation/d/x", "kind": null },
+    { "url": "https://docs.google.com/forms/%2E%2E/presentation/d/x", "kind": null },
+    { "url": "https://docs.google.com/forms/.%2e/presentation/d/x", "kind": null },
+    { "url": "https://docs.google.com/forms/..\\presentation/d/x", "kind": null }
   ]
 }
