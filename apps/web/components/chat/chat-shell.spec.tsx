@@ -8068,6 +8068,70 @@ describe("ChatShell's address (#6041)", () => {
     expect(mockScrollToMessage).not.toHaveBeenCalledWith("reply-3");
   });
 
+  it("reopens a thread the address already names for a link to its reply (#4975)", async () => {
+    // Chat docked beside a tool page keeps the address it last had; its
+    // thread closed there, and then a reply link names that same thread.
+    const { rerender } = render(
+      <ChatShell
+        initialChannelId="chan-general"
+        initialThreadId="msg-1"
+        toolBeside
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Back to channel" }));
+    expect(screen.queryByTestId("thread-panel")).toBeNull();
+    rerender(
+      <ChatShell
+        initialChannelId="chan-general"
+        initialThreadId="msg-1"
+        initialMessageId="reply-4"
+        toolBeside
+      />,
+    );
+    expect(screen.getByTestId("thread-root")).toHaveTextContent("msg-1");
+    expect(screen.getByTestId("thread-jump")).toHaveTextContent("reply-4");
+  });
+
+  it("shows the thread, not the list, for a reply link below lg (#4975)", async () => {
+    window.history.replaceState({}, "", "/chat?channel=chan-general");
+    const { rerender } = render(<ChatShell {...fromAddress()} addressed />);
+    fireEvent.click(screen.getByRole("button", { name: "Back to channels" }));
+    expect(listShown()).toBe(true);
+    window.history.replaceState(
+      {},
+      "",
+      "/chat?channel=chan-general&thread=msg-1&message=reply-5",
+    );
+    rerender(<ChatShell {...fromAddress()} addressed />);
+    expect(listShown()).toBe(false);
+  });
+
+  it("doesn't replay a reply's jump when Back and Forward reopen its thread (#4975)", async () => {
+    window.history.replaceState(
+      {},
+      "",
+      "/chat?channel=chan-general&thread=msg-1&message=reply-9",
+    );
+    const { rerender } = render(<ChatShell {...fromAddress()} addressed />);
+    await waitFor(() =>
+      expect(here()).toBe("/chat?channel=chan-general&thread=msg-1"),
+    );
+    rerender(<ChatShell {...fromAddress()} addressed />);
+    window.history.replaceState({}, "", "/chat?channel=chan-general");
+    rerender(<ChatShell {...fromAddress()} addressed />);
+    await waitFor(() =>
+      expect(screen.queryByTestId("thread-panel")).toBeNull(),
+    );
+    window.history.replaceState(
+      {},
+      "",
+      "/chat?channel=chan-general&thread=msg-1",
+    );
+    rerender(<ChatShell {...fromAddress()} addressed />);
+    expect(screen.getByTestId("thread-root")).toHaveTextContent("msg-1");
+    expect(screen.getByTestId("thread-jump")).toHaveTextContent("none");
+  });
+
   it("reopens a thread when Forward lands on its entry", async () => {
     window.history.replaceState({}, "", "/chat?channel=chan-general");
     const { rerender } = render(<ChatShell {...fromAddress()} addressed />);

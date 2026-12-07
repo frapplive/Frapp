@@ -3161,6 +3161,17 @@ export function ChatShell({
    * `@repo/chat-core/message-actions` says why it is client-side, and why one
    * hop is enough).
    */
+  // Where a summary's line, or a link to a reply (#4975), asked a thread to
+  // scroll. Dropped whenever a thread is opened or closed any other way, the
+  // address's own moves included, so it never replays.
+  const [threadJump, setThreadJump] = useState<{
+    messageId: string;
+    nonce: number;
+  } | null>(() =>
+    initialThreadId && initialMessageId
+      ? { messageId: initialMessageId, nonce: 1 }
+      : null,
+  );
   // The open message thread (#3785), keyed to its channel so switching
   // channels closes it rather than showing another channel's thread.
   const [openThread, setOpenThread] = useState<{
@@ -3183,6 +3194,7 @@ export function ChatShell({
     openThread.channelId !== selectedChannelId
   ) {
     setOpenThread(null);
+    setThreadJump(null);
   }
   // The address's thread (#6041): a link or a reload opens it, and Back or
   // Forward onto an entry with another thread, or none, follows it. Adjusted
@@ -3192,11 +3204,36 @@ export function ChatShell({
   if (seenThreadId !== initialThreadId) {
     setSeenThreadId(initialThreadId);
     if (initialThreadId !== (openThread?.rootId ?? null)) {
+      setThreadJump(null);
       setOpenThread(
         initialThreadId && initialChannelId
           ? { channelId: initialChannelId, rootId: initialThreadId }
           : null,
       );
+    }
+  }
+  // A link to a reply (#4975; `&thread=<root>&message=<reply>`, the phone's
+  // `focusMessageId`): the thread opens, and scrolls to the reply. Adjusted
+  // while rendering, as the thread is. The thread is opened here too, not
+  // only above: a link to a thread the address already named (chat docked
+  // beside a tool page, its thread since closed there) changes no thread.
+  const addressedReply =
+    initialThreadId && initialMessageId
+      ? `${initialThreadId}:${initialMessageId}`
+      : null;
+  const [seenAddressedReply, setSeenAddressedReply] = useState(addressedReply);
+  if (seenAddressedReply !== addressedReply) {
+    setSeenAddressedReply(addressedReply);
+    if (initialThreadId && initialMessageId) {
+      const messageId = initialMessageId;
+      if (initialChannelId && openThread?.rootId !== initialThreadId) {
+        setOpenThread({ channelId: initialChannelId, rootId: initialThreadId });
+      }
+      setThreadJump((previous) => ({
+        messageId,
+        nonce: (previous?.nonce ?? 0) + 1,
+      }));
+      setNarrowPane("thread");
     }
   }
   // The chat column, and the live composer's attach path, for the drop
@@ -3346,9 +3383,9 @@ export function ChatShell({
   // landed, or been found unreachable, so a reload doesn't jump again.
   useEffect(() => {
     if (!addressed || initialMessageId === null) return;
-    // A reply's jump is handed to its thread as soon as it arrives (#4975).
+    // A reply's (#4975) never reaches `pendingMessageId`: it was handed to
+    // its thread, so it is settled at once.
     const settled =
-      timelineMessageId === null ||
       pendingMessageId !== initialMessageId ||
       pendingTargetHeld ||
       unreachableTarget?.messageId === initialMessageId;
@@ -3356,7 +3393,6 @@ export function ChatShell({
   }, [
     addressed,
     initialMessageId,
-    timelineMessageId,
     pendingMessageId,
     pendingTargetHeld,
     unreachableTarget,
@@ -3369,35 +3405,6 @@ export function ChatShell({
     threadRootId,
   );
   const canThreadHere = !!activeChannel && channelAllowsThreads(activeChannel);
-  // Where a summary's line asked a thread to scroll. Dropped whenever a
-  // thread is opened or closed any other way, so it never replays.
-  const [threadJump, setThreadJump] = useState<{
-    messageId: string;
-    nonce: number;
-  } | null>(() =>
-    initialThreadId && initialMessageId
-      ? { messageId: initialMessageId, nonce: 1 }
-      : null,
-  );
-  // A link to a reply (#4975; `&thread=<root>&message=<reply>`, the phone's
-  // `focusMessageId`): the thread opens from the address above, and scrolls
-  // to the reply here. Adjusted while rendering, as the thread is.
-  const addressedReply =
-    initialThreadId && initialMessageId
-      ? `${initialThreadId}:${initialMessageId}`
-      : null;
-  const [seenAddressedReply, setSeenAddressedReply] = useState(addressedReply);
-  if (seenAddressedReply !== addressedReply) {
-    setSeenAddressedReply(addressedReply);
-    if (initialThreadId && initialMessageId) {
-      const messageId = initialMessageId;
-      setThreadJump((previous) => ({
-        messageId,
-        nonce: (previous?.nonce ?? 0) + 1,
-      }));
-      setNarrowPane("thread");
-    }
-  }
   const openThreadFor = useCallback(
     (message: ChatMessage) => {
       if (!activeChannel) return;

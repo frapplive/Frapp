@@ -133,7 +133,8 @@ Slack and Discord open a mention or reply notification scrolled to it): the phon
 through `focusMessageId` (from the push's `messageId`, or the row's `chat_message_id`),
 web through `?message=`. A thread reply opens its thread scrolled to the reply, on web
 through `?thread=<first message>&message=<reply>` (#4975), since the channel's timeline
-doesn't hold replies. A bundle quotes no one message and opens the channel at
+doesn't hold replies; the new look's bell still opens the thread's first message
+(#7194). A bundle quotes no one message and opens the channel at
 its newest messages, as does a row written before rows carried the id.
 
 A **reminder** (#4957, [`chat/README.md`](./chat/README.md) § Reminders (personal)) was

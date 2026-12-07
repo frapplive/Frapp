@@ -75,6 +75,12 @@ import { errorCopy } from "@repo/hooks/error-copy";
  * thread's own cache (#4034). Delete and Close poll come already wrapped in
  * the shell's confirm.
  */
+/**
+ * How many older pages of replies a jump reads looking for its reply: ten
+ * pages of `THREAD_PAGE_LIMIT` (50) is 500 replies back.
+ */
+const JUMP_MAX_OLDER_PAGES = 10;
+
 export interface ThreadRowWrites {
   react: (
     messageId: string,
@@ -178,8 +184,9 @@ export interface ThreadPanelProps extends Pick<
   /** The thread's open summary (`catch-up-panel.tsx`), shown above it. */
   catchUpBlock?: ReactNode;
   /**
-   * A reply to bring on screen, from a summary line. A new `nonce` asks
-   * again for the same reply. A reply not loaded yet is left where it is.
+   * A reply to bring on screen, from a summary line or a link to the reply
+   * (#4975). A new `nonce` asks again for the same reply. A reply older than
+   * the loaded replies is paged back for, up to `JUMP_MAX_OLDER_PAGES`.
    */
   jumpTo?: { messageId: string; nonce: number } | null;
   /**
@@ -298,14 +305,40 @@ export function ThreadPanel({
   const thread = useMessageThread(channelId, rootId, viewerId);
   const timeline = useRef<MessageTimelineHandle | null>(null);
   const jumped = useRef<number | null>(null);
+  // Older pages read for the current jump, so a reply that is gone (deleted,
+  // or further back than the bound) stops the paging rather than reading the
+  // whole thread.
+  const jumpPages = useRef<{ nonce: number; pages: number } | null>(null);
   const loadedReplies = thread.messages.length;
+  const {
+    hasOlder: threadHasOlder,
+    isLoadingOlder: threadLoadingOlder,
+    loadOlder: loadOlderReplies,
+  } = thread;
   useEffect(() => {
     if (!jumpTo || jumped.current === jumpTo.nonce) return;
     // Asked again once the replies land, when the thread was only just opened.
     if (timeline.current?.scrollToMessage(jumpTo.messageId)) {
       jumped.current = jumpTo.nonce;
+      return;
     }
-  }, [jumpTo, loadedReplies]);
+    // A reply older than the loaded replies (a link to an early reply in a
+    // long thread): page back for it. Each page changes `loadedReplies` or
+    // settles `threadLoadingOlder`, which runs this again.
+    if (!threadHasOlder || threadLoadingOlder) return;
+    if (jumpPages.current?.nonce !== jumpTo.nonce) {
+      jumpPages.current = { nonce: jumpTo.nonce, pages: 0 };
+    }
+    if (jumpPages.current.pages >= JUMP_MAX_OLDER_PAGES) return;
+    jumpPages.current.pages += 1;
+    void loadOlderReplies();
+  }, [
+    jumpTo,
+    loadedReplies,
+    threadHasOlder,
+    threadLoadingOlder,
+    loadOlderReplies,
+  ]);
   const { toast } = useToast();
   const { isOffline } = useNetwork();
   const draftKey = `${channelId}:${rootId}`;
