@@ -121,6 +121,7 @@ export function FindTimeCard(props: FindTimeCardProps) {
     message,
     viewerId,
     isConfirmed,
+    takesAnswers = true,
     nameFor,
     onAnswer,
     onCloseFindTime,
@@ -173,9 +174,13 @@ export function FindTimeCard(props: FindTimeCardProps) {
   }
 
   const canAnswer =
-    isConfirmed && !!viewerId && canAnswerFindTime(message, payload, now);
+    isConfirmed &&
+    !!viewerId &&
+    takesAnswers &&
+    canAnswerFindTime(message, payload, now);
   const showClose =
     !!onCloseFindTime &&
+    takesAnswers &&
     canCloseCard(message, payload, viewerId, now, canManageChannels);
   const showSchedule =
     !!onSchedule &&

@@ -337,6 +337,7 @@ function Conversation({
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
 
   const capability = selectPostCapability(channel);
+  const takesAnswers = capability.takesCardAnswers;
   const refusal = capability.isAuditLog
     ? AUDIT_LOG_COMPOSER_NOTE
     : postRefusalHint(capability);
@@ -504,8 +505,9 @@ function Conversation({
       toggleReaction,
       retry: (message) => void retry(message.client_message_id),
       discard: (message) => void discard(message.client_message_id),
-      // Nothing in the audit log is answered (the server refuses it too).
-      act: capability.isAuditLog
+      // Nothing in the audit log or an archived conversation is answered
+      // (the server refuses it too, #5388).
+      act: !takesAnswers
         ? null
         : (message, actionType, payload) =>
             void answer(message.id, actionType, payload),
@@ -524,7 +526,7 @@ function Conversation({
       toggleReaction,
       retry,
       discard,
-      capability.isAuditLog,
+      takesAnswers,
       answer,
       memberCount,
       openActions,

@@ -378,6 +378,7 @@ describe("selectPostCapability", () => {
       isReadOnly: true,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     });
     expect(
       selectPostCapability({ can_post: true, is_read_only: false }),
@@ -386,6 +387,7 @@ describe("selectPostCapability", () => {
       isReadOnly: false,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     });
   });
 
@@ -397,6 +399,7 @@ describe("selectPostCapability", () => {
       isReadOnly: false,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     });
   });
 
@@ -414,6 +417,7 @@ describe("selectPostCapability", () => {
       isReadOnly: false,
       isArchived: true,
       isAuditLog: false,
+      takesCardAnswers: false,
     });
     expect(
       selectPostCapability({
@@ -426,6 +430,7 @@ describe("selectPostCapability", () => {
       isReadOnly: false,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     });
   });
 
@@ -437,12 +442,14 @@ describe("selectPostCapability", () => {
       isReadOnly: false,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     });
     expect(selectPostCapability(null)).toEqual({
       canPost: true,
       isReadOnly: false,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     });
   });
 
@@ -454,6 +461,7 @@ describe("selectPostCapability", () => {
       isReadOnly: true,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     });
   });
 });
@@ -472,6 +480,7 @@ describe("the audit log", () => {
       isReadOnly: true,
       isArchived: false,
       isAuditLog: true,
+      takesCardAnswers: false,
     });
   });
 });
@@ -482,6 +491,7 @@ describe("postRefusalHint", () => {
     isReadOnly: false,
     isArchived: false,
     isAuditLog: false,
+    takesCardAnswers: true,
     ...over,
   });
 

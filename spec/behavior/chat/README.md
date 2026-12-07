@@ -328,6 +328,7 @@ A message thread (#3785) opened from the channel shows the same background behin
   Neither client offers Edit or Delete on one (§ Sidebar arrangement, "Row menu").
 - A user can leave a Group DM (`POST /v1/channels/:id/leave`), which removes them from the channel's member list.
   Once membership drops to one remaining member, the Group DM is archived (`chat_channels.archived_at` set) and drops out of the active channel list; it stays directly readable by id, so the last member's history is not deleted.
+  It takes nothing new from anyone: a write there is refused with its own sentence (`ARCHIVED_CHANNEL_REFUSAL` in `@repo/validation`, thrown by `ChannelAccessService` to a member who can still read it), and the phone draws its cards' answers and Close as unavailable (`channelTakesCardAnswers`, the same rule the audit log's cards follow) (#5388).
   No client offers Leave on a Group DM yet, except web's new look behind the preview, in the conversation's three-dot menu since 2026-12-03 (#6450); it asks first.
 - **A user can hide a 1-on-1 DM from their own list** (#2303).
   The same route does it: on a `DM` it hides rather than leaves, and on any non-DM channel it is still rejected, since there is no exit from a chapter channel.

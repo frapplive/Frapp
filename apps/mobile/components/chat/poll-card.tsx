@@ -88,8 +88,15 @@ export interface PollCardProps extends ChatCardFrameProps {
 }
 
 export function PollCard(props: PollCardProps) {
-  const { message, viewerId, isConfirmed, onVote, onClosePoll, onOpenActions } =
-    props;
+  const {
+    message,
+    viewerId,
+    isConfirmed,
+    onVote,
+    onClosePoll,
+    onOpenActions,
+    takesAnswers = true,
+  } = props;
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
@@ -139,11 +146,13 @@ export function PollCard(props: PollCardProps) {
   const isClosed = isCardClosed(payload, now);
   const showClose =
     !!onClosePoll &&
+    takesAnswers &&
     canClosePoll(message, payload, viewerId, now, {
       pollsGate,
       canManageChannels,
     });
-  const canVote = isConfirmed && !isClosed && pollsGate === "on";
+  const canVote =
+    isConfirmed && !isClosed && pollsGate === "on" && takesAnswers;
   const gateReason = pollsGateReason(pollsGate, { isClosed, isConfirmed });
   const choiceHint = pollChoiceHint(payload, isClosed);
 
