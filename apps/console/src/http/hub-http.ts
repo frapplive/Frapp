@@ -24,7 +24,8 @@ import { NotValid } from "../github-act.js";
 import { asksClaude, channelExists, followsAnswer, markAnswer, markRead, message, postMessage, readChannel, readThread, unreadForYou } from "../hub.js";
 import type { Session } from "../sessions.js";
 import type { Queue } from "../queue.js";
-import { isLimited, isSilent, NotStarted, notStartable, promptCurrent, promptWords, silentWords, type Account, type StartRow, type Starts } from "../starts.js";
+import { notPickingUp, outOfUsage } from "../facts.js";
+import { NotStarted, notStartable, promptCurrent, promptWords, silentWords, type Account, type StartRow, type Starts } from "../starts.js";
 import { linkedMany, startFacts } from "../work.js";
 import { accountAnchor } from "./prompt-pages.js";
 import { channelPage, hubChannelPath, numbersIn, stillCounts, type CannotAnswer, type NextIssue } from "./hub-pages.js";
@@ -68,7 +69,7 @@ const ACCOUNTS_PATH = "/settings/accounts";
 export function answeringAccount(accounts: readonly Account[], who: { githubId: number }, now: Date): Account | null {
   const own = accounts.filter((account) => account.githubId === who.githubId && account.ready);
   // Not picking up starts (#7087) is passed over too: `choose` refuses it when named.
-  const free = (account: Account) => account.promptSeenAt !== null && !isLimited(account, now) && !isSilent(account);
+  const free = (account: Account) => account.promptSeenAt !== null && !outOfUsage(account, now) && !notPickingUp(account);
   return own.find((account) => free(account) && account.room > 0) ?? own.find(free) ?? own[0] ?? null;
 }
 
@@ -89,9 +90,9 @@ export function cannotAnswer(accounts: readonly Account[], who: { githubId: numb
   const fix = `${ACCOUNTS_PATH}#${accountAnchor(account)}`;
   // The gate is whether its task calls get_start (`answeringAccount`); the words say which version it has, by the one rule for it (#6986).
   if (account.promptSeenAt === null) return { words: `@Claude can't answer you: ${account.label}'s task runs an older prompt, which ${promptWords(promptCurrent(account))}.`, href: fix, link: "Update it" };
-  if (isLimited(account, now) && account.limitUntil)
+  if (outOfUsage(account, now) && account.limitUntil)
     return { words: `@Claude can't answer you until ${lifts(account.limitUntil, now)}: ${account.label} is at its usage limit.`, href: fix, link: "See the account" };
-  if (isSilent(account)) return { words: `@Claude can't answer you: ${silentWords(account)}`, href: fix, link: "See the account" };
+  if (notPickingUp(account)) return { words: `@Claude can't answer you: ${silentWords(account)}`, href: fix, link: "See the account" };
   if (account.room <= 0) return { words: `@Claude can't answer you this hour: ${account.label} has made its most starts for the hour.`, href: fix, link: "See the account" };
   return null;
 }

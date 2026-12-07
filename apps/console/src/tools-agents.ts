@@ -12,11 +12,11 @@ import { answerOf, CHANGE_STATES, describePlanCard, planCard, planFacts, started
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, isLimited, isSilent, NotStarted, notStartable, promptFields, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
+import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, NotStarted, notStartable, promptFields, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
-import { FIX_LABEL } from "./fix-jobs.js";
+import { accountState, canBeStarted, FIX_LABEL } from "./facts.js";
 import { startFix } from "./fixes.js";
 import { investigatesIt, startInvestigation } from "./investigations.js";
 import type { Placed, Queue } from "./queue.js";
@@ -58,10 +58,23 @@ const placedFields = (placed: Placed, caller: { githubId: number }) =>
 /** What a waiting start's `next` says. */
 const WAITING_NEXT = "It waits in the start queue and starts on its own when a slot frees; queue_list shows its place. Send nothing again.";
 
+/** An account's one state as a tool says it, with the time or the step that goes with it. */
+const accountStateFields = (account: Account, now: Date) => {
+  const now_ = accountState(account, now);
+  return {
+    state: now_.state,
+    ...(now_.state === "out_of_usage" ? { until: now_.until.toISOString() } : {}),
+    ...(now_.state === "not_picking_up" ? { since: now_.since.toISOString() } : {}),
+    ...(now_.state === "needs_setup" ? { step: now_.step } : {}),
+  };
+};
+
 const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
   name: account.label,
   person: account.login,
-  can_be_started: account.ready && !isLimited(account, now) && !isSilent(account),
+  // One state, in the glossary's words (facts.ts `accountState`): ready, out_of_usage (until), not_picking_up (since), needs_setup (step).
+  ...accountStateFields(account, now),
+  can_be_started: canBeStarted(account, now),
   // Not picking up starts (#7087): when the oldest start it never took was made; null while it picks them up.
   silent_since: account.silentSince?.toISOString() ?? null,
   working_on: account.working,

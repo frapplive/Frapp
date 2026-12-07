@@ -21,7 +21,7 @@
 
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
-import type { FixJob } from "./fix-jobs.js";
+import type { FixJob } from "./facts.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";

@@ -20,7 +20,7 @@
  */
 
 import type { Db } from "../db.js";
-import { fixingPhrase, isFixJob } from "../fix-jobs.js";
+import { fixingPhrase, isFixJob } from "../facts.js";
 
 interface Words {
   /** What the line says, with `#N` where the issue's number goes and `{start}` where a start's words go. */

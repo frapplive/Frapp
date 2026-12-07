@@ -2,6 +2,7 @@ import { areasForPage } from "../changes.js";
 import { HUB_ENABLED } from "../hub-switch.js";
 import type { ConsoleConfig } from "../config.js";
 import { dayIn, ZONE } from "../day.js";
+import { START_WORD, type Symbol } from "../facts.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
@@ -137,10 +138,10 @@ export interface SidebarAgent {
   label: string;
   /** One line of what it is on. */
   on: string;
-  /** What is true of its work, as one sentence, and its symbol (agent-state.ts). */
+  /** What is true of its work, as one sentence, and its symbol (facts.ts `stateSentence`). */
   words: string;
   symbol: Symbol;
-  /** When its running symbol lapses (agent-state.ts `until`), so the page draws itself again then. */
+  /** When its running symbol lapses (facts.ts `stateSentence`), so the page draws itself again then. */
   until?: Date | null;
   /** Something waits on a person this viewer can act for: a plan for a yes, a blocked agent's question, a merge. */
   needsPerson: boolean;
@@ -158,7 +159,7 @@ export interface Sidebar {
   pulls: number;
   /** True while any incident is open: Health's red dot, with no number (#7076). */
   incident?: boolean;
-  /** The agents that need a person or are working (agent-state.ts groups), the first few of them. */
+  /** The agents that need a person or are working (facts.ts `SESSION_STATES`), the first few of them. */
   agents: readonly SidebarAgent[];
   /** Those agents past the ones listed. */
   moreAgents: number;
@@ -197,7 +198,7 @@ export const startLead = (agent: { start: number | null }) => (agent.start === n
  * is the board's In progress: someone holds it, which says nothing about
  * whether anyone is at work on it this minute.
  */
-export type Symbol = "ok" | "wt" | "bad" | "run" | "hand" | "idle" | "dr" | "mg" | "off";
+export type { Symbol };
 
 /**
  * A status is a symbol; its word is its title. `until` is when a running
@@ -279,19 +280,19 @@ const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
 /**
- * The Inbox's address, and the Stuck page's (#7173): every stalled claim, where the Roadmap's Stuck tile and chips lead,
+ * The Inbox's address, and the Stuck page's (#7173): everything stuck, where the Roadmap's Stuck tile and chips lead,
  * and under it where "Release it" posts (card-http.ts). Here, below every page module, so none imports another for them.
  */
 export const CARDS_PATH = "/inbox";
 export const STALLS_PATH = `${CARDS_PATH}/stalls`;
 
-/** The Stuck page's address: every stalled claim, or those under one epic. */
+/** The Stuck page's address: everything stuck, or what is under one epic. */
 export const stallsHref = (epic?: number | null) => (epic ? `${STALLS_PATH}?epic=${epic}` : STALLS_PATH);
 
 /** An epic's number as the Stuck page's address carries it. */
 const STALLS_EPIC = /^[1-9]\d{0,8}$/;
 
-/** The epic a Stuck page address names in `?epic=`; undefined for anything else, which is every stalled claim. */
+/** The epic a Stuck page address names in `?epic=`; undefined for anything else, which is everything stuck. */
 export const stallsEpicIn = (query: URLSearchParams) => {
   const value = query.get("epic") ?? "";
   return STALLS_EPIC.test(value) ? Number(value) : undefined;
@@ -742,7 +743,7 @@ function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, s
 export const STALL_SETTINGS_PATH = "/settings/stalls";
 
 /**
- * "Stalled claims": the two times of the rule (stalls.ts), which the owner
+ * "Stuck": the two times of the rule (facts.ts `stuckOf`, stalls.ts), which the owner
  * sets here and everyone else reads. A refusal is the frame's notice line (notice.ts).
  */
 function stallSettingsSection(session: Session, settings: StallSettings | undefined, owner: boolean): string {
@@ -752,12 +753,12 @@ function stallSettingsSection(session: Session, settings: StallSettings | undefi
     `<span class="fld"><input id="${name}" name="${name}" type="number" inputmode="numeric" min="${HOURS_LEAST}" max="${HOURS_MOST}" step="1" required value="${value}"${owner ? "" : " disabled"}></span>` +
     `<p class="note">${note}</p></div>`;
   const fields =
-    field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is flagged in the Inbox. The Agents page calls a session stuck after the same time.") +
-    field("release_hours", "Release after, in hours", settings.releaseHours, "Still quiet this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted.");
+    field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is stuck: it is listed on the Roadmap's Stuck page. The Agents page calls a session stuck after the same time.") +
+    field("release_hours", "Release after, in hours", settings.releaseHours, "Still stuck this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted.");
   const inner = owner
     ? post(session, STALL_SETTINGS_PATH, `<div class="dbd">${fields}</div><div class="ft"><span class="fx"></span><button class="btn" type="submit">Save</button></div>`, " data-once")
     : `<div class="dbd">${fields}<p class="note">Only the owner changes these.</p></div>`;
-  return `<section class="st" id="stalls"><div class="sec">Stalled claims</div><div class="grp pad">${inner}</div></section>`;
+  return `<section class="st" id="stalls"><div class="sec">${START_WORD.stuck}</div><div class="grp pad">${inner}</div></section>`;
 }
 
 export const QUEUE_SETTINGS_PATH = "/settings/queue";
@@ -814,7 +815,7 @@ export interface PageData {
   startable?: number;
   /** How many Claude accounts are connected, for Settings. */
   connections?: number;
-  /** The stalled-claim rule's two times, for Settings, whether the reader may change them, and why a change was refused. */
+  /** The stuck rule's two times, for Settings, whether the reader may change them, and why a change was refused. */
   stalls?: { settings: StallSettings; owner: boolean; atATime: number };
 }
 

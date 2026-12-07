@@ -4,15 +4,14 @@
  * before a second start and `start_agent`'s `again` share). Everything here
  * is drawn from facts the console already holds: the issue's pull requests
  * as the copy of GitHub has them, the agents that called the console about
- * it, the starts made on it, a plan waiting for a yes, and the stalled-claim
+ * it, the starts made on it, a plan waiting for a yes, and the stuck
  * rule's flag. No HTML: the page draws the symbol, the words and the control.
  */
 
-import { isLive, LIVE_MINUTES, madeBy, openPullState, QUIET_HOURS, sessionKey, type Who } from "./agent-state.js";
-import { agentsOn, type WorkingAgent } from "./agent-talk.js";
+import { agentsOn, madeBy, sessionKey, type WorkingAgent } from "./agent-talk.js";
+import { DEFAULT_FLAG_HOURS, isLive, LIVE_MINUTES, openPullState, START_WORD, type Symbol, type Who } from "./facts.js";
 import type { Db } from "./db.js";
 import type { InvestigateView } from "./investigate-view.js";
-import type { Symbol } from "./http/pages.js";
 import type { StartRow, Starts } from "./starts.js";
 import type { Stall } from "./stalls.js";
 import type { PullAt, PullState, WorkState } from "./work.js";
@@ -51,12 +50,12 @@ export function minutesAgo(at: Date, now: Date): string {
 
 /**
  * The agents live on this one issue, newest first: a session whose state
- * sentence is live (agent-state.ts: it says it is starting or working, and
+ * sentence is live (facts.ts `stateSentence`: it says it is starting or working, and
  * called within `LIVE_MINUTES`), and a start that Anthropic took or has not
  * answered yet, made within `LIVE_MINUTES`, whose session has not checked in.
  * A plan start is done once a plan was posted on the issue after it,
  * whether or not its session was matched (`planPostedAt`: the newest plan on the issue, whatever became
- * of it). A stalled claim is not live: it has had no activity for hours.
+ * of it). A stuck claim is not live: it has had no activity for hours.
  */
 export function liveWork(
   issue: number,
@@ -145,7 +144,7 @@ export async function answeredStarts(
       start.issue === issue &&
       (start.kind === "plan" || start.kind === "build") &&
       start.outcome === "started" &&
-      now.getTime() - start.at.getTime() < QUIET_HOURS * 3_600_000 &&
+      now.getTime() - start.at.getTime() < DEFAULT_FLAG_HOURS * 3_600_000 &&
       !agents.some((agent) => madeBy(start, agent)),
   );
   const answered = new Map<number, "plan" | "session">();
@@ -185,7 +184,7 @@ export function releaseWords(stall: Pick<Stall, "releaseAt">, now: Date): string
   return `Releases itself in ${Math.floor(hours / 24)} days`;
 }
 
-/** "25 hours", "3 days": how long a stalled claim has had no activity. */
+/** "25 hours", "3 days": how long a stuck claim has had no activity. */
 export function quietFor(since: Date, now: Date): string {
   const hours = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 3_600_000));
   if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"}`;
@@ -196,7 +195,7 @@ export function quietFor(since: Date, now: Date): string {
 export type NowAction =
   /** Answer the plan's card, at `href` (its card in Inbox). */
   | { kind: "card"; plan: number; card: number | null; href?: string }
-  /** Release the stalled claim, or start another agent (Inbox). */
+  /** Release the stuck claim, or start another agent. */
   | { kind: "stall" }
   /** Start an agent (the Agents section's menu). */
   | { kind: "start" }
@@ -223,7 +222,7 @@ export interface NowFacts {
   live: readonly LiveWork[];
   /** A plan on it that waits for a yes, and its open card. */
   plan: { id: number; card: number | null } | null;
-  /** What the stalled-claim rule holds of it. */
+  /** What the stuck rule holds of it (stalls.ts). */
   stall: Stall | null;
   /** The account whose `claimed:` label it carries. */
   claimedBy: string | null;
@@ -240,7 +239,7 @@ const newest = (pulls: readonly PullAt[]) => [...pulls].sort((a, b) => b.number 
  * The line, first match wins (#6950): a pull request merged on a closed
  * issue; one in the merge queue; an open pull request; an agent live on it;
  * a merged pull request on an issue still open; a plan waiting for a yes; a
- * stalled claim; a pull request closed with nothing since; someone holding
+ * stuck claim; a pull request closed with nothing since; someone holding
  * it with nobody live; nobody on it.
  */
 export function nowLine(facts: NowFacts, now: Date): NowLine {
@@ -281,7 +280,7 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
   const stall = facts.stall && !facts.stall.releasedAt ? facts.stall : null;
   if (stall) {
     const holder = facts.claimedBy ?? stall.lastBy;
-    return line("wt", `Stalled${holder ? `: ${holder},` : ":"} no activity for ${quietFor(stall.lastActivityAt, now)}. ${releaseWords(stall, now)}`, "person", { kind: "stall" });
+    return line("wt", `${START_WORD.stuck}${holder ? `: ${holder},` : ":"} no activity for ${quietFor(stall.lastActivityAt, now)}. ${releaseWords(stall, now)}`, "person", { kind: "stall" });
   }
 
   if (facts.state === "parked") return line("off", "Parked by its owner", null);

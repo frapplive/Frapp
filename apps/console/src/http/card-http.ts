@@ -15,7 +15,7 @@ import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
 import { clock } from "../day.js";
-import { outOfUsageNow, releaseOne, stuckRows, underEpic } from "../stalls.js";
+import { outOfUsageNow, releaseOne, stuckNow, underEpic } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { CARDS_PATH, inboxPage, stallsPage, STALLS_PATH } from "./card-pages.js";
 import { again, done, refusedFor } from "./notice.js";
@@ -62,7 +62,7 @@ export function createCardRoutes(host: CardHost) {
       epic === undefined ? null : underEpic(db, epic),
       epic === undefined ? null : db.query<{ title: string }>("select title from console.github_items where number = $1 and not is_pull", [epic]),
     ]);
-    const [rows, usage] = await Promise.all([stuckRows(db, under), outOfUsageNow(db, moment, under)]);
+    const [rows, usage] = await Promise.all([stuckNow(db, moment, under), outOfUsageNow(db, moment, under)]);
     const data = { rows, usage, epic: epic === undefined ? null : { number: epic, title: named?.rows[0]?.title ?? null } };
     send(response, status, stallsPage(refusedFor(session, problem), data, moment));
   };
@@ -100,7 +100,7 @@ export function createCardRoutes(host: CardHost) {
         redirect(response, done(CARDS_PATH, "granted"));
         return true;
       }
-      // "Release it" on a stalled claim (stalls.ts), pressed on the issue's own page (#7076) or on the Stuck page (#7173):
+      // "Release it" on a stuck claim (stalls.ts), pressed on the issue's own page (#7076) or on the Stuck page (#7173):
       // anyone signed in gives it back to the board now, and the person lands back on the page the press was made on (the
       // Stuck page when the form's `back` is that page's own address, the issue's otherwise), with what was not done said there.
       const releasing = /^\/(?:inbox|needs-you)\/stalls\/(\d{1,9})\/release$/.exec(path);
@@ -123,7 +123,7 @@ export function createCardRoutes(host: CardHost) {
         const asker: Asker = { githubId: session.githubId, login: session.login, name: await host.askerName(session) };
         let released: boolean;
         try {
-          // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it is no longer stalled.
+          // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it is no longer stuck.
           released = await releaseOne(db, acts, asker, number, now());
         } catch (error) {
           if (error instanceof NotAllowed || error instanceof NotValid) await refuse(409, error.message);

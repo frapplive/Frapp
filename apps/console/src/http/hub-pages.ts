@@ -18,7 +18,7 @@
  * same escaping. A long text folds behind "Show more".
  */
 
-import { isLive, LIVE_MINUTES } from "../agent-state.js";
+import { isLive, LIVE_MINUTES } from "../facts.js";
 import { TEXT_MOST } from "../agent-talk.js";
 import { dayIn, ZONE } from "../day.js";
 import { asksClaude, type HubMessage, type NextStep, type Thread } from "../hub.js";

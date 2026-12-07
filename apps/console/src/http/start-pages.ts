@@ -8,16 +8,15 @@
  */
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
-import { isLive, isQuiet, LIVE_MINUTES, madeBy } from "../agent-state.js";
+import { madeBy } from "../agent-talk.js";
+import { isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime } from "../facts.js";
 import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import {
-  accountFlag,
+  accountNeeds,
   ACCOUNTS_PATH,
   failureWords,
-  isLimited,
-  isSilent,
   NEVER_PICKED_UP,
   PROMPT_VERSION,
   REPLACE_PATH,
@@ -76,7 +75,7 @@ export function startState(start: StartRow, now: Date, sessionsKnown = false): {
   if (start.kind === "test" || start.kind === "answer") return { symbol: "ok", word: "Started", said: false };
   if (isLive(start.at, now)) return { symbol: "run", word: "Starting", said: false };
   // Only where the page holds the sessions on the issue (its Agents section, where a start with a session is that session's row) is "did not check in" known.
-  if (!sessionsKnown || isQuiet(start.at, now)) return { symbol: "idle", word: "Started", said: false };
+  if (!sessionsKnown || pastFlagTime(start.at, now)) return { symbol: "idle", word: "Started", said: false };
   return { symbol: "bad", word: "Did not check in", said: true };
 }
 
@@ -115,12 +114,12 @@ function startRow(
 }
 
 /**
- * Health's line for each Claude account not picking up starts (#7087, starts.ts `isSilent`), linking to its row on Starting
+ * Health's line for each Claude account not picking up starts (#7087, facts.ts `notPickingUp`), linking to its row on Starting
  * agents. Drawn as pages.ts draws its own "This console" lines.
  */
 export const silentLines = (accounts: readonly Account[]) =>
   accounts
-    .filter((account) => account.ready && isSilent(account))
+    .filter((account) => account.ready && notPickingUp(account))
     .map(
       (account) =>
         `<div class="r d">${status("wt", "Not picking up starts")}<span class="lb">${escapeHtml(account.label)}</span>` +
@@ -214,11 +213,11 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     .map((account) => {
       const own = account.githubId === session.githubId;
       const usage = data.usage ? usageOf(data.usage, account, data.now) : null;
-      const limited = isLimited(account, data.now);
+      const limited = outOfUsage(account, data.now);
       // An old prompt needs pasting whatever else is true; its symbol shows only when nothing before it in `accountFlag`, nor the limit, does (one symbol per row).
       const stale = account.ready && !promptCurrent(account).current;
       // What the account needs of its person: the same rule as the Inbox's Accounts rows (#6879), so the two cannot disagree.
-      const flag = accountFlag(account);
+      const flag = accountNeeds(account);
       // Whether it can be started is the symbol; the words are what the symbol cannot say.
       const state = account.ready
         ? `${account.startedLastHour} of ${STARTS_AN_HOUR} started this hour${account.working.length ? ` · on ${account.working.map((number) => `#${number}`).join(", ")}` : ""}`
@@ -244,7 +243,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
         `<div class="r t us${onRow ? " ac" : ""}" id="${escapeHtml(accountAnchor(account))}">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)}</div>` +
         `<div class="mt">${escapeHtml(account.login)} · ${escapeHtml(state)}${escapeHtml(stored)}</div>` +
         // Not picking up starts (#7087): the console chooses it for nothing until something from it checks in; a test still goes.
-        (account.ready && isSilent(account) ? `<div class="mt">${escapeHtml(silentWords(account))} Nothing is started in it until a session of it checks in; a test still goes.</div>` : "") +
+        (account.ready && notPickingUp(account) ? `<div class="mt">${escapeHtml(silentWords(account))} Nothing is started in it until a session of it checks in; a test still goes.</div>` : "") +
         // Signed out and a refused start have no words elsewhere on the row, so each gets its own line. Only the account's own person
         // can put either right (a refused start's fix is the row's own Replace button), so only they are told what to do.
         (flag?.kind === "signed_out" ? `<div class="mt">${own ? `${escapeHtml(flag.words)}.` : "Signed out of the console."}</div>` : "") +
@@ -504,7 +503,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   const ready = data.accounts.filter((account) => account.ready);
   // An account with no room this hour for a plan or build (while the Hub is on, its last starts are kept for Hub answers: starts.ts ANSWER_RESERVE),
   // at its usage limit, or not picking up starts (#7087), is offered but cannot be pressed: the start would be refused.
-  const full = (account: Account) => !account.planRoom || isLimited(account, now) || isSilent(account);
+  const full = (account: Account) => !account.planRoom || outOfUsage(account, now) || notPickingUp(account);
   const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;
@@ -523,7 +522,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
             // With no account free now, the start waits in the start queue (#7018) instead of being refused, so it can always be pressed.
             choice("", `${verb}, any free account${ready.every(full) ? " (waits in line)" : asks}`, false) +
-            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${isLimited(account, now) ? " (at its limit)" : isSilent(account) ? " (not picking up)" : asks}`, full(account))).join(""),
+            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${outOfUsage(account, now) ? " (at its limit)" : notPickingUp(account) ? " (not picking up)" : asks}`, full(account))).join(""),
           " data-once",
         ) +
         // A plan can be asked for again while one waits: the new one replaces it.

@@ -31,7 +31,7 @@ const NOTE_WORD: Record<NoteKind, string> = { progress: "Progress", question: "Q
 export const agentHref = (agent: Pick<WorkingAgent, "id">) => `/agents/${agent.id}`;
 const callsHref = (agent: Pick<WorkingAgent, "id">) => `/settings/gateway?session=${agent.id}#calls`;
 
-/** What is true of the agent's work, and its symbol: one sentence, made in agent-state.ts. */
+/** What is true of the agent's work, and its symbol: one sentence, made in facts.ts. */
 const stateWord = (agent: WorkingAgent) => agent.summary.words;
 const stateSymbol = (agent: WorkingAgent) => status(agent.summary.symbol, stateWord(agent), agent.summary.until);
 
@@ -76,7 +76,7 @@ export type AgentsView = "groups" | "epic";
 /**
  * The Agents page. It answers "what is happening" first: one row per issue
  * in each account (agent-talk.ts `rowsOf`), grouped by what needs to happen
- * next (agent-state.ts): what needs a person, what is working, what is
+ * next (facts.ts `SESSION_STATES`): what needs a person, what is working, what is
  * stuck, and, folded, what finished. "By epic" is the second view: the same
  * rows that are not finished, under the epic each is working for.
  */

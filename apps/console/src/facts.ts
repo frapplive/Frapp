@@ -1,0 +1,635 @@
+/**
+ * The glossary in code (#7175, step 1 of #7174): the one module that decides
+ * the state of an issue, a pull request, a plan, a start and an account, and
+ * what "Stuck" means, in the words of #7174's glossary. Every page and tool
+ * that says where something stands asks here, so a word has one meaning.
+ *
+ * Pure: it takes records the readers already loaded (work.ts, stalls.ts,
+ * agent-talk.ts, starts.ts) and answers. No database, no HTML, and no import
+ * that runs, so any file may import it. The words a person or an agent reads
+ * are the tables here; a page imports one and never retypes a word.
+ */
+
+// ── Shared ───────────────────────────────────────────────────────────────────
+
+/** A status symbol (http/pages.ts draws it). */
+export type Symbol = "ok" | "wt" | "bad" | "run" | "hand" | "idle" | "dr" | "mg" | "off";
+
+const HOUR = 3_600_000;
+
+/**
+ * The flag time when nobody has set one (settings.ts `stall_flag_hours`): how
+ * long an agent may go without activity before it is stuck. A claim and a
+ * session are called stuck by this one number.
+ */
+export const DEFAULT_FLAG_HOURS = 3;
+
+/**
+ * How recently a session must have called the console to count as live
+ * (#6950): the one test for the running symbol, an issue's Now line, the
+ * confirm before a second start on a page, and `start_agent`'s `again`.
+ * Agents call often while they work, but a long build step can go silent, so
+ * this is one number, easy to change.
+ */
+export const LIVE_MINUTES = 10;
+
+/** True while the last call is under `LIVE_MINUTES` old. */
+export const isLive = (lastSeenAt: Date, now: Date, minutes: number = LIVE_MINUTES) => now.getTime() - lastSeenAt.getTime() < minutes * 60_000;
+
+/** True when there has been no call for the flag time: `hours`, or `DEFAULT_FLAG_HOURS` when left out. */
+export const pastFlagTime = (lastSeenAt: Date, now: Date, hours: number = DEFAULT_FLAG_HOURS) => now.getTime() - lastSeenAt.getTime() >= hours * HOUR;
+
+// ── Issue ────────────────────────────────────────────────────────────────────
+
+export type Label = { name: string; color: string };
+
+/** Where an issue stands. The first five are open; the last two are closed. */
+export type WorkState = "in_review" | "in_progress" | "backlog" | "triage" | "parked" | "done" | "dropped";
+
+export const STATE_WORD: Record<WorkState, string> = {
+  in_review: "In review",
+  in_progress: "In progress",
+  backlog: "Backlog",
+  triage: "Triage",
+  parked: "Parked",
+  done: "Done",
+  dropped: "Not planned",
+};
+
+/** The label each board state is kept as on GitHub. The Backlog is the one without a label. */
+export const STATE_LABEL = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review" } as const;
+
+/**
+ * An issue's state, from the labels the tracker's board is made of
+ * (docs/ci-cd/github-pm.md). `parked` is a hold on top of a state: it hides
+ * an issue from the backlog and from triage, never work already under way.
+ */
+export function stateOf(row: { state: string; state_reason: string | null; labels: readonly Pick<Label, "name">[] }): WorkState {
+  if (row.state !== "open") return row.state_reason === "not_planned" || row.state_reason === "duplicate" ? "dropped" : "done";
+  const has = new Set(row.labels.map((label) => label.name));
+  if (has.has(STATE_LABEL.in_review)) return "in_review";
+  if (has.has(STATE_LABEL.in_progress)) return "in_progress";
+  if (has.has("parked")) return "parked";
+  if (has.has(STATE_LABEL.triage)) return "triage";
+  return "backlog";
+}
+
+// ── Pull request ─────────────────────────────────────────────────────────────
+
+/** How the copy's row of a pull request stands: an open one is ready for review or a draft; a closed one was merged or not. */
+export type PullState = "open" | "draft" | "merged" | "closed";
+
+export const PULL_WORD: Record<PullState, string> = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed, not merged" };
+
+export const pullStateOf = (row: { state: string; draft: boolean; merged_at: unknown }): PullState => (row.merged_at ? "merged" : row.state !== "open" ? "closed" : row.draft ? "draft" : "open");
+
+/**
+ * What the copy holds about a pull request's way to a merge, as last read
+ * from GitHub (src/github-pulls.ts). A part that could not be read is null.
+ */
+export interface PullFacts {
+  headRef: string | null;
+  baseRef: string | null;
+  additions: number;
+  deletions: number;
+  files: number;
+  /** GitHub's answer on whether it merges into its base without a conflict; null until it has said. */
+  mergeable: boolean | null;
+  /** GitHub's own word for whether it may merge: clean, unstable, blocked, behind, dirty, draft, has_hooks, unknown. */
+  mergeableState: string;
+  /** GitHub has been told to merge it by itself once it may. */
+  autoMerge: boolean;
+  /** The check runs on its newest commit, skipped ones left out. */
+  checks: { total: number; passed: number; failed: number; running: number; failedNames: string[] } | null;
+  review: "approved" | "changes_requested" | "none" | null;
+  inQueue: boolean | null;
+  readAt: Date;
+}
+
+export interface Readiness {
+  state: "ready" | "queued" | "not_ready";
+  /** Why it is not ready, what stops it before what it waits for. Empty unless it is not ready. */
+  reasons: string[];
+  /** Something has to be done before it can merge (a failed check, a conflict, changes asked for); false when it only waits. */
+  stopped: boolean;
+}
+
+/** It conflicts with its base: GitHub's answer, or its word for one, which can say so before the answer is worked out again. */
+export const conflictsOf = (facts: PullFacts): boolean => facts.mergeable === false || facts.mergeableState === "dirty";
+
+/** The words GitHub uses for a pull request it would merge if asked. */
+const MAY_MERGE = new Set(["clean", "unstable", "has_hooks"]);
+
+/**
+ * Whether an open pull request can merge, and why not when it cannot.
+ *
+ * GitHub's own verdict (`mergeable_state`) is what knows the rules on the
+ * base branch, which the console cannot read; the reasons come from the
+ * facts the copy holds. The console is the stricter of the two on one
+ * point: a failed or running check holds "ready" back even where GitHub
+ * would merge anyway, because the check is not one the branch requires.
+ */
+export function readinessOf(facts: PullFacts | null): Readiness {
+  if (!facts) return { state: "not_ready", reasons: ["Not read from GitHub yet"], stopped: false };
+  if (facts.inQueue) return { state: "queued", reasons: [], stopped: false };
+  const base = facts.baseRef ?? "main";
+  const stops: string[] = [];
+  const waits: string[] = [];
+  if (conflictsOf(facts)) stops.push(`Conflicts with ${base}`);
+  // A stacked pull request runs no CI and would merge into the branch below it, never reaching main, so it waits
+  // until GitHub retargets it (AGENTS.md § Stacked pull requests).
+  if (base !== "main") waits.push(`Stacked on ${base}: waits until it targets main`);
+  const checks = facts.checks;
+  if (checks && checks.failed > 0) stops.push(`${checks.failed} of ${checks.total} checks failed`);
+  else if (checks && checks.running > 0) waits.push(`Checks running, ${checks.passed} of ${checks.total} passed`);
+  else if (checks && checks.total === 0) waits.push("Checks have not started");
+  // What could not be read is not taken as passed: GitHub calls a pull request with a failed check it does not
+  // require "unstable", which it would merge.
+  else if (!checks) waits.push("Checks were not read");
+  if (facts.review === null) waits.push("Its review was not read");
+  if (facts.review === "changes_requested") stops.push("Changes asked for");
+  if (facts.mergeableState === "behind") waits.push(`Behind ${base}`);
+  if (stops.length + waits.length === 0 && !MAY_MERGE.has(facts.mergeableState)) {
+    waits.push(facts.mergeable === null ? "GitHub has not said whether it can merge" : `Held by a rule on ${base}`);
+  }
+  return stops.length + waits.length === 0 ? { state: "ready", reasons: [], stopped: false } : { state: "not_ready", reasons: [...stops, ...waits], stopped: stops.length > 0 };
+}
+
+/**
+ * Where a pull request stands, in the glossary's words. Ready to merge is
+ * green, review-clean and not in the merge queue; needs a fix is a conflict,
+ * a failed check or changes asked for; open only waits (checks running, a
+ * stack below it, not read yet).
+ */
+export const PULL_NOW = ["ready_to_merge", "merge_queue", "needs_fix", "open", "draft", "merged", "closed"] as const;
+export type PullNow = (typeof PULL_NOW)[number];
+
+export const PULL_NOW_WORD: Record<PullNow, string> = {
+  ready_to_merge: "Ready to merge",
+  merge_queue: "Merge queue",
+  needs_fix: "Needs a fix",
+  open: "Open",
+  draft: "Draft",
+  merged: "Merged",
+  closed: "Closed, not merged",
+};
+
+/** The one state of a pull request, with why it is not ready when it is open and is not. */
+export function pullNow(pull: { state: PullState; facts: PullFacts | null }): { state: PullNow; reasons: string[] } {
+  if (pull.state !== "open") return { state: pull.state, reasons: [] };
+  const ready = readinessOf(pull.facts);
+  if (ready.state === "ready") return { state: "ready_to_merge", reasons: [] };
+  if (ready.state === "queued") return { state: "merge_queue", reasons: [] };
+  return { state: ready.stopped ? "needs_fix" : "open", reasons: ready.reasons };
+}
+
+/** True for a pull request that is ready to merge: the one test behind every "ready" count. */
+export const isReadyToMerge = (pull: { state: PullState; facts: PullFacts | null }) => pullNow(pull).state === "ready_to_merge";
+
+/** A pull request as an agent's state and an issue's top row read it: where it stands and its way to a merge. */
+export interface PullAt {
+  number: number;
+  title: string;
+  state: PullState;
+  /** The issues its body says it closes. */
+  closes: number[];
+  mergedAt: Date | null;
+  /** The branch it is made from, when its details were ever read. */
+  headRef: string | null;
+  facts: PullFacts | null;
+  /** Who opened it: a GitHub login. */
+  author?: string;
+}
+
+/** What one pull request's checks say, in a few words: "checks passing", "checks failed: lint, test". */
+export function checksWords(pull: Pick<PullAt, "facts">): string {
+  const checks = pull.facts?.checks;
+  if (!pull.facts) return "not read yet";
+  if (!checks) return "checks not read";
+  if (checks.failed > 0) return `checks failed: ${checks.failedNames.join(", ") || `${checks.failed} of ${checks.total}`}${checks.failed > checks.failedNames.length && checks.failedNames.length ? " and more" : ""}`;
+  if (checks.running > 0) return "checks running";
+  if (checks.total === 0) return "checks not started";
+  return "checks passing";
+}
+
+/** Who acts next: the agent, the person it acts for or who answers its plan, the owner (a merge), or nobody. */
+export type Who = "agent" | "person" | "owner" | null;
+
+type Tone = "plain" | "good" | "warn" | "bad";
+
+/** One open pull request's state: what an issue's top row and an agent's sentence both say. */
+export function openPullState(pull: PullAt): { words: string; symbol: Symbol; tone: Tone; who: Who } {
+  const facts = pull.facts;
+  const ready = readinessOf(facts);
+  const base = facts?.baseRef ?? "main";
+  // Waiting in the merge queue is not work happening on it, so it does not spin (#6950).
+  if (ready.state === "queued") return { words: `#${pull.number} in the merge queue`, symbol: "wt", tone: "plain", who: null };
+  if (facts && conflictsOf(facts)) return { words: `#${pull.number} conflicts with ${base}`, symbol: "bad", tone: "bad", who: "agent" };
+  if (facts?.checks && facts.checks.failed > 0) return { words: `#${pull.number} ${checksWords(pull)}`, symbol: "bad", tone: "bad", who: "agent" };
+  if (facts?.review === "changes_requested") return { words: `#${pull.number}: changes asked for`, symbol: "bad", tone: "bad", who: "agent" };
+  if (pull.state === "draft") return { words: `Draft pull request #${pull.number}, ${checksWords(pull)}`, symbol: "dr", tone: "plain", who: "agent" };
+  if (ready.state === "ready") return { words: `Waiting on the owner's merge of #${pull.number}`, symbol: "wt", tone: "plain", who: "owner" };
+  // Only checks that are running spin (#6950): facts not read yet, or no checks started, are said as what they are.
+  if (!facts || !facts.checks) return { words: `Pull request #${pull.number} open, not read yet`, symbol: "idle", tone: "plain", who: null };
+  if (facts.checks.running > 0) return { words: `Pull request #${pull.number} open, checks running`, symbol: "run", tone: "plain", who: null };
+  if (facts.checks.total === 0) return { words: `Pull request #${pull.number} open, checks not started`, symbol: "wt", tone: "plain", who: null };
+  return { words: `Pull request #${pull.number} open: ${(ready.reasons[0] ?? "not ready").replace(/^./, (letter) => letter.toLowerCase())}`, symbol: "wt", tone: "plain", who: null };
+}
+
+// ── Plan ─────────────────────────────────────────────────────────────────────
+
+/** A plan waits for a yes, was built (a person said yes and a build began), or was replaced by a newer plan. */
+export const PLAN_STATES = ["waiting", "built", "replaced"] as const;
+export type PlanState = (typeof PLAN_STATES)[number];
+
+export const PLAN_WORD: Record<PlanState, string> = { waiting: "Waiting for a yes", built: "Built", replaced: "Replaced" };
+
+/** A stored plan's state; anything the console does not know reads as replaced, which asks nothing of anyone. */
+export const planStateOf = (stored: string): PlanState => ((PLAN_STATES as readonly string[]).includes(stored) ? (stored as PlanState) : "replaced");
+
+/** A yes is a plan that was built: a replaced plan was also decided, and is not one. */
+export const planApproved = (plan: { state: string; decidedAt: unknown }) => planStateOf(plan.state) === "built" && Boolean(plan.decidedAt);
+
+// ── Fixes and Stuck ──────────────────────────────────────────────────────────
+
+/** The jobs a fix start does on a pull request (#7052), as the start queue stores them. */
+export const FIX_JOBS = ["fix_conflicts", "fix_ci", "fix_both"] as const;
+export type FixJob = (typeof FIX_JOBS)[number];
+
+export const isFixJob = (value: unknown): value is FixJob => typeof value === "string" && (FIX_JOBS as readonly string[]).includes(value);
+
+/** The button's words. */
+export const FIX_LABEL: Record<FixJob, string> = { fix_conflicts: "Fix conflicts", fix_ci: "Fix checks", fix_both: "Fix conflicts and checks" };
+/** What the row says while the started agent is at it. */
+export const FIXING_WORD: Record<FixJob, string> = { fix_conflicts: "Fixing conflicts", fix_ci: "Fixing checks", fix_both: "Fixing conflicts and checks" };
+/** "fixing conflicts": the words in the middle of a sentence (the notice line, a refusal, an issue's strip). */
+export const fixingPhrase = (job: FixJob) => FIXING_WORD[job].replace(/^F/, "f");
+
+/** A pull request as the fix rule reads it. */
+export interface FixPull {
+  number: number;
+  state: PullState;
+  facts: PullFacts | null;
+}
+
+/**
+ * The job an open pull request needs, or null: a conflict with its base (with
+ * failed checks too, both, conflicts first), or failed checks when they are
+ * the only thing that stops it. A draft, one in the merge queue, and one
+ * whose facts were never read need none.
+ */
+export function jobOf(pull: FixPull): FixJob | null {
+  const facts = pull.facts;
+  if (pull.state !== "open" || !facts || facts.inQueue) return null;
+  const conflicts = conflictsOf(facts);
+  const red = (facts.checks?.failed ?? 0) > 0;
+  if (conflicts) return red ? "fix_both" : "fix_conflicts";
+  // "Only blockers are failed checks": changes asked for is a person's call, not a mechanical fix.
+  if (red && facts.review !== "changes_requested") return "fix_ci";
+  return null;
+}
+
+/** What unsticks a stuck thing: every stuck row carries one. */
+export const STUCK_FIXES = ["fix_conflicts", "fix_checks", "restart", "give_back"] as const;
+export type StuckFix = (typeof STUCK_FIXES)[number];
+
+export const FIX_WORD: Record<StuckFix, string> = { fix_conflicts: "Fix conflicts", fix_checks: "Fix checks", restart: "Restart", give_back: "Give back" };
+
+/** The fix a job is: a conflict, with or without failed checks, is fixed first. */
+export const fixOfJob = (job: FixJob): StuckFix => (job === "fix_ci" ? "fix_checks" : "fix_conflicts");
+
+/** The two times of the stuck rule and when it arrived (settings.ts reads them). */
+export interface FlagTimes {
+  /** An agent with no activity for this long is stuck. */
+  flagHours: number;
+  /** And a claim held this long is released back to the backlog. */
+  releaseHours: number;
+  /** When the rule arrived: a claim already past the flag time before it is flagged only, for its first week. */
+  ruleSince: Date;
+}
+
+/** How long after the rule arrives a claim that was already past the flag time is flagged only. */
+export const GRACE_DAYS = 7;
+
+/** What the rule reads of an agent's hold on its work: a claimed issue (stalls.ts), or one session. */
+export interface AgentHold {
+  /** An agent is on it, or a `claimed:` label holds it. */
+  claimed: boolean;
+  /** An incident, parked, or done by hand: never stuck. */
+  excluded: boolean;
+  /** What it waits on, in a few words (a person, or its account's usage coming back); null when it waits on nothing. */
+  waitsOn: string | null;
+  lastActivityAt: Date;
+}
+
+/** A stuck thing: since when, where that is known, and what unsticks it. */
+export interface Stuck {
+  since: Date | null;
+  fix: StuckFix;
+}
+
+/**
+ * Stuck, the one rule, two cases and no third:
+ *
+ * - **An agent with no activity for the flag time** (`agent`). Not while it
+ *   waits on a person, and not while its account is out of usage: both are
+ *   said in `waitsOn` by whoever read the hold. Its fix is a restart when an
+ *   agent can be started on the work now, else giving it back to the board.
+ * - **An open pull request with a conflict or failed checks and nobody on
+ *   it** (`pull`). `nobody` is the reader's answer (fixes.ts: no live session
+ *   on it, its issue or its branch, and no fix start on its way). Its fix is
+ *   the job it needs.
+ *
+ * Null when the thing is not stuck.
+ */
+export function stuckOf(
+  thing: { agent: AgentHold; flagHours: number; startable: boolean } | { pull: FixPull; nobody: boolean },
+  now: Date,
+): Stuck | null {
+  if ("pull" in thing) {
+    const job = jobOf(thing.pull);
+    return job && thing.nobody ? { since: null, fix: fixOfJob(job) } : null;
+  }
+  const { agent } = thing;
+  if (!agent.claimed || agent.excluded || agent.waitsOn !== null) return null;
+  const since = new Date(agent.lastActivityAt.getTime() + thing.flagHours * HOUR);
+  if (now.getTime() < since.getTime()) return null;
+  return { since, fix: thing.startable ? "restart" : "give_back" };
+}
+
+/**
+ * When a claim with no activity since `lastActivityAt` is due for release:
+ * the release time after its last activity, or, for one already stuck when
+ * the rule arrived, not before the rule's first `GRACE_DAYS` are over. The
+ * one place this is worked out, so a page saying when and the pass doing it
+ * agree.
+ */
+export function releaseAtOf(lastActivityAt: Date, times: FlagTimes): Date {
+  const last = lastActivityAt.getTime();
+  // Already stuck when the rule arrived: only flagged, for the rule's first week.
+  const graceOver = last + times.flagHours * HOUR <= times.ruleSince.getTime() ? times.ruleSince.getTime() + GRACE_DAYS * 24 * HOUR : 0;
+  return new Date(Math.max(last + times.releaseHours * HOUR, graceOver));
+}
+
+export type StallVerdict = { kind: "none" } | { kind: "flag" | "release"; since: Date };
+
+/**
+ * What the hourly pass does with one claim: nothing, flag it as stuck since
+ * when, or release it. Stuck is `stuckOf`; release is due at `releaseAtOf`.
+ */
+export function stallVerdict(hold: AgentHold, times: FlagTimes, now: Date): StallVerdict {
+  const since = stuckOf({ agent: hold, flagHours: times.flagHours, startable: true }, now)?.since;
+  if (!since) return { kind: "none" };
+  return { kind: now.getTime() >= releaseAtOf(hold.lastActivityAt, times).getTime() ? "release" : "flag", since };
+}
+
+// ── Start ────────────────────────────────────────────────────────────────────
+
+/** Where a start (one agent session the console launched, or one that called it) stands, in the Agents page's order after the two that have no session yet. */
+export const START_STATES = ["in_queue", "on_its_way", "waiting_on_you", "working", "stuck", "finished"] as const;
+export type StartState = (typeof START_STATES)[number];
+
+export const START_WORD: Record<StartState, string> = {
+  in_queue: "In the queue",
+  on_its_way: "On its way",
+  waiting_on_you: "Waiting on you",
+  working: "Working",
+  stuck: "Stuck",
+  finished: "Finished",
+};
+
+/** The states a session can be in: a start has the first two only before its session calls. */
+export const SESSION_STATES = ["waiting_on_you", "working", "stuck", "finished"] as const satisfies readonly StartState[];
+export type SessionState = (typeof SESSION_STATES)[number];
+
+/** How a finished build ended: with a pull request, or without one and why. */
+export type BuildEnd = { kind: "pull_request"; number: number } | { kind: "ended_without_pull"; reason: string };
+
+export const BUILD_END_WORD: Record<BuildEnd["kind"], string> = { pull_request: "Pull request opened", ended_without_pull: "Ended without a pull request" };
+
+export interface StateSentence {
+  words: string;
+  symbol: Symbol;
+  tone: Tone;
+  who: Who;
+  finished: boolean;
+  /** The one state of the session. */
+  now: SessionState;
+  /** What unsticks it, when it is stuck; null otherwise. */
+  fix: StuckFix | null;
+  /** For a finished build: how it ended. Null for anything else. */
+  end: BuildEnd | null;
+  /**
+   * True while the agent is at work right now: it says it is starting or working, its last call is under
+   * `LIVE_MINUTES` old, and its work is not over. Whatever the sentence says (an open pull request's checks
+   * included), this is what the start guard and an issue's Now line test (issue-now.ts).
+   */
+  live: boolean;
+  /** When `live` lapses if it makes no other call, so an open page can draw itself again then (script.ts). Null when not live. */
+  until: Date | null;
+}
+
+/** What the sentence is made from. */
+export interface StateFacts {
+  /** The agent's own check-in word, or null when it never checked in. */
+  state: string | null;
+  /** The one line it gave with its check-in. */
+  note: string | null;
+  lastSeenAt: Date;
+  /** Where the issue it is on stands, as the copy holds it; null when the copy has no such issue. */
+  issueState: WorkState | PullState | null;
+  /** The pull request for its work (agent-talk.ts `pullOf`). */
+  pull: PullAt | null;
+  /** A plan on its issue that waits for a yes. */
+  planWaiting: { id: number } | null;
+  /** The newest plan this session posted, whatever became of it. */
+  ownPlan: { id: number; state: PlanState } | null;
+  /** What the console started it for, when it was started from the console. */
+  kind: string | null;
+  /** The flag time as set (settings.ts); `DEFAULT_FLAG_HOURS` when left out. */
+  flagHours?: number;
+  /** False when no agent can be started on its issue now (starts.ts `notStartable`), so a stuck one is given back, not restarted. */
+  startable?: boolean;
+}
+
+const isOpenPull = (pull: PullAt | null) => pull?.state === "open" || pull?.state === "draft";
+const firstLine = (text: string) => text.split("\n")[0]?.trim() ?? "";
+
+/** "no call for 40 minutes", "no call for 3 hours": how long a session that says it is working has been silent. */
+export function silentFor(lastSeenAt: Date, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - lastSeenAt.getTime()) / 60_000));
+  if (minutes < 120) return `no call for ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  return `no call for ${Math.floor(minutes / 60)} hours`;
+}
+
+/**
+ * Whether nothing more is expected of the agent: its pull request merged or
+ * closed, its issue closed, it checked in as done, it was a plan session
+ * whose plan was built or replaced, or it has made no call for the flag time
+ * with no open pull request. A row that waits on a person (a plan waiting
+ * for a yes, a green pull request waiting on the merge, a blocked agent, one
+ * that says it is done with no pull request found) never counts as
+ * finished, however long since its last call.
+ */
+export function isFinished(facts: StateFacts, now: Date): boolean {
+  return stateSentence(facts, now).finished;
+}
+
+/**
+ * The one sentence for an agent's state (#6875), and with it the session's
+ * one state. The agent's own check-in word says what it last told the
+ * console, which is often no longer true: its pull request may have merged
+ * since, or never been opened. So the sentence is drawn from what the copy of
+ * GitHub holds about the pull request for its work, and says who acts next.
+ */
+export function stateSentence(facts: StateFacts, now: Date): StateSentence {
+  const said = sentenceOf(facts, now);
+  // Waiting on a person is never stuck, and neither is work that is over.
+  const waits = said.who === "person" || said.who === "owner";
+  const stuck = said.finished
+    ? null
+    : stuckOf({ agent: { claimed: true, excluded: false, waitsOn: waits ? "a person" : null, lastActivityAt: facts.lastSeenAt }, flagHours: facts.flagHours ?? DEFAULT_FLAG_HOURS, startable: facts.startable !== false }, now);
+  // A stuck session whose pull request needs a mechanical fix is unstuck by that fix, not by a restart.
+  const job = stuck && facts.pull ? jobOf(facts.pull) : null;
+  const live = !said.finished && (facts.state === "working" || facts.state === "starting") && isLive(facts.lastSeenAt, now);
+  return {
+    ...said,
+    now: said.finished ? "finished" : waits ? "waiting_on_you" : stuck ? "stuck" : "working",
+    fix: stuck ? (job ? fixOfJob(job) : stuck.fix) : null,
+    end: said.finished && facts.kind === "build" ? (facts.pull ? { kind: "pull_request", number: facts.pull.number } : { kind: "ended_without_pull", reason: said.words }) : null,
+    live,
+    until: live ? new Date(facts.lastSeenAt.getTime() + LIVE_MINUTES * 60_000) : null,
+  };
+}
+
+type Said = Pick<StateSentence, "words" | "symbol" | "tone" | "who" | "finished">;
+const sentence = (words: string, symbol: Symbol, tone: Tone, who: Who, finished: boolean): Said => ({ words, symbol, tone, who, finished });
+
+function sentenceOf(facts: StateFacts, now: Date): Said {
+  const { pull } = facts;
+  if (pull?.state === "merged") return sentence(`#${pull.number} merged`, "mg", "good", null, true);
+  if (pull?.state === "closed") return sentence(`#${pull.number} closed without merging`, "off", "plain", null, true);
+  if (facts.issueState === "done" || facts.issueState === "dropped") return sentence(facts.issueState === "done" ? "Issue closed as done" : "Issue closed, not planned", "off", "plain", null, true);
+  if (facts.state === "blocked") {
+    const note = facts.note ? firstLine(facts.note) : "";
+    return sentence(note ? `Blocked: ${note}` : "Blocked", "wt", "warn", "person", false);
+  }
+  if (facts.planWaiting) return sentence(`Plan ${facts.planWaiting.id} waits for a yes`, "wt", "plain", "person", false);
+  if (pull && isOpenPull(pull)) {
+    const open = openPullState(pull);
+    return sentence(open.words, open.symbol, open.tone, open.who, false);
+  }
+  if (facts.state === "done") return sentence("Done", "ok", "good", null, true);
+  // A plan session is finished once its plan was built or replaced: the build is its own session.
+  if (facts.ownPlan && facts.ownPlan.state !== "waiting") return sentence(`Plan ${facts.ownPlan.id} ${facts.ownPlan.state === "built" ? "built" : "replaced"}`, "ok", "good", null, true);
+  // Its account ran out of usage, with no plan waiting, no pull request open and no plan of its own built or replaced: nothing more comes of this session, and a person picks the work up in another account or after the reset.
+  if (facts.state === "limit_hit") return sentence("Stopped at its account's usage limit", "wt", "warn", "person", false);
+  // It says it is done and nothing shows it: a person has to look, however long since its last call.
+  if (facts.state === "waiting_for_review") return sentence("Says it is done; no pull request found", "wt", "warn", "person", false);
+  // From here no pull request of its work is open and nothing waits on a person, so a session past the flag time is finished.
+  if (pastFlagTime(facts.lastSeenAt, now, facts.flagHours)) return sentence(facts.state ? "Stopped calling" : "Has not checked in", "idle", "plain", null, true);
+  if (facts.state === "working" || facts.state === "starting") {
+    const words = facts.state === "starting" ? "Starting" : facts.kind === "plan" ? "Writing the plan" : facts.kind === "build" ? "Building" : facts.kind === "answer" ? "Answering" : facts.kind === "investigate" ? "Investigating" : "Working";
+    // It spins only while it is calling (#6950). Past that, and before the flag time, the words say how long it has been silent.
+    if (isLive(facts.lastSeenAt, now)) return sentence(words, "run", "plain", "agent", false);
+    return sentence(`${words}, ${silentFor(facts.lastSeenAt, now)}`, "wt", "plain", "agent", false);
+  }
+  return sentence("Has not checked in", "idle", "plain", null, false);
+}
+
+/**
+ * A start's one state. Before a session answers for it, it is in the queue
+ * (waiting for a slot) or on its way (sent, for at most `LIVE_MINUTES`); once
+ * a session does, it is that session's state. One that was sent and never
+ * answered is finished: nothing more comes of it.
+ */
+export function startNow(start: { inQueue: boolean; sentAt: Date | null; session: Pick<StateSentence, "now"> | null }, now: Date): StartState {
+  if (start.session) return start.session.now;
+  if (start.inQueue) return "in_queue";
+  return start.sentAt && isLive(start.sentAt, now) ? "on_its_way" : "finished";
+}
+
+// ── Account ──────────────────────────────────────────────────────────────────
+
+/**
+ * The version of the saved prompt every account's task stores (starts.ts
+ * `TASK_PROMPT` writes it into the text). A session passes it on get_start.
+ * Raised only when the saved prompt's own lines change.
+ */
+export const PROMPT_VERSION = 1;
+
+/** What the rules read of a Claude account (starts.ts `Account` has them all). */
+export interface AccountFacts {
+  /** It has a start address stored. */
+  ready: boolean;
+  /** One of its open connections can still call the console without signing in again. */
+  signedIn: boolean;
+  /** Why its newest start failed, when only storing the address or its token again puts it right; else null. */
+  refusedFor: string | null;
+  /** When the oldest start it has not picked up was made; null while it picks them up. */
+  silentSince: Date | null;
+  /** The newest prompt version a start of it reported; null until one has. */
+  promptVersion: number | null;
+  /** While this is ahead, the account is at its usage limit (usage.ts). */
+  limitUntil: Date | null;
+}
+
+/** Every way an account can need its person (#6879), in the order setting one up meets them. */
+export const ACCOUNT_FLAGS = ["no_address", "signed_out", "start_refused", "silent", "prompt"] as const;
+export type AccountFlagKind = (typeof ACCOUNT_FLAGS)[number];
+
+/** True once a start made since the address was stored reported this version of the saved prompt or a higher one (#6986). */
+export const promptIsCurrent = (account: Pick<AccountFacts, "promptVersion">, version: number = PROMPT_VERSION) => account.promptVersion !== null && account.promptVersion >= version;
+
+/**
+ * The one rule for whether an account needs its person (#6879), read by the
+ * Inbox, Starting agents and `waiting_on`, so they cannot disagree. Null for a
+ * healthy account. When several apply, the earliest step of setting one up
+ * wins, since fixing it may clear the ones after: no start address, then its
+ * connection signed out, then a start refused until the address or token is
+ * stored again, then not picking up starts, then an older saved prompt.
+ * starts.ts `accountNeeds` adds the sentence and where it is put right.
+ */
+export function accountFlag(account: Omit<AccountFacts, "limitUntil">): AccountFlagKind | null {
+  if (!account.ready) return "no_address";
+  if (!account.signedIn) return "signed_out";
+  if (account.refusedFor) return "start_refused";
+  if (notPickingUp(account)) return "silent";
+  if (!promptIsCurrent(account)) return "prompt";
+  return null;
+}
+
+/** Out of usage: someone has said the account is at its usage limit and when that lifts, and it has not yet (usage.ts). A limit with no reset time holds nothing. */
+export const outOfUsage = (account: Pick<AccountFacts, "limitUntil">, now: Date) => account.limitUntil !== null && account.limitUntil.getTime() > now.getTime();
+
+/** Not picking up: a start made in the account has gone untaken, with nothing from it checking in since (#7087; starts.ts reads `silentSince`). */
+export const notPickingUp = (account: Pick<AccountFacts, "silentSince">) => account.silentSince !== null;
+
+export const ACCOUNT_STATES = ["ready", "out_of_usage", "not_picking_up", "needs_setup"] as const;
+
+export const ACCOUNT_WORD: Record<(typeof ACCOUNT_STATES)[number], string> = { ready: "Ready", out_of_usage: "Out of usage", not_picking_up: "Not picking up", needs_setup: "Needs setup" };
+
+export type AccountState =
+  | { state: "ready" }
+  /** Someone said it is at its usage limit and when that lifts, and it has not yet. */
+  | { state: "out_of_usage"; until: Date }
+  /** A start made in it has gone untaken, with nothing from it checking in since (#7087). */
+  | { state: "not_picking_up"; since: Date }
+  /** Its person has a step of setting it up to do: which one. */
+  | { state: "needs_setup"; step: Exclude<AccountFlagKind, "silent"> };
+
+/**
+ * An account's one state. Out of usage first and not picking up second: no
+ * agent is started in either, whatever else is true of it, and both pass by
+ * themselves or with one look at its task. Then what its person has to set
+ * up.
+ */
+export function accountState(account: AccountFacts, now: Date): AccountState {
+  if (outOfUsage(account, now) && account.limitUntil) return { state: "out_of_usage", until: account.limitUntil };
+  if (notPickingUp(account) && account.silentSince) return { state: "not_picking_up", since: account.silentSince };
+  const flag = accountFlag(account);
+  return flag && flag !== "silent" ? { state: "needs_setup", step: flag } : { state: "ready" };
+}
+
+/** True when an agent can be started in the account now: it has an address, is not out of usage and picks its starts up. */
+export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "silentSince">, now: Date) => account.ready && !outOfUsage(account, now) && !notPickingUp(account);

@@ -1,7 +1,7 @@
 /**
  * The console's own settings: what the owner may tighten from the Settings
  * page without a deploy (#6884): the two times of the
- * stalled-claim rule (stalls.ts) and when the rule arrived, and how many
+ * stuck rule (facts.ts `stuckOf`, stalls.ts) and when the rule arrived, and how many
  * agents the start queue runs at once (queue.ts, #7018).
  *
  * A key with no row reads as its default here, so a fresh database, or one a
@@ -11,19 +11,15 @@
 
 import { audit, type Actor } from "./audit.js";
 import type { Db } from "./db.js";
+import { DEFAULT_FLAG_HOURS, type FlagTimes } from "./facts.js";
 import { NotAllowed, NotValid } from "./github-act.js";
 import { STARTS_AN_HOUR } from "./starts.js";
 
-export interface StallSettings {
-  /** An issue held this long with no activity is flagged as stalled. */
-  flagHours: number;
-  /** And held this long is released back to the backlog. */
-  releaseHours: number;
-  /** When the rule arrived: an issue already quiet before it is flagged only, for its first week. */
-  ruleSince: Date;
-}
+/** The stuck rule's times as stored (facts.ts `FlagTimes` says what each is). */
+export type StallSettings = FlagTimes;
 
-export const DEFAULT_FLAG_HOURS = 3;
+// The flag time's default is facts.ts's, where the stuck rule reads it.
+export { DEFAULT_FLAG_HOURS };
 export const DEFAULT_RELEASE_HOURS = 12;
 /** The shortest and longest a person may set either time to. */
 export const HOURS_LEAST = 1;
@@ -48,7 +44,7 @@ export async function stallSettings(db: Db): Promise<StallSettings> {
 }
 
 /**
- * Records when the stalled-claim rule arrived, the first time it runs; a
+ * Records when the stuck rule arrived, the first time it runs; a
  * later call leaves the first time as it is. No migration seeds it, because
  * a restore only fills empty tables (backup.ts).
  */

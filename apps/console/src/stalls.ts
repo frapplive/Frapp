@@ -1,8 +1,10 @@
 /**
- * A claimed issue nobody is working on any more (#6884). An agent that gets
- * stuck, or a session that simply ends, leaves its issue in progress, and
- * every other agent takes it as being done. So the console looks once an
- * hour, flags what has gone quiet, and later gives it back.
+ * Stuck (#7174's glossary, facts.ts `stuckOf`), read from the console's own
+ * tables: the claims whose agent has had no activity for the flag time, the
+ * hourly pass that flags and later releases them (#6884), and `stuckNow`, the
+ * one list the Roadmap's Stuck tile, its epics' chips and the Stuck page all
+ * read. The rule itself is facts.ts's; this file reads what the rule is
+ * asked about, and keeps `console.stalls`.
  *
  * - **Claimed:** open, in progress or in review, with an agent on it (a
  *   session checked in on it, or one was started for it) or a `claimed:`
@@ -13,47 +15,46 @@
  *   changes its pull request), and, read from GitHub only for a candidate
  *   already past the flag time, the newest commit on a branch its sessions
  *   named.
- * - **Waiting on a person is never stalled:** a pull request for it that is
+ * - **Waiting on a person is never stuck:** a pull request for it that is
  *   ready to merge, in the merge queue or set to merge by itself; a plan
  *   that waits for a yes; a decision card that waits for an answer; the
  *   newest session blocked; or the newest session waiting for review with a
- *   pull request open. Each says who it waits on instead (agent-state.ts).
- * - **Out of usage is never stalled either (#7173):** a claim whose last
+ *   pull request open. Each says who it waits on instead.
+ * - **Out of usage is never stuck either (#7173):** a claim whose last
  *   account is at its usage limit, with a reset time still ahead
  *   (`console.account_limits`, usage.ts), waits on that reset. Nothing can
  *   happen on it until then, so it is not flagged and not released, and the
  *   moment the limit lifts counts as its last activity: the flag time starts
  *   from when the account came back. A limit with no reset time changes
- *   nothing, as for a start (starts.ts `isLimited`). The limit has to be
+ *   nothing, as for a start (facts.ts `accountState`). The limit has to be
  *   what stopped this claim (`limitHolds`): its agent made no call after
  *   the limit was said, and, for a limit an agent reported, it was reported
  *   by this claim's own agent or within the flag time of its last call. So
  *   a limit the account reaches later on other work, or a stale mark that
  *   is cleared, never revives a claim that was already abandoned.
- * - **Stalled:** claimed, not waiting, and no activity for the flag time
+ * - **Flagged:** claimed, not waiting, and no activity for the flag time
  *   (`stall_flag_hours`, settings.ts). It shows on the Stuck page
- *   (`/inbox/stalls`, `stuckRows`), which the Roadmap's Stuck tile and chips
- *   count and lead to, on the issue, and in `list_board` and `get_issue`.
- * - **Released:** still stalled at the release time (`stall_release_hours`).
+ *   (`/inbox/stalls`), on the issue, and in `list_board` and `get_issue`.
+ * - **Released:** still stuck at the release time (`stall_release_hours`).
  *   The act (github-act.ts `release`) takes its state and `claimed:` labels
  *   off and leaves one comment naming the branch and pull request to pick
- *   up from. It never closes a pull request or deletes a branch. An issue
- *   that was already quiet when the rule arrived (`stall_rule_since`) is
- *   flagged only, for the rule's first `GRACE_DAYS`.
- *
- * The Agents page's "Stuck" group reads the same flag time (agent-state.ts),
- * so a session and its issue are never called quiet by two numbers.
+ *   up from. It never closes a pull request or deletes a branch. A claim
+ *   already past the flag time when the rule arrived (`stall_rule_since`) is
+ *   flagged only, for the rule's first `GRACE_DAYS` (facts.ts).
+ * - **The other Stuck case** is an open pull request with a conflict or
+ *   failed checks and nobody on it. Nothing is kept of it here: `stuckNow`
+ *   reads it fresh from the copy and the fix rule (fixes.ts).
  */
 
 import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { CONSOLE_ACTOR, type Acts, type Asker } from "./github-act.js";
+import { FIX_WORD, pullNow, releaseAtOf, stallVerdict, stuckOf, type AgentHold, type StuckFix } from "./facts.js";
+import { fixFacts, fixPullOf, fixView } from "./fixes.js";
 import { noteRuleArrived, stallSettings, type StallSettings } from "./settings.js";
+import { notStartable } from "./starts.js";
 import { once } from "./timing.js";
-import { isByHand, pullsFor, readinessOf, type PullAt } from "./work.js";
-
-/** How long after the rule arrives an issue that was already quiet is flagged only. */
-export const GRACE_DAYS = 7;
+import { isByHand, pullBoard, pullsFor, type PullAt } from "./work.js";
 /** How long a released issue's row is kept, so `get_issue` can say when it was released. */
 const RELEASED_KEPT_DAYS = 30;
 /** The most issues one pass releases: a backlog of stale claims clears over a few hours, not in one burst of writes. */
@@ -82,53 +83,17 @@ const limitHolds = (limit: Limit, agentAt: Date | null, saidIt: boolean, setting
   (!limit.byAgent || saidIt || limit.hitAt.getTime() <= agentAt.getTime() + settings.flagHours * HOUR);
 
 /** One claimed issue, with what the rule reads of it. */
-export interface StallCandidate {
+export interface StallCandidate extends AgentHold {
   number: number;
   title: string;
-  /** An agent is on it, or a `claimed:` label holds it. */
-  claimed: boolean;
-  /** An incident, parked, or done by hand: never stalled. */
-  excluded: boolean;
-  /** What it waits on a person for, in a few words; null when it waits on nobody. */
-  waitsOn: string | null;
   /** When its last account's usage comes back, when that reset is the one thing it waits on; null otherwise. */
   usageUntil: Date | null;
-  lastActivityAt: Date;
   /** The Claude account behind the newest call or start, when one is known. */
   lastBy: string | null;
   lastGithubId: number | null;
   /** The newest branch a session on it named. */
   branches: string[];
   pull: number | null;
-}
-
-export type StallVerdict = { kind: "none" } | { kind: "flag" | "release"; since: Date };
-
-/**
- * The rule, on one issue: nothing, flagged since when, or due for release.
- * Flagged at the flag time and released at the release time, both counted
- * from its last activity; one already stalled (quiet past the flag time)
- * when the rule arrived is not released until the rule's first `GRACE_DAYS`
- * are over.
- */
-export function stallVerdict(candidate: Pick<StallCandidate, "claimed" | "excluded" | "waitsOn" | "lastActivityAt">, settings: StallSettings, now: Date): StallVerdict {
-  if (!candidate.claimed || candidate.excluded || candidate.waitsOn !== null) return { kind: "none" };
-  const since = new Date(candidate.lastActivityAt.getTime() + settings.flagHours * HOUR);
-  if (now.getTime() < since.getTime()) return { kind: "none" };
-  return { kind: now.getTime() >= releaseAtOf(candidate.lastActivityAt, settings).getTime() ? "release" : "flag", since };
-}
-
-/**
- * When a claim quiet since `lastActivityAt` is due for release: the release
- * time after its last activity, or, for one already stalled when the rule
- * arrived, not before the rule's first `GRACE_DAYS` are over. The one place
- * this is worked out, so a page saying when and the pass doing it agree.
- */
-export function releaseAtOf(lastActivityAt: Date, settings: StallSettings): Date {
-  const last = lastActivityAt.getTime();
-  // Already stalled when the rule arrived: only flagged, for the rule's first week.
-  const graceOver = last + settings.flagHours * HOUR <= settings.ruleSince.getTime() ? settings.ruleSince.getTime() + GRACE_DAYS * 24 * HOUR : 0;
-  return new Date(Math.max(last + settings.releaseHours * HOUR, graceOver));
 }
 
 interface Label {
@@ -187,7 +152,7 @@ export async function stallCandidates(db: Db, now: Date = new Date()): Promise<S
     const newest = own[0];
     const newestStart = started[0];
 
-    const merging = open.find((pull) => pull.state === "open" && (["ready", "queued"].includes(readinessOf(pull.facts).state) || pull.facts?.autoMerge === true));
+    const merging = open.find((pull) => pull.state === "open" && (["ready_to_merge", "merge_queue"].includes(pullNow(pull).state) || pull.facts?.autoMerge === true));
     const plan = plans.rows.find((row) => row.issue === issue.number);
     const waitsOnPerson = merging
       ? `the owner's merge of #${merging.number}`
@@ -307,9 +272,8 @@ const STALL_COLUMNS = "s.number, i.title, s.flagged_at, s.released_at, s.last_ac
  * and ends after the activity the flag rests on (still ahead, so it waits
  * on the reset; or just lifted, which is newer activity). The limit's part
  * is `limitHolds` as nearly as one query says it; the hourly pass is the
- * exact rule, and this only keeps a page right until that pass runs. This
- * set is what "Stuck" means on the Roadmap and the Stuck page (#7173); the
- * Agents page's "Stuck" group is a rule of its own (agent-state.ts).
+ * exact rule, and this only keeps a page right until that pass runs. These
+ * are the stuck claims; `stuckNow` adds the stuck pull requests.
  */
 export async function stalledNow(db: Db, settings?: StallSettings): Promise<Stall[]> {
   const read = settings ?? (await stallSettings(db));
@@ -348,8 +312,7 @@ export interface StuckRow extends Stall {
 /**
  * The Stuck page's rows (#7173): `stalledNow`, each with what its newest
  * session last said, cut to the issues in `under` (`underEpic`) when a set
- * is given. With none it is every row of `stalledNow`, so the Roadmap
- * tile's number, which is that set's size, is this list's length.
+ * is given: the claims of `stuckNow`.
  */
 export async function stuckRows(db: Db, under: ReadonlySet<number> | null = null): Promise<StuckRow[]> {
   // The sidebar reads the same stalls in the same request (timing.ts).
@@ -362,6 +325,57 @@ export async function stuckRows(db: Db, under: ReadonlySet<number> | null = null
   );
   const last = new Map(rows.map((row) => [row.working_on, row]));
   return shown.map((stall) => ({ ...stall, said: last.get(stall.number)?.note ?? null, state: last.get(stall.number)?.state ?? null }));
+}
+
+/** One row of the Stuck list: a claim whose agent went silent, or a pull request nobody is fixing. Each carries its fix. */
+export type StuckItem =
+  | (StuckRow & { kind: "claim"; fix: StuckFix })
+  | { kind: "pull"; number: number; title: string; closes: readonly number[]; why: string; changedAt: Date; fix: StuckFix };
+
+/**
+ * Everything stuck now (facts.ts `stuckOf`), the one read behind the
+ * Roadmap's Stuck tile, each epic's chip and the Stuck page, so a count and
+ * its rows cannot differ: the claims flagged as stuck (`stuckRows`), longest
+ * first, then the open pull requests with a conflict or failed checks that
+ * nobody is on, oldest change first. "Nobody is on it" is the fix rule's
+ * answer (fixes.ts `fixView`): the pull request would be offered its Fix
+ * button, so one an agent is fixing, one someone is live on, an outside
+ * author's and one closing a parked issue are not listed. `under` cuts it to
+ * the claims in the set and the pull requests closing one of them.
+ */
+export async function stuckNow(db: Db, now: Date, under: ReadonlySet<number> | null = null): Promise<StuckItem[]> {
+  const all = await once("stuckNow", () => readStuckNow(db, now));
+  if (!under) return all;
+  return all.filter((item) => (item.kind === "claim" ? under.has(item.number) : item.closes.some((issue) => under.has(issue))));
+}
+
+async function readStuckNow(db: Db, now: Date): Promise<StuckItem[]> {
+  const [claims, board] = await Promise.all([stuckRows(db), pullBoard(db, now)]);
+  const { rows: held } = claims.length
+    ? await db.query<{ number: number; title: string; labels: Label[] }>("select number, title, labels from console.github_items where number = any($1::int[])", [claims.map((claim) => claim.number)])
+    : { rows: [] };
+  const issueOf = new Map(held.map((row) => [row.number, row]));
+  // A stuck claim is restarted when an agent can be started on its issue now, else given back.
+  const startable = (number: number) => {
+    const issue = issueOf.get(number);
+    if (!issue) return false;
+    const labels = issue.labels.map((label) => label.name);
+    return notStartable({ number, isPull: false, state: "in_progress", labels, byHand: isByHand(issue.title, labels) }) === null;
+  };
+  const pulls = board.open.map((pull) => ({ row: pull, fix: fixPullOf(pull) }));
+  const facts = await fixFacts(
+    db,
+    pulls.map((pull) => pull.fix),
+    now,
+  );
+  const broken = pulls.flatMap(({ row, fix }): StuckItem[] => {
+    const stuck = stuckOf({ pull: fix, nobody: fixView(fix, facts.held.get(row.number) ?? null, facts.live.get(row.number))?.kind === "fix" }, now);
+    return stuck ? [{ kind: "pull", number: row.number, title: row.title, closes: row.closes, why: row.ready?.reasons[0] ?? FIX_WORD[stuck.fix], changedAt: row.changedAt, fix: stuck.fix }] : [];
+  });
+  return [
+    ...claims.map((claim): StuckItem => ({ ...claim, kind: "claim", fix: startable(claim.number) ? "restart" : "give_back" })),
+    ...broken.sort((a, b) => (a.kind === "pull" && b.kind === "pull" ? a.changedAt.getTime() - b.changedAt.getTime() : 0) || a.number - b.number),
+  ];
 }
 
 /** A claim held by an account that is out of usage: not stuck, and nothing to press until the reset. */
