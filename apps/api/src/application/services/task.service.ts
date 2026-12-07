@@ -951,20 +951,25 @@ export class TaskService {
   }
 
   /**
-   * The name of the tier, role or group a task just made is from, as reads
-   * carry it (#5654), so a client drawing straight from the create response
-   * doesn't show a live group as deleted. A failed read costs the name,
-   * never the create: the task exists, and the next read names it.
+   * The name of the tier, role or group one task is from, as reads carry it,
+   * or null. A failed read is reported under `site` and costs only the name,
+   * never the write it goes with: the create response (#5654), so a client
+   * drawing from it doesn't show a live group as deleted, and the followers'
+   * "finished" push.
    */
-  private async createdFollowerName(task: Task): Promise<string | null> {
+  private async followerNameOf(
+    chapterId: string,
+    task: Task,
+    site: string,
+  ): Promise<string | null> {
     if (!task.followed_by) return null;
     try {
-      const names = await this.followerNames(task.chapter_id, [task]);
+      const names = await this.followerNames(chapterId, [task]);
       return names.get(task.followed_by) ?? null;
     } catch (error) {
       reportCaughtFailure(this.logger, {
         level: 'warning',
-        site: 'task-create-follower-name',
+        site,
         message: `could not read who task ${task.id} is from`,
         error,
       });
@@ -1649,7 +1654,7 @@ export class TaskService {
     // failed when none was ever due.
     const [cardPosted, followedByName] = await Promise.all([
       this.tryPostTaskCard(input, task),
-      this.createdFollowerName(task),
+      this.followerNameOf(task.chapter_id, task, 'task-create-follower-name'),
     ]);
 
     return cardPosted === undefined
@@ -1724,7 +1729,7 @@ export class TaskService {
       copies.find((copy) => copy.assignee_id === input.created_by) ?? copies[0];
     const [, followedByName] = await Promise.all([
       this.notifyEachAssigned(copies, input.created_by),
-      this.createdFollowerName(own),
+      this.followerNameOf(input.chapter_id, own, 'task-create-follower-name'),
     ]);
     return {
       ...own,
@@ -2812,7 +2817,7 @@ export class TaskService {
       actorUserId,
     ]);
     if (recipients.length === 0) return;
-    const [name, confirmers, names] = await Promise.all([
+    const [name, confirmers, followerName] = await Promise.all([
       this.displayNameOf(task.assignee_id),
       // A failed read sends the informational push to everyone, and says so.
       this.audiences.canConfirm(chapterId, recipients).catch((error) => {
@@ -2824,18 +2829,9 @@ export class TaskService {
         });
         return new Set<string>();
       }),
-      this.followerNames(chapterId, [task]).catch((error) => {
-        reportCaughtFailure(this.logger, {
-          level: 'warning',
-          site: 'task-followers-name',
-          message: `could not read who task ${task.id} is from`,
-          error,
-        });
-        return new Map<string, string>();
-      }),
+      this.followerNameOf(chapterId, task, 'task-followers-name'),
     ]);
     const who = name ?? 'A member';
-    const followerName = names.get(task.followed_by ?? '') ?? null;
     for (let i = 0; i < recipients.length; i += GROUP_NOTIFY_CONCURRENCY) {
       await Promise.all(
         recipients.slice(i, i + GROUP_NOTIFY_CONCURRENCY).map((userId) =>

@@ -40530,6 +40530,11 @@
                 "$ref": "#/components/schemas/TaskGroupSummaryDto"
               }
             ]
+          },
+          "followed_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the tier, role or group in `followed_by` as it reads now, as task reads carry it (#5654); null when there is none, it was deleted, or the name couldn't be read."
           }
         },
         "required": [
@@ -40560,7 +40565,8 @@
           "attachments",
           "fixed_deadline",
           "created_at",
-          "photos"
+          "photos",
+          "followed_by_name"
         ]
       },
       "ShareTaskToChatDto": {
