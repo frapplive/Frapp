@@ -5,6 +5,7 @@ import WebSocket from 'ws';
 import type { WebSocketLikeConstructor } from '@supabase/realtime-js';
 import type { Database, FrappSupabaseClient } from './database.types';
 import {
+  SUPABASE_CALL_TIMEOUT_MS,
   createSupabaseDispatcher,
   createSupabaseFetch,
 } from './supabase-fetch';
@@ -44,7 +45,12 @@ export const supabaseProvider: Provider = {
     return createClient<Database>(url, serviceKey, {
       auth: { autoRefreshToken: false, persistSession: false },
       realtime: { transport },
-      global: { fetch: createSupabaseFetch(createSupabaseDispatcher()) },
+      global: {
+        fetch: createSupabaseFetch(
+          createSupabaseDispatcher(),
+          SUPABASE_CALL_TIMEOUT_MS,
+        ),
+      },
     });
   },
 };

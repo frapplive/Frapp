@@ -70,8 +70,8 @@ describe('the Supabase client gives up on a stalled call (#3771)', () => {
   }
 
   it('bounds a call far above real latency, below undici and Cloud Run', () => {
-    expect(SUPABASE_CALL_TIMEOUT_MS).toBeGreaterThanOrEqual(10_000);
-    expect(SUPABASE_CALL_TIMEOUT_MS).toBeLessThan(300_000);
+    // The provider passes this to its fetch (supabase.provider.spec.ts).
+    expect(SUPABASE_CALL_TIMEOUT_MS).toBe(30_000);
   });
 
   it('rejects a PostgREST call that never answers with an AbortError at the bound', async () => {
@@ -144,9 +144,12 @@ describe('the Supabase client gives up on a stalled call (#3771)', () => {
     await res.text();
   });
 
-  it('lets a PostgREST call that answers inside the bound through', async () => {
+  it('lets a PostgREST call that answers inside the bound through, and clears its timer', async () => {
     const { url, boundedFetch } = await setUp(() => false, 10);
+    const cleared = jest.spyOn(global, 'clearTimeout');
     const res = await boundedFetch(`${url}/rest/v1/users`);
+    expect(cleared).toHaveBeenCalled();
+    cleared.mockRestore();
     expect(await res.json()).toEqual([]);
   });
 });

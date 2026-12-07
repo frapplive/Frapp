@@ -53,13 +53,19 @@ export function createSupabaseDispatcher(keepAliveMs?: number): Agent {
  * fails, each guard answers the 503 a failed lookup already gets
  * (`lookupUnavailable`), and the next request starts a fresh lookup.
  *
- * Set far above real latency: on staging a PostgREST read takes about 30 to
- * 50 ms at the median, and the slowest route's whole request (`GET
- * /v1/bootstrap`, several reads) 1.7 s at p95 (#7112, 2026-12-06). So only a
- * call that has truly stalled reaches it, and the RPCs the workers run in
- * the background (rollover, purges, corpus writes) have room to finish.
- * Giving up doesn't stop a statement Postgres is already running; it only
- * stops this request from waiting on it.
+ * Set far above request latency: on staging a PostgREST read takes about 30
+ * to 50 ms at the median, and the slowest route's whole request (`GET
+ * /v1/bootstrap`, several reads) 1.7 s at p95 (#7112, 2026-12-06). The
+ * heavier RPCs (`rollover_semester`, `anonymize_user`, `purge_expired_pnms`,
+ * the corpus writes) were not measured: each is scoped to one chapter or
+ * batched, so 30 s is assumed to cover them, not shown to. Giving up doesn't
+ * stop a statement Postgres is already running (no `statement_timeout` is set
+ * for the service role), so such an RPC that ran past the bound would commit
+ * while its caller reports a failure.
+ *
+ * The bound is per call. A caller that answers a failed call with a second
+ * read (`ChapterGuard`'s `lookupAppUser` after `get_request_context` fails)
+ * can wait one bound for each.
  */
 export const SUPABASE_CALL_TIMEOUT_MS = 30_000;
 
@@ -72,6 +78,8 @@ export const SUPABASE_CALL_TIMEOUT_MS = 30_000;
 function boundedPath(pathname: string): boolean {
   return pathname.startsWith('/rest/v1/') || pathname.startsWith('/auth/v1/');
 }
+
+type PooledInit = RequestInit & { dispatcher: Agent };
 
 function requestUrl(input: Parameters<typeof fetch>[0]): URL | null {
   try {
@@ -95,8 +103,10 @@ function requestUrl(input: Parameters<typeof fetch>[0]): URL | null {
  * and Sentry traces each call as an `http.client` span as before.
  *
  * A caller's own signal (`.abortSignal()` on a query) still applies: the call
- * ends at whichever comes first. The bound covers the whole call, the body
- * included.
+ * ends at whichever comes first. The bound runs until the response's headers
+ * arrive, then its timer is cleared, so a finished call holds nothing for the
+ * rest of the bound. A body that stalls after its headers ends at undici's own
+ * `bodyTimeout` (300 s); PostgREST and Auth send small JSON bodies whole.
  *
  * A timed-out call is aborted with an `AbortError`, not the `TimeoutError`
  * `AbortSignal.timeout()` gives. postgrest-js retries a failed `GET` up to
@@ -115,7 +125,6 @@ export function createSupabaseFetch(
     const url = requestUrl(input);
     const callerSignal =
       init?.signal ?? (input instanceof Request ? input.signal : undefined);
-    let signal = callerSignal ?? undefined;
     if (url !== null && boundedPath(url.pathname)) {
       const timeout = new AbortController();
       const timer = setTimeout(() => {
@@ -126,19 +135,16 @@ export function createSupabaseFetch(
           ),
         );
       }, timeoutMs);
-      // A finished call leaves its timer to fire into nothing; it must not
-      // hold the process open on shutdown.
       timer.unref();
-      signal = callerSignal
+      const signal = callerSignal
         ? AbortSignal.any([callerSignal, timeout.signal])
         : timeout.signal;
+      return fetch(input, {
+        ...init,
+        signal,
+        dispatcher,
+      } as PooledInit).finally(() => clearTimeout(timer));
     }
-    return fetch(input, {
-      ...init,
-      ...(signal ? { signal } : {}),
-      dispatcher,
-    } as RequestInit & {
-      dispatcher: Agent;
-    });
+    return fetch(input, { ...init, dispatcher } as PooledInit);
   };
 }
