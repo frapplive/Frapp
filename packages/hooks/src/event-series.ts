@@ -120,64 +120,111 @@ export function ruleTokenLabel(rule: unknown): string | null {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/**
- * The day of the month a monthly series meets on: the day most of its
- * meetings fall on, the later day on a tie. Not the head's own date, which an
- * instance edit can move or a promotion can replace with a clamped meeting
- * (a series on the 31st meets on Feb 28), and not one meeting's date, for the
- * same clamp. `null` with no readable start.
- */
-function monthlyAnchorDay(starts: readonly unknown[]): number | null {
-  const counts = new Map<number, number>();
+/** Every readable start in `starts`, as a local `Date`. */
+function readableStarts(starts: readonly unknown[]): Date[] {
+  const dates: Date[] = [];
   for (const start of starts) {
     if (typeof start !== "string") continue;
     const at = new Date(start);
-    if (Number.isNaN(at.getTime())) continue;
-    counts.set(at.getDate(), (counts.get(at.getDate()) ?? 0) + 1);
+    if (!Number.isNaN(at.getTime())) dates.push(at);
   }
-  let best: number | null = null;
-  let bestCount = 0;
-  for (const [day, count] of counts) {
-    if (
-      count > bestCount ||
-      (count === bestCount && best !== null && day > best)
-    ) {
-      best = day;
-      bestCount = count;
-    }
-  }
-  return best;
+  return dates;
+}
+
+/** Whether `at` falls on the last day of its month (local time). */
+function isLastDayOfMonth(at: Date): boolean {
+  return (
+    new Date(at.getFullYear(), at.getMonth() + 1, 0).getDate() === at.getDate()
+  );
 }
 
 /**
- * A date on the weekday most of `starts` fall on (local time), or `null`
- * when none can be read. A tie goes to the earliest start among the tied
- * weekdays, so the answer doesn't depend on input order.
+ * Of the `candidates` tied for the most votes, the one whose meeting nearest
+ * to `now` is furthest from it (#3903). An officer moves the meeting coming
+ * up ("this event only"), so the meeting nearest to now is the one most
+ * likely moved on its own: the soonest in a list of upcoming meetings, the
+ * latest in a list of past ones (the minutes of a series). Input order never
+ * decides it.
  */
-function majorityWeekday(starts: readonly unknown[]): Date | null {
-  const byDay = new Map<number, { count: number; first: Date }>();
-  for (const start of starts) {
-    if (typeof start !== "string") continue;
-    const at = new Date(start);
-    if (Number.isNaN(at.getTime())) continue;
-    const entry = byDay.get(at.getDay());
-    if (!entry) byDay.set(at.getDay(), { count: 1, first: at });
-    else {
-      entry.count += 1;
-      if (at < entry.first) entry.first = at;
-    }
-  }
-  let best: { count: number; first: Date } | null = null;
-  for (const entry of byDay.values()) {
+function breakTie(
+  candidates: ReadonlyMap<number, readonly Date[]>,
+  votes: (key: number) => number,
+  now: number,
+): number | null {
+  const nearest = (meetings: readonly Date[]) =>
+    Math.min(...meetings.map((at) => Math.abs(at.getTime() - now)));
+  let best: { key: number; votes: number; nearest: number } | null = null;
+  for (const [key, meetings] of candidates) {
+    const entry = { key, votes: votes(key), nearest: nearest(meetings) };
     if (
       !best ||
-      entry.count > best.count ||
-      (entry.count === best.count && entry.first < best.first)
+      entry.votes > best.votes ||
+      (entry.votes === best.votes && entry.nearest > best.nearest)
     ) {
       best = entry;
     }
   }
-  return best?.first ?? null;
+  return best?.key ?? null;
+}
+
+/** `dates` grouped by `keyOf`. */
+function groupBy(
+  dates: readonly Date[],
+  keyOf: (at: Date) => number,
+): Map<number, Date[]> {
+  const groups = new Map<number, Date[]>();
+  for (const at of dates) {
+    const key = keyOf(at);
+    const group = groups.get(key);
+    if (group) group.push(at);
+    else groups.set(key, [at]);
+  }
+  return groups;
+}
+
+/**
+ * The day of the month a monthly series meets on: the day most of its
+ * meetings fall on. Not the head's own date, which an instance edit can move
+ * or a promotion can replace with a clamped meeting (a series on the 31st
+ * meets on Feb 28), and not one meeting's date, for the same clamp. `null`
+ * with no readable start.
+ *
+ * A meeting on the last day of its month also votes for every later day
+ * among the meetings, because it may be one the API clamped: Apr 30 and
+ * Jun 30 beside May 31 read as the 31st. Where that reading competes with a
+ * meeting moved on its own (Jan 29 and Feb 28 is a series on the 29th
+ * clamped in February, or one on the 28th whose January meeting moved a day
+ * later), the clamp wins: every short month clamps, while a move is a
+ * one-off. A tie left after that goes by `breakTie`.
+ */
+function monthlyAnchorDay(
+  starts: readonly unknown[],
+  now: number,
+): number | null {
+  const byDay = groupBy(readableStarts(starts), (at) => at.getDate());
+  const monthEnds = readableStarts(starts).filter(isLastDayOfMonth);
+  return breakTie(
+    byDay,
+    (day) =>
+      (byDay.get(day)?.length ?? 0) +
+      monthEnds.filter((at) => at.getDate() < day).length,
+    now,
+  );
+}
+
+/**
+ * A date on the weekday most of `starts` fall on (local time), or `null`
+ * when none can be read. A tie goes by `breakTie`, so the head moved from
+ * Sunday to Monday doesn't rename a series that meets on Sundays.
+ */
+function majorityWeekday(starts: readonly unknown[], now: number): Date | null {
+  const byWeekday = groupBy(readableStarts(starts), (at) => at.getDay());
+  const weekday = breakTie(
+    byWeekday,
+    (day) => byWeekday.get(day)?.length ?? 0,
+    now,
+  );
+  return weekday === null ? null : (byWeekday.get(weekday)?.[0] ?? null);
 }
 
 /**
@@ -190,7 +237,8 @@ function majorityWeekday(starts: readonly unknown[]): Date | null {
  * the caller holds), so one meeting moved on its own doesn't rename the
  * series: the weekday most of them fall on for a weekly series, the day of the
  * month for a monthly one (`monthlyAnchorDay`). Without them it falls back to
- * `start`. A rule outside the catalog reads in sentence
+ * `start`. `now` decides which of two tied days a meeting was moved off
+ * (`breakTie`). A rule outside the catalog reads in sentence
  * case (`ruleTokenLabel`). `null` for a missing rule or a start it can't
  * read, so the caller leaves the cadence out rather than guessing.
  */
@@ -198,11 +246,12 @@ export function seriesCadenceLabel(
   rule: unknown,
   start: unknown,
   seriesStarts: readonly unknown[] = [],
+  now: number = Date.now(),
 ): string | null {
   if (typeof start !== "string") return null;
   const at = new Date(start);
   if (Number.isNaN(at.getTime())) return null;
-  const weekday = (majorityWeekday(seriesStarts) ?? at).toLocaleDateString(
+  const weekday = (majorityWeekday(seriesStarts, now) ?? at).toLocaleDateString(
     "en-US",
     { weekday: "long" },
   );
@@ -212,7 +261,7 @@ export function seriesCadenceLabel(
     case "BIWEEKLY":
       return `Every other ${weekday}`;
     case "MONTHLY": {
-      const day = monthlyAnchorDay(seriesStarts) ?? at.getDate();
+      const day = monthlyAnchorDay(seriesStarts, now) ?? at.getDate();
       return `Every month on the ${ordinal(day)}`;
     }
     default: {
@@ -224,7 +273,7 @@ export function seriesCadenceLabel(
       const parsed = parseRepeatRule(rule);
       const monthDay =
         parsed?.freq === "MONTHLY" && !parsed.nthWeekday
-          ? monthlyAnchorDay(seriesStarts)
+          ? monthlyAnchorDay(seriesStarts, now)
           : null;
       return (
         describeRepeatPattern(rule, at, {

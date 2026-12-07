@@ -118,6 +118,22 @@ describe("the state sentence", () => {
       [{ state: "limit_hit", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "waiting_on_you", "person"],
       [{ state: "blocked" }, "Blocked", "waiting_on_you", "person"],
       [{ state: "waiting_for_review", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "waiting_on_you", "person"],
+      [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "waits" } } }, "Plan 37 waits for a yes", "waiting_on_you", "person"],
+      // Answered (#7187): a queued build waits on a slot and a plan closed with no build on nothing, so neither is on a person.
+      [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "queued", row: 9, place: 2 } } }, "Build queued, place 2", "working", null],
+      [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "held", row: 9 } } }, "Build held in the queue", "working", null],
+      [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "starting", row: 9 } } }, "Build starting", "working", null],
+      [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "no_build" } } }, "Closed, no build", "finished", null],
+      // An open pull request is what is happening now, whatever became of an earlier plan on the issue: an answered plan stays
+      // `waiting` and is tied to every session of its account there, and must not hide it.
+      [{ state: "waiting_for_review", pull: pullAt(7), planWaiting: { id: 37, standing: { kind: "no_build" } } }, "Waiting on the owner's merge of #7", "waiting_on_you", "owner"],
+      [{ pull: pullAt(7, { facts: facts({ mergeable: false, mergeableState: "dirty" }) }), planWaiting: { id: 37, standing: { kind: "queued", row: 9, place: 1 } } }, "#7 conflicts with main", "working", "agent"],
+      // Nor a session at work on the issue after the plan was answered with no build: it is live, not finished.
+      [{ state: "working", kind: "build", planWaiting: { id: 37, standing: { kind: "no_build" } } }, "Building", "working", "agent"],
+      // A plan that still waits for a yes comes before the pull request, as it always did.
+      [{ pull: pullAt(7), planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "waiting_on_you", "person"],
+      // A plan session is long quiet by the time a slot frees: its queued build is still under Working, never Stuck.
+      [{ state: "waiting_for_review", lastSeenAt: hoursAgo(QUIET_HOURS + 5), planWaiting: { id: 37, standing: { kind: "queued", row: 9, place: 1 } } }, "Build queued, place 1", "working", null],
       [{ kind: "plan" }, "Writing the plan", "working", "agent"],
       [{ kind: "build" }, "Building", "working", "agent"],
       [{ state: "starting" }, "Starting", "working", "agent"],
@@ -183,6 +199,8 @@ describe("the state sentence", () => {
     const green = stateSentence(at({ lastSeenAt: quiet, state: "waiting_for_review", pull: pullAt(7) }), NOON);
     expect([green.finished, green.words]).toEqual([false, "Waiting on the owner's merge of #7"]);
     expect(isFinished(at({ lastSeenAt: quiet, planWaiting: { id: 3 } }), NOON)).toBe(false);
+    // Answered with no build, a session still at work on the issue stays live (#7187): the start guard reads this.
+    expect(stateSentence(at({ state: "working", planWaiting: { id: 3, standing: { kind: "no_build" } } }), NOON).live).toBe(true);
     expect(isFinished(at({ lastSeenAt: quiet, state: "blocked" }), NOON)).toBe(false);
     // Says it is done and nothing shows it: a person has to look, however quiet it is.
     expect(stateSentence(at({ lastSeenAt: quiet, state: "waiting_for_review" }), NOON)).toMatchObject({ finished: false, now: "waiting_on_you", who: "person" });
@@ -480,6 +498,43 @@ describe("the pages", () => {
     const build = textOf(await (await browser.get(`/agents/${sessionId("d")}`)).text());
     expect(build).toContain("Before it on this work 1");
     expect(build).toContain("Plan session");
+  });
+
+  it("show a waiting plan's card on its agent's page, and take an answered, queued or closed plan out of Waiting on you (#7187)", async () => {
+    const db = await consoleWith([issue(2, { title: "Waits on a yes", labelled: ["in-progress"] }), issue(3, { title: "Queued", labelled: ["in-progress"] }), issue(4, { title: "Held back", labelled: ["in-progress"] })]);
+    const planner = await seat(db, "Account B", "b", "waiting_for_review", 0.5, 2);
+    const card = await planWaiting(db, 2, planner, "Account B");
+    // 3: a build of its plan is in the start queue, and its card was answered by that.
+    const queued = await planWaiting(db, 3, await seat(db, "Account C", "c", "waiting_for_review", 0.5, 3), "Account C");
+    await db.query("update console.agent_cards set state = 'answered', answered_by_login = $2, answered_at = $3 where id = $1", [queued, OWNER.login, NOON]);
+    await db.query("insert into console.agent_queue (kind, issue, plan_id, by_github_id, by_login, position, state) select 'build', 3, plan_id, $2, $3, 0, 'waiting' from console.agent_cards where id = $1", [queued, OWNER.id, OWNER.login]);
+    // 4: answered with the option that builds nothing.
+    const closed = await planWaiting(db, 4, await seat(db, "Account D", "d", "waiting_for_review", 0.5, 4), "Account D");
+    await db.query("update console.agent_cards set state = 'answered', answer_option = 1, answered_by_login = $2, answered_at = $3 where id = $1", [closed, OWNER.login, NOON]);
+
+    const browser = await signedIn();
+    const text = textOf(await (await browser.get("/agents")).text());
+    expect(text).toContain("Waiting on you 1");
+    expect(text).toContain("Working 1");
+    expect(text).toContain("Build queued, place 1");
+    expect(text).toContain("Finished today 1");
+    expect(text).toContain("Closed, no build");
+    expect(text.match(/waits for a yes/g) ?? []).toHaveLength(1);
+
+    // The agent's own page shows the plan's words and the choices, and the answer comes back to it.
+    const page = await (await browser.get(`/agents/${planner}`)).text();
+    const drawn = page.slice(page.indexOf(`id="card-${card}"`), page.indexOf('id="talk"'));
+    expect(drawn).toContain("Build it?");
+    expect(drawn).toContain("The plan.");
+    expect(drawn).toContain(`<input type="hidden" name="back" value="/agents/${planner}">`);
+    expect([...drawn.matchAll(/<button class="opt[^"]*" type="submit" name="option" value="(\d)">/g)].map((found) => found[1])).toEqual(["1", "2"]);
+    const pressed = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "2", back: `/agents/${planner}` });
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/agents/${planner}?done=answered`]);
+    // Answered, the card is gone from the page, and so is the row from Waiting on you.
+    expect(await (await browser.get(`/agents/${planner}`)).text()).not.toContain(`id="card-${card}"`);
+    expect(textOf(await (await browser.get("/agents")).text())).toContain("Nothing waits on a person.");
+    // A `back` that is not an agent's page is not followed.
+    expect(await (await browser.get(`/agents/${sessionId("c")}`)).text()).not.toContain('name="back"');
   });
 
   it("show an issue's pull request on top, name each page's kind, and let a merged one close its issue", async () => {

@@ -460,6 +460,14 @@ describe("the roadmap", () => {
     expect(map.active.find((epic) => epic.number === 110)?.stuck).toBe(0);
     expect(map.tiles).toMatchObject({ ready: [102], stuck: 0 });
     expect(map.tiles).not.toHaveProperty("firstStuckPull");
+
+    // Once that plan's build is in the start queue (#7187), nothing on the epic waits for a person's review, and the
+    // issue is still not offered as free to start.
+    await db.query("update console.agent_cards set state = 'answered', answered_by_login = $2, answered_at = $3 where id = $1", [card, OWNER.login, NOON]);
+    await db.query("insert into console.agent_queue (kind, issue, plan_id, by_github_id, by_login, position, state) select 'build', 111, plan_id, $2, $3, 0, 'waiting' from console.agent_cards where id = $1", [card, OWNER.id, OWNER.login]);
+    const after = (await roadmap(db, NOON)).active.find((epic) => epic.number === 110)?.next;
+    expect(after?.kind).not.toBe("review");
+    expect(after).not.toMatchObject({ kind: "start", issue: 111 });
   });
 
   it("draws at most 12 cards and 20 quiet rows unless all are asked for, and holds 500 issues under one epic", async () => {

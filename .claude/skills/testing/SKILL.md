@@ -67,21 +67,21 @@ in the last row; path-gated jobs are still required.
 | `api-tests` | `npm run test -w apps/api`, `npm run test:e2e -w apps/api`, `npm run test:ai-evals -w apps/api` |
 | `web-tests` (path-gated) | `npm run test -w apps/web`, plus `-w packages/hooks`, `-w packages/chat-core`. The job runs on any `packages/**` change |
 | `mobile-validate` | `npm run check:expo-sdk-line`, `npm run lint -w apps/mobile`, `npm run check-types -w apps/mobile`, `npm run test -w apps/mobile` and again with `TZ=Asia/Tokyo`. For `app.json` or dependency changes, or an edit to a file that requests an OS permission (the gate's `requestedBy` roster), run `npm run check:mobile-native-declarations` (it refuses to run while a generated `apps/mobile/ios` or `android` exists). For `app.json` or dependency changes, also run `npx expo prebuild --no-install --clean --platform all` in `apps/mobile`. For `app.json`, `app.config.js` or dependency changes, run `npm run check:mobile-native-version` (after `npm ci`; set `BASE_SHA=$(git merge-base origin/main HEAD)` to judge your change as CI does). When a change moves modules or touches a `@repo/*` package's exports, run `npx expo export --platform ios --output-dir /tmp/mobile-bundle` in `apps/mobile`; CI runs it before the packages are built, so a local `packages/*/dist` can hide a resolution failure ([`docs/mobile/testing.md` § Gotchas](../../../docs/mobile/testing.md#gotchas)) |
-| `api-docker-build` | `docker build -f apps/api/Dockerfile .` (CI also boots the image and probes `/health`) |
-| `api-contract-check` | `npm run check:api-contract` and `npm run check:api-breaking:shipped` (blocking once a shipped mobile build is listed; run `bash scripts/install-oasdiff.sh` first). CI also runs the advisory `check:api-breaking` against the PR base |
+| `api-docker-build` (path-gated) | `docker build -f apps/api/Dockerfile .` (CI also boots the image and probes `/health`) |
+| `api-contract-check` (path-gated) | `npm run check:api-contract` and `npm run check:api-breaking:shipped` (blocking once a shipped mobile build is listed; run `bash scripts/install-oasdiff.sh` first). CI also runs the advisory `check:api-breaking` against the PR base |
 | `dependency-cruiser` | `npm run check:dep-cruiser`, then `npm run check:dep-cruiser:rules`, which proves the `modules/` wiring rules still fire (the real tree gives them nothing to catch) |
 | `migration-safety` | `npm run check:migration-safety -- --base "$(git merge-base origin/main HEAD)" --head HEAD` |
 | `dependency-audit` | `npm run check:npm-audit`. Add `-- --soft-network` when offline. Fails on any high/critical advisory not in `scripts/npm-audit-allowlist.json` |
 | `secret-scan` | `npm run check:secrets -- --base "$(git merge-base origin/main HEAD)" --head HEAD` |
 | `ci-scripts-tests` | `npm run test:ci-scripts`. Its first step in CI is the hold guard, which has no local run: red with "On hold: #N carries parked" is the owner's hold, not a test failure |
-| `chapter-directory-seed` | `npm run check:chapter-directory-seed` |
+| `chapter-directory-seed` (path-gated) | `npm run check:chapter-directory-seed` |
 | `web-responsive-floor` (path-gated) | `npm run test:floor -w apps/web` (every dashboard route at 375px without horizontal scroll) |
 | `landing-fold` (path-gated) | `npm run test:fold -w apps/landing` (fold geometry; the widths each check measures are in [`fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts)'s header) |
 | `pglite-migrations` (path-gated) | `npm run check:pglite-migrations` (every migration from empty, plus the RLS posture), then `npm run check:role-lock-race` against local Supabase (role delete vs member-roles save on two real connections; CI applies the migrations to a `pgvector/pgvector:pg17` service container with `-- --apply-migrations`), then `npx vitest run lib/realtime/change-topics.spec.ts` in `apps/web` (the change-ping contract against the applied migrations) |
 | `web-production-build` | The Vercel-parity build below |
 | `packages-build` | `npx turbo run build --filter='./packages/*'` |
-| `changes` | Nothing to run locally. It computes the path filter for the path-gated jobs and is required because `web-tests` needs it |
-| Run in CI but not required | The advisory `migration-lock-safety` (`npm run check:migration-lock-safety`) and `duplicate-detection` (`npm run check:duplication`) |
+| `changes` | Nothing to run locally. It computes the path filter for the path-gated jobs and is required because they need it |
+| Run in CI but not required | The advisory `migration-lock-safety` (`npm run check:migration-lock-safety`) and `duplicate-detection` (`npm run check:duplication`), on PRs only, not in the merge queue |
 
 Mobile specs that assert calendar days must build dates with local-time constructors, not ISO
 strings ending in `Z`. CI runs in UTC and again in Asia/Tokyo so a timezone bug shows up in one of

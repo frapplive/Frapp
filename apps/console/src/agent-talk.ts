@@ -21,6 +21,7 @@ import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
 import { notStartable, type AnyKind } from "./starts.js";
 import { stateSentence, type PlanState, type StateSentence } from "./facts.js";
+import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
 export const NOTE_KINDS = ["progress", "question", "finding", "handoff"] as const;
@@ -385,8 +386,8 @@ export interface WorkingAgent extends SeenAgent {
   pull: Linked | null;
   /** The same pull request with its way to a merge. */
   pullAt: PullAt | null;
-  /** A plan its account posted on its issue that waits for a yes, and the card it was posted with while that is open. */
-  planWaiting: { id: number; card: number | null } | null;
+  /** A plan its account posted on its issue that has not been built, the card it was posted with while that is open, and where it stands (plan-standing.ts). */
+  planWaiting: { id: number; card: number | null; standing: PlanStanding } | null;
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: PlanState } | null;
   /** What the console started it for, matched by its session's link. */
@@ -414,9 +415,10 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     workOn(db, issues),
     pullsFor(db, { issues, branches }),
     seen.length
-      ? db.query<{ id: string | number; issue: number; state: PlanState; by_session: string | null; by_github_id: string | number; by_label: string; card: string | number | null }>(
-          "select p.id, p.issue, p.state, p.by_session, p.by_github_id, p.by_label, (select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card " +
-            "from console.agent_plans p where (p.issue = any($1::int[]) and p.state = 'waiting') or p.by_session = any($2::text[]) order by p.id desc",
+      ? db.query<StandingRecord & { id: string | number; issue: number; state: PlanState; by_session: string | null; by_github_id: string | number; by_label: string; card: string | number | null }>(
+          // Where each plan stands is read here, with the plans: no page makes another read for it.
+          `select p.id, p.issue, p.state, p.by_session, p.by_github_id, p.by_label, (select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card, ${STANDING_COLUMNS} ` +
+            `from console.agent_plans p ${STANDING_JOIN}where (p.issue = any($1::int[]) and p.state = 'waiting') or p.by_session = any($2::text[]) order by p.id desc`,
           [issues, ids],
         )
       : Promise.resolve({ rows: [] }),
@@ -429,14 +431,14 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     // The flag time a session is stuck after (facts.ts `stuckOf`), read once for every row.
     stallSettings(db),
   ]);
-  const waiting = new Map<string, { id: number; card: number | null }>();
+  const waiting = new Map<string, { id: number; card: number | null; standing: PlanStanding }>();
   const own = new Map<string, { id: number; state: PlanState }>();
   // Newest first, so the first one met is the one kept.
   // A waiting plan is its own account's to wait on: another account's plan on the same issue is answered by that account's person (cards.ts `mayAnswer`).
   const planKey = (issue: number, githubId: number, label: string) => `${issue}:${githubId}:${label}`;
   for (const plan of plans.rows) {
     const key = planKey(plan.issue, Number(plan.by_github_id), plan.by_label);
-    if (plan.state === "waiting" && !waiting.has(key)) waiting.set(key, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card) });
+    if (plan.state === "waiting" && !waiting.has(key)) waiting.set(key, { id: Number(plan.id), card: plan.card === null ? null : Number(plan.card), standing: standingOf(plan) });
     if (plan.by_session && !own.has(plan.by_session)) own.set(plan.by_session, { id: Number(plan.id), state: plan.state });
   }
   const made = new Map<string, { id: number; kind: AnyKind }>();

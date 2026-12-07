@@ -12,6 +12,7 @@ import { agentsOn, madeBy, sessionKey, type WorkingAgent } from "./agent-talk.js
 import { DEFAULT_FLAG_HOURS, isLive, LIVE_MINUTES, openPullState, START_WORD, type Symbol, type Who } from "./facts.js";
 import type { Db } from "./db.js";
 import type { InvestigateView } from "./investigate-view.js";
+import { standingWords, waitsForYes, type PlanStanding } from "./plan-standing.js";
 import type { StartRow, Starts } from "./starts.js";
 import type { Stall } from "./stalls.js";
 import type { PullAt, PullState, WorkState } from "./work.js";
@@ -220,8 +221,8 @@ export interface NowFacts {
   pulls: readonly PullAt[];
   /** `liveWork` for this issue. */
   live: readonly LiveWork[];
-  /** A plan on it that waits for a yes, and its open card. */
-  plan: { id: number; card: number | null } | null;
+  /** A plan on it that has not been built, its open card, and where it stands (plan-standing.ts); left out, it waits for a yes. */
+  plan: { id: number; card: number | null; standing?: PlanStanding } | null;
   /** What the stuck rule holds of it (stalls.ts). */
   stall: Stall | null;
   /** The account whose `claimed:` label it carries. */
@@ -238,7 +239,8 @@ const newest = (pulls: readonly PullAt[]) => [...pulls].sort((a, b) => b.number 
 /**
  * The line, first match wins (#6950): a pull request merged on a closed
  * issue; one in the merge queue; an open pull request; an agent live on it;
- * a merged pull request on an issue still open; a plan waiting for a yes; a
+ * a merged pull request on an issue still open; a plan waiting for a yes, or
+ * where its build stands once it was answered (plan-standing.ts); a
  * stuck claim; a pull request closed with nothing since; someone holding
  * it with nobody live; nobody on it.
  */
@@ -275,7 +277,13 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
   if (look?.kind === "investigate") return line("bad", "Open incident. Nobody is on it", "owner", { kind: "investigate" });
   if (merged) return line("wt", `#${merged.number} merged, and the issue is still open`, "person");
 
-  if (facts.plan) return line("wt", `Plan ${facts.plan.id} waits for a yes`, "person", { kind: "card", plan: facts.plan.id, card: facts.plan.card });
+  if (facts.plan) {
+    const said = standingWords(facts.plan.id, facts.plan.standing);
+    if (waitsForYes(facts.plan.standing)) return line(said.symbol, said.words, "person", { kind: "card", plan: facts.plan.id, card: facts.plan.card });
+    // Answered (#7187): its build is in the start queue, which waits on a free slot and on nobody; or it was closed with
+    // no build, and the plan can still be built from the Agents section's menu.
+    return line(said.symbol, facts.plan.standing?.kind === "no_build" ? `Plan ${facts.plan.id}: ${said.words.toLowerCase()}` : said.words, null, facts.plan.standing?.kind === "no_build" ? start : null);
+  }
 
   const stall = facts.stall && !facts.stall.releasedAt ? facts.stall : null;
   if (stall) {

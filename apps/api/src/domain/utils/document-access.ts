@@ -2,8 +2,8 @@
  * Who can see a Documents folder or file (#3642 piece 1, Paul 2026-11-16;
  * `spec/behavior/chapter-docs.md` § Who can see). Pure: callers resolve the
  * viewer (`ChapterDocumentService.viewerFor`) and the folders, and every read
- * path asks here, so the list, a single read, previews, Ask and attachments
- * can't decide differently.
+ * path asks here, so the list, a single read, Ask and attachments can't
+ * decide differently.
  *
  * A list is a chat channel's (`channel-access-lists.ts` in `@repo/validation`):
  * `null` is everyone who can open Documents, else `tier:`, `role:` and

@@ -4,11 +4,13 @@ import type { ActivityRow } from "@repo/hooks";
 
 /**
  * A channel's sign-up links in its menu (#5779), which Activity listed for
- * every channel until then. The panel reads Activity's own query; the rows'
- * actions are `activity-link-row.spec.tsx`'s, so the row is stubbed to its
- * contract: which row, whether Remove is offered, and the open callback.
+ * every channel until then. The panel reads the channel's own list (#5809),
+ * and takes the dots from Activity's kept copy; the rows' actions are
+ * `activity-link-row.spec.tsx`'s, so the row is stubbed to its contract:
+ * which row, whether Remove is offered, and the open callback.
  */
-const mockActivity = vi.fn();
+const mockLinks = vi.fn();
+const mockActivity = vi.fn((): { data: unknown } => ({ data: undefined }));
 const mockMarkRead = vi.fn();
 const mockPermissions = vi.fn(() => ({
   data: { permissions: [] as string[] },
@@ -16,7 +18,8 @@ const mockPermissions = vi.fn(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   return {
-    activityChannelLinks: actual.activityChannelLinks,
+    channelLinkRows: actual.channelLinkRows,
+    useChannelLinks: (channelId: string | null) => mockLinks(channelId),
     useActivity: () => mockActivity(),
     useActivityUnread: () => ({ markRead: mockMarkRead }),
     useMyPermissions: () => mockPermissions(),
@@ -38,6 +41,7 @@ vi.mock("@/components/activity/activity-link-row", () => ({
       <button type="button" onClick={() => onOpen?.(row)}>
         {`link:${row.link.id}:${canRemove ? "officer" : "member"}`}
       </button>
+      <span>{row.detail}</span>
     </li>
   ),
 }));
@@ -61,6 +65,12 @@ const link = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 const loaded = (links: unknown[]) => ({
+  data: links.map((one) => ({ state: null, ...(one as object) })),
+  isPending: false,
+  isError: false,
+});
+/** Activity's kept copy, holding these links (for their dots). */
+const activityWith = (links: unknown[]) => ({
   data: {
     needs_you: {
       tasks: [],
@@ -74,45 +84,45 @@ const loaded = (links: unknown[]) => ({
     needs_you_count: 0,
     unavailable: [],
   },
-  isPending: false,
-  isError: false,
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
   mockPermissions.mockReturnValue({ data: { permissions: [] } });
+  mockActivity.mockReturnValue({ data: undefined });
 });
 
-describe("ChannelLinksPanel (#5779)", () => {
-  it("lists only this channel's links", () => {
-    mockActivity.mockReturnValue(
+describe("ChannelLinksPanel (#5779, #5809)", () => {
+  it("lists the channel's links, its own and the member's Done and Hidden ones marked", () => {
+    mockLinks.mockReturnValue(
       loaded([
-        link(),
-        link({ id: "l2", channel_id: "c2", channel_name: "general" }),
-        link({ id: "l3", url: "https://forms.gle/xyz" }),
+        link({ posted_by: "me" }),
+        link({ id: "l2", state: "done" }),
+        link({ id: "l3", state: "hidden" }),
       ]),
     );
     render(<ChannelLinksPanel channelId="c1" />);
 
+    expect(mockLinks).toHaveBeenCalledWith("c1");
     expect(screen.getAllByRole("button").map((row) => row.textContent)).toEqual(
-      ["link:l1:member", "link:l3:member"],
+      ["link:l1:member", "link:l2:member", "link:l3:member"],
     );
+    expect(screen.getByText(/^Done · /)).toBeInTheDocument();
+    expect(screen.getByText(/^Hidden · /)).toBeInTheDocument();
   });
 
   it("offers Remove only to a channels:manage holder", () => {
     mockPermissions.mockReturnValue({
       data: { permissions: ["channels:manage"] },
     });
-    mockActivity.mockReturnValue(loaded([link()]));
+    mockLinks.mockReturnValue(loaded([link()]));
     render(<ChannelLinksPanel channelId="c1" />);
 
     expect(screen.getByText("link:l1:officer")).toBeInTheDocument();
   });
 
   it("says a channel has none, rather than drawing an empty list", () => {
-    mockActivity.mockReturnValue(
-      loaded([link({ channel_id: "c2", channel_name: "general" })]),
-    );
+    mockLinks.mockReturnValue(loaded([]));
     render(<ChannelLinksPanel channelId="c1" />);
 
     expect(screen.getByText(CHANNEL_LINKS_EMPTY)).toBeInTheDocument();
@@ -120,13 +130,13 @@ describe("ChannelLinksPanel (#5779)", () => {
   });
 
   it("says it is loading, and that a failed read failed, never that there are none", () => {
-    mockActivity.mockReturnValue({ data: undefined, isPending: true });
+    mockLinks.mockReturnValue({ data: undefined, isPending: true });
     const { unmount } = render(<ChannelLinksPanel channelId="c1" />);
     expect(screen.getByText("Loading links…")).toBeInTheDocument();
     expect(screen.queryByText(CHANNEL_LINKS_EMPTY)).toBeNull();
     unmount();
 
-    mockActivity.mockReturnValue({
+    mockLinks.mockReturnValue({
       data: undefined,
       isPending: false,
       isError: true,
@@ -139,8 +149,12 @@ describe("ChannelLinksPanel (#5779)", () => {
   });
 
   it("clears an unread link's dot when it is opened, and records nothing for a read one", () => {
+    mockLinks.mockReturnValue(
+      loaded([link(), link({ id: "l3", url: "https://forms.gle/xyz" })]),
+    );
+    // The dot is Activity's: l1 is unread there, l3 isn't.
     mockActivity.mockReturnValue(
-      loaded([
+      activityWith([
         link({ unread: true }),
         link({ id: "l3", url: "https://forms.gle/xyz", unread: false }),
       ]),
@@ -158,23 +172,18 @@ describe("ChannelLinksPanel (#5779)", () => {
   });
 });
 
-describe("useChannelLinkCount (#5779)", () => {
-  it("counts this channel's links once the read is in, and nothing before", () => {
-    mockActivity.mockReturnValue(
-      loaded([
-        link(),
-        link({ id: "l2", channel_id: "c2" }),
-        link({ id: "l3" }),
-      ]),
+describe("useChannelLinkCount (#5779, #5809)", () => {
+  it("counts the channel's own links once its read is in, and nothing before", () => {
+    mockLinks.mockReturnValue(
+      loaded([link(), link({ id: "l3", state: "done" })]),
     );
     expect(renderHook(() => useChannelLinkCount("c1")).result.current).toBe(2);
-    expect(renderHook(() => useChannelLinkCount("c9")).result.current).toBe(0);
     // No channel open: no row, so no count.
     expect(
       renderHook(() => useChannelLinkCount(null)).result.current,
     ).toBeUndefined();
 
-    mockActivity.mockReturnValue({ data: undefined, isPending: true });
+    mockLinks.mockReturnValue({ data: undefined, isPending: true });
     expect(
       renderHook(() => useChannelLinkCount("c1")).result.current,
     ).toBeUndefined();

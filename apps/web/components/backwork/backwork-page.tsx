@@ -82,7 +82,6 @@ import {
   TypeTag,
 } from "@/components/backwork/backwork-row-parts";
 import {
-  BACKWORK_LIST_CAP,
   NO_FILTERS,
   OPTION_FOR,
   filterOptions,
@@ -134,7 +133,7 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  * - **Search forgives typos** and covers every field a row shows, tags
  *   included, which the old box's placeholder promised and the server never
  *   did (#585). It runs on the client over the library the list endpoint
- *   returns; see `backwork-library.ts` for why, and for its row cap.
+ *   returns; see `backwork-library.ts` for why.
  * - **Rows you can tell apart**: a colored type tag, course code, professor,
  *   term, an icon per copy type, the date added, and an icon-only Download.
  * - **Rare tools behind a menu.** Each row's actions open on right-click and
@@ -261,10 +260,9 @@ function BackworkPageBody() {
     () => new Set(),
   );
 
-  // Unfiltered on purpose: the library comes back in one unpaginated response
-  // and every filter and search below runs on it in memory. Past
-  // `BACKWORK_LIST_CAP` rows the response is truncated, which the page says
-  // (#3525).
+  // Unfiltered on purpose: the library comes back whole in one response (the
+  // API reads it in pages, so nothing is cut at PostgREST's row cap) and every
+  // filter and search below runs on it in memory.
   const resourcesQuery = useBackworkResources();
   const departmentsQuery = useDepartments();
   const professorsQuery = useProfessors();
@@ -347,7 +345,6 @@ function BackworkPageBody() {
   // stale value never paints.
   if (applied !== filters && rows.length > 0) setFilters(applied);
   const narrowed = deferredQuery.trim() !== "" || hasActiveFilters(applied);
-  const truncated = rows.length >= BACKWORK_LIST_CAP;
 
   function setFilter(key: FilterKey, value: string | null) {
     setFilters((prev) => ({ ...prev, [key]: value }));
@@ -864,13 +861,6 @@ function BackworkPageBody() {
         />
         <DraftsWaitingNote />
       </Can>
-
-      {truncated ? (
-        <p className="text-caption text-muted-foreground" role="status">
-          Showing the newest {BACKWORK_LIST_CAP.toLocaleString("en-US")} files.
-          Search and filters look only at these for now.
-        </p>
-      ) : null}
 
       <section aria-label="Backwork files">
         {/*

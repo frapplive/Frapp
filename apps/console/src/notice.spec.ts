@@ -339,7 +339,7 @@ describe("the same press received twice", () => {
     // A card answered twice, even from two pages (two values): one answer, one start, and the second says so.
     const firstAnswer = await post("/inbox/1/answer", { option: "1" });
     const secondAnswer = await post("/inbox/1/answer", { option: "1" });
-    expect(firstAnswer.location).toBe("/inbox?done=answered");
+    expect(firstAnswer.location).toBe("/inbox?done=started&start=4");
     expect(secondAnswer.location).toBe("/inbox?done=answered&again=1");
     expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
     expect(textOf(await (await (await desk()).browser.get("/inbox?done=answered&again=1")).text())).toContain("Already answered");

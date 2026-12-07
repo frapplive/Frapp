@@ -5951,23 +5951,6 @@ export interface paths {
         patch: operations["ChapterDocumentController_updateType_v1"];
         trace?: never;
     };
-    "/v1/documents/previews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Inline preview links for up to 100 documents at once */
-        get: operations["ChapterDocumentController_previewUrls_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/documents/folders": {
         parameters: {
             query?: never;
@@ -6809,6 +6792,26 @@ export interface paths {
          * @description Idempotent. `spec/behavior/activity.md` § Snooze.
          */
         delete: operations["ActivityController_unsnooze_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activity/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the sign-up links posted in one channel
+         * @description A channel’s own Links list (#5809, `spec/behavior/activity.md` § Links): every sign-up link still showing in the channel, newest first, at most 100, with no 30-day window (the index holds messages from about 2026-10-12 on). Unlike Activity’s `links`, it keeps the caller’s own links, the ones they marked Done or Hidden (with `state`), and links in a channel an officer left out of Activity. It leaves out links an officer removed and links from members the caller blocked. `unread` is always false and `snoozed_until` always null here: those are Activity’s, so a client takes a row’s dot from `GET /v1/activity`. 404 for a channel the caller can’t read, as for one that doesn’t exist.
+         */
+        get: operations["ActivityController_listChannelLinks_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -8880,7 +8883,7 @@ export interface components {
             /** @description Process uptime in seconds */
             uptime: number;
             /**
-             * @description Deployed git SHA from RENDER_GIT_COMMIT: Render sets it on a git-backed service, and the image build stamps it on an image-backed one. Omitted when unset so local and CI do not invent a SHA.
+             * @description Deployed git SHA from DEPLOYED_GIT_COMMIT: the deploy job stamps it into the image and sets it on each Cloud Run revision. Omitted when unset so local and CI do not invent a SHA.
              * @example 0ca478e9105105ff7013834615eee81499813d0e
              */
             commit?: string;
@@ -8932,6 +8935,10 @@ export interface components {
         UpdateUserDto: {
             /** @description The member's name as their chapters see it. Trimmed; it may not be blank. */
             display_name?: string;
+            /** @description First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename. */
+            first_name?: string;
+            /** @description Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does. */
+            last_name?: string | null;
             /** @description An empty string clears it. */
             bio?: string;
             graduation_year?: number | null;
@@ -11035,6 +11042,10 @@ export interface components {
             updated_at: string;
             display_name: string;
             avatar_url: string | null;
+            /** @description First name (2026-12-07): everything but the last word of `display_name` unless the member set it. */
+            first_name: string | null;
+            /** @description Last name (2026-12-07): the last word of `display_name` unless the member set it; null for a one-word name. */
+            last_name: string | null;
             bio: string | null;
             graduation_year: number | null;
             major: string | null;
@@ -15154,11 +15165,6 @@ export interface components {
             /** @description New display position */
             sort_order?: number;
         };
-        DocumentPreviewUrlDto: {
-            id: string;
-            /** @description Inline signed URL, valid for an hour */
-            url: string;
-        };
         DocumentFolderDto: {
             id: string;
             chapter_id: string;
@@ -16363,6 +16369,59 @@ export interface components {
              */
             until: string;
         };
+        ChannelLinkDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The link as posted. Opens outside Frapp. */
+            url: string;
+            /**
+             * @description The link’s host, lower-cased and without `www.`.
+             * @example docs.google.com
+             */
+            host: string;
+            /**
+             * @description The linked page’s own name (a form’s or sheet’s title), read in the background after the link was posted. Null when the page had none worth showing (a private file’s sign-in page, or a page that names only the product) or has not been read yet: title the row by its kind instead.
+             * @example 5K volunteer shifts
+             */
+            title: string | null;
+            /**
+             * Format: uuid
+             * @description The chat message it was posted in, for “Open in chat”.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when the message is a thread reply, which the channel’s timeline doesn’t show: “Open in chat” opens this thread.
+             */
+            thread_root_id: string | null;
+            /** Format: uuid */
+            channel_id: string;
+            /** @description The channel’s name. A direct message’s is server-generated, so label those from `channel_type`. */
+            channel_name: string;
+            /** @enum {string} */
+            channel_type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+            /**
+             * Format: uuid
+             * @description Null for an imported author with no Frapp account.
+             */
+            posted_by: string | null;
+            /** @description Empty when the poster cannot be resolved. */
+            posted_by_name: string;
+            /** Format: date-time */
+            posted_at: string;
+            /** @description Whether the caller hasn’t opened it from Activity since it was posted (`POST /v1/activity/reads`). Always false while `unread_since` is null. */
+            unread: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`.
+             */
+            snoozed_until: string | null;
+            /**
+             * @description The caller’s Done or Hide on it (`PUT /v1/activity/links/{id}/state`); null when they marked neither. Such a link is still listed here, marked, though it has left their Activity.
+             * @enum {string|null}
+             */
+            state: "done" | "hidden" | null;
+        };
         SetActivityLinkStateDto: {
             /**
              * @description `done`: the caller filled it in. `hidden`: not chapter business for them. Either takes it off their own list only.
@@ -16894,7 +16953,7 @@ export interface components {
             /** @description True when the build named in X-Client-Version is below this deployment's minimum for its platform. The app then shows a blocking update screen. False whenever the header is missing, malformed, or names an unknown platform, and whenever no minimum is set. */
             update_required: boolean;
             /**
-             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform.
+             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.
              * @example https://apps.apple.com/app/id6812025642
              */
             update_url: string | null;
@@ -31600,37 +31659,6 @@ export interface operations {
             };
         };
     };
-    ChapterDocumentController_previewUrls_v1: {
-        parameters: {
-            query: {
-                /** @description Document ids, at most 100: the parameter repeated, or one comma-separated value */
-                ids: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentPreviewUrlDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     ChapterDocumentController_listFolders_v1: {
         parameters: {
             query?: never;
@@ -33475,6 +33503,44 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_listChannelLinks_v1: {
+        parameters: {
+            query: {
+                /** @description The channel whose links to list. */
+                channel_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelLinkDto"][];
+                };
+            };
+            /** @description No such channel, or one the caller can’t read. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

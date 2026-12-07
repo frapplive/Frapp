@@ -250,6 +250,55 @@ export const planStateOf = (stored: string): PlanState => ((PLAN_STATES as reado
 /** A yes is a plan that was built: a replaced plan was also decided, and is not one. */
 export const planApproved = (plan: { state: string; decidedAt: unknown }) => planStateOf(plan.state) === "built" && Boolean(plan.decidedAt);
 
+/**
+ * Where a plan that has not been built stands (#7187). A stored plan stays
+ * `waiting` from the moment it is posted until its build really starts, so
+ * that word alone cannot tell a plan nobody has answered from one whose build
+ * is in the start queue, or one answered with something that builds nothing.
+ * plan-standing.ts reads the columns and says what each kind means.
+ */
+export type PlanStanding =
+  | { kind: "waits" }
+  | { kind: "queued"; row: number; place: number }
+  | { kind: "held"; row: number }
+  | { kind: "starting"; row: number }
+  | { kind: "no_build" };
+
+/** What `standingOf` reads: the plan's build row in the start queue and its newest card (plan-standing.ts `STANDING_COLUMNS`). */
+export interface StandingRecord {
+  line_row: string | number | null;
+  line_state: string | null;
+  line_place: string | number | null;
+  card_state: string | null;
+  card_no_build: boolean | null;
+}
+
+/** Where a waiting plan stands, from the columns above. */
+export function standingOf(record: StandingRecord): PlanStanding {
+  const row = Number(record.line_row);
+  if (record.line_state === "waiting") return { kind: "queued", row, place: Math.max(1, Number(record.line_place ?? 1)) };
+  if (record.line_state === "starting") return { kind: "starting", row };
+  if (record.line_state === "held") return { kind: "held", row };
+  // A row waiting for a yes beside a card answered with no build is a build given back since (starts.ts `giveBack`): it needs a yes again.
+  if (record.card_state === "answered" && record.card_no_build === true && record.line_state !== "needs_yes") return { kind: "no_build" };
+  return { kind: "waits" };
+}
+
+export const WAITS: PlanStanding = { kind: "waits" };
+
+/** True when the plan waits on a person: nobody has said yes, or the yes has to be given again. */
+export const waitsForYes = (standing: PlanStanding | null | undefined) => (standing ?? WAITS).kind === "waits";
+
+/** The standing as a status symbol and a short label, the same on every page. */
+export function standingWords(plan: number, standing: PlanStanding | null | undefined): { words: string; symbol: "wt" | "hand" | "run" | "off" } {
+  const at = standing ?? WAITS;
+  if (at.kind === "queued") return { words: `Build queued, place ${at.place}`, symbol: "wt" };
+  if (at.kind === "held") return { words: "Build held in the queue", symbol: "hand" };
+  if (at.kind === "starting") return { words: "Build starting", symbol: "run" };
+  if (at.kind === "no_build") return { words: "Closed, no build", symbol: "off" };
+  return { words: `Plan ${plan} waits for a yes`, symbol: "wt" };
+}
+
 // ── Fixes and Stuck ──────────────────────────────────────────────────────────
 
 /** The jobs a fix start does on a pull request (#7052), as the start queue stores them. */
@@ -441,8 +490,8 @@ export interface StateFacts {
   issueState: WorkState | PullState | null;
   /** The pull request for its work (agent-talk.ts `pullOf`). */
   pull: PullAt | null;
-  /** A plan on its issue that waits for a yes. */
-  planWaiting: { id: number } | null;
+  /** A plan on its issue that has not been built, and where it stands (`PlanStanding`); left out, it waits for a yes. */
+  planWaiting: { id: number; standing?: PlanStanding } | null;
   /** The newest plan this session posted, whatever became of it. */
   ownPlan: { id: number; state: PlanState } | null;
   /** What the console started it for, when it was started from the console. */
@@ -467,7 +516,8 @@ function silentFor(lastSeenAt: Date, now: Date): string {
  * Whether nothing more is expected of the agent: its pull request merged or
  * closed, its issue closed, it checked in as done, it was a plan session
  * whose plan was built or replaced, or it has made no call for the flag time
- * with no open pull request. A row that waits on a person (a plan waiting
+ * with no open pull request, or its plan was answered with something that
+ * builds nothing. A row that waits on a person (a plan waiting
  * for a yes, a green pull request waiting on the merge, a blocked agent, one
  * that says it is done with no pull request found) never counts as
  * finished, however long since its last call.
@@ -485,17 +535,18 @@ export function isFinished(facts: StateFacts, now: Date): boolean {
  */
 export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   const said = sentenceOf(facts, now);
-  // Waiting on a person is never stuck, and neither is work that is over.
+  // Waiting on a person is never stuck, and neither is work that is over, nor a build that waits in the start queue.
   const waits = said.who === "person" || said.who === "owner";
   const stuck = said.finished
     ? null
     : stuckOf(
-        { agent: { claimed: true, excluded: false, waitsOn: waits ? "a person" : null, lastActivityAt: facts.lastSeenAt }, flagHours: facts.flagHours ?? DEFAULT_FLAG_HOURS, startable: facts.startable !== false, pull: facts.pull },
+        { agent: { claimed: true, excluded: false, waitsOn: waits ? "a person" : (said.waitsOn ?? null), lastActivityAt: facts.lastSeenAt }, flagHours: facts.flagHours ?? DEFAULT_FLAG_HOURS, startable: facts.startable !== false, pull: facts.pull },
         now,
       );
   const live = !said.finished && (facts.state === "working" || facts.state === "starting") && isLive(facts.lastSeenAt, now);
+  const { waitsOn: _slot, ...drawn } = said;
   return {
-    ...said,
+    ...drawn,
     now: said.finished ? "finished" : waits ? "waiting_on_you" : stuck ? "stuck" : "working",
     fix: stuck?.fix ?? null,
     end: said.finished && facts.kind === "build" ? (facts.pull ? { kind: "pull_request", number: facts.pull.number } : { kind: "ended_without_pull", reason: said.words }) : null,
@@ -504,7 +555,8 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   };
 }
 
-type Said = Pick<StateSentence, "words" | "symbol" | "tone" | "who" | "finished">;
+/** `waitsOn`: what it waits on that is neither a person nor this session (a free slot in the start queue), so it is never stuck. */
+type Said = Pick<StateSentence, "words" | "symbol" | "tone" | "who" | "finished"> & { waitsOn?: string };
 const sentence = (words: string, symbol: Symbol, tone: Tone, who: Who, finished: boolean): Said => ({ words, symbol, tone, who, finished });
 
 function sentenceOf(facts: StateFacts, now: Date): Said {
@@ -516,10 +568,24 @@ function sentenceOf(facts: StateFacts, now: Date): Said {
     const note = facts.note ? firstLine(facts.note) : "";
     return sentence(note ? `Blocked: ${note}` : "Blocked", "wt", "warn", "person", false);
   }
-  if (facts.planWaiting) return sentence(`Plan ${facts.planWaiting.id} waits for a yes`, "wt", "plain", "person", false);
+  const answered = facts.planWaiting && !waitsForYes(facts.planWaiting.standing) ? facts.planWaiting : null;
+  if (facts.planWaiting && !answered) return sentence(standingWords(facts.planWaiting.id, facts.planWaiting.standing).words, "wt", "plain", "person", false);
   if (pull && isOpenPull(pull)) {
     const open = openPullState(pull);
     return sentence(open.words, open.symbol, open.tone, open.who, false);
+  }
+  // Answered (#7187), and said only after an open pull request, which is what is happening now. A plan answered with no
+  // build stays `waiting` for good and is tied to every session of its account on the issue, so a session at work there
+  // keeps its own sentence below; any other is finished. A build in the start queue waits on a free slot, not on a person
+  // and not on this session, so its row is under Working however long since the session's last call.
+  const atWork = facts.state === "working" || facts.state === "starting";
+  if (answered && answered.standing?.kind !== "no_build") {
+    const said = standingWords(answered.id, answered.standing);
+    return { ...sentence(said.words, said.symbol, "plain", null, false), waitsOn: "a free slot" };
+  }
+  if (answered && !atWork && facts.state !== "done") {
+    const said = standingWords(answered.id, answered.standing);
+    return sentence(said.words, said.symbol, "plain", null, true);
   }
   if (facts.state === "done") return sentence("Done", "ok", "good", null, true);
   // A plan session is finished once its plan was built or replaced: the build is its own session.

@@ -21,11 +21,15 @@ import {
   type BirthdayVisibility,
   can,
   DISPLAY_NAME_MAX_LENGTH,
+  BLANK_NAME_REFUSAL,
   isDisplayNameLocked,
+  keepsTypedValue,
   NAME_LOCK_COPY,
+  nameParts,
   PROFILE_ALUMNI_SECTION,
   PROFILE_FIELD_COPY,
   showsAfterGraduation,
+  tooLongRefusal,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
@@ -65,6 +69,8 @@ type CurrentUser = {
   id?: string;
   email?: string | null;
   display_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
   bio?: string | null;
   avatar_url?: string | null;
   graduation_year?: number | null;
@@ -78,6 +84,17 @@ type CurrentUser = {
   birthday_year?: number | null;
   birthday_visibility?: BirthdayVisibility;
 };
+
+/**
+ * `user` with its first and last name filled from `display_name` when the
+ * response carries neither part (`nameParts`), so the form never opens blank
+ * for a member who has a name. A part the member left empty stays empty.
+ */
+function withNameParts(user: CurrentUser): CurrentUser {
+  if (user.first_name || user.last_name) return user;
+  const { first, last } = nameParts(user);
+  return { ...user, first_name: first, last_name: last };
+}
 
 /**
  * `/profile`: who you are in the directory. Name, photo, phone, major, year,
@@ -126,6 +143,8 @@ export function ProfilePanel() {
   const [profileDraft, setProfileDraft] = useState<CurrentUser>({});
   // Set on a submit the phone refused, cleared when the member edits it
   // (validate on submit, not per keystroke: components.md § Text input).
+  // The refusal to show under First name, or null.
+  const [nameError, setNameError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState(false);
   const [yearError, setYearError] = useState(false);
   // Set on a submit with half a birthday, or a day its month lacks (#4959).
@@ -138,7 +157,7 @@ export function ProfilePanel() {
 
   useEffect(() => {
     if (!userQuery.data) return;
-    const loaded = userQuery.data as CurrentUser;
+    const loaded = withNameParts(userQuery.data as CurrentUser);
     // The Phone field shows the stored number formatted (#5798). Seeding it
     // formatted, and comparing re-seeds the same way, keeps a stored
     // `+15185550142` from reading as an edit the member made.
@@ -152,9 +171,11 @@ export function ProfilePanel() {
       // Keep what the member has typed and not saved. A photo change refetches
       // this payload mid-edit (#732), as does a window-focus refetch, and a
       // wholesale re-seed would drop their unsaved name or bio without a word.
+      // A stray space alone follows a value another device saved, so Save
+      // can't write the old one back over it (`keepsTypedValue`, #3392).
       const merged: CurrentUser = { ...next };
       for (const key of Object.keys(draft) as (keyof CurrentUser)[]) {
-        if (draft[key] !== previous[key]) {
+        if (keepsTypedValue(draft[key], previous[key], next[key])) {
           (merged as Record<string, unknown>)[key] = draft[key];
         }
       }
@@ -216,11 +237,23 @@ export function ProfilePanel() {
     event.preventDefault();
     // Only what the member changed (`profileSaveBody`), so a value stored
     // before a limit never refuses an unrelated edit.
-    const saved = (userQuery.data ?? {}) as CurrentUser;
+    const saved = withNameParts((userQuery.data ?? {}) as CurrentUser);
     const body = profileSaveBody(saved, profileDraft);
     // A locked name is shown, never sent (#5801).
-    if (nameLocked) delete body.display_name;
+    if (nameLocked) {
+      delete body.display_name;
+      delete body.first_name;
+      delete body.last_name;
+    }
     const problem = profileSaveProblem(body, profileDraft);
+    if (problem?.field === "displayName") {
+      setNameError(BLANK_NAME_REFUSAL);
+      return;
+    }
+    if (problem?.field === "nameTooLong") {
+      setNameError(tooLongRefusal("your name", DISPLAY_NAME_MAX_LENGTH));
+      return;
+    }
     if (problem?.field === "phone") {
       setPhoneError(true);
       return;
@@ -382,34 +415,77 @@ export function ProfilePanel() {
         >
           <form className="space-y-4" onSubmit={handleProfileSubmit}>
             <div className="grid gap-2">
-              <Label htmlFor="display-name">
-                {PROFILE_FIELD_COPY.displayName.label}
-              </Label>
               {/*
-                Locked by the chapter (#5801): the stored name, read-only, with
-                the fact that officers set it. The save sends only changed
-                fields, so a locked name is never sent.
+                First and last name (2026-12-07): two fields, saved together,
+                and the name the chapter sees is the two joined. Locked by the
+                chapter (#5801): the stored parts, read-only, with the fact
+                that officers set them. The save sends only changed fields, so
+                a locked name is never sent.
               */}
-              <Input
-                id="display-name"
-                maxLength={DISPLAY_NAME_MAX_LENGTH}
-                value={
-                  nameLocked
-                    ? ((userQuery.data as CurrentUser | undefined)
-                        ?.display_name ?? "")
-                    : (profile.display_name ?? "")
-                }
-                readOnly={nameLocked}
-                aria-describedby={nameLocked ? "display-name-hint" : undefined}
-                className={nameLocked ? "text-muted-foreground" : undefined}
-                onChange={(event) =>
-                  setProfileDraft((prev) => ({
-                    ...prev,
-                    display_name: event.target.value,
-                  }))
-                }
-                placeholder={PROFILE_FIELD_COPY.displayName.placeholder}
-              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["first_name", "last_name"] as const).map((field) => {
+                  const id =
+                    field === "first_name" ? "first-name" : "last-name";
+                  const copy =
+                    field === "first_name"
+                      ? PROFILE_FIELD_COPY.firstName
+                      : PROFILE_FIELD_COPY.lastName;
+                  const stored = withNameParts(
+                    (userQuery.data ?? {}) as CurrentUser,
+                  )[field];
+                  const invalid =
+                    field === "first_name" && nameError !== null && !nameLocked;
+                  return (
+                    <div key={field} className="grid gap-2">
+                      <Label htmlFor={id}>{copy.label}</Label>
+                      <Input
+                        id={id}
+                        maxLength={DISPLAY_NAME_MAX_LENGTH}
+                        autoComplete={
+                          field === "first_name" ? "given-name" : "family-name"
+                        }
+                        value={
+                          nameLocked ? (stored ?? "") : (profile[field] ?? "")
+                        }
+                        readOnly={nameLocked}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={
+                          nameLocked
+                            ? "display-name-hint"
+                            : invalid
+                              ? "display-name-error"
+                              : undefined
+                        }
+                        className={
+                          nameLocked ? "text-muted-foreground" : undefined
+                        }
+                        onChange={(event) => {
+                          setNameError(null);
+                          setProfileDraft((prev) => ({
+                            ...prev,
+                            [field]: event.target.value,
+                          }));
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              {/*
+                A cleared first name, or a name too long once its parts are
+                joined, is refused here, on Save, in the API's own words
+                (#3392); the phone's Edit sheet also refuses both before
+                sending.
+              */}
+              {nameError && !nameLocked ? (
+                <p
+                  id="display-name-error"
+                  role="alert"
+                  className="text-caption text-destructive-text"
+                >
+                  {nameError}
+                </p>
+              ) : null}
               {nameLocked ? (
                 <p
                   id="display-name-hint"

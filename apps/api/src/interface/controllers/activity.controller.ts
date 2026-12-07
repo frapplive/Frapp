@@ -16,6 +16,7 @@ import {
   ApiBearerAuth,
   ApiExtraModels,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiBadRequestResponse,
@@ -25,6 +26,7 @@ import { ActivityService } from '../../application/services/activity.service';
 import { ActivityGivenService } from '../../application/services/activity-given.service';
 import type { ActivityGiven } from '../../application/services/activity-given.service';
 import { ActivityLinkService } from '../../application/services/activity-link.service';
+import type { ChannelLink } from '../../application/services/activity-link.service';
 import type {
   ActivityArchive,
   ActivityNow,
@@ -63,6 +65,8 @@ import {
   ActivityTaskItemTaskDto,
   ActivityQueryDto,
   ActivityWeekQueryDto,
+  ChannelLinkDto,
+  ChannelLinksQueryDto,
   MarkActivityReadDto,
   SetActivityLinkStateDto,
   SnoozeActivityItemDto,
@@ -333,6 +337,24 @@ export class ActivityController {
       kind: item.kind,
       item_id: item.item_id,
     });
+  }
+
+  @Get('links')
+  @ApiOperation({
+    summary: 'List the sign-up links posted in one channel',
+    description:
+      'A channel’s own Links list (#5809, `spec/behavior/activity.md` § Links): every sign-up link still showing in the channel, newest first, at most 100, with no 30-day window (the index holds messages from about 2026-10-12 on). Unlike Activity’s `links`, it keeps the caller’s own links, the ones they marked Done or Hidden (with `state`), and links in a channel an officer left out of Activity. It leaves out links an officer removed and links from members the caller blocked. `unread` is always false and `snoozed_until` always null here: those are Activity’s, so a client takes a row’s dot from `GET /v1/activity`. 404 for a channel the caller can’t read, as for one that doesn’t exist.',
+  })
+  @ApiOkResponse({ type: ChannelLinkDto, isArray: true })
+  @ApiNotFoundResponse({
+    description: 'No such channel, or one the caller can’t read.',
+  })
+  async listChannelLinks(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Query() query: ChannelLinksQueryDto,
+  ): Promise<ChannelLink[]> {
+    return this.linkService.listForChannel(chapterId, userId, query.channel_id);
   }
 
   @Put('links/:id/state')

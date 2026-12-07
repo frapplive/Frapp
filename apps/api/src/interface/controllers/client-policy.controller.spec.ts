@@ -6,7 +6,6 @@ import { ClientPolicyModule } from '../../modules/client-policy/client-policy.mo
 import {
   PRODUCTION_NATIVE_APP,
   STAGING_NATIVE_APP,
-  STAGING_TESTFLIGHT_URL,
   STORE_LISTING_URLS,
 } from '@repo/validation';
 import { STAGING_APP_BUILD_REPOSITORY } from '#domain/repositories/staging-app-build.repository.interface';
@@ -29,6 +28,9 @@ describe('GET /v1/client-policy', () => {
   let app: INestApplication;
   const saved = process.env.MOBILE_MIN_VERSION_IOS;
   const savedNodeEnv = process.env.NODE_ENV;
+  const savedUpdateUrl = process.env.MOBILE_UPDATE_URL_IOS;
+  // Staging's own TestFlight link, a staging setting rather than code.
+  const STAGING_TESTFLIGHT_URL = 'https://testflight.apple.com/join/example';
   // Frapp Staging's installable builds (#6487): staging publishes for
   // 0.15.0+27's runtime, so 0.14.0+23 is stranded.
   const row = (build: number, version: string, runtime: string) => ({
@@ -64,6 +66,8 @@ describe('GET /v1/client-policy', () => {
     else process.env.MOBILE_MIN_VERSION_IOS = saved;
     if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = savedNodeEnv;
+    if (savedUpdateUrl === undefined) delete process.env.MOBILE_UPDATE_URL_IOS;
+    else process.env.MOBILE_UPDATE_URL_IOS = savedUpdateUrl;
   });
 
   afterAll(async () => {
@@ -93,6 +97,7 @@ describe('GET /v1/client-policy', () => {
 
   it('tells a stranded Frapp Staging build to update, on staging only', async () => {
     delete process.env.MOBILE_MIN_VERSION_IOS;
+    process.env.MOBILE_UPDATE_URL_IOS = STAGING_TESTFLIGHT_URL;
     process.env.NODE_ENV = 'staging';
     const staging = await request(app.getHttpServer())
       .get('/v1/client-policy')
@@ -114,6 +119,7 @@ describe('GET /v1/client-policy', () => {
   // own build numbers.
   it('leaves another app talking to staging alone', async () => {
     delete process.env.MOBILE_MIN_VERSION_IOS;
+    process.env.MOBILE_UPDATE_URL_IOS = STAGING_TESTFLIGHT_URL;
     process.env.NODE_ENV = 'staging';
     const res = await request(app.getHttpServer())
       .get('/v1/client-policy')

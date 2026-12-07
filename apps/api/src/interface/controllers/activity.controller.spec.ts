@@ -32,6 +32,7 @@ describe('ActivityController', () => {
   const recapService = { getRecap: jest.fn() };
   const givenService = { getGiven: jest.fn() };
   const linkService = {
+    listForChannel: jest.fn().mockResolvedValue([]),
     setState: jest.fn(),
     clearState: jest.fn(),
     setRemoved: jest.fn(),
@@ -354,6 +355,22 @@ describe('ActivityController', () => {
         'chapter-1',
         'user-1',
         LINK,
+      );
+    });
+
+    it('lists one channel’s links for the caller, open to any member (#5809)', async () => {
+      expect(
+        Reflect.getMetadata(PERMISSIONS_KEY, controller.listChannelLinks),
+      ).toBeUndefined();
+
+      await controller.listChannelLinks('chapter-1', 'user-1', {
+        channel_id: 'channel-1',
+      });
+
+      expect(linkService.listForChannel).toHaveBeenCalledWith(
+        'chapter-1',
+        'user-1',
+        'channel-1',
       );
     });
 

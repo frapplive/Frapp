@@ -4,7 +4,6 @@
  * issue's page is told about the agents and notes on it.
  */
 
-import { openGaps } from "../gaps.js";
 import { connectedUsage } from "../usage.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -16,12 +15,18 @@ import { NotValid } from "../github-act.js";
 import type { Session } from "../sessions.js";
 import { underEpic, type Item } from "../work.js";
 import { agentHref, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
+import { cardSection } from "./card-pages.js";
+import type { Cards } from "../cards.js";
+import type { ConsoleConfig } from "../config.js";
+import { personFor } from "../home.js";
 import { done, refusedFor } from "./notice.js";
 import type { Viewer } from "./pages.js";
 
 /** What these pages need of the server they sit in. */
 interface ViewHost {
+  config: Pick<ConsoleConfig, "allowlist">;
   db: Db;
+  cards: Pick<Cards, "get">;
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
   redirect(response: ServerResponse, location: string): void;
@@ -70,9 +75,12 @@ export function createAgentViews(host: ViewHost) {
       sameWork(db, agent, now()),
     ]);
     const { problem, ...typed } = said;
+    // Its plan's card, while that still waits for a yes (#7187): the plan's words and the choices, answered here.
+    const open = agent.planWaiting?.card ? await host.cards.get(agent.planWaiting.card) : null;
+    const card = open?.state === "open" ? cardSection(open, { session, person: personFor(host.config, session), now: now(), back: agentHref(agent) }) : undefined;
     // What was not sent is said in the frame's notice line (notice.ts); what was typed stays in the box.
     const viewer: Viewer = refusedFor(session, problem);
-    send(response, status, agentViewPage(viewer, { agent, notes: written, messages, calls: called, earlier, now: now(), ...typed }));
+    send(response, status, agentViewPage(viewer, { agent, notes: written, messages, calls: called, earlier, now: now(), ...typed, ...(card ? { card } : {}) }));
     return true;
   }
 
@@ -83,8 +91,8 @@ export function createAgentViews(host: ViewHost) {
       const posting = request.method === "POST";
       if (path === "/agents" && !posting) {
         const view = url.searchParams.get("view") === "epic" ? "epic" : "groups";
-        const [agents, gaps, usage] = await Promise.all([agentsAtWork(db, now()), openGaps(db), usageNow()]);
-        send(response, 200, agentsPage(session, agents, now(), view, gaps, usage));
+        const [agents, usage] = await Promise.all([agentsAtWork(db, now()), usageNow()]);
+        send(response, 200, agentsPage(session, agents, now(), view, usage));
         return true;
       }
       const one = /^\/agents\/([A-Za-z0-9_-]{43})(\/message)?$/.exec(path);

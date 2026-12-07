@@ -135,17 +135,21 @@ function useInvalidateDocumentFolders() {
   };
 }
 
+/**
+ * Makes a folder: at the top level (`chapter_docs:manage`), or, with
+ * `inside_folder_id`, inside a folder the member may add a file to (#6605,
+ * `chapter-docs.md` § Folder levels). One made inside another is named
+ * under it ("Rush / Flyers" from "Flyers") and starts with its lists, so
+ * `who_can_see` isn't sent with it.
+ */
 export function useCreateDocumentFolder() {
   const client = useFrappClient();
   const invalidate = useInvalidateDocumentFolders();
   return useMutation({
     mutationKey: ["documents", "create-document-folder"],
-    mutationFn: async (body: {
-      name: string;
-      sort_order?: number;
-      /** `null` or absent is everyone (#3642 piece 1). */
-      who_can_see?: string[] | null;
-    }) => {
+    mutationFn: async (
+      body: components["schemas"]["CreateDocumentFolderDto"],
+    ) => {
       const { data, error } = await client.POST("/v1/documents/folders", {
         body,
       });
@@ -153,6 +157,39 @@ export function useCreateDocumentFolder() {
       return data;
     },
     onSuccess: invalidate,
+  });
+}
+
+/**
+ * Sets who can see, edit and manage a folder (#6605, § Folder levels; board
+ * R4Access): the three lists together, for someone who can manage it.
+ * `who_can_see: null` is "Everyone else: Can view". With
+ * `include_folders_inside`, the folders inside that held the same lists
+ * take the new ones, and the answer counts those and the ones that kept
+ * their own, so a screen can say "Covers the 6 folders inside".
+ *
+ * A 409 means the lists changed since they were read: nothing was saved,
+ * and the folders are re-read either way.
+ */
+export function useSetFolderLevels() {
+  const client = useFrappClient();
+  const invalidate = useInvalidateDocumentFolders();
+  return useMutation({
+    mutationKey: ["documents", "set-folder-levels"],
+    mutationFn: async ({
+      id,
+      ...body
+    }: {
+      id: string;
+    } & components["schemas"]["SetDocumentFolderAccessDto"]) => {
+      const { data, error } = await client.PUT(
+        "/v1/documents/folders/{id}/access",
+        { params: { path: { id } }, body },
+      );
+      if (error) throw error;
+      return data;
+    },
+    onSettled: invalidate,
   });
 }
 
@@ -296,6 +333,30 @@ export function useUpdateDocument() {
   });
 }
 
+/**
+ * Moves up to 200 files into one folder, or to the top level with
+ * `folder: null` (`POST /v1/documents/move`, `chapter-docs.md` § Rename and
+ * move). All or none: one file the member may not move, or a copy from the
+ * connected Drive folder, refuses the whole move in a member's words. It
+ * answers the files as moved; one deleted meanwhile is left out.
+ */
+export function useMoveDocuments() {
+  const client = useFrappClient();
+  const invalidate = useInvalidateDocumentFolders();
+  return useMutation({
+    mutationKey: ["documents", "move-documents"],
+    mutationFn: async (body: components["schemas"]["MoveDocumentsDto"]) => {
+      const { data, error } = await client.POST("/v1/documents/move", {
+        body,
+      });
+      if (error) throw error;
+      return data;
+    },
+    // Folders too: a move into a new name makes that folder.
+    onSuccess: invalidate,
+  });
+}
+
 export function useDeleteDocumentFolder() {
   const client = useFrappClient();
   const invalidate = useInvalidateDocumentFolders();
@@ -396,52 +457,6 @@ export function useDeleteDocumentType() {
       return data;
     },
     onSuccess: invalidate,
-  });
-}
-
-/** Ids one `GET /v1/documents/previews` signs; the API refuses more. */
-const DOCUMENT_PREVIEW_BATCH = 100;
-
-/**
- * Inline preview links for the web Documents grid (#4647), as a map from
- * document id to signed URL. One request per hundred ids, rather than a
- * `useDocument` per tile: the grid spends a read or two of the member's read
- * budget, records no `document-viewed` event (a tile coming into view isn't a
- * member opening a file), and the links stay put when an upload or delete
- * invalidates `["documents"]`, so photos aren't downloaded again.
- *
- * The links last an hour, so the cache keeps them 50 minutes and doesn't
- * refetch on window focus. A tile whose id is missing from the map (storage
- * couldn't sign it) shows its type glyph.
- */
-export function useDocumentPreviews(
-  ids: readonly string[],
-  options?: { enabled?: boolean },
-) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  const sorted = [...new Set(ids)].sort();
-  return useQuery({
-    queryKey: ["document-previews", chapterId, sorted.join(",")],
-    queryFn: async ({ signal }) => {
-      const urls = new Map<string, string>();
-      for (let i = 0; i < sorted.length; i += DOCUMENT_PREVIEW_BATCH) {
-        const batch = sorted.slice(i, i + DOCUMENT_PREVIEW_BATCH);
-        const { data, error } = await client.GET("/v1/documents/previews", {
-          signal,
-          params: { query: { ids: batch } },
-        });
-        if (error) throw error;
-        for (const { id, url } of data) urls.set(id, url);
-      }
-      return urls;
-    },
-    staleTime: 50 * 60_000,
-    gcTime: 60 * 60_000,
-    refetchOnWindowFocus: false,
-    // A narrower or wider list keeps the links it had while the next set signs.
-    placeholderData: (previous) => previous,
-    enabled: sorted.length > 0 && (options?.enabled ?? true),
   });
 }
 

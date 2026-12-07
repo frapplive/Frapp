@@ -15,26 +15,17 @@ import {
   withNumeralVariants,
   type FuzzyResult,
 } from "@repo/hooks/fuzzy-match";
-import { POSTGREST_MAX_ROWS } from "@repo/hooks/document-library";
 
 /**
  * The `/backwork` library's search, filters and ordering, kept free of React
  * so they can be tested on plain rows.
  *
  * All of it runs on the client: `GET /v1/backwork` returns the chapter's
- * library in one unpaginated response, so once it has loaded, a filter or a
- * keystroke re-ranks what is already in memory instead of asking the server
- * again. That response is capped at `BACKWORK_LIST_CAP` rows, newest first;
- * past it the page says it is showing only the newest files.
+ * whole library in one response (the API reads it in pages, so a library past
+ * PostgREST's 1,000-row `max_rows` comes back complete), so once it has
+ * loaded, a filter or a keystroke re-ranks what is already in memory instead
+ * of asking the server again.
  */
-
-/**
- * PostgREST's `max_rows` (`supabase/config.toml`, and Supabase's hosted
- * default). The list query has no `.range()`, so a library longer than this
- * comes back as its newest rows with no signal; a response this long is
- * treated as truncated.
- */
-export const BACKWORK_LIST_CAP = POSTGREST_MAX_ROWS;
 
 export type BackworkResource = {
   id: string;
