@@ -1816,6 +1816,20 @@ describe("BackworkPage library (2026-11-05 redesign)", () => {
     expect(mockDeleteResource).not.toHaveBeenCalled();
   });
 
+  // The API pages the library, so a response past PostgREST's 1,000-row cap is
+  // complete (#3525): the page counts every file and claims no cut-off.
+  // Rendering 1,001 rows takes a few seconds in jsdom, so this test gets a
+  // longer budget than vitest's 5s default.
+  it("counts every file in a library past 1,000 and says nothing is cut off", () => {
+    resourcesQuery.data = Array.from({ length: 1001 }, (_, i) => ({
+      ...RESOURCE,
+      id: `bw-${i}`,
+    }));
+    render(<BackworkPage />);
+    expect(screen.getByText("1001 files")).toBeInTheDocument();
+    expect(screen.queryByText(/showing the newest/i)).not.toBeInTheDocument();
+  }, 20_000);
+
   it("keeps each download's spinner until that download finishes", async () => {
     const user = userEvent.setup();
     const open = vi.spyOn(window, "open").mockImplementation(() => null);

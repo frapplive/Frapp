@@ -133,7 +133,7 @@ import { ResourcesViews } from "@/components/documents/resources-views";
  * - **Search forgives typos** and covers every field a row shows, tags
  *   included, which the old box's placeholder promised and the server never
  *   did (#585). It runs on the client over the library the list endpoint
- *   returns; see `backwork-library.ts` for why, and for its row cap.
+ *   returns; see `backwork-library.ts` for why.
  * - **Rows you can tell apart**: a colored type tag, course code, professor,
  *   term, an icon per copy type, the date added, and an icon-only Download.
  * - **Rare tools behind a menu.** Each row's actions open on right-click and

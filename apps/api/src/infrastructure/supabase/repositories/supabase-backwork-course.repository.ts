@@ -7,6 +7,7 @@ import type {
 } from '#domain/repositories/backwork.repository.interface';
 import { BackworkCourse } from '#domain/entities/backwork.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllPages } from '../supabase.utils';
 
 /** The database's `course_key`: the course number trimmed and lowercased. */
 function courseKey(courseNumber: string): string {
@@ -21,13 +22,20 @@ export class SupabaseBackworkCourseRepository implements IBackworkCourseReposito
   ) {}
 
   async findByChapter(chapterId: string): Promise<BackworkCourse[]> {
-    const { data, error } = await this.supabase
-      .from('backwork_courses')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('course_key', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    // Paged: PostgREST cuts a response at 1,000 rows with no error, and
+    // `/backwork` joins every file to this list, so a row past the cut would
+    // drop out of its search and filters (#3525). `id` makes the order total.
+    return fetchAllPages(
+      (from, to) =>
+        this.supabase
+          .from('backwork_courses')
+          .select('*')
+          .eq('chapter_id', chapterId)
+          .order('course_key', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
   }
 
   async findByDepartment(

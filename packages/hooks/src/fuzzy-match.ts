@@ -2,8 +2,8 @@
  * Typo-tolerant word matching for lists the page already holds in memory.
  *
  * Built for `/backwork`, whose `GET /v1/backwork` returns the chapter's
- * library in one unpaginated response (capped at PostgREST's `max_rows`, which
- * the page surfaces): once the rows are on the client, matching them here is
+ * whole library in one response (the API reads it in pages): once the rows
+ * are on the client, matching them here is
  * instant and can forgive typos, which the server's `websearch` full-text
  * library's `?search=` (a case-insensitive substring match, #1357) and global
  * search (`spec/behavior/search.md` § MVP defaults) cannot. It is not a
