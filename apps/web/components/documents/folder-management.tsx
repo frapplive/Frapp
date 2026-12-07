@@ -22,6 +22,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { useConfirmDialog } from "@/components/shared/confirm-dialog";
+import { useOpenerFocus } from "@/components/shared/dialog-opener-focus";
 import {
   useGatedDialog,
   type SubscriptionGate,
@@ -359,15 +360,22 @@ export function FolderDialog({
     handleSaveFolder,
   } = management;
   const access = useDocumentAccessChoices(folderDialog.open);
+  const returnFocus = useOpenerFocus(folderDialog.open);
 
   /*
     Controlled with no `DialogTrigger` — it is opened from any of the
     per-folder rename buttons or the header's New folder button, so there is
-    no single trigger element to wrap.
+    no single trigger element to wrap. Focus goes back to whichever opened it
+    (#5595), unless the gate already sent it to its notice.
   */
   return (
     <Dialog {...folderDialog.dialogProps}>
-      <DialogContent {...folderDialog.contentProps}>
+      <DialogContent
+        onCloseAutoFocus={(event) => {
+          folderDialog.contentProps.onCloseAutoFocus(event);
+          returnFocus(event);
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {folderDraft.id ? "Edit folder" : "New folder"}
