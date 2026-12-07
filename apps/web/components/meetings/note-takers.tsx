@@ -23,6 +23,7 @@ import {
   meetingWhenLabel,
   notesSaveStatusLine,
   type NotesSaveStatus,
+  minutesLines,
 } from "@repo/validation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -144,10 +145,6 @@ export function useNotesAutosave(meetingId: string, initial: string) {
   };
 }
 
-function linesIn(text: string): number {
-  return text.split(/\r?\n/).filter((line) => line.trim().length > 0).length;
-}
-
 /**
  * Every source the author's draft reads, under the notes box: the other
  * note-takers' notes and the recording's transcript, each readable in place,
@@ -250,7 +247,7 @@ export function NoteTakersList({
         ...(taker.added ? [MEETING_NOTE_TAKERS_COPY.added] : []),
       ],
       detail: taker.notes.trim()
-        ? MEETING_NOTE_TAKERS_COPY.lines(linesIn(taker.notes))
+        ? MEETING_NOTE_TAKERS_COPY.lines(minutesLines(taker.notes))
         : MEETING_NOTE_TAKERS_COPY.noNotesYet,
       text: taker.notes.trim() ? taker.notes : null,
       held: taker.held === "consent_required",
@@ -262,7 +259,7 @@ export function NoteTakersList({
             key: "recording",
             name: MEETING_NOTE_TAKERS_COPY.recording,
             chips: [],
-            detail: `${MEETING_NOTE_TAKERS_COPY.recordingWhat(recording?.speaker_count ?? null)}, ${MEETING_NOTE_TAKERS_COPY.lines(linesIn(transcript))}`,
+            detail: `${MEETING_NOTE_TAKERS_COPY.recordingWhat(recording?.speaker_count ?? null)}, ${MEETING_NOTE_TAKERS_COPY.lines(minutesLines(transcript))}`,
             text: transcript,
             held: false,
             removable: false,

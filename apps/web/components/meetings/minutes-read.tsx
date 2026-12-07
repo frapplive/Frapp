@@ -26,6 +26,7 @@ import {
   type MeetingTabledItem,
   type MinutesJump,
   type MinutesNoteLine,
+  minutesAttendeeGroups,
 } from "@repo/validation";
 import { InlineNote } from "@/components/shared/inline-note";
 import { Badge } from "@/components/ui/badge";
@@ -591,11 +592,7 @@ export function Attendees({
   if (!hasAttendees(meeting)) {
     return <InlineNote>{MEETING_COPY.attendeesNone}</InlineNote>;
   }
-  const groups = [
-    { label: MEETING_LIST_COPY.present, ids: attendees.present },
-    { label: MEETING_LIST_COPY.late, ids: attendees.late },
-    { label: MEETING_LIST_COPY.excused, ids: attendees.excused },
-  ].filter((group) => group.ids.length > 0);
+  const groups = minutesAttendeeGroups(attendees);
   return (
     <dl className="space-y-2 text-sm">
       {groups.map((group) => (

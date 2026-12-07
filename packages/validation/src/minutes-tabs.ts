@@ -7,9 +7,8 @@ import type {
 } from "./meetings";
 import {
   minutesActionRows,
-  minutesLines,
   minutesReadSections,
-  minutesTopics,
+  minutesSectionCount,
   type MinutesActionRow,
 } from "./minutes-read";
 
@@ -140,12 +139,7 @@ export function minutesNotesLayout(
     .map((key) => ({
       key,
       label: minutesTabSectionLabel(key),
-      count:
-        key === "announcements"
-          ? minutesLines(content.announcements)
-          : key === "discussion_log"
-            ? minutesTopics(content.discussion_log).length
-            : null,
+      count: minutesSectionCount(content, key),
     }));
   if (hasTranscript) {
     rows.push({

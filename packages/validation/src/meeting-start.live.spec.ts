@@ -83,4 +83,31 @@ describe("liveMeetingFor", () => {
       )?.id,
     ).toBe("e-1");
   });
+
+  it("never calls an all-day, time-TBD or calendar-only event a meeting on now (#6098)", () => {
+    const on = (over: Record<string, unknown>) =>
+      liveMeetingFor([event(over)], "me", new Set(), new Set(), fixedNow);
+    expect(on({ timing: "all_day" })).toBeNull();
+    expect(on({ timing: "time_tbd" })).toBeNull();
+    expect(on({ calendar_only: true })).toBeNull();
+    expect(on({ timing: "timed" })?.id).toBe("e-1");
+  });
+
+  it("takes the newest start when two of the viewer's meetings are on", () => {
+    expect(
+      liveMeetingFor(
+        [
+          event({
+            id: "early",
+            start_time: new Date(fixedNow - hour).toISOString(),
+          }),
+          event({ id: "late" }),
+        ],
+        "me",
+        new Set(),
+        new Set(),
+        fixedNow,
+      )?.id,
+    ).toBe("late");
+  });
 });

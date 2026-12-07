@@ -10,11 +10,14 @@ import { errorCopy } from "./error-copy";
 import { useStartMeeting } from "./use-meetings";
 
 /**
- * Starting minutes, the one call every door to it makes on web and the
- * phone (`spec/behavior/meetings.md` § Writing minutes by hand): the
- * event's Minutes row, Activity's Minutes run, and the phone's + (#5287,
- * #5949). Minutes belong to one event at most, or to none until one is
- * linked (Paul, 2026-11-20: "No meeting · Link one later").
+ * Starting minutes on an event with the type its name suggests, or with no
+ * meeting (`spec/behavior/meetings.md` § Writing minutes by hand): the one
+ * call behind the event's Minutes row, Activity's Minutes run and web's
+ * live-meeting card, and the phone's + (#5287, #5949). Web's New minutes
+ * panel (`start-minutes-panel.tsx`) is not one of them: the officer picks
+ * the type there, so it calls `useStartMeeting` itself. Minutes belong to
+ * one event at most, or to none until one is linked (Paul, 2026-11-20:
+ * "No meeting · Link one later").
  */
 
 /** What the minutes are started on. An event's id and name are all a start needs. */

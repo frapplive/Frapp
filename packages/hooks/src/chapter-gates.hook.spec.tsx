@@ -2,7 +2,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useMeetingsOn } from "./chapter-gates";
-import { createHookWrapper } from "./test-utils";
+import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 function meetingsOnWith(chapter: unknown | Promise<never>) {
   const get = vi.fn(() =>
@@ -26,15 +26,25 @@ describe("useMeetingsOn", () => {
   });
 
   it("stays false for a chapter with meetings switched off", async () => {
-    const on = meetingsOnWith({ id: "c-1", enabled_modules: { polls: false } });
-    await waitFor(() => expect(on.result.current).toBe(true));
-    const off = meetingsOnWith({
-      id: "c-1",
-      enabled_modules: { meetings: false },
+    const queryClient = createTestQueryClient();
+    const { result } = renderHook(() => useMeetingsOn(), {
+      wrapper: createHookWrapper({
+        client: {
+          GET: () =>
+            Promise.resolve({
+              data: { id: "c-1", enabled_modules: { meetings: false } },
+            }),
+        },
+        queryClient,
+        chapterId: "c-1",
+      }),
     });
-    // Give the read the same time to land that the "on" chapter's took.
-    await waitFor(() => expect(on.result.current).toBe(true));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(off.result.current).toBe(false);
+    // The chapter has been read, so this is the switch, not the wait.
+    await waitFor(() =>
+      expect(queryClient.getQueryCache().getAll()[0]?.state.status).toBe(
+        "success",
+      ),
+    );
+    expect(result.current).toBe(false);
   });
 });

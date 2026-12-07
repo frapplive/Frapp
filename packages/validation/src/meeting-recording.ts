@@ -351,7 +351,7 @@ export const MEETING_RECORDER_NOTICE = {
   },
   start: "Start recording",
   limit: (maxSeconds: number) =>
-    `Up to ${meetingRecordingLengthLabel(maxSeconds).toLowerCase()}. Keep the phone on the table, near whoever is speaking.`,
+    `Up to ${recordingLengthInWords(maxSeconds)}. Keep the phone on the table, near whoever is speaking.`,
 } as const;
 
 /** "1 hour 12 minutes" inside a sentence. */

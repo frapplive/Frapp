@@ -66,6 +66,7 @@ import {
   type MeetingSectionKey,
   type MeetingType,
   isBetaOffModule,
+  meetingHasEnded,
 } from "@repo/validation";
 import { BACK_TO_MINUTES } from "@/components/back-row";
 import { InlineNote } from "@/components/inline-note";
@@ -327,8 +328,7 @@ function LoadedMinutes({
   const recordingState =
     (finishing && notesOffered ? recordingQuery.data : null) ?? null;
   const recorderOffered = recordingState?.available === true;
-  const aiKnown =
-    ai.available === false || (ai.available === true && ai.ready);
+  const aiKnown = ai.available === false || (ai.available === true && ai.ready);
   // Recording takes `meetings:record`, as starting minutes any way does
   // (§ Permissions): editing a draft (`can_edit`) isn't enough.
   const mayRecordMinutes = can("meetings:record", usePermissionList());
@@ -674,8 +674,7 @@ function LoadedMinutes({
   };
   // Marking by hand waits for the meeting to end, as on web: a member
   // marked while check-in is open could no longer check in themselves.
-  const ended =
-    Date.parse(meeting.event_end_time ?? meeting.event_start_time) <= openedAt;
+  const ended = meetingHasEnded(meeting, openedAt);
   const canBackfill = !!meeting.event_id && canEditEvents && ended;
   const hasTranscript = !!meeting.transcript?.trim() || !!transcript;
 

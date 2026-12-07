@@ -1,4 +1,4 @@
-import { checkInOpenAt, checkInWindowBounds } from "./check-in-window";
+import { checkInWindowBounds } from "./check-in-window";
 import {
   eventIsDated,
   eventTimingFieldsOf,
@@ -139,17 +139,13 @@ export function liveMeetingFor<T extends LiveMeetingEvent>(
   for (const event of events) {
     if (event?.created_by !== viewerId) continue;
     if (withMinutes.has(event.id) || dismissed.has(event.id)) continue;
-    // An all-day, time-TBD or calendar-only event is never a meeting on now
-    // (#6098): its stored times are midnights.
-    const shape = eventTimingFieldsOf(event);
-    if (eventIsDated(shape) || shape.calendar_only) continue;
-    const start = new Date(event.start_time);
-    const end = new Date(event.end_time);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
-    if (!checkInOpenAt(start, end, event.check_in_opens_minutes, now)) {
+    // "On" is the one rule `meetingIsOn` holds: never an all-day, time-TBD
+    // or calendar-only event (#6098), whose stored times are midnights.
+    if (!meetingIsOn({ ...event, ...eventTimingFieldsOf(event) }, now)) {
       continue;
     }
-    if (!best || Date.parse(best.start_time) < start.getTime()) best = event;
+    if (!best || Date.parse(best.start_time) < Date.parse(event.start_time))
+      best = event;
   }
   return best;
 }

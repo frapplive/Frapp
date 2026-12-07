@@ -288,9 +288,25 @@ export function minutesJumps(
   add("decisions", content.decisions.length);
   add("action_items", content.action_items.length);
   add("tabled", content.tabled.length);
-  add("announcements", minutesLines(content.announcements));
-  add("discussion_log", minutesTopics(content.discussion_log).length);
+  add("announcements", minutesSectionCount(content, "announcements") ?? 0);
+  add("discussion_log", minutesSectionCount(content, "discussion_log") ?? 0);
   return stops.length > 1 ? stops : [];
+}
+
+/**
+ * What a long text section counts, wherever it is drawn with a number (the
+ * jump bar, the new look's Notes rows): an announcement per line, a topic
+ * per heading of the notes. Null for a section with nothing to count.
+ */
+export function minutesSectionCount(
+  content: MeetingContent,
+  key: MeetingSectionKey,
+): number | null {
+  if (key === "announcements") return minutesLines(content.announcements);
+  if (key === "discussion_log") {
+    return minutesTopics(content.discussion_log).length;
+  }
+  return null;
 }
 
 /** How many lines a text section holds. */
