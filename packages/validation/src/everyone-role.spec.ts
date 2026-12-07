@@ -7,6 +7,8 @@ import {
   isEveryoneRole,
   mentionRoleHint,
   reservedMentionName,
+  reservedRoleName,
+  reservedRoleNameReason,
   rolesAfterSave,
   withHereMention,
   type EveryoneSaveRole,
@@ -52,6 +54,28 @@ describe("reservedMentionName", () => {
     expect(reservedMentionName("he-re")).toBe("here");
     expect(reservedMentionName("Here and now")).toBeNull();
     expect(reservedMentionName("Officers")).toBeNull();
+  });
+});
+
+describe("reservedRoleName", () => {
+  it("adds the @Frapp handle to everyone and here (#4858)", () => {
+    expect(reservedRoleName("every one")).toBe("everyone");
+    expect(reservedRoleName("Here")).toBe("here");
+    expect(reservedRoleName("Frapp")).toBe("Frapp");
+    expect(reservedRoleName(" frapp team ")).toBe("Frapp");
+    expect(reservedRoleName("Frappers")).toBeNull();
+    expect(reservedRoleName("F Rapp")).toBeNull();
+    expect(reservedRoleName("Team Frapp")).toBeNull();
+  });
+
+  it("says why in one sentence", () => {
+    expect(reservedRoleNameReason("Officers")).toBeNull();
+    expect(reservedRoleNameReason(" Here ")).toBe(
+      '"Here" is what @here reads as.',
+    );
+    expect(reservedRoleNameReason("FRAPP Fans")).toBe(
+      '"FRAPP Fans" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it.',
+    );
   });
 });
 

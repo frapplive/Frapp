@@ -684,7 +684,7 @@ function isAskHandle(value: string): boolean {
  * always the assistant's, or a member could rename themselves "Frapp What"
  * and have `@Frapp what do I owe` posted to the channel and pushed to them.
  */
-function opensOnAskHandle(name: string): boolean {
+export function opensOnAskHandle(name: string): boolean {
   const first = name.trim().split(/\s+/)[0] ?? "";
   return isAskHandle(first);
 }

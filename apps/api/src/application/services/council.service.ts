@@ -19,7 +19,7 @@ import {
   councilProfile,
   defaultRecruitmentModel,
   keysForRecruitmentModel,
-  reservedMentionName,
+  reservedRoleName,
   type CouncilProfile,
   type CouncilType,
   type RecruitmentModel,
@@ -262,7 +262,7 @@ export class CouncilService {
       (role) => role.name.toLowerCase() === title.toLowerCase(),
     );
     if (same?.pickable) return { seededKey: same.key };
-    if (same || reservedMentionName(title) !== null) {
+    if (same || reservedRoleName(title) !== null) {
       throw new ConflictException({
         code: COUNCIL_TITLE_TAKEN_CODE,
         message: `"${title}" is taken. Pick another title.`,

@@ -13,6 +13,7 @@ import { WILDCARD } from '#domain/constants/permissions';
 import { addedPermissions, canReach } from '#domain/utils/role-rank';
 import { ROLE_TIER_POSITION_MAX } from '#domain/constants/field-limits';
 import {
+  assertNotReservedMentionName,
   assertPermissionsHeld,
   RANK_REFUSAL,
   RbacService,
@@ -59,6 +60,7 @@ export class RoleTierService {
     data: { name: string; permissions?: string[] },
   ): Promise<RoleTier> {
     const name = tierName(data.name);
+    assertNotReservedMentionName(name);
     const permissions = tierPermissions(data.permissions ?? []);
     await this.rbac.assertNoReservedPermissions(chapterId, permissions);
     const { reach, tiers } = await this.rbac.getRankContext(
@@ -135,6 +137,11 @@ export class RoleTierService {
     if (!tier) throw new NotFoundException('Tier not found');
     if (!canReach(reach, tier.position)) {
       throw new ForbiddenException(RANK_REFUSAL);
+    }
+    // A tier keeps a name it already has, so one named before the check
+    // (#4858) can still be re-permissioned without a rename.
+    if (changes.name !== undefined && changes.name !== tier.name) {
+      assertNotReservedMentionName(changes.name);
     }
     if (changes.permissions) {
       assertPermissionsHeld(
