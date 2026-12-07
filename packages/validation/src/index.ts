@@ -58,10 +58,10 @@ export * from "./chapter-logs";
 // ── Chapter mark (logo → short name → Greek letters → initials) ─────────────
 export * from "./chapter-mark";
 export * from "./chapter-settings-copy";
-// The audit log (#3909): what may change on a line already in it.
-export * from "./chat-audit-log";
 // An archived group DM (#348): read-only for its last member.
 export * from "./chat-archive";
+// The audit log (#3909): what may change on a line already in it.
+export * from "./chat-audit-log";
 export * from "./chat-backgrounds";
 // Catch me up (#3946): a channel's new messages or a thread, summarized.
 export * from "./chat-catch-up";
