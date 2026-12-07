@@ -30,6 +30,9 @@ export { standingOf, standingWords, waitsForYes, WAITS, type PlanStanding, type 
 /** True when `c`, an answered card, was answered with something that starts no build: typed words, or an option that does not build. */
 export const NO_BUILD_ANSWER = "(c.answer_text is not null or (c.answer_option is not null and not coalesce((c.options -> c.answer_option::int ->> 'builds')::boolean, false)))";
 
+/** True when `c`, an answered card, was answered with an option that builds: the yes a card gives. */
+export const BUILD_ANSWER = "(c.answer_option is not null and coalesce((c.options -> c.answer_option::int ->> 'builds')::boolean, false))";
+
 /** The build rows of the start queue that are in line, a yes given: the runner will start them (`held` once it is let go). */
 export const IN_LINE = "('waiting', 'held', 'starting')";
 

@@ -27,9 +27,11 @@
 import { onAnnounce, type Area } from "./changes.js";
 import type { Db } from "./db.js";
 import { JOURNEY_ENDS, JOURNEY_STAGES, journeyWord, pastFlagTime, pullStateOf, type JourneyEnd, type JourneyStage, type PullState } from "./facts.js";
-import { closedBy, partOf } from "./github-copy.js";
+import { partOf } from "./github-copy.js";
 import type { Live } from "./live.js";
-import { NO_BUILD_ANSWER } from "./plan-standing.js";
+import { BUILD_ANSWER, NO_BUILD_ANSWER } from "./plan-standing.js";
+import { SESSION_OF } from "./queue.js";
+import { stallSettings } from "./settings.js";
 
 // ── The rule ─────────────────────────────────────────────────────────────────
 
@@ -55,8 +57,11 @@ interface BuildRecord {
   outcome: string;
   reason: string | null;
   givenBackAt: Date | null;
-  /** The session that took it, when one is known: by `bound_session`, or by the Claude session its link names. */
-  session: { branch: string | null; state: string | null; lastSeenAt: Date } | null;
+  /**
+   * Its sessions, when any is known (queue.ts `SESSION_OF`): the newest one's state and last call decide, as there
+   * (#7196), and every branch any of them checked in with ties pull requests.
+   */
+  session: { branches: string[]; state: string | null; lastSeenAt: Date } | null;
 }
 
 /** A start-queue row for a build of the plan. */
@@ -100,6 +105,14 @@ interface IssueFacts {
   queue: QueueRecord[];
   cards: CardRecord[];
   pulls: PullRecord[];
+  /**
+   * Pull requests a journey already holds, with how each was tied. Once found a tie is kept: the sessions that named
+   * a branch are pruned after 180 days and are not in a backup, and a restored console has no copy of GitHub until it
+   * reads it again, so working it out afresh would drop it.
+   */
+  kept: { planId: number; pull: PullRecord; how: JourneyPull["how"] }[];
+  /** Build starts a journey already holds whose start row is gone, by the plan they are tied to. */
+  tied: Map<number, number>;
 }
 
 interface JourneyBuild {
@@ -136,14 +149,23 @@ interface Journey {
 
 const byTime = <T>(at: (item: T) => Date) => (a: T, b: T) => at(a).getTime() - at(b).getTime();
 
-/** True while a build may still open a pull request: its call is with Anthropic, or its session is at work. */
-function buildGoesOn(build: BuildRecord, now: Date): boolean {
+/** Session states that wait on a person, which the Agents page never calls finished however long they are quiet (facts.ts `stateSentence`). */
+const WAITS_ON_A_PERSON = new Set(["blocked", "limit_hit", "waiting_for_review"]);
+
+/**
+ * True while a build may still open a pull request: its call is with Anthropic, or its session is at work or waits
+ * on a person. As on the Agents page, a session that said it is done, or made no call for the owner's flag time,
+ * is finished.
+ */
+function buildGoesOn(build: BuildRecord, now: Date, flagHours: number): boolean {
   if (build.outcome === "asked") return true;
   if (build.outcome !== "started" || build.givenBackAt) return false;
-  // A session that said it is done, or made no call for the flag time, is finished (facts.ts `isFinished`).
-  if (build.session) return build.session.state !== "done" && !pastFlagTime(build.session.lastSeenAt, now);
+  if (build.session) {
+    if (build.session.state === "done") return false;
+    return WAITS_ON_A_PERSON.has(build.session.state ?? "") || !pastFlagTime(build.session.lastSeenAt, now, flagHours);
+  }
   // Not taken yet: the give-back pass (starts.ts) frees it within minutes, and the flag time is the outer bound.
-  return !pastFlagTime(build.at, now);
+  return !pastFlagTime(build.at, now, flagHours);
 }
 
 /**
@@ -151,7 +173,7 @@ function buildGoesOn(build: BuildRecord, now: Date): boolean {
  * holds every plan on the issue, since a plan's window ends where the next
  * one's begins.
  */
-function journeysOf(facts: IssueFacts, now: Date): Journey[] {
+function journeysOf(facts: IssueFacts, now: Date, flagHours: number): Journey[] {
   const plans = [...facts.plans].sort((a, b) => a.postedAt.getTime() - b.postedAt.getTime() || a.id - b.id);
   const windowEnd = (index: number) => plans[index + 1]?.postedAt ?? null;
   const inWindow = (index: number, at: Date) => {
@@ -161,7 +183,7 @@ function journeysOf(facts: IssueFacts, now: Date): Journey[] {
   };
 
   // Builds: tied by the plan or the queue first, then by the window.
-  const tied = new Map<number, number>();
+  const tied = new Map<number, number>(facts.tied);
   for (const plan of plans) if (plan.buildStartId !== null) tied.set(plan.buildStartId, plan.id);
   for (const row of facts.queue) if (row.startId !== null && !tied.has(row.startId)) tied.set(row.startId, row.planId);
   const buildsOf = new Map<number, BuildRecord[]>(plans.map((plan) => [plan.id, []]));
@@ -174,11 +196,16 @@ function journeysOf(facts: IssueFacts, now: Date): Journey[] {
     if (planId !== undefined) buildsOf.get(planId)!.push(build);
   }
 
-  // Pull requests: by a build's branch first, then by what the body says and the window.
+  // Pull requests: the ties a journey already holds, then by a build's branch, then by what the body says and the window.
   const pullsOf = new Map<number, { pull: PullRecord; how: JourneyPull["how"] }[]>(plans.map((plan) => [plan.id, []]));
   const placed = new Set<number>();
+  for (const { planId, pull, how } of facts.kept) {
+    if (placed.has(pull.number) || !pullsOf.has(planId)) continue;
+    placed.add(pull.number);
+    pullsOf.get(planId)!.push({ pull, how });
+  }
   for (const plan of plans) {
-    const branches = new Set(buildsOf.get(plan.id)!.flatMap((build) => (build.session?.branch ? [build.session.branch] : [])));
+    const branches = new Set(buildsOf.get(plan.id)!.flatMap((build) => build.session?.branches ?? []));
     for (const pull of facts.pulls) {
       if (placed.has(pull.number) || !pull.headRef || !branches.has(pull.headRef)) continue;
       placed.add(pull.number);
@@ -188,7 +215,8 @@ function journeysOf(facts: IssueFacts, now: Date): Journey[] {
   plans.forEach((plan, index) => {
     for (const pull of facts.pulls) {
       if (placed.has(pull.number) || !inWindow(index, pull.createdAt)) continue;
-      const how = (pull.closes.length ? pull.closes : closedBy(pull.body)).includes(plan.issue) ? "fixes" : partOf(pull.body).includes(plan.issue) ? "part_of" : null;
+      // "Part of" wins over "Fixes" for the same issue, as close-on-merge.ts reads it: the pull request did only some of it.
+      const how = partOf(pull.body).includes(plan.issue) ? "part_of" : pull.closes.includes(plan.issue) ? "fixes" : null;
       if (!how) continue;
       placed.add(pull.number);
       pullsOf.get(plan.id)!.push({ pull, how });
@@ -205,7 +233,7 @@ function journeysOf(facts: IssueFacts, now: Date): Journey[] {
     const newer = plans[index + 1] ?? null;
 
     // The yes: a card answered with an option that builds, the plan's own decision once built, a build row in the
-    // queue, or, for a build older than all of those, the first build itself.
+    // queue, or, for a build older than the queue (the plan has no row), the first build itself.
     const yesRow = queue.find((row) => row.state !== "needs_yes" && row.state !== "removed" && row.state !== "refused");
     const approved =
       card?.state === "answered" && card.builds && card.answeredAt
@@ -214,7 +242,7 @@ function journeysOf(facts: IssueFacts, now: Date): Journey[] {
           ? { at: plan.decidedAt, by: plan.decidedBy }
           : yesRow
             ? { at: yesRow.createdAt, by: yesRow.by }
-            : builds[0]
+            : builds[0] && !queue.length
               ? { at: builds[0].at, by: builds[0].by }
               : null;
 
@@ -222,21 +250,27 @@ function journeysOf(facts: IssueFacts, now: Date): Journey[] {
     const inLine = latestRow?.state === "waiting" || latestRow?.state === "starting";
     const latestBuild = builds.at(-1) ?? null;
     const answeredNoBuild = card?.state === "answered" && card.noBuild;
-    // The furthest it got: a build given back never began.
-    const reached: JourneyStage = pulls.length ? "pull_open" : builds.some((build) => !build.givenBackAt) ? "building" : approved ? "in_line" : "waiting_for_yes";
+    // The furthest it got: a build given back never began, and a build that failed to start sent back for a yes did not either.
+    const began = builds.some((build) => !build.givenBackAt && !(build.outcome === "failed" && latestRow?.state === "needs_yes"));
+    const reached: JourneyStage = pulls.length ? "pull_open" : began ? "building" : approved ? "in_line" : "waiting_for_yes";
 
     let stage: JourneyStage = reached;
     let end: JourneyEnd | null = null;
     if (merged.length) stage = "merged";
     else if (states.some((state) => state === "open" || state === "draft")) stage = "pull_open";
-    else if (latestBuild && buildGoesOn(latestBuild, now) && !newer) stage = "building";
+    else if (latestBuild && buildGoesOn(latestBuild, now, flagHours) && !newer) stage = "building";
     else if (newer) end = "replaced";
     // A rebuild in line (after a build that stopped, or one given back) is where it stands now.
     else if (inLine) stage = "in_line";
     else if (latestRow?.state === "held") end = "held";
     else if (latestBuild?.givenBackAt) end = answeredNoBuild ? "refused" : "never_picked_up";
-    else if (latestBuild) end = "ended_without_pull";
+    // Its start failed and the queue asked for the yes again (queue.ts `backToYes`): it waits for a yes, as at first.
+    else if (latestRow?.state === "needs_yes" && !began) stage = "waiting_for_yes";
+    // A build began, or a pull request was opened and closed unmerged: nothing is open or merged.
+    else if (latestBuild || pulls.length) end = "ended_without_pull";
     else if (answeredNoBuild) end = "refused";
+    // Its build was taken out of the line before it started (cancelled, or its issue closed).
+    else if (latestRow?.state === "removed" || latestRow?.state === "refused") end = "refused";
 
     return {
       planId: plan.id,
@@ -270,7 +304,7 @@ async function readFacts(db: Db, issues: number[]): Promise<Map<number, IssueFac
     [issues],
   );
   for (const row of plans.rows) {
-    const facts = byIssue.get(row.issue) ?? { plans: [], builds: [], queue: [], cards: [], pulls: [] };
+    const facts: IssueFacts = byIssue.get(row.issue) ?? { plans: [], builds: [], queue: [], cards: [], pulls: [], kept: [], tied: new Map() };
     facts.plans.push({
       id: Number(row.id),
       issue: row.issue,
@@ -293,7 +327,7 @@ async function readFacts(db: Db, issues: number[]): Promise<Map<number, IssueFac
     ),
     db.query<{ plan_id: Id; state: string; builds: boolean | null; no_build: boolean | null; answered_by_login: string | null; answered_at: Stamp | null }>(
       "select distinct on (c.plan_id) c.plan_id, c.state, " +
-        "(c.answer_option is not null and coalesce((c.options -> c.answer_option::int ->> 'builds')::boolean, false)) as builds, " +
+        `${BUILD_ANSWER} as builds, ` +
         `${NO_BUILD_ANSWER} as no_build, c.answered_by_login, c.answered_at ` +
         "from console.agent_cards c where c.plan_id = any($1::bigint[]) order by c.plan_id, c.id desc",
       [planIds],
@@ -313,7 +347,7 @@ async function readFacts(db: Db, issues: number[]): Promise<Map<number, IssueFac
     byIssue.get(issue)!.cards.push({ planId: Number(row.plan_id), state: row.state, builds: row.builds === true, noBuild: row.no_build === true, answeredBy: row.answered_by_login, answeredAt: maybe(row.answered_at) });
   }
 
-  // Build starts, each with the session that took it: by `bound_session`, else by the Claude session its link names.
+  // Build starts, each with its sessions as the queue ties them (queue.ts `SESSION_OF`): the newest decides, every branch counts.
   const starts = await db.query<{
     id: Id;
     issue: number | null;
@@ -324,15 +358,14 @@ async function readFacts(db: Db, issues: number[]): Promise<Map<number, IssueFac
     outcome: string;
     reason: string | null;
     given_back_at: Stamp | null;
-    branch: string | null;
+    branches: string[] | null;
     session_state: string | null;
     last_seen_at: Stamp | null;
   }>(
     "select s.id, s.issue, s.account_label, s.account_login, s.by_login, s.created_at, s.outcome, s.reason, s.given_back_at, " +
-      "g.branch, g.state as session_state, g.last_seen_at from console.agent_starts s " +
-      "left join lateral (select g.branch, g.state, g.last_seen_at from console.agent_sessions g " +
-      "where g.id = s.bound_session or (s.session_id is not null and g.session_link is not null and strpos(g.session_link, s.session_id) > 0) " +
-      "order by (g.id = s.bound_session) desc, g.last_seen_at desc limit 1) g on true " +
+      "g.state as session_state, g.last_seen_at, b.branches from console.agent_starts s " +
+      `left join lateral (select g.state, g.last_seen_at from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1) g on true ` +
+      `left join lateral (select array_agg(distinct g.branch) filter (where g.branch is not null) as branches from console.agent_sessions g where ${SESSION_OF}) b on true ` +
       "where s.kind = 'build' and (s.issue = any($1::int[]) or s.id = any($2::bigint[]))",
     [issues, [...tiedStarts]],
   );
@@ -354,28 +387,58 @@ async function readFacts(db: Db, issues: number[]): Promise<Map<number, IssueFac
       outcome: row.outcome,
       reason: row.reason,
       givenBackAt: maybe(row.given_back_at),
-      session: row.last_seen_at === null ? null : { branch: row.branch, state: row.session_state, lastSeenAt: date(row.last_seen_at) },
+      session: row.last_seen_at === null ? null : { branches: row.branches ?? [], state: row.session_state, lastSeenAt: date(row.last_seen_at) },
     });
   }
 
-  // Pull requests that may be on these issues: the body names one, or the head branch is a build's.
-  const branches = [...new Set(starts.rows.flatMap((row) => (row.branch ? [row.branch] : [])))];
+  // What the journeys already hold: a build start pruned since (starts are kept 180 days) stays in its journey as it
+  // was last read, and so does every pull request tie (`IssueFacts.kept`).
+  const stored = await db.query<{ plan_id: Id; builds: JourneyBuild[]; pulls: JourneyPull[] }>("select plan_id, builds, pulls from console.plan_journeys where plan_id = any($1::bigint[])", [planIds]);
+  const read = new Set(starts.rows.map((row) => Number(row.id)));
+  const storedPulls = new Map<number, { planId: number; pull: JourneyPull }>();
+  for (const row of stored.rows) {
+    const planId = Number(row.plan_id);
+    const facts = byIssue.get(issueOfPlan.get(planId)!)!;
+    for (const build of Array.isArray(row.builds) ? row.builds : []) {
+      if (read.has(build.start)) continue;
+      const at = new Date(build.at);
+      facts.builds.push({ id: build.start, issue: facts.plans[0]!.issue, account: build.account, login: build.login, by: build.login, at, outcome: build.outcome === "given_back" ? "failed" : build.outcome, reason: build.reason, givenBackAt: build.outcome === "given_back" ? at : null, session: null });
+      facts.tied.set(build.start, planId);
+    }
+    for (const pull of Array.isArray(row.pulls) ? row.pulls : []) storedPulls.set(pull.number, { planId, pull });
+  }
+
+  // Pull requests that may be on these issues: the body names one, the head branch is a build's, or a journey holds it.
+  const branches = [...new Set(starts.rows.flatMap((row) => row.branches ?? []))];
   const pulls = await db.query<{ number: number; state: string; draft: boolean; merged_at: Stamp | null; created_at: Stamp; body: string | null; closes: unknown; head_ref: string | null }>(
     "select i.number, i.state, i.draft, i.merged_at, i.created_at, i.body, i.closes, p.head_ref from console.github_items i " +
       "left join console.github_pulls p on p.number = i.number where i.is_pull and (" +
       "exists (select 1 from jsonb_array_elements_text(i.closes) c where c::int = any($1::int[])) " +
-      "or i.body ilike any($2::text[]) or p.head_ref = any($3::text[]))",
-    [issues, issues.map((issue) => `%part of%#${issue}%`), branches],
+      "or i.body ilike any($2::text[]) or p.head_ref = any($3::text[]) or i.number = any($4::int[]))",
+    [issues, issues.map((issue) => `%part of%#${issue}%`), branches, [...storedPulls.keys()]],
   );
   for (const row of pulls.rows) {
     const closes = Array.isArray(row.closes) ? (row.closes as unknown[]).map(Number) : [];
     const record: PullRecord = { number: row.number, state: row.state, draft: row.draft, mergedAt: maybe(row.merged_at), createdAt: date(row.created_at), body: row.body, closes, headRef: row.head_ref };
+    const held = storedPulls.get(row.number);
+    if (held) {
+      // A tie already held keeps its plan and how; the copy says where the pull request stands now.
+      byIssue.get(issueOfPlan.get(held.planId)!)!.kept.push({ planId: held.planId, pull: record, how: held.pull.how });
+      storedPulls.delete(row.number);
+      continue;
+    }
     // Every issue this one may belong to reads it; journeysOf keeps it only where it is placed.
     for (const [issue, facts] of byIssue) {
       const named = closes.includes(issue) || partOf(row.body).includes(issue);
-      const branched = Boolean(row.head_ref) && facts.builds.some((build) => build.session?.branch === row.head_ref);
+      const branched = Boolean(row.head_ref) && facts.builds.some((build) => build.session?.branches.includes(row.head_ref!) ?? false);
       if (named || branched) facts.pulls.push(record);
     }
+  }
+  // A held pull request the copy does not have (a restored console before it reads GitHub again) stays as it was last read.
+  for (const { planId, pull } of storedPulls.values()) {
+    const merged = pull.merged ? new Date(pull.merged) : null;
+    const record: PullRecord = { number: pull.number, state: pull.state === "open" || pull.state === "draft" ? "open" : "closed", draft: pull.state === "draft", mergedAt: merged, createdAt: new Date(pull.opened), body: null, closes: [], headRef: null };
+    byIssue.get(issueOfPlan.get(planId)!)!.kept.push({ planId, pull: record, how: pull.how });
   }
   return byIssue;
 }
@@ -389,6 +452,7 @@ async function readFacts(db: Db, issues: number[]): Promise<Map<number, IssueFac
  */
 export async function refreshJourneys(db: Db, options: { issues?: readonly number[]; now?: Date } = {}): Promise<number> {
   const now = options.now ?? new Date();
+  const { flagHours } = await stallSettings(db);
   const issues = options.issues
     ? [...new Set(options.issues)]
     : (await db.query<{ issue: number }>("select distinct issue from console.agent_plans")).rows.map((row) => row.issue);
@@ -397,7 +461,7 @@ export async function refreshJourneys(db: Db, options: { issues?: readonly numbe
   for (let at = 0; at < issues.length; at += 50) {
     const facts = await readFacts(db, issues.slice(at, at + 50));
     for (const one of facts.values()) {
-      for (const journey of journeysOf(one, now)) {
+      for (const journey of journeysOf(one, now, flagHours)) {
         const { rows } = await db.query(
           "insert into console.plan_journeys (plan_id, issue, stage, end_reason, approved_at, approved_by, builds, pulls, opened_at, merged_at, follows, superseded_by, worked_out_at) " +
             "values ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9, $10, $11, $12, $13) " +
@@ -454,12 +518,14 @@ export async function backfillJourneys(db: Db, now?: Date): Promise<number> {
 
 /** A journey as a read gives it: what the table holds, and its one word. */
 export interface JourneyRow extends Journey {
+  postedAt: Date;
   word: string;
   workedOutAt: Date;
 }
 
 type Row = {
   plan_id: Id;
+  posted_at: Stamp;
   issue: number;
   stage: string;
   end_reason: string | null;
@@ -474,13 +540,17 @@ type Row = {
   worked_out_at: Stamp;
 };
 
-const COLUMNS = "plan_id, issue, stage, end_reason, approved_at, approved_by, builds, pulls, opened_at, merged_at, follows, superseded_by, worked_out_at";
+/** A journey's columns and its plan's post time, over `console.plan_journeys j join console.agent_plans p`. */
+const COLUMNS =
+  "j.plan_id, p.posted_at, j.issue, j.stage, j.end_reason, j.approved_at, j.approved_by, j.builds, j.pulls, j.opened_at, j.merged_at, j.follows, j.superseded_by, j.worked_out_at";
+const FROM = "console.plan_journeys j join console.agent_plans p on p.id = j.plan_id";
 
 function rowOf(row: Row): JourneyRow {
   const stage = (JOURNEY_STAGES as readonly string[]).includes(row.stage) ? (row.stage as JourneyStage) : "waiting_for_yes";
   const end = row.end_reason && (JOURNEY_ENDS as readonly string[]).includes(row.end_reason) ? (row.end_reason as JourneyEnd) : null;
   return {
     planId: Number(row.plan_id),
+    postedAt: date(row.posted_at),
     issue: row.issue,
     stage,
     end,
@@ -499,13 +569,13 @@ function rowOf(row: Row): JourneyRow {
 
 /** The journeys of the plans on `issues`, oldest plan first: step 3's JSON reads and step 11's funnel read this. */
 export async function journeysFor(db: Db, issues: readonly number[]): Promise<JourneyRow[]> {
-  const { rows } = await db.query<Row>(`select ${COLUMNS} from console.plan_journeys where issue = any($1::int[]) order by plan_id`, [[...issues]]);
+  const { rows } = await db.query<Row>(`select ${COLUMNS} from ${FROM} where j.issue = any($1::int[]) order by j.plan_id`, [[...issues]]);
   return rows.map(rowOf);
 }
 
 /** One plan's journey, or null before it was worked out. */
 export async function journeyOfPlan(db: Db, plan: number): Promise<JourneyRow | null> {
-  const { rows } = await db.query<Row>(`select ${COLUMNS} from console.plan_journeys where plan_id = $1`, [plan]);
+  const { rows } = await db.query<Row>(`select ${COLUMNS} from ${FROM} where j.plan_id = $1`, [plan]);
   return rows[0] ? rowOf(rows[0]) : null;
 }
 
@@ -518,7 +588,7 @@ export const JOURNEYS_MOST = 200;
  */
 export async function listJourneys(db: Db, filter: { stage?: JourneyStage; end?: JourneyEnd | "none"; since?: Date } = {}): Promise<JourneyRow[]> {
   const { rows } = await db.query<Row>(
-    `select ${COLUMNS.split(", ").map((column) => `j.${column}`).join(", ")} from console.plan_journeys j join console.agent_plans p on p.id = j.plan_id ` +
+    `select ${COLUMNS} from ${FROM} ` +
       "where ($1::text is null or j.stage = $1) and ($2::text is null or ($2 = 'none' and j.end_reason is null) or j.end_reason = $2) and ($3::timestamptz is null or p.posted_at >= $3) " +
       `order by p.posted_at desc, j.plan_id desc limit ${JOURNEYS_MOST}`,
     [filter.stage ?? null, filter.end ?? null, filter.since ?? null],
@@ -531,6 +601,7 @@ export function journeyAnswer(journey: JourneyRow) {
   return {
     plan: journey.planId,
     issue: journey.issue,
+    posted: journey.postedAt.toISOString(),
     stage: journey.stage,
     end: journey.end,
     word: journey.word,
@@ -552,9 +623,10 @@ const TOUCHES: readonly Area[] = ["plans", "cards", "agents", "pulls"];
 /**
  * Keeps the journeys current while the console runs: a change that names
  * plans, cards, agents or pull requests (changes.ts) reworks its issue's
- * journeys a few seconds later, several changes at once together; one that
- * names no issue reworks every journey that can still change. `sweep` does
- * the latter, for the five-minute pass that catches what no change carried.
+ * journeys a few seconds later, several changes at once together; a plan or
+ * card change that names no issue reworks every journey that can still
+ * change. `sweep` does that too, for the five-minute pass that catches what
+ * no change carried.
  */
 export function keepJourneys({ db, live, log, waitMs = 5_000 }: { db: Db; live: Live; log: (line: string) => void; waitMs?: number }) {
   const issues = new Set<number>();
@@ -588,8 +660,9 @@ export function keepJourneys({ db, live, log, waitMs = 5_000 }: { db: Db; live: 
   const stopHearing = onAnnounce(live, (change) => {
     if (!change.areas.some((area) => TOUCHES.includes(area))) return;
     if (change.issue) issues.add(change.issue);
-    // A check-in or a session's first call says "agents" with no issue: nothing a journey reads changed.
-    else if (change.areas.some((area) => area !== "agents" && TOUCHES.includes(area))) everyOpen = true;
+    // With no issue named: a plan or card changed somewhere (a give-back, the queue's pass). A check-in's "agents" and
+    // the copy of GitHub's "pulls" arrive with every call and every delivery, so those wait for the five-minute sweep.
+    else if (change.areas.includes("plans") || change.areas.includes("cards")) everyOpen = true;
     else return;
     later();
   });

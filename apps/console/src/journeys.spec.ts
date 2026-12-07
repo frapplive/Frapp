@@ -190,7 +190,8 @@ describe("a plan's journey", () => {
     const quiet = await plan(2, hoursAgo(10));
     await build(2, hoursAgo(8), { plan: quiet, session: { state: "working", lastSeen: hoursAgo(4) } });
     const failed = await plan(3, hoursAgo(10));
-    await build(3, hoursAgo(8), { plan: failed, outcome: "failed", reason: "http_500" });
+    // A start Anthropic refused, from before the queue: the plan was never built, and the window ties it.
+    await build(3, hoursAgo(8), { outcome: "failed", reason: "http_500" });
     await refresh([1, 2, 3]);
     for (const id of [done, quiet, failed]) expect(await journey(id)).toMatchObject({ stage: "building", end: "ended_without_pull", word: "Ended without a pull request" });
   });
@@ -239,6 +240,100 @@ describe("a plan's journey", () => {
     expect(await journey(second)).toMatchObject({ stage: "building", builds: [expect.objectContaining({ outcome: "started" })] });
     // The build itself was the yes.
     expect((await journey(second)).approvedAt).toEqual(hoursAgo(4));
+  });
+
+  it("keeps a build that waits on a person going, and reads the owner's flag time", async () => {
+    const blocked = await plan(1, hoursAgo(10));
+    await build(1, hoursAgo(8), { plan: blocked, session: { state: "blocked", lastSeen: hoursAgo(6) } });
+    const quiet = await plan(2, hoursAgo(10));
+    await build(2, hoursAgo(8), { plan: quiet, session: { state: "working", lastSeen: hoursAgo(4) } });
+    await db.query("insert into console.settings (key, value, set_at) values ('stall_flag_hours', to_jsonb(8), now())");
+    await refresh([1, 2]);
+    expect(await journey(blocked)).toMatchObject({ stage: "building", end: null });
+    // Four hours quiet is under the owner's eight.
+    expect(await journey(quiet)).toMatchObject({ stage: "building", end: null });
+  });
+
+  it("waits for a yes again when its start failed and the queue asked for the yes again", async () => {
+    const id = await plan(1, hoursAgo(10));
+    await card(id, 1, null);
+    await build(1, hoursAgo(8), { outcome: "failed", reason: "http_429" });
+    await queued(id, 1, "needs_yes", null, hoursAgo(9));
+    await refresh([1]);
+    expect(await journey(id)).toMatchObject({ stage: "waiting_for_yes", end: null, approvedAt: null });
+  });
+
+  it("ends refused when its build row left the line before it started, and without a pull request when its only one closed unmerged", async () => {
+    const removed = await plan(1, hoursAgo(10));
+    await card(removed, 1, 0, hoursAgo(9));
+    await queued(removed, 1, "removed", null, hoursAgo(9));
+    const closed = await plan(2, hoursAgo(10));
+    await pull(801, hoursAgo(5), { body: "Fixes #2", closed: true });
+    await refresh([1, 2]);
+    expect(await journey(removed)).toMatchObject({ stage: "in_line", end: "refused" });
+    expect(await journey(closed)).toMatchObject({ stage: "pull_open", end: "ended_without_pull", pulls: [expect.objectContaining({ number: 801, state: "closed" })] });
+  });
+
+  it("reads Part of over Fixes for the same issue, as close-on-merge does", async () => {
+    const id = await plan(1, hoursAgo(10));
+    await pull(802, hoursAgo(5), { body: "Fixes #1\n\nPart of #1: step two follows." });
+    await refresh([1]);
+    expect((await journey(id)).pulls).toEqual([expect.objectContaining({ number: 802, how: "part_of" })]);
+  });
+
+  it("keeps the builds and pull requests it found once their sessions, starts and copy are gone", async () => {
+    const id = await plan(1, hoursAgo(10));
+    await build(1, hoursAgo(8), { plan: id, session: { branch: "claude/stacked", state: "done" } });
+    await pull(901, hoursAgo(6), { body: "Stacked on #900", head: "claude/stacked", merged: hoursAgo(2) });
+    await refresh([1]);
+    const before = await journey(id);
+    expect(before).toMatchObject({ stage: "merged", pulls: [expect.objectContaining({ how: "branch" })] });
+    // Sessions and starts pruned after 180 days, and a restored console before it reads GitHub again.
+    await db.query("delete from console.agent_sessions");
+    await db.query("delete from console.agent_starts");
+    await db.query("delete from console.github_pulls");
+    await db.query("delete from console.github_items");
+    expect(await refresh([1])).toBe(0);
+    expect(await journey(id)).toEqual(before);
+  });
+
+  it("ends not picked up from the records a real give-back leaves: plan waiting again, row asking for a yes, card open", async () => {
+    const id = await plan(1, hoursAgo(10));
+    await card(id, 1, null);
+    // starts.ts giveBack: the plan's build_start_id is cleared, and the row asks for a yes again with no start.
+    await build(1, hoursAgo(8), { outcome: "failed", reason: "never_picked_up", givenBackAt: hoursAgo(7.5) });
+    await queued(id, 1, "needs_yes", null, hoursAgo(9));
+    await refresh([1]);
+    expect(await journey(id)).toMatchObject({ end: "never_picked_up", builds: [expect.objectContaining({ outcome: "given_back" })] });
+    // A new yes puts it back in line.
+    await queued(id, 1, "waiting", null, hoursAgo(1));
+    await refresh([1]);
+    expect(await journey(id)).toMatchObject({ stage: "in_line", end: null });
+  });
+
+  it("ties a build to its plan by build_start_id or its queue row, even outside the plan's window", async () => {
+    const first = await plan(1, hoursAgo(10), { state: "replaced" });
+    const second = await plan(1, hoursAgo(5));
+    // Made in the first plan's window, but the yes was to the second.
+    const byPlan = await build(1, hoursAgo(6), { plan: second });
+    const byRow = await build(1, hoursAgo(7), {});
+    await queued(second, 1, "started", byRow, hoursAgo(7));
+    await refresh([1]);
+    expect((await journey(first)).builds).toEqual([]);
+    expect((await journey(second)).builds.map((one) => one.start)).toEqual([byRow, byPlan]);
+  });
+
+  it("finds a build's session by the Claude session its link names, when it never called get_start", async () => {
+    const id = await plan(1, hoursAgo(10));
+    const start = await build(1, hoursAgo(8), { plan: id });
+    await db.query("update console.agent_starts set session_id = 'session_01Abc' where id = $1", [start]);
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, working_on, branch, state, session_link) values ('linked', $1, $2, $3, 1, 'claude/linked', 'working', 'https://claude.ai/code/session_01Abc')",
+      [connection, hoursAgo(7.9), hoursAgo(0.1)],
+    );
+    await pull(1001, hoursAgo(1), { body: "Stacked on #1000", head: "claude/linked" });
+    await refresh([1]);
+    expect(await journey(id)).toMatchObject({ stage: "pull_open", pulls: [expect.objectContaining({ number: 1001, how: "branch" })] });
   });
 });
 
@@ -303,8 +398,9 @@ describe("the journeys table", () => {
       const id = await plan(1, hoursAgo(1));
       announce(live, ["plans"], 1);
       announce(live, ["cards"], 1);
-      // A check-in's "agents" with no issue reworks nothing.
+      // A check-in's "agents", and the copy's "pulls", with no issue rework nothing.
       announce(live, ["agents"]);
+      announce(live, ["pulls", "health"]);
       await expect.poll(() => journeyOfPlan(db, id), { timeout: 2_000 }).toMatchObject({ stage: "waiting_for_yes" });
       await queued(id, 1, "waiting");
       await keeper.sweep();

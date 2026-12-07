@@ -318,10 +318,11 @@ export const JOURNEY_STAGE_WORD: Record<JourneyStage, string> = {
 /**
  * Why a journey stopped short of a merge. `held`: its build is held in the
  * start queue. `refused`: its card was answered with something that builds
- * nothing. `never_picked_up`: its build was given back because no session
- * took it, and none began since. `ended_without_pull`: a build began and no
- * pull request is open or merged. `replaced`: a newer plan was posted on
- * its issue.
+ * nothing, or its build row left the line before it started.
+ * `never_picked_up`: its build was given back because no session took it,
+ * and none began since. `ended_without_pull`: a build began, or a pull
+ * request was opened, and none is open or merged now. `replaced`: a newer
+ * plan was posted on its issue.
  */
 export const JOURNEY_ENDS = ["held", "refused", "never_picked_up", "ended_without_pull", "replaced"] as const;
 export type JourneyEnd = (typeof JOURNEY_ENDS)[number];
