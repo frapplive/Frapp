@@ -109,6 +109,7 @@ import {
 import { useSettingJump } from "@/lib/settings/use-setting-jump";
 import { moduleSettingId, settingEntryById } from "@repo/hooks/settings-search";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
+import { accentOrgNameOf } from "@repo/hooks/chapter-identity";
 import {
   MeetingSectionsRow,
   MeetingSectionsRules,
@@ -872,10 +873,7 @@ function SettingsPageContent() {
                     draft={accentDraft}
                     canEditProfile={canEditProfile}
                     updateChapter={updateChapter}
-                    // The directory's name for the chapter's organization,
-                    // which a rename leaves alone (#3372); the chapter's own
-                    // name for one not created from the directory.
-                    orgName={chapter?.org_name ?? chapter?.name}
+                    orgName={accentOrgNameOf(chapter)}
                   />
                 }
               />,

@@ -304,7 +304,9 @@ export function SettingsOrgTab({
                 maxLength={4}
                 placeholder="e.g. 1901"
                 allowBlank
-                validate={(next) => foundedYearProblem(next, branding.founded_at)}
+                validate={(next) =>
+                  foundedYearProblem(next, branding.founded_at)
+                }
                 disabled={!canManage}
                 onSave={saveIdentityField("foundedYear")}
               />
@@ -419,9 +421,7 @@ export function SettingsOrgTab({
                   allowBlank
                   disabled={!canManage}
                   onSave={(next) =>
-                    onPatchConfig(
-                      chapterVocabularyFieldPatch(field.key, next),
-                    )
+                    onPatchConfig(chapterVocabularyFieldPatch(field.key, next))
                   }
                 />
               ))}

@@ -117,8 +117,8 @@ export function SettingsAccentTab({
   draft: AccentDraft;
   canEditProfile: boolean;
   /**
-   * The chapter's name, which is its organization's on the directory path:
-   * its official colors lead the swatches.
+   * The chapter's organization's name (`accentOrgNameOf`, which survives a
+   * rename, #3372): its official colors lead the swatches.
    */
   orgName?: string | null;
   /**

@@ -265,7 +265,10 @@ export class ChapterService {
   }
 
   /**
-   * `findById` plus a signed URL for the chapter logo.
+   * `findById` plus the two computed fields `GET /v1/chapters/current` adds:
+   * a signed URL for the chapter logo, and the organization's directory name
+   * (`resolveOrgName`, one `chapter_directory` read when the chapter has a
+   * directory row). Each degrades to null on its own failure.
    *
    * The `branding` bucket is private, so `logo_path` on its own renders
    * nothing — a client has no way to sign it. Mirrors the download-URL
