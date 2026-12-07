@@ -168,7 +168,8 @@ const SAME_ACCOUNT_AND_ISSUE =
   // A later start Anthropic turned away made no session, so it ends nothing; one given back for never checking in did make one.
   "and not exists (select 1 from console.agent_starts n where n.id > s.id and n.issue = s.issue and n.kind <> 'test' and (n.outcome = 'started' or n.given_back_at is not null) " +
   "and n.account_github_id = s.account_github_id and n.account_label = s.account_label and n.created_at <= g.started_at))";
-const SESSION_OF = `(${BOUND} or ${LINKED} or ${SAME_ACCOUNT_AND_ISSUE})`;
+/** Every session of start `s`, as `g`, by the ties above: the running count and a plan's journey (journeys.ts) read it. */
+export const SESSION_OF = `(${BOUND} or ${LINKED} or ${SAME_ACCOUNT_AND_ISSUE})`;
 /** Which tie holds for a session, the surest first. */
 const TIED_BY = `case when ${BOUND} then 'get_start' when ${LINKED} then 'link' else 'account_and_issue' end`;
 /** Its branch's open pull request is in GitHub's merge queue: the work is done but for the merge. */
