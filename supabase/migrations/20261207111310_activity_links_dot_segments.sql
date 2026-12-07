@@ -1,19 +1,23 @@
--- Activity links: refuse a path with dot segments (#4928).
+-- Activity links: a Google path the URL parser would rewrite is never gathered
+-- (#4928).
 --
--- `activity_action_links` matched a Google path as written, while both
--- TypeScript callers of `signUpLinkKind` (`@repo/validation`) pass
--- `URL.pathname`, whose dot segments the WHATWG parser has already resolved.
--- So `https://docs.google.com/forms/../presentation/d/x` was gathered here
--- (the raw path starts `/forms/`), while the matcher saw `/presentation/d/x`:
--- the link showed on Activity under its bare host and its title read was
--- refused for good.
+-- `activity_action_links` matched a `docs.google.com` path as written, while
+-- both TypeScript callers of `signUpLinkKind` (`@repo/validation`) pass
+-- `URL.pathname`, which the WHATWG parser has already rewritten: dot segments
+-- resolved and `\` read as `/`. So
+-- `https://docs.google.com/forms/../presentation/d/x` was gathered here (the
+-- raw path starts `/forms/`), while the matcher saw `/presentation/d/x`: the
+-- link showed on Activity under its bare host and its title read was refused
+-- for good. `/a/b\c/forms/d/x` did the same through the Workspace prefix.
 --
--- The database now refuses a URL whose path has a `.` or `..` segment, in the
--- spellings the URL parser resolves: `%2e` for either dot, and `\` as a
--- separator as well as `/`. The path is already lowercased, so `%2E` reads as
--- `%2e`. Everything else is `20261111030000_activity_links.sql`'s function
--- unchanged. `sign-up-link-fixtures.json` holds the dot-segment URLs both
--- copies must refuse.
+-- A `docs.google.com` path is now gathered only when it holds no `\` and no
+-- `.` or `..` segment (in any spelling the parser resolves: `%2e` for either
+-- dot; the path is already lowercased, so `%2E` reads as `%2e`). For such a
+-- path the parser changes nothing the match reads, so the two copies see the
+-- same path. Only the Google branch reads the path; every other host is
+-- matched by host alone, so it is left as it was. Everything else is
+-- `20261111030000_activity_links.sql`'s function unchanged.
+-- `sign-up-link-fixtures.json` holds the URLs both copies must refuse.
 --
 -- No backfill: a row already indexed from such a link stays until its
 -- message is edited or deleted. Nobody posts one by accident.
@@ -47,13 +51,15 @@ as $$
   ) u
   where u.host is not null
     and position('@' in u.authority) = 0
-    -- A dot segment (`.`, `..`, `%2e`, `.%2e` ...) between separators, which
-    -- the URL parser resolves before a TypeScript caller sees the path.
-    and u.path !~ '(^|[/\\])(\.|%2e){1,2}([/\\]|$)'
     and (
       -- `/a/<domain>/` is a Google Workspace account's prefix.
       (u.host = 'docs.google.com'
-        and u.path ~ '^(/a/[^/]+)?/(forms|spreadsheets|document)/')
+        and u.path ~ '^(/a/[^/]+)?/(forms|spreadsheets|document)/'
+        -- Nothing the URL parser rewrites before a TypeScript caller reads
+        -- the path: a `\` (read as `/`) or a dot segment (`.`, `..`,
+        -- `%2e`, `.%2e` ...), which it resolves.
+        and position('\' in u.path) = 0
+        and u.path !~ '(^|/)(\.|%2e){1,2}(/|$)')
       or u.host = 'forms.gle'
       or u.host in ('forms.office.com', 'forms.microsoft.com',
                     'forms.cloud.microsoft')

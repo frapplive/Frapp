@@ -29,6 +29,10 @@
     { "url": "https://docs.google.com/forms/../presentation/d/x", "kind": null },
     { "url": "https://docs.google.com/forms/%2E%2E/presentation/d/x", "kind": null },
     { "url": "https://docs.google.com/forms/.%2e/presentation/d/x", "kind": null },
-    { "url": "https://docs.google.com/forms/..\\presentation/d/x", "kind": null }
+    { "url": "https://docs.google.com/forms/..\\presentation/d/x", "kind": null },
+    { "url": "https://docs.google.com/forms/x\\..\\..\\presentation/d/x", "kind": null },
+    { "url": "https://docs.google.com/a/./forms/d/x", "kind": null },
+    { "url": "https://docs.google.com/a/b\\c/forms/d/x", "kind": null },
+    { "url": "https://calendly.com/olive/../rush", "kind": "Calendly" }
   ]
 }
