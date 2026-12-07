@@ -134,6 +134,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A sign in with Google or Apple that went stale now says so and asks you to try again.",
       "A channel's Links now lists your own sign-up links and ones you marked Done or Hidden, marked as such.",
       "Opening a channel no longer shows it as empty for a moment before its messages load.",
+      "Your profile now has First name and Last name fields.",
+      "A repeating event keeps naming its usual day when one meeting is moved, or a short month shifts it.",
+      "Settings: a renamed chapter still sees its organization's own colors first when picking the accent.",
     ],
     web: [
       "A thread reply's reminder, link or notification now opens its thread at that reply.",
