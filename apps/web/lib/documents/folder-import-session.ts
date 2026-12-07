@@ -19,7 +19,7 @@
  * down.
  */
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
-import { MemberFacingError } from "@repo/hooks/error-copy";
+import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
 import {
   BulkUploadQueue,
   type QueueItem,
@@ -64,7 +64,18 @@ type ConfirmResult = { storage_path: string; error?: string };
 
 export type ImportDeps = {
   mint: (files: MintRequest[]) => Promise<MintTicket[]>;
-  put: (job: { url: string; file: File; contentType: string }) => Promise<void>;
+  /**
+   * The file's PUT. Bounded by size (`putSignedUpload`'s own limit), so an
+   * upload the network never answers fails with Retry instead of reading
+   * "Uploading" for as long as the tab is open (#5402). `signal` aborts when
+   * the queue drops the upload.
+   */
+  put: (job: {
+    url: string;
+    file: File;
+    contentType: string;
+    signal: AbortSignal;
+  }) => Promise<void>;
   confirm: (documents: ConfirmRequest[]) => Promise<ConfirmResult[]>;
   /** Throws when the chapter or account the import began in has changed. */
   assertChapter: () => void | Promise<void>;
@@ -111,6 +122,9 @@ export type ImportContext = Parameters<typeof suggestForImport>[1] & {
     }
   >;
 };
+
+/** What a failed file says when nothing more specific is known. */
+const FOLDER_IMPORT_FAILED = "This one didn't upload. Retry it.";
 
 /** Uploads in flight at once. */
 const MAX_FINISHING = 6;
@@ -184,7 +198,7 @@ export class FolderImport {
       prepare: async (file) => ({
         hash: await sha256Hex(new Uint8Array(await file.arrayBuffer())),
       }),
-      finish: async ({ file, submission }) => {
+      finish: async ({ file, submission, signal }) => {
         const progress = this.progressOf(file);
         progress.ticket ??= this.mintOne.add(mintRequest(file, submission));
         let ticket: MintTicket;
@@ -201,6 +215,7 @@ export class FolderImport {
               url: ticket.upload_url,
               file,
               contentType: submission.contentType,
+              signal,
             });
           } catch (error) {
             // A link that stopped working (it expires) is minted afresh on
@@ -227,7 +242,12 @@ export class FolderImport {
           ? error.message
           : statusOf(error) === 429
             ? "Documents is busy. Retry this one in a minute."
-            : (serverMessageOf(error) ?? "This one didn't upload. Retry it."),
+            : statusOf(error) === undefined
+              ? // A failure with no answer (a dropped connection, a PUT that
+                // timed out) is worded by the shared map: its own message is
+                // the browser's ("Failed to fetch"), not a member's.
+                errorCopy(error, FOLDER_IMPORT_FAILED)
+              : (serverMessageOf(error) ?? FOLDER_IMPORT_FAILED),
     });
     this.view = this.build();
     this.queue.subscribe(() => this.publish());

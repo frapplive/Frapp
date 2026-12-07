@@ -155,11 +155,12 @@ export function FolderImportPanel({
       new FolderImport({
         mint: async (files) =>
           (await live.current.requestUrls.mutateAsync({ files })).tickets,
-        put: ({ url, file, contentType }) =>
+        put: ({ url, file, contentType, signal }) =>
           putSignedUpload({
             signedUrl: url,
             body: file,
             contentType,
+            signal,
             upsert: true,
             describeRejection: () => "The file didn't upload.",
           }),

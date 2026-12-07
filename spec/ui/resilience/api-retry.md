@@ -77,7 +77,7 @@ async function fetchWithRetry(fn, config = RETRY_CONFIG) {
 |-------------------|---------|-------|-------|
 | Read (GET) | 15s | Web 3x, transient failures only; mobile 1x; both 6x for a busy server's 429 (§ Reads, § Server busy) | Stale cache shown while retrying |
 | Write (POST/PATCH) | 20s | Web 2x, transient failures only; mobile 0x, 1x for the read stamps it sends on open (§ Writes) | Optimistic UI + rollback |
-| File upload (signed URL) | Backwork bulk upload: 60s plus 1s per 32 KB; none elsewhere yet ([Uploads](uploads.md)) | 0x; the member retries | Large payloads |
+| File upload (signed URL) | 60s plus 1s per 32 KB on every web upload ([Uploads](uploads.md)) | 0x; the member retries | Large payloads |
 | Webhook (POST /webhooks) | 30s | 0x | Server-initiated, not user-facing |
 | Search (GET /search, GET /members/search) | 10s | 1x | Debounced input, non-critical |
 | Chat send (POST messages) | 10s | 3x | High priority, see [Sending messages](message-delivery.md#sending-messages) |
