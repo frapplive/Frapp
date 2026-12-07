@@ -243,21 +243,39 @@ describe('SupabasePointTransactionRepository — dedupe error mapping', () => {
   });
 });
 
+const OTHER_MEMBER = '0d000000-0000-4000-8000-000000000031';
+const OTHER_MEMBER_TXN = [
+  '0a000000-0000-4000-8000-000000000031',
+  '0b000000-0000-4000-8000-000000000031',
+];
+
 describe('SupabasePointTransactionRepository — findByUser across pages', () => {
   it("reads a member's whole ledger past the server cap, newest first", async () => {
     // The balance is summed from this list, so a read cut at the cap is a
     // wrong balance, not only a short history.
     const harness = createTenantHarness({
       tables: {
-        point_transactions: pagedRows(
-          (n) => ({
-            user_id: USER_SHARED,
-            amount: 1,
-            category: 'MANUAL',
-            created_at: pagedAt(n),
-          }),
-          'descending',
-        ),
+        point_transactions: [
+          ...pagedRows(
+            (n) => ({
+              user_id: USER_SHARED,
+              amount: 1,
+              category: 'MANUAL',
+              created_at: pagedAt(n),
+            }),
+            'descending',
+          ),
+          // Another member's row in the same chapter stays out.
+          ...[inA, inB].map((inChapter, i) =>
+            inChapter({
+              id: OTHER_MEMBER_TXN[i],
+              user_id: OTHER_MEMBER,
+              amount: 1,
+              category: 'MANUAL',
+              created_at: pagedAt(0),
+            }),
+          ),
+        ],
       },
       maxRows: 2,
     });

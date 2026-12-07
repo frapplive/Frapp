@@ -317,13 +317,23 @@ describe('SupabaseFinancialInvoiceRepository — member and overdue reads across
   it("reads a member's whole billing history past the server cap, newest first", async () => {
     const harness = createTenantHarness({
       tables: {
-        financial_invoices: pagedRows(
-          (n) => ({
-            user_id: USER_SHARED,
-            created_at: pagedAt(n),
-          }),
-          'descending',
-        ),
+        financial_invoices: [
+          ...pagedRows(
+            (n) => ({
+              user_id: USER_SHARED,
+              created_at: pagedAt(n),
+            }),
+            'descending',
+          ),
+          // Another member's invoice in the same chapter stays out.
+          ...[inA, inB].map((inChapter, i) =>
+            inChapter({
+              id: `0${'ab'[i]}000000-0000-4000-8000-000000000041`,
+              user_id: '0d000000-0000-4000-8000-000000000041',
+              created_at: pagedAt(0),
+            }),
+          ),
+        ],
       },
       maxRows: 2,
     });

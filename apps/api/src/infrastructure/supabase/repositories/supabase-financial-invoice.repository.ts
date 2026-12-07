@@ -8,7 +8,7 @@ import type {
 import { IFinancialInvoiceRepository } from '#domain/repositories/financial-invoice.repository.interface';
 import { FinancialInvoice } from '#domain/entities/financial-invoice.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchCountedPages } from '../supabase.utils';
+import { fetchAllById, fetchCountedPages } from '../supabase.utils';
 
 @Injectable()
 export class SupabaseFinancialInvoiceRepository implements IFinancialInvoiceRepository {
@@ -77,23 +77,25 @@ export class SupabaseFinancialInvoiceRepository implements IFinancialInvoiceRepo
     const cutoff = new Date(Date.now() - graceDays * 24 * 60 * 60 * 1000)
       .toISOString()
       .split('T')[0];
-    // Paged: a cut list here hides overdue invoices from the officers chasing
-    // them. `id` breaks a `due_date` tie (a dues run gives every member the
-    // same date), so the order is total across pages.
-    const { rows } = await fetchCountedPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('financial_invoices')
-          .select('*', withCount ? { count: 'exact' } : undefined)
-          .eq('chapter_id', chapterId)
-          .eq('status', 'OPEN')
-          .lt('due_date', cutoff)
-          .order('due_date', { ascending: true })
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
+    // Read by id, not by offset: a cut list here hides overdue invoices from
+    // the officers chasing them, and an invoice paid mid-read would shift an
+    // offset page past one. Earliest due first, `id` breaking a `due_date`
+    // tie (a dues run gives every member the same date).
+    const rows = await fetchAllById<FinancialInvoice>((after) => {
+      let query = this.supabase
+        .from('financial_invoices')
+        .select('*')
+        .eq('chapter_id', chapterId)
+        .eq('status', 'OPEN')
+        .lt('due_date', cutoff);
+      if (after !== null) query = query.gt('id', after);
+      return query.order('id', { ascending: true }).limit(1000);
+    });
+    return rows.sort(
+      (x, y) =>
+        (x.due_date < y.due_date ? -1 : x.due_date > y.due_date ? 1 : 0) ||
+        (x.id < y.id ? -1 : x.id > y.id ? 1 : 0),
     );
-    return rows;
   }
 
   async create(
