@@ -40,12 +40,17 @@ export class SignedUploadError extends Error {
  * 0.25 Mbps, a crowded campus network). A 3 MB file gets about two and a half
  * minutes; one at backwork's 100 MB cap, about fifty-five.
  *
- * Without it a PUT the network never answered left its surface on
+ * `sharedBy` is how many uploads the caller runs side by side: they split the
+ * link, so each one's allowance for its bytes grows by that much (the
+ * Documents folder import runs 6 at once, the Discord import 4). An idle
+ * timeout read from upload progress would need neither guess (#7140).
+ *
+ * Without a bound a PUT the network never answered left its surface on
  * "Uploading" for as long as the tab stayed open, with no error and no Retry
  * (staging, 2026-11-17, #5402).
  */
-export function signedUploadTimeoutMs(bytes: number): number {
-  return 60_000 + Math.ceil(bytes / 32_000) * 1_000;
+export function signedUploadTimeoutMs(bytes: number, sharedBy = 1): number {
+  return 60_000 + Math.ceil(bytes / 32_000) * 1_000 * Math.max(1, sharedBy);
 }
 
 /** What a PUT that ran past its time says, written for members. */
@@ -54,14 +59,16 @@ export const UPLOAD_TIMED_OUT_COPY =
 
 /**
  * A PUT that got no answer within its time ({@link signedUploadTimeoutMs}).
- * Named `TimeoutError`, as the browser names its own, so the shared
- * retry rules read it as a request that got no answer (`canTryAgain` offers
- * Try again); `errorCopy` shows its message.
+ * Shaped like the API client's own `RequestTimeoutError` (a `TypeError`,
+ * "Network request timed out"), so the shared rules read it as a request
+ * that got no answer: `canTryAgain` offers Try again, and the query error
+ * reporter files it as a network failure, not a code bug. `errorCopy` words
+ * it for members ({@link UPLOAD_TIMED_OUT_COPY}).
  */
-export class SignedUploadTimeoutError extends Error {
+export class SignedUploadTimeoutError extends TypeError {
   constructor(readonly afterMs: number) {
-    super(UPLOAD_TIMED_OUT_COPY);
-    this.name = "TimeoutError";
+    super("Network request timed out");
+    this.name = "TypeError";
   }
 }
 

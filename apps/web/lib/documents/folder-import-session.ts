@@ -20,6 +20,7 @@
  */
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import { errorCopy, MemberFacingError } from "@repo/hooks/error-copy";
+import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import {
   BulkUploadQueue,
   type QueueItem,
@@ -65,16 +66,17 @@ type ConfirmResult = { storage_path: string; error?: string };
 export type ImportDeps = {
   mint: (files: MintRequest[]) => Promise<MintTicket[]>;
   /**
-   * The file's PUT. Bounded by size (`putSignedUpload`'s own limit), so an
-   * upload the network never answers fails with Retry instead of reading
-   * "Uploading" for as long as the tab is open (#5402). `signal` aborts when
-   * the queue drops the upload.
+   * The file's PUT, given up on after `timeoutMs`, so an upload the network
+   * never answers fails with Retry instead of reading "Uploading" for as long
+   * as the tab is open (#5402). `signal` aborts when the queue drops the
+   * upload.
    */
   put: (job: {
     url: string;
     file: File;
     contentType: string;
     signal: AbortSignal;
+    timeoutMs: number;
   }) => Promise<void>;
   confirm: (documents: ConfirmRequest[]) => Promise<ConfirmResult[]>;
   /** Throws when the chapter or account the import began in has changed. */
@@ -216,6 +218,8 @@ export class FolderImport {
               file,
               contentType: submission.contentType,
               signal,
+              // The uploads running side by side share the link.
+              timeoutMs: signedUploadTimeoutMs(file.size, MAX_FINISHING),
             });
           } catch (error) {
             // A link that stopped working (it expires) is minted afresh on

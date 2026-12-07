@@ -147,12 +147,23 @@ describe("putSignedUpload", () => {
     await vi.advanceTimersByTimeAsync(1);
 
     await expect(attempt).rejects.toBeInstanceOf(SignedUploadTimeoutError);
+    // Shaped like the API client's timeout, so the query error reporter files
+    // it as a network failure, not a code bug.
+    await expect(attempt).rejects.toMatchObject({
+      name: "TypeError",
+      message: "Network request timed out",
+    });
     const init = fetchMock.mock.calls[0]![1];
     expect(init.signal?.aborted).toBe(true);
     const error = await attempt.catch((e: unknown) => e);
     expect(errorCopy(error, "Couldn't upload.")).toBe(UPLOAD_TIMED_OUT_COPY);
     // A PUT that got no answer may go through when sent again.
     expect(canTryAgain(error)).toBe(true);
+  });
+
+  it("gives uploads that share the link a longer allowance for their bytes", () => {
+    expect(signedUploadTimeoutMs(64_000, 6)).toBe(60_000 + 2 * 1_000 * 6);
+    expect(signedUploadTimeoutMs(64_000, 0)).toBe(signedUploadTimeoutMs(64_000));
   });
 
   it("takes the caller's limit over the default", async () => {

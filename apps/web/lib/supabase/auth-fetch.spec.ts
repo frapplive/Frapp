@@ -41,24 +41,30 @@ describe("withAuthRequestTimeout", () => {
     await expect(attempt).rejects.toMatchObject({ name: "AbortError" });
   });
 
-  it("leaves every other request alone, so an upload keeps its own limit", async () => {
+  it.each([
+    // An upload keeps its own limit, by size.
+    "/storage/v1/object/upload/sign/a.pdf",
+    // These send an email before they answer; aborting one doesn't stop it.
+    "/auth/v1/otp",
+    "/auth/v1/signup",
+    "/auth/v1/resend",
+    // A sign-out cut off would keep the session while the page moves on.
+    "/auth/v1/logout?scope=global",
+  ])("leaves %s alone", async (path) => {
     const base = vi.fn(async () => new Response(null, { status: 200 }));
     const bounded = withAuthRequestTimeout(base);
-    const init = { method: "PUT" };
+    const init = { method: "POST" };
 
-    await bounded(`${SUPABASE_URL}/storage/v1/object/upload/sign/a.pdf`, init);
+    await bounded(`${SUPABASE_URL}${path}`, init);
 
-    expect(base).toHaveBeenCalledWith(
-      `${SUPABASE_URL}/storage/v1/object/upload/sign/a.pdf`,
-      init,
-    );
+    expect(base).toHaveBeenCalledWith(`${SUPABASE_URL}${path}`, init);
   });
 
   it("still stops on the caller's own signal", async () => {
     const bounded = withAuthRequestTimeout(hangingFetch());
     const caller = new AbortController();
 
-    const attempt = bounded(new URL(`${SUPABASE_URL}/auth/v1/user`), {
+    const attempt = bounded(new URL(`${SUPABASE_URL}/auth/v1/token?grant_type=pkce`), {
       signal: caller.signal,
     });
     caller.abort();

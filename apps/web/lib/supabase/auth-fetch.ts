@@ -1,5 +1,7 @@
 /**
- * How long one request to Supabase Auth (`/auth/v1/`) may wait for an answer.
+ * How long one token request to Supabase Auth (`/auth/v1/token`: the sign-in
+ * refresh, a password sign-in, the OAuth and emailed-link code exchange) may
+ * wait for an answer.
  *
  * supabase-js gives its Auth requests no time limit, and shares one sign-in
  * refresh between every caller. A refresh the network never answered (a
@@ -16,26 +18,34 @@
  * refresh after it, with the network back, goes through without a reload, and
  * `refetchFailedReadsOnTokenRefresh` brings the failed reads back.
  *
- * Sized for the slowest Auth call that answers normally: sign-in, the OAuth
- * code exchange and sign-out answer in well under a second, and the emailed
- * sign-in code, which waits on the mail provider, in a few. It also keeps the
- * refresh's own retries (supabase-js tries again while it is inside its
- * 30-second tick) to two attempts.
+ * Only the token endpoint is bounded. The calls that send an email before
+ * they answer (`/otp`, `/signup`, `/resend`, `/recover`, an email change) can
+ * wait on a slow mail provider, and aborting one doesn't stop the email: the
+ * member would see an error for a code already on its way, then the
+ * per-email cooldown on a second try. A sign-out (`/logout`) that failed
+ * would keep the session while the page moves on to sign-in. Token requests
+ * answer in well under a second; 15 seconds also keeps the refresh's own
+ * retries (supabase-js tries again while inside its 30-second tick) to two.
+ *
+ * The bound ends when the response's headers arrive. A body that stalls after
+ * them still holds the refresh; aborting there would fail as a non-retryable
+ * error, which supabase-js reads as a refused refresh and, once the access
+ * token has expired, signs out on, so it is left alone. A token body is a few hundred bytes sent with its headers.
  */
 export const AUTH_REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * Wraps `fetch` so a request to Supabase Auth is aborted once
+ * Wraps `fetch` so a token request to Supabase Auth is aborted once
  * {@link AUTH_REQUEST_TIMEOUT_MS} pass without an answer. Every other request
- * (Storage, PostgREST) goes through untouched, since an upload sets its own
- * limit by size. A caller's own signal still stops the request.
+ * (the rest of Auth, Storage, PostgREST) goes through untouched; an upload
+ * sets its own limit by size. A caller's own signal still stops the request.
  */
 export function withAuthRequestTimeout(
   base: typeof fetch,
   timeoutMs = AUTH_REQUEST_TIMEOUT_MS,
 ): typeof fetch {
   return (input, init) => {
-    if (!isAuthRequest(input)) return base(input, init);
+    if (!isTokenRequest(input)) return base(input, init);
     const controller = new AbortController();
     const callerSignal =
       init?.signal ?? (input instanceof Request ? input.signal : undefined);
@@ -50,12 +60,12 @@ export function withAuthRequestTimeout(
   };
 }
 
-function isAuthRequest(input: RequestInfo | URL): boolean {
+function isTokenRequest(input: RequestInfo | URL): boolean {
   const url =
     typeof input === "string"
       ? input
       : input instanceof URL
         ? input.href
         : input.url;
-  return url.includes("/auth/v1/");
+  return /\/auth\/v1\/token(?:\?|$)/.test(url);
 }
