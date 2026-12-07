@@ -209,6 +209,13 @@ describe('subscription decorator wiring', () => {
       GoogleDriveController.prototype.disconnect,
       GoogleDriveController,
     ],
+    // #5154: a read sent as a POST, so a removed message's push still leaves
+    // the tray of a member in a locked chapter.
+    [
+      'ChatController.findDeletedMessages',
+      ChatController.prototype.findDeletedMessages,
+      ChatController,
+    ],
   ];
 
   it.each(routeExempt)(

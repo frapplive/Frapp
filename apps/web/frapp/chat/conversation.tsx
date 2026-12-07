@@ -347,7 +347,12 @@ export function Conversation({
     [thread.rows],
   );
   const { loadOlder, loadNewer } = chat;
-  const named = params.get(CHAT_MESSAGE_PARAM);
+  // Beside `thread=`, `message=` is a reply in that thread (#4975), which
+  // this timeline never holds, so it isn't sought here (follow-up #7194
+  // scrolls the thread to it).
+  const named = params.get(CHAT_THREAD_PARAM)
+    ? null
+    : params.get(CHAT_MESSAGE_PARAM);
   // The live read of who is signed in, not the id kept from the last
   // visit: until it answers, the rows may be the kept screenful.
   const liveViewerId = useViewerUserId();

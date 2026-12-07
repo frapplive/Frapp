@@ -4,6 +4,7 @@ import { useKeptShellRuntime } from "@/lib/launch/kept-shell-provider";
 import { useChatRealtimeBinding } from "@/lib/chat/use-chat-runtime";
 import { useConnectionRuntime } from "@/lib/connection/use-connection";
 import { useBadgeSyncRuntime } from "@/lib/notifications/use-badge-sync";
+import { useDeletedPushSweepRuntime } from "@/lib/notifications/use-deleted-push-sweep";
 import { useNotificationSyncRuntime } from "@/lib/notifications/use-notification-sync";
 import { usePushRuntime } from "@/lib/notifications/use-push-runtime";
 import { useMeetingRecorderRuntime } from "@/lib/minutes/recorder/use-recorder-runtime";
@@ -43,6 +44,12 @@ import { useResumeUpdates } from "@/lib/updates/use-resume-updates";
  * **Badge sync** reacts to the same notification and chat
  * queries wherever they're already fetched, and needs no screen of its own
  * (`lib/notifications/use-badge-sync.ts`).
+ *
+ * **The deleted-push sweep** (#5154) asks the server, at launch and on each
+ * return from the background, which chat pushes still in the tray quote a
+ * message deleted while the app was closed, and takes those out
+ * (`lib/notifications/use-deleted-push-sweep.ts`). Here because the tray is
+ * the phone's, not any screen's.
  *
  * **Unread first paint** (#4006) holds the last saved chat counts and the
  * channels whose pushes are still in the tray, which the screens and the badge
@@ -89,6 +96,8 @@ export function AppRuntime(): null {
   // this one reads (`lib/chat/use-unread-first-paint-runtime.ts`).
   useUnreadFirstPaintRuntime();
   useBadgeSyncRuntime();
+  // Pushes of messages deleted while the app was closed (#5154).
+  useDeletedPushSweepRuntime();
   useNotificationSyncRuntime();
   useChapterPresenceRuntime();
   useMeetingRecorderRuntime();

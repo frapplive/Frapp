@@ -94,6 +94,7 @@ class FakeRepo implements IAiSuggestionRepository {
           ask_id: row.ask_id ?? null,
           request_sealed: row.request_sealed ?? null,
           drew_on_chat: row.drew_on_chat ?? false,
+          source_position: row.source_position ?? null,
           id: `00000000-0000-4000-8000-${String(++this.seq).padStart(12, '0')}`,
           chapter_id: chapterId,
           status: 'pending',
@@ -158,6 +159,18 @@ class FakeRepo implements IAiSuggestionRepository {
     );
     return before - this.rows.length;
   });
+
+  setSourcePositions = jest.fn(
+    async (
+      chapterId: string,
+      positions: readonly { id: string; position: number }[],
+    ) => {
+      for (const { id, position } of positions) {
+        const row = this.find(chapterId, id);
+        if (row?.status === 'pending') row.source_position = position;
+      }
+    },
+  );
 
   listUnnotified = jest.fn(async (chapterId: string, batchId: string) =>
     this.rows
@@ -789,6 +802,161 @@ describe('AiSuggestionService (#4309)', () => {
 
       expect(result.created.map((row) => row.dedupe_key)).toEqual(['c']);
       expect(repo.rows.map((row) => row.dedupe_key)).toEqual(['a', 'c']);
+    });
+
+    describe('keeps the source order across batches (#5489)', () => {
+      /** The waiting rows' keys, in the order a source's list reads them. */
+      const inSourceOrder = (repo: FakeRepo) =>
+        repo.rows
+          .filter((row) => row.status === 'pending')
+          .sort((x, y) => (x.source_position ?? 0) - (y.source_position ?? 0))
+          .map((row) => [row.dedupe_key, row.source_position]);
+
+      it('numbers a first batch top to bottom', async () => {
+        const { service, repo } = build();
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+          item('c', 'Order shirts'),
+        ]);
+
+        expect(inSourceOrder(repo)).toEqual([
+          ['a', 0],
+          ['b', 1],
+          ['c', 2],
+        ]);
+        expect(repo.setSourcePositions).not.toHaveBeenCalled();
+      });
+
+      it('lists a reworded item where it sits, not ahead of the items above it', async () => {
+        const { service, repo } = build();
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+          item('c', 'Order shirts'),
+        ]);
+        const { created } = await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b2', 'Send the invoice to the house corporation'),
+          item('c', 'Order shirts'),
+        ]);
+
+        expect(created.map((row) => row.dedupe_key)).toEqual(['b2']);
+        expect(inSourceOrder(repo)).toEqual([
+          ['a', 0],
+          ['b2', 1],
+          ['c', 2],
+        ]);
+      });
+
+      it('moves the items below one added above them', async () => {
+        const { service, repo } = build();
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+          item('c', 'Order shirts'),
+        ]);
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('d', 'Reserve the van'),
+          item('b', 'Send the invoice'),
+          item('c', 'Order shirts'),
+        ]);
+
+        expect(inSourceOrder(repo)).toEqual([
+          ['a', 0],
+          ['d', 1],
+          ['b', 2],
+          ['c', 3],
+        ]);
+        expect(repo.setSourcePositions).toHaveBeenCalledTimes(1);
+        expect(repo.setSourcePositions.mock.calls[0][1]).toEqual([
+          expect.objectContaining({ position: 2 }),
+          expect.objectContaining({ position: 3 }),
+        ]);
+      });
+
+      it('numbers rows written before the column on the next save', async () => {
+        const { service, repo } = build();
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+          item('c', 'Order shirts'),
+        ]);
+        for (const row of repo.rows) row.source_position = null;
+
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b2', 'Send the invoice to the house corporation'),
+          item('c', 'Order shirts'),
+        ]);
+
+        expect(inSourceOrder(repo)).toEqual([
+          ['a', 0],
+          ['b2', 1],
+          ['c', 2],
+        ]);
+      });
+
+      it('still writes what is new when the order cannot be moved', async () => {
+        const { service, repo, notifications } = build();
+        await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+        ]);
+        repo.setSourcePositions.mockRejectedValueOnce(new Error('timeout'));
+
+        const { created } = await reconcile(
+          service,
+          [
+            item('d', 'Reserve the van'),
+            item('a', 'Book the venue'),
+            item('b', 'Send the invoice'),
+          ],
+          [OFFICER],
+        );
+
+        expect(created.map((row) => row.dedupe_key)).toEqual(['d']);
+        expect(created[0].source_position).toBe(0);
+        expect(notifications.notifyMembers).toHaveBeenCalledTimes(2);
+      });
+
+      it('numbers no place past what one batch may hold', async () => {
+        const { service, repo } = build();
+        const items = Array.from({ length: 201 }, (_, i) =>
+          item(`k${i}`, `Item ${i}`),
+        );
+        const first = await reconcile(service, items);
+        const second = await reconcile(service, items);
+
+        expect(first.created).toHaveLength(200);
+        expect(second.created.map((row) => row.dedupe_key)).toEqual(['k200']);
+        expect(second.created[0].source_position).toBeNull();
+        expect(
+          Math.max(...repo.rows.map((row) => row.source_position ?? -1)),
+        ).toBe(199);
+      });
+
+      it('leaves a decided suggestion where it was', async () => {
+        const { service, repo } = build();
+        const { created } = await reconcile(service, [
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+        ]);
+        await service.dismiss(CHAPTER, OFFICER, created[1].id);
+        await reconcile(service, [
+          item('d', 'Reserve the van'),
+          item('a', 'Book the venue'),
+          item('b', 'Send the invoice'),
+        ]);
+
+        const dismissed = repo.rows.find((row) => row.dedupe_key === 'b');
+        expect(dismissed?.source_position).toBe(1);
+        expect(inSourceOrder(repo)).toEqual([
+          ['d', 0],
+          ['a', 1],
+        ]);
+      });
     });
   });
 

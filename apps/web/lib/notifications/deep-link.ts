@@ -3,7 +3,7 @@ import {
   CHAT_REPORTS_NOTIFICATION_SCREEN,
   DISCORD_IMPORT_NOTIFICATION_SCREEN,
 } from "@repo/hooks";
-import { notificationMessageAt } from "@repo/hooks/notification-rows";
+import { notificationMessagePlace } from "@repo/hooks/notification-rows";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import {
   CHAT_REPORTS_SETTINGS_PATH,
@@ -79,8 +79,8 @@ export type NotificationRow = {
  * carries one beside `target`, and the in-app row keeps it in a column,
  * `spec/behavior/notifications.md` § Deep Linking). A row tied to one
  * message opens on it (#4977; a reminder since #4957, from its
- * `data.messageId` or the column): its thread's first message for a reply,
- * which is what the channel's timeline holds. A bundle quotes none and
+ * `data.messageId` or the column); a reply opens its thread scrolled to it
+ * (#4975), as the phone's `/chat-thread` does. A bundle quotes none and
  * opens the channel.
  */
 export function deepLinkFor(notification: NotificationRow): string {
@@ -90,7 +90,7 @@ export function deepLinkFor(notification: NotificationRow): string {
     case "chat":
       return chatDeepLink({
         channelId: target.channelId,
-        messageId: notificationMessageAt(notification),
+        ...notificationMessagePlace(notification),
       });
     case "events":
       return target.meetingId ? `/meetings/${target.meetingId}` : "/events";

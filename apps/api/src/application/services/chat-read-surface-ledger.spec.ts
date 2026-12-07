@@ -318,6 +318,12 @@ const HTTP_LEDGER: Record<string, Entry> = {
     status: 'not-hidden',
     why: 'Imported archive authors only (`sender_id: null`). Blocks are keyed on `users.id`, so there is nobody to have blocked.',
   },
+  // #5154: the phone's tray check. Ids it already holds, answered with which
+  // were deleted; no content.
+  ChatController_findDeletedMessages_v1: {
+    status: 'no-foreign-content',
+    why: 'Answers only the ids of messages the caller asked about that are deleted, in channels they read; no text, sender or payload.',
+  },
   ChatController_sendMessage_v1: {
     status: 'no-foreign-content',
     why: "Returns the caller's own message.",

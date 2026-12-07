@@ -31,6 +31,13 @@ export const SYSTEM_SENDER_ID = "00000000-0000-0000-0000-000000000000";
 export const MAX_GROUP_DM_MEMBERS = 10;
 
 /**
+ * The most message ids one `POST /v1/channels/messages/deleted` asks about
+ * (#5154): the API's `FindDeletedMessagesDto` caps its list here, and the
+ * phone's tray sweep sends its chunks at this size.
+ */
+export const MAX_DELETED_MESSAGE_IDS_PER_REQUEST = 100;
+
+/**
  * The author name for a message the server posts as the system actor
  * (`SYSTEM_SENDER_ID`): the chapter welcome post and poll-expiry notices.
  *
