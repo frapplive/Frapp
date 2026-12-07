@@ -1108,6 +1108,8 @@ describe("the Hub's number (#7076)", () => {
     running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER] });
     const browser = running.browser();
     await browser.signIn(OWNER);
+    // The Hub's own page listens for its messages, an answer's start, and what a #1234 reference shows (changes.ts `BY_PAGE`).
+    expect(await (await browser.get("/hub/dev")).text()).toContain('data-live-areas="talk,agents,issues,pulls,cards,gaps,stalls"');
     const areas = /data-live-areas="([^"]+)"/.exec(await (await browser.get("/settings")).text())?.[1]?.split(",") ?? [];
     expect(areas).toEqual(expect.arrayContaining(["talk", "issues", "cards", "agents"]));
     expect(areas).not.toContain("errors");

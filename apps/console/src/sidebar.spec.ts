@@ -16,11 +16,11 @@ afterEach(async () => {
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
-/** The console as it runs: with no Hub (hub-switch.ts `HUB_ENABLED`, #7172). `hub: true` is the console with its Hub back. */
-async function signedIn({ hub }: { hub?: boolean } = {}) {
+/** The console with no Hub, as it runs while hub-switch.ts `HUB_ENABLED` is false (#7172). `hub: true` is the console with its Hub back. */
+async function signedIn({ hub = false }: { hub?: boolean } = {}) {
   const db = await testDatabase();
   open.push(db);
-  running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], ...(hub === undefined ? {} : { hub }) });
+  running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], hub });
   const browser = running.browser();
   await browser.signIn(OWNER);
   return { db, browser };

@@ -78,7 +78,7 @@ async function console_(
       remaining: 4000,
       resetAt: null,
     }),
-  more: { sidebarKeptMs?: number; live?: Live; github?: Github } = {},
+  more: { sidebarKeptMs?: number; live?: Live; github?: Github; hub?: boolean } = {},
 ) {
   const db = await testDatabase();
   open.push(db);
@@ -109,6 +109,7 @@ async function console_(
     ...(more.sidebarKeptMs ? { sidebarKeptMs: more.sidebarKeptMs } : {}),
     ...(more.live ? { live: more.live } : {}),
     ...(more.github ? { github: more.github } : {}),
+    ...(more.hub ? { hub: true } : {}),
   });
   const browser = running.browser();
   await browser.signIn(account);
@@ -381,7 +382,7 @@ describe("queries per page", () => {
       (
         await metered(async (meter) => {
           await readSidebar(
-            { db: meteredDb(db), cards },
+            { db: meteredDb(db), cards, hub: false },
             personFor({ allowlist: [OWNER, STRANGER] } as never, {
               githubId: account.id,
               login: account.login,
@@ -420,6 +421,25 @@ describe("queries per page", () => {
       );
     for (const path of PAGES)
       expect(counts[path], path).toBeLessThanOrEqual(QUERIES_MOST[path]);
+  });
+});
+
+describe("queries on the Hub's own page, with the Hub on", () => {
+  // The Hub is off for now (#7172), so its page is measured with it on: what it had when it went dark, kept from growing unseen.
+  // 32 was: the channel as it replaced the old landing (#6948); one for whether the reader's next message would follow
+  // Claude's answer (#7024 part 2, hub.ts `followsAnswer`); the sidebar's Hub number (#7076, hub.ts `unreadForYou`) and
+  // the page's own read mark (hub.ts `markRead`); the start queue's line (#7018); and the sidebar's answering mark
+  // (#7024, hub.ts `waitingAnswer`).
+  it("stays at or under 32, and every other page at most two over its Hub-off number: the sidebar's two reads", async () => {
+    const { browser } = await console_(OWNER, undefined, { hub: true });
+    const queries = async (path: string) => {
+      await browser.get(path);
+      const response = await browser.get(path);
+      expect([path, response.status]).toEqual([path, 200]);
+      return timingOf(response).queries;
+    };
+    expect(await queries("/hub/dev")).toBeLessThanOrEqual(32);
+    for (const path of PAGES) expect(await queries(path), path).toBeLessThanOrEqual(QUERIES_MOST[path] + 2);
   });
 });
 

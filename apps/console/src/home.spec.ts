@@ -286,10 +286,10 @@ describe("an account that needs its person (#6879)", () => {
 });
 
 describe("the old Hub landing (#6948)", () => {
-  /** `hub: true` is the console with its Hub on; left out, it is off, as the console runs (hub-switch.ts `HUB_ENABLED`, #7172). */
-  async function signedIn(items: Stored[], account = OWNER, hub?: boolean) {
+  /** `hub: true` is the console with its Hub on; left out, it is off, as the console runs while hub-switch.ts `HUB_ENABLED` is false (#7172). */
+  async function signedIn(items: Stored[], account = OWNER, hub = false) {
     const db = await copied(items);
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER], ...(hub === undefined ? {} : { hub }) });
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER], hub });
     const browser = running.browser();
     const first = await browser.signIn(account);
     const page = async (path: string) => {

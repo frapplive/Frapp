@@ -655,7 +655,7 @@ export function createApp(options: AppOptions) {
     const drawsNoSidebar = hubIsOff || path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
     // What draws a page, a piece of one, or a stream's rows also draws accounts' marks: the connected accounts' names are
     // read for it (marks.ts). A stream is in this so that the call log, reconnecting after a restart, draws the right ones.
-    const drawsNoMarks = path === "/" || path === "/auth/logout" || path.endsWith(".json");
+    const drawsNoMarks = hubIsOff || path === "/" || path === "/auth/logout" || path.endsWith(".json");
     const [read] = await Promise.all([drawsNoSidebar ? undefined : sidebar(found.session), drawsNoMarks ? undefined : accountNames(db).then(setAccountMarks)]);
     // How the last write ended, when the address says (notice.ts): drawn by the frame of the page it landed on.
     const notice = reading && url.searchParams.has("done") && !drawsNoSidebar ? await noticeOf(db, url.searchParams) : null;

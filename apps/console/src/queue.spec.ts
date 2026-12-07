@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 /** A console with issues 1 to 9 and, by default, one account that can be started. */
-async function desk({ labels = ["Account A"], hub }: { labels?: string[]; hub?: boolean } = {}) {
+async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]; hub?: boolean } = {}) {
   const db = await testDatabase();
   open.push(db);
   await storeItems(db, Array.from({ length: 9 }, (_, at) => issue(at + 1)), NOON);
@@ -40,8 +40,8 @@ async function desk({ labels = ["Account A"], hub }: { labels?: string[]; hub?: 
     fired.push({ url, text });
     return Promise.resolve({ ok: true, sessionId: `session_${String(made).padStart(2, "0")}`, sessionUrl: `https://claude.ai/code/session_${String(made).padStart(2, "0")}` });
   };
-  // `hub` left out is the running console's: off (hub-switch.ts `HUB_ENABLED`, #7172).
-  const starts = createStarts({ db, fire, key: () => KEY, now: () => clock, ...(hub === undefined ? {} : { hub }) });
+  // `hub` is said outright, off unless asked for, so nothing here changes with hub-switch.ts `HUB_ENABLED` (#7172).
+  const starts = createStarts({ db, fire, key: () => KEY, now: () => clock, hub });
   const connections = new Map<string, number>();
   for (const [at, label] of labels.entries()) {
     const { rows } = await db.query<{ id: string | number }>(
@@ -53,7 +53,7 @@ async function desk({ labels = ["Account A"], hub }: { labels?: string[]; hub?: 
     // Its task runs the current prompt, as a test start would have shown.
     await db.query("update console.agent_start_addresses set prompt_seen_at = $2, prompt_version = $3 where label = $1", [label, NOON, PROMPT_VERSION]);
   }
-  const queue = createQueue({ db, starts, now: () => clock, ...(hub === undefined ? {} : { hub }) });
+  const queue = createQueue({ db, starts, now: () => clock, hub });
   const plan = (number: number, extra: { after?: number } = {}) => queue.add({ kind: "plan", issue: number, account: null, by: owner, ...extra });
   /** A session of the start the queue made for `start`, checked in on its issue: what Anthropic's session does first. */
   const checkedIn = async (start: number, state: string, issueNumber: number | null = null, at = clock) => {
