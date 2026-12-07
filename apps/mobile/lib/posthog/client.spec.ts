@@ -9,7 +9,12 @@ import {
   isPostHogReady,
   resetPostHog,
 } from "@repo/observability/identified-posthog";
+import * as lab from "@/lib/test-lab";
 import { initMobilePostHog } from "./client";
+
+vi.mock("@/lib/test-lab", () => ({
+  isFirebaseTestLab: vi.fn(() => false),
+}));
 
 vi.mock("expo-updates", () => ({
   isEnabled: true,
@@ -22,6 +27,7 @@ vi.mock("expo-updates", () => ({
 }));
 
 afterEach(() => {
+  vi.mocked(lab.isFirebaseTestLab).mockReturnValue(false);
   bindPostHogAdapterForTests(null);
   vi.unstubAllEnvs();
 });
@@ -32,6 +38,19 @@ describe("initMobilePostHog", () => {
     initMobilePostHog();
     initMobilePostHog();
     expect(isPostHogReady()).toBe(false);
+  });
+
+  it("sends nothing from a Firebase Test Lab device: no client, no transport (#6384)", () => {
+    const register = vi.spyOn(PostHog.prototype, "register");
+    try {
+      vi.stubEnv("EXPO_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
+      vi.mocked(lab.isFirebaseTestLab).mockReturnValue(true);
+      initMobilePostHog();
+      expect(isPostHogReady()).toBe(false);
+      expect(register).not.toHaveBeenCalled();
+    } finally {
+      register.mockRestore();
+    }
   });
 
   it("initializes exactly once when a key is present", () => {
