@@ -11,14 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronRight, Search, Users } from "lucide-react";
-import {
-  useCurrentUser,
-  useGroups,
-  useMemberDisplayNames,
-  useMembers,
-  useRoleTiers,
-  useRoles,
-} from "@repo/hooks";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { TASK_AUDIENCE_COPY, type TaskWho } from "@repo/validation";
 import {
   Popover,
@@ -39,7 +33,6 @@ import {
   NOBODY_YET,
   WHO_PICKER_COPY,
   allRoles,
-  buildWhoDirectory,
   initialOpenTiers,
   initialWhoTab,
   isGroupWho,
@@ -63,38 +56,6 @@ import {
   type WhoPerson,
   type WhoSet,
 } from "@repo/hooks/task-who-picker";
-
-/**
- * The chapter as the Who picker reads it: its active members, roles under
- * their tiers, and groups. Shared so a row elsewhere on the page (Up for
- * grabs, a group task) names people and roles the way the picker does.
- */
-export function useWhoDirectory(options: { enabled?: boolean } = {}) {
-  const enabled = options.enabled ?? true;
-  const members = useMembers({ enabled });
-  const roles = useRoles({ enabled });
-  const tiers = useRoleTiers();
-  const groups = useGroups({ enabled });
-  const viewer = useCurrentUser();
-  const viewerId = (viewer.data as { id?: string } | undefined)?.id ?? null;
-  const directory = useMemo(
-    () =>
-      buildWhoDirectory({
-        members: members.data,
-        roles: roles.data,
-        tiers: tiers.data,
-        groups: groups.data,
-        viewerUserId: viewerId,
-      }),
-    [members.data, roles.data, tiers.data, groups.data, viewerId],
-  );
-  return {
-    directory,
-    loading: members.data === undefined && !members.isError,
-    failed: members.isError && members.data === undefined,
-    retry: () => void members.refetch(),
-  };
-}
 
 /**
  * What the picker may hand back: `any` is every kind (the board's add line
@@ -188,7 +149,7 @@ export const WhoPicker = forwardRef<HTMLButtonElement, WhoPickerProps>(
       setOpenState(next);
       if (!next && open) onClosed?.();
     };
-    const { directory, loading, failed, retry } = useWhoDirectory({
+    const { directory, people, retry } = useWhoDirectory({
       enabled: open || value !== null,
     });
     const picked = whoLabel(value, directory);
@@ -276,8 +237,8 @@ export const WhoPicker = forwardRef<HTMLButtonElement, WhoPickerProps>(
             }}
             allow={allow}
             directory={directory}
-            loading={loading}
-            failed={failed}
+            loading={people === "loading"}
+            failed={people === "error"}
             onRetry={retry}
             onDone={() => {
               setOpen(false);

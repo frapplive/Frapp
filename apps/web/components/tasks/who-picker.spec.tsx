@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import type { TaskWho } from "@repo/validation";
 import { WhoPicker, type WhoPickerAllow } from "./who-picker";
 
+// The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
+vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentUser: () => ({ data: { id: "u-paul" } }),

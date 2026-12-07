@@ -92,9 +92,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: mintPhoto }),
 }));
 
-// The chapter as the Assign to picker reads it (`use-who-directory.ts`):
+// The chapter as the Assign to picker reads it (`@repo/hooks/use-who-directory`):
 // three active members, and a committee two of them hold.
-vi.mock("@/lib/tasks/use-who-directory", async () => {
+vi.mock("@repo/hooks/use-who-directory", async () => {
   const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
   const directory = buildWhoDirectory({
     members: [

@@ -124,7 +124,7 @@ const dictating = vi.hoisted(() => ({
   clean: vi.fn(async (text: string): Promise<string | null> => text),
 }));
 // A task card's who reads the chapter as the task form does.
-vi.mock("@/lib/tasks/use-who-directory", async () => {
+vi.mock("@repo/hooks/use-who-directory", async () => {
   const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
   const directory = buildWhoDirectory({ roster: [], viewerUserId: null });
   return {
