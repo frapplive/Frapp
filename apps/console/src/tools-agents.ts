@@ -53,10 +53,13 @@ const placedFields = (placed: Placed, caller: { githubId: number }) =>
         person: placed.started.accountLogin,
         ...(placed.started.sessionUrl && placed.started.accountGithubId === caller.githubId ? { session_url: placed.started.sessionUrl } : {}),
       }
-    : { waiting: true, queue_row: placed.row, place: placed.place, ...(placed.reason ? { why: placed.reason } : {}) };
+    : { waiting: true, ...(placed.already ? { already: true } : {}), queue_row: placed.row, place: placed.place, ...(placed.reason ? { why: placed.reason } : {}) };
 
 /** What a waiting start's `next` says. */
 const WAITING_NEXT = "It waits in the start queue and starts on its own when a slot frees; queue_list shows its place. Send nothing again.";
+/** The same for a build that was in line before this call (#7187): the yes had been given, so nothing new was queued. */
+const ALREADY_NEXT = "This plan's build was already in the start queue, so nothing new was added: it is the same row, and it starts on its own when a slot frees. Send nothing again.";
+const waitingNext = (placed: Placed) => (placed.state === "waiting" && placed.already ? ALREADY_NEXT : WAITING_NEXT);
 
 const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
   name: account.label,
@@ -186,7 +189,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         kind: args.kind,
         issue: args.issue,
         ...(warnings.length ? { warnings } : {}),
-        next: !started ? WAITING_NEXT : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
+        next: !started ? waitingNext(placed) : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
     },
   }),
@@ -197,6 +200,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
       'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
+      "A build added here is that plan's yes: its card in the Inbox closes as answered by the person you act for, and a build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
       "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can cancel a waiting row with Cancel on Starting agents or the issue's page; reordering and holding are not built yet. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
@@ -224,7 +228,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
       });
-      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.after ? { after: args.after } : {}), next: placed.state === "waiting" ? WAITING_NEXT : "Started now: a slot was free." };
+      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.after ? { after: args.after } : {}), next: placed.state === "waiting" ? waitingNext(placed) : "Started now: a slot was free." };
     },
   }),
   tool({

@@ -304,13 +304,16 @@ describe("Granted", () => {
 });
 
 describe("the Agents page", () => {
-  it("says what an account cannot reach on its row that needs a person", async () => {
+  it("says what an account cannot reach once, in the Inbox, and not on each of its agents' rows (#7187)", async () => {
     const { db } = await console_();
     const agent = await session(await account(db, "Account A"));
     await call(agent, "check_in", { issue: 11, state: "blocked", note: "No Sentry connector" });
     await call(agent, "report_gap", SENTRY);
-    const page = textOf(await (await (await signedIn()).get("/agents")).text());
-    expect(page).toContain("Cannot reach Sentry");
+    const browser = await signedIn();
+    const page = textOf(await (await browser.get("/agents")).text());
+    expect(page).toContain("Blocked: No Sentry connector");
+    expect(page).not.toContain("Cannot reach");
+    expect(textOf(await (await browser.get("/inbox")).text()).split("Account A cannot reach Sentry")).toHaveLength(2);
   });
 });
 

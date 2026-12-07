@@ -78,16 +78,30 @@ export const CARD_TOOLS: Tool[] = [
       });
       const { card } = answered;
       const about = { card: card.id, number: card.issue, state: card.state, ...(card.state === "answered" ? { answer: { ...answerOf(card), by: card.answeredBy } } : {}) };
-      if (!answered.done) return { ...about, changed: false, next: card.state === "answered" ? "It had already been answered. Nothing was changed." : "It was withdrawn: a newer plan replaced the one it asked about. Nothing was changed." };
+      if (!answered.done) {
+        return {
+          ...about,
+          changed: false,
+          ...(answered.queued ? { waiting: true, already: true, queue_row: answered.queued.row, place: answered.queued.place } : {}),
+          next:
+            card.state !== "answered"
+              ? "It was withdrawn: a newer plan replaced the one it asked about. Nothing was changed."
+              : answered.queued
+                ? `It had already been answered, and its build is already in the start queue, number ${answered.queued.place} in line. Nothing was changed.`
+                : "It had already been answered. Nothing was changed.",
+        };
+      }
       return {
         ...about,
         changed: true,
         ...(answered.started ? { start: answered.started.id, account: answered.started.account } : {}),
-        ...(answered.queued ? { waiting: true, queue_row: answered.queued.row, place: answered.queued.place } : {}),
+        ...(answered.queued ? { waiting: true, ...(answered.queued.already ? { already: true } : {}), queue_row: answered.queued.row, place: answered.queued.place } : {}),
         next: answered.started
           ? "The build was started. The agent reads the plan and this answer with get_plan."
-          : answered.queued
-            ? `No slot was free, so the build waits in the start queue, number ${answered.queued.place} in line, and starts on its own when one frees.`
+          : answered.queued?.already
+            ? `The build of this plan was already in the start queue, number ${answered.queued.place} in line, so nothing new was queued. The card is answered.`
+            : answered.queued
+              ? `No slot was free, so the build waits in the start queue, number ${answered.queued.place} in line, and starts on its own when one frees.`
             : card.planId === null ? "The answer is kept on the card." : "Nothing was started. The plan stays waiting on its issue, with this answer on its card.",
       };
     },

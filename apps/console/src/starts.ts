@@ -26,6 +26,7 @@ import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
+import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
 
@@ -416,6 +417,8 @@ export interface Plan {
   state: "waiting" | "built" | "replaced";
   /** Its open decision card, if it has one (cards.ts). */
   card: number | null;
+  /** Where it stands while it waits to be built (plan-standing.ts): only `waits` is on a person. */
+  standing: PlanStanding;
 }
 
 /**
@@ -522,8 +525,11 @@ export interface QueueAsk extends StartAsk {
   after?: number | null;
 }
 
-/** What came of adding a start to the queue: started at once, or waiting with its place in line (1 is next). */
-export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; place: number; reason: string | null };
+/**
+ * What came of adding a start to the queue: started at once, or waiting with its place in line (1 is next). `already`
+ * says the row was in line before this ask: a build asked for again on the plan whose build is queued (#7187).
+ */
+export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; place: number; reason: string | null; already?: true };
 
 export interface Started {
   id: number;
@@ -633,7 +639,7 @@ const toStartRow = (row: StartRecord): StartRow => ({
   at: date(row.created_at),
 });
 
-interface PlanRecord {
+interface PlanRecord extends StandingRecord {
   id: string | number;
   issue: number;
   title: string | null;
@@ -646,8 +652,8 @@ interface PlanRecord {
 }
 const PLAN_COLUMNS =
   "p.id, p.issue, i.title, p.by_login, p.by_label, p.by_session, p.posted_at, p.state, " +
-  "(select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card";
-const PLAN_FROM = "from console.agent_plans p left join console.github_items i on i.number = p.issue ";
+  `(select c.id from console.agent_cards c where c.plan_id = p.id and c.state = 'open' order by c.id desc limit 1) as card, ${STANDING_COLUMNS}`;
+const PLAN_FROM = `from console.agent_plans p left join console.github_items i on i.number = p.issue ${STANDING_JOIN}`;
 const PLAN_SELECT = `select ${PLAN_COLUMNS} ${PLAN_FROM}`;
 const toPlan = (row: PlanRecord): Plan => ({
   id: Number(row.id),
@@ -659,6 +665,7 @@ const toPlan = (row: PlanRecord): Plan => ({
   postedAt: date(row.posted_at),
   state: row.state,
   card: row.card === null || row.card === undefined ? null : Number(row.card),
+  standing: standingOf(row),
 });
 
 /**

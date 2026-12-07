@@ -20,6 +20,7 @@ import { LIVE_MINUTES } from "./agent-state.js";
 import { AGENTS_SEEN_HOURS } from "./agent-talk.js";
 import type { Db } from "./db.js";
 import { dayIn, dayStartsFor } from "./day.js";
+import { STANDING_COLUMNS, STANDING_JOIN, standingOf, waitsForYes, type StandingRecord } from "./plan-standing.js";
 import { once } from "./timing.js";
 import { stalledNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
@@ -207,9 +208,9 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
         "where s.working_on is not null and s.last_seen_at > $1",
       [reach],
     ),
-    db.query<{ issue: number; card: string | number | null }>(
-      "select distinct on (p.issue) p.issue, c.id as card from console.agent_plans p " +
-        "left join console.agent_cards c on c.plan_id = p.id and c.state = 'open' where p.state = 'waiting' order by p.issue, p.posted_at desc, c.id desc",
+    db.query<StandingRecord & { issue: number; card: string | number | null }>(
+      `select distinct on (p.issue) p.issue, c.id as card, ${STANDING_COLUMNS} from console.agent_plans p ` +
+        `left join console.agent_cards c on c.plan_id = p.id and c.state = 'open' ${STANDING_JOIN}where p.state = 'waiting' order by p.issue, p.posted_at desc, c.id desc`,
     ),
     // A plan or build start made in the last LIVE_MINUTES, not failed, whose session may not have checked in yet: the issue
     // is taken, as the issue page's live line (issue-now.ts) and the start route's second-press refusal say.
@@ -244,7 +245,8 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
     if (list) list.push(session);
     else sessionsOn.set(session.working_on, [session]);
   }
-  const plans = new Map(planRows.map((row) => [Number(row.issue), row.card === null ? null : Number(row.card)]));
+  // Every plan not yet built keeps its issue from being offered as free; only one that still waits for a yes is a review (plan-standing.ts).
+  const plans = new Map(planRows.map((row) => [Number(row.issue), { card: row.card === null ? null : Number(row.card), waits: waitsForYes(standingOf(row)) }]));
   const stalled = new Set(stalls.map((stall) => stall.number));
   const starting = new Set(startRows.map((row) => Number(row.issue)));
 
@@ -290,8 +292,8 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
       const on = live.filter((session) => new Date(session.last_seen_at).getTime() > seenSince);
       for (const session of on) agents.push(session.label);
       if (stalled.has(row.number)) stuck += 1;
-      const plan = plans.has(row.number) && row.state === "open" ? plans.get(row.number) ?? null : undefined;
-      if (plan !== undefined) reviews.push({ issue: row.number, card: plan, priority: priorityOf(labels) });
+      const plan = row.state === "open" ? plans.get(row.number) : undefined;
+      if (plan?.waits) reviews.push({ issue: row.number, card: plan.card, priority: priorityOf(labels) });
 
       // Only issues with nothing under them are steps; an epic inside an epic is counted through its own.
       if (childrenOf.has(row.number)) continue;

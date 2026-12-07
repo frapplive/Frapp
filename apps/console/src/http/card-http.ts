@@ -37,6 +37,9 @@ export interface CardHost {
   showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string }): Promise<void>;
 }
 
+/** Where an answer may come back to besides the Inbox: one agent's page, by its own address and nothing else a form could name. */
+const cardBack = (asked: string | null) => (asked !== null && /^\/agents\/[A-Za-z0-9_-]{43}$/.test(asked) ? asked : null);
+
 /** More cards than could wait on one person at once; the sidebar counts these. */
 export const CARDS_MOST = 500;
 
@@ -144,6 +147,8 @@ export function createCardRoutes(host: CardHost) {
       if (!answering || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const id = Number(answering[1]);
+      // A card answered on its agent's page (#7187) comes back to that page; any other press, to the Inbox.
+      const home = cardBack(form.get("back")) ?? CARDS_PATH;
       const option = form.get("option");
       const person = personFor(config, session);
       let answered: Awaited<ReturnType<Cards["answer"]>>;
@@ -152,10 +157,11 @@ export function createCardRoutes(host: CardHost) {
         answered = await cards.answer(id, option !== null ? { option: Number(option) - 1 } : { text: form.get("text") ?? "" }, { githubId: person.githubId, login: person.login, owner: person.owner });
       } catch (error) {
         if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
-        // What was refused is said on the card itself, which is still open.
+        // What was refused is said on the card itself, which is still open, and in the frame's notice line, which stays
+        // until it is closed (#7187): the card may be far down the page, and a press must never end in silence.
         const problem = { card: id, words: error.message };
         const status = error instanceof NotStarted && error.failed ? 502 : error instanceof NotAllowed ? 403 : 409;
-        await showList(response, session, status, problem);
+        await showList(response, session, status, problem, error.message);
         return true;
       }
       // A press on a card whose plan was replaced meanwhile did nothing, and the person is told: the newer plan's card is the one to answer.
@@ -163,10 +169,15 @@ export function createCardRoutes(host: CardHost) {
         await showList(response, session, 409, undefined, `A newer plan was posted on #${answered.card.issue}, so nothing was started. Its card is the one to answer.`);
         return true;
       }
-      // Answered, or already answered by an earlier press: either way the card has folded away, and the line says which.
-      // A yes with no free slot is in the start queue (#7018), and the line says so.
-      const to = answered.queued ? done(CARDS_PATH, "queued", { n: answered.card.issue }) : done(CARDS_PATH, "answered");
-      redirect(response, answered.done ? to : again(to));
+      // Answered, or already answered by an earlier press: either way the card has folded away, and the line says what
+      // came of it (#7187): the build it started, its build's place in the start queue (#7018) with a link to its row,
+      // "already in line" when that build was queued before this press, or that the answer was kept.
+      const to = answered.started
+        ? done(home, "started", { start: answered.started.id })
+        : answered.queued
+          ? done(home, "in_line", { row: answered.queued.row })
+          : done(home, "answered");
+      redirect(response, answered.done && !answered.queued?.already ? to : again(to));
       return true;
     },
   };

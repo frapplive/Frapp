@@ -26,6 +26,7 @@ import { fixRefusal, fixTarget } from "./fixes.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
+import { IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON } from "./plan-standing.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
 import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
@@ -310,6 +311,22 @@ export function createQueue({
         "and not exists (select 1 from console.agent_plans p where p.id = q.plan_id and p.state = 'waiting')",
       [now()],
     );
+    // A build in line is its plan's yes (#7187), so its plan's card is not left open: rows queued before that was so, or whose
+    // card a failed press opened again, are put right here. The card is answered by whoever asked for the build.
+    const { rows: closed } = await db.query(
+      "update console.agent_cards c set state = 'answered', answered_by_github_id = q.by_github_id, answered_by_login = q.by_login, answered_at = $1 from console.agent_queue q " +
+        `where q.plan_id = c.plan_id and q.kind = 'build' and q.state in ${IN_LINE} and c.state = 'open' returning c.id`,
+      [now()],
+    );
+    // And a plan answered with something that builds nothing keeps no build waiting for a yes. A row put back since that answer
+    // (a build given back, a start refused) is newer than it and stays: that one does need a yes again.
+    const { rows: unasked } = await db.query(
+      "update console.agent_queue q set state = 'removed', reason = $2, changed_at = $1 where q.state = 'needs_yes' and q.kind = 'build' and exists (" +
+        "select 1 from console.agent_cards c where c.id = (select n.id from console.agent_cards n where n.plan_id = q.plan_id order by n.id desc limit 1) " +
+        `and c.state = 'answered' and ${NO_BUILD_ANSWER} and c.answered_at >= q.changed_at) returning q.id`,
+      [now(), NO_BUILD_REASON],
+    );
+    if (closed.length || unasked.length) changed();
     const { rows: line } = await db.query<{ id: string | number; named: boolean; kind: QueueKind }>(
       `select q.id, q.kind, q.account_github_id is not null as named from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
     );
@@ -404,17 +421,61 @@ export function createQueue({
     return rows[0] ? toRow(rows[0]) : null;
   }
 
-  /** The checks that belong to the asking, and the row, as one step: a second press finds the first row and is refused. */
-  async function enter(ask: QueueAsk): Promise<number> {
+  /**
+   * A build in line is its plan's yes (#7187): the plan's card, when it is still open, is answered in the same step, with
+   * no option picked and by whoever asked for the build. A card answered by its own press is already closed and is left as
+   * it is. `reopenCard` (queue-rows.ts) opens exactly such a card again when the row is later refused or cancelled.
+   */
+  async function yesOnCard(tx: Db, plan: number, ask: QueueAsk, row: number): Promise<void> {
+    const { rows } = await tx.query<{ id: string | number; issue: number }>(
+      "update console.agent_cards set state = 'answered', answer_option = null, answer_text = null, answered_by_github_id = $2, answered_by_login = $3, answered_at = $4 where plan_id = $1 and state = 'open' returning id, issue",
+      [plan, ask.by.githubId, ask.by.login, now()],
+    );
+    for (const card of rows) {
+      await audit(tx, "card_answered", ask.by, { card: Number(card.id), issue: card.issue, option: null, typed: false, start: null, queue_row: row, ...(ask.agent ? { agent: ask.agent.label } : {}) });
+    }
+  }
+
+  /**
+   * The checks that belong to the asking, and the row, as one step: a second press finds the first row and is refused.
+   * The one second press that is not an error is a build asked for again on the plan whose build is already in line
+   * (#7187): it is handed that row, `already`.
+   */
+  async function enter(ask: QueueAsk): Promise<{ id: number; already: boolean }> {
     return db.transaction(async (tx) => {
       await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
       if (ask.kind === "answer" && !hub) throw new NotStarted(HUB_OFF);
       if (ask.kind === "answer" && (ask.message == null || ask.issue !== null)) throw new NotStarted("An answer is started for one Hub message, and no issue.");
       if (ask.kind !== "answer" && ask.issue === null) throw new NotStarted(`A ${kindWord(ask.kind)} is started for one issue.`);
       if (ask.kind === "chore" && !ask.job) throw new NotStarted("A fix is started for one pull request, with its job.");
+      let plan: number | null = null;
+      if (ask.kind === "build" && ask.issue !== null) {
+        // Read in this transaction: the line's lock is held, and a test database has one connection.
+        const { rows: plans } = await tx.query<{ id: string | number; by_session: string | null }>(
+          "select id, by_session from console.agent_plans where issue = $1 and state = 'waiting' order by posted_at desc limit 1",
+          [ask.issue],
+        );
+        const waiting = plans[0] ? { id: Number(plans[0].id), bySession: plans[0].by_session } : null;
+        if (waiting) {
+          // A yes is to the plan that was read. A newer one posted since is not that plan.
+          if (ask.plan != null && ask.plan !== waiting.id) throw new NotStarted(`A newer plan was posted on #${ask.issue}. Read it before it is built.`);
+          if (ask.agent?.session && ask.agent.session === waiting.bySession) throw new NotStarted("The session that posted a plan does not start its build. A person, or the session they speak to, does.");
+          plan = waiting.id;
+          // That plan's build is in line already: the yes was given, and this is the same yes again.
+          const { rows: same } = await tx.query<{ id: string | number }>(
+            `select id from console.agent_queue where plan_id = $1 and kind = 'build' and state in ${IN_LINE} order by id desc limit 1`,
+            [plan],
+          );
+          if (same[0]) {
+            const id = Number(same[0].id);
+            await yesOnCard(tx, plan, ask, id);
+            return { id, already: true };
+          }
+        }
+      }
       // A second press: the same kind on the same issue (or an answer to the same message) still in line.
       const { rows: inLine } = await tx.query<{ id: string | number }>(
-        `select q.id from console.agent_queue q where q.state in ('waiting', 'held', 'starting') and q.kind = $1 and ${ask.kind === "answer" ? "q.message = $2" : "q.issue = $2"} limit 1`,
+        `select q.id from console.agent_queue q where q.state in ${IN_LINE} and q.kind = $1 and ${ask.kind === "answer" ? "q.message = $2" : "q.issue = $2"} limit 1`,
         [ask.kind, ask.kind === "answer" ? ask.message : ask.issue],
       );
       if (inLine.length) throw new NotStarted(ask.kind === "answer" ? "An answer to that message is already waiting in line." : `A ${kindWord(ask.kind)} on #${ask.issue} is already waiting in line.`);
@@ -427,26 +488,19 @@ export function createQueue({
         throw new NotStarted(
           ask.kind === "answer" ? `An answer was asked for that message in the last ${SAME_START_MINUTES} minutes.` : `A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`,
         );
-      let plan: number | null = null;
       if (ask.kind === "build" && ask.issue !== null) {
-        // Read in this transaction: the line's lock is held, and a test database has one connection.
-        const { rows: plans } = await tx.query<{ id: string | number; by_session: string | null }>(
-          "select id, by_session from console.agent_plans where issue = $1 and state = 'waiting' order by posted_at desc limit 1",
-          [ask.issue],
-        );
-        const waiting = plans[0] ? { id: Number(plans[0].id), bySession: plans[0].by_session } : null;
-        if (!waiting) throw new NotStarted(`No plan is waiting on #${ask.issue}. Start with a plan.`);
-        // A yes is to the plan that was read. A newer one posted since is not that plan.
-        if (ask.plan != null && ask.plan !== waiting.id) throw new NotStarted(`A newer plan was posted on #${ask.issue}. Read it before it is built.`);
-        if (ask.agent?.session && ask.agent.session === waiting.bySession) throw new NotStarted("The session that posted a plan does not start its build. A person, or the session they speak to, does.");
-        plan = waiting.id;
+        if (plan === null) throw new NotStarted(`No plan is waiting on #${ask.issue}. Start with a plan.`);
         // The yes: the plan's own row, waiting for it since the plan was posted, takes its place in line.
         const { rows: yes } = await tx.query<{ id: string | number }>(
           "update console.agent_queue set state = 'waiting', reason = null, by_github_id = $2, by_login = $3, by_connection_id = $4, by_label = $5, by_session = $6, " +
             "account_github_id = $7, account_label = $8, after_issue = coalesce($9, after_issue), changed_at = $10 where id = (select id from console.agent_queue where plan_id = $1 and state = 'needs_yes' order by id desc limit 1) returning id",
           [plan, ask.by.githubId, ask.by.login, ask.agent?.connectionId ?? null, ask.agent?.label ?? null, ask.agent?.session ?? null, ask.account?.githubId ?? null, ask.account?.label ?? null, ask.after ?? null, now()],
         );
-        if (yes[0]) return Number(yes[0].id);
+        if (yes[0]) {
+          const id = Number(yes[0].id);
+          await yesOnCard(tx, plan, ask, id);
+          return { id, already: false };
+        }
       }
       // An answer goes first (#7024: answers before plans); a build said yes to with no row of its own goes first too, as its row would have been.
       const position = await edge(tx, ask.kind === "answer" || ask.kind === "build");
@@ -474,13 +528,15 @@ export function createQueue({
           now(),
         ],
       );
-      return Number(rows[0]?.id);
+      const id = Number(rows[0]?.id);
+      if (plan !== null) await yesOnCard(tx, plan, ask, id);
+      return { id, already: false };
     });
   }
 
   return {
     async add(ask) {
-      const id = await enter(ask);
+      const { id, already } = await enter(ask);
       wanted.add(id);
       try {
         await runOnce();
@@ -492,7 +548,7 @@ export function createQueue({
         if (row?.state === "started" && row.startId !== null) return { state: "started", row: id, started: await startedOf(row.startId) };
         if (row?.state === "refused") throw new NotStarted(row.reason ?? "The start was refused.");
         changed();
-        return { state: "waiting", row: id, place: row?.place ?? 1, reason: row?.reason ?? null };
+        return { state: "waiting", row: id, place: row?.place ?? 1, reason: row?.reason ?? null, ...(already ? { already: true as const } : {}) };
       } finally {
         wanted.delete(id);
         outcomes.delete(id);

@@ -583,6 +583,11 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
+  // A card whose press was refused says why on itself (card-pages.ts). It may be far down the page, so it is brought into
+  // view (#7187): the refusal is never somewhere the person is not looking.
+  const refusedCard = document.querySelector(".cd [role=alert]");
+  const refusedOn = refusedCard ? refusedCard.closest(".cd") : null;
+  if (refusedOn && typeof refusedOn.scrollIntoView === "function") refusedOn.scrollIntoView({ block: "center" });
   // How the last write ended (notice.ts): the line the server drew. Its code leaves the address at once, so a reload or a
   // shared link does not say it again. A done line leaves by itself after a few seconds, later while it is pointed at or
   // focused; a refused one stays until it is closed.

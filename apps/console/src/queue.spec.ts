@@ -332,6 +332,97 @@ describe("the start queue", () => {
     expect((await db.query<{ state: string }>("select state from console.agent_cards")).rows).toEqual([{ state: "open" }]);
   });
 
+  const CARD = {
+    question: "Build it?",
+    options: [
+      { label: "Build it", effect: "Starts the build.", recommended: true, builds: true },
+      { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false },
+    ],
+    reason: "",
+  };
+  const planner = { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" };
+
+  it("hands a second yes on the same plan the row already in line, and still refuses a newer plan's and the planner's own (#7187)", async () => {
+    const { db, starts, queue, plan } = await desk();
+    for (const number of [1, 2, 3, 4, 5]) await plan(number);
+    const posted = await starts.planPosted(8, "The plan.", planner, CARD);
+    const first = await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner });
+    expect(first).toEqual({ state: "waiting", row: first.row, place: 1, reason: null });
+    // The same yes again is not an error: the same row, said to have been there already, and nothing new in line.
+    const second = await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner });
+    expect(second).toEqual({ state: "waiting", row: first.row, place: 1, reason: null, already: true });
+    expect((await queue.line()).map((row) => [row.kind, row.state])).toEqual([["build", "waiting"]]);
+    // The guards that belong to the yes still come first.
+    const { rows } = await db.query<{ id: string | number }>("select id from console.agent_connections limit 1");
+    await expect(queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner, agent: { connectionId: Number(rows[0]?.id), label: "Account A", session: "planner" } })).rejects.toThrow(/session that posted a plan/);
+    await expect(queue.add({ kind: "build", issue: 8, plan: posted + 1, account: null, by: owner })).rejects.toThrow(/newer plan/);
+    // Any other second press is refused as before.
+    await plan(6);
+    await expect(plan(6)).rejects.toThrow("A plan on #6 is already waiting in line.");
+  });
+
+  it("answers the plan's open card when its build joins the line, says who, and opens it again when the row is cancelled or refused (#7187)", async () => {
+    const { db, starts, queue, plan, checkedIn } = await desk();
+    const first = [];
+    for (const number of [1, 2, 3, 4, 5]) first.push(startedId(await plan(number)));
+    const posted = await starts.planPosted(8, "The plan.", planner, CARD);
+    const { rows } = await db.query<{ id: string | number }>("select id from console.agent_connections limit 1");
+    const cardOf = async () => (await db.query<{ state: string; answer_option: number | null; answered_by_login: string | null }>("select state, answer_option, answered_by_login from console.agent_cards where plan_id = $1", [posted])).rows[0];
+    expect(await cardOf()).toMatchObject({ state: "open" });
+    // An agent adds the build after a person said yes in chat: that is the plan's yes, so the card is not left open.
+    const yes = await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner, agent: { connectionId: Number(rows[0]?.id), label: "Account A", session: "hub" } });
+    expect(await cardOf()).toEqual({ state: "answered", answer_option: null, answered_by_login: OWNER.login });
+    const { rows: logged } = await db.query<{ actor_login: string; detail: Record<string, unknown> | string }>("select actor_login, detail from console.audit_log where action = 'card_answered'");
+    const detail = typeof logged[0]?.detail === "string" ? (JSON.parse(logged[0].detail) as Record<string, unknown>) : logged[0]?.detail;
+    expect([logged.length, logged[0]?.actor_login, detail]).toEqual([1, OWNER.login, expect.objectContaining({ issue: 8, option: null, queue_row: yes.row, agent: "Account A" })]);
+
+    // Cancelled: the yes is taken back, and the card is there to answer again.
+    expect(await queue.cancel(yes.row, { githubId: OWNER.id, login: OWNER.login, owner: true })).toBe(true);
+    expect(await cardOf()).toMatchObject({ state: "open", answered_by_login: null });
+
+    // Queued again, then refused when it reaches the top (its issue was parked meanwhile): open again too.
+    await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner });
+    expect(await cardOf()).toMatchObject({ state: "answered" });
+    await db.query(`update console.github_items set labels = '[{"name":"parked"}]'::jsonb where number = 8`);
+    await checkedIn(first[0] ?? 0, "done", 1);
+    await queue.runOnce();
+    expect((await queue.line()).map((row) => [row.kind, row.state])).toEqual([["build", "needs_yes"]]);
+    expect(await cardOf()).toMatchObject({ state: "open" });
+  });
+
+  it("puts right what was queued before: an open card whose build is in line is answered, and a build waiting for a yes on a plan answered with no build leaves the line (#7187)", async () => {
+    const { db, starts, queue, plan, now } = await desk();
+    for (const number of [1, 2, 3, 4, 5]) await plan(number);
+    const [queued, held, back] = [await starts.planPosted(6, "Queued.", planner, CARD), await starts.planPosted(7, "Held.", planner, CARD), await starts.planPosted(8, "Given back.", planner, CARD)];
+    // 6: its build was put in line while its card stayed open (card 116 of the issue).
+    await db.query("update console.agent_queue set state = 'waiting', reason = null, by_login = 'octo-other', by_github_id = 77 where plan_id = $1", [queued]);
+    // 7: answered Hold, and its build still waits for a yes (row 17 of the issue).
+    await db.query("update console.agent_cards set state = 'answered', answer_option = 1, answered_by_login = $2, answered_at = $3 where plan_id = $1", [held, OWNER.login, now()]);
+    // 8: answered Hold too, then built from the issue's page, and that build was given back: its row is newer than the answer, and it does need a yes again.
+    await db.query("update console.agent_cards set state = 'answered', answer_option = 1, answered_by_login = $2, answered_at = $3 where plan_id = $1", [back, OWNER.login, now()]);
+    await db.query("update console.agent_queue set changed_at = $2 where plan_id = $1", [back, new Date(now().getTime() + 60_000)]);
+
+    await queue.runOnce();
+    const { rows: cards } = await db.query<{ plan_id: string | number; state: string; answered_by_login: string | null }>("select plan_id, state, answered_by_login from console.agent_cards order by plan_id");
+    expect(cards.map((card) => [Number(card.plan_id), card.state, card.answered_by_login])).toEqual([
+      [queued, "answered", "octo-other"],
+      [held, "answered", OWNER.login],
+      [back, "answered", OWNER.login],
+    ]);
+    const { rows: line } = await db.query<{ plan_id: string | number; state: string; reason: string | null }>("select plan_id, state, reason from console.agent_queue where kind = 'build' order by plan_id");
+    expect(line.map((row) => [Number(row.plan_id), row.state, row.reason])).toEqual([
+      [queued, "waiting", null],
+      [held, "removed", "Answered, no build."],
+      [back, "needs_yes", "Needs your yes."],
+    ]);
+    // Where each plan stands, by the one rule every page reads.
+    expect([(await starts.planFor(6))?.standing, (await starts.planFor(7))?.standing, (await starts.planFor(8))?.standing]).toEqual([
+      { kind: "queued", row: expect.any(Number) as number, place: 1 },
+      { kind: "no_build" },
+      { kind: "waits" },
+    ]);
+  });
+
   it("marks an account Anthropic turned away with 429 at its limit, so the next pass does not fire at it again", async () => {
     const db = await testDatabase();
     open.push(db);
