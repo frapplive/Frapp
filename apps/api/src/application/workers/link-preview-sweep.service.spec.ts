@@ -488,7 +488,10 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
     });
 
     await service.sweep(NOW);
-    expect(previews.noteVideo).toHaveBeenCalledWith(row('m1', 3, SHORT), LANDED);
+    expect(previews.noteVideo).toHaveBeenCalledWith(
+      row('m1', 3, SHORT),
+      LANDED,
+    );
     expect(previews.noteVideo.mock.invocationCallOrder[0]).toBeLessThan(
       previews.finish.mock.invocationCallOrder[0],
     );

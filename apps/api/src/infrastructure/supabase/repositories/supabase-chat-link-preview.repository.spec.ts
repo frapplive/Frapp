@@ -173,9 +173,10 @@ describe('SupabaseChatLinkPreviewRepository — tenant scope', () => {
     // A later claim, or an edit to another link, leaves the row alone.
     await repo.noteVideo({ ...claimed, attempts: 2 }, VIDEO);
     await repo.noteVideo({ ...claimed, url: 'https://other.com/' }, VIDEO);
-    expect(
-      harness.rows('chat_link_previews').map((r) => r.video_url),
-    ).toEqual([null, null]);
+    expect(harness.rows('chat_link_previews').map((r) => r.video_url)).toEqual([
+      null,
+      null,
+    ]);
     await harness.expectTenantScoped(CHAPTER_A, () =>
       repo.noteVideo(claimed, VIDEO),
     );
