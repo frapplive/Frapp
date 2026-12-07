@@ -5,6 +5,7 @@ import {
   type SupportedStorage,
 } from "@supabase/supabase-js";
 import * as SecureStore from "./secure-store";
+import { logAuthClientDebug } from "./sentry/auth-failures";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL ?? "";
 const supabaseAnonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? "";
@@ -137,6 +138,10 @@ export function getSupabaseClient(): SupabaseClient | null {
       // Native apps never carry a session in a page URL. Magic-link callbacks
       // arrive as deep links and are exchanged explicitly in AuthSessionProvider.
       detectSessionInUrl: false,
+      // Not logging: auth-js's debug log is the only place a refused
+      // background refresh shows its error, so it is reported from there
+      // (#4438). Every other line is dropped.
+      debug: logAuthClientDebug,
     },
   });
 

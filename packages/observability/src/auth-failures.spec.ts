@@ -4,6 +4,8 @@ import {
   EMAIL_SEND_CAPPED_CODE,
   buildAuthFailureReport,
   createAuthFailureReporter,
+  createRefreshRefusalLogger,
+  type AuthFailureInput,
   type AuthFailureReport,
 } from "./auth-failures";
 
@@ -473,5 +475,83 @@ describe("createAuthFailureReporter", () => {
     expect(() =>
       report({ flow: "auth_callback", screen: "/sign-in", code: "provider_disabled" }),
     ).not.toThrow();
+  });
+});
+
+describe("createRefreshRefusalLogger (#4438)", () => {
+  const PREFIX = "GoTrueClient@sb-ref-auth-token:0 (2.120.0) 2026-12-07T00:00:00.000Z";
+
+  function watch(screen?: () => string) {
+    const inputs: AuthFailureInput[] = [];
+    const log = createRefreshRefusalLogger({ report: (i) => inputs.push(i), screen });
+    return { log, inputs };
+  }
+
+  it("reports a refused refresh that removed the session", () => {
+    const { log, inputs } = watch(() => "/chat");
+    const refused = authApiError("refresh_token_not_found", 400);
+    log(PREFIX, "#_callRefreshToken()", "begin");
+    log(PREFIX, "#_callRefreshToken()", "error", refused);
+    log(PREFIX, "#_removeSession()");
+    log(PREFIX, "#_callRefreshToken()", "end");
+    expect(inputs).toEqual([{ flow: "token_refresh", screen: "/chat", error: refused }]);
+    // Bound to the real reporter it is a counted refusal, not a page.
+    const report = buildAuthFailureReport(inputs[0]!);
+    expect(report!.level).toBe("info");
+    expect(report!.fingerprint).toEqual([
+      "signed-out-auth",
+      "token_refresh",
+      "refresh_token_not_found",
+    ]);
+  });
+
+  it("reports one removal once, and names no screen when the app has none", () => {
+    const { log, inputs } = watch();
+    log(PREFIX, "#_callRefreshToken()", "error", authApiError("user_not_found", 403));
+    log(PREFIX, "#_removeSession()");
+    log(PREFIX, "#_removeSession()");
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]!.screen).toBe("unknown");
+  });
+
+  it("ignores a refusal that kept the session (access token still valid)", () => {
+    const { log, inputs } = watch();
+    log(PREFIX, "#_callRefreshToken()", "error", authApiError("refresh_token_already_used", 400));
+    log(
+      PREFIX,
+      "#_callRefreshToken()",
+      "proactive refresh failed, access token still valid — preserving session",
+    );
+    log(PREFIX, "#_callRefreshToken()", "end");
+    log(PREFIX, "#_removeSession()");
+    expect(inputs).toEqual([]);
+  });
+
+  it("ignores a dropped connection, which never removes the session", () => {
+    const { log, inputs } = watch();
+    log(PREFIX, "#_callRefreshToken()", "error", { name: "AuthRetryableFetchError", status: 0 });
+    log(PREFIX, "#_callRefreshToken()", "end");
+    expect(inputs).toEqual([]);
+  });
+
+  it("never reports a sign-out with no refusal behind it", () => {
+    const { log, inputs } = watch();
+    log(PREFIX, "#_useSession", "begin");
+    log(PREFIX, "#_removeSession()");
+    log(PREFIX, "received broadcast notification from other tab or client", {
+      event: "SIGNED_OUT",
+    });
+    log(PREFIX, "#_removeSession()");
+    expect(inputs).toEqual([]);
+  });
+
+  it("never throws when the reporter does", () => {
+    const log = createRefreshRefusalLogger({
+      report: () => {
+        throw new Error("sentry down");
+      },
+    });
+    log(PREFIX, "#_callRefreshToken()", "error", authApiError("refresh_token_not_found", 400));
+    expect(() => log(PREFIX, "#_removeSession()")).not.toThrow();
   });
 });
