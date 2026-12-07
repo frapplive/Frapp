@@ -390,6 +390,16 @@ describe("answering a card", () => {
     expect(await run("queue_add", "hub", { issue: 1, kind: "build", plan: posted.plan })).toMatchObject({ waiting: true, already: true, queue_row: pressed.queued?.row, next: expect.stringMatching(/already in the start queue/) });
   });
 
+  it("tells answer_card the build was already in line when its card was still open (#7187)", async () => {
+    const { run, cards, db } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    const [card] = await cards.open();
+    await db.query("update console.agent_queue set state = 'waiting', reason = null where plan_id = $1", [posted.plan]);
+    const answered = await run("answer_card", "hub", { card: card?.id, option: 1 });
+    expect(answered).toMatchObject({ changed: true, state: "answered", waiting: true, already: true, place: 1, next: expect.stringMatching(/was already in the start queue.*nothing new was queued/) });
+    expect(answered.next).not.toMatch(/No slot was free/);
+  });
+
   it("closes the open card when a tool adds its plan's build to the queue, as answered by the person it acts for (#7187)", async () => {
     const { run, cards } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
     const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
@@ -417,7 +427,11 @@ describe("answering a card", () => {
       { issue: 1, state: "removed", reason: "Answered, no build." },
       { issue: 2, state: "removed", reason: "Answered, no build." },
     ]);
-    // The plan is still there to build, but it waits on nobody.
+    // The plan is still there to build, but it waits on nobody, and list_accounts says so (not "waiting for a yes").
+    expect(((await run("list_accounts", "hub")).plans_waiting as { issue: number; waits_for_a_yes: boolean; stands: string }[]).map((plan) => [plan.issue, plan.waits_for_a_yes, plan.stands]).sort()).toEqual([
+      [1, false, "Closed, no build"],
+      [2, false, "Closed, no build"],
+    ]);
     expect(await starts.planFor(1)).toMatchObject({ state: "waiting", standing: { kind: "no_build" } });
     expect(await starts.planFor(2)).toMatchObject({ state: "waiting", standing: { kind: "no_build" } });
     await run("start_agent", "hub", { issue: 1, kind: "build", plan: posted.plan });
@@ -744,14 +758,33 @@ describe("the Inbox page", () => {
     expect(textOf(await (await browser.get(again.headers.get("location") ?? "")).text())).toContain("Build already in line, number 1");
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
+    // "Build the plan" pressed again on the issue's page is told the same, not "Waiting in line" as if it had been added.
+    const built = await browser.post("/issues/1/start", { csrf: csrfOf(html), kind: "build", plan: String(posted.plan), account: "" });
+    expect([built.status, built.headers.get("location")]).toEqual([303, `/issues/1?done=in_line&row=${row.row}&again=1`]);
+
     // On their issues' pages, neither plan reads as waiting for a yes once it was answered: one is queued, one closed with no build.
     await browser.post(`/inbox/${other}/answer`, { csrf: csrfOf(html), option: "2" });
     const one = textOf(await (await browser.get("/issues/1")).text());
-    expect(one).toContain("Build queued, place 1");
+    // Said once, by the line at the top: the Agents section has the queue's own row for it, not a second plan row.
+    expect(one.match(/Build queued, place 1/g) ?? []).toHaveLength(1);
+    expect(one).toContain("Waiting for a free slot, number 1 in line.");
     expect(one).not.toContain("waits for a yes");
     const two = textOf(await (await browser.get("/issues/2")).text());
     expect(two).toContain(`Plan ${held.plan}: closed, no build`);
     expect(two).not.toContain("waits for a yes");
+  });
+
+  it("says Build already in line on the first press of a card whose plan's build was queued before (#7187)", async () => {
+    const { run, browser, db } = await app(() => ({ ok: false, reason: "http_429" }));
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    const html = await (await browser.get("/inbox")).text();
+    // The build was added while the card stayed open, as it could be before a build in line closed its plan's card.
+    const { rows } = await db.query<{ id: string | number }>("update console.agent_queue set state = 'waiting', reason = null where plan_id = $1 returning id", [posted.plan]);
+    const pressed = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" });
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/inbox?done=in_line&row=${Number(rows[0]?.id)}&again=1`]);
+    const after = await (await browser.get("/inbox")).text();
+    expect(textOf(after)).toContain("No card is waiting for an answer.");
+    expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state in ('waiting', 'starting')")).rows).toHaveLength(1);
   });
 
   it("shows another person's card without its buttons, and refuses their press", async () => {

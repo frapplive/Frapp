@@ -195,18 +195,24 @@ function sentenceOf(facts: StateFacts, now: Date): StateSentence {
     const note = facts.note ? firstLine(facts.note) : "";
     return sentence(note ? `Blocked: ${note}` : "Blocked", "wt", "warn", "person", false, quiet);
   }
-  if (facts.planWaiting) {
-    const { standing } = facts.planWaiting;
-    const said = standingWords(facts.planWaiting.id, standing);
-    if (waitsForYes(standing)) return sentence(said.words, said.symbol, "plain", "person", false, quiet);
-    // Answered (#7187): a plan closed with no build is finished, and one whose build is in the start queue waits on a free
-    // slot, not on a person and not on this session, so its row is under Working however long the session has been quiet.
-    if (standing?.kind === "no_build") return sentence(said.words, said.symbol, "plain", null, true, quiet);
-    return sentence(said.words, said.symbol, "plain", null, false, false);
-  }
+  const answered = facts.planWaiting && !waitsForYes(facts.planWaiting.standing) ? facts.planWaiting : null;
+  if (facts.planWaiting && !answered) return sentence(standingWords(facts.planWaiting.id, facts.planWaiting.standing).words, "wt", "plain", "person", false, quiet);
   if (pull && isOpenPull(pull)) {
     const open = openPullState(pull);
     return sentence(open.words, open.symbol, open.tone, open.who, false, quiet);
+  }
+  // Answered (#7187), and said only after an open pull request, which is what is happening now. A plan answered with no
+  // build stays `waiting` for good and is tied to every session of its account on the issue, so a session at work there
+  // keeps its own sentence below; any other is finished. A build in the start queue waits on a free slot, not on a person
+  // and not on this session, so its row is under Working however long the session has been quiet.
+  const atWork = facts.state === "working" || facts.state === "starting";
+  if (answered && answered.standing?.kind !== "no_build") {
+    const said = standingWords(answered.id, answered.standing);
+    return sentence(said.words, said.symbol, "plain", null, false, false);
+  }
+  if (answered && !atWork && facts.state !== "done") {
+    const said = standingWords(answered.id, answered.standing);
+    return sentence(said.words, said.symbol, "plain", null, true, quiet);
   }
   if (facts.state === "done") return sentence("Done", "ok", "good", null, true, quiet);
   // A plan session is finished once its plan was built or replaced: the build is its own session.

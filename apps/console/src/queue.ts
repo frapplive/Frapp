@@ -296,16 +296,22 @@ export function createQueue({
     // Until the console holds the key a stored token opens with (connected to GitHub, just after a restart), nothing can start: the line waits as it is.
     if (!starts.canStore()) return;
     // A row the console did not live to finish starting may have started its agent: it leaves the line, and Started says whether it went.
-    await db.query(
-      "update console.agent_queue set state = 'removed', reason = 'The console restarted while starting it. Started shows whether its agent went.', changed_at = $1 where state = 'starting' and changed_at < $2",
+    const { rows: lost } = await db.query<{ plan_id: string | number | null }>(
+      "update console.agent_queue set state = 'removed', reason = 'The console restarted while starting it. Started shows whether its agent went.', changed_at = $1 where state = 'starting' and changed_at < $2 returning plan_id",
       [now(), new Date(now().getTime() - STARTING_SECONDS * 1000)],
     );
     // Rows nothing is left to start for leave the line: one whose issue or pull request was closed meanwhile, and a build whose plan no longer waits (built, or replaced).
-    await db.query(
+    const { rows: shut } = await db.query<{ plan_id: string | number | null }>(
       "update console.agent_queue q set state = 'removed', reason = '#' || q.issue || ' was closed.', changed_at = $1 where q.state in ('needs_yes', 'waiting', 'held') and q.issue is not null " +
-        "and exists (select 1 from console.github_items i where i.number = q.issue and i.state <> 'open')",
+        "and exists (select 1 from console.github_items i where i.number = q.issue and i.state <> 'open') returning q.plan_id",
       [now()],
     );
+    // A build in line answered its plan's card (#7187). One that left the line here without starting takes that yes back
+    // while its plan still waits, as a refused or cancelled one does: the card is there to answer again.
+    for (const plan of new Set([...lost, ...shut].flatMap((row) => (row.plan_id === null ? [] : [Number(row.plan_id)])))) {
+      const { rows: waits } = await db.query("select 1 from console.agent_plans where id = $1 and state = 'waiting'", [plan]);
+      if (waits.length) await reopenCard(db, plan);
+    }
     await db.query(
       "update console.agent_queue q set state = 'removed', reason = 'Its plan no longer waits.', changed_at = $1 where q.state in ('needs_yes', 'waiting', 'held') and q.kind = 'build' " +
         "and not exists (select 1 from console.agent_plans p where p.id = q.plan_id and p.state = 'waiting')",
@@ -547,6 +553,9 @@ export function createQueue({
         // Another pass may have started or refused it before this one read it.
         if (row?.state === "started" && row.startId !== null) return { state: "started", row: id, started: await startedOf(row.startId) };
         if (row?.state === "refused") throw new NotStarted(row.reason ?? "The start was refused.");
+        // A build refused when it reached the top goes back to waiting for a yes (`backToYes`). Two asks can hold one row
+        // since a second yes is handed the first's (#7187), and the first to finish clears what came of it: the row says it.
+        if (row?.state === "needs_yes") throw new NotStarted(row.reason ?? "The build did not start. It needs a yes again.");
         changed();
         return { state: "waiting", row: id, place: row?.place ?? 1, reason: row?.reason ?? null, ...(already ? { already: true as const } : {}) };
       } finally {

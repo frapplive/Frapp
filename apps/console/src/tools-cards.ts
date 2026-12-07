@@ -102,7 +102,7 @@ export const CARD_TOOLS: Tool[] = [
             ? `The build of this plan was already in the start queue, number ${answered.queued.place} in line, so nothing new was queued. The card is answered.`
             : answered.queued
               ? `No slot was free, so the build waits in the start queue, number ${answered.queued.place} in line, and starts on its own when one frees.`
-            : card.planId === null ? "The answer is kept on the card." : "Nothing was started. The plan stays waiting on its issue, with this answer on its card.",
+            : card.planId === null ? "The answer is kept on the card." : "Nothing was started, and the plan no longer waits for a yes: it reads \"Closed, no build\". It can still be built later from its issue's page or with start_agent, and this answer stays on its card.",
       };
     },
   }),

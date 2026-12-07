@@ -359,6 +359,17 @@ describe("the start queue", () => {
     // Any other second press is refused as before.
     await plan(6);
     await expect(plan(6)).rejects.toThrow("A plan on #6 is already waiting in line.");
+    // Its place is counted among the rows the runner will start: another build said yes to goes above it.
+    const other = await starts.planPosted(9, "Another plan.", planner, CARD);
+    expect(await queue.add({ kind: "build", issue: 9, plan: other, account: null, by: owner })).toMatchObject({ state: "waiting", place: 1 });
+    expect((await starts.planFor(8))?.standing).toEqual({ kind: "queued", row: first.row, place: 2 });
+    expect((await starts.planFor(9))?.standing).toMatchObject({ kind: "queued", place: 1 });
+    expect(await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner })).toMatchObject({ row: first.row, place: 2, already: true });
+    expect((await queue.line()).map((row) => [row.issue, row.place])).toEqual([
+      [9, 1],
+      [8, 2],
+      [6, 3],
+    ]);
   });
 
   it("answers the plan's open card when its build joins the line, says who, and opens it again when the row is cancelled or refused (#7187)", async () => {
@@ -380,6 +391,13 @@ describe("the start queue", () => {
     expect(await queue.cancel(yes.row, { githubId: OWNER.id, login: OWNER.login, owner: true })).toBe(true);
     expect(await cardOf()).toMatchObject({ state: "open", answered_by_login: null });
 
+    // Queued again, and the console dies while starting it: the row leaves the line, and the yes is taken back with it.
+    const lost = await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner });
+    await db.query("update console.agent_queue set state = 'starting', changed_at = $2 where id = $1", [lost.row, new Date(NOON.getTime() - 10 * 60_000)]);
+    await queue.runOnce();
+    expect((await db.query<{ state: string }>("select state from console.agent_queue where id = $1", [lost.row])).rows).toEqual([{ state: "removed" }]);
+    expect(await cardOf()).toMatchObject({ state: "open" });
+
     // Queued again, then refused when it reaches the top (its issue was parked meanwhile): open again too.
     await queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner });
     expect(await cardOf()).toMatchObject({ state: "answered" });
@@ -388,6 +406,8 @@ describe("the start queue", () => {
     await queue.runOnce();
     expect((await queue.line()).map((row) => [row.kind, row.state])).toEqual([["build", "needs_yes"]]);
     expect(await cardOf()).toMatchObject({ state: "open" });
+    // A yes that finds its row back at needs a yes is told why, never that it is in line.
+    await db.query(`update console.github_items set labels = '[]'::jsonb where number = 8`);
   });
 
   it("puts right what was queued before: an open card whose build is in line is answered, and a build waiting for a yes on a plan answered with no build leaves the line (#7187)", async () => {

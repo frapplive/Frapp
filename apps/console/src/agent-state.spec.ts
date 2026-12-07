@@ -92,6 +92,14 @@ describe("the state sentence", () => {
       [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "held", row: 9 } } }, "Build held in the queue", "working", null],
       [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "starting", row: 9 } } }, "Build starting", "working", null],
       [{ state: "waiting_for_review", planWaiting: { id: 37, standing: { kind: "no_build" } } }, "Closed, no build", "finished", null],
+      // An open pull request is what is happening now, whatever became of an earlier plan on the issue: an answered plan stays
+      // `waiting` and is tied to every session of its account there, and must not hide it.
+      [{ state: "waiting_for_review", pull: pullAt(7), planWaiting: { id: 37, standing: { kind: "no_build" } } }, "Waiting on the owner's merge of #7", "needs_you", "owner"],
+      [{ pull: pullAt(7, { facts: facts({ mergeable: false, mergeableState: "dirty" }) }), planWaiting: { id: 37, standing: { kind: "queued", row: 9, place: 1 } } }, "#7 conflicts with main", "working", "agent"],
+      // Nor a session at work on the issue after the plan was answered with no build: it is live, not finished.
+      [{ state: "working", kind: "build", planWaiting: { id: 37, standing: { kind: "no_build" } } }, "Building", "working", "agent"],
+      // A plan that still waits for a yes comes before the pull request, as it always did.
+      [{ pull: pullAt(7), planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "needs_you", "person"],
       // A plan session is long quiet by the time a slot frees: its queued build is still under Working, never Stuck.
       [{ state: "waiting_for_review", lastSeenAt: hoursAgo(QUIET_HOURS + 5), planWaiting: { id: 37, standing: { kind: "queued", row: 9, place: 1 } } }, "Build queued, place 1", "working", null],
       [{ kind: "plan" }, "Writing the plan", "working", "agent"],
@@ -159,6 +167,8 @@ describe("the state sentence", () => {
     const green = stateSentence(at({ lastSeenAt: quiet, state: "waiting_for_review", pull: pullAt(7) }), NOON);
     expect([green.finished, green.words]).toEqual([false, "Waiting on the owner's merge of #7"]);
     expect(isFinished(at({ lastSeenAt: quiet, planWaiting: { id: 3 } }), NOON)).toBe(false);
+    // Answered with no build, a session still at work on the issue stays live (#7187): the start guard reads this.
+    expect(stateSentence(at({ state: "working", planWaiting: { id: 3, standing: { kind: "no_build" } } }), NOON).live).toBe(true);
     expect(isFinished(at({ lastSeenAt: quiet, state: "blocked" }), NOON)).toBe(false);
     // Says it is done and nothing shows it: a person has to look, however quiet it is.
     expect(stateSentence(at({ lastSeenAt: quiet, state: "waiting_for_review" }), NOON)).toMatchObject({ finished: false, group: "needs_you", who: "person" });

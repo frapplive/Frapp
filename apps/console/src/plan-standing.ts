@@ -52,7 +52,10 @@ export const STANDING_JOIN =
   "from console.agent_queue q where q.plan_id = p.id and q.kind = 'build' and q.state in ('needs_yes', 'waiting', 'held', 'starting') order by q.id desc limit 1) sq on true " +
   `left join lateral (select c.state, ${NO_BUILD_ANSWER} as no_build from console.agent_cards c where c.plan_id = p.id order by c.id desc limit 1) sc on true `;
 
-/** The build of a plan that is in line now, with its place (1 for a held row, which has none): what a second yes is told. */
+/**
+ * The build of a plan that is in line now, with its place: what a second yes is told. A held row (nothing holds one
+ * yet: holding is #7018's next step) is counted as if it were let go now.
+ */
 export async function buildInLine(db: Db, plan: number): Promise<{ row: number; place: number } | null> {
   const { rows } = await db.query<{ id: string | number; place: string | number }>(
     `select q.id, ${PLACE} as place from console.agent_queue q where q.plan_id = $1 and q.kind = 'build' and q.state in ${IN_LINE} order by q.id desc limit 1`,

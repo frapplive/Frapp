@@ -147,7 +147,8 @@ export function createCardRoutes(host: CardHost) {
       if (!answering || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const id = Number(answering[1]);
-      // A card answered on its agent's page (#7187) comes back to that page; any other press, to the Inbox.
+      // A card answered on its agent's page (#7187) comes back to that page; any other press, to the Inbox. A press that
+      // was refused is drawn in the Inbox either way, where the card and what was not done about it are.
       const home = cardBack(form.get("back")) ?? CARDS_PATH;
       const option = form.get("option");
       const person = personFor(config, session);
