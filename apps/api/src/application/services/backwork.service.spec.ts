@@ -123,7 +123,8 @@ describe('BackworkService', () => {
       reassignProfessor: jest.fn(),
       findDrafts: jest.fn(),
       findDraftsByIds: jest.fn(),
-      updateDraftFields: jest.fn(),
+      editDraftFields: jest.fn(),
+      applyAiFill: jest.fn(),
       replaceDraftFile: jest.fn(),
       countByStoragePath: jest.fn().mockResolvedValue(0),
       publishDraft: jest.fn(),
@@ -1596,101 +1597,72 @@ describe('BackworkService', () => {
       );
     });
 
-    it('sets a field on every draft, keeps the rest, and clears what is sent as null', async () => {
-      mockResourceRepo.findDraftsByIds.mockResolvedValue([
-        draftRow({ id: 'a', draft_fields: { title: 'A', year: 2020 } }),
-        draftRow({ id: 'b', draft_fields: { title: 'B' } }),
+    it('sets a field on every draft and clears what is sent as null, merged in SQL', async () => {
+      mockResourceRepo.editDraftFields.mockResolvedValue([
+        draftRow({ id: 'a', draft_fields: { title: 'A', semester: 'Fall' } }),
+        draftRow({ id: 'b', draft_fields: { title: 'B', semester: 'Fall' } }),
       ]);
-      mockResourceRepo.updateDraftFields.mockImplementation(
-        async (id, _chapter, _uploader, fields) =>
-          draftRow({ id, draft_fields: fields }),
-      );
 
       const rows = await service.updateDrafts('ch-1', 'user-1', ['a', 'b'], {
         semester: 'Fall',
         year: null,
       });
 
-      expect(mockResourceRepo.findDraftsByIds).toHaveBeenCalledWith(
+      // One write for the batch, carrying only the change: the merge with
+      // what each draft holds runs in Postgres (#5237), so the service
+      // doesn't read the drafts first.
+      expect(mockResourceRepo.findDraftsByIds).not.toHaveBeenCalled();
+      expect(mockResourceRepo.editDraftFields).toHaveBeenCalledTimes(1);
+      expect(mockResourceRepo.editDraftFields).toHaveBeenCalledWith(
         ['a', 'b'],
         'ch-1',
         'user-1',
-      );
-      expect(mockResourceRepo.updateDraftFields).toHaveBeenCalledWith(
-        'a',
-        'ch-1',
-        'user-1',
-        { title: 'A', semester: 'Fall' },
-      );
-      expect(mockResourceRepo.updateDraftFields).toHaveBeenCalledWith(
-        'b',
-        'ch-1',
-        'user-1',
-        { title: 'B', semester: 'Fall' },
+        { set: { semester: 'Fall' }, clear: ['year'] },
       );
       expect(rows.map((row) => row.id)).toEqual(['a', 'b']);
     });
 
-    it('an edit takes the edited fields off the AI-filled list', async () => {
-      mockResourceRepo.findDraftsByIds.mockResolvedValue([
-        draftRow({
-          id: 'a',
-          draft_fields: {
-            title: 'T',
-            year: 2024,
-            semester: 'Spring',
-            ai_filled: ['title', 'year', 'semester'],
-            ai_fill: 'filled',
-          },
-        }),
-      ]);
-      mockResourceRepo.updateDraftFields.mockImplementation(
-        async (id, _chapter, _uploader, fields) =>
-          draftRow({ id, draft_fields: fields }),
-      );
+    it('an edit sends a blank value as a clear and leaves unsent fields out', async () => {
+      mockResourceRepo.editDraftFields.mockResolvedValue([]);
 
       await service.updateDrafts('ch-1', 'user-1', ['a'], {
         title: 'Mine',
-        year: null,
+        course_name: '   ',
       });
 
-      expect(mockResourceRepo.updateDraftFields).toHaveBeenCalledWith(
-        'a',
+      expect(mockResourceRepo.editDraftFields).toHaveBeenCalledWith(
+        ['a'],
         'ch-1',
         'user-1',
-        {
-          title: 'Mine',
-          semester: 'Spring',
-          ai_filled: ['semester'],
-          ai_fill: 'filled',
-        },
+        { set: { title: 'Mine' }, clear: ['course_name'] },
       );
     });
 
-    it('an AI fill sets only fields that are still empty when it lands', async () => {
-      mockResourceRepo.findDraftsByIds.mockResolvedValue([
-        draftRow({ id: 'a', draft_fields: { title: 'Typed meanwhile' } }),
-      ]);
-      mockResourceRepo.updateDraftFields.mockImplementation(
-        async (id, _chapter, _uploader, fields) =>
-          draftRow({ id, draft_fields: fields }),
-      );
-
-      await service.applyAiFill('a', 'ch-1', 'user-1', {
-        fields: { title: 'AI title', semester: 'Fall' },
-        outcome: 'filled',
-      });
-
-      expect(mockResourceRepo.updateDraftFields).toHaveBeenCalledWith(
-        'a',
-        'ch-1',
-        'user-1',
-        {
+    it('an AI fill hands its fields and outcome to the SQL merge', async () => {
+      const row = draftRow({
+        id: 'a',
+        draft_fields: {
           title: 'Typed meanwhile',
           semester: 'Fall',
           ai_filled: ['semester'],
           ai_fill: 'filled',
         },
+      });
+      mockResourceRepo.applyAiFill.mockResolvedValue(row);
+
+      await expect(
+        service.applyAiFill('a', 'ch-1', 'user-1', {
+          fields: { title: 'AI title', semester: 'Fall' },
+          outcome: 'filled',
+        }),
+      ).resolves.toBe(row);
+
+      expect(mockResourceRepo.findDraftsByIds).not.toHaveBeenCalled();
+      expect(mockResourceRepo.applyAiFill).toHaveBeenCalledWith(
+        'a',
+        'ch-1',
+        'user-1',
+        { fields: { title: 'AI title', semester: 'Fall' }, outcome: 'filled' },
       );
     });
 
@@ -2075,20 +2047,22 @@ describe('BackworkService', () => {
         ).rejects.toThrow(NotFoundException);
       });
 
-      it('marks a draft checked and keeps its fields and earlier fill', async () => {
+      it('marks a draft checked by clearing only that key, so its fields and earlier fill stay', async () => {
         mockResourceRepo.findDraftsByIds.mockResolvedValue([unchecked()]);
-        mockResourceRepo.updateDraftFields.mockImplementation(
-          async (id, _chapter, _uploader, fields) =>
-            draftRow({ id, draft_fields: fields }),
-        );
+        mockResourceRepo.editDraftFields.mockResolvedValue([
+          draftRow({
+            id: 'draft-1',
+            draft_fields: { title: 'Midterm', ai_fill: 'filled' },
+          }),
+        ]);
 
         const row = await service.checkDraft('draft-1', 'ch-1', 'user-1');
 
-        expect(mockResourceRepo.updateDraftFields).toHaveBeenCalledWith(
-          'draft-1',
+        expect(mockResourceRepo.editDraftFields).toHaveBeenCalledWith(
+          ['draft-1'],
           'ch-1',
           'user-1',
-          { title: 'Midterm', ai_fill: 'filled' },
+          { set: {}, clear: ['pages_unchecked'] },
         );
         expect(row.draft_fields).not.toHaveProperty('pages_unchecked');
         expect(mockResourceRepo.replaceDraftFile).not.toHaveBeenCalled();
@@ -2112,12 +2086,9 @@ describe('BackworkService', () => {
           'draft-1',
           'ch-1',
           'user-1',
-          {
-            ...replacement,
-            is_redacted: true,
-            // The fill read the old file, so it may read the new one.
-            draft_fields: { title: 'Midterm' },
-          },
+          // Only the file: the SQL clears `pages_unchecked` and `ai_fill`
+          // from the fields as they stand (#5237).
+          replacement,
         );
         expect(mockStorageProvider.deleteFile).toHaveBeenCalledWith(
           'backwork',
@@ -2219,7 +2190,7 @@ describe('BackworkService', () => {
         await expect(
           service.checkDraft('draft-1', 'ch-1', 'user-2'),
         ).rejects.toThrow(NotFoundException);
-        expect(mockResourceRepo.updateDraftFields).not.toHaveBeenCalled();
+        expect(mockResourceRepo.editDraftFields).not.toHaveBeenCalled();
       });
     });
   });
