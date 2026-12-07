@@ -19,7 +19,7 @@ import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
-import type { AnyKind } from "./starts.js";
+import { notStartable, type AnyKind } from "./starts.js";
 import { stateSentence, type PlanState, type StateSentence } from "./facts.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
@@ -452,8 +452,10 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     // A session that posted a plan is a plan session, whatever started it.
     const madeIt = agent.sessionLink ? made.get(sessionKey(agent.sessionLink)) : undefined;
     const kind = madeIt?.kind ?? (ownPlan ? "plan" : null);
+    // Whether an agent can be started on its issue now: a stuck session is restarted only then, else its work is given back.
+    const startable = on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand }) === null;
     const summary = stateSentence(
-      { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, flagHours: settings.flagHours },
+      { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, flagHours: settings.flagHours, startable },
       now,
     );
     return {

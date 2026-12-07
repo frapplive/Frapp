@@ -648,6 +648,11 @@ describe("the glossary's words, one meaning each (#7175)", () => {
     const since = new Date(hoursAgo(4).getTime() + 3 * 3_600_000);
     expect(stuckOf({ agent: hold(), flagHours: 3, startable: true }, NOON)).toEqual({ since, fix: "restart" });
     expect(stuckOf({ agent: hold(), flagHours: 3, startable: false }, NOON)).toEqual({ since, fix: "give_back" });
+    // Its own pull request needing a job is that fix, whether or not an agent could be started: fixed, not started over.
+    const red = { number: 7, state: "open" as const, facts: facts({ checks: { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] } }) };
+    expect(stuckOf({ agent: hold(), flagHours: 3, startable: true, pull: red }, NOON)).toEqual({ since, fix: "fix_checks" });
+    expect(stuckOf({ agent: hold(), flagHours: 3, startable: false, pull: { ...red, facts: facts({ mergeable: false, mergeableState: "dirty" }) } }, NOON)).toEqual({ since, fix: "fix_conflicts" });
+    expect(stuckOf({ agent: hold(), flagHours: 3, startable: true, pull: { ...red, facts: facts() } }, NOON)).toEqual({ since, fix: "restart" });
     // Each exception: under the flag time, waiting on a person, its account out of usage, nobody's claim, a person's own work.
     const not: Partial<AgentHold>[] = [{ lastActivityAt: hoursAgo(2) }, { waitsOn: "the owner's merge of #7" }, { waitsOn: "Account A's usage, back 13:00" }, { claimed: false }, { excluded: true }];
     for (const over of not) expect(stuckOf({ agent: hold(over), flagHours: 3, startable: true }, NOON)).toBeNull();

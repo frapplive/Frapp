@@ -333,8 +333,10 @@ export interface Stuck {
  *
  * - **An agent with no activity for the flag time** (`agent`). Not while it
  *   waits on a person, and not while its account is out of usage: both are
- *   said in `waitsOn` by whoever read the hold. Its fix is a restart when an
- *   agent can be started on the work now, else giving it back to the board.
+ *   said in `waitsOn` by whoever read the hold. Its fix is the job its open
+ *   pull request needs when it needs one (`pull`: a conflict or failed
+ *   checks is fixed, not started over), else a restart when an agent can be
+ *   started on the work now, else giving it back to the board.
  * - **An open pull request with a conflict or failed checks and nobody on
  *   it** (`pull`). `nobody` is the reader's answer (fixes.ts: no live session
  *   on it, its issue or its branch, and no fix start on its way). Its fix is
@@ -343,10 +345,10 @@ export interface Stuck {
  * Null when the thing is not stuck.
  */
 export function stuckOf(
-  thing: { agent: AgentHold; flagHours: number; startable: boolean } | { pull: FixPull; nobody: boolean },
+  thing: { agent: AgentHold; flagHours: number; startable: boolean; pull?: FixPull | null } | { pull: FixPull; nobody: boolean },
   now: Date,
 ): Stuck | null {
-  if ("pull" in thing) {
+  if (!("agent" in thing)) {
     const job = jobOf(thing.pull);
     return job && thing.nobody ? { since: null, fix: fixOfJob(job) } : null;
   }
@@ -354,7 +356,8 @@ export function stuckOf(
   if (!agent.claimed || agent.excluded || agent.waitsOn !== null) return null;
   const since = new Date(agent.lastActivityAt.getTime() + thing.flagHours * HOUR);
   if (now.getTime() < since.getTime()) return null;
-  return { since, fix: thing.startable ? "restart" : "give_back" };
+  const job = thing.pull ? jobOf(thing.pull) : null;
+  return { since, fix: job ? fixOfJob(job) : thing.startable ? "restart" : "give_back" };
 }
 
 /**
@@ -486,14 +489,15 @@ export function stateSentence(facts: StateFacts, now: Date): StateSentence {
   const waits = said.who === "person" || said.who === "owner";
   const stuck = said.finished
     ? null
-    : stuckOf({ agent: { claimed: true, excluded: false, waitsOn: waits ? "a person" : null, lastActivityAt: facts.lastSeenAt }, flagHours: facts.flagHours ?? DEFAULT_FLAG_HOURS, startable: facts.startable !== false }, now);
-  // A stuck session whose pull request needs a mechanical fix is unstuck by that fix, not by a restart.
-  const job = stuck && facts.pull ? jobOf(facts.pull) : null;
+    : stuckOf(
+        { agent: { claimed: true, excluded: false, waitsOn: waits ? "a person" : null, lastActivityAt: facts.lastSeenAt }, flagHours: facts.flagHours ?? DEFAULT_FLAG_HOURS, startable: facts.startable !== false, pull: facts.pull },
+        now,
+      );
   const live = !said.finished && (facts.state === "working" || facts.state === "starting") && isLive(facts.lastSeenAt, now);
   return {
     ...said,
     now: said.finished ? "finished" : waits ? "waiting_on_you" : stuck ? "stuck" : "working",
-    fix: stuck ? (job ? fixOfJob(job) : stuck.fix) : null,
+    fix: stuck?.fix ?? null,
     end: said.finished && facts.kind === "build" ? (facts.pull ? { kind: "pull_request", number: facts.pull.number } : { kind: "ended_without_pull", reason: said.words }) : null,
     live,
     until: live ? new Date(facts.lastSeenAt.getTime() + LIVE_MINUTES * 60_000) : null,

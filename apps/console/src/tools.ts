@@ -21,7 +21,7 @@ import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
 import { markLimit, resetTime } from "./usage.js";
 import { stallOf, stallsOf, stuckFixes, type Stall } from "./stalls.js";
-import { conflictsOf, pullNow, STATE_WORD, type PullNow, type PullState, type StuckFix } from "./facts.js";
+import { conflictsOf, jobOf, pullNow, STATE_WORD, type PullNow, type PullState, type StuckFix } from "./facts.js";
 import { mustWrite, ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { agentTools } from "./tools-agents.js";
@@ -89,8 +89,11 @@ const stuckFields = (stall: Stall | undefined | null, fix: StuckFix | undefined)
 const linkedOf = (linked: Linked) => ({ number: linked.number, title: linked.title, kind: linked.isPull ? "pull_request" : "issue", state: linked.state });
 
 /**
- * A pull request's way to a merge, as the copy last read it: the same facts
- * and the same verdict the Pull requests tab shows. Null for one never read.
+ * A pull request's way to a merge, as the copy last read it: the facts the
+ * Pull requests page shows, and its one state (facts.ts `pullNow`). The page
+ * still draws three groups (ready, in the merge queue, not ready) until it is
+ * rebuilt (#7182): its "Not ready" is `needs_fix` and `open` here. Null for
+ * one never read.
  */
 const mergingOf = (pull: { state: PullState; facts: PullFacts | null }, fix?: StuckFix) => {
   const { facts } = pull;
@@ -262,7 +265,9 @@ const TRACKER: Tool[] = [
         ...(args.asked_by ? { askedBy: args.asked_by } : {}),
         ...(args.on_it ? { onIt: args.on_it } : {}),
       });
-      const [stalls, fixes] = await Promise.all([stallsOf(context.db, board.sections.flatMap((section) => section.rows.map((row) => row.number))), stuckFixes(context.db, context.now)]);
+      const stalls = await stallsOf(context.db, board.sections.flatMap((section) => section.rows.map((row) => row.number)));
+      // The fix needs the whole Stuck list, so it is read only when a row here is stuck.
+      const fixes = [...stalls.values()].some((stall) => !stall.releasedAt) ? await stuckFixes(context.db, context.now) : new Map<number, StuckFix>();
       return {
         copied_from_github: board.readAt?.toISOString() ?? null,
         sections: board.sections.map((section) => ({
@@ -282,7 +287,9 @@ const TRACKER: Tool[] = [
     writes: false,
     input: {},
     async run(context) {
-      const [board, fixes] = await Promise.all([pullBoard(context.db, context.now), stuckFixes(context.db, context.now)]);
+      const board = await pullBoard(context.db, context.now);
+      // Only when a pull request here needs a job, and from the board already read.
+      const fixes = board.open.some((pull) => jobOf(pull) !== null) ? await stuckFixes(context.db, context.now, board) : new Map<number, StuckFix>();
       const row = (pull: PullRow) => ({
         number: pull.number,
         title: pull.title,
@@ -335,7 +342,10 @@ const TRACKER: Tool[] = [
     async run(context, args) {
       const found = await readItem(context.db, args.number);
       if (!found) throw new NotValid(`The console's copy of GitHub has no #${args.number}.`);
-      const fixes = await stuckFixes(context.db, context.now);
+      // Its fix, when it is stuck: read only for a flagged claim, or a pull request that needs a job.
+      const stall = found.isPull ? null : await stallOf(context.db, found.number);
+      const mayBeStuck = found.isPull ? jobOf({ number: found.number, state: found.state as PullState, facts: found.facts }) !== null : Boolean(stall && !stall.releasedAt);
+      const fixes = mayBeStuck ? await stuckFixes(context.db, context.now) : new Map<number, StuckFix>();
       const body = cut(found.body ?? "", BODY_MOST);
       const read = args.comments !== false && found.comments > 0 ? await context.comments(found.number, found.comments) : null;
       const newest = read ? read.comments.slice(-COMMENTS_MOST) : [];
@@ -350,7 +360,7 @@ const TRACKER: Tool[] = [
         opened_by: found.author,
         on_it: found.claimedBy ? [...found.assignees, found.claimedBy] : found.assignees,
         done_by_hand: found.byHand,
-        ...(found.isPull ? {} : stuckFields(await stallOf(context.db, found.number), fixes.get(found.number))),
+        ...(found.isPull ? {} : stuckFields(stall, fixes.get(found.number))),
         opened: found.createdAt.toISOString(),
         changed: found.changedAt.toISOString(),
         closed: found.closedAt?.toISOString() ?? null,

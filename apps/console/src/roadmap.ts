@@ -166,7 +166,7 @@ const OVER = new Set(["done", "limit_hit"]);
 
 const pullOf = (record: PullRecord): Pull => {
   const open = record.state === "open";
-  // The one state of the pull request (facts.ts), as the Pull requests page draws it.
+  // The one state of the pull request (facts.ts `pullNow`).
   const stands = pullNow({ state: pullStateOf(record), facts: factsOf(record) });
   const ready = stands.state === "ready_to_merge";
   const broken = stands.state === "needs_fix" ? `#${record.number}: ${stands.reasons[0] ?? "Stopped"}` : null;

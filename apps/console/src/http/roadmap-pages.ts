@@ -227,7 +227,7 @@ function body(viewer: Viewer, map: Roadmap, view: RoadmapView, now: Date, canPar
   if (view.tab === "quiet") {
     return (
       `<section class="st"><div class="sec">${TAB_WORD.quiet} <span class="n">${count(map.quietTotal)}</span><span class="fa sm">Nothing moved in a week</span>${showAll(view, map.quiet.length, map.quietTotal)}</div>` +
-      `<div class="grp">${map.quiet.length ? map.quiet.map((epic) => quietRow(viewer, epic, back, now, canPark)).join("") : emptyRow("No epic is quiet.")}</div></section>`
+      `<div class="grp">${map.quiet.length ? map.quiet.map((epic) => quietRow(viewer, epic, back, now, canPark)).join("") : emptyRow("No epic is idle.")}</div></section>`
     );
   }
   if (view.tab === "finished") {

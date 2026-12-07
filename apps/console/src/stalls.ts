@@ -50,11 +50,11 @@ import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { CONSOLE_ACTOR, type Acts, type Asker } from "./github-act.js";
 import { FIX_WORD, pullNow, releaseAtOf, stallVerdict, stuckOf, type AgentHold, type StuckFix } from "./facts.js";
-import { fixFacts, fixPullOf, fixView } from "./fixes.js";
+import { fixPullOf, fixViews } from "./fixes.js";
 import { noteRuleArrived, stallSettings, type StallSettings } from "./settings.js";
 import { notStartable } from "./starts.js";
 import { once } from "./timing.js";
-import { isByHand, pullBoard, pullsFor, type PullAt } from "./work.js";
+import { isByHand, pullBoard, pullsFor, type PullAt, type PullBoard } from "./work.js";
 /** How long a released issue's row is kept, so `get_issue` can say when it was released. */
 const RELEASED_KEPT_DAYS = 30;
 /** The most issues one pass releases: a backlog of stale claims clears over a few hours, not in one burst of writes. */
@@ -127,7 +127,7 @@ export async function stallCandidates(db: Db, now: Date = new Date()): Promise<S
     ),
     db.query<{ issue: number; id: string | number }>("select issue, id from console.agent_plans where issue = any($1::int[]) and state = 'waiting'", [numbers]),
     db.query<{ issue: number }>("select distinct issue from console.agent_cards where issue = any($1::int[]) and state = 'open'", [numbers]),
-    // A limit with no reset time holds nothing (starts.ts `isLimited`).
+    // A limit with no reset time holds nothing (facts.ts `outOfUsage`).
     db.query<{ github_id: string | number; label: string; hit_at: Date | string; until: Date | string; by_agent: boolean }>(
       "select github_id, label, hit_at, until, by_agent from console.account_limits where until is not null",
     ),
@@ -337,46 +337,53 @@ export type StuckItem =
  * Roadmap's Stuck tile, each epic's chip and the Stuck page, so a count and
  * its rows cannot differ: the claims flagged as stuck (`stuckRows`), longest
  * first, then the open pull requests with a conflict or failed checks that
- * nobody is on, oldest change first. "Nobody is on it" is the fix rule's
+ * nobody is on, oldest change first. A stuck claim's own pull request is not
+ * listed again: it is the claim's fix. "Nobody is on it" is the fix rule's
  * answer (fixes.ts `fixView`): the pull request would be offered its Fix
  * button, so one an agent is fixing, one someone is live on, an outside
  * author's and one closing a parked issue are not listed. `under` cuts it to
  * the claims in the set and the pull requests closing one of them.
  */
-export async function stuckNow(db: Db, now: Date, under: ReadonlySet<number> | null = null): Promise<StuckItem[]> {
-  const all = await once("stuckNow", () => readStuckNow(db, now));
+export async function stuckNow(db: Db, now: Date, under: ReadonlySet<number> | null = null, board?: PullBoard): Promise<StuckItem[]> {
+  const all = await once("stuckNow", () => readStuckNow(db, now, board));
   if (!under) return all;
   return all.filter((item) => (item.kind === "claim" ? under.has(item.number) : item.closes.some((issue) => under.has(issue))));
 }
 
 /** The fix of everything stuck now, by number: the word a tool gives beside a stuck issue or pull request, the same one its Stuck row says. */
-export const stuckFixes = async (db: Db, now: Date): Promise<Map<number, StuckFix>> => new Map((await stuckNow(db, now)).map((item) => [item.number, item.fix]));
+export const stuckFixes = async (db: Db, now: Date, board?: PullBoard): Promise<Map<number, StuckFix>> => new Map((await stuckNow(db, now, null, board)).map((item) => [item.number, item.fix]));
 
-async function readStuckNow(db: Db, now: Date): Promise<StuckItem[]> {
-  const [claims, board] = await Promise.all([stuckRows(db), pullBoard(db, now)]);
+async function readStuckNow(db: Db, now: Date, read?: PullBoard): Promise<StuckItem[]> {
+  const [claims, board] = await Promise.all([stuckRows(db), read ?? pullBoard(db, now)]);
   const { rows: held } = claims.length
     ? await db.query<{ number: number; title: string; labels: Label[] }>("select number, title, labels from console.github_items where number = any($1::int[])", [claims.map((claim) => claim.number)])
     : { rows: [] };
   const issueOf = new Map(held.map((row) => [row.number, row]));
-  // A stuck claim is restarted when an agent can be started on its issue now, else given back.
   const startable = (number: number) => {
     const issue = issueOf.get(number);
     if (!issue) return false;
     const labels = issue.labels.map((label) => label.name);
     return notStartable({ number, isPull: false, state: "in_progress", labels, byHand: isByHand(issue.title, labels) }) === null;
   };
-  const pulls = board.open.map((pull) => ({ row: pull, fix: fixPullOf(pull) }));
-  const facts = await fixFacts(
-    db,
-    pulls.map((pull) => pull.fix),
-    now,
-  );
-  const broken = pulls.flatMap(({ row, fix }): StuckItem[] => {
-    const stuck = stuckOf({ pull: fix, nobody: fixView(fix, facts.held.get(row.number) ?? null, facts.live.get(row.number))?.kind === "fix" }, now);
+  // A stuck claim's own pull request (the one its flag names, or one that closes its issue) is the same piece of work: the
+  // claim's row carries its fix, and it is not listed a second time.
+  const stuckIssues = new Set(claims.map((claim) => claim.number));
+  const named = new Set(claims.flatMap((claim) => (claim.pull === null ? [] : [claim.pull])));
+  const ownPull = (claim: StuckRow) => board.open.find((pull) => pull.number === claim.pull) ?? board.open.find((pull) => pull.closes.includes(claim.number)) ?? null;
+  const claimed = new Set(board.open.filter((pull) => named.has(pull.number) || pull.closes.some((issue) => stuckIssues.has(issue))).map((pull) => pull.number));
+  // Only a pull request that needs a job is asked about, and none is read when none does (fixes.ts `fixViews`).
+  const views = await fixViews(db, board.open.map(fixPullOf), now);
+  const broken = board.open.flatMap((row): StuckItem[] => {
+    const stuck = claimed.has(row.number) ? null : stuckOf({ pull: row, nobody: views.get(row.number)?.kind === "fix" }, now);
     return stuck ? [{ kind: "pull", number: row.number, title: row.title, closes: row.closes, why: row.ready?.reasons[0] ?? FIX_WORD[stuck.fix], changedAt: row.changedAt, fix: stuck.fix }] : [];
   });
   return [
-    ...claims.map((claim): StuckItem => ({ ...claim, kind: "claim", fix: startable(claim.number) ? "restart" : "give_back" })),
+    ...claims.map((claim): StuckItem => {
+      // The one rule again, for its fix: the job its pull request needs, else a restart, else giving it back.
+      const hold = { claimed: true, excluded: false, waitsOn: null, lastActivityAt: claim.lastActivityAt };
+      const fix = stuckOf({ agent: hold, flagHours: 0, startable: startable(claim.number), pull: ownPull(claim) }, now)?.fix;
+      return { ...claim, kind: "claim", fix: fix ?? "give_back" };
+    }),
     ...broken.sort((a, b) => (a.kind === "pull" && b.kind === "pull" ? a.changedAt.getTime() - b.changedAt.getTime() : 0) || a.number - b.number),
   ];
 }

@@ -471,7 +471,7 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
     said.note ?? null,
     ],
   );
-  // A check-in whose link names the Claude session a start made has taken that start (#7087, starts.ts `isSilent`), in its own account only.
+  // A check-in whose link names the Claude session a start made has taken that start (#7087, facts.ts `notPickingUp`), in its own account only.
   if (said.sessionLink) {
     await db.query(
       "update console.agent_starts s set taken_at = $3 where s.taken_at is null and s.outcome = 'started' and s.session_id is not null and s.created_at > $4 and strpos($2::text, s.session_id) > 0 " +

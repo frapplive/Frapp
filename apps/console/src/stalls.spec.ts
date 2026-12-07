@@ -608,12 +608,14 @@ describe("the Stuck page", () => {
     // The team's own pull requests (their author has a connection here): one closing an issue under the active epic, one closing nothing,
     // one an agent is live on, and one with changes asked for, which is a person's call.
     const teamPull = (number: number, body: string) => issue(number, { title: `Team pull ${number}`, body, pull_request: { merged_at: null }, user: { login: OWNER.login }, updated_at: QUIET.toISOString() });
-    const more = [teamPull(401, "Fixes #102"), teamPull(402, "No issue"), teamPull(403, "Fixes #102"), teamPull(404, "Fixes #102")];
+    // And one that closes a stuck claim's own issue: the same piece of work, so it is the claim's fix and not a row of its own.
+    const more = [teamPull(401, "Fixes #102"), teamPull(402, "No issue"), teamPull(403, "Fixes #102"), teamPull(404, "Fixes #102"), teamPull(405, "Fixes #300")];
     await storeItems(db, more, QUIET);
     await held(db, 401, "claude/red", { failed: 1 });
     await held(db, 402, "claude/loose", { failed: 1 });
     await held(db, 403, "claude/being-fixed", { failed: 1 });
     await held(db, 404, "claude/asked", { failed: 1 });
+    await held(db, 405, "claude/own", { failed: 1 });
     await db.query("update console.github_pulls set review = 'changes_requested' where number = 404");
     await session(db, "Account E", 403, after(4), "working", "claude/being-fixed");
 
@@ -621,7 +623,7 @@ describe("the Stuck page", () => {
     expect(stuck.map((item) => [item.kind, item.number, item.fix])).toEqual([
       ["claim", 101, "restart"],
       ["claim", 201, "restart"],
-      ["claim", 300, "restart"],
+      ["claim", 300, "fix_checks"],
       ["claim", 111, "restart"],
       ["pull", 401, "fix_checks"],
       ["pull", 402, "fix_checks"],
@@ -648,6 +650,14 @@ describe("the Stuck page", () => {
     const cut = await (await browser.get("/inbox/stalls?epic=100")).text();
     expect([...cut.matchAll(/id="(?:stall|pull)-(\d+)"/g)].map((found) => Number(found[1])).sort()).toEqual([101, 111, 401]);
     expect(await browser.get("/pulls/401").then((response) => response.status)).toBe(200);
+    expect(html).not.toContain('id="pull-405"');
+    expect(textOf(html)).toContain("#300 · Account B · No activity for 4 hours · Next: Fix checks");
+    // The tools say the same fix for the same thing, whichever is asked.
+    const tool = (name: string) => TOOLS.find((one) => one.name === name);
+    const context = { db, now: after(4), publicUrl: "https://console.example", comments: () => Promise.resolve(null) } as unknown as Parameters<NonNullable<ReturnType<typeof tool>>["run"]>[0];
+    expect(((await tool("get_issue")?.run(context, { number: 300, comments: false }))?.result as { fix?: string }).fix).toBe("fix_checks");
+    expect(((await tool("get_issue")?.run(context, { number: 401, comments: false }))?.result as { merging: { state: string; fix?: string } }).merging).toMatchObject({ state: "needs_fix", fix: "fix_checks" });
+    expect(((await tool("get_issue")?.run(context, { number: 404, comments: false }))?.result as { merging: { fix?: string } }).merging).not.toHaveProperty("fix");
   });
 
   it("draws a row with one status symbol and its press in the trailing slot, and says so when nothing is stuck", async () => {

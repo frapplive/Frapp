@@ -316,7 +316,7 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     'Then call check_in with state "done", and stop.',
   ].join("\n"),
   chore: [
-    'This is a chore start: a person pressed "Fix conflicts" or "Fix checks" on a pull request, and that press is the yes. There is no plan. The answer names the pull request ("pull"), the job ("fix_conflicts", "fix_ci" or "fix_both", which is conflicts first, then CI) and "may_queue".',
+    'This is a chore start: a person pressed "Fix conflicts" or "Fix checks" on a pull request, and that press is the yes. There is no plan. The answer names the pull request ("pull"), the job ("fix_conflicts", "fix_ci" or "fix_both", which is conflicts first, then the checks) and "may_queue".',
     '1. Call get_issue for the pull request and read its "merging": what conflicts, which checks failed. If it no longer conflicts and no check failed, say so with check_in state "done", and stop.',
     "2. Check out the pull request's head branch. A conflict: run `npm run merge:main` and settle every conflict keeping what both sides meant to do; a console migration on the branch takes the next free number on main. Then run the type check, lint and tests of what the conflict touched.",
     "3. Failed checks: read the failed jobs' logs first, and triage as AGENTS.md (Autonomous PR lifecycle, step 3) says. A job that died before its first repository step is Actions infrastructure: re-run it with `gh api -X POST repos/frapplive/Frapp/actions/runs/<run_id>/rerun-failed-jobs` and patch nothing. Otherwise fix the cause on the branch and run that check locally where you can.",

@@ -685,6 +685,9 @@ export async function item(db: Db, number: number): Promise<Item | null> {
 /** What an agent's row needs of the item it works on: the item, the epic above it (itself, when it is one), and its pull request. */
 export interface WorkOn {
   self: Linked;
+  /** Its label names and whether it is done by hand: what starts.ts `notStartable` reads of it. */
+  labels: string[];
+  byHand: boolean;
   epic: Linked | null;
   pull: Linked | null;
 }
@@ -717,6 +720,8 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
     const closing = pulls.rows.filter((pull) => pull.closes.includes(row.number)).map(toLinked);
     found.set(row.number, {
       self,
+      labels: names(row.labels),
+      byHand: !row.is_pull && byHand(row.title, row.labels),
       epic: (row.parent_number === null ? undefined : epics.get(row.parent_number)) ?? (row.is_epic ? self : null),
       pull: row.is_pull ? self : (closing.find((pull) => pull.state === "open" || pull.state === "draft") ?? closing[0] ?? null),
     });

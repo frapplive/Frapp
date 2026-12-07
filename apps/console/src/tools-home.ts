@@ -33,11 +33,11 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
-      // "prompt" is the name `accounts` had before #6879, still taken so a call written then keeps working.
-      kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: [...WAITING_KINDS, "prompt"], optional: true },
+      // "prompt" is the name `accounts` had before #6879, and "stalled" the name `stuck` had before #7175: both still taken, so a call written then keeps working.
+      kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: [...WAITING_KINDS, "prompt", "stalled"], optional: true },
     },
-    async run(context: HomeContext, asked_: { who?: string; kind?: WaitingKind | "prompt" }) {
-      const args = { ...asked_, kind: asked_.kind === "prompt" ? ("accounts" as const) : asked_.kind };
+    async run(context: HomeContext, asked_: { who?: string; kind?: WaitingKind | "prompt" | "stalled" }) {
+      const args = { ...asked_, kind: asked_.kind === "prompt" ? ("accounts" as const) : asked_.kind === "stalled" ? ("stuck" as const) : asked_.kind };
       const asked = args.who?.trim().toLowerCase();
       const named = asked ? context.people.find((one) => one.login.toLowerCase() === asked || one.name?.toLowerCase() === asked) : null;
       const found = asked ? named && { githubId: named.id, login: named.login } : context.caller;
@@ -45,7 +45,8 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
       const person = personFor({ allowlist: context.people }, found);
       const waiting = await waitingOn(context.db, person, context.now, args.kind);
       const link = (number: number, isPull: boolean) => ({ url: githubUrl(number, isPull), console_url: `${context.publicUrl}${hrefOf({ number, isPull })}` });
-      const fixes = await stuckFixes(context.db, context.now);
+      // Read only when a stuck claim is among the rows: the fix needs the whole Stuck list.
+      const fixes = waiting.stuck.rows.length ? await stuckFixes(context.db, context.now) : new Map<number, never>();
       const rows = {
         merge: waiting.merge.rows.map((pull) => ({
           number: pull.number,
