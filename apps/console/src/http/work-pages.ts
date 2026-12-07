@@ -16,7 +16,6 @@ import {
   hrefOf,
   SECTIONS,
   STATE_LABELS,
-  type Found,
   type IssueBoard,
   type IssueChoices,
   type IssueFilter,
