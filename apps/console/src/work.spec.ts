@@ -646,7 +646,7 @@ describe("the Work pages", () => {
 
   it("escape what a title and a name carry, and carry no style or script of their own", async () => {
     const { page } = await signedIn(board);
-    for (const path of ["/issues", "/roadmap", "/pulls", "/issues/14", "/pulls/40", "/find?q=script"]) {
+    for (const path of ["/issues", "/roadmap", "/pulls", "/issues/14", "/pulls/40"]) {
       const { status, html } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(html).not.toContain("<script>alert");
@@ -944,17 +944,6 @@ describe("Find", () => {
     // A title goes out as JSON's own text; the script puts it on the page as text, never as markup.
     expect(await (await browser.get("/find.json?q=quoted")).json()).toMatchObject({ results: [{ title: 'A "quoted" <title>' }] });
     expect(await (await browser.get("/find.json")).json()).toEqual({ results: [] });
-  });
-
-  it("works as a page of its own, for a browser that runs no script", async () => {
-    const { page } = await signedIn(items);
-    const { html, text } = await page("/find?q=sign-in");
-    expect(text).toContain("Found 2 Sign-in page #12 · In review · Issue");
-    expect(text).toContain("The sign-in page #14 · Draft · Pull request");
-    expect(html).toContain('<input name="q" type="search" value="sign-in"');
-    expect((await page("/find?q=nothing+like+it")).text).toContain("Found 0 Nothing matches.");
-    expect((await page("/find")).text).not.toContain("Found");
-    expect((await page(`/find?q=${encodeURIComponent('"><b>')}`)).html).toContain('value="&quot;&gt;&lt;b&gt;"');
   });
 
   it("tells a signed-out script it is signed out, and a signed-out person nothing", async () => {

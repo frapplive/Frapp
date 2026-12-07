@@ -1,9 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
-import { fetchCountedPages, type PagedQueryResult } from '../supabase.utils';
+import {
+  fetchCountedPages,
+  toOneEmbed,
+  type PagedQueryResult,
+} from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { chunkIds } from '#domain/utils/chunk-ids';
 import type {
   ISearchRepository,
   SearchChannelAccessRow,
@@ -81,8 +84,8 @@ const MESSAGE_SEARCH_COLUMNS =
   'id, channel_id, sender_id, author_name, author_avatar_path, author_external_id, content, type, kind, payload, client_message_id, reply_to_id, thread_root_id, metadata, mentions, forwarded_from, is_pinned, pinned_at, pinned_by, flag, flagged_by, flagged_at, edited_at, is_deleted, created_at';
 
 /**
- * The order `searchMessages` asks PostgREST for, `created_at desc, id desc`,
- * applied to the merged batches. Timestamps compare as instants first, since
+ * The order both message-search functions return, `created_at desc, id desc`,
+ * applied again to their rows here. Timestamps compare as instants first, since
  * the offset PostgREST writes need not match from row to row. Then the
  * strings break ties: `Date` stops at milliseconds, and the column keeps
  * microseconds.
@@ -215,7 +218,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
     if (!data?.length) return [];
 
     return data.flatMap((row) => {
-      const user = Array.isArray(row.users) ? row.users[0] : row.users;
+      const user = toOneEmbed(row.users);
       if (!user) return [];
       return [
         {
@@ -246,25 +249,25 @@ export class SupabaseSearchRepository implements ISearchRepository {
    * FILTERS WITHOUT TEXT (#3958, #3965). An empty `query` has no GIN match to
    * narrow by, and `channel_id IN (…) ORDER BY created_at DESC LIMIT n` cannot
    * walk the `(channel_id, created_at desc)` index in order across a list, so
-   * this query read every message of the listed channels that passed the
-   * filter and sorted them. That case goes to `search_chat_messages_filtered`
-   * instead ({@link searchMessagesByFilter}), which takes each channel's newest
+   * that case goes to `search_chat_messages_filtered` instead
+   * ({@link searchMessagesByFilter}), which takes each channel's newest
    * matches through an index and merges them.
    *
-   * CHUNKED CHANNEL FILTER (#3265). A chapter-wide search hands this every
-   * channel the caller may read, and a Discord-imported chapter has hundreds.
-   * One `.in()` list of them overflows the request line: the local gateway
-   * returns `414 URI Too Long` somewhere between 200 and 250 uuids
-   * (`ID_CHUNK_SIZE` records the measurement), which failed the source and
-   * turned every chapter-wide search into a 500. So the list goes out in
-   * `chunkIds` batches, concurrently, and the batches are merged here.
+   * ONE CALL, NOTHING IN THE URL (#3604). With text, this is
+   * `search_chat_messages_text` (20261207062626_chat_search_text_rpc.sql).
+   * It used to be PostgREST GETs with the channels in `chunkIds` batches of
+   * 100 (#3265: one `.in()` list of a Discord-imported chapter's hundreds of
+   * channels overflowed the request line). Each batch still carried the query
+   * text in its URL, so a long query 414'd into a 500, and each repeated the
+   * same full-text match, because the GIN index on `content_search` has no
+   * channel column. `rpc()` POSTs its arguments: one call, one match, however
+   * many channels and however long the query. The function applies the same
+   * filters and the same `websearch` / `english` parse as {@link TEXT_SEARCH}.
    *
-   * The merge matches the single query, top `limit` included: the newest
-   * `limit` rows overall must sit inside the newest `limit` of whichever batch
-   * holds them, so taking `limit` per batch, sorting the union by the same
-   * key and cutting to `limit` loses nothing. `id` breaks `created_at` ties in
-   * both the query and the merge, so which row wins a tie doesn't depend on
-   * how the channels happened to be batched.
+   * It reads only the ids it is handed: `SearchService` has already passed
+   * each through `canAccessChannel`. The rows are sorted again here by the
+   * same key rather than trusting the order a set-returning function's rows
+   * arrive in through PostgREST.
    */
   async searchMessages(
     channelIds: string[],
@@ -272,65 +275,12 @@ export class SupabaseSearchRepository implements ISearchRepository {
     limit: number,
     filters: SearchMessageFilters = {},
   ): Promise<ChatMessage[]> {
-    if (!query) return this.searchMessagesByFilter(channelIds, limit, filters);
-    const has = new Set(filters.has ?? []);
-    // `has:file` and `has:image` are an INNER JOIN on the attachment rows, the
-    // same embed-filters-the-parent shape `searchMembers` uses. An image is an
-    // attachment whose content type says so; a file is any attachment at all,
-    // images included (Discord's reading of the two words). A legacy row with a
-    // null content type is therefore a file and never an image.
-    const wantsAttachment = has.has('file') || has.has('image');
-    const columns = wantsAttachment
-      ? `${MESSAGE_SEARCH_COLUMNS}, chat_message_attachments!inner(id)`
-      : MESSAGE_SEARCH_COLUMNS;
-
-    const batches = await Promise.all(
-      chunkIds(channelIds).map(async (batch) => {
-        let request = this.supabase
-          .from('chat_messages')
-          .select(columns)
-          .in('channel_id', batch)
-          .eq('is_deleted', false)
-          // A thread reply has no place in the timeline a hit jumps to;
-          // thread results in search are slice 2 of #3785.
-          .is('thread_root_id', null);
-        request = request.textSearch('content_search', query, TEXT_SEARCH);
-        if (filters.fromUserId) {
-          request = request.eq('sender_id', filters.fromUserId);
-        }
-        if (filters.after) request = request.gte('created_at', filters.after);
-        if (filters.before) request = request.lt('created_at', filters.before);
-        if (has.has('image')) {
-          request = request.like(
-            'chat_message_attachments.content_type',
-            'image/%',
-          );
-        }
-        // The chat-card poll, the only shape a client creates. A row from the
-        // legacy `POST /v1/channels/:id/polls` (`type: 'POLL'`) is not one
-        // (spec/behavior/polls.md; that route is retired by #3887).
-        if (has.has('poll')) request = request.eq('kind', 'poll');
-        // A link is a URL scheme in the text. The pattern is a constant, never
-        // the caller's query, so there is still no filter string to inject into.
-        if (has.has('link')) request = request.ilike('content', '%http%://%');
-
-        const { data, error } = (await request
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: false })
-          .limit(limit)) as QueryResult<
-          ChatMessage & { chat_message_attachments?: unknown }
-        >;
-        if (error) throw new SupabaseQueryError(error);
-        // The embed exists only to filter; it is not part of a message.
-        return (data ?? []).map((row): ChatMessage => {
-          const message = { ...row };
-          delete message.chat_message_attachments;
-          return message;
-        });
-      }),
-    );
-    if (batches.length === 1) return batches[0];
-    return batches.flat().sort(newestFirst).slice(0, limit);
+    return query
+      ? this.callMessageSearch('search_chat_messages_text', channelIds, limit, {
+          ...filters,
+          query,
+        })
+      : this.searchMessagesByFilter(channelIds, limit, filters);
   }
 
   /**
@@ -348,29 +298,53 @@ export class SupabaseSearchRepository implements ISearchRepository {
    * spec/behavior/search.md § Message filters.
    *
    * The channel ids travel in the request body, not the URL, so this is one
-   * call however many channels the caller reads, with none of the `chunkIds`
-   * batching the text path needs (#3265). It reads only the ids it is handed:
+   * call however many channels the caller reads, as for the text path. It
+   * reads only the ids it is handed:
    * `SearchService` has already passed each through `canAccessChannel`.
    *
    * The rows are sorted again here, by the same key, rather than trusting the
    * order a set-returning function's rows arrive in through PostgREST.
    */
-  private async searchMessagesByFilter(
+  private searchMessagesByFilter(
     channelIds: string[],
     limit: number,
     filters: SearchMessageFilters,
   ): Promise<ChatMessage[]> {
+    return this.callMessageSearch(
+      'search_chat_messages_filtered',
+      channelIds,
+      limit,
+      filters,
+    );
+  }
+
+  /**
+   * One call to either message-search function: the same filters, marshalled
+   * once, so a filter added to `SearchMessageFilters` reaches both or neither.
+   * The text function also takes `p_query`.
+   */
+  private async callMessageSearch(
+    fn: 'search_chat_messages_text' | 'search_chat_messages_filtered',
+    channelIds: string[],
+    limit: number,
+    filters: SearchMessageFilters & { query?: string },
+  ): Promise<ChatMessage[]> {
     if (!channelIds.length) return [];
-    const { data, error } = (await this.supabase
-      .rpc('search_chat_messages_filtered', {
-        p_channel_ids: channelIds,
-        p_sender_id: filters.fromUserId ?? null,
-        p_after: filters.after ?? null,
-        p_before: filters.before ?? null,
-        p_has: [...(filters.has ?? [])],
-        p_limit: limit,
-      })
-      .select(MESSAGE_SEARCH_COLUMNS)) as QueryResult<ChatMessage>;
+    const args = {
+      p_channel_ids: channelIds,
+      p_sender_id: filters.fromUserId ?? null,
+      p_after: filters.after ?? null,
+      p_before: filters.before ?? null,
+      p_has: [...(filters.has ?? [])],
+      p_limit: limit,
+    };
+    const request =
+      fn === 'search_chat_messages_text'
+        ? this.supabase.rpc(fn, { ...args, p_query: filters.query ?? '' })
+        : this.supabase.rpc(fn, args);
+    const { data, error } = (await request.select(
+      MESSAGE_SEARCH_COLUMNS,
+    )) as QueryResult<ChatMessage>;
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).slice().sort(newestFirst).slice(0, limit);
   }

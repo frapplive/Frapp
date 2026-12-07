@@ -111,7 +111,6 @@ const BY_PAGE: Record<string, readonly Area[]> = {
   "/health": ["health", "errors", "issues", "pulls"],
   "/settings": ["agents", "gaps", "plans", "stalls"],
   "/settings/gateway": ["agents"],
-  "/find": ["issues", "pulls"],
 };
 
 /** The areas a page in a section listens to. A section this does not know listens to everything. */

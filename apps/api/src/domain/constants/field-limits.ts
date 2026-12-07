@@ -80,3 +80,17 @@ export const EVENT_USER_IDS_MAX = 500;
  * not refuse an officer's unrelated edit. A role id is a UUID (36).
  */
 export const EVENT_ROLE_ID_MAX_LENGTH = 64;
+
+/**
+ * The most of a search query `SearchService` runs, in characters (code points)
+ * after trimming; past it the query is cut, not refused (#3604).
+ *
+ * Events and members search still send the query to PostgREST in a GET, so a
+ * query with no bound could outgrow the request line (the local gateway
+ * refuses about 9 KB, `domain/utils/chunk-ids.ts`), and the route answered the
+ * 414 with a 500. 200 characters is a long sentence, and under 2.4 KB once
+ * percent-encoded, emoji included. Cutting rather than refusing keeps a pasted
+ * paragraph searchable on every client, the shipped phone builds included,
+ * none of which caps or explains a longer query.
+ */
+export const SEARCH_QUERY_MAX_LENGTH = 200;

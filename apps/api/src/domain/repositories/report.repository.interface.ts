@@ -21,6 +21,7 @@ export interface AttendanceReportFilters {
 }
 
 export interface AttendanceJoinedRow {
+  user_id: string;
   status: string;
   check_in_time: string | null;
   events: { id: string; name: string; start_time: string } | null;

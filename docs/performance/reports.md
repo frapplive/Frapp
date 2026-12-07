@@ -56,7 +56,7 @@ Five consequences worth remembering when editing these queries:
   ends on an empty page or on a count, never on a short page. Holding a page
   size below the cap is **not** a safe strategy — that was the bug #1628
   fixed, and the loops that relied on it silently dropped rows.
-- **A counted read is the one other ending (#5746).** `fetchCountedPages`
+- **A counted read is the other ending (#5746).** `fetchCountedPages`
   asks PostgREST for the exact count with the first page and stops once it
   holds that many rows (or its `limit`), so a server cap still costs extra
   round-trips rather than rows, and no empty request follows. It fits a read
@@ -70,7 +70,10 @@ Five consequences worth remembering when editing these queries:
   service entries among them). It does not suit a read whose rows are summed
   or must each appear once: a member's points ledger and the overdue-invoice
   list page by id with `fetchAllById` instead, which reads every row present
-  throughout exactly once (#4410). Activity's task lists come from one database function
+  throughout exactly once (#4410). So does the chapter roster
+  (`SupabaseMemberRepository.findByChapter`, `findChapterMemberIdentities`),
+  which callers fan out over; it passes `{ count: 'exact' }` on its first page,
+  so a roster that fits one page ends there with no empty request. Activity's task lists come from one database function
   (`activity_task_reads`) since #6061.
 - **Paged reads need a total order.** Every one sorts on the table's `id`,
   which is used for ordering and need not be projected. Offset paging over a
@@ -118,8 +121,8 @@ which altered how many rows it takes to reach that number, not the arithmetic.
 
 But the ceiling now counts **scoring members, not transactions** — one row per
 member who has ever scored in the chapter. That still grows over a chapter's
-life, since an alumnus's rows keep their group, but per *member* rather than per
-*entry*: the stream it replaced could cross 50,000 in a single active semester,
+life, since an alumnus's rows keep their group, but per _member_ rather than per
+_entry_: the stream it replaced could cross 50,000 in a single active semester,
 and crossing it meant a roster of the right length carrying wrong balances.
 
 The aggregate needs no new index: `point_transactions` already carries two
@@ -151,5 +154,6 @@ the roster must not page on, `total` being non-unique. This is what
 tie-break on display name, which is #747.
 
 The leaderboard's own call site (`SupabasePointTransactionRepository.
-leaderboard`) does **not** page, so it is capped by `max_rows` where this read
-is not. That is tracked separately; it is not a property of the function.
+leaderboard`) pages the same way since #1695: counted, on `user_id`, then ranked
+by `total` in memory, so an award between pages can't move a member across a
+boundary.

@@ -60,10 +60,10 @@ export class SupabasePushTokenRepository implements IPushTokenRepository {
     const pages = await Promise.all(
       chunkIds(userIds).map((chunk) =>
         fetchAllPages<PushToken>(
-          (from, to) =>
+          (from, to, withCount) =>
             this.supabase
               .from('push_tokens')
-              .select('*')
+              .select('*', withCount ? { count: 'exact' } : undefined)
               .in('user_id', chunk)
               .order('id', { ascending: true })
               .range(from, to),

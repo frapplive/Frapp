@@ -208,10 +208,11 @@ const READS = {
   // the roster (every member, all columns) and the mention list (every
   // member's roles and name).
   members: 3,
-  // The mention list's chapter-wide memberships, a paged read: its page and
-  // the empty page that ends it. The caller's own channel-opening groups
-  // (`crew`'s who-can-see list) are picked out of it.
-  chapter_group_memberships: 2,
+  // The mention list's chapter-wide memberships, a paged read whose counted
+  // first page holds every row, so no empty page follows (#5756). The
+  // caller's own channel-opening groups (`crew`'s who-can-see list) are
+  // picked out of it.
+  chapter_group_memberships: 1,
   // The documents list and the any-documents check (#7112), which reads its
   // own narrow first page.
   chapter_documents: 2,

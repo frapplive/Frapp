@@ -73,7 +73,7 @@ in the last row; path-gated jobs are still required.
 | `migration-safety` | `npm run check:migration-safety -- --base "$(git merge-base origin/main HEAD)" --head HEAD` |
 | `dependency-audit` | `npm run check:npm-audit`. Add `-- --soft-network` when offline. Fails on any high/critical advisory not in `scripts/npm-audit-allowlist.json` |
 | `secret-scan` | `npm run check:secrets -- --base "$(git merge-base origin/main HEAD)" --head HEAD` |
-| `ci-scripts-tests` | `npm run test:ci-scripts` |
+| `ci-scripts-tests` | `npm run test:ci-scripts`. Its first step in CI is the hold guard, which has no local run: red with "On hold: #N carries parked" is the owner's hold, not a test failure |
 | `chapter-directory-seed` | `npm run check:chapter-directory-seed` |
 | `web-responsive-floor` (path-gated) | `npm run test:floor -w apps/web` (every dashboard route at 375px without horizontal scroll) |
 | `landing-fold` (path-gated) | `npm run test:fold -w apps/landing` (fold geometry; the widths each check measures are in [`fold.spec.ts`](../../../apps/landing/tests/visual/fold.spec.ts)'s header) |

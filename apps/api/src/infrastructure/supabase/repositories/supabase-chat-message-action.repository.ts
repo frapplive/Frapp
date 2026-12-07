@@ -126,10 +126,13 @@ export class SupabaseChatMessageActionRepository implements IChatMessageActionRe
     // (`max_rows`, 1000) in a busy chapter, and a capped read is a 200 with
     // the rest silently missing (#4792: a vote count read short).
     const data = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chat_message_actions')
-          .select('id, message_id, user_id, payload, created_at')
+          .select(
+            'id, message_id, user_id, payload, created_at',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .in('message_id', messageIds)
           .eq('action_type', actionType)
           .order('id', { ascending: true })

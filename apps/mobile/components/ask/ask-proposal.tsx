@@ -59,7 +59,7 @@ import {
   type AskAnswer,
 } from "@repo/validation";
 import { followerName, whoLabel } from "@repo/hooks/task-who-picker";
-import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import type { useAiReport } from "@/components/ai/report-ai-sheet";
 import { CloseGlyph } from "@/components/control-glyphs";
 import { OverflowGlyph } from "@/components/chat/overflow-glyph";

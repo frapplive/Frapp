@@ -1873,6 +1873,25 @@ export interface Database {
         Returns: ChatMessage[];
       };
       /**
+       * `20261207062626` (#3604). Chat search with text: one full-text match
+       * (`websearch`, `english`) over the channel ids it is handed (the
+       * caller decides access), with the same optional sender, date bounds
+       * and `p_has` as `search_chat_messages_filtered`; newest first, at most
+       * 100 rows.
+       */
+      search_chat_messages_text: {
+        Args: {
+          p_channel_ids: string[];
+          p_query: string;
+          p_sender_id: string | null;
+          p_after: string | null;
+          p_before: string | null;
+          p_has: string[];
+          p_limit: number;
+        };
+        Returns: ChatMessage[];
+      };
+      /**
        * `20261124182353` (#5929). Schools by name, short name or alias for
        * the onboarding step, best match first; suspended schools left out.
        * Global reference data, no tenant scope; at most 50 rows.

@@ -560,9 +560,12 @@ deploy job that never started reaches it and files nothing (below). Per run it d
   plan: the API needed no deploy and was verified; the frontends uploaded only if something they are
   built from changed, #2865), or was
   **superseded**, or (production only) **never started** its deploy job, with a per-job result
-  table and the deploy plan. `cancelled` and `timed_out` count as failures. For staging that
-  includes a pending job GitHub replaced in its concurrency queue (rare, and closed by the next
-  run); production's is decided by the never-started rule below.
+  table and the deploy plan. `cancelled` and `timed_out` count as failures, with one exception
+  each. Staging: a pending job GitHub replaced in its concurrency queue (its deploy job ran no
+  step, and a newer run of the workflow exists) is **superseded** and names the newer run
+  ([#2828](https://github.com/frapplive/Frapp/issues/2828)); a cancelled job that ran steps, such
+  as a timeout or a hand-cancel, still fails. Production's is decided by the never-started rule
+  below.
 - **Raises or clears one alert issue.** On failure it upserts a single tracking issue titled
   *"Deploy staging is failing — merges are not reaching staging"* (`incident`, `area:ci`,
   `P1` by owner decision on #2803, assigned to the owner): created if absent, reopened if closed, otherwise commented — never a fresh issue per
@@ -649,6 +652,15 @@ Consequences worth knowing before editing the script:
   a re-run keeps the run id, so an earlier attempt's rejection would quiet a later attempt's real
   failure. Not an output of the called job: a failed call may not carry its outputs back. When the
   jobs can't be read, or none has that name, it raises.
+- **A staging run replaced in the queue is superseded** (`supersededWhenReplaced`,
+  [#2828](https://github.com/frapplive/Frapp/issues/2828)). `_deploy.yml`'s `db-migrate-staging`
+  group keeps one pending run, so a third merge cancels the waiting one. The script calls a run
+  replaced only when its `deploy` job is `cancelled` with no plan, ran no step (the same jobs read
+  as above; observed on run 47672185428, whose replaced `deploy / deploy` listed no steps), and a
+  run of the workflow with a higher `run_number` (the runner's `GITHUB_RUN_NUMBER`) exists that
+  didn't skip (`GET /repos/{repo}/actions/workflows/deploy-staging.yml/runs?branch=main`). The
+  summary names the newest such run. A timeout also ends a job `cancelled`, so a job that ran
+  steps raises, as does one with no newer run or an unreadable list.
 
 The full roster of GitHub-issue watchdogs, with what each one means and when it clears, is
 [`alert-routing.md`](../ops/alert-routing.md) § Automated GitHub-issue alerts — that table is the

@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import {
   nextRoleDisplayOrder,
-  reservedMentionName,
+  reservedRoleNameReason,
   ROLE_NAME_MAX_LENGTH,
 } from '@repo/validation';
 import {
@@ -229,12 +229,6 @@ export class DiscordImportRoleMappingService {
             `The new role for ${entry.discord_role_name} needs a name of at most ${ROLE_NAME_MAX_LENGTH} characters.`,
           );
         }
-        const reserved = reservedMentionName(name);
-        if (reserved !== null) {
-          throw new BadRequestException(
-            `"${name}" is what @${reserved} reads as. Give the new role for ${entry.discord_role_name} another name.`,
-          );
-        }
         const clash = byName.get(roleNameKey(name));
         if (clash) {
           // The role an earlier start of THIS import created is not a clash:
@@ -255,6 +249,14 @@ export class DiscordImportRoleMappingService {
           }
           throw new BadRequestException(
             `A role named "${clash.name}" already exists. Map ${entry.discord_role_name} to it instead of creating a new one.`,
+          );
+        }
+        // After the clash check, so a role an earlier start of this import
+        // already created keeps its name on a re-save (#4858).
+        const reserved = reservedRoleNameReason(name);
+        if (reserved !== null) {
+          throw new BadRequestException(
+            `${reserved} Give the new role for ${entry.discord_role_name} another name.`,
           );
         }
         return {

@@ -28,8 +28,7 @@ import {
   checkPollDraft,
   closesAtFor,
   emptyPollDraft,
-  pollCloseChoicesFor,
-  pollClosesAmong,
+  POLL_CLOSE_CHOICES,
   pollDraftUnmet,
   removePollOption,
   setPollOption,
@@ -130,7 +129,6 @@ export function CreatePane({
   channelId,
   viewerId,
   posts,
-  canCloseEarly,
   onClose,
   back,
 }: {
@@ -138,21 +136,13 @@ export function CreatePane({
   channelId: string;
   viewerId: string | null;
   posts: CreatePosts;
-  /**
-   * Whether "Doesn't close" is offered: `polls:create`, today's rule on
-   * both clients (`pollCloseChoicesFor`). Its old reason, that only such a
-   * member could close a poll, went with #4046; removing the gate is #4385.
-   */
-  canCloseEarly: boolean;
   onClose: () => void;
   /** In a narrow window, back to the conversation. The draft stays. */
   back?: { to: string; onBack: () => void };
 }) {
   const props = { channelId, viewerId, onClose, back };
   if (kind === "poll") {
-    return (
-      <PollForm {...props} post={posts.poll} canCloseEarly={canCloseEarly} />
-    );
+    return <PollForm {...props} post={posts.poll} />;
   }
   if (kind === "event") return <EventForm {...props} post={posts.event} />;
   return <TaskForm {...props} post={posts.task} />;
@@ -252,9 +242,8 @@ function useFocusFirst() {
 
 function PollForm({
   post,
-  canCloseEarly,
   ...form
-}: FormProps & { post: CreatePosts["poll"]; canCloseEarly: boolean }) {
+}: FormProps & { post: CreatePosts["poll"] }) {
   const kept = useCreateDraft<PollDraft>(
     { ...form, onDone: form.onClose },
     "poll",
@@ -263,8 +252,7 @@ function PollForm({
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
   const titleRef = useFocusFirst();
-  const choices = pollCloseChoicesFor(canCloseEarly);
-  const closes = pollClosesAmong(choices, draft.closes);
+  const closes = draft.closes;
   const checked = checkPollDraft(draft);
   const unmet = pollDraftUnmet(draft, checked);
 
@@ -361,7 +349,7 @@ function PollForm({
         <Picker<PollCloseChoice>
           label={CREATE_CARD_WORDS.closes}
           value={closes}
-          options={choices.map((choice) => ({
+          options={POLL_CLOSE_CHOICES.map((choice) => ({
             value: choice.id,
             label: choice.label,
           }))}

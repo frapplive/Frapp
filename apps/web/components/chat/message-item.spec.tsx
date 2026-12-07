@@ -573,6 +573,38 @@ describe("MessageItem compact layout (#2873)", () => {
       "text-destructive-text",
     );
   });
+
+  it("offers Retry and Discard on a failed row a resend can fix", () => {
+    renderItemWithProps({
+      message: message({
+        sender_id: VIEWER,
+        _status: "failed",
+        _error: "Offline",
+      }),
+      onRetry: vi.fn(),
+      onDiscard: vi.fn(),
+    });
+    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
+  });
+
+  it("offers only Discard, with the reason, when the server refused it for good (#5448)", () => {
+    const reason =
+      "Polls are turned off for your chapter right now. An officer can turn them back on.";
+    renderItemWithProps({
+      message: message({
+        sender_id: VIEWER,
+        _status: "failed",
+        _error: reason,
+        _final: true,
+      }),
+      onRetry: vi.fn(),
+      onDiscard: vi.fn(),
+    });
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Discard" })).toBeInTheDocument();
+  });
 });
 
 /**
@@ -3443,4 +3475,3 @@ describe("who reacted, on a chip's hover (#6627)", () => {
     );
   });
 });
-

@@ -599,6 +599,23 @@ describe("a channel on the phone", () => {
       expect(lastKit().act).toBeNull();
     });
 
+    // #5388: an archived group DM takes no card answers.
+    it("answers nothing in an archived conversation", async () => {
+      state.channels = [
+        {
+          id: "ch1",
+          name: "Trip",
+          type: "GROUP_DM",
+          can_post: false,
+          member_ids: ["u1"],
+          archived_at: "2026-11-17T00:00:00.000Z",
+        },
+      ];
+      withPoll();
+      await draw();
+      expect(lastKit().act).toBeNull();
+    });
+
     it("counts a direct conversation's own people, without reading members", async () => {
       state.channels = [
         {

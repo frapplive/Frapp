@@ -14,7 +14,10 @@
 
 import { directChannelDisplayName, type DisplayNameMap } from "@repo/hooks";
 import { channelDescription } from "@repo/hooks/channel-start";
-import { isDirectChannel as isDirectChannelType } from "@repo/validation";
+import {
+  channelTakesCardAnswers,
+  isDirectChannel as isDirectChannelType,
+} from "@repo/validation";
 import { isRecord } from "@/lib/more/narrow";
 
 /** Minimal channel shape; the SDK response type is unusable. */
@@ -236,6 +239,12 @@ export interface ChannelPostCapability {
    * there, so the thread shows a line saying so in place of the composer.
    */
   isAuditLog: boolean;
+  /**
+   * Whether a card here takes answers and a Close (`channelTakesCardAnswers`
+   * in `@repo/validation`): not in an archived conversation, where the server
+   * refuses both (#5388).
+   */
+  takesCardAnswers: boolean;
 }
 
 /**
@@ -253,6 +262,7 @@ export function selectPostCapability(data: unknown): ChannelPostCapability {
       canPost: true,
       isArchived: false,
       isAuditLog: false,
+      takesCardAnswers: true,
     };
   }
   const isAuditLog = data.is_audit_log === true;
@@ -268,6 +278,10 @@ export function selectPostCapability(data: unknown): ChannelPostCapability {
     isArchived:
       typeof data.archived_at === "string" && data.archived_at.length > 0,
     isAuditLog,
+    takesCardAnswers: channelTakesCardAnswers({
+      archived_at:
+        typeof data.archived_at === "string" ? data.archived_at : null,
+    }),
   };
 }
 

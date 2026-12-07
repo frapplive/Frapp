@@ -2176,10 +2176,6 @@ export function ChatShell({
               initialDraft={
                 plusDrafts.get<PollDraft>(channelId, "poll") ?? emptyPollDraft()
               }
-              canCloseEarly={can(
-                "polls:create",
-                permissionsPayload?.permissions,
-              )}
               onDiscard={discard}
               onPost={async (poll) => {
                 const result = await channel.sendPoll(channelId, poll);

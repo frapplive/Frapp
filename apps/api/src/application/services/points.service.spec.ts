@@ -1401,6 +1401,45 @@ describe('PointsService', () => {
       );
     });
 
+    it('names a member with no display name the way clients do, never as a blank (#2765)', async () => {
+      // `users.display_name` is NOT NULL DEFAULT '', so '' is the real unset
+      // case; a `?? fallback` would have written " awarded 5 points to ".
+      mockUserRepo.findByIds.mockResolvedValue([
+        { id: 'admin-1', display_name: '' },
+        { id: 'user-2', display_name: '   ' },
+      ] as never);
+      mockPointTxnRepo.create.mockResolvedValue({
+        id: 'pt-unnamed',
+        chapter_id: 'ch-1',
+        user_id: 'user-2',
+        amount: 5,
+        category: 'MANUAL',
+        description: 'great work',
+        metadata: { adjusted_by: 'admin-1', reason: 'great work' },
+        created_at: '2026-02-26T20:00:00.000Z',
+      });
+
+      await service.adjustPoints({
+        chapterId: 'ch-1',
+        targetUserId: 'user-2',
+        adminUserId: 'admin-1',
+        amount: 5,
+        category: 'MANUAL',
+        reason: 'great work',
+        channelId: 'chan-1',
+        clientMessageId: 'cmid-unnamed',
+      });
+
+      expect(mockChatService.sendMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          payload: expect.objectContaining({
+            actor_name: 'Member admin-',
+            recipient_name: 'Member user-2',
+          }),
+        }),
+      );
+    });
+
     it('does not post a card for a dashboard adjustment (no channel id)', async () => {
       const created: PointTransaction = {
         id: 'pt-nocard',

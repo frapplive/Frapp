@@ -104,6 +104,7 @@ function poll(overrides: Partial<ChatMessage> = {}): ChatMessage {
 function renderPoll(
   message: ChatMessage,
   onVote: PollCardProps["onVote"] = vi.fn(),
+  takesAnswers?: boolean,
 ): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
@@ -114,6 +115,7 @@ function renderPoll(
           viewerId={VIEWER}
           isConfirmed={message._status === "confirmed"}
           onVote={onVote}
+          takesAnswers={takesAnswers}
           onRetry={vi.fn()}
           onDiscard={vi.fn()}
           onReact={vi.fn()}
@@ -151,6 +153,19 @@ describe("PollCard delivery status (#1910)", () => {
     );
     expect(flat).toContain("Send failed");
     expect(flat).toContain("Retry sending this message");
+    expect(flat).toContain("Discard this message");
+  });
+
+  it("offers only Discard, with the reason, on a poll refused because Polls is off (#5448)", () => {
+    const reason =
+      "Polls are turned off for your chapter right now. An officer can turn them back on.";
+    const flat = JSON.stringify(
+      renderPoll(
+        poll({ _status: "failed", _error: reason, _final: true }),
+      ).toJSON(),
+    );
+    expect(flat).toContain(reason);
+    expect(flat).not.toContain("Retry sending this message");
     expect(flat).toContain("Discard this message");
   });
 });
@@ -210,6 +225,16 @@ describe("PollCard module gate (#3012)", () => {
     act(() => no.props.onPress());
     expect(onVote).toHaveBeenCalledWith("msg-1", "vote", { option_id: "no" });
     expect(shows(tree, POLLS_OFF_COPY)).toBe(false);
+  });
+
+  // #5388: an archived conversation, or the audit log, takes no vote.
+  it("draws the options unavailable where the conversation takes no answers", () => {
+    const onVote = vi.fn();
+    const tree = renderPoll(voted(), onVote, false);
+    expectReadable(JSON.stringify(tree.toJSON()));
+    for (const option of options(tree)) {
+      expect(option.props.disabled).toBe(true);
+    }
   });
 
   it("treats a chapter with no polls key as on", () => {
@@ -344,7 +369,7 @@ describe("PollCard closed early by its creator (#3794)", () => {
     closes_at: "2999-01-01T00:00:00.000Z",
   };
 
-  function renderWithClose(message: ChatMessage) {
+  function renderWithClose(message: ChatMessage, takesAnswers?: boolean) {
     const onVote = vi.fn();
     const onClosePoll = vi.fn();
     let tree!: ReactTestRenderer;
@@ -357,6 +382,7 @@ describe("PollCard closed early by its creator (#3794)", () => {
             isConfirmed={message._status === "confirmed"}
             onVote={onVote}
             onClosePoll={onClosePoll}
+            takesAnswers={takesAnswers}
             onRetry={vi.fn()}
             onDiscard={vi.fn()}
             onReact={vi.fn()}
@@ -385,6 +411,12 @@ describe("PollCard closed early by its creator (#3794)", () => {
     expect(button).toBeDefined();
     act(() => button.props.onPress());
     expect(onClosePoll).toHaveBeenCalledWith("msg-1");
+  });
+
+  // #5388: an archived conversation refuses a Close.
+  it("offers it to nobody where the conversation takes no answers", () => {
+    const { tree } = renderWithClose(poll({ payload: card }), false);
+    expect(closeButton(tree)).toHaveLength(0);
   });
 
   it("offers it to nobody else without channels:manage", () => {

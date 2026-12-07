@@ -2,6 +2,7 @@ import * as Sentry from "@sentry/nextjs";
 import {
   buildAuthFailureReport,
   createAuthFailureReporter,
+  createRefreshRefusalLogger,
   type AuthFailureInput,
 } from "@repo/observability";
 import { isWebOnline } from "./query-errors";
@@ -25,6 +26,16 @@ const report = createAuthFailureReporter({
 export function reportAuthFailure(input: AuthFailureInput): void {
   report(input);
 }
+
+/**
+ * The browser auth client's `debug` logger: reports a background token
+ * refresh Auth refused, which signed the tab out (#4438), and drops every
+ * other debug line. Set once in `lib/supabase/client.ts`.
+ */
+export const logAuthClientDebug = createRefreshRefusalLogger({
+  report,
+  screen: () => window.location.pathname,
+});
 
 /**
  * The same report from a route handler (`/auth/callback`). Not rate-limited:

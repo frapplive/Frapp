@@ -10,6 +10,8 @@ To fix this, an `escapeFilterValue` utility was created in `apps/api/src/infrast
 
 *Corrected 2026-10-07 (#3221):* search no longer builds `.or()` filters at all. Every source matches through `.textSearch()` on a generated tsvector, which sends the raw query as one opaque parameter value, so there is no filter grammar to inject into; the queries now live in `apps/api/src/infrastructure/supabase/repositories/supabase-search.repository.ts`. `escapeFilterValue` is still used where a repository builds an `.or()` string (for example `supabase-backwork-resource.repository.ts` and `supabase-chat-message.repository.ts`). *2026-11-10 (#3958):* message search may now skip `.textSearch()` when a filter is given with no text, and `has=link` adds an `.ilike()` whose pattern is a constant; the caller's query still never reaches a filter string.
 
+*Corrected 2026-12-07 (#3604):* not every source goes through `.textSearch()`. Backwork (`search_backwork_resources`, #585) and chat with text (`search_chat_messages_text`) call Postgres functions through `rpc()`, which sends the query as the `p_query` argument in the request body; each function binds it as a parameter of `websearch_to_tsquery('english', …)` and never splices it into SQL. Chat with a filter and no text (`search_chat_messages_filtered`, #3965) takes no query at all.
+
 ### Prevention
 Always use `escapeFilterValue` when injecting dynamic user inputs into PostgREST/Supabase string filters.
 

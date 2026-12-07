@@ -10,6 +10,7 @@ import type { Notification } from '#domain/entities/notification.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { escapeFilterValue } from '../supabase.utils';
 import { IN_FILTER_CHAR_BUDGET, chunkIds } from '#domain/utils/chunk-ids';
+import { clampListLimit } from '#domain/constants/list-query-limits';
 
 function toNotificationInsert(
   data: TablesInsert<'notifications'>,
@@ -67,29 +68,26 @@ export class SupabaseNotificationRepository implements INotificationRepository {
   async findByUser(
     userId: string,
     chapterId: string,
-    options?: { limit?: number; withholdChatFrom?: readonly string[] },
+    options: { limit: number; withholdChatFrom?: readonly string[] },
   ): Promise<Notification[]> {
     let query = this.supabase
       .from('notifications')
       .select('*')
       .eq('user_id', userId)
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: false });
+      .eq('chapter_id', chapterId);
 
-    const withheld = options?.withholdChatFrom ?? [];
+    const withheld = options.withholdChatFrom ?? [];
     if (withheld.length > 0) {
       query = query.or(notChatFrom(withheld));
     }
 
-    if (
-      typeof options?.limit === 'number' &&
-      Number.isFinite(options.limit) &&
-      options.limit > 0
-    ) {
-      query = query.limit(options.limit);
-    }
-
-    const { data, error } = await query;
+    // Always bounded (#4410): the history only grows, and a read with no limit
+    // is cut at PostgREST's cap with no error. `id` breaks ties between rows
+    // one statement wrote with the same `now()`, so the cut is stable.
+    const { data, error } = await query
+      .order('created_at', { ascending: false })
+      .order('id', { ascending: false })
+      .limit(clampListLimit(options.limit));
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
   }

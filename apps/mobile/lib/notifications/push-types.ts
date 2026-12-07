@@ -101,8 +101,11 @@ interface PushScheduleRequest {
     data?: Record<string, unknown>;
     sound?: string | null;
   };
-  /** `null` presents immediately. */
-  trigger: null;
+  /**
+   * Both present immediately. `{ channelId }` also names the Android channel
+   * (expo-notifications' `ChannelAwareTriggerInput`); `null` names none.
+   */
+  trigger: null | { channelId: string };
 }
 
 export interface NotificationsModule {

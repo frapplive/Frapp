@@ -26,19 +26,12 @@ import { expectHostDismissGuarded } from "@/test/wedging-sheet";
 
 const NOW = new Date("2026-11-09T12:00:00.000Z");
 
-function render(
-  onPost: NewPollSheetProps["onPost"],
-  canCloseEarly = true,
-): ReactTestRenderer {
+function render(onPost: NewPollSheetProps["onPost"]): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
       <FrappThemeProvider>
-        <NewPollSheet
-          onPost={onPost}
-          canCloseEarly={canCloseEarly}
-          now={() => NOW}
-        />
+        <NewPollSheet onPost={onPost} now={() => NOW} />
       </FrappThemeProvider>,
     );
   });
@@ -156,8 +149,8 @@ describe("New poll sheet (#3701)", () => {
     act(() => tree.unmount());
   });
 
-  it("withholds Doesn't close from a member who couldn't close the poll", () => {
-    const tree = render(queued(), false);
+  it("offers every poster Doesn't close, since they can close it (#4385)", () => {
+    const tree = render(queued());
     act(() => control(tree, "More options: Closes in 1 day")!.props.onPress());
     const chips = tree.root.find(
       (node) =>
@@ -166,7 +159,7 @@ describe("New poll sheet (#3701)", () => {
     );
     expect(
       chips.props.chips.map((chip: { value: string }) => chip.value),
-    ).toEqual(["1h", "1d", "3d", "1w"]);
+    ).toEqual(["1h", "1d", "3d", "1w", "never"]);
     act(() => tree.unmount());
   });
 
@@ -280,12 +273,7 @@ describe("New poll sheet across visits (#3701)", () => {
     act(() => {
       tree = create(
         <FrappThemeProvider>
-          <NewPollSheet
-            ref={ref}
-            onPost={onPost}
-            canCloseEarly
-            now={() => NOW}
-          />
+          <NewPollSheet ref={ref} onPost={onPost} now={() => NOW} />
         </FrappThemeProvider>,
         {
           createNodeMock: (element) =>
@@ -391,12 +379,7 @@ describe("NewPollSheet — dismissed by its host while closed (#5059)", () => {
   it("never reaches the modal unless it is up, so it still opens", () => {
     expectHostDismissGuarded((ref) => (
       <FrappThemeProvider>
-        <NewPollSheet
-          ref={ref}
-          onPost={vi.fn()}
-          canCloseEarly={false}
-          now={() => NOW}
-        />
+        <NewPollSheet ref={ref} onPost={vi.fn()} now={() => NOW} />
       </FrappThemeProvider>
     ));
   });

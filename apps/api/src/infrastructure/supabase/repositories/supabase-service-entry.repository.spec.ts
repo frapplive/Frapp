@@ -9,7 +9,13 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
-import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
+import {
+  pagedAt,
+  pagedId,
+  pagedIds,
+  pagedNs,
+  pagedRows,
+} from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `service_entries` (backs `use-service-entries`).
@@ -325,5 +331,126 @@ describe('SupabaseServiceEntryRepository — findByChapterFiltered across pages'
     );
 
     expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
+  });
+});
+
+describe('SupabaseServiceEntryRepository — leaderboard across pages', () => {
+  it('reads every ranked member past the server cap, in the function order', async () => {
+    // Minutes rise with the id, so a read ranked on anything else fails.
+    // Members 2 and 3 tie on minutes and their names run against their ids,
+    // so the name must decide them; members 0 and 1 tie on both and are canned
+    // in reverse id order, so only the `user_id` tie-break orders them.
+    const names = ['Same', 'Same', 'Bea', 'Ada', 'Cy'];
+    const member = (n: number) => ({
+      user_id: pagedId('0a', n),
+      member_name: names[n],
+      total_minutes: 60 * Math.floor(n / 2),
+      entry_count: 1,
+    });
+    const harness = createTenantHarness({
+      tables: seed(),
+      rpc: {
+        get_service_leaderboard: { data: pagedNs('descending').map(member) },
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.leaderboard(CHAPTER_A, { startDate: '2026-01-01' }),
+    );
+
+    expect(rows).toEqual([4, 3, 2, 0, 1].map(member));
+    expect(harness.rpcCalls[0].args).toEqual({
+      p_chapter_id: CHAPTER_A,
+      p_start_date: '2026-01-01',
+      p_end_date: null,
+    });
+  });
+
+  it('reads a board that fits one page in one request', async () => {
+    const harness = createTenantHarness({
+      tables: seed(),
+      rpc: {
+        get_service_leaderboard: {
+          data: [
+            {
+              user_id: USER_SHARED,
+              member_name: 'Ada',
+              total_minutes: 60,
+              entry_count: 1,
+            },
+          ],
+        },
+      },
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    await repo.leaderboard(CHAPTER_A, {});
+
+    expect(harness.rpcCalls).toHaveLength(1);
+  });
+});
+
+describe('SupabaseServiceEntryRepository — findPendingWithMemberNames (#6061 step 2)', () => {
+  /** An entry in chapter A, and its twin in chapter B. */
+  const entry = (n: string, columns: Record<string, unknown>) => {
+    const row = {
+      user_id: USER_SHARED,
+      date: '2026-05-01',
+      duration_minutes: 60,
+      description: 'Food bank',
+      proof_path: null,
+      status: 'PENDING',
+      reviewed_by: null,
+      review_comment: null,
+      points_awarded: 0,
+      created_at: '2026-01-01T00:00:00.000Z',
+      ...columns,
+    };
+    return [
+      inA({ id: `0a000000-0000-4000-8000-0000000000${n}`, ...row }),
+      inB({ id: `0b000000-0000-4000-8000-0000000000${n}`, ...row }),
+    ];
+  };
+
+  it("reads the chapter's pending entries with each member's name, newest first", async () => {
+    // The fake serves the embed as stored; PostgREST may hand a to-one
+    // embed back as an object or, from an older server, a one-row array.
+    const harness = createTenantHarness({
+      tables: {
+        service_entries: [
+          ...entry('a1', {
+            created_at: '2026-01-01T00:00:00.000Z',
+            member: { display_name: 'Ada' },
+          }),
+          ...entry('a2', {
+            created_at: '2026-01-03T00:00:00.000Z',
+            member: [{ display_name: 'Bea' }],
+          }),
+          ...entry('a3', {
+            created_at: '2026-01-02T00:00:00.000Z',
+            member: null,
+          }),
+          ...entry('a4', {
+            status: 'APPROVED',
+            member: { display_name: 'Approved' },
+          }),
+        ],
+      },
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findPendingWithMemberNames(CHAPTER_A),
+    );
+
+    expect(rows.map((row) => [row.id, row.member_name])).toEqual([
+      ['0a000000-0000-4000-8000-0000000000a2', 'Bea'],
+      ['0a000000-0000-4000-8000-0000000000a3', ''],
+      ['0a000000-0000-4000-8000-0000000000a1', 'Ada'],
+    ]);
+    // The embed is folded into `member_name`, not passed on.
+    for (const row of rows) expect(row).not.toHaveProperty('member');
   });
 });

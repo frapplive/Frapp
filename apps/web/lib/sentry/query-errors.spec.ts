@@ -62,7 +62,7 @@ describe("web query-error reporting", () => {
     expect((error as Error).message).toBe('query "members" answered 503');
     expect(context).toEqual({
       level: "warning",
-      fingerprint: ["react-query", "query", "members", "5xx"],
+      fingerprint: ["react-query", "query", "members", "503"],
       tags: expect.objectContaining({
         query_key_root: "members",
         request_id: REQUEST_ID,
@@ -145,7 +145,7 @@ describe("web query-error reporting", () => {
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException.mock.calls[0]![1]).toMatchObject({
       level: "warning",
-      fingerprint: ["react-query", "mutation", "unkeyed", "4xx"],
+      fingerprint: ["react-query", "mutation", "unkeyed", "422"],
     });
   });
 
@@ -166,7 +166,7 @@ describe("web query-error reporting", () => {
         "react-query",
         "query",
         "channels",
-        "4xx",
+        "400",
         "chapter.context.required",
         "client-contract",
       ],
@@ -177,7 +177,7 @@ describe("web query-error reporting", () => {
     });
     expect(captureException.mock.calls[1]![1]).toMatchObject({
       level: "warning",
-      fingerprint: ["react-query", "query", "tasks", "4xx"],
+      fingerprint: ["react-query", "query", "tasks", "404"],
     });
   });
 

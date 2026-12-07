@@ -42,6 +42,7 @@ import {
   TASK_RESUBMIT_NEEDS_CHANGE_CODE,
   TASK_REPEAT_NEEDS_DUE_DATE,
   TASK_RESUBMIT_NEEDS_CHANGE_MESSAGE,
+  TASK_PHOTO_LINK_SECONDS,
   TASK_SEND_BACK_REASON_MAX,
   TASK_SUBTASKS_MAX,
   taskNeedsSignOff,
@@ -55,6 +56,7 @@ import {
   type TaskProofKind,
   readFrappLinks,
   sameFrappLinks,
+  memberLabel,
 } from '@repo/validation';
 import {
   normalizeFrappLinks,
@@ -212,6 +214,12 @@ export interface TaskDoneMark {
   };
 }
 
+/**
+ * A task up for grabs on posted minutes (`followPostings`, #5508): the task
+ * its claim made, or, while nobody has claimed it, a mark of its own.
+ */
+export type PostingFollow = { taskId: string } | { open: TaskDoneMark };
+
 /** A copy's state with its display status, as a group row reads it (#5492). */
 export type TaskGroupCopyView = TaskGroupCopyState & {
   stored_status: TaskStatus;
@@ -259,6 +267,14 @@ export interface ActivityTaskLists {
    * themselves (#6253); `null` from a database that doesn't count them yet.
    */
   itemsTotal: number | null;
+  /**
+   * Display names of every assignee and creator on `own`, `waiting`, `made`
+   * and the one-person tasks in `items`, read with them (#6061 step 2; a
+   * group item's copies are not named): an id with no user row is
+   * absent, and a missing name is empty. `null` from a database that doesn't
+   * return them yet, when the caller reads the names itself.
+   */
+  names: Map<string, string> | null;
 }
 
 /**
@@ -605,6 +621,7 @@ export class TaskService {
       const url = await this.storageProvider.getSignedDownloadUrl(
         TASKS_BUCKET,
         photo.storage_path,
+        TASK_PHOTO_LINK_SECONDS,
       );
       return { url };
     } catch (error) {
@@ -723,6 +740,44 @@ export class TaskService {
       }
     }
     return copyOf;
+  }
+
+  /**
+   * What each of these tasks up for grabs stands for on posted minutes, by
+   * posting id (#5508): an action item accepted as up for grabs keeps the
+   * posting's id, not a task's. A claimed posting follows the task its claim
+   * made; one still open (or given back) is a box not yet ticked, never
+   * overdue, since the posting's own due is only for those who may see it
+   * (`tasks.md` § Visibility); one whose claimed task was deleted is `null`,
+   * an item with nothing to follow. Ids that name no posting (a task's) are
+   * left out.
+   */
+  async followPostings(
+    chapterId: string,
+    ids: string[],
+  ): Promise<Map<string, PostingFollow | null>> {
+    const follows = new Map<string, PostingFollow | null>();
+    if (ids.length === 0) return follows;
+    for (const posting of await this.openTaskRepo.findByIds(chapterId, ids)) {
+      if (posting.status === 'open') {
+        follows.set(posting.id, {
+          open: {
+            done: false,
+            overdue: false,
+            group: null,
+            // Nobody has it yet: the item's line keeps whoever the minutes
+            // named.
+            who: { audience: null, audience_name: null, assignee_ids: [] },
+          },
+        });
+      } else {
+        follows.set(
+          posting.id,
+          posting.claimed_task_id ? { taskId: posting.claimed_task_id } : null,
+        );
+      }
+    }
+    return follows;
   }
 
   /**
@@ -1170,6 +1225,78 @@ export class TaskService {
     }));
   }
 
+  /**
+   * The member-facing reads' photos with short-lived links (#4646), signed
+   * in one call per read, so a board with many photos loads with no request
+   * per photo: each per-photo read counts against the read throttle, and past
+   * it the thumbnails drew nothing. Signed like {@link getPhotoDownloadUrl}
+   * (inline, {@link TASK_PHOTO_LINK_SECONDS}), and only inside the chapter's
+   * prefix. Called by the task list and one-task routes on the views as the
+   * reader sees them (`asReadBy`), so a follower's read signs no proof photo;
+   * the service's other readers (the calendar feed, Ask, nudges) never sign.
+   * A failure costs the links, never the read: the client falls back to the
+   * per-photo route.
+   */
+  async withPhotoLinks<T extends TaskView>(
+    chapterId: string,
+    views: T[],
+  ): Promise<T[]> {
+    const photos = views.flatMap((view) => view.photos ?? []);
+    const links = await this.signPhotos(chapterId, photos);
+    return views.map((view) =>
+      view.photos
+        ? {
+            ...view,
+            photos: view.photos.map((photo) => {
+              const url = links?.urls[photo.storage_path] ?? null;
+              return {
+                ...photo,
+                url,
+                url_expires_at: url ? links!.expiresAt : null,
+              };
+            }),
+          }
+        : view,
+    );
+  }
+
+  /** One signing call for these photos' links, or null for none or a failure. */
+  private async signPhotos(
+    chapterId: string,
+    photos: TaskPhoto[],
+  ): Promise<{ urls: Record<string, string>; expiresAt: string } | null> {
+    const prefix = taskPhotoPrefix(chapterId);
+    const paths = [
+      ...new Set(
+        photos
+          .map((photo) => photo.storage_path)
+          .filter((path) => path.startsWith(prefix)),
+      ),
+    ];
+    if (paths.length === 0) return null;
+    // Stamped before the call, so the stated expiry is never later than the
+    // link's own.
+    const expiresAt = new Date(
+      Date.now() + TASK_PHOTO_LINK_SECONDS * 1000,
+    ).toISOString();
+    try {
+      const urls = await this.storageProvider.getSignedDownloadUrls(
+        TASKS_BUCKET,
+        paths,
+        TASK_PHOTO_LINK_SECONDS,
+      );
+      return { urls, expiresAt };
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `Could not sign task photos for chapter ${chapterId}; reads carry no links`,
+        error,
+      );
+      return null;
+    }
+  }
+
   /** One task as a write returns it: display status and its photos. */
   private async viewWithPhotos(
     chapterId: string,
@@ -1445,6 +1572,9 @@ export class TaskService {
       items: assignedItems(reads, summaries, limit, now),
       itemsTotal:
         typeof reads.items_total === 'number' ? reads.items_total : null,
+      names: reads.names
+        ? new Map(reads.names.map((user) => [user.id, user.display_name ?? '']))
+        : null,
     };
   }
 
@@ -2465,7 +2595,7 @@ export class TaskService {
       task.assignee_id,
     ]);
     const nameOf = (id: string): string =>
-      users.find((u) => u.id === id)?.display_name ?? 'Unknown member';
+      memberLabel(users.find((u) => u.id === id)?.display_name, id);
     const assignerName = nameOf(card.assigner_id);
     const assigneeName = nameOf(task.assignee_id);
 

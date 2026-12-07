@@ -91,6 +91,7 @@ describe('ReportService', () => {
       repo.findAttendance.mockResolvedValue(
         complete([
           {
+            user_id: 'user-john',
             status: 'PRESENT',
             check_in_time: '2026-02-26T10:00:00Z',
             events: {
@@ -136,8 +137,31 @@ describe('ReportService', () => {
       );
     });
 
+    it('names a member with no display name by id prefix, never a blank cell (#2765)', async () => {
+      repo.findAttendance.mockResolvedValue(
+        complete([
+          {
+            user_id: '2f4a1c9e-0000-4000-8000-000000000000',
+            status: 'PRESENT',
+            check_in_time: null,
+            events: {
+              id: 'ev-1',
+              name: 'Meeting',
+              start_time: '2026-02-26T10:00:00Z',
+            },
+            users: { display_name: '' },
+          },
+        ]),
+      );
+
+      const result = await service.getAttendanceReport('ch-1', {});
+
+      expect(result.rows[0]?.member_name).toBe('Member 2f4a1c');
+    });
+
     it('orders rows by event date, then member name', async () => {
       const row = (name: string, start: string) => ({
+        user_id: `user-${name}`,
         status: 'PRESENT',
         check_in_time: null,
         events: { id: 'ev', name: 'Meeting', start_time: start },
@@ -342,6 +366,19 @@ describe('ReportService', () => {
       user_id: userId,
       role_ids: roleIds,
       created_at: '2026-01-15T00:00:00Z',
+    });
+
+    it('names a member with no display name by id prefix (#2765)', async () => {
+      repo.findRosterMembers.mockResolvedValue(complete([member('u-blank1')]));
+      users.findContactsByIds.mockResolvedValue([
+        { id: 'u-blank1', display_name: '   ', email: 'b@test.com' },
+      ]);
+      repo.findMemberBalances.mockResolvedValue(complete([]));
+      roles.findByChapter.mockResolvedValue([]);
+
+      const result = await service.getRosterReport('ch-1');
+
+      expect(result.rows[0]?.name).toBe('Member u-blan');
     });
 
     it('should return roster with members, roles, and point balance', async () => {
@@ -553,6 +590,22 @@ describe('ReportService', () => {
           description: 'Community service',
           status: 'APPROVED',
         },
+      ]);
+    });
+
+    it('names a member with no display name, or no user row, by id prefix (#2765)', async () => {
+      repo.findServiceEntries.mockResolvedValue(
+        complete([entry('u-blank1', 'a'), entry('u-gone99', 'b')]),
+      );
+      users.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'u-blank1', display_name: '' },
+      ]);
+
+      const result = await service.getServiceReport('ch-1', {});
+
+      expect(result.rows.map((r) => r.member_name)).toEqual([
+        'Member u-blan',
+        'Member u-gone',
       ]);
     });
 

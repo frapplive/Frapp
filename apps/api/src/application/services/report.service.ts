@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { memberLabel } from '@repo/validation';
 import { SEMESTER_ARCHIVE_REPOSITORY } from '#domain/repositories/semester-archive.repository.interface';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
 import {
@@ -108,7 +109,7 @@ export const REPORT_MAX_ROWS = 5_000;
  * The pages are read sequentially, each waiting on the last, so the ceiling is
  * really a latency budget rather than a render cost: at 50,000 that is up to
  * 50 round-trips (~1.2 s by the measurement in `docs/performance/reports.md`),
- * plus the one terminating empty request `fetchAllPages` always pays, before
+ * plus the one terminating empty request a capped `fetchAllPages` pays, before
  * any rendering starts. That arithmetic is unchanged by #567 — what changed is how many rows
  * it takes to get there.
  *
@@ -185,7 +186,7 @@ export class ReportService {
       const eventDate = startTime ? startTime.split('T')[0] : '';
 
       return {
-        member_name: row.users?.display_name ?? '',
+        member_name: memberLabel(row.users?.display_name, row.user_id),
         event_name: row.events?.name ?? '',
         event_date: eventDate,
         status: row.status,
@@ -311,7 +312,7 @@ export class ReportService {
         (rid: string) => roleMap.get(rid) ?? rid,
       );
       return {
-        name: u?.display_name ?? '',
+        name: memberLabel(u?.display_name, m.user_id),
         email: u?.email ?? '',
         roles: roleNames,
         join_date: m.created_at.split('T')[0] ?? '',
@@ -370,7 +371,7 @@ export class ReportService {
     );
 
     const rows = entries.map((e) => ({
-      member_name: userMap.get(e.user_id) ?? '',
+      member_name: memberLabel(userMap.get(e.user_id), e.user_id),
       date: e.date,
       duration_minutes: e.duration_minutes,
       description: e.description,

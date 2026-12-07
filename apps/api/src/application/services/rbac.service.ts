@@ -27,7 +27,7 @@ import {
   roleTitle,
   sortRolesByRank,
   tierPositionsOf,
-  reservedMentionName,
+  reservedRoleNameReason,
   permissionDefinition,
   permissionModuleLabel,
   NOT_SELF_ASSIGNABLE_CODE,
@@ -1812,17 +1812,18 @@ function withoutUndefined<T extends object>(changes: T): Partial<T> {
 }
 
 /**
- * Refuses a role name that reads as `@everyone` (#4191) or `@here`
- * (2026-11-12): a second role folding to `@everyone` would make every
- * `@everyone` ambiguous, which reaches nobody, and `@here` is the members
- * online, never a role.
+ * Refuses a role or tier name that reads as `@everyone` (#4191) or `@here`
+ * (2026-11-12), or opens on `@Frapp` (#4858): a second role folding to
+ * `@everyone` would make every `@everyone` ambiguous, which reaches nobody,
+ * `@here` is the members online, never a role, and `@Frapp` followed by
+ * anything always asks the assistant, so such a role could never be pinged.
  */
-function assertNotReservedMentionName(name: string | undefined): void {
-  const reserved = name === undefined ? null : reservedMentionName(name);
-  if (name !== undefined && reserved !== null) {
+export function assertNotReservedMentionName(name: string | undefined): void {
+  const reason = name === undefined ? null : reservedRoleNameReason(name);
+  if (reason !== null) {
     throw new ConflictException({
       code: 'role.everyone_name',
-      message: `"${name.trim()}" is what @${reserved} reads as. Pick another name.`,
+      message: `${reason} Pick another name.`,
     });
   }
 }

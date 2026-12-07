@@ -1,3 +1,4 @@
+import { memberLabel } from '@repo/validation';
 import {
   BadRequestException,
   ConflictException,
@@ -264,9 +265,10 @@ export class RushService {
     candidate: RushCandidate,
   ): Promise<void> {
     const users = await this.userRepo.findByIds([input.created_by]);
-    const addedByName =
-      users.find((u) => u.id === input.created_by)?.display_name ??
-      'Unknown member';
+    const addedByName = memberLabel(
+      users.find((u) => u.id === input.created_by)?.display_name,
+      input.created_by,
+    );
 
     const payload = {
       candidate_id: candidate.id,

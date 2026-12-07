@@ -10,7 +10,7 @@ import {
   checkPollDraft,
   closesAtFor,
   movePollOption,
-  pollCloseChoicesFor,
+  POLL_CLOSE_CHOICES,
   POLL_MULTIPLE_LABEL,
   removePollOption,
   setPollOption,
@@ -68,12 +68,6 @@ export interface PollFormProps {
     content: string;
     payload: PollPayload;
   }) => Promise<{ ok: true } | { ok: false; error: string }>;
-  /**
-   * Whether this member could end the poll from its card (they hold
-   * `polls:create`): only then is **Doesn't close** offered, so nobody posts
-   * a poll they can't close. `false` while that isn't known.
-   */
-  canCloseEarly: boolean;
   onDone: () => void;
   onDiscard: () => void;
   /** Injected so the close time is deterministic under test. */
@@ -84,7 +78,6 @@ export function PollForm({
   initialDraft,
   onDraftChange,
   onPost,
-  canCloseEarly,
   onDone,
   onDiscard,
   now,
@@ -263,7 +256,7 @@ export function PollForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {pollCloseChoicesFor(canCloseEarly).map((choice) => (
+                {POLL_CLOSE_CHOICES.map((choice) => (
                   <SelectItem key={choice.id} value={choice.id}>
                     {choice.label}
                   </SelectItem>

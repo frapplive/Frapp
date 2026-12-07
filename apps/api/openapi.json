@@ -3172,6 +3172,56 @@
         ]
       }
     },
+    "/v1/channels/{id}/name": {
+      "put": {
+        "description": "Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter.",
+        "operationId": "ChatController_nameGroupConversation_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameGroupConversationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Name a group DM, or clear its name",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/members": {
       "get": {
         "operationId": "ChatController_listChannelMembers_v1",
@@ -15156,7 +15206,7 @@
             }
           },
           "409": {
-            "description": "The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs)"
+            "description": "The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs and nobody has claimed it; once claimed, the claimed task is answered as any existing task is)"
           },
           "default": {
             "description": "Error",
@@ -22189,15 +22239,6 @@
         "operationId": "SearchController_search_v1",
         "parameters": [
           {
-            "name": "q",
-            "required": true,
-            "in": "query",
-            "description": "Search query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "has",
             "required": false,
             "in": "query",
@@ -22238,6 +22279,15 @@
             "required": false,
             "in": "query",
             "description": "Narrow the search to one chat channel. This is the single-channel form of search specified in spec/behavior/chat/README.md: only the `messages` source runs and `backwork`, `events` and `members` come back empty. The channel is still resolved through the caller’s accessible-channel set, so an unreadable or unknown id returns no matches rather than an error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Search query. Past 200 characters it is cut to its first 200 (spec/behavior/search.md § MVP defaults).",
             "schema": {
               "type": "string"
             }
@@ -31812,6 +31862,20 @@
           "member_ids"
         ]
       },
+      "NameGroupConversationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "The name, 1 to 100 characters after trimming, or null to go back to a conversation named for its people."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
       "ChannelMemberDto": {
         "type": "object",
         "properties": {
@@ -40374,6 +40438,17 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "On `GET /v1/tasks` and `GET /v1/tasks/:id` only (#4646): a link to the photo that works until `url_expires_at`, signed with the rest of the read in one batch. Null when it could not be signed; then, or once it has expired, read it through `GET /v1/tasks/:id/photos/:photoId/url`."
+          },
+          "url_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When `url` stops working; null with it."
           }
         },
         "required": [
@@ -42783,7 +42858,7 @@
           },
           "task": {
             "nullable": true,
-            "description": "The task, for a caller with `tasks:manage`; null for everyone else.",
+            "description": "The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed.",
             "type": "object",
             "allOf": [
               {

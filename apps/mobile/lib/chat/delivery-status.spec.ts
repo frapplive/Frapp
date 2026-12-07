@@ -41,7 +41,8 @@ describe("deliveryChrome (#1910)", () => {
     expect(
       deliveryChrome({
         _status: "unconfirmed",
-        _error: "Not confirmed — these points may or may not have been recorded.",
+        _error:
+          "Not confirmed — these points may or may not have been recorded.",
       }),
     ).toEqual({
       status: "unconfirmed",
@@ -59,13 +60,24 @@ describe("deliveryChrome (#1910)", () => {
     });
     expect(
       deliveryChrome({ _status: "failed", _error: "Network error" }),
-    ).toEqual({ status: "failed", error: "Network error" });
+    ).toEqual({ status: "failed", error: "Network error", retryable: true });
   });
 
   it("uses Send failed when a failed row has no _error", () => {
     expect(deliveryChrome({ _status: "failed" })).toEqual({
       status: "failed",
       error: "Send failed",
+      retryable: true,
     });
+  });
+
+  it("offers no Retry on a row the server refused for good (#5448)", () => {
+    expect(
+      deliveryChrome({
+        _status: "failed",
+        _error: "Polls are turned off for your chapter right now.",
+        _final: true,
+      }),
+    ).toMatchObject({ status: "failed", retryable: false });
   });
 });

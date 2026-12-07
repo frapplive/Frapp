@@ -60,7 +60,6 @@ function pane(
     channelId: "c1",
     viewerId: "u1",
     posts: posts(),
-    canCloseEarly: true,
     onClose: vi.fn(),
     ...overrides,
   };
@@ -160,11 +159,11 @@ describe("New poll", () => {
     expect(keptCreateDraft("u1", "c1", "poll")).toBeDefined();
   });
 
-  it("offers Doesn't close only to a member who could close it", async () => {
+  it("offers every poster Doesn't close, since they can close it (#4385)", async () => {
     const user = userEvent.setup();
-    pane("poll", { canCloseEarly: false });
+    pane("poll");
     await user.click(screen.getByRole("button", { name: /Closes/ }));
-    expect(screen.queryByRole("option", { name: /Doesn't close/ })).toBeNull();
+    expect(screen.getByRole("option", { name: /Doesn't close/ })).toBeTruthy();
     expect(screen.getByRole("option", { name: /1 week/ })).toBeTruthy();
   });
 });

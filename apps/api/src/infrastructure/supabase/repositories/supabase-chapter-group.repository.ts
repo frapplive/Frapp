@@ -91,10 +91,13 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
     // and a short read would drop members from a group's list without error.
     // (group_id, user_id) is unique in the view, so the order is total.
     return fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chapter_group_memberships')
-          .select('chapter_id, group_id, user_id, kind')
+          .select(
+            'chapter_id, group_id, user_id, kind',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('chapter_id', chapterId)
           .order('group_id', { ascending: true })
           .order('user_id', { ascending: true })
@@ -105,10 +108,10 @@ export class SupabaseChapterGroupRepository implements IChapterGroupRepository {
 
   async findMemberIds(chapterId: string, groupId: string): Promise<string[]> {
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chapter_group_memberships')
-          .select('user_id')
+          .select('user_id', withCount ? { count: 'exact' } : undefined)
           .eq('chapter_id', chapterId)
           .eq('group_id', groupId)
           .order('user_id', { ascending: true })

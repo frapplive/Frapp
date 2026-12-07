@@ -419,6 +419,20 @@ describe("createAsyncStorageOutboxStore", () => {
     expect(row?.lastError).toBeUndefined();
   });
 
+  it("keeps a final failure across a reload, and a requeue clears it (#5448)", async () => {
+    const storage = fakeStorage();
+    const store = createAsyncStorageOutboxStore(SCOPE, storage, now);
+    await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
+    await store.markFailed("a", "Polls are off", { final: true });
+
+    const reloaded = createAsyncStorageOutboxStore(SCOPE, storage, now);
+    const [row] = await reloaded.listForChannel("c1");
+    expect(row).toMatchObject({ status: "failed", final: true });
+
+    await reloaded.requeue("a");
+    expect((await reloaded.listQueued())[0]?.final).toBeUndefined();
+  });
+
   it("bumps attempts cumulatively", async () => {
     const store = createAsyncStorageOutboxStore(SCOPE, fakeStorage(), now);
     await store.enqueue({ clientId: "a", channelId: "c1", body: "1" });
@@ -632,7 +646,9 @@ describe("createAsyncStorageOutboxStore tenant scoping (#2228)", () => {
     await storage.setItem(draftKey(MEMBER_A, "c1"), "A's half-typed message");
     await storage.setItem(draftKey(MEMBER_B, "c1"), "B's half-typed message");
 
-    await createAsyncStorageOutboxStore(MEMBER_B, storage, now).clearDraft("c1");
+    await createAsyncStorageOutboxStore(MEMBER_B, storage, now).clearDraft(
+      "c1",
+    );
 
     expect(storage.map.get(draftKey(MEMBER_A, "c1"))).toBe(
       "A's half-typed message",

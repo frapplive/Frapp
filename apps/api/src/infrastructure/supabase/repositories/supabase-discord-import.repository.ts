@@ -33,8 +33,8 @@ import { SupabaseQueryError } from '../supabase-query-error';
  * PostgREST caps a response at `max_rows` (1000 — `supabase/config.toml`) and
  * signals truncation with a plain 200 and a null error, so an unpaged read
  * drops rows silently. Paged reads here go through the shared `fetchAllPages`
- * (`infrastructure/supabase/supabase.utils.ts`), which stops only on an *empty*
- * page and advances by the rows actually returned.
+ * (`infrastructure/supabase/supabase.utils.ts`), which never takes a *short*
+ * page for the end and advances by the rows actually returned.
  *
  * For the *paged* reads the batch sizes below are therefore throughput choices
  * rather than correctness ones. An earlier version of this note argued they had
@@ -245,10 +245,13 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
     // channels, and a re-map (which replaces the set from this read) would
     // delete them.
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('discord_import_channels')
-          .select('*, discord_imports!inner(chapter_id)')
+          .select(
+            '*, discord_imports!inner(chapter_id)',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('import_id', importId)
           .eq('discord_imports.chapter_id', chapterId)
           // `position` then name. Upload-path rows all sit at the default 0, so
@@ -481,6 +484,8 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
     // `resolveAsset` returns null, the attachment is silently absent, and the
     // message lands with an under-counted `attachment_count` on an import the
     // admin was told succeeded. That is the failure this paging removes.
+    // Not counted (#5756): a manifest routinely runs past one page, where a
+    // count would be a second pass over every row with no request saved.
     return fetchAllPages<DiscordImportFile>(
       (from, to) =>
         this.supabase
@@ -496,7 +501,7 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
           // exists to fix.
           .order('id', { ascending: true })
           .range(from, to),
-      { pageSize: FILE_PAGE_SIZE },
+      { pageSize: FILE_PAGE_SIZE, count: false },
     );
   }
 

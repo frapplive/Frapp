@@ -304,7 +304,9 @@ export class SupabaseStorageService implements IStorageProvider {
    * promise, and a server-side cap below `pageSize` would make *every* first
    * page read as "end of results". `fetchAllPages` in
    * `infrastructure/supabase/supabase.utils.ts` applies the same two rules to
-   * every PostgREST read for the same reason (#1628); this is the Storage
+   * every PostgREST read for the same reason (#1628), and there a counted
+   * first page can also end the read (#5756), which Storage has no count
+   * for; this is the Storage
    * `list({limit, offset})` equivalent, which that helper's `.range()`-shaped
    * callback does not fit. It costs one extra empty request per prefix and
    * removes the assumption entirely. That matters most for the purges: a

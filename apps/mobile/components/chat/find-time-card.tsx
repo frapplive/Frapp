@@ -121,6 +121,7 @@ export function FindTimeCard(props: FindTimeCardProps) {
     message,
     viewerId,
     isConfirmed,
+    takesAnswers = true,
     nameFor,
     onAnswer,
     onCloseFindTime,
@@ -173,12 +174,19 @@ export function FindTimeCard(props: FindTimeCardProps) {
   }
 
   const canAnswer =
-    isConfirmed && !!viewerId && canAnswerFindTime(message, payload, now);
+    isConfirmed &&
+    !!viewerId &&
+    takesAnswers &&
+    canAnswerFindTime(message, payload, now);
   const showClose =
     !!onCloseFindTime &&
+    takesAnswers &&
     canCloseCard(message, payload, viewerId, now, canManageChannels);
+  // Schedule links the event through a Close-level write, which an archived
+  // conversation refuses after the event is made (#5388).
   const showSchedule =
     !!onSchedule &&
+    takesAnswers &&
     canScheduleFindTime(
       message,
       payload,

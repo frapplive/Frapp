@@ -1,5 +1,9 @@
 import { chapterGroupKindLabel } from "./chapter-groups";
-import { foldMentionName } from "./mentions";
+import {
+  ASK_MENTION_NAME,
+  foldMentionName,
+  opensOnAskHandle,
+} from "./mentions";
 
 /**
  * The chapter's Everyone role, the floor every member stands on (Paul,
@@ -155,6 +159,41 @@ export function reservedMentionName(
   if (folded === EVERYONE_MENTION_NAME) return EVERYONE_MENTION_NAME;
   if (folded === HERE_MENTION_NAME) return HERE_MENTION_NAME;
   return null;
+}
+
+/**
+ * The reserved mention a new or renamed role or tier name would collide with:
+ * `everyone` or `here` as {@link reservedMentionName} reads them, or `Frapp`
+ * when the name is the assistant's handle or opens on it ("Frapp",
+ * "Frapp Team"), since `@Frapp` followed by anything is always the
+ * assistant's (#4713) and such a role could never be pinged (#4858).
+ * `null` when the name is free.
+ */
+export function reservedRoleName(
+  name: string,
+):
+  | typeof EVERYONE_MENTION_NAME
+  | typeof HERE_MENTION_NAME
+  | typeof ASK_MENTION_NAME
+  | null {
+  const reserved = reservedMentionName(name);
+  if (reserved !== null) return reserved;
+  return opensOnAskHandle(name) ? ASK_MENTION_NAME : null;
+}
+
+/**
+ * Why a role or tier can't take `name`, as one sentence the API and the
+ * Discord import show before asking for another name, or `null` when the
+ * name is free ({@link reservedRoleName}).
+ */
+export function reservedRoleNameReason(name: string): string | null {
+  const reserved = reservedRoleName(name);
+  if (reserved === null) return null;
+  const shown = name.trim();
+  if (reserved === ASK_MENTION_NAME) {
+    return `"${shown}" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it.`;
+  }
+  return `"${shown}" is what @${reserved} reads as.`;
 }
 
 /** A row of `GET /v1/channels/mention-roles`, as far as {@link withHereMention} reads it. */

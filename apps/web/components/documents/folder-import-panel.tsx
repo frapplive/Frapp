@@ -76,6 +76,7 @@ import {
 import { LEFT_OUT_LABEL } from "@/lib/documents/folder-import";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
 import { useChapterStore } from "@/lib/stores/chapter-store";
+import { reportRateLimitGaveUp } from "@/lib/sentry/query-errors";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
@@ -179,6 +180,7 @@ export function FolderImportPanel({
             );
           }
         },
+        onRateLimitGaveUp: () => reportRateLimitGaveUp("documents"),
         onSettled: invalidate,
       });
     const startedBy = userId;

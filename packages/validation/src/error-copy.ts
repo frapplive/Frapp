@@ -10,8 +10,12 @@
  * status's stands in for it.
  */
 import { askPostRefusalCopy } from "./ask-post";
+import { ARCHIVED_CHANNEL_REFUSAL } from "./chat-archive";
 import { AUDIT_LOG_READ_ONLY_REFUSAL } from "./chat-audit-log";
-import { moduleRefusalFromServerMessage } from "./module-refusal";
+import {
+  MODULE_DISABLED_CODE,
+  moduleRefusalFromServerMessage,
+} from "./module-refusal";
 import {
   ROLE_ASSIGN_OUT_OF_REACH_CODE,
   ROLE_ASSIGN_PERMISSION_NOT_HELD_CODE,
@@ -38,7 +42,8 @@ export const SERVER_BUSY_COPY =
 
 export const OFFLINE_COPY =
   "Couldn't reach Frapp. Check your connection and try again.";
-const MODULE_OFF =
+/** A module gate's refusal, for any module without copy of its own. */
+export const MODULE_OFF_COPY =
   "That part of Frapp is turned off for your chapter right now. An officer can turn it back on.";
 const SUBSCRIPTION_LAPSED =
   "Your chapter's subscription isn't active, so this can't be saved. An officer can sort this out for the chapter.";
@@ -53,6 +58,13 @@ export const STATUS_ERROR_COPY: Readonly<Record<number, string>> = {
   // writing.md § Rate limited (global); chat-core's RATE_LIMITED_COPY.
   429: "Too many requests in a short time. Wait a minute, then try again.",
 };
+
+/** The API's code for a role or tier name kept for a mention. */
+const ROLE_RESERVED_NAME_CODE = "role.everyone_name";
+
+/** What a refused role or tier name tells the officer, on web and the phone. */
+export const ROLE_RESERVED_NAME_COPY =
+  "That name is kept for @everyone, @here or @Frapp, so nobody could mention it. Pick another name.";
 
 /**
  * What a refusal itself says, in the chapter's words, or `null`: a code the
@@ -69,7 +81,7 @@ export function refusalCopy(refusal: {
   const { status, message } = refusal;
   if (!message) return null;
   if (status === 403 && moduleRefusalFromServerMessage(message)) {
-    return MODULE_OFF;
+    return MODULE_OFF_COPY;
   }
   if (status === 403 && subscriptionRefusalFromServerMessage(message)) {
     return SUBSCRIPTION_LAPSED;
@@ -79,7 +91,7 @@ export function refusalCopy(refusal: {
 
 export function copyForErrorCode(code: string | null): string | null {
   if (!code) return null;
-  if (code === "chapter.module.disabled") return MODULE_OFF;
+  if (code === MODULE_DISABLED_CODE) return MODULE_OFF_COPY;
   if (code.startsWith("chapter.subscription.")) return SUBSCRIPTION_LAPSED;
   if (code.startsWith("chapter.context.")) {
     return "Your chapter changed in another tab. Refresh and try again.";
@@ -99,6 +111,10 @@ export function copyForErrorCode(code: string | null): string | null {
   if (code === ROLE_ASSIGN_PERMISSION_NOT_HELD_CODE) {
     return "This role has a permission your role doesn't, so you can't give it. Your president can give it, or give your role that permission.";
   }
+  // A role or tier name kept for a mention: `@everyone`, `@here`, or one that
+  // is or opens on `@Frapp` (#4191, #4858). Web's role and tier forms read
+  // no server sentence, so without this they fell back to "try again".
+  if (code === ROLE_RESERVED_NAME_CODE) return ROLE_RESERVED_NAME_COPY;
   if (code === "service_entry.receipt_required") {
     return "Add a photo of your proof, then submit.";
   }
@@ -285,6 +301,9 @@ export const SERVER_MESSAGE_COPY: Readonly<Record<string, string>> = {
   // one of Frapp's entries.
   [AUDIT_LOG_READ_ONLY_REFUSAL]:
     "The audit log is read-only. Only Frapp posts there, its entries stay, and nothing in it can be flagged or pinned.",
+  // An archived group DM (#348, #5388, `ChannelAccessService`): a post, a
+  // thread reply, a card's answer or its Close from the member still reading.
+  [ARCHIVED_CHANNEL_REFUSAL]: ARCHIVED_CHANNEL_REFUSAL,
   // A card over its length bound (`ChatService.sendMessage`). Every app's
   // builder stays well under it, so this reaches a member only from a card
   // built some other way.
