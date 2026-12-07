@@ -339,8 +339,9 @@ export interface ChatMessage {
   pinned_at: string | null;
   /**
    * Who pinned it (#6449): set with `is_pinned` and `pinned_at`, cleared on
-   * unpin. Null on a pin made before the column existed. Optional because not
-   * every read selects it (the activity card RPC's rows don't).
+   * unpin. Null on a pin made before the column existed. Optional as
+   * `flagged_by` is: a row built by hand (a spec fixture, an import) may leave
+   * it out, and every served read selects it (`CHAT_MESSAGE_COLUMNS`).
    */
   pinned_by?: string | null;
   /**
