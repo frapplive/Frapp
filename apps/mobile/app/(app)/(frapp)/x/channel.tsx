@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import {
   CHANNEL_VIEW_WORDS,
@@ -6,7 +6,7 @@ import {
   CHAT_LINK_MESSAGE_PARAM,
 } from "@repo/validation";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
-import { LANDING_PARAM } from "@/frapp/shell/places";
+import { LANDING_PARAM, RESUME_PARAM } from "@/frapp/shell/places";
 import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
@@ -27,6 +27,7 @@ export default function NewFrappChannel() {
     [CHAT_LINK_CHANNEL_PARAM]?: string | string[];
     [CHAT_LINK_MESSAGE_PARAM]?: string | string[];
     [LANDING_PARAM]?: string | string[];
+    [RESUME_PARAM]?: string | string[];
   }>();
   // `landing` opens the launch jump with no slide (`frapp/shell/stack.ts`).
   // Dropped once it has, so going back slides as from any other channel
@@ -35,6 +36,15 @@ export default function NewFrappChannel() {
   useEffect(() => {
     if (landing) navigation.setParams({ [LANDING_PARAM]: undefined });
   }, [landing, navigation]);
+  // `resume` brings the conversation back where the member left it: the
+  // swipe left on the Chat list (#7155, `lib/chat/swipe-to-last.ts`). Kept
+  // from the first render, since the timeline that reads it may mount only
+  // once the messages are in, and then dropped like `landing`.
+  const [resume] = useState(() => params[RESUME_PARAM] !== undefined);
+  const resumeOnRoute = params[RESUME_PARAM] !== undefined;
+  useEffect(() => {
+    if (resumeOnRoute) navigation.setParams({ [RESUME_PARAM]: undefined });
+  }, [resumeOnRoute, navigation]);
   const channelId = firstParam(params[CHAT_LINK_CHANNEL_PARAM]);
   const messageId = firstParam(params[CHAT_LINK_MESSAGE_PARAM]) ?? null;
   const consumeMessage = useCallback(
@@ -47,6 +57,7 @@ export default function NewFrappChannel() {
       channelId={channelId}
       messageId={messageId}
       onMessageSettled={consumeMessage}
+      resume={resume}
     />
   );
 }

@@ -149,12 +149,18 @@ export function ChannelScreen({
   channelId,
   messageId = null,
   onMessageSettled,
+  resume = false,
 }: {
   channelId: string;
   /** The message the route names, to go to as the conversation opens. */
   messageId?: string | null;
   /** Takes `message=` off the route once its jump is over. */
   onMessageSettled?: () => void;
+  /**
+   * Opened by the swipe left on the Chat list (#7155): back at the message
+   * the member left at the top of the screen (`useThreadPlace`).
+   */
+  resume?: boolean;
 }) {
   const router = useRouter();
   const { channel, channels } = useScreenChannel(channelId);
@@ -214,6 +220,7 @@ export function ChannelScreen({
           direct={direct}
           messageId={messageId}
           onMessageSettled={onMessageSettled}
+          resume={resume}
         />
       ) : (
         <ChannelMissing channels={channels} />
@@ -252,6 +259,7 @@ function Conversation({
   direct,
   messageId,
   onMessageSettled,
+  resume,
 }: {
   channel: ScreenChannel;
   /** Its name: a channel's own, or a direct conversation's as Messages shows it. */
@@ -259,6 +267,7 @@ function Conversation({
   direct: boolean;
   messageId: string | null;
   onMessageSettled?: () => void;
+  resume: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -691,6 +700,7 @@ function Conversation({
           follow={follow}
           landing={jumping.landing}
           jumping={jumping.active}
+          resume={resume}
         />
       </MentionChipTargetsContext.Provider>
     );

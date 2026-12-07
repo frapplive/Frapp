@@ -81,6 +81,22 @@ vi.mock("@/frapp/chat/launch-channel", () => ({
   },
 }));
 
+// What the swipe back to the last conversation does has its own spec
+// (`frapp/chat/swipe-to-last.spec.tsx`); here, where it goes.
+const swipeBack = vi.hoisted(() => ({
+  open: null as ((channelId: string) => void) | null,
+  returnTo: null as { label: string; onSelect: () => void } | null,
+}));
+vi.mock("@/frapp/chat/swipe-to-last", () => ({
+  useSwipeToLast: (open: (channelId: string) => void) => {
+    swipeBack.open = open;
+    return {
+      returnTo: swipeBack.returnTo,
+      area: (children: React.ReactNode) => children,
+    };
+  },
+}));
+
 import {
   NEW_ACTION_LABELS,
   NEW_ACTION_ORDER,
@@ -434,6 +450,20 @@ describe("the phone's shell", () => {
         ["/x/channel?channel=ch1&landing=1"],
       ]);
       launchJump.holding = false;
+    });
+
+    it("brings back the last conversation at the member's place on the swipe, and offers its action on the rows (#7155)", async () => {
+      const returnTo = { label: "Return to #Brothers", onSelect: vi.fn() };
+      swipeBack.returnTo = returnTo;
+      await draw(<ChatTab />);
+      expect(
+        tree!.root.findByType("ChannelList" as never).props.returnTo,
+      ).toBe(returnTo);
+      act(() => swipeBack.open?.("ch1"));
+      expect(vi.mocked(router.push).mock.calls).toEqual([
+        ["/x/channel?channel=ch1&resume=1"],
+      ]);
+      swipeBack.returnTo = null;
     });
 
     it("opens the chapter's page from the chapter's name", async () => {

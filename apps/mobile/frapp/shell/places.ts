@@ -119,7 +119,7 @@ export const SHELL_PATHS = {
 export function channelPath(
   channelId: string,
   messageId?: string,
-  options?: { landing?: boolean },
+  options?: { landing?: boolean; resume?: boolean },
 ): string {
   const path = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
   // A message to go to as it opens (#6993): a link's, or a search hit's in
@@ -129,11 +129,22 @@ export function channelPath(
     : path;
   // The launch jump to the last channel lands with no slide (#7153), as
   // chat home's does (`spec/ui/mobile/navigation.md` § Launch).
-  return options?.landing ? `${withMessage}&${LANDING_PARAM}=1` : withMessage;
+  const landed = options?.landing
+    ? `${withMessage}&${LANDING_PARAM}=1`
+    : withMessage;
+  // The swipe left on Chat brings it back at the member's place (#7155,
+  // `lib/chat/swipe-to-last.ts`).
+  return options?.resume ? `${landed}&${RESUME_PARAM}=1` : landed;
 }
 
 /** The route param that opens a channel with no slide (`channelPath`). */
 export const LANDING_PARAM = "landing";
+
+/**
+ * The route param that opens a channel at the place the member left it
+ * (`channelPath`): the swipe left on the Chat list.
+ */
+export const RESUME_PARAM = "resume";
 
 /** The address's name for a thread's first message, beside `channel`. */
 export const CHAT_THREAD_PARAM = "thread";

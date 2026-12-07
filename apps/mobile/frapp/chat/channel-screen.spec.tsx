@@ -397,6 +397,11 @@ import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
+import {
+  rememberThreadPlace,
+  resetThreadPlacesForTests,
+  threadPlaceFor,
+} from "@/lib/chat/swipe-to-last";
 import { Timeline } from "./timeline";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
@@ -2207,6 +2212,76 @@ describe("a channel on the phone", () => {
         ).toBe(true);
         act(() => tree?.unmount());
       }
+    });
+  });
+
+  /**
+   * The swipe left on the Chat list brings a conversation back where the
+   * member left it (#7155), as today's thread does (`useThreadPlace`).
+   */
+  describe("the place the swipe brings back (#7155)", () => {
+    beforeEach(() => resetThreadPlacesForTests());
+    type Pair = {
+      onViewableItemsChanged: (info: {
+        viewableItems: {
+          index: number | null;
+          key: string;
+          item?: { row: { message: { id: string } } };
+        }[];
+      }) => void;
+    };
+    const timelineList = () =>
+      tree!.root.find(
+        (node) =>
+          node.props.inverted === true &&
+          Array.isArray(node.props.viewabilityConfigCallbackPairs),
+      );
+    const report = (shown: { index: number; id: string }[]) => {
+      const pairs = timelineList().props
+        .viewabilityConfigCallbackPairs as Pair[];
+      act(() =>
+        pairs[0]!.onViewableItemsChanged({
+          viewableItems: shown.map(({ index, id }) => ({
+            index,
+            key: id,
+            item: { row: { message: { id } } },
+          })),
+        }),
+      );
+    };
+
+    it("opens at the message the member left at the top of the screen", async () => {
+      rememberThreadPlace("ch1", "m1");
+      await draw({ resume: true });
+      expect(state.scrolledTo).toEqual(["m1"]);
+    });
+
+    it("opens as any open does from a tap on the list", async () => {
+      rememberThreadPlace("ch1", "m1");
+      await draw();
+      expect(state.scrolledTo).not.toContain("m1");
+    });
+
+    it("keeps the message at the top of the screen when the member leaves", async () => {
+      await draw();
+      // Newest first on the inverted list: index 2 is the top of the screen.
+      report([
+        { index: 1, id: "m2" },
+        { index: 2, id: "m1" },
+      ]);
+      act(() => blur());
+      expect(threadPlaceFor("ch1")).toBe("m1");
+    });
+
+    it("keeps no place when the newest message was on screen", async () => {
+      rememberThreadPlace("ch1", "m1");
+      await draw();
+      report([
+        { index: 0, id: "m3" },
+        { index: 1, id: "m2" },
+      ]);
+      act(() => blur());
+      expect(threadPlaceFor("ch1")).toBeNull();
     });
   });
 
