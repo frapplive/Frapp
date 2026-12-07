@@ -138,8 +138,8 @@ describe("resolveNotificationTarget", () => {
   });
 
   it("opens the screen a web link to the same record opens (#6191)", () => {
-    // Both doors read one table (`WEB_ADDRESSES`), so a rename there can't
-    // send a push to a screen that reads the parameter under another name.
+    // Both doors read one table (`WEB_ADDRESSES`), so they can't drift
+    // apart. A rename there fails the literal destinations above instead.
     const pairs: [Record<string, string>, string, string][] = [
       [{ screen: "chat", channelId: "r1" }, "/chat", "channel=r1"],
       [{ screen: "events", eventId: "r1" }, "/events", "event=r1"],

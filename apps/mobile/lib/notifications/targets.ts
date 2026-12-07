@@ -31,10 +31,13 @@
  * A screen the web addresses too (a channel, an event, a prospect, a task's
  * review or its request for more time) takes its phone pathname and parameter
  * name from `@repo/validation`'s `WEB_ADDRESSES`, the table a web link tapped
- * on the phone is opened from (#6191). One copy, so a rename there moves both
- * doors at once, and this file's spec, which spells the destinations out,
- * fails until the screen agrees. `lib/links/web-address-link.spec.ts` checks
- * every one of the table's phone pathnames against the route files.
+ * on the phone is opened from (#6191), so a rename there moves both doors at
+ * once. Nothing checks the name a screen reads its parameter under: this
+ * file's spec spells each destination out, so a rename fails it, and whoever
+ * updates it must change the screen too. `lib/links/web-address-link.spec.ts`
+ * checks every one of the table's phone pathnames against the route files.
+ * A thread push (`threadTarget`) still spells `/chat-thread` and its
+ * parameters out, as the link reader's thread does.
  *
  * The rest have no web address with a phone screen behind it (`/points`,
  * `/dues`, `/task-details`, …), so they stay literals here, written as
