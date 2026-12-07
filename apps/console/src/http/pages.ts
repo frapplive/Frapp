@@ -6,7 +6,7 @@ import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
-import { MARK_PNG_SIZE } from "../mark-raster.js";
+import { PAGE_HEAD } from "./app-shell.js";
 import { meter } from "./charts.js";
 import { markOf } from "./marks.js";
 import type { InvestigateView } from "../investigate-view.js";
@@ -125,10 +125,10 @@ const MENU = [
 
 /**
  * Where a page belongs: one of the places, the Inbox, the
- * Agents page or one agent's, Find, or a page from the user's menu. It decides what the sidebar
+ * Agents page or one agent's, or a page from the user's menu. It decides what the sidebar
  * marks as current and what the page listens to (changes.ts).
  */
-export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | "/find" | (typeof MENU)[number]["path"];
+export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | (typeof MENU)[number]["path"];
 
 /** One running agent, as the sidebar lists it. */
 export interface SidebarAgent {
@@ -210,11 +210,8 @@ export const status = (kind: Symbol, word: string, until: Date | null = null) =>
 
 function document(title: string, body: string, { script = false, door = false, head = "" }: { script?: boolean; door?: boolean; head?: string } = {}): string {
   return (
-    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<meta name="robots" content="noindex">` +
-    `<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
-    `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">` +
+    `<!doctype html><html lang="en"><head>${PAGE_HEAD}` +
+    `<title>${escapeHtml(title)}</title>` +
     `<link rel="stylesheet" href="/assets/console.css">` +
     (script ? `<script src="/assets/console.js" defer></script>` : "") +
     head +
@@ -257,8 +254,8 @@ export const menu = (label: string, button: string, items: string, { up = false,
   `<div class="pop${wide ? " wide" : ""}">${items}</div></details>`;
 
 /**
- * Find, as it sits in every page: closed until the script opens it. The
- * same question can be asked without the script, at `/find`.
+ * Find, as it sits in every server page: closed until the script opens it.
+ * Its form lands on `/find`, which is a React page (web/pages/find.tsx).
  */
 const FIND_DIALOG =
   `<dialog class="dlg find" id="find" aria-label="Find">` +

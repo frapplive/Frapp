@@ -71,7 +71,7 @@ import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import type { MinutesEditing } from "@/lib/minutes/use-minutes-editor";
 import { initialsFor } from "@/lib/more/narrow";
-import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 
 /**

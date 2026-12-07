@@ -231,7 +231,7 @@ vi.mock("@/components/tasks/who-picker-sheet", async () => {
 const whoFollowers = vi.hoisted(
   () => [] as { entry: string; kind: string; name: string; count: number }[],
 );
-vi.mock("@/lib/tasks/use-who-directory", () => ({
+vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({
     directory: {},
     people: {},

@@ -272,6 +272,35 @@ describe('RoleTierService', () => {
     );
   });
 
+  it('refuses a tier a name that is @Frapp or opens on it (#4858)', async () => {
+    await expect(
+      service.create(CHAPTER_ID, USER.president, { name: 'Frapp Team' }),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'role.everyone_name',
+        message:
+          '"Frapp Team" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it. Pick another name.',
+      },
+    });
+    await expect(
+      service.update(TIER.pledges, CHAPTER_ID, USER.president, {
+        name: 'everyone',
+      }),
+    ).rejects.toMatchObject({ response: { code: 'role.everyone_name' } });
+    expect(repo.create).not.toHaveBeenCalled();
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+
+  it('lets a tier already named so keep its name on a save', async () => {
+    const tier = tiers.find((t) => t.id === TIER.pledges)!;
+    tier.name = 'Frapp';
+    await service.update(TIER.pledges, CHAPTER_ID, USER.president, {
+      name: 'Frapp',
+      mentionable: false,
+    });
+    expect(repo.update).toHaveBeenCalled();
+  });
+
   it('answers a taken name with 409', async () => {
     repo.update.mockResolvedValueOnce(null);
     await expect(

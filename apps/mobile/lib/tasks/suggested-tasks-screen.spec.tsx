@@ -106,8 +106,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   };
 });
 const ai = vi.hoisted(() => ({ available: true as boolean | undefined }));
-// The chapter as the Assign to picker reads it (`use-who-directory.ts`).
-vi.mock("@/lib/tasks/use-who-directory", async () => {
+// The chapter as the Assign to picker reads it (`@repo/hooks/use-who-directory`).
+vi.mock("@repo/hooks/use-who-directory", async () => {
   const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
   const directory = buildWhoDirectory({
     members: [

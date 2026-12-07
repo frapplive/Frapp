@@ -25,9 +25,11 @@ function temp() {
   scratch.push(dir);
   return dir;
 }
-function build({ release = RELEASE, server = true } = {}) {
+function build({ release = RELEASE, server = true, pages = true } = {}) {
   const dist = temp();
   mkdirSync(join(dist, "migrations"));
+  mkdirSync(join(dist, "assets"));
+  if (pages) writeFileSync(join(dist, "assets", "manifest.json"), JSON.stringify({ script: "app-AAAA.js", style: "app-BBBB.css" }));
   writeFileSync(join(dist, "migrations", "0001_first.sql"), "select 1;\n");
   writeFileSync(join(dist, "config.json"), JSON.stringify({ release }));
   if (server) writeFileSync(join(dist, "server.mjs"), "// the server\n");
@@ -39,6 +41,8 @@ describe("the build it is given", () => {
     assert.throws(() => checkBuild(build({ release: "dev" }), RELEASE), /was built as "dev"/);
     assert.throws(() => checkBuild(build(), "main"), /full commit SHA/);
     assert.throws(() => checkBuild(build({ server: false }), RELEASE), /has no server\.mjs/);
+    // The React pages' bundle is part of a build: the server reads its manifest at boot.
+    assert.throws(() => checkBuild(build({ pages: false }), RELEASE), /has no assets\/manifest\.json/);
     assert.doesNotThrow(() => checkBuild(build(), RELEASE));
   });
 });

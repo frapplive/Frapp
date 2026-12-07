@@ -19,7 +19,7 @@ function tiersKey(chapterId: string | null | undefined) {
 }
 
 /** The chapter's role tiers (`GET /v1/role-tiers`), highest first. */
-export function useRoleTiers() {
+export function useRoleTiers(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
@@ -30,7 +30,7 @@ export function useRoleTiers() {
       return [...(data ?? [])].sort((a, b) => a.position - b.position);
     },
     staleTime: 60_000,
-    enabled: !!chapterId,
+    enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
 

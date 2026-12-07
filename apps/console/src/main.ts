@@ -17,6 +17,7 @@ import { BOOT_WAIT_MS, createGithubLink } from "./github-link.js";
 import { drainable } from "./drain.js";
 import { sweepKeys } from "./tool-keys.js";
 import { createGithub, REPOSITORY } from "./github.js";
+import { readWebAssets } from "./http/app-shell.js";
 import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
@@ -59,6 +60,8 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   const databaseVerified = ca !== null || isLocalDatabase(secrets.databaseUrl);
   const fontPath = join(here, "assets", "figtree.woff2");
   const font = existsSync(fontPath) ? readFileSync(fontPath) : null;
+  // The React pages' bundle, built beside the font (scripts/build.mjs).
+  const web = readWebAssets(join(here, "assets"));
   const live = createLive({ log: (line) => console.error(line) });
   // A read of Health lands behind the page that was shown the one before it, so the page is told.
   const github = createGithub({ loaded: () => announce(live, ["health"]) });
@@ -176,6 +179,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       db,
       databaseVerified,
       font,
+      web,
       github,
       backups: store !== null,
       copy: copyNow,

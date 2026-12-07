@@ -16,6 +16,8 @@ const { mockCurrentChapter, mockToast, updateTask, photo } = vi.hoisted(() => ({
   photo: { requestUrl: vi.fn(), put: vi.fn() },
 }));
 
+// The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
+vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
 vi.mock("@repo/hooks", () => ({
   useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: photo.requestUrl }),
   useTaskPhotoUrl: () => ({ data: undefined }),
