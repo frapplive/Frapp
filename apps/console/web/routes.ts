@@ -9,6 +9,9 @@
  * file, and lint holds it to the server's no-DOM rule (eslint.config.mjs).
  */
 
+/** The element the shell page holds for the app (src/http/app-shell.ts writes it, main.tsx mounts into it). */
+export const APP_ROOT_ID = "app";
+
 /** One JSON read: its cache key, its address, and the live areas (src/changes.ts) that make it stale. */
 export interface Read {
   key: readonly string[];

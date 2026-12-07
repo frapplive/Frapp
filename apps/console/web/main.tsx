@@ -9,11 +9,12 @@ import { createBrowserRouter } from "react-router";
 
 import { App, routesFor } from "./app.js";
 import { createClient } from "./query.js";
+import { APP_ROOT_ID } from "./routes.js";
 import "./styles/base.css";
 import "./styles/shell.css";
 import "./styles/kit.css";
 
-const root = document.getElementById("app");
+const root = document.getElementById(APP_ROOT_ID);
 if (root) {
   const client = createClient();
   createRoot(root).render(

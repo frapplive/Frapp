@@ -43,6 +43,7 @@ svg.dots{stroke-width:3}
 .mi{display:flex;align-items:center;gap:10px;height:36px;padding:0 10px;border-radius:10px;font-size:14px;font-weight:400;color:inherit;width:100%;border:0;background:none;text-align:left;white-space:nowrap}
 .mi:hover{background:rgba(255,255,255,.08);color:inherit}
 .mi svg{width:16px;height:16px;color:var(--mut)}
+.pop .note{padding:6px 10px;color:var(--bad);white-space:normal}
 
 .pane{margin:12px 12px 12px 292px;min-height:calc(100vh - 24px);min-height:calc(100dvh - 24px);border-radius:20px;background:var(--pane);border:1px solid var(--line);display:flex;flex-direction:column}
 .hd{display:flex;align-items:center;gap:10px;min-height:68px;padding:0 16px 0 28px;flex:none}

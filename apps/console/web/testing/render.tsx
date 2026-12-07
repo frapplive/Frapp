@@ -46,13 +46,23 @@ export function liveStream() {
   const heard = new Map<string, ((event: MessageEvent<string>) => void)[]>();
   const stream = {
     url: "",
+    /** How many streams were opened: one, and one more for each time the browser gave one up. */
+    opened: 0,
     closed: false,
+    /** What the browser reports: 2 once it has given the stream up for good. */
+    readyState: 1,
     send(type: string, data: unknown = {}) {
       for (const one of heard.get(type) ?? []) one(new MessageEvent(type, { data: JSON.stringify(data) }));
     },
     source: (url: string): LiveSource => {
       stream.url = url;
+      stream.opened += 1;
+      // Only the newest stream is heard, as a closed one sends nothing more.
+      heard.clear();
       return {
+        get readyState() {
+          return stream.readyState;
+        },
         addEventListener: (type, listener) => void heard.set(type, [...(heard.get(type) ?? []), listener]),
         close: () => void (stream.closed = true),
       };

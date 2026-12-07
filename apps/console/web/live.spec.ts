@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { listen } from "./live.js";
+import { listen, RETRY_MS } from "./live.js";
 import { createClient, queryOf } from "./query.js";
 import { findRead, LIVE_AREAS, movedRoute, ROUTES, SHELL_READ } from "./routes.js";
 import { answer, liveStream } from "./testing/render.js";
@@ -53,6 +53,45 @@ describe("the live stream", () => {
     expect(stale()).toEqual({ shell: true, find: true });
     stop();
     expect(stream.closed).toBe(true);
+  });
+});
+
+describe("a stream the browser gave up on", () => {
+  it("is opened again after a wait that doubles, and reads everything once it is back", async () => {
+    const { client, stale } = await loaded();
+    vi.useFakeTimers();
+    try {
+      const stream = liveStream();
+      const stop = listen(client, stream.source);
+      // A drop the browser retries by itself opens nothing new.
+      stream.send("error");
+      vi.advanceTimersByTime(RETRY_MS.most);
+      expect(stream.opened).toBe(1);
+      // The console answered 503 or 502: the browser closed the stream for good.
+      stream.readyState = 2;
+      stream.send("error");
+      vi.advanceTimersByTime(RETRY_MS.first - 1);
+      expect(stream.opened).toBe(1);
+      vi.advanceTimersByTime(1);
+      expect(stream.opened).toBe(2);
+      // Refused again: the next try waits twice as long.
+      stream.send("error");
+      vi.advanceTimersByTime(RETRY_MS.first * 2 - 1);
+      expect(stream.opened).toBe(2);
+      vi.advanceTimersByTime(1);
+      expect(stream.opened).toBe(3);
+      stream.readyState = 1;
+      stream.send("open");
+      expect(stale()).toEqual({ shell: true, find: true });
+      // Stopped while a try is waiting: no stream is opened afterwards.
+      stream.readyState = 2;
+      stream.send("error");
+      stop();
+      vi.advanceTimersByTime(RETRY_MS.most * 2);
+      expect(stream.opened).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

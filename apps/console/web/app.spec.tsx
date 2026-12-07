@@ -90,6 +90,60 @@ describe("the sidebar", () => {
     // A one-time value of the shape the server claims (src/once.ts).
     expect(form.get("once")).toMatch(/^[A-Za-z0-9_-]{16,64}$/);
   });
+
+  it("says the person is still signed in when the console refuses or does not answer the sign-out, and stays", async () => {
+    answer(READS, 403);
+    liveStream();
+    const left = vi.spyOn(leave, "to").mockImplementation(() => {});
+    const { client } = drawApp("/find");
+    // The reads answer 403 here too, which sends the browser to sign in; the sidebar is drawn from what it had.
+    client.setQueryData(["shell"], SHELL);
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out" }));
+    const said = await screen.findByText("You are still signed in: the console did not answer. Sign out again.");
+    expect(said.getAttribute("role")).toBe("alert");
+    left.mockClear();
+    vi.stubGlobal("fetch", vi.fn(() => Promise.reject(new TypeError("offline"))));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledWith("/auth/logout", expect.anything()));
+    expect(screen.getByText("You are still signed in: the console did not answer. Sign out again.")).toBeTruthy();
+    expect(left).not.toHaveBeenCalled();
+  });
+});
+
+describe("the keyboard", () => {
+  it("puts the cursor in Find's box on / or Ctrl+K, and leaves a / typed into a field alone", async () => {
+    answer(READS);
+    liveStream();
+    drawApp("/find?q=sign-in");
+    const box = await screen.findByRole("searchbox", { name: "Find" });
+    box.blur();
+    expect(document.activeElement).not.toBe(box);
+    expect(fireEvent.keyDown(document.body, { key: "/" })).toBe(false);
+    expect(document.activeElement).toBe(box);
+    // Typed into the box, a slash is a slash.
+    expect(fireEvent.keyDown(box, { key: "/" })).toBe(true);
+    box.blur();
+    fireEvent.keyDown(document.body, { key: "k", ctrlKey: true });
+    expect(document.activeElement).toBe(box);
+  });
+});
+
+describe("Back", () => {
+  it("returns to the page before at the place it was scrolled to", async () => {
+    answer(READS);
+    liveStream();
+    const scrolled = vi.spyOn(window, "scrollTo");
+    const { router } = drawApp("/find?q=sign-in");
+    await screen.findByRole("link", { name: "Issues" });
+    Object.defineProperty(window, "scrollY", { value: 260, configurable: true });
+    fireEvent.click(screen.getByRole("link", { name: "Issues" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Issues" }).getAttribute("aria-current")).toBe("page"));
+    // A new page starts at its top.
+    await waitFor(() => expect(scrolled).toHaveBeenLastCalledWith(0, 0));
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(scrolled).toHaveBeenLastCalledWith(0, 260));
+  });
 });
 
 describe("Find", () => {
@@ -163,12 +217,16 @@ describe("Find", () => {
     expect(screen.getByRole("searchbox", { name: "Find" })).toBeTruthy();
   });
 
-  it("sends the browser to sign in when the session has ended", async () => {
-    answer(READS, 401);
-    liveStream();
-    const left = vi.spyOn(leave, "to").mockImplementation(() => {});
-    drawApp("/find?q=sign-in");
-    await waitFor(() => expect(left).toHaveBeenCalledWith("/"));
+  it("sends the browser to sign in when the session has ended, or its account is no longer let in", async () => {
+    for (const status of [401, 403]) {
+      answer(READS, status);
+      liveStream();
+      const left = vi.spyOn(leave, "to").mockImplementation(() => {});
+      const { unmount } = drawApp("/find?q=sign-in");
+      await waitFor(() => expect(left).toHaveBeenCalledWith("/"));
+      unmount();
+      left.mockRestore();
+    }
   });
 });
 

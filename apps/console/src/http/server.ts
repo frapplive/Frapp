@@ -37,8 +37,8 @@ import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, section
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
-import { appShell, type WebAssets } from "./app-shell.js";
-import { movedRoute, SHELL_READ, type FindData, type ShellData } from "../../web/routes.js";
+import { appShell, waitingStarts, type WebAssets } from "./app-shell.js";
+import { findKind, movedRoute, SHELL_READ, type FindData, type ShellData } from "../../web/routes.js";
 import { metricsPage } from "./metrics-pages.js";
 import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
 
@@ -996,12 +996,12 @@ export function createApp(options: AppOptions) {
 
   /** `GET /shell.json`: what the React sidebar shows (web/shell/sidebar.tsx), from the same kept read as the server pages' sidebar. */
   async function shellData(session: Session): Promise<ShellData> {
-    const [read, line] = await Promise.all([sidebar(session), queue.line()]);
+    const [read, waiting] = await Promise.all([sidebar(session), waitingStarts(db)]);
     return {
       login: session.login,
       inbox: read.inbox,
       // Starts waiting for a slot: not a build still waiting for its yes, and not a held row.
-      queue: line.filter((row) => row.state === "waiting").length,
+      queue: waiting,
       pulls: read.pulls,
       incident: read.incident ?? false,
       agents: read.agents.map(({ id, label, on, words, symbol, needsPerson }) => ({ id, label, on, words, symbol, needsPerson })),
@@ -1291,8 +1291,8 @@ export function createApp(options: AppOptions) {
     }
     if (path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
-      const asked = url.searchParams.get("kind");
-      const kind: FindKind = asked === "issues" || asked === "pulls" ? asked : "all";
+      // The kinds are the table's (web/routes.ts), so the page's chips and this read cannot disagree.
+      const kind: FindKind = findKind(url.searchParams.get("kind"));
       const found = await find(db, text, kind);
       const results: FindData["results"] = found.map((result) => ({
         number: result.number,

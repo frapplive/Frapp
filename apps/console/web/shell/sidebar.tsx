@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useLocation } from "react-router";
 
 import { leave, postForm } from "../api.js";
@@ -30,10 +31,16 @@ const MENU: readonly { title: string; to: string; icon: IconName }[] = [
   { title: "Playbook", to: "/playbook", icon: "playbook" },
 ];
 
-/** The session ends on the server, then the browser goes to sign in. */
-async function signOut() {
-  await postForm("/auth/logout");
+/** The session ends on the server, then the browser goes to sign in. False when the server did not end it: the person is still signed in and is told so. */
+async function signOut(): Promise<boolean> {
+  try {
+    // The answer to a sign-out is a redirect to the sign-in page, which `fetch` follows.
+    if (!(await postForm("/auth/logout")).ok) return false;
+  } catch {
+    return false;
+  }
   leave.to("/");
+  return true;
 }
 
 /** The same face colour for the same name every time, with its first letter (the server pages' `face`). */
@@ -51,6 +58,7 @@ export function Sidebar() {
   const { data: shell } = useQuery({ ...queryOf<ShellData>(SHELL_READ), refetchInterval: 60_000 });
   const { pathname } = useLocation();
   const agents = shell?.agents ?? [];
+  const [stillIn, setStillIn] = useState(false);
   return (
     <nav className="sd glass" aria-label="Console">
       <div className="mid top">
@@ -63,6 +71,9 @@ export function Sidebar() {
         <Link to="/find" className="fld" current={pathname === "/find"}>
           <Icon name="find" />
           <span className="fx">Find</span>
+          <span className="kbd" aria-hidden="true">
+            /
+          </span>
         </Link>
       </div>
       <div className="nv">
@@ -118,10 +129,15 @@ export function Sidebar() {
                   {item.title}
                 </Link>
               ))}
-              <button type="button" className="mi" onClick={() => void signOut()}>
+              <button type="button" className="mi" onClick={() => void signOut().then((out) => setStillIn(!out))}>
                 <Icon name="signout" />
                 Sign out
               </button>
+              {stillIn ? (
+                <p className="note" role="alert">
+                  You are still signed in: the console did not answer. Sign out again.
+                </p>
+              ) : null}
             </div>
           </details>
         </div>

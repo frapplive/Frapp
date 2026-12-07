@@ -16,7 +16,9 @@ class SignedOut extends Error {}
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", ...(signal ? { signal } : {}) });
-  if (response.status === 401) {
+  // 401: no session. 403: the account is no longer on the allowlist, and the server has ended its session.
+  // Either way the next page is the server's to draw.
+  if (response.status === 401 || response.status === 403) {
     leave.to("/");
     throw new SignedOut("Signed out.");
   }

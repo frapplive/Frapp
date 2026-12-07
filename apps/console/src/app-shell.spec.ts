@@ -4,9 +4,10 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { LIVE_AREAS, ROUTES, SHELL_READ } from "../web/routes.js";
+import { APP_ROOT_ID, LIVE_AREAS, ROUTES, SHELL_READ } from "../web/routes.js";
 import { AREAS } from "./changes.js";
-import { readWebAssets } from "./http/app-shell.js";
+import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
+import { SIDEBAR_AREAS } from "./http/pages.js";
 import { OWNER, start, WEB, type Running } from "./testing/harness.js";
 
 let running: Running | undefined;
@@ -34,7 +35,12 @@ describe("a route that has moved to React", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
     const html = await response.text();
     expect(html).toContain(`<link rel="stylesheet" href="${WEB.style.path}">`);
-    expect(html).toContain('<body><div id="app"></div></body>');
+    expect(html).toContain(`<body><div id="${APP_ROOT_ID}"></div><noscript>`);
+    // A browser that runs no script is told why the page is empty.
+    expect(html).toContain("This page of the console needs JavaScript.");
+    // The same start of the head as a server page: how it is read, and the mark.
+    expect(html).toContain(PAGE_HEAD);
+    expect(await (await browser.get("/roadmap")).text()).toContain(PAGE_HEAD);
     // One script, from the console's own address, and no style or script of the page's own: the content security policy allows neither.
     expect([...html.matchAll(/<script[^>]*>[^<]*/g)].map((match) => match[0])).toEqual([`<script type="module" src="${WEB.script.path}">`]);
     expect(html).not.toMatch(/\sstyle=|<style/);
@@ -107,6 +113,9 @@ describe("the sidebar's read", () => {
   });
 
   it("listens only to areas the console announces", () => {
+    // The React sidebar hears what the server pages' sidebar hears, and plans for the queue's count. A pull request's
+    // checks are left out of both on purpose (pages.ts `SIDEBAR_AREAS`): the count catches up on the minute's read.
+    expect(SHELL_READ.areas).toEqual([...SIDEBAR_AREAS, "plans"]);
     for (const area of [...LIVE_AREAS, ...SHELL_READ.areas, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).areas)]) expect(AREAS).toContain(area);
   });
 });
@@ -143,7 +152,9 @@ describe("reading the bundle at boot", () => {
 
   it("is null without a manifest, and refuses one that names anything but the bundle's files", () => {
     expect(readWebAssets(build(undefined))).toBeNull();
-    expect(() => readWebAssets(build({ script: "../server.mjs", style: "app-EF56GH78.css" }))).toThrow("does not name a script and a stylesheet");
+    for (const script of ["../server.mjs", "/etc/passwd.js", ".hidden.js", "app-AB12CD34.css", "sub/app.js"]) {
+      expect(() => readWebAssets(build({ script, style: "app-EF56GH78.css" }))).toThrow("does not name a script and a stylesheet");
+    }
     expect(() => readWebAssets(build({ script: "app-AB12CD34.js" }))).toThrow("does not name a script and a stylesheet");
   });
 });

@@ -13,8 +13,24 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { APP_ROOT_ID } from "../../web/routes.js";
+import type { Db } from "../db.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
 import { escapeHtml } from "./text.js";
+
+/** What every page of the console starts its `<head>` with, a server page (pages.ts `document`) and the React shell alike: how it is read, and the mark. */
+export const PAGE_HEAD =
+  `<meta charset="utf-8">` +
+  `<meta name="viewport" content="width=device-width, initial-scale=1">` +
+  `<meta name="robots" content="noindex">` +
+  `<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
+  `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">`;
+
+/** How many starts wait for a slot: the Queue's count in the React sidebar. One count, not the whole line (queue.ts `line`), since every open page asks. */
+export async function waitingStarts(db: Db): Promise<number> {
+  const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.agent_queue where state = 'waiting'");
+  return Number(rows[0]?.n ?? 0);
+}
 
 /** The bundle as the server holds it: each file's address and its bytes. */
 export interface WebAssets {
@@ -22,14 +38,15 @@ export interface WebAssets {
   style: { path: string; body: Buffer };
 }
 
-const BUNDLE_FILE = /^app-[A-Z0-9]+\.(?:js|css)$/;
+/** A file of the build's own `assets` directory, whatever the build names it (scripts/build.mjs owns the names): never a path out of it. */
+const plainFile = (name: unknown, ending: string): name is string => typeof name === "string" && /^[A-Za-z0-9._-]+$/.test(name) && name.endsWith(ending) && !name.startsWith(".");
 
 /** Reads the bundle from a build's `assets` directory by its manifest; null where there is none (a build without it does not publish: console-publish.mjs). */
 export function readWebAssets(directory: string): WebAssets | null {
   const manifest = join(directory, "manifest.json");
   if (!existsSync(manifest)) return null;
   const { script, style } = JSON.parse(readFileSync(manifest, "utf8")) as { script?: unknown; style?: unknown };
-  if (typeof script !== "string" || typeof style !== "string" || !BUNDLE_FILE.test(script) || !BUNDLE_FILE.test(style)) {
+  if (!plainFile(script, ".js") || !plainFile(style, ".css")) {
     throw new Error("The pages' manifest does not name a script and a stylesheet.");
   }
   const file = (name: string) => ({ path: `/assets/${name}`, body: readFileSync(join(directory, name)) });
@@ -43,14 +60,13 @@ export function readWebAssets(directory: string): WebAssets | null {
  */
 export function appShell(csrfToken: string, assets: WebAssets): string {
   return (
-    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<meta name="robots" content="noindex">` +
+    `<!doctype html><html lang="en"><head>${PAGE_HEAD}` +
     `<meta name="console-csrf" content="${escapeHtml(csrfToken)}">` +
-    `<title>Frapp Console</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
-    `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">` +
+    `<title>Frapp Console</title>` +
     `<link rel="stylesheet" href="${assets.style.path}">` +
     `<script type="module" src="${assets.script.path}"></script>` +
-    `</head><body><div id="app"></div></body></html>`
+    // A browser that runs no script is told why the page is empty, and where the pages that need none are.
+    `</head><body><div id="${APP_ROOT_ID}"></div>` +
+    `<noscript><p class="note">This page of the console needs JavaScript. <a href="/roadmap">Open the Roadmap</a></p></noscript></body></html>`
   );
 }

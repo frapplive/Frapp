@@ -6,7 +6,7 @@ import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
-import { MARK_PNG_SIZE } from "../mark-raster.js";
+import { PAGE_HEAD } from "./app-shell.js";
 import { meter } from "./charts.js";
 import { markOf } from "./marks.js";
 import type { InvestigateView } from "../investigate-view.js";
@@ -210,11 +210,8 @@ export const status = (kind: Symbol, word: string, until: Date | null = null) =>
 
 function document(title: string, body: string, { script = false, door = false, head = "" }: { script?: boolean; door?: boolean; head?: string } = {}): string {
   return (
-    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<meta name="robots" content="noindex">` +
-    `<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
-    `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">` +
+    `<!doctype html><html lang="en"><head>${PAGE_HEAD}` +
+    `<title>${escapeHtml(title)}</title>` +
     `<link rel="stylesheet" href="/assets/console.css">` +
     (script ? `<script src="/assets/console.js" defer></script>` : "") +
     head +
