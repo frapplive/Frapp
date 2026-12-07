@@ -131,6 +131,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Minutes: an action item posted up for grabs gets its checkbox, ticked once whoever claims it finishes.",
       "A poll that can't post because Polls is off now says why and offers Discard instead of Retry.",
       "Task photos on a busy board all load now, instead of some staying blank.",
+      "A sign in with Google or Apple that went stale now says so and asks you to try again.",
     ],
     web: [
       "A thread reply's reminder, link or notification now opens its thread at that reply.",
