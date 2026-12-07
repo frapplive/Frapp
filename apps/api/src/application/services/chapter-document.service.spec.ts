@@ -1988,6 +1988,26 @@ describe('ChapterDocumentService', () => {
       expect(mockFolderRepo.deleteMovingDocuments).not.toHaveBeenCalled();
     });
 
+    it("answers a missing file and one the member can't see with the same coded 404 (#7165)", async () => {
+      // One code for both, so a hidden file gives no hint it exists, and so
+      // the clients' error reporter can leave the refusal out of Sentry.
+      const coded = {
+        status: 404,
+        response: { code: 'document.not_found', message: 'Document not found' },
+      };
+      mockDocumentRepo.findById.mockResolvedValue(null);
+      await expect(
+        service.findById('doc-x', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject(coded);
+      mockDocumentRepo.findById.mockResolvedValue(inExec);
+      await expect(
+        service.findById('doc-exec', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject(coded);
+      await expect(
+        service.setDocumentPinned('doc-exec', 'ch-1', 'user-1', true),
+      ).rejects.toMatchObject(coded);
+    });
+
     it("answers 404 for deleting, pinning or starring a file the member can't see", async () => {
       mockDocumentRepo.findById.mockResolvedValue(inExec);
       await expect(
