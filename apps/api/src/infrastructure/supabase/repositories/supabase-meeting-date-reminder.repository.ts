@@ -86,6 +86,10 @@ export class SupabaseMeetingDateReminderRepository implements IMeetingDateRemind
     return data ?? [];
   }
 
+  /**
+   * Copied by `scheduled_work_due` (meeting_date_reminders): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async findDue(now: string, limit: number): Promise<MeetingDateReminder[]> {
     const { data, error } = await this.supabase
       .from('meeting_date_reminders')

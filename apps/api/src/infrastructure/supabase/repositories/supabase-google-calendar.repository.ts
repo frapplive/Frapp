@@ -80,6 +80,10 @@ export class SupabaseGoogleCalendarRepository implements IGoogleCalendarReposito
     return data;
   }
 
+  /**
+   * Copied by `scheduled_work_due` (google_calendar): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async deleteExpiredStates(before: Date): Promise<number> {
     const { data, error } = await this.supabase
       .from('google_calendar_oauth_states')
@@ -174,6 +178,10 @@ export class SupabaseGoogleCalendarRepository implements IGoogleCalendarReposito
     return count ?? 0;
   }
 
+  /**
+   * Copied by `scheduled_work_due` (google_calendar): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async claim(
     now: Date,
     limit: number,

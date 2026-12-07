@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { ActivityCardService } from '../../application/services/activity-card.service';
 import { ActivityCardController } from '../../interface/controllers/activity-card.controller';
 import { ActivityLayoutService } from '../../application/services/activity-layout.service';
@@ -63,6 +64,8 @@ import { TaskModule } from '../task/task.module';
   // `ChatBlockService` instance every chat read masks with; `AuthModule` →
   // `USER_REPOSITORY`, for the names on task and hours rows.
   imports: [
+    // The every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
     TaskModule,
     ServiceEntryModule,
     EventModule,

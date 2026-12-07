@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 import {
   CHAT_SCHEDULED_MESSAGE_REPOSITORY,
   type IChatScheduledMessageRepository,
@@ -33,10 +34,13 @@ export class ChatScheduledMessageSweepService {
     @Inject(CHAT_SCHEDULED_MESSAGE_REPOSITORY)
     private readonly repo: IChatScheduledMessageRepository,
     private readonly scheduled: ChatScheduledMessageService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleScheduledMessageSweep(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('chat_scheduled_messages'))) return;
     if (this.running) return;
     this.running = true;
     try {

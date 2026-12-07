@@ -3,6 +3,7 @@ import { CronExpression } from '@nestjs/schedule';
 import { ChatCorpusConsentService } from '../services/corpus/chat-corpus-consent.service';
 import { CorpusIngestService } from '../services/corpus/corpus-ingest.service';
 import { ReportedCron } from './reported-cron.decorator';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 
 /**
  * Once a minute, queues an indexing run for each AI corpus source that
@@ -20,6 +21,7 @@ export class CorpusIndexSweepService {
   constructor(
     private readonly ingest: CorpusIngestService,
     private readonly chatConsent: ChatCorpusConsentService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   /**
@@ -46,6 +48,8 @@ export class CorpusIndexSweepService {
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleCorpusIndexSweep(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('corpus_index'))) return;
     if (this.running) return;
     this.running = true;
     try {

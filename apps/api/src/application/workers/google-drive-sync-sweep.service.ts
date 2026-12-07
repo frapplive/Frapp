@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 import {
   CHAPTER_DRIVE_REPOSITORY,
   type IChapterDriveRepository,
@@ -68,10 +69,13 @@ export class GoogleDriveSyncSweepService {
     @Inject(CHAPTER_DRIVE_LINK_REPOSITORY)
     private readonly linkRepo: IChapterDriveLinkRepository,
     private readonly links: GoogleDriveLinkService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleGoogleDriveSync(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('google_drive_folders'))) return;
     if (this.running) return;
     this.running = true;
     try {
@@ -87,6 +91,8 @@ export class GoogleDriveSyncSweepService {
    */
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleGoogleDriveLinkSync(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('google_drive_links'))) return;
     if (this.runningLinks) return;
     this.runningLinks = true;
     try {

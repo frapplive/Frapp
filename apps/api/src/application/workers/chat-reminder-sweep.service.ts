@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 import { CHAT_MESSAGE_REMINDER_REPOSITORY } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type {
   IChatMessageReminderRepository,
@@ -63,10 +64,13 @@ export class ChatReminderSweepService {
     private readonly channelAccess: ChannelAccessService,
     private readonly chatBlocks: ChatBlockService,
     private readonly notificationService: NotificationService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleReminderSweep(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('chat_reminders'))) return;
     if (this.running) return;
     this.running = true;
     try {
