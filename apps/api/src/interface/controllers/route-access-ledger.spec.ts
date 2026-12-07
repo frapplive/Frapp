@@ -1,12 +1,13 @@
 import { readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { RequestMethod } from '@nestjs/common';
+import { ParseUUIDPipe, RequestMethod } from '@nestjs/common';
 import {
   GUARDS_METADATA,
   METHOD_METADATA,
   PATH_METADATA,
   ROUTE_ARGS_METADATA,
 } from '@nestjs/common/constants';
+import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum';
 import {
   PERMISSIONS_ANY_KEY,
   PERMISSIONS_KEY,
@@ -56,6 +57,8 @@ interface Route {
   permissions: string[];
   /** Route-argument factories the handler's parameters use. */
   argFactories: unknown[];
+  /** The handler's `@Param('<name>', ...pipes)` path params. */
+  params: { name: string; pipes: unknown[] }[];
 }
 
 /** Routes that answer without a signed-in user. */
@@ -194,6 +197,12 @@ const MEMBERSHIP_ONLY_ROUTES: Record<string, string> = {
 };
 
 /** Parameter decorators whose value only `ChapterGuard` sets. */
+/** `Controller.handler:param` id params that are not uuids, with why. */
+const NON_UUID_ID_PARAMS: Record<string, string> = {
+  'GifController.removeFavorite:gifId':
+    "the GIF provider's own id, not a Frapp row",
+};
+
 const CHAPTER_ARGS = {
   CurrentChapterId,
   CurrentMember,
@@ -250,7 +259,10 @@ function collectRoutes(): Route[] {
           ROUTE_ARGS_METADATA,
           controller,
           name,
-        ) ?? {}) as Record<string, { factory?: unknown }>;
+        ) ?? {}) as Record<
+          string,
+          { factory?: unknown; data?: unknown; pipes?: unknown[] }
+        >;
         routes.push({
           key: `${controller.name}.${name}`,
           verb: RequestMethod[verb],
@@ -260,6 +272,14 @@ function collectRoutes(): Route[] {
             ...declaredPermissions(handler),
           ],
           argFactories: Object.values(args).map((arg) => arg.factory),
+          // `@Param` keys read `${RouteParamtypes.PARAM}:<index>`; a custom
+          // decorator such as `@CurrentUser('id')` carries a `data` too.
+          params: Object.entries(args)
+            .filter(([key]) => key.startsWith(`${RouteParamtypes.PARAM}:`))
+            .map(([, arg]) => ({
+              name: String(arg.data),
+              pipes: arg.pipes ?? [],
+            })),
         });
       }
     }
@@ -428,5 +448,34 @@ describe('API route access ledger', () => {
     ];
 
     expect(stale).toEqual([]);
+  });
+
+  // #4621 / #5420: an id that isn't a uuid must be a 400 at the route. Without
+  // the pipe it reaches a uuid-typed Postgres filter, which answers 22P02, and
+  // the member gets a 500 that Sentry reports as an error.
+  it('every id path param is checked as a uuid, or is a listed non-uuid id', () => {
+    const unchecked = routes.flatMap((r) =>
+      r.params
+        .filter((p) => /(^id|Id)$/.test(p.name))
+        .filter((p) => !NON_UUID_ID_PARAMS[`${r.key}:${p.name}`])
+        .filter(
+          (p) =>
+            !p.pipes.some(
+              (pipe) => pipe === ParseUUIDPipe || pipe instanceof ParseUUIDPipe,
+            ),
+        )
+        .map((p) => `${r.key}:${p.name}`),
+    );
+
+    expect(unchecked).toEqual([]);
+  });
+
+  it('the non-uuid id list names only params that still exist', () => {
+    const present = new Set(
+      routes.flatMap((r) => r.params.map((p) => `${r.key}:${p.name}`)),
+    );
+    expect(
+      Object.keys(NON_UUID_ID_PARAMS).filter((key) => !present.has(key)),
+    ).toEqual([]);
   });
 });
