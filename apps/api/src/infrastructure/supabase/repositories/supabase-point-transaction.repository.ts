@@ -11,6 +11,7 @@ import {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { PointTransaction } from '#domain/entities/point-transaction.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchCountedPages } from '../supabase.utils';
 
 @Injectable()
 export class SupabasePointTransactionRepository implements IPointTransactionRepository {
@@ -67,14 +68,24 @@ export class SupabasePointTransactionRepository implements IPointTransactionRepo
     chapterId: string,
     userId: string,
   ): Promise<PointTransaction[]> {
-    const { data, error } = await this.supabase
-      .from('point_transactions')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged: PostgREST caps a response at 1000 rows with no error, and
+    // `PointsService.getUserSummary` sums the balance from this list, so a
+    // member past 1000 transactions saw a wrong balance, not just a short
+    // list. `id` breaks a `created_at` tie (one award's inserts share `now()`),
+    // so the order is total across pages.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('point_transactions')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .eq('user_id', userId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async leaderboard(

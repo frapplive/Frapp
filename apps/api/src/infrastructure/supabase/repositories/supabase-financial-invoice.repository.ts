@@ -53,14 +53,20 @@ export class SupabaseFinancialInvoiceRepository implements IFinancialInvoiceRepo
     userId: string,
     chapterId: string,
   ): Promise<FinancialInvoice[]> {
-    const { data, error } = await this.supabase
-      .from('financial_invoices')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('chapter_id', chapterId)
-      .order('created_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged like `findByChapter`: one member's billing history only grows.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('financial_invoices')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('user_id', userId)
+          .eq('chapter_id', chapterId)
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async findOverdue(
@@ -71,15 +77,23 @@ export class SupabaseFinancialInvoiceRepository implements IFinancialInvoiceRepo
     const cutoff = new Date(Date.now() - graceDays * 24 * 60 * 60 * 1000)
       .toISOString()
       .split('T')[0];
-    const { data, error } = await this.supabase
-      .from('financial_invoices')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .eq('status', 'OPEN')
-      .lt('due_date', cutoff)
-      .order('due_date', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged: a cut list here hides overdue invoices from the officers chasing
+    // them. `id` breaks a `due_date` tie (a dues run gives every member the
+    // same date), so the order is total across pages.
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('financial_invoices')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .eq('status', 'OPEN')
+          .lt('due_date', cutoff)
+          .order('due_date', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return rows;
   }
 
   async create(
