@@ -9,6 +9,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Share } from "react-native";
 import { ReduceMotion } from "react-native-reanimated";
 import type { ChapterDirectoryResult } from "@repo/hooks";
+import {
+  CHAPTER_NAME_MAX_LENGTH,
+  CHAPTER_UNIVERSITY_MAX_LENGTH,
+} from "@repo/validation";
 import { signetDarkTokens } from "@repo/theme/signet";
 import { FrappThemeProvider } from "@/lib/theme";
 import { drawnText } from "@/test/screen-text";
@@ -1461,6 +1465,18 @@ describe("chapter setup — identity fields", () => {
     const last = field(root, "Founded");
     expect(last.props.returnKeyType).toBe("done");
     expect(last.props.maxLength).toBe(4);
+  });
+
+  it("stops Organization and School at the API's limits (#5399)", async () => {
+    const root = await renderWithFocus();
+    await pickRow(root, "Sigma Phi Epsilon");
+    await press(root, "Edit details");
+    expect(field(root, "Organization").props.maxLength).toBe(
+      CHAPTER_NAME_MAX_LENGTH,
+    );
+    expect(field(root, "School").props.maxLength).toBe(
+      CHAPTER_UNIVERSITY_MAX_LENGTH,
+    );
   });
 
   it("skips the letters field for an organization that hides its letters", async () => {

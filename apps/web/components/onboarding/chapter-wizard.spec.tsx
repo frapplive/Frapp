@@ -137,6 +137,10 @@ import {
 } from "@repo/hooks/chapter-identity";
 import { ChapterWizard } from "./chapter-wizard";
 import { downscaleImage } from "@/lib/downscale-image";
+import {
+  CHAPTER_NAME_MAX_LENGTH,
+  CHAPTER_UNIVERSITY_MAX_LENGTH,
+} from "@repo/validation";
 import { DISPLAY_STEP_TITLE } from "./display-step";
 import { setChatDensity } from "@/lib/chat/chat-density";
 
@@ -220,6 +224,18 @@ describe("ChapterWizard legal acceptance gate", () => {
 
     fireEvent.click(screen.getByRole("checkbox"));
     expect(createButton.disabled).toBe(false);
+  });
+
+  it("stops the name and university at the API's limits (#5399)", () => {
+    render(<ChapterWizard onComplete={() => {}} />);
+    gotoIdentityStep();
+    expect(
+      screen.getByLabelText("Chapter / organization name"),
+    ).toHaveAttribute("maxLength", String(CHAPTER_NAME_MAX_LENGTH));
+    expect(screen.getByLabelText("University")).toHaveAttribute(
+      "maxLength",
+      String(CHAPTER_UNIVERSITY_MAX_LENGTH),
+    );
   });
 
   it("links to the Terms, Privacy, and FERPA pages", () => {

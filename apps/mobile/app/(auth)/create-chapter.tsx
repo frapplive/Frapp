@@ -34,7 +34,9 @@ import {
 } from "@repo/org-archetypes";
 import { SignetTokens } from "@repo/theme/signet";
 import {
+  CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
+  CHAPTER_UNIVERSITY_MAX_LENGTH,
   FRAPP_AI_COPY,
   resolveChapterMark,
 } from "@repo/validation";
@@ -1136,6 +1138,7 @@ function ConfirmStep({
         }
         placeholder="Sigma Phi Epsilon"
         autoCapitalize="words"
+        maxLength={CHAPTER_NAME_MAX_LENGTH}
         styles={styles}
         {...chain("name")}
       />
@@ -1145,6 +1148,7 @@ function ConfirmStep({
         onChangeText={(value) => set("university", value)}
         placeholder="University of California, Los Angeles"
         autoCapitalize="words"
+        maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
         styles={styles}
         {...chain("university")}
       />

@@ -43,7 +43,9 @@ import {
 } from "@repo/hooks";
 import {
   CHAPTER_BILLING_BETA_OFF,
+  CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
+  CHAPTER_UNIVERSITY_MAX_LENGTH,
   EVERYONE_ROLE_NAME,
   acceptAttribute,
   resolveChapterMark,
@@ -741,6 +743,7 @@ function IdentityStep({
               onChange(withOrgName(identity, e.target.value, !isManual))
             }
             placeholder="Sigma Phi Epsilon"
+            maxLength={CHAPTER_NAME_MAX_LENGTH}
             required
           />
         </div>
@@ -751,6 +754,7 @@ function IdentityStep({
             value={identity.university}
             onChange={(e) => set("university", e.target.value)}
             placeholder="University of California, Los Angeles"
+            maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
             required
           />
         </div>
