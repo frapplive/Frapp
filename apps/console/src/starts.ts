@@ -29,6 +29,7 @@ import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
+import { sessionIdIn } from "./session-key.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -1206,9 +1207,10 @@ export function createStarts({
           may_queue: boolean | null;
           by_session: string | null;
           session_id: string | null;
+          session_url: string | null;
           given_back_at: Stamp | null;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, given_back_at from console.agent_starts where id = $1 for update",
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at from console.agent_starts where id = $1 for update",
           [id],
         );
         const row = rows[0];
@@ -1228,11 +1230,15 @@ export function createStarts({
           if (!session) throw new NotValid("This call carries no session, so it cannot take an investigation. Start the connection again.");
           if (!row.bound_session) {
             // Only the session Anthropic started for it binds it: not the session that asked for it, and not one whose
-            // checked-in link names another Claude session. A session with no link yet is taken at its word, as an answer's is.
+            // checked-in link names another Claude session. Links are compared by the `session_…` id both carry, as the
+            // queue's tie does (queue.ts OTHER_SESSION). Anthropic usually answers a start with a `cse_…` id and page, which
+            // name no `session_…` id and so can never match an agent's `…/code/session_…` link (#7355): then the first
+            // session that is not the asker binds it. A session with no link yet is taken at its word, as an answer's is.
             const { rows: own } = await tx.query<{ link: string | null }>("select session_link as link from console.agent_sessions where id = $1", [session]);
-            const link = own[0]?.link ?? null;
+            const mine = sessionIdIn(own[0]?.link ?? null);
+            const its = sessionIdIn(row.session_url ?? row.session_id);
             if (session === row.by_session) throw new NotValid(`Start ${id} was asked for by this session; the session it started takes it.`);
-            if (row.session_id && link && !link.includes(row.session_id)) throw new NotValid(`Start ${id} belongs to another Claude session.`);
+            if (mine && its && mine !== its) throw new NotValid(`Start ${id} belongs to another Claude session.`);
           }
           if (row.bound_session && row.bound_session !== session) throw new NotValid(`Start ${id} was already taken by another session.`);
           if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
