@@ -101,7 +101,7 @@ jobs:
       # `continue-on-error`) answers 'true', so the job runs rather than skips;
       # on a PR the failure fails `changes` instead, and on a push the steps skip
       # and the jobs' push arm runs them anyway.
-      pglite: ${{ steps.filter.outputs.pglite == 'true' || steps.filter.outcome == 'failure' }}
+      pglite: ${{ steps.filter.outputs.pglite == 'true' || github.event.pull_request.changed_files > 3000 || steps.filter.outcome == 'failure' }}
       # The developer console and its machine script (#6610).
       console: ${{ steps.filter.outputs.console == 'true' || steps.filter.outcome == 'failure' }}
       # The audit runs only when the lockfile, a manifest or the gate itself
