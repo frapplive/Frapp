@@ -181,6 +181,78 @@ describe('fetchAllPages', () => {
   });
 });
 
+describe('fetchAllPages with a count on the first page (#5756)', () => {
+  /** Answers each window in turn, with `total` on whichever call asked for it. */
+  function countingPager(total: number, pages: string[][]) {
+    const calls: Array<[number, number, boolean]> = [];
+    let index = 0;
+    const page = (from: number, to: number, withCount: boolean) => {
+      calls.push([from, to, withCount]);
+      return Promise.resolve({
+        data: pages[index++] ?? [],
+        error: null,
+        count: withCount ? total : null,
+      });
+    };
+    return { page, calls };
+  }
+
+  it('reads a list that fits one page in one request', async () => {
+    const { page, calls } = countingPager(30, [rows(30)]);
+
+    const result = await fetchAllPages(page, { pageSize: 100 });
+
+    expect(result).toHaveLength(30);
+    expect(calls).toEqual([[0, 99, true]]);
+  });
+
+  it('reads a full page that holds every row in one request', async () => {
+    const { page, calls } = countingPager(100, [rows(100)]);
+
+    expect(await fetchAllPages(page, { pageSize: 100 })).toHaveLength(100);
+    expect(calls).toEqual([[0, 99, true]]);
+  });
+
+  it('pages past a server cap to an empty page, counting only the first', async () => {
+    // A cap of 40 under a page size of 100: the short first page is not the
+    // end, because the count says 85 rows match.
+    const { page, calls } = countingPager(85, [rows(40), rows(40), rows(5)]);
+
+    const result = await fetchAllPages(page, { pageSize: 100 });
+
+    expect(result).toHaveLength(85);
+    expect(calls).toEqual([
+      [0, 99, true],
+      [40, 139, false],
+      [80, 179, false],
+      [85, 184, false],
+    ]);
+  });
+
+  it("does not stop at the first page's count once it reads past it", async () => {
+    // Rows added between pages shift the window. The read runs to an empty
+    // page and keeps them, where stopping at the count of 50 would drop one.
+    const { page, calls } = countingPager(50, [rows(40), rows(11, 's')]);
+
+    const result = await fetchAllPages(page, { pageSize: 40 });
+
+    expect(result).toHaveLength(51);
+    expect(calls).toHaveLength(3);
+  });
+
+  it('asks for no count under a limit', async () => {
+    const { page, calls } = countingPager(500, [rows(20)]);
+
+    const result = await fetchAllPages(page, { pageSize: 100, limit: 50 });
+
+    expect(result).toHaveLength(20);
+    expect(calls).toEqual([
+      [0, 49, false],
+      [20, 49, false],
+    ]);
+  });
+});
+
 describe('fetchCountedPages', () => {
   /** Answers like `pager`, with the total on whichever call asked for it. */
   function countedPager<T>(total: number, pages: T[][]) {

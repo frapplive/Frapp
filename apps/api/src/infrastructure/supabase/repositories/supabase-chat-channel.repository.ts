@@ -92,10 +92,13 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     // no error, and a gate missed here is a permission string reissued to a
     // role that then reads a channel nobody chose for it.
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chat_channels')
-          .select('id, required_permissions')
+          .select(
+            'id, required_permissions',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('chapter_id', chapterId)
           .eq('type', 'ROLE_GATED')
           .order('id', { ascending: true })

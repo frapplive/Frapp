@@ -245,10 +245,13 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
     // channels, and a re-map (which replaces the set from this read) would
     // delete them.
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('discord_import_channels')
-          .select('*, discord_imports!inner(chapter_id)')
+          .select(
+            '*, discord_imports!inner(chapter_id)',
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('import_id', importId)
           .eq('discord_imports.chapter_id', chapterId)
           // `position` then name. Upload-path rows all sit at the default 0, so
@@ -482,10 +485,10 @@ export class SupabaseDiscordImportRepository implements IDiscordImportRepository
     // message lands with an under-counted `attachment_count` on an import the
     // admin was told succeeded. That is the failure this paging removes.
     return fetchAllPages<DiscordImportFile>(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('discord_import_files')
-          .select('*')
+          .select('*', withCount ? { count: 'exact' } : undefined)
           .eq('import_id', importId)
           .eq('chapter_id', chapterId)
           .order('part_index', { ascending: true })

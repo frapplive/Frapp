@@ -57,10 +57,10 @@ export class SupabaseAiConsentRepository implements IAiConsentRepository {
     // (#5511).
     const [chapters, off] = await Promise.all([
       fetchAllPages<{ id: string }>(
-        (from, to) =>
+        (from, to, withCount) =>
           this.supabase
             .from('chapters')
-            .select('id')
+            .select('id', withCount ? { count: 'exact' } : undefined)
             .order('id')
             .range(from, to),
         { pageSize: 500 },
@@ -78,10 +78,10 @@ export class SupabaseAiConsentRepository implements IAiConsentRepository {
     value: boolean,
   ): Promise<string[]> {
     const rows = await fetchAllPages<{ chapter_id: string }>(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chapter_ai_settings')
-          .select('chapter_id')
+          .select('chapter_id', withCount ? { count: 'exact' } : undefined)
           .eq(column, value)
           .order('chapter_id')
           .range(from, to),

@@ -63,10 +63,10 @@ export class SupabaseNotificationPreferenceRepository implements INotificationPr
     const pages = await Promise.all(
       chunkIds(userIds).map((chunk) =>
         fetchAllPages<NotificationPreference>(
-          (from, to) =>
+          (from, to, withCount) =>
             this.supabase
               .from('notification_preferences')
-              .select('*')
+              .select('*', withCount ? { count: 'exact' } : undefined)
               .in('user_id', chunk)
               .eq('chapter_id', chapterId)
               .eq('category', category)

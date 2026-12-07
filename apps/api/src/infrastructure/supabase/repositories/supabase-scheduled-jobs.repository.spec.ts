@@ -381,6 +381,7 @@ describe('SupabaseScheduledJobsRepository', () => {
 
       expect(supabase.builder.select).toHaveBeenCalledWith(
         'id, channel_id, expires_at:metadata->>expires_at, chat_channels!chat_messages_channel_id_fkey!inner(chapter_id)',
+        { count: 'exact' },
       );
     });
 
@@ -480,6 +481,7 @@ describe('SupabaseScheduledJobsRepository', () => {
       // it has to be read as text too.
       expect(supabase.builder.select).toHaveBeenCalledWith(
         'id, seed:branding->colors->>accent',
+        { count: 'exact' },
       );
       expect(supabase.builder.or).toHaveBeenCalledWith(
         'theme_palette_engine_version.is.null,theme_palette_engine_version.lt.3',
