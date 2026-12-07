@@ -507,7 +507,7 @@ describe('mentionRoleViews', () => {
           { tiers: [tier('t-members', 'Members', 3)] },
         ).find((view) => view.kind === 'tier');
 
-      // Off (the default): @Members is officers-only, as @everyone is.
+      // Switched off: @Members is officers-only, as @everyone is.
       expect(members_(false)).toMatchObject({
         open_to_all: false,
         member_ids: ['u1', 'u2', 'u3', 'u4'],
@@ -528,7 +528,7 @@ describe('mentionRoleViews', () => {
           { tiers: [tier('t-members', 'Members', 3)] },
         ).find((view) => view.kind === 'tier');
 
-      // The old Everyone row: @Members stays officers-only while it is.
+      // The old Everyone row: @Members is officers-only while it is off.
       expect(members_(false)?.open_to_all).toBe(false);
       expect(members_(true)?.open_to_all).toBe(true);
     });

@@ -697,6 +697,9 @@ const HOURS_RECORDED_ROW_NOTE =
 const TASK_UNCONFIRMED_WARNING =
   "Couldn't confirm the task was created. Check the task board before you create it again.";
 
+const EVENT_UNCONFIRMED_WARNING =
+  "Couldn't confirm the event was created. Check the calendar before you create it again.";
+
 const HOURS_UNCONFIRMED_WARNING =
   "Couldn't confirm the hours were logged. Check your service hours on your profile before you log them again.";
 
@@ -1154,8 +1157,10 @@ export interface EventInput {
 /**
  * Create an event and post its card in `channelId`: the write `/event` makes,
  * shared with web's + card (#3983) so the two can't drift. A `loading`
- * placeholder until the card's echo, dropped on a refusal, and the durable
- * `recorded` row when the event committed without its card.
+ * placeholder until the card's echo, dropped on a refusal or a lost answer,
+ * and the durable `recorded` row when the event committed without its card.
+ * A lost answer (a transport failure or a non-definitive status) reads as
+ * unconfirmed, never failed, as `postTask`'s does.
  */
 export async function postEvent(
   ctx: ChatActionContext,
@@ -1185,13 +1190,24 @@ export async function postEvent(
       },
     });
     // `/event` has no server-side dedupe, so a gateway 502/504 read as
-    // success would strand a placeholder that invites a duplicating retry.
+    // success would strand a placeholder that invites a duplicating retry,
+    // and read as a refusal it invites the same retry from a form that kept
+    // its draft. Like `/task`, a lost answer reads as unconfirmed (#7090).
     const data = result.data as CardPostedResponse | undefined;
-    if (!responseStatus(result).ok) {
+    const { status, ok } = responseStatus(result);
+    if (!ok) {
       card.failed();
+      if (!isTerminalStatus(status)) {
+        return {
+          ok: true,
+          unconfirmed: true,
+          warning: EVENT_UNCONFIRMED_WARNING,
+        };
+      }
       return {
         ok: false,
         error: apiErrorMessage(result.error, "Couldn't create event"),
+        cause: result.error,
       };
     }
     if (data?.card_posted === false) {
@@ -1200,7 +1216,7 @@ export async function postEvent(
     }
   } catch {
     card.failed();
-    return { ok: false, error: "Couldn't reach the events service" };
+    return { ok: true, unconfirmed: true, warning: EVENT_UNCONFIRMED_WARNING };
   }
 
   // Success: the server posts the `event` card (same client_message_id); the

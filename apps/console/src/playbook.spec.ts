@@ -58,6 +58,7 @@ function contextFor(db: Db, who: typeof A, workingOn: number | null = null, at =
     publicUrl: "https://console.test",
     people: [],
     starts: null,
+    queue: null,
     cards: null,
     acts: null,
     writing: () => Promise.resolve({ can: false, why: "not connected" }),

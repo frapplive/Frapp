@@ -9,6 +9,13 @@ import type {
   TaskInput,
 } from "@repo/chat-core/dispatch";
 import {
+  checkTaskDraft,
+  emptyTaskDraft,
+  postFromForm,
+  type CreateFormSinks,
+  type TaskDraft,
+} from "@repo/chat-core/create-form";
+import {
   checkEventQuickDraft,
   eventEndFollowing,
   eventQuickDraftFrom,
@@ -64,12 +71,6 @@ export type CreatePosts = {
   }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
   event: (input: EventInput) => Promise<DispatchResult>;
   task: (input: TaskInput) => Promise<DispatchResult>;
-};
-
-type TaskDraft = {
-  title: string;
-  assigneeId: string | null;
-  due: string | null;
 };
 
 const TITLE_CLASS =
@@ -379,32 +380,16 @@ function PollForm({
 }
 
 /**
- * A post through `postEvent` or `postTask`, read as today's plus reads it:
- * a refusal keeps the form open and says why; a write that committed with
- * a lost card, or whose answer was lost, closes the form and says so, so
- * nobody makes it twice. A throw comes from cache bookkeeping after the
- * request went out, so it reads as unconfirmed, never as failed.
+ * Where a form's post reports a throw and says what stays until closed:
+ * Sentry, and a lasting toast. `postFromForm` (chat-core, shared with the
+ * phone) reads the answer.
  */
-async function postFromForm(
-  form: "event" | "task",
-  post: () => Promise<DispatchResult>,
-  unconfirmed: string,
-): Promise<string | null> {
-  let result: DispatchResult;
-  try {
-    result = await post();
-  } catch (error) {
-    Sentry.captureException(error, { tags: { plus_menu_form: form } });
-    result = { ok: true, unconfirmed: true };
-  }
-  if (!result.ok) return result.error || CREATE_CARD_WORDS.postFailed;
-  // Neither can be pieced together later, so each stays until closed.
-  if (result.unconfirmed) {
-    toast({ line: result.warning ?? unconfirmed, lasting: true });
-  } else if (result.warning) {
-    toast({ line: result.warning, lasting: true });
-  }
-  return null;
+function formSinks(form: "event" | "task"): CreateFormSinks {
+  return {
+    report: (error) =>
+      Sentry.captureException(error, { tags: { plus_menu_form: form } }),
+    lasting: (line) => toast({ line, lasting: true }),
+  };
 }
 
 function EventForm({
@@ -429,9 +414,9 @@ function EventForm({
     if (!checked.ok || unmet || paid.loading) return;
     void kept.send(() =>
       postFromForm(
-        "event",
         () => post(checked.input),
         CREATE_CARD_WORDS.eventUnconfirmed,
+        formSinks("event"),
       ),
     );
   };
@@ -505,19 +490,16 @@ function TaskForm({
   const kept = useCreateDraft<TaskDraft>(
     { ...form, onDone: form.onClose },
     "task",
-    () => ({
-      title: "",
-      assigneeId: null,
-      due: null,
-    }),
+    emptyTaskDraft,
   );
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
   const titleRef = useFocusFirst();
-  const names = useMemberDisplayNames();
+  // The hook answers a fresh object each render; its fields are stable.
+  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const people = useMemo(
     (): PickerOption<string>[] =>
-      Object.entries(names.byId)
+      Object.entries(byId)
         .map(([id, name]) => ({ id, name }))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map(({ id, name }) => ({
@@ -526,33 +508,26 @@ function TaskForm({
           lead: (
             <Face
               name={name}
-              src={names.avatarFor(id)}
-              tint={names.avatarTintFor(id)}
+              src={avatarFor(id)}
+              tint={avatarTintFor(id)}
               size="small"
             />
           ),
         })),
-    [names, form.viewerId],
+    [byId, avatarFor, avatarTintFor, form.viewerId],
   );
   const paid = usePaidWriteHold();
-  const title = draft.title.trim();
+  const checked = checkTaskDraft(draft);
   // A task is a paid write (#841), as an event is.
-  const unmet =
-    paid.hold ??
-    (!title
-      ? CREATE_CARD_WORDS.needsTaskName
-      : !draft.assigneeId
-        ? CREATE_CARD_WORDS.needsAssignee
-        : null);
+  const unmet = paid.hold ?? (checked.ok ? null : checked.problem);
 
   const submit = () => {
-    const assignee = draft.assigneeId;
-    if (unmet || paid.loading || !assignee) return;
+    if (!checked.ok || unmet || paid.loading) return;
     void kept.send(() =>
       postFromForm(
-        "task",
-        () => post({ title, assignee_id: assignee, due_date: draft.due }),
+        () => post(checked.input),
         CREATE_CARD_WORDS.taskUnconfirmed,
+        formSinks("task"),
       ),
     );
   };

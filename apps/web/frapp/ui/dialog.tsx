@@ -5,6 +5,10 @@ import { useRef, type ReactNode } from "react";
 import { cn } from "./cn";
 import { useLayerHost } from "./layer-host";
 
+/** The dimmed, softly blurred window under a dialog or a viewer. */
+export const SCRIM_CLASS =
+  "fr:fixed fr:inset-0 fr:z-scrim fr:bg-scrim fr:backdrop-blur-scrim fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none";
+
 /**
  * A dialog: centred, for a short question (rename, confirm, discard, "Ask to
  * be excused"). It opens on the thing to do: a title, at most one muted line,
@@ -59,7 +63,7 @@ export function Dialog({
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal container={host}>
-        <RadixDialog.Overlay className="fr:fixed fr:inset-0 fr:z-scrim fr:bg-scrim fr:backdrop-blur-scrim fr:transition-opacity fr:duration-standard fr:starting:opacity-hidden fr:motion-reduce:transition-none" />
+        <RadixDialog.Overlay className={SCRIM_CLASS} />
         <RadixDialog.Content
           aria-describedby={undefined}
           onOpenAutoFocus={() => {

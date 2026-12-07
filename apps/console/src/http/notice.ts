@@ -44,6 +44,8 @@ export const NOTICES = {
   started: { done: "Started {start}", again: "Already started {start}" },
   fix_started: { done: "{start}", again: "Already {start}" },
   investigate_started: { done: "{start}", again: "Already {start}" },
+  queued: { done: "Waiting in line for a free slot on #N", again: "Already waiting in line on #N" },
+  queue_cancelled: { done: "Taken out of the line", again: "Already out of the line" },
   test_started: { done: "Test agent started in {account}", again: "Test agent already started in {account}" },
   test_failed: { done: "The test agent did not start in {account}. Its row says why.", again: "The test agent did not start in {account}. Its row says why." },
   address_stored: { done: "Start address stored", again: "Start address already stored" },

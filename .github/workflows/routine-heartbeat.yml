@@ -7,8 +7,9 @@ name: Routine heartbeat
 # even for a session that stopped before doing its job (#2358). Each routine
 # ends its run by commenting a run record on the heartbeat issue; this job
 # raises one `incident` alert when a routine's latest scheduled run left no
-# record or a `stopped` one, and closes it when every routine's latest run is
-# `done`.
+# record or a `stopped` one, or when the `sandbox=` values on its last two
+# runs' records both say its cloud sandbox wasn't up (#5600), and closes it
+# when none of those holds.
 #
 # 19:20 UTC is after the last routine of the day (Beta Watch, 12:07 UTC) has
 # had its daylight-saving hour and run allowance (the script's DST_SHIFT_MS and

@@ -7,7 +7,7 @@
  *
  * A plan is posted with a card (starts.ts writes the two in one step). An
  * option that `builds` is the yes to that plan's words: picking it starts
- * the build through `starts.start`, with the guards that has for every
+ * the build through the start queue (queue.ts) and `starts.start`, with the guards that has for every
  * build (one plan's words, a replaced plan refused, the session that asked
  * refused). Any other answer starts nothing, and the plan stays waiting on
  * its issue. The build reads what was picked, and any words typed, with its
@@ -21,7 +21,8 @@ import { audit, type Actor } from "./audit.js";
 import type { Db } from "./db.js";
 import { clean as withoutControls, NotAllowed, NotValid } from "./github-act.js";
 import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
-import { NotStarted, notStartable, type PlanCard, type Starts } from "./starts.js";
+import type { Queue } from "./queue.js";
+import { NotStarted, notStartable, type PlanCard } from "./starts.js";
 import { item as readItem } from "./work.js";
 
 type CardOption = PlanCard["options"][number];
@@ -261,6 +262,8 @@ interface Answered {
   card: Card;
   /** The build the answer started, when it started one. */
   started: { id: number; account: string } | null;
+  /** The build the answer put in the start queue, when no slot was free (#7018): it starts on its own when one frees. */
+  queued: { row: number; place: number } | null;
 }
 
 export interface Cards {
@@ -362,7 +365,7 @@ const toCard = (row: CardRecord): Card => ({
   returned: row.returned_start === null || row.returned_start === undefined ? null : { start: Number(row.returned_start), account: row.returned_account },
 });
 
-export function createCards({ db, starts, now = () => new Date() }: { db: Db; starts: Pick<Starts, "start">; now?: () => Date }): Cards {
+export function createCards({ db, queue, now = () => new Date() }: { db: Db; queue: Pick<Queue, "add">; now?: () => Date }): Cards {
   const get = async (id: number): Promise<Card | null> => {
     const { rows } = await db.query<CardRecord>(`${CARD_SELECT}where c.id = $1`, [id]);
     return rows[0] ? toCard(rows[0]) : null;
@@ -417,14 +420,15 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
         "update console.agent_cards set state = 'answered', answer_option = $2, answer_text = $3, answered_by_github_id = $4, answered_by_login = $5, answered_at = $6 where id = $1 and state = 'open' returning id",
         [id, option, text, by.githubId, by.login, at],
       );
-      if (!rows.length) return { done: false, card: (await get(id)) ?? card, started: null };
+      if (!rows.length) return { done: false, card: (await get(id)) ?? card, started: null, queued: null };
 
       let started: Answered["started"] = null;
+      let queued: Answered["queued"] = null;
       if (builds) {
         try {
           // In the account that wrote the plan when it can be started now (not at its limit, and picking up starts: #7087), else the one
           // the console would choose, as the issue's page does for "any free account": one press should not fail on which account is free.
-          const made = await starts.start({
+          const placed = await queue.add({
             kind: "build",
             issue: card.issue,
             plan: card.planId,
@@ -433,7 +437,9 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
             by: { githubId: by.githubId, login: by.login },
             ...(by.agent ? { agent: by.agent } : {}),
           });
-          started = { id: made.id, account: made.account };
+          // A yes with no free slot waits in the start queue (#7018): the card stays answered, and the build starts when a slot frees.
+          if (placed.state === "started") started = { id: placed.started.id, account: placed.started.account };
+          else queued = { row: placed.row, place: placed.place };
         } catch (error) {
           // No build was started by this press, so its answer is taken back, and whoever pressed is told why. The card
           // is open again only while its plan still waits. A plan replaced meanwhile withdraws it, and one built
@@ -448,8 +454,8 @@ export function createCards({ db, starts, now = () => new Date() }: { db: Db; st
           throw error;
         }
       }
-      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null });
-      return { done: true, card: (await get(id)) ?? card, started };
+      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
+      return { done: true, card: (await get(id)) ?? card, started, queued };
     },
   };
 }

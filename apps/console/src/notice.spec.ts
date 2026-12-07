@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards } from "./cards.js";
+import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
 import { reportGap } from "./gaps.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
@@ -183,7 +184,7 @@ async function desk() {
   await starts.steps(tested.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
   const asked = await postMessage(db, { githubId: OWNER.id, login: OWNER.login }, { channel: "dev", text: "@Claude asked while the prompt was old" }, NOON);
   await markAnswer(db, asked.id, { problem: "Account A's task runs an older prompt." });
-  createCards({ db, starts, now: () => NOON });
+  createCards({ db, queue: createQueue({ db, starts, now: () => NOON }), now: () => NOON });
   const card = { question: "Build the plan for #4?", options: [{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }], reason: "" };
   await starts.planPosted(4, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" }, card);
   const { gap } = await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "reading errors", couldGoOn: true, issue: 1 }, NOON);
@@ -192,6 +193,13 @@ async function desk() {
     "insert into console.sentry_errors (sentry_id, short_id, title, project, level, status, first_seen, last_seen, events, users, web_url, seen_new_at, updated_at) values ('4242', 'CONSOLE-1', 'TypeError: x is undefined', 'console', 'error', 'unresolved', $1, $1, 3, 1, 'https://frapp-live.sentry.io/issues/4242/', $1, $1)",
     [NOON],
   );
+
+  // A plan waiting in the start queue until an issue that never closes does, for Cancel (#7018).
+  const { rows: line } = await db.query<{ id: string | number }>(
+    "insert into console.agent_queue (kind, issue, by_github_id, by_login, after_issue, position, state) values ('plan', 4, $1, $2, 999, 0, 'waiting') returning id",
+    [OWNER.id, OWNER.login],
+  );
+  const waiting = Number(line[0]?.id);
 
   running = await start({ db, now: () => NOON, copy: () => ({ webhookSecret: "secret", copy, app: github.app }), fire, startKey: () => KEY });
   const browser = running.browser();
@@ -202,7 +210,7 @@ async function desk() {
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
-  return { db, github, browser, post, fired, gap: gap.id, lesson, connection, asked: asked.id, csrf };
+  return { db, github, browser, post, fired, gap: gap.id, lesson, connection, asked: asked.id, waiting, csrf };
 }
 
 /** The code a location carries, and whether the frame knows it. */
@@ -214,7 +222,7 @@ describe("every POST route a person presses", () => {
    * Each route, in an order that leaves the next one something to do, with the
    * code its redirect carries. Sign out is left out: it lands on the sign-in page.
    */
-  const ROUTES = (ids: { gap: number; lesson: number; connection: number; asked: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
+  const ROUTES = (ids: { gap: number; lesson: number; connection: number; asked: number; waiting: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
     { name: "file an issue", path: "/issues/new", form: { title: "A new one", text: "", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" }, code: "filed" },
     { name: "comment", path: "/issues/1/comment", form: { text: "Seen." }, code: "commented" },
     { name: "set the priority", path: "/issues/1/priority", form: { priority: "P1" }, code: "priority_set" },
@@ -224,6 +232,8 @@ describe("every POST route a person presses", () => {
     { name: "file a new error", path: "/errors/4242/file", form: {}, code: "error_filed" },
     { name: "ask @Claude again", path: `/hub/dev/${ids.asked}/ask`, form: {}, code: "asked_again" },
     { name: "save the stall settings", path: "/settings/stalls", form: { flag_hours: "6", release_hours: "24" }, code: "settings_saved" },
+    { name: "save the start queue's At a time", path: "/settings/queue", form: { at_a_time: "4" }, code: "settings_saved" },
+    { name: "cancel a start waiting in line", path: `/queue/${ids.waiting}/cancel`, form: { back: "/issues/4" }, code: "queue_cancelled" },
     // Before the address is stored again: a fix is read from get_start, so it needs a task proven to call it.
     { name: "fix a pull request's conflicts", path: "/pulls/5/fix", form: { back: "/pulls" }, code: "fix_started" },
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },

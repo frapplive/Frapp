@@ -207,6 +207,7 @@ describe("migrations", () => {
         "console.agent_messages",
         "console.agent_notes",
         "console.agent_plans",
+        "console.agent_queue",
         "console.agent_sessions",
         "console.agent_start_addresses",
         "console.agent_starts",

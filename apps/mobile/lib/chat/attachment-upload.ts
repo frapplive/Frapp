@@ -4,6 +4,7 @@ import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
 import { describeChatPhoto } from "./photo-preview";
+import { trackUpload } from "@/lib/uploads-in-flight";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
 import {
@@ -737,7 +738,7 @@ export async function pickImages(
  * PUT a picked photo to a freshly minted signed URL. Never throws: a refused
  * mint or a failed PUT comes back as a sentence.
  */
-export async function uploadPickedImage(
+async function uploadPickedImageUntracked(
   image: PickedImage,
   requestUploadUrl: RequestSignedUpload,
   /**
@@ -798,6 +799,16 @@ export async function uploadPickedImage(
   }
 }
 
+/**
+ * The mint, the PUT and the preview copy, as one upload. Counted as an upload until it settles, so Restart to update
+ * waits for it (`lib/uploads-in-flight.ts`, #7103).
+ */
+export function uploadPickedImage(
+  ...args: Parameters<typeof uploadPickedImageUntracked>
+): ReturnType<typeof uploadPickedImageUntracked> {
+  return trackUpload(() => uploadPickedImageUntracked(...args));
+}
+
 /** PUT the file at `uri` to a signed upload URL; true on a 2xx. */
 async function putFile(
   signedUrl: string,
@@ -824,24 +835,6 @@ async function putFile(
   return response.status >= 200 && response.status < 300;
 }
 
-/**
- * Pick one photo from the library and PUT it to a freshly minted signed URL:
- * the pipeline the profile photo and the chapter logo
- * ({@link pickUploadAndConfirmImage}) share. It is {@link pickImage} then
- * {@link uploadPickedImage}, and like both it never throws. Chat picks several
- * at once ({@link pickChatPhotos}) and uploads each in the background
- * ({@link uploadChatPhoto}); all of them share `launchLibrary`,
- * `preparePickedAsset` and {@link uploadPickedImage}, so a fix to a step there
- * reaches every caller.
- */
-async function pickAndUploadImage(
-  options: ImageUploadOptions,
-): Promise<ImageUploadResult> {
-  const picked = await pickImage(options);
-  if (picked.status !== "picked") return picked;
-  return uploadPickedImage(picked.image, options.requestUploadUrl);
-}
-
 /** How a pick, upload and confirm ended. */
 export type ConfirmedImageResult =
   | { status: "cancelled" }
@@ -849,8 +842,8 @@ export type ConfirmedImageResult =
   | { status: "refused"; reason: string };
 
 /**
- * {@link pickAndUploadImage}, then `confirm` the uploaded path: the whole flow
- * for an image that replaces one thing, the profile photo
+ * {@link pickImage}, {@link uploadPickedImage}, then `confirm` the uploaded
+ * path: the whole flow for an image that replaces one thing, the profile photo
  * (`lib/more/profile-photo.ts`) and the chapter logo
  * (`lib/onboarding/chapter-wizard/chapter-logo.ts`). Never rejects; a refused
  * confirm reads as `uploadFailureReason`'s sentence.
@@ -861,14 +854,23 @@ export async function pickUploadAndConfirmImage(
   },
 ): Promise<ConfirmedImageResult> {
   const { confirm, ...upload } = options;
-  const result = await pickAndUploadImage(upload);
-  if (result.status !== "uploaded") return result;
-  try {
-    await confirm(result.image.storagePath);
-    return { status: "updated" };
-  } catch (err) {
-    return { status: "refused", reason: uploadFailureReason(err) };
-  }
+  const picked = await pickImage(upload);
+  if (picked.status !== "picked") return picked;
+  // The upload and its confirm count as one, so Restart to update waits
+  // for the confirm too (#7103).
+  return trackUpload(async () => {
+    const result = await uploadPickedImage(
+      picked.image,
+      upload.requestUploadUrl,
+    );
+    if (result.status !== "uploaded") return result;
+    try {
+      await confirm(result.image.storagePath);
+      return { status: "updated" };
+    } catch (err) {
+      return { status: "refused", reason: uploadFailureReason(err) };
+    }
+  });
 }
 
 /** The most photos one chat pick stages: one message's limit, as on web. */

@@ -15,6 +15,7 @@ import { eyebrowStyle } from "@/components/eyebrow";
 import { ListRow, ListSection } from "@/components/list-section";
 import { openItemMenu } from "@/components/item-actions-menu";
 import { uploadPickedImageGated, type GateCopy } from "@/lib/chat/gated-upload";
+import { trackUpload } from "@/lib/uploads-in-flight";
 import {
   canPickFiles,
   pickDocumentFile,
@@ -84,12 +85,15 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
         if (mounted.current) setFailure(put.reason);
         return;
       }
-      await confirmUpload.mutateAsync({
-        filename: picked.image.filename,
-        content_type: put.image.contentType,
-        size_bytes: put.image.byteSize,
-        storage_path: put.image.storagePath,
-      });
+      // Counted like the upload, so Restart to update waits for it (#7103).
+      await trackUpload(() =>
+        confirmUpload.mutateAsync({
+          filename: picked.image.filename,
+          content_type: put.image.contentType,
+          size_bytes: put.image.byteSize,
+          storage_path: put.image.storagePath,
+        }),
+      );
     } catch (error) {
       if (mounted.current) {
         setFailure(errorCopy(error, MINUTES_FILE_COPY.uploadFailed));

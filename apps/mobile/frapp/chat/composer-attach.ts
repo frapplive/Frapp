@@ -191,9 +191,9 @@ export function useComposerAttach(
  * What the plus's form rows read for one channel, by the context web's
  * conversation passes: the board's rows (`PLUS_MENU_CREATE_ROWS`), the
  * member's role (`plusCreateForms`), the chapter's modules and the
- * connection. Only the forms the phone has built yet are offered
- * (`PHONE_CREATE_ROWS`). The form screen reads the same, so a form reached
- * any other way than its row is held by the same rules (#7037).
+ * connection: Poll, Event and Task, as web's (#7090, step 4g3). The form
+ * screen reads the same, so a form reached any other way than its row is
+ * held by the same rules (#7037).
  */
 export function usePlusCreateContext(): PlusCreateContext {
   const { isOffline } = useConnection();
@@ -202,9 +202,7 @@ export function usePlusCreateContext(): PlusCreateContext {
     readonly string[] | undefined;
   const modules = useChapterModules();
   return {
-    rows: PLUS_MENU_CREATE_ROWS.filter((row) =>
-      PHONE_CREATE_ROWS.includes(row),
-    ),
+    rows: PLUS_MENU_CREATE_ROWS,
     forms: plusCreateForms(permissions, permissionsRead.isError),
     moduleStatus: modules.status,
     isModuleEnabled: modules.isEnabled,
@@ -232,9 +230,6 @@ function useComposerCreate(
   if (!onOpen) return null;
   return { context, drafts, onOpen };
 }
-
-/** The plus's forms built on the phone so far: Event and Task are 4g3. */
-const PHONE_CREATE_ROWS: readonly CreateKind[] = ["poll"];
 
 /**
  * A thread's reply plus (#7037, step 4g2): a GIF is all it holds, so the

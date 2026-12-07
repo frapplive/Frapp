@@ -74,10 +74,10 @@ export type ComposerSend = {
  * pressed") opens a small menu over it, not a sheet: Photo and GIF, in
  * web's order and words. Photos wait above the field, going up at once,
  * and Send waits for them, as on web; a GIF opens its own sheet and sends
- * as its own message. Poll follows (#7037, step 4g2; Event and Task in
- * 4g3), by the shared `plusMenuModel`: greyed with its reason, or marked
- * "Draft" while its form keeps one, and opening its form pushed over the
- * conversation. Where a GIF is all the plus holds (a thread's reply), the
+ * as its own message. Poll, Event and Task follow (#7037 and #7090,
+ * steps 4g2 and 4g3), by the shared `plusMenuModel`: greyed with its
+ * reason, or marked "Draft" while its form keeps one, and opening its form
+ * pushed over the conversation. Where a GIF is all the plus holds (a thread's reply), the
  * plus opens the picker itself rather than a menu of one, as web's does.
  *
  * `@` mentions a person or a role and `+` links an event, task or document

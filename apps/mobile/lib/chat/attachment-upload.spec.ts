@@ -13,12 +13,15 @@ import {
   takeChatPhotoFor,
   takeImage,
   CAMERA_COPY,
+  pickUploadAndConfirmImage,
+  uploadPickedImage,
   uploadChatPhoto,
   type RequestUploadUrl,
   safeBasename,
   uploadFailureReason,
 } from "./attachment-upload";
 import { describeChatPhoto } from "./photo-preview";
+import { uploadsInFlight } from "@/lib/uploads-in-flight";
 
 // The size, placeholder and preview copy are `photo-preview.spec.ts`'s; here
 // only how the upload carries them. Nothing described unless a test says so.
@@ -1121,5 +1124,54 @@ describe("chat's camera note and recoverChatPhotos (Android, #6464)", () => {
     }
     picker.getPendingResultAsync.mockRejectedValueOnce(new Error("boom"));
     expect(await recoverChatPhotos("c1", memory(note("c1")))).toBeNull();
+  });
+});
+
+// Restart to update waits while this counts (#7103): the mint, the PUT and,
+// for a photo that replaces one thing, its confirm.
+describe("counting uploads in flight", () => {
+  const IMAGE = {
+    uri: "file:///photo.jpg",
+    filename: "photo.jpg",
+    contentType: "image/jpeg",
+    byteSize: 2048,
+  };
+
+  it("counts an upload from its mint to the end of its PUT", async () => {
+    const seen: number[] = [];
+    const mint = vi.fn(async () => {
+      seen.push(uploadsInFlight());
+      return TICKET;
+    });
+    fs.uploadAsync.mockImplementation((async () => {
+      seen.push(uploadsInFlight());
+      return { status: 200, body: "" };
+    }) as never);
+    const result = await uploadPickedImage(IMAGE, mint);
+    expect(result.status).toBe("uploaded");
+    expect(seen).toEqual([1, 1]);
+    expect(uploadsInFlight()).toBe(0);
+  });
+
+  it("keeps a profile photo counted through its confirm", async () => {
+    grantedLibrary();
+    picked({
+      uri: "file:///photo.jpg",
+      fileName: "photo.jpg",
+      mimeType: "image/jpeg",
+      fileSize: 2048,
+    });
+    let duringConfirm = -1;
+    const result = await pickUploadAndConfirmImage({
+      kind: "image",
+      requestUploadUrl: vi.fn().mockResolvedValue(TICKET),
+      confirm: async () => {
+        duringConfirm = uploadsInFlight();
+      },
+      copy: { askAccess: "a", settingsAccess: "s", type: "t", size: "z" },
+    });
+    expect(result).toEqual({ status: "updated" });
+    expect(duringConfirm).toBeGreaterThan(0);
+    expect(uploadsInFlight()).toBe(0);
   });
 });

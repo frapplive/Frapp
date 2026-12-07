@@ -236,14 +236,24 @@ whatever its outcome, ends with one record the repository can see:
 3. **`stopped`** means the run ended before doing its job: the sandbox failed to come up, a
    protected resource blocked it, or a guard turned the run's main
    writes off. Post the record before your run report.
-4. **One record per run**, manual runs included. It is exempt from rule 6's comment-once, because
+4. **A routine that runs in the cloud sandbox** (Weekly Upkeep, today) appends the sandbox's
+   bringup state to the record line as ` sandbox=<state>`, copied verbatim from what
+   `node scripts/ci/sandbox-state.mjs` prints when the run ends (the script's header says what each
+   value means), never written by hand: `routine-run: v1 routine=weekly-upkeep outcome=done sandbox=done`.
+   It reports the sentinel, not the run's verdict, so it goes on a `done` record too. From
+   2026-10-05 to 2026-10-28 Hygiene Scan, now a Weekly Upkeep phase, recorded `done` at least 12
+   times with the sandbox down and only the second line saying so, and nothing alerted
+   ([#5600](https://github.com/frapplive/Frapp/issues/5600)).
+5. **One record per run**, manual runs included. It is exempt from rule 6's comment-once, because
    each run is new information. Never post one for a run you didn't make, or to clear an alert.
 
 Without the GitHub MCP, or in a session that couldn't load its skill (and so never read this
 rule), no record is posted, and the missing record is the signal. Never post one any other way:
 `gh` or REST under the owner's token would read as a real record. The daily
 **Routine heartbeat** workflow reads these comments and raises an `incident` alert when a routine's
-latest scheduled run has no record or a `stopped` one; the rules are in
+latest scheduled run has no record or a `stopped` one, or when the `sandbox=` values on the records
+of its last two scheduled runs both say the sandbox wasn't up; the rules, including which values
+count as down, are in
 [`scripts/ci/routine-heartbeat.mjs`](../../scripts/ci/routine-heartbeat.mjs), and the alert's row is
 in [`alert-routing.md`](../ops/alert-routing.md#automated-github-issue-alerts). Only
 comments from the owner's account count, because the repository is public.

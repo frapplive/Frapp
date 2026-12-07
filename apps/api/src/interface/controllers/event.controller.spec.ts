@@ -9,9 +9,14 @@ describe('EventController.getOne', () => {
       .fn()
       .mockResolvedValue({ id: 'evt-1', chapter_id: 'ch-1', name: 'Meeting' });
     const checkInNeedsCode = jest.fn().mockResolvedValue(true);
+    const organizerPowers = jest.fn().mockResolvedValue({
+      can_take_attendance: true,
+      can_decide_excuses: false,
+    });
     const controller = new EventController({
       findById,
       checkInNeedsCode,
+      organizerPowers,
     } as unknown as EventService);
 
     await expect(controller.getOne('ch-1', 'evt-1', 'user-1')).resolves.toEqual(
@@ -20,11 +25,19 @@ describe('EventController.getOne', () => {
         chapter_id: 'ch-1',
         name: 'Meeting',
         check_in_needs_code: true,
+        can_take_attendance: true,
+        can_decide_excuses: false,
       },
     );
     expect(findById).toHaveBeenCalledWith('evt-1', 'ch-1', 'user-1');
     expect(checkInNeedsCode).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'evt-1', chapter_id: 'ch-1' }),
+      'user-1',
+    );
+    // #7000: who takes attendance comes from the server's one rule.
+    expect(organizerPowers).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'evt-1' }),
+      'ch-1',
       'user-1',
     );
   });

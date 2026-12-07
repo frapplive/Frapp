@@ -1,9 +1,11 @@
+import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
   BadRequestException,
+  Logger,
 } from '@nestjs/common';
 import { MAX_UPLOAD_BYTES } from '@repo/validation';
 import { ChapterDocumentService } from './chapter-document.service';
@@ -37,6 +39,13 @@ import {
   CLEAN_PHOTO,
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
+
+jest.mock('@sentry/nestjs', () => ({
+  captureException: jest.fn(() => 'event-exception'),
+  captureMessage: jest.fn(() => 'event-message'),
+}));
+
+const captureException = jest.mocked(Sentry.captureException);
 
 describe('ChapterDocumentService', () => {
   let service: ChapterDocumentService;
@@ -1089,6 +1098,46 @@ describe('ChapterDocumentService', () => {
         baseDocument.storage_path,
       );
       expect(mockDocumentRepo.delete).toHaveBeenCalledWith('doc-1', 'ch-1');
+      // #3526: the row goes before its file, so a failed row delete never
+      // leaves a listed document pointing at a deleted object.
+      expect(mockDocumentRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
+        mockStorageProvider.deleteFile.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('keeps the file when the row delete fails', async () => {
+      mockDocumentRepo.findById.mockResolvedValue(baseDocument);
+      mockDocumentRepo.delete.mockRejectedValue(new Error('PostgREST down'));
+
+      await expect(service.delete('doc-1', 'ch-1', 'user-1')).rejects.toThrow(
+        'PostgREST down',
+      );
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
+    });
+
+    it('still succeeds, and reports, when storage refuses the file delete', async () => {
+      captureException.mockClear();
+      mockDocumentRepo.findById.mockResolvedValue(baseDocument);
+      mockDocumentRepo.delete.mockResolvedValue();
+      mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
+      const warn = jest
+        .spyOn(Logger.prototype, 'warn')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        service.delete('doc-1', 'ch-1', 'user-1'),
+      ).resolves.toBeUndefined();
+      expect(mockDocumentRepo.delete).toHaveBeenCalledWith('doc-1', 'ch-1');
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining("Document delete doc-1: couldn't delete"),
+      );
+      // Reported, not only logged: nothing in the app retries it.
+      expect(captureException).toHaveBeenCalledTimes(1);
+      expect(captureException.mock.calls[0]?.[1]).toMatchObject({
+        level: 'warning',
+        tags: { caught_at: 'document-file-delete' },
+      });
+      warn.mockRestore();
     });
 
     it('should throw NotFoundException when document not found', async () => {
@@ -1097,6 +1146,8 @@ describe('ChapterDocumentService', () => {
       await expect(service.delete('doc-x', 'ch-1', 'user-1')).rejects.toThrow(
         NotFoundException,
       );
+      expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
 
     it('refuses a copy of a Google Drive file, which Drive owns (#5157)', async () => {

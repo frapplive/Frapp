@@ -236,7 +236,11 @@ function SentMessage({
           <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
         ) : null}
         {message.attachment_count > 0 ? (
-          <MessageFiles message={message} confirmed={confirmed} />
+          <MessageFiles
+            message={message}
+            confirmed={confirmed}
+            sender={author}
+          />
         ) : null}
         {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
         {message.gif ? <Gif gif={message.gif} /> : null}

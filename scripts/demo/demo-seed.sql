@@ -129,9 +129,8 @@ VALUES
  ('c0ffee00-0000-4000-8000-0000000000a6', 'c0ffee00-0000-4000-8000-000000000001', 'New Member',     'c0ffee00-0000-4000-8000-0000000000b4', '{}', ARRAY['members:view','ai:use','backwork:upload'], true, 6, 'NEW_MEMBER', NULL),
  ('c0ffee00-0000-4000-8000-0000000000a7', 'c0ffee00-0000-4000-8000-000000000001', 'Alumni',         NULL, '{"members:view": true, "alumni:post": true}', ARRAY['members:view','alumni:post'], true, 7, 'ALUMNI', '#A9B4C2');
 
--- The Everyone role (once Member, #4191): `@everyone` is for officers until a
--- chapter opens it, as a chapter created today is seeded.
-UPDATE roles SET mentionable = false WHERE id = 'c0ffee00-0000-4000-8000-0000000000a5';
+-- The base role keeps its `@` switch on (the column's default), as a chapter
+-- created today is seeded: any member may ping it and its tier (#7107).
 
 -- ── People ───────────────────────────────────────────────────────────────────
 -- 26 invented members. Roster #1, the president, is the one real login.
