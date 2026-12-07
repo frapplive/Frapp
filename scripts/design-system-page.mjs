@@ -297,6 +297,41 @@ const KNOWN_GROUPS = [
   "float",
   "scrollbar",
 ];
+/**
+ * The `size` keys the page lists as Layout: the window, its panes and the
+ * floating layers' widths. Every other size is a control's, a row's or a
+ * mark's, and stays in Size.
+ */
+const LAYOUT_SIZES = new Set([
+  "windowInset",
+  "paneGap",
+  "panePad",
+  "paneHeader",
+  "paneHeaderCompact",
+  "sidebar",
+  "sidebarRail",
+  "windowNarrow",
+  "windowRail",
+  "titleStrip",
+  "paneNarrow",
+  "screenInset",
+  "notifications",
+  "notificationsTall",
+  "search",
+  "searchList",
+  "menu",
+  "popover",
+  "hoverWord",
+  "dialog",
+  "dialogWide",
+  "dialogPhone",
+  "toast",
+  "listPane",
+  "boardColumn",
+  "sidePane",
+  "pickerList",
+]);
+
 /** The glass keys that are colours, and the name `frapp.css` gives each. */
 const GLASS_COLOURS = { fill: "chrome-glass", fillSolid: "chrome-glass-solid", edge: "chrome-glass-edge" };
 /**
@@ -427,8 +462,10 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     });
   });
 
-  const family = (block, prefix, cssPrefix, format, phoneName = block) =>
-    inOrder(tokens[block]).map(([key, value]) => ({
+  const family = (block, prefix, cssPrefix, format, phoneName = block, keep = () => true) =>
+    inOrder(tokens[block])
+      .filter(([key]) => keep(key))
+      .map(([key, value]) => ({
       name: `${prefix}-${kebab(key)}`,
       value: format(value, key),
       usage: usage(block, key, `${cssPrefix}-${cssKey(key)}`, `${phoneName}${index(key)}`),
@@ -465,7 +502,10 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
         usage: usage("shadow", key, `--shadow-${cssKey(key)}`, `elevation("${key}")`),
       })),
     },
-    size: { tokens: family("size", "size", "--spacing", px) },
+    // Sizes outgrew one family (the type shows at most 60 tokens in one), so
+    // the window's, panes' and floating layers' widths are their own.
+    size: { tokens: family("size", "size", "--spacing", px, "size", (key) => !LAYOUT_SIZES.has(key)) },
+    layout: { tokens: family("size", "size", "--spacing", px, "size", (key) => LAYOUT_SIZES.has(key)) },
     weight: { tokens: family("fontWeight", "weight", "--font-weight", String) },
     layer: { tokens: family("layer", "layer", "--z-index", String) },
     opacity: { tokens: family("opacity", "opacity", "--opacity", String) },

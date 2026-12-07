@@ -54,7 +54,7 @@ const COLOUR = new RegExp(
 test("every family the page lists is a list of tokens, and there are no more than it shows", () => {
   assert.deepEqual(
     families.map(([family]) => family),
-    ["color", "spacing", "radius", "shadow", "size", "weight", "layer", "opacity"],
+    ["color", "spacing", "radius", "shadow", "size", "layout", "weight", "layer", "opacity"],
   );
   // format.md: at most 12 families, 600 colours, 60 tokens in any other family.
   for (const [family, value] of families) {
