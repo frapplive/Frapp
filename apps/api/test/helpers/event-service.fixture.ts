@@ -67,6 +67,7 @@ export const baseEvent: Event = {
 export async function createEventServiceFixture() {
   const mockEventRepo: jest.Mocked<IEventRepository> = {
     findById: jest.fn(),
+    findByClientMessageId: jest.fn().mockResolvedValue(null),
     findByChapter: jest.fn(),
     findByIds: jest.fn(),
     readActivityEvents: jest.fn(),

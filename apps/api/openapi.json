@@ -36514,6 +36514,11 @@
             "maximum": 120,
             "description": "Minutes before start_time that check-in opens; it closes 15 minutes after end_time."
           },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
+          },
           "event_type_id": {
             "type": "string",
             "format": "uuid",
@@ -36739,6 +36744,11 @@
             "minimum": 0,
             "maximum": 120,
             "description": "Minutes before start_time that check-in opens; it closes 15 minutes after end_time."
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "event_type_id": {
             "type": "string",
@@ -36975,7 +36985,7 @@
           },
           "client_message_id": {
             "type": "string",
-            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field."
+            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made (the chat card is asked for again) and writes nothing new; on a event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one."
           }
         },
         "required": [
@@ -37153,6 +37163,11 @@
             "minimum": 0,
             "maximum": 120,
             "description": "Minutes before start_time that check-in opens; it closes 15 minutes after end_time."
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "event_type_id": {
             "type": "string",
@@ -39810,6 +39825,11 @@
             "type": "string",
             "nullable": true
           },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/service-entries` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -39941,7 +39961,7 @@
           },
           "client_message_id": {
             "type": "string",
-            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Not a server-side dedupe key for the entry: a replay without `proof_path` creates a duplicate entry (one with it returns the entry already saved, see `proof_path`). The card itself is deduplicated on it."
+            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the entry, it answers with the entry already made (the chat card is asked for again) and writes nothing new; on a entry another member made it answers `409`. A retry after a lost answer must reuse it; a new entry needs a new one. A resend with `proof_path` and no key is still matched on the path (see `proof_path`)."
           }
         },
         "required": [
@@ -39978,6 +39998,11 @@
           "proof_path": {
             "type": "string",
             "nullable": true
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/service-entries` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "status": {
             "type": "string",
@@ -40448,7 +40473,7 @@
           },
           "client_message_id": {
             "type": "string",
-            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`."
+            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the task, it answers with the task already made (the chat card is asked for again) and writes nothing new; on a task another member made it answers `409`. A retry after a lost answer must reuse it; a new task needs a new one. A task for everyone refuses it."
           }
         },
         "required": [
@@ -40655,6 +40680,11 @@
           "fixed_deadline": {
             "type": "boolean",
             "description": "A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee."
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/tasks` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "reminder_count": {
             "type": "number",

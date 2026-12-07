@@ -152,11 +152,17 @@ A lost answer, or a write whose card didn't post, closes the sheet and says so i
   They have no replay path and drop the placeholder on any HTTP error.
   `/event` reports every one as a failure, including an empty-body gateway 5xx.
   `/task` and `/hours` report only a definitive refusal (a 4xx from the origin, `isDefinitiveClientError`) as one;
-  a transport failure, a 5xx, or a 408/499/460 reads as unconfirmed (`ok: true, unconfirmed`, with a "check before you do it again" notice), because neither route dedupes and the + menu's form keeps its draft, so a "failed" there is one click from a duplicate ([#3865](https://github.com/pdcarlson/Frapp/issues/3865)).
-  - **Only `/points` is retry-safe on the server.**
-    The four heavy commands share a dispatch shape but no longer share a retry contract: `POST /v1/points/adjust` dedupes on `client_message_id` against a partial unique index ([`points.md`](../points.md) § Anti-Fraud), while `POST /v1/tasks`, `POST /v1/events` and `POST /v1/service-entries` have **no** server-side dedupe at all, so a replay there creates a duplicate task, event, or service entry.
-    Do not add retry — or an outbox path — to the shared dispatcher on the strength of the paragraph above; `/task`, `/event` and `/hours` need their own idempotency first.
-    Note that `/points` now _does_ reuse its id on an explicit retry (#1733), so its dedupe path is live in the product and must not be treated as dead code; `/task`, `/event` and `/hours` still mint a fresh id per dispatch, which is the only thing making their lack of dedupe safe.
+  a transport failure, a 5xx, or a 408/499/460 reads as unconfirmed (`ok: true, unconfirmed`, with a "check before you do it again" notice), because the + menu's form keeps its draft, so a "failed" there is one click from a duplicate ([#3865](https://github.com/pdcarlson/Frapp/issues/3865)).
+  - **All four heavy commands' routes now dedupe on `client_message_id`; only `/points` replays it yet.**
+    `POST /v1/points/adjust` dedupes on `client_message_id` against a partial unique index ([`points.md`](../points.md) § Anti-Fraud).
+    Since [#3984](https://github.com/pdcarlson/Frapp/issues/3984), `POST /v1/tasks`, `POST /v1/events` and `POST /v1/service-entries` do too: each row keeps the key of the create that made it (`client_message_id`, a partial unique index on `(chapter_id, client_message_id)` per table), and a create carrying a key the chapter already holds answers with that row and writes nothing new.
+    A repeating task keeps the key on its first copy and an event series on its head; their other copies carry none.
+    The key matches only a row the same member made (`created_by`, or a service entry's `user_id`); on anyone else's it answers `409`, as points does for a mismatched adjustment.
+    The member's own row answers whatever the repeat's other fields say: a resend carries what was saved.
+    A repeat tells nobody again (no assignment, approver or event push, no created-listener) and asks for the chat card again, which `idx_chat_messages_dedupe` makes a no-op when the first one posted and a second try when it didn't, reporting `card_posted` as a first attempt does.
+    Two creates with one key that race past the lookup meet the index, and the loser answers with the winner's row.
+    The clients haven't caught up: `/task`, `/event` and `/hours` still mint a fresh id per dispatch, so nothing replays a key on them yet, and the lost-answer rules above stand until they do (the rest of #3984).
+    Note that `/points` _does_ reuse its id on an explicit retry (#1733), so its dedupe path is live in the product and must not be treated as dead code.
 - A plain text message (no leading slash) goes through the same `POST /v1/channels/:id/messages` as `kind="text"`.
 - **`/<vocab> add`** is a fifth heavy command with the same `card_posted` three-way contract as `/hours` (`POST /v1/rush/candidates`, no server-side dedupe, drop the placeholder on any HTTP error), except that every HTTP error reads as a failure, as `/event`'s do.
   **`vote` and `bid` are not heavy** — they POST with no placeholder; the existing candidate card live-updates via GET.

@@ -950,6 +950,8 @@ export interface Database {
           p_attachments?: FrappLink[];
           /** Since `20261126033214` (#6096). */
           p_fixed_deadline?: boolean;
+          /** Since `20261207142226` (#3984): the key goes on the first copy. */
+          p_client_message_id?: string | null;
         };
         Returns: Task[];
       };

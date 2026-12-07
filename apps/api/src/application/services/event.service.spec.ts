@@ -1,5 +1,10 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import { Event } from '#domain/entities/event.entity';
 import {
   baseEvent,
@@ -535,6 +540,82 @@ describe('EventService', () => {
         expect(result).toEqual(targetedEvent);
         expect(mockMemberRepo.findByUserAndChapter).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('create with an idempotency key (#3984)', () => {
+    const KEY = '22222222-2222-4222-8222-222222222222';
+    const keyedCreate = () =>
+      service.create({
+        chapter_id: 'ch-1',
+        name: 'Chapter Meeting',
+        start_time: baseEvent.start_time,
+        end_time: baseEvent.end_time,
+        created_by: 'user-officer',
+        client_message_id: KEY,
+      });
+
+    beforeEach(() => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+    });
+
+    it('writes the key on the event it makes', async () => {
+      mockEventRepo.create.mockResolvedValue(baseEvent);
+
+      await keyedCreate();
+
+      expect(mockEventRepo.findByClientMessageId).toHaveBeenCalledWith(
+        'ch-1',
+        KEY,
+      );
+      expect(mockEventRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ client_message_id: KEY }),
+      );
+    });
+
+    it('answers a repeat with the event it made, writing nothing and running no listener', async () => {
+      const made = {
+        ...baseEvent,
+        created_by: 'user-officer',
+        client_message_id: KEY,
+      };
+      mockEventRepo.findByClientMessageId.mockResolvedValue(made);
+      const heard: string[] = [];
+      service.onCreated(async (_chapterId, event) => {
+        heard.push(event.id);
+      });
+
+      await expect(keyedCreate()).resolves.toEqual(made);
+      expect(mockEventRepo.create).not.toHaveBeenCalled();
+      expect(heard).toEqual([]);
+    });
+
+    it('refuses a key on an event someone else made with a 409', async () => {
+      mockEventRepo.findByClientMessageId.mockResolvedValue({
+        ...baseEvent,
+        created_by: 'someone-else',
+        client_message_id: KEY,
+      });
+
+      await expect(keyedCreate()).rejects.toThrow(ConflictException);
+      expect(mockEventRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('answers the loser of a race for one key with the winner', async () => {
+      const made = {
+        ...baseEvent,
+        id: 'event-winner',
+        created_by: 'user-officer',
+        client_message_id: KEY,
+      };
+      mockEventRepo.findByClientMessageId
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(made);
+      mockEventRepo.create.mockRejectedValue(
+        new CreateKeyTakenError('events', 'ch-1', KEY),
+      );
+
+      await expect(keyedCreate()).resolves.toEqual(made);
     });
   });
 

@@ -76,6 +76,8 @@ import {
   type EventAttachment,
 } from '@repo/validation';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
+import { replayFor } from './create-replay';
 import type {
   CreateEventInput,
   CreateEventResult,
@@ -447,6 +449,13 @@ export class EventService {
     rawInput: CreateEventInput,
     requestZone?: string | null,
   ): Promise<CreateEventResult> {
+    // A create sent again with its idempotency key, because its answer never
+    // arrived, is answered with the event it made and writes nothing (#3984).
+    // Two creates with one key that both miss this read meet the unique index
+    // at the insert below.
+    const keyed = await this.keyedEvent(rawInput);
+    if (keyed) return this.answerKeyedCreate(rawInput, keyed);
+
     // A dated event's bounds are the request zone's midnights (#6098).
     const when = resolveCreateTiming(rawInput, requestZone);
     const start = new Date(when.start_time);
@@ -541,42 +550,57 @@ export class EventService {
     const attachments =
       (await this.attachmentsFor(input.attachments, input.chapter_id)) ?? [];
 
-    const parent = await this.eventRepo.create({
-      chapter_id: input.chapter_id,
-      name: input.name,
-      description: input.description ?? null,
-      location: input.location ?? null,
-      ...when,
-      is_tentative: input.is_tentative ?? false,
-      calendar_only: input.calendar_only ?? false,
-      // A member's is 0 already (`withoutRequirements`), and so is a
-      // calendar-only event's (`calendarOnlyShape`).
-      point_value: input.point_value ?? 10,
-      is_mandatory: input.is_mandatory ?? false,
-      recurrence_rule: input.recurrence_rule ?? null,
-      parent_event_id: null,
-      // A tier in a list is kept in `attendance_picks`; the database fills the
-      // role lists from it, and `others_invited` is written out
-      // (`attendanceCreate`).
-      ...attendanceCreate({
-        ...input,
-        others_invited: others_invited ?? undefined,
-      }),
-      required_user_ids: people.required_user_ids ?? [],
-      optional_user_ids: people.optional_user_ids ?? [],
-      excluded_user_ids: people.excluded_user_ids ?? [],
-      notes: input.notes ?? null,
-      // This first meeting's own; the series' other meetings start with
-      // none (#4934).
-      agenda,
-      attachments,
-      check_in_zone: normalizeCheckInZone(input.check_in_zone) ?? null,
-      check_in_zone_name: input.check_in_zone_name ?? null,
-      check_in_opens_minutes:
-        input.check_in_opens_minutes ?? DEFAULT_CHECK_IN_OPENS_MINUTES,
-      event_type_id: input.event_type_id ?? null,
-      created_by: input.created_by ?? null,
-    });
+    let parent: Event;
+    try {
+      parent = await this.eventRepo.create({
+        chapter_id: input.chapter_id,
+        name: input.name,
+        description: input.description ?? null,
+        location: input.location ?? null,
+        ...when,
+        is_tentative: input.is_tentative ?? false,
+        calendar_only: input.calendar_only ?? false,
+        // A member's is 0 already (`withoutRequirements`), and so is a
+        // calendar-only event's (`calendarOnlyShape`).
+        point_value: input.point_value ?? 10,
+        is_mandatory: input.is_mandatory ?? false,
+        recurrence_rule: input.recurrence_rule ?? null,
+        parent_event_id: null,
+        // A tier in a list is kept in `attendance_picks`; the database fills the
+        // role lists from it, and `others_invited` is written out
+        // (`attendanceCreate`).
+        ...attendanceCreate({
+          ...input,
+          others_invited: others_invited ?? undefined,
+        }),
+        required_user_ids: people.required_user_ids ?? [],
+        optional_user_ids: people.optional_user_ids ?? [],
+        excluded_user_ids: people.excluded_user_ids ?? [],
+        notes: input.notes ?? null,
+        // This first meeting's own; the series' other meetings start with
+        // none (#4934).
+        agenda,
+        attachments,
+        check_in_zone: normalizeCheckInZone(input.check_in_zone) ?? null,
+        check_in_zone_name: input.check_in_zone_name ?? null,
+        check_in_opens_minutes:
+          input.check_in_opens_minutes ?? DEFAULT_CHECK_IN_OPENS_MINUTES,
+        event_type_id: input.event_type_id ?? null,
+        created_by: input.created_by ?? null,
+        // The series head only: its occurrences are written with none.
+        ...(input.client_message_id
+          ? { client_message_id: input.client_message_id }
+          : {}),
+      });
+    } catch (error) {
+      // Two creates with one key raced past `keyedEvent`; the loser answers
+      // with the winner's event. None readable means it was deleted between
+      // the insert and the read, and the original error is the honest answer.
+      if (!(error instanceof CreateKeyTakenError)) throw error;
+      const raced = await this.keyedEvent(input);
+      if (!raced) throw error;
+      return this.answerKeyedCreate(input, raced);
+    }
 
     if (parent.recurrence_rule) {
       // The occurrences go in as one insert. If it fails, take the whole
@@ -650,6 +674,39 @@ export class EventService {
     return cardPosted === undefined
       ? parent
       : { ...parent, card_posted: cardPosted };
+  }
+
+  /**
+   * The event this request's idempotency key already made, or null; a 409
+   * when the key is on an event someone else made (`replayFor`, #3984).
+   */
+  private async keyedEvent(input: CreateEventInput): Promise<Event | null> {
+    if (!input.client_message_id) return null;
+    return replayFor(
+      await this.eventRepo.findByClientMessageId(
+        input.chapter_id,
+        input.client_message_id,
+      ),
+      (event) => event.created_by,
+      input.created_by,
+      'event',
+    );
+  }
+
+  /**
+   * Answer a create its key already made with that event. Nobody is told
+   * again and no listener runs again; the chat card is asked for again, which
+   * `sendMessage` dedupes on `client_message_id`, so a card that posted is
+   * found and one that failed gets its second try.
+   */
+  private async answerKeyedCreate(
+    input: CreateEventInput,
+    event: Event,
+  ): Promise<CreateEventResult> {
+    const cardPosted = await this.announcements.tryPostEventCard(input, event);
+    return cardPosted === undefined
+      ? event
+      : { ...event, card_posted: cardPosted };
   }
 
   /**

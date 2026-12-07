@@ -1251,7 +1251,7 @@ export function eventCardOutcomeCopy(
  * `client_message_id`, which the server's card reconciles by Realtime echo;
  * `failed()` drops it when the create is refused; `lost()` turns it into the
  * durable `recorded` row when the event committed but its card didn't post
- * (`card_posted: false`), since `POST /v1/events` has no dedupe and the toast
+ * (`card_posted: false`), since the form never resends its key (#3984) and the toast
  * alone is evictable.
  */
 export interface EventCardTrack {

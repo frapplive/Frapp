@@ -101,6 +101,14 @@ export interface ITaskRepository {
     since: { dueFrom: string; createdFrom: string },
   ): Promise<Task[]>;
   create(data: Partial<Task>): Promise<Task>;
+  /**
+   * The task the create carrying this idempotency key made in the chapter,
+   * or null (#3984).
+   */
+  findByClientMessageId(
+    chapterId: string,
+    clientMessageId: string,
+  ): Promise<Task | null>;
   update(id: string, chapterId: string, data: Partial<Task>): Promise<Task>;
   /**
    * Set who follows every copy of a group task (#5473), confirmed ones too,
@@ -349,6 +357,8 @@ export interface CreateTaskSeriesInput {
   attachments: FrappLink[];
   /** A fixed deadline on every copy (#6096). */
   fixed_deadline?: boolean;
+  /** The create's idempotency key, kept on the first copy only (#3984). */
+  client_message_id?: string | null;
 }
 
 /** What {@link ITaskRepository.createGroup} writes (#4295 step 3). */

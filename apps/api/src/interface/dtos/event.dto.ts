@@ -489,7 +489,7 @@ export class CreateEventDto {
 
   @ApiPropertyOptional({
     description:
-      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field.',
+      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made (the chat card is asked for again) and writes nothing new; on a event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one.',
   })
   @IsOptional()
   @IsUUID()
@@ -667,6 +667,14 @@ export class EventResponseDto implements Event {
     description: `Minutes before start_time that check-in opens; it closes ${CHECK_IN_GRACE_MINUTES} minutes after end_time.`,
   })
   check_in_opens_minutes: number;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none.',
+  })
+  client_message_id?: string | null;
 
   @ApiProperty({
     type: String,

@@ -307,7 +307,7 @@ export class CreateTaskDto {
 
   @ApiPropertyOptional({
     description:
-      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`.',
+      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the task, it answers with the task already made (the chat card is asked for again) and writes nothing new; on a task another member made it answers `409`. A retry after a lost answer must reuse it; a new task needs a new one. A task for everyone refuses it.',
   })
   @IsOptional()
   @IsUUID()
@@ -520,6 +520,14 @@ export class CreateTaskResponseDto implements Task {
       'A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee.',
   })
   fixed_deadline: boolean;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The idempotency key of the `POST /v1/tasks` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none.',
+  })
+  client_message_id?: string | null;
 
   @ApiPropertyOptional({
     description:

@@ -2,9 +2,11 @@ import * as caughtFailure from '../../infrastructure/observability/report-caught
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import {
   MAX_UPLOAD_BYTES,
   SERVICE_RECEIPT_REQUIRED_MESSAGE,
@@ -96,6 +98,7 @@ describe('ServiceEntryService', () => {
   beforeEach(async () => {
     mockServiceEntryRepo = {
       findById: jest.fn(),
+      findByClientMessageId: jest.fn().mockResolvedValue(null),
       findByIds: jest.fn(),
       findByChapterFiltered: jest.fn(),
       findPendingWithMemberNames: jest.fn(),
@@ -201,6 +204,62 @@ describe('ServiceEntryService', () => {
       await expect(service.findById('se-1', 'ch-1')).rejects.toThrow(
         'Service entry not found',
       );
+    });
+  });
+
+  describe('create with an idempotency key (#3984)', () => {
+    const KEY = '33333333-3333-4333-8333-333333333333';
+    const keyedCreate = () =>
+      service.create({
+        chapter_id: 'ch-1',
+        user_id: 'user-1',
+        date: '2026-02-26',
+        duration_minutes: 60,
+        description: 'Community cleanup',
+        client_message_id: KEY,
+      });
+
+    it('writes the key on the entry it makes', async () => {
+      mockServiceEntryRepo.create.mockResolvedValue(baseEntry);
+
+      await keyedCreate();
+
+      expect(mockServiceEntryRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ client_message_id: KEY }),
+      );
+    });
+
+    it('answers a repeat with the entry it made, writing and telling nobody', async () => {
+      const made = { ...baseEntry, client_message_id: KEY };
+      mockServiceEntryRepo.findByClientMessageId.mockResolvedValue(made);
+
+      await expect(keyedCreate()).resolves.toEqual(made);
+      expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
+      expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
+    });
+
+    it("refuses a key on another member's entry with a 409", async () => {
+      mockServiceEntryRepo.findByClientMessageId.mockResolvedValue({
+        ...baseEntry,
+        user_id: 'someone-else',
+        client_message_id: KEY,
+      });
+
+      await expect(keyedCreate()).rejects.toThrow(ConflictException);
+      expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('answers the loser of a race for one key with the winner, telling nobody', async () => {
+      const made = { ...baseEntry, id: 'se-winner', client_message_id: KEY };
+      mockServiceEntryRepo.findByClientMessageId
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(made);
+      mockServiceEntryRepo.create.mockRejectedValue(
+        new CreateKeyTakenError('service_entries', 'ch-1', KEY),
+      );
+
+      await expect(keyedCreate()).resolves.toEqual(made);
+      expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
     });
   });
 

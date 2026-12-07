@@ -60,7 +60,7 @@ export class CreateServiceEntryDto {
 
   @ApiPropertyOptional({
     description:
-      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Not a server-side dedupe key for the entry: a replay without `proof_path` creates a duplicate entry (one with it returns the entry already saved, see `proof_path`). The card itself is deduplicated on it.',
+      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the entry, it answers with the entry already made (the chat card is asked for again) and writes nothing new; on a entry another member made it answers `409`. A retry after a lost answer must reuse it; a new entry needs a new one. A resend with `proof_path` and no key is still matched on the path (see `proof_path`).',
   })
   @IsOptional()
   @IsUUID()
@@ -100,6 +100,14 @@ export class ServiceEntryResponseDto implements ServiceEntry {
 
   @ApiProperty({ type: String, nullable: true })
   proof_path: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'The idempotency key of the `POST /v1/service-entries` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none.',
+  })
+  client_message_id?: string | null;
 
   @ApiProperty({ enum: ['PENDING', 'APPROVED', 'REJECTED'] })
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
