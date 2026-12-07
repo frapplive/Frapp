@@ -6,6 +6,7 @@ import {
   REQUEST_ID_HEADER,
   REQUEST_TIMEOUT_MS,
   createFrappClient,
+  ResponseCutOffError,
   isRequestTimeout,
   mintRequestId,
   withRequestIdInit,
@@ -524,6 +525,61 @@ describe("createFrappClient request timeout (#3433)", () => {
 
     await settled;
     expect(bodySignal?.aborted).toBe(true);
+  });
+
+  it.each([
+    ["with no length", {}],
+    ["with its declared length", { "Content-Length": "64" }],
+  ])(
+    "fails a 2xx whose body arrived cut off, %s, as a dead request (#4457)",
+    async (_name, extra) => {
+      // Android's expo/fetch: the connection dropped mid-body, and `text()`
+      // resolved with what had arrived.
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() =>
+          Promise.resolve(
+            new Response('{"events":[{"id":"evt_1","ti', {
+              status: 200,
+              headers: { "Content-Type": "application/json", ...extra },
+            }),
+          ),
+        ),
+      );
+      const client = createFrappClient({ baseUrl: "http://api.test" });
+
+      const error = (await client
+        .GET("/v1/events")
+        .catch((thrown: unknown) => thrown)) as Error;
+
+      expect(error).toBeInstanceOf(ResponseCutOffError);
+      // Every dead-request reader knows this shape: the Sentry reporter's
+      // dead-fetch list, `errorCopy`, `canTryAgain`, the retry predicates.
+      expect(error).toBeInstanceOf(TypeError);
+      expect(error.name).toBe("TypeError");
+      expect(error.message).toBe("Network request failed");
+      expect(error.cause).toBeInstanceOf(SyntaxError);
+    },
+  );
+
+  it("still reads an error answer whose body is not JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        Promise.resolve(
+          new Response("<html>Bad gateway</html>", {
+            status: 502,
+            headers: { "Content-Type": "text/html" },
+          }),
+        ),
+      ),
+    );
+    const client = createFrappClient({ baseUrl: "http://api.test" });
+
+    const result = await client.GET("/v1/events");
+
+    expect(result.response.status).toBe(502);
+    expect(statusOf(result.error)).toBe(502);
   });
 
   it("lets a stream run past the limit, and still stops it on the caller's abort", async () => {
