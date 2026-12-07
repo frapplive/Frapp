@@ -302,7 +302,6 @@ export function councilSeed(
     is_system: role.systemKey !== null,
     display_order: index + 1,
     color: null,
-    ...(role.systemKey === 'EVERYONE' ? { mentionable: false } : {}),
   }));
   // The founder's title: their own, or a seeded one, matched by its key when
   // it has one (Delegate is `MEMBER`), else by its name.

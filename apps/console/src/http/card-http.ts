@@ -136,7 +136,8 @@ export function createCardRoutes(host: CardHost) {
         return true;
       }
       // Answered, or already answered by an earlier press: either way the card has folded away, and the line says which.
-      const to = done(CARDS_PATH, "answered");
+      // A yes with no free slot is in the start queue (#7018), and the line says so.
+      const to = answered.queued ? done(CARDS_PATH, "queued", { n: answered.card.issue }) : done(CARDS_PATH, "answered");
       redirect(response, answered.done ? to : again(to));
       return true;
     },

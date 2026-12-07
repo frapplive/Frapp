@@ -25,6 +25,7 @@ import { ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
+import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
@@ -131,8 +132,8 @@ export const roomFor = (account: Pick<Account, "room" | "planRoom">, kind: AnyKi
 /** Why a plan or build is refused while only the reserve is left. */
 const reserveWords = (label: string) =>
   `${label} has made ${STARTS_AN_HOUR - ANSWER_RESERVE} starts in the last hour; its last ${ANSWER_RESERVE} starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.`;
-/** How long the same kind of start on the same issue is taken for a second press. */
-const SAME_START_MINUTES = 10;
+/** How long the same kind of start on the same issue is taken for a second press. The start queue (queue.ts) refuses one in the same window. */
+export const SAME_START_MINUTES = 10;
 /** A call to Anthropic ends, answered or not, well inside this; a row still marked as asked after it is one the console did not live to finish. */
 const ASKED_SECONDS = 60;
 /** One start is checked and written at a time, so two presses cannot both pass the checks. Any number; it names the lock. */
@@ -200,8 +201,11 @@ export type StartKind = (typeof START_KINDS)[number];
 /** Every kind a start can be: the two on an issue, a test from Settings, an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
 export type AnyKind = "test" | "answer" | "chore" | "investigate" | StartKind;
 
+/** A kind's word in a sentence: "a fix", "an investigation", "a plan". */
+export const kindWord = (kind: AnyKind) => (kind === "chore" ? "fix" : kind === "investigate" ? "investigation" : kind);
+
 /** The kinds whose steps are read only from get_start, so they go only to an account whose task runs the current prompt. */
-const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate";
+export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate";
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -377,17 +381,26 @@ interface PlanText extends Plan {
 /**
  * A start that was not made, with the reason as a sentence for whoever asked.
  * `failed` is set when Anthropic was called and did not start a session, and
- * `code` is then the short reason the log keeps.
+ * `code` is then the short reason the log keeps. `noRoom` is set when nothing
+ * about the start itself stood in the way, only that no account could take it
+ * now (full this hour, at its usage limit, not picking up starts): the start
+ * queue (queue.ts) keeps such a start waiting instead of refusing it.
  */
 export class NotStarted extends Error {
   constructor(
     message: string,
     readonly code = "not_started",
     readonly failed = false,
+    readonly noRoom = false,
+    /** For a start Anthropic refused: the account it was sent to. */
+    readonly account: { githubId: number; label: string } | null = null,
   ) {
     super(message);
   }
 }
+
+/** A start no account can take now: it waits in the queue (queue.ts). */
+const noRoom = (message: string, code = "no_room", failed = false) => new NotStarted(message, code, failed, true);
 
 /**
  * The steps for a build on an incident (#7059): it builds a fix an investigation found, and the incident stays
@@ -441,6 +454,19 @@ export interface StartAsk {
   job?: FixJob | null;
   mayQueue?: boolean;
 }
+
+/** The kinds the start queue takes (queue.ts): every kind but a test. */
+export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate";
+
+/** A start asked of the start queue: a start, with what it waits for. */
+export interface QueueAsk extends StartAsk {
+  kind: QueueKind;
+  /** Waits until this issue is closed, or a pull request that closes it merged. */
+  after?: number | null;
+}
+
+/** What came of adding a start to the queue: started at once, or waiting with its place in line (1 is next). */
+export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; place: number; reason: string | null };
 
 export interface Started {
   id: number;
@@ -735,11 +761,11 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       const named = all.find((account) => account.githubId === githubId && account.label === label);
       if (!named) throw new NotStarted("No connected Claude account has that name.");
       if (!named.ready) throw new NotStarted(`${named.label} has no start address yet. Its person stores one in Settings.`);
-      if (!named.room) throw new NotStarted(`${named.label} has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
-      if (!roomFor(named, ask.kind)) throw new NotStarted(reserveWords(named.label));
+      if (!named.room) throw noRoom(`${named.label} has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
+      if (!roomFor(named, ask.kind)) throw noRoom(reserveWords(named.label));
       // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
-      if (ask.kind !== "test" && limited(named)) throw new NotStarted(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
-      if (ask.kind !== "test" && isSilent(named)) throw new NotStarted(`${silentWords(named)} Start in another account, or send a test from Settings.`);
+      if (ask.kind !== "test" && limited(named)) throw noRoom(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
+      if (ask.kind !== "test" && isSilent(named)) throw noRoom(`${silentWords(named)} Start in another account, or send a test from Settings.`);
       return named;
     }
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
@@ -748,7 +774,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       throw new NotStarted(STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
     const ready = startable.filter((account) => !limited(account) && (ask.kind === "test" || !isSilent(account)));
     if (!ready.length)
-      throw new NotStarted(
+      throw noRoom(
         startable.some((account) => !limited(account))
           ? "Every Claude account that can be started is at its usage limit or not picking up starts. Starting agents shows which."
           : "Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.",
@@ -761,8 +787,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     if (!first) {
       // Said as the reserve when that is all that stands in the way: some account still has room, but only for answers.
       if (!usesReserve(ask.kind) && ready.some((account) => account.room > 0))
-        throw new NotStarted(`Every account has made ${STARTS_AN_HOUR - ANSWER_RESERVE} or more starts in the last hour; the last ${ANSWER_RESERVE} starts of each hour are kept for Hub answers.`);
-      throw new NotStarted(`Every account has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
+        throw noRoom(`Every account has made ${STARTS_AN_HOUR - ANSWER_RESERVE} or more starts in the last hour; the last ${ANSWER_RESERVE} starts of each hour are kept for Hub answers.`);
+      throw noRoom(`Every account has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
     }
     return first;
   }
@@ -810,7 +836,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3 limit 1`,
           [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000)],
         );
-        if (rows.length) throw new NotStarted(`A ${ask.kind === "chore" ? "fix" : ask.kind === "investigate" ? "investigation" : ask.kind} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
+        if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
       const account = await choose(ask, tx);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
@@ -856,7 +882,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     const fired = await fire(url, token, startText({ id, kind: ask.kind, issue: ask.issue, plan: waiting?.id ?? null, account: account.label, by: ask.by.login }));
     if (!fired.ok) {
       await db.query("update console.agent_starts set outcome = 'failed', reason = $2 where id = $1", [id, fired.reason]);
-      throw new NotStarted(failureWords(fired.reason), fired.reason, true);
+      // Anthropic's own limit for the account is room, not the start: the queue keeps it waiting and marks the account (queue.ts).
+      throw new NotStarted(failureWords(fired.reason), fired.reason, true, fired.reason === "http_429", { githubId: account.githubId, label: account.label });
     }
     await db.query("update console.agent_starts set outcome = 'started', reason = null, session_id = $2, session_url = $3 where id = $1", [id, fired.sessionId, fired.sessionUrl]);
     if (waiting) {
@@ -921,6 +948,8 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
           [issue, body, by.githubId, by.login, by.label, by.session, now()],
         );
         const plan = Number(rows[0]?.id);
+        // Its build waits in the start queue for a yes, right under the plan's own start (#7018).
+        await lineUpBuild(tx, plan, issue, by, now());
         if (card) {
           await tx.query(
             "insert into console.agent_cards (issue, by_github_id, by_login, by_label, by_session, plan_id, question, options, reason, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10)",
@@ -1069,6 +1098,8 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
       );
       const plan = plans[0] ? Number(plans[0].id) : null;
       if (plan !== null) {
+        // Its row in the start queue waits for a yes again, as the plan does (#7018).
+        await lineUpGivenBack(tx, start, now);
         await tx.query(
           "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, returned_start = $2 " +
             "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +

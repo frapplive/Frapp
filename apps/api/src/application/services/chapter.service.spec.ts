@@ -557,11 +557,9 @@ describe('ChapterService', () => {
       is_system: roleDef.is_system,
       display_order: roleDef.display_order,
       color: roleDef.color ?? null,
-      // Every seeded role can be pinged but Everyone and Actives, which only
-      // officers may use until the chapter opens them.
-      mentionable:
-        roleDef.system_key !== SystemRoleKeys.EVERYONE &&
-        roleDef.system_key !== SystemRoleKeys.MEMBER,
+      // Every seeded role can be pinged, Everyone and Actives included, until
+      // the chapter switches one off (Paul, 2026-12-06; #7107).
+      mentionable: true,
     }));
     expect(mockRoleRepo.createMany).toHaveBeenCalledWith(expectedRolesData);
     const byKey = (key: string) =>

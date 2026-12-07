@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards } from "./cards.js";
+import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
@@ -207,14 +208,16 @@ describe("a press", () => {
     await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
 
-    const started = await startInvestigation(db, starts, 20, { githubId: OWNER.id, login: OWNER.login }, NOON);
+    const placed = await startInvestigation(db, createQueue({ db, starts, now: () => NOON }), 20, { githubId: OWNER.id, login: OWNER.login }, NOON);
+    if (placed.state !== "started") throw new Error("It waited in line.");
+    const started = placed.started;
     expect(started).toMatchObject({ kind: "investigate", issue: 20, account: "Account A" });
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "investigate", issue: 20, plan: null, start: started.id });
     expect((await db.query("select kind, issue from console.agent_starts")).rows).toEqual([{ kind: "investigate", issue: 20 }]);
     expect((await db.query("select 1 from console.agent_plans")).rows).toHaveLength(0);
     expect((await db.query("select 1 from console.agent_cards")).rows).toHaveLength(0);
 
-    const again = await startInvestigation(db, starts, 20, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
+    const again = await startInvestigation(db, createQueue({ db, starts, now: () => NOON }), 20, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
       () => null,
       (error: unknown) => error,
     );
@@ -232,7 +235,7 @@ describe("a press", () => {
     await session(db, a, "o".repeat(43), 22);
     await ready(db, starts, "Account A", null);
     const said = (number: number) =>
-      startInvestigation(db, starts, number, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
+      startInvestigation(db, createQueue({ db, starts, now: () => NOON }), number, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
         () => "started",
         (error: unknown) => (error instanceof NotStarted ? error.message : String(error)),
       );
@@ -255,7 +258,8 @@ describe("the tools, and the exception for an incident", () => {
     const connectionId = await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
     const acts = createActs({ db, app: fakeGithub(items).app, now: () => NOON });
-    const cards = createCards({ db, starts, now: () => NOON });
+    const queue = createQueue({ db, starts, now: () => NOON });
+    const cards = createCards({ db, queue, now: () => NOON });
     const context = (sessionId: string, workingOn: number | null = null): ToolContext => ({
       db,
       caller: { githubId: OWNER.id, login: OWNER.login, connectionId, label: "Account A" },
@@ -269,6 +273,7 @@ describe("the tools, and the exception for an incident", () => {
       comments: () => Promise.resolve(null),
       commented: () => {},
       starts,
+      queue,
       cards,
     });
     const run = async (name: string, sessionId: string, args: Record<string, unknown>, workingOn: number | null = null) =>

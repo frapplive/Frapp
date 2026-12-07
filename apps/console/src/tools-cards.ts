@@ -83,7 +83,12 @@ export const CARD_TOOLS: Tool[] = [
         ...about,
         changed: true,
         ...(answered.started ? { start: answered.started.id, account: answered.started.account } : {}),
-        next: answered.started ? "The build was started. The agent reads the plan and this answer with get_plan." : card.planId === null ? "The answer is kept on the card." : "Nothing was started. The plan stays waiting on its issue, with this answer on its card.",
+        ...(answered.queued ? { waiting: true, queue_row: answered.queued.row, place: answered.queued.place } : {}),
+        next: answered.started
+          ? "The build was started. The agent reads the plan and this answer with get_plan."
+          : answered.queued
+            ? `No slot was free, so the build waits in the start queue, number ${answered.queued.place} in line, and starts on its own when one frees.`
+            : card.planId === null ? "The answer is kept on the card." : "Nothing was started. The plan stays waiting on its issue, with this answer on its card.",
       };
     },
   }),

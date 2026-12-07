@@ -127,6 +127,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Chat notifications now show each message's text, even when someone sends several in a row.",
+      "Any member can now mention @everyone, @here and your members tier in chat.",
+    ],
+    phone: [
+      "When an app update has downloaded, tap Restart to update at the top to get it right away.",
     ],
   },
   {

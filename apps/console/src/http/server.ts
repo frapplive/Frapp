@@ -19,6 +19,7 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
+import { createQueue } from "../queue.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
 import { CHANNELS } from "../hub.js";
@@ -31,8 +32,8 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
-import { parseHours, setStallHours, stallSettings } from "../settings.js";
+import { messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { metricsPage } from "./metrics-pages.js";
@@ -108,6 +109,8 @@ export interface AppOptions {
   fire?: Fire;
   /** The key start tokens are sealed with, or null while the console holds no secret to make it from. */
   startKey?: () => Buffer | null;
+  /** True in the running console: the start queue's runner goes every minute and after each change (queue.ts). Tests run it by hand. */
+  runQueue?: boolean;
   /** Whether the manager's Anthropic key is stored, and why it could not be read when it is not (#6877). Asked on each use. Never the key. */
   manager?: () => { on: boolean; blocked: string | null };
   /** The console's reader of Sentry (sentry.ts) once its token is stored, else null. Asked on each use, as `copy` is. */
@@ -662,6 +665,7 @@ export function createApp(options: AppOptions) {
     if (await hubRoutes.signedIn(request, response, url, session)) return;
     if (await connectRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
+    if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
     const parking = method === "POST" ? PARK_PATH.exec(path) : null;
@@ -707,7 +711,7 @@ export function createApp(options: AppOptions) {
     if (section.path === "/settings") {
       data.connections = (await connections(db)).length;
       data.startable = await starts.readyCount();
-      data.stalls = { settings: await stallSettings(db), owner: personFor(config, session).owner };
+      data.stalls = { settings: await stallSettings(db), owner: personFor(config, session).owner, atATime: await atATime(db) };
     }
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
@@ -752,6 +756,18 @@ export function createApp(options: AppOptions) {
     return send(response, status, sectionPage(section.path, session, config, data, over));
   }
 
+  /** Settings drawn again with what was stored, and the reason a save was refused in the notice line. */
+  async function settingsRefused(response: ServerResponse, session: Viewer, owner: boolean, error: NotValid | NotAllowed) {
+    const data: PageData = {
+      now: now(),
+      health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null, manager: null },
+      connections: (await connections(db)).length,
+      startable: await starts.readyCount(),
+      stalls: { settings: await stallSettings(db), owner, atATime: await atATime(db) },
+    };
+    return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", refusedFor(session, error.message), config, data));
+  }
+
   /** The owner sets the stalled-claim rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
   async function saveStallSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
     const form = await requireCsrf(request, session);
@@ -762,16 +778,24 @@ export function createApp(options: AppOptions) {
       await setStallHours(db, { githubId: session.githubId, login: session.login, owner: person.owner }, { flagHours, releaseHours }, now());
     } catch (error) {
       if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
-      const data: PageData = {
-        now: now(),
-        health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null, manager: null },
-        connections: (await connections(db)).length,
-        startable: await starts.readyCount(),
-        stalls: { settings: await stallSettings(db), owner: person.owner },
-      };
-      return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", refusedFor(session, error.message), config, data));
+      return settingsRefused(response, session, person.owner, error);
     }
     return redirect(response, done("/settings#stalls", "settings_saved"));
+  }
+
+  /** The owner sets how many agents the start queue runs at once (settings.ts, queue.ts); a refusal comes back on Settings. */
+  async function saveQueueSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
+    const form = await requireCsrf(request, session);
+    const person = personFor(config, session);
+    try {
+      await setAtATime(db, { githubId: session.githubId, login: session.login, owner: person.owner }, parseAtATime(form.get("at_a_time") ?? ""), now());
+    } catch (error) {
+      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
+      return settingsRefused(response, session, person.owner, error);
+    }
+    // More room may let rows in line start now.
+    queue.nudge();
+    return redirect(response, done("/settings#queue", "settings_saved"));
   }
 
   /**
@@ -917,7 +941,6 @@ export function createApp(options: AppOptions) {
   };
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
-  const cards = createCards({ db, starts, now });
   /**
    * The sidebar, kept per person for a few seconds and dropped the moment
    * anything it shows is announced as changed (below). Every page and every
@@ -942,6 +965,16 @@ export function createApp(options: AppOptions) {
   };
 
   const live = options.live ?? createLive({ log });
+  // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
+  const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
+  const cards = createCards({ db, queue, now });
+  if (options.runQueue) {
+    // The runner: every minute, and whenever an agent or a pull request changes (a check-in done, a merge), so a slot that frees is filled.
+    setInterval(() => queue.nudge(), 60_000).unref();
+    onAnnounce(live, (change) => {
+      if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
+    });
+  }
   // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
   // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
   onAnnounce(live, (change) => {
@@ -971,6 +1004,7 @@ export function createApp(options: AppOptions) {
     },
     askerName,
     starts,
+    queue,
     cards,
   });
 
@@ -1028,6 +1062,7 @@ export function createApp(options: AppOptions) {
   const startRoutes = createStartRoutes({
     db,
     starts,
+    queue,
     now,
     send,
     redirect,
@@ -1040,6 +1075,7 @@ export function createApp(options: AppOptions) {
   const hubRoutes = createHubRoutes({
     db,
     starts,
+    queue,
     now,
     send,
     redirect,

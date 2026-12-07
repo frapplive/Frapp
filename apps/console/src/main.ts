@@ -185,6 +185,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       live,
       sentry: () => sentry,
       sentryBlocked: () => sentryBlocked,
+      runQueue: true,
       sentrySource: () => sentrySource,
       connectionKey: () => providerKey,
       // A key kept or removed on Health is taken at the next minute's tick, not in five.

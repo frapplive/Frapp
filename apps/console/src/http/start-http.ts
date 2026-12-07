@@ -12,12 +12,14 @@ import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
 import type { Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
-import { done, refusedFor } from "./notice.js";
+import { again as doneAgain, done, refusedFor } from "./notice.js";
 import type { Viewer } from "./pages.js";
 
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
+import type { Queue } from "../queue.js";
+import { atATime } from "../settings.js";
 import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
 import { item as readItem, type Item } from "../work.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
@@ -32,6 +34,8 @@ import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, acc
 export interface StartHost {
   db: Db;
   starts: Starts;
+  /** The start queue every start but a test goes through (queue.ts, #7018). */
+  queue: Queue;
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
   redirect(response: ServerResponse, location: string): void;
@@ -47,7 +51,7 @@ export interface StartHost {
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
 
 export function createStartRoutes(host: StartHost) {
-  const { db, starts, now, send, redirect } = host;
+  const { db, starts, queue, now, send, redirect } = host;
 
   /** Starting agents, with one account's setup open over it when `setup` names one of this person's own. */
   const showAccounts = async (
@@ -64,13 +68,16 @@ export function createStartRoutes(host: StartHost) {
     const setup = shown.setup;
     const address = shown.address;
     // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
-    const [accounts, made, lastTest, gaps, reach, usage] = await Promise.all([
+    const [accounts, made, lastTest, gaps, reach, usage, line, running, cap] = await Promise.all([
       starts.accounts(),
       starts.recent(),
       setup ? starts.lastTest(session, setup.label) : null,
       openGaps(db),
       reachOf(db),
       accountUsage(db, now()),
+      queue.line(),
+      queue.running(),
+      atATime(db),
     ]);
     const canStore = starts.canStore();
     const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
@@ -101,7 +108,7 @@ export function createStartRoutes(host: StartHost) {
         : "";
     // What was refused outside a dialog is said in the frame's notice line; a dialog says its own.
     const viewer: Viewer = refusedFor(session, problem);
-    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, reader: { githubId: session.githubId, owner: host.isOwner(session.githubId) } }, over));
+    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, reader: { githubId: session.githubId, owner: host.isOwner(session.githubId) }, queue: { line, running, atATime: cap } }, over));
   };
 
   return {
@@ -111,7 +118,9 @@ export function createStartRoutes(host: StartHost) {
      * and the plan are read once.
      */
     async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = [], stall: Stall | null = null): Promise<{ html: string; now: NowLine }> {
-      const [accounts, made, plan] = await Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number)]);
+      const [accounts, made, plan, inLine] = await Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number), queue.forIssue(found.number)]);
+      const owner = host.isOwner(session.githubId);
+      const queued = inLine.map((row) => ({ row, cancel: owner || row.byGithubId === session.githubId }));
       const refusal = notStartable(found);
       const at = now();
       // Starts that reached a session since gone from the issue are neither on their way nor "did not check in".
@@ -129,7 +138,7 @@ export function createStartRoutes(host: StartHost) {
           : await Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
               .then(([known, text]) => warningLines(ready.flatMap((account) => startWarnings(known, account, startWords(found, text?.body ?? null)))))
               .catch(() => []);
-      const html = issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings, answered, live: live.length ? liveWords(live, at) : null }, at);
+      const html = issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
       const line = nowLine(
         {
           number: found.number,
@@ -257,9 +266,8 @@ export function createStartRoutes(host: StartHost) {
         const asked = form.get("back") ?? "";
         const back = /^\/(?:pulls|issues)(?:\/\d{1,9})?$/.test(asked) ? asked : `/pulls/${number}`;
         try {
-          const { started, job } = await startFix(db, starts, number, session, now());
-          await audit(db, "agent_started", session, { start: started.id, kind: "chore", job, issue: number, account: started.account });
-          redirect(response, done(back, "fix_started", { start: started.id }));
+          const { placed } = await startFix(db, queue, number, session, now());
+          redirect(response, placed.state === "started" ? done(back, "fix_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           const found = await readItem(db, number);
@@ -278,15 +286,25 @@ export function createStartRoutes(host: StartHost) {
         const asked = form.get("back") ?? "";
         const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
         try {
-          const started = await startInvestigation(db, starts, number, session, now());
-          await audit(db, "agent_started", session, { start: started.id, kind: "investigate", issue: number, account: started.account });
-          redirect(response, done(back, "investigate_started", { start: started.id }));
+          const placed = await startInvestigation(db, queue, number, session, now());
+          redirect(response, placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           const found = await readItem(db, number);
           if (!found) return false;
           await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
         }
+        return true;
+      }
+
+      // Cancel on a start waiting in line (#7018): its asker's, or the owner's.
+      const cancelling = posting ? /^\/queue\/(\d{1,12})\/cancel$/.exec(path) : null;
+      if (cancelling) {
+        const form = await host.requireCsrf(request, session);
+        const asked = form.get("back") ?? "";
+        const back = /^\/issues\/\d{1,9}$/.test(asked) ? asked : ACCOUNTS_PATH;
+        const removed = await queue.cancel(Number(cancelling[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) });
+        redirect(response, removed ? done(back, "queue_cancelled") : doneAgain(done(back, "queue_cancelled")));
         return true;
       }
 
@@ -318,9 +336,9 @@ export function createStartRoutes(host: StartHost) {
             return true;
           }
         }
-        const started = await starts.start({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
-        await audit(db, "agent_started", session, { start: started.id, kind, issue: found.number, account: started.account });
-        redirect(response, done(back ?? `/issues/${found.number}`, "started", { start: started.id }));
+        // Through the start queue (#7018): it starts now when a slot is free, else waits in line, and the line says so.
+        const placed = await queue.add({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
+        redirect(response, placed.state === "started" ? done(back ?? `/issues/${found.number}`, "started", { start: placed.started.id }) : done(back ?? `/issues/${found.number}`, "queued", { n: found.number }));
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
         if (back) await host.showRoadmap(response, session, error.failed ? 502 : 409, back, error.message);

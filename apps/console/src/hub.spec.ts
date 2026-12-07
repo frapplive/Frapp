@@ -11,6 +11,7 @@ import { issueAgents, silentLines } from "./http/start-pages.js";
 import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
 import { ANSWER_MOST, ANSWER_RESERVE, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { createQueue } from "./queue.js";
 import { behindSettled } from "./drain.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -78,6 +79,7 @@ async function desk() {
     comments: () => Promise.resolve(null),
     commented: () => {},
     starts,
+    queue: createQueue({ db, starts, now: () => clock }),
     cards: null,
   });
   const run = async (name: string, sessionId: string | null, args: Record<string, unknown>, caller?: Parameters<typeof context>[1]) =>
@@ -356,6 +358,7 @@ describe("the #dev page", () => {
         comments: () => Promise.resolve(null),
         commented: () => {},
         starts,
+        queue: null,
         cards: null,
       },
       { message: id, text: "Two console pull requests merged. I read list_pulls." },

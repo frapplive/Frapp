@@ -14,6 +14,8 @@ import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import { failureWords, isLimited, isSilent, NEVER_PICKED_UP, PROMPT_VERSION, silentWords, promptCurrent, promptWords, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Plan, type StartRow } from "../starts.js";
 import { hrefOf } from "../work.js";
+import { waitingWords, type QueueRow } from "../queue.js";
+import { kindWord } from "../starts.js";
 import { agentRow } from "./agent-view-pages.js";
 import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
@@ -117,6 +119,37 @@ const promptSection = (title: string, frame: (code: string) => string) =>
   `${copyPrompt(" tail")}</div>` +
   `${frame(`<code>${escapeHtml(TASK_PROMPT)}</code>`)}</section>`;
 
+/**
+ * One start in the start queue (#7018): what it is, its place, who asked, and
+ * Cancel for its asker or the owner. `back` is where Cancel comes back to.
+ */
+export function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back, withIssue }: { cancel: boolean; back: string; withIssue: boolean }): string {
+  const what = kindWord(row.kind);
+  const title = `${what.charAt(0).toUpperCase()}${what.slice(1)}${withIssue && row.issue !== null ? ` on #${row.issue}` : ""}`;
+  const words =
+    row.state === "needs_yes"
+      ? "Needs your yes"
+      : row.state === "held"
+        ? "Held"
+        : row.state === "starting"
+          ? "Starting now"
+          : row.place !== null
+            ? waitingWords(row.place)
+            : "Waiting for a free slot.";
+  const why = row.state === "waiting" && row.reason ? ` · ${row.reason}` : "";
+  const after = row.after !== null ? ` · after #${row.after}` : "";
+  const asker = row.byAgent ? `${row.by} (${row.byAgent})` : row.by;
+  const link = withIssue && row.issue !== null ? `<a href="${escapeHtml(hrefOf({ isPull: row.kind === "chore", number: row.issue }))}">${escapeHtml(title)}</a>` : escapeHtml(title);
+  const press =
+    cancel && row.state !== "starting"
+      ? post(session, `/queue/${row.id}/cancel`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">Cancel</button>`, " data-once")
+      : "";
+  return (
+    `<div class="r t${press ? " ac" : ""}" id="queue-${row.id}">${status(row.state === "starting" ? "run" : "wt", words)}<div class="bx"><div class="tt el">${link}${withIssue && row.title ? ` <span class="fa">${escapeHtml(row.title)}</span>` : ""}</div>` +
+    `<div class="mt el">${escapeHtml(words)}${escapeHtml(after)}${escapeHtml(why)} · ${escapeHtml(asker)} · ${escapeHtml(agoInline(row.createdAt, now))}</div></div>${press}</div>`
+  );
+}
+
 interface AccountsData {
   accounts: readonly Account[];
   starts: readonly StartRow[];
@@ -130,6 +163,8 @@ interface AccountsData {
   usage?: ReadonlyMap<string, AccountUsage>;
   /** Who reads the page: a gap links to its Inbox row only for the person it waits on, whose Inbox draws it (#7076). */
   reader?: { githubId: number; owner: boolean };
+  /** The start queue (#7018): the rows in line, how many agents run now, and how many may. */
+  queue?: { line: readonly QueueRow[]; running: number; atATime: number };
 }
 
 /** Under an account's row: what its newest session said it can reach, and each open gap with where it is put right. */
@@ -208,6 +243,14 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     blocked +
     `<div class="g21"><div class="stack">` +
     section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: data.accounts.length, link: `<a href="/settings/gateway">MCP gateway</a>` }) +
+    (data.queue
+      ? section(
+          `In line · ${data.queue.running} of ${data.queue.atATime} running`,
+          data.queue.line.map((row) => queueRow(session, row, data.now, { cancel: Boolean(data.reader && (data.reader.owner || data.reader.githubId === row.byGithubId)), back: ACCOUNTS_PATH, withIssue: true })).join("") ||
+            emptyRow("Nothing is waiting. A start goes at once while fewer agents run than Settings allows."),
+          data.queue.line.length ? { count: data.queue.line.length, link: `<a href="/settings#queue">At a time</a>` } : { link: `<a href="/settings#queue">At a time</a>` },
+        )
+      : "") +
     section("Started", data.starts.map((start) => startRow(session, start, data.now)).join("") || emptyRow("Nothing has been started."), data.starts.length ? { count: data.starts.length } : {}) +
     `</div><div class="stack">${prompt}</div></div>`;
   return shell("/settings", session, "Starting agents", header, body, over);
@@ -420,6 +463,8 @@ export interface IssueAgents {
   live?: string | null;
   /** Starts that reached a session since gone from the issue, or whose plan was posted (issue-now.ts `answeredStarts`). */
   answered?: ReadonlyMap<number, "plan" | "session">;
+  /** Its starts waiting in the start queue (#7018), each with whether this reader may cancel it. A build waiting for a yes is the plan's own row. */
+  queued?: readonly { row: QueueRow; cancel: boolean }[];
 }
 
 /**
@@ -452,12 +497,13 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
           `<input type="hidden" name="kind" value="${kind}">` +
             // The yes is to the plan on this page: a newer one posted since is not built by this press.
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
-            choice("", `${verb}, any free account${asks}`, ready.every(full)) +
+            // With no account free now, the start waits in the start queue (#7018) instead of being refused, so it can always be pressed.
+            choice("", `${verb}, any free account${ready.every(full) ? " (waits in line)" : asks}`, false) +
             ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${isLimited(account, now) ? " (at its limit)" : isSilent(account) ? " (not picking up)" : asks}`, full(account))).join(""),
           " data-once",
         ) +
         // A plan can be asked for again while one waits: the new one replaces it.
-        (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", `Plan it again${asks}`, ready.every(full))}`, " data-once") : "") +
+        (kind === "build" ? post(session, action, `<input type="hidden" name="kind" value="plan">${choice("", `Plan it again${ready.every(full) ? " (waits in line)" : asks}`, false)}`, " data-once") : "") +
         `</div></details>`
       : `<a class="btn gh sm off" href="${ACCOUNTS_PATH}" title="No Claude account can be started yet">Start an agent</a>`;
   // A session tied to its start only by its account and issue (it checked in with no link, or Anthropic answered with none)
@@ -472,8 +518,9 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
       ? `<div class="r t">${status("wt", `Plan ${data.plan.id} waits for a yes`)}<div class="bx"><div class="tt">Plan ${data.plan.id} waits for a yes</div>` +
         `<div class="mt el">${escapeHtml(data.plan.byLabel)} · ${escapeHtml(agoInline(data.plan.postedAt, now))}</div></div></div>`
       : "";
-  const total = agents.length + loose.length + (plan ? 1 : 0);
-  const rows = plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
+  const queued = (data.queued ?? []).filter(({ row }) => row.state !== "needs_yes");
+  const total = agents.length + loose.length + (plan ? 1 : 0) + queued.length;
+  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}`, withIssue: false })).join("") + plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
   // A guess from the issue's words, said as one, with each account linked to its row in Settings, where its connectors are listed.
   const linked = (line: WarningLine) =>
     warningParts(line, (account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`).join("; ");

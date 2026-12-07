@@ -44,6 +44,8 @@ export const PHOTOS_COPY = {
   deleteAlbum: "Delete album",
   /** The phone's ⋯, for every member: the whole album to the camera roll. */
   saveAll: "Save all photos",
+  /** The web viewer's Download, beside its close: icon only, this its name. */
+  download: "Download",
   emptyChapter: "No albums yet",
   emptyAlbum: "No photos yet",
   loadFailed: "Couldn't load Photos",

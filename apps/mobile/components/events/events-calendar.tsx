@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import {
   eventRunsIntoToday,
+  eventsByDay,
   formatDayHeading,
   localIsoDate,
   monthGrid,
@@ -25,8 +26,7 @@ import { seriesCadenceOf, useRequiredOfViewer } from "@repo/hooks";
 import type { CalendarItem } from "@repo/hooks/calendar-tasks";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { WEEKDAY_INITIALS } from "@/lib/calendar-weekdays";
-import { eventsByDay } from "@/lib/events/event-days";
-import { monthCellSummary } from "@/lib/events/month-cell";
+import { monthCellSummary } from "@repo/hooks/month-cell";
 import type { EventRow } from "@/lib/events/select";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 

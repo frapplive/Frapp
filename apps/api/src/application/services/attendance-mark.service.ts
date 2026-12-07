@@ -27,12 +27,12 @@ import type {
   EventExcuseStatus,
 } from '#domain/entities/event-excuse.entity';
 import type { UserDisplayIdentity } from '#domain/entities/user.entity';
-import { SystemPermissions } from '#domain/constants/permissions';
 import { assertTakesAttendance } from './attendance.service';
 import { EventExcuseService } from './event-excuse.service';
 import {
   checkInAdmits,
   memberAttendance,
+  organizerTakesAttendance,
   visibleEventWithOrganizerRole,
 } from './event-role-targeting';
 import { RbacService } from './rbac.service';
@@ -136,7 +136,8 @@ export class AttendanceMarkService {
    * officer gives it points, and an officer who made a points event and then
    * left office doesn't keep paying its points out. The one exception keeps
    * every event takeable: with no `events:update` holder in the chapter at
-   * all, the creator takes it ({@link someoneHoldsEventsUpdate}).
+   * all, the creator takes it. The rule is {@link organizerTakesAttendance},
+   * which the event read's `can_take_attendance` says too.
    */
   private async organized(
     eventId: string,
@@ -156,11 +157,7 @@ export class AttendanceMarkService {
           'Only whoever made this event, or an officer who can edit events, takes its attendance.',
       });
     }
-    if (
-      role === 'creator' &&
-      event.point_value !== 0 &&
-      (await this.someoneHoldsEventsUpdate(chapterId))
-    ) {
+    if (!(await organizerTakesAttendance(event, role, chapterId, this.rbac))) {
       throw new ForbiddenException({
         code: 'attendance.organizer_only',
         message:
@@ -169,21 +166,6 @@ export class AttendanceMarkService {
     }
     assertTakesAttendance(event);
     return { event, role };
-  }
-
-  /**
-   * Whether anyone in the chapter could take a points event's attendance.
-   * An event must never be left with nobody able to take it (Paul,
-   * 2026-12-02: "you never want an event with nobody able to take
-   * attendance"), so where no member holds `events:update`, its creator
-   * takes it whatever it carries. Read only for a creator without the
-   * permission on an event that carries points.
-   */
-  private async someoneHoldsEventsUpdate(chapterId: string): Promise<boolean> {
-    const holders = await this.rbac.findUserIdsWithPermissions(chapterId, [
-      SystemPermissions.EVENTS_UPDATE,
-    ]);
-    return holders.length > 0;
   }
 
   private windowOf(event: Event): { opensAt: Date; closesAt: Date } {

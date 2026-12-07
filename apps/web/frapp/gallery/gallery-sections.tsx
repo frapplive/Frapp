@@ -27,7 +27,8 @@ import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { CardLine, CardLink, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
-import { IconButton } from "../ui/icon-button";
+import { Viewer, ViewerClose } from "../ui/viewer";
+import { IconButton, IconLink } from "../ui/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { Popover } from "../ui/popover";
@@ -124,6 +125,11 @@ function IconButtons() {
       </Sample>
       <Sample label="disabled">
         <IconButton label="Download" disabled><Download aria-hidden="true" /></IconButton>
+      </Sample>
+      <Sample label="IconLink: a link that saves its file, drawn as an icon button">
+        <IconLink label="Download" href="data:text/plain,Northfield" download="northfield.txt">
+          <Download aria-hidden="true" />
+        </IconLink>
       </Sample>
     </Samples>
   );
@@ -556,6 +562,27 @@ function Menus() {
   );
 }
 
+function Viewers() {
+  const [open, setOpen] = useState(false);
+  return (
+    <Samples>
+      <Sample label="Viewer: one thing opened large over the window. Escape, the close or a press on the dim closes it.">
+        <Button size="small" onClick={() => setOpen(true)}>Open a viewer</Button>
+        <Viewer open={open} onClose={() => setOpen(false)} label="A photo">
+          <div className="fr:flex fr:shrink-0 fr:justify-end fr:pt-3.5 fr:pr-3.5">
+            <ViewerClose asChild>
+              <IconButton label="Close"><X aria-hidden="true" /></IconButton>
+            </ViewerClose>
+          </div>
+          <div className="fr:flex fr:min-h-0 fr:flex-1 fr:items-center fr:justify-center fr:text-label fr:text-text-muted">
+            The screen draws what is open here.
+          </div>
+        </Viewer>
+      </Sample>
+    </Samples>
+  );
+}
+
 function Dialogs() {
   const [ask, setAsk] = useState(false);
   const [remove, setRemove] = useState(false);
@@ -963,6 +990,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "View switch, Tabs and Choice", body: <Switches /> },
   { name: "Menu", body: <Menus /> },
   { name: "Dialog", body: <Dialogs /> },
+  { name: "Viewer", body: <Viewers /> },
   { name: "Popover and Filter button", body: <Popovers /> },
   { name: "Checkbox", body: <Checkboxes /> },
   { name: "Switch", body: <OnOffSwitches /> },

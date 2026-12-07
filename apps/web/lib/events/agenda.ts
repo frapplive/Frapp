@@ -13,21 +13,6 @@ import {
 } from "@repo/hooks/calendar-tasks";
 import { addDays } from "@repo/hooks/calendar-time-grid";
 import type { EventListEntry } from "@repo/hooks/event-series";
-import { eventDatedDays, eventTimingFieldsOf } from "@repo/validation";
-
-/**
- * The days (`YYYY-MM-DD`) an all-day or time-TBD event is on, first to last
- * (#6098), or null for a timed event. The calendar views place a dated event
- * on each of these by its zone-free dates, never by its stored instants,
- * which are the saver's midnights (`eventCoversDay`).
- */
-export function datedEventDays(event: unknown): string[] | null {
-  if (!event || typeof event !== "object") return null;
-  const days = eventDatedDays(
-    eventTimingFieldsOf(event as Record<string, unknown>),
-  );
-  return days.length > 0 ? days : null;
-}
 
 /**
  * The Events agenda (#5560): one list of days, each day's events, tasks and

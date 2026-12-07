@@ -149,6 +149,7 @@ A section that folds shows a chevron after its name.
 
 A button that is only a symbol, for the symbols people already know (principle 18).
 It always has a label: the name a screen reader says and, on web, the word shown under the pointer.
+On web, `IconLink` is the same control as a link, for a symbol that saves a file: a photo viewer's Download, to the photo's signed URL (#6770). The phone has no link form; its Save is an `IconButton`.
 
 ### NewButton
 
@@ -289,6 +290,15 @@ A record, a long form or anything that scrolls is a pane or a page, not a dialog
 Its buttons are compact and on the right, and it opens on the first thing to do, not a paragraph (P1.5).
 A dialog whose pick hands the focus on keeps it from going back to what opened it (`onCloseAutoFocus`, as `Menu` has): Forward to (`chat/forward-picker.tsx`, #6524) puts the cursor in the composer the message then waits above.
 Forward to is also the one dialog that holds a list, as Search is: a search line over the conversations to pick from, at a fixed height so it never grows, and the pick is the commit.
+
+### Viewer
+
+One thing opened large over the whole window, on a dialog's dim: a message's photo (`chat/photo-viewer.tsx`, R15Messages "A photo opened large", #6770), and later an album's and a task's.
+The screen draws what is open and its top bar inside it; the viewer owns the dim, the surface, the focus and closing.
+- It takes the focus itself on opening, so the arrow keys work at once and the first Escape closes it, not a hover word.
+- Escape, the close and a press on the dim that starts and ends there close it; on closing the focus goes back to the thing it was showing.
+- Its keys, presses and right clicks stop at its edge: a right click inside gets the browser's own menu, never the menu of the row it was opened from.
+- On web only so far; the phone's comes with its photos slice (#6450).
 
 ## Forms
 
