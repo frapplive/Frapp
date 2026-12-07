@@ -553,6 +553,18 @@ describe("Meetings → Sections in the minutes (#6030)", () => {
     const sent = h.setTemplate.mock.calls[0]![0] as string[];
     expect(sent).not.toContain("decisions");
   });
+
+  // The template routes carry `@RequireModule('meetings')`, so a switch
+  // drawn with Meetings off could only fail (#5634).
+  it("offers no row and no switches with Meetings off", () => {
+    h.config = { ...h.config, enabled_modules: { meetings: false } };
+    expect(screenText(screen("meetings"))).not.toContain(
+      "Sections in the minutes",
+    );
+    const text = screenText(screen("meetings", "sections"));
+    expect(text).not.toContain("TL;DR");
+    expect(h.setTemplate).not.toHaveBeenCalled();
+  });
 });
 
 describe("Recruitment (#6030)", () => {

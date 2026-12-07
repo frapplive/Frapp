@@ -1,5 +1,4 @@
 import { render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 
 // `@repo/validation`'s beta list, emptied so this spec pins the ordinary
@@ -86,10 +85,11 @@ const { SettingsPage } = await import("./settings-page");
 const eventsSwitch = () => screen.getByRole("switch", { name: /^events$/i });
 
 /**
- * The receiving half of chat's ops-setup nudge deep link (#492). The nudge
- * links to `/settings?tab=<key>&module=<key>`, the module's own page since
- * #4073; links from before that say `?tab=modules&module=<key>`. These pin
- * what the param is allowed to do once the officer arrives.
+ * Links from before the module pages (#4073) say `?tab=modules&module=<key>`.
+ * They open that module's page with its switch lit, through the same
+ * `?setting=module-<key>` jump settings search and chat's ops-setup nudge use
+ * (#5634), so there is one way to land on a switch. The jump's own spec
+ * (`use-setting-jump.spec.tsx`) pins its one-shot.
  */
 describe("settings ?module= deep link", () => {
   beforeEach(() => {
@@ -99,42 +99,30 @@ describe("settings ?module= deep link", () => {
       isPending: false,
       isError: false,
     });
-    searchParams = new URLSearchParams();
+    searchParams = null;
     activeChapterId = "chap-1";
   });
+  afterEach(() => window.history.replaceState(null, "", "/"));
 
-  it("opens the module's page with its switch focused", () => {
-    searchParams = new URLSearchParams("tab=events&module=events");
-    render(<SettingsPage />);
-
-    expect(eventsSwitch()).toHaveFocus();
-    expect(screen.getByRole("tab", { name: /^events/i })).toHaveAttribute(
-      "aria-selected",
-      "true",
-    );
-  });
-
-  it("takes ?module= off the address once its switch has focus (one-shot)", () => {
+  it("turns an old Modules link into the setting jump on its switch", async () => {
     window.history.replaceState(
       null,
       "",
       "/settings?tab=modules&module=events",
     );
-    searchParams = new URLSearchParams("tab=modules&module=events");
     render(<SettingsPage />);
 
-    expect(eventsSwitch()).toHaveFocus();
-    // The old Modules link's tab becomes the module's own, in place.
-    expect(`${window.location.pathname}${window.location.search}`).toBe(
-      "/settings?tab=events",
+    await waitFor(() => expect(eventsSwitch()).toHaveFocus());
+    expect(screen.getByRole("tab", { name: /^events/i })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
-  });
-
-  it("opens the same page from a link made for the old Modules list", () => {
-    searchParams = new URLSearchParams("tab=modules&module=events");
-    render(<SettingsPage />);
-
-    expect(eventsSwitch()).toHaveFocus();
+    // Both one-shots spent: `?module=` at once, `?setting=` once it landed.
+    await waitFor(() =>
+      expect(`${window.location.pathname}${window.location.search}`).toBe(
+        "/settings?tab=events",
+      ),
+    );
   });
 
   it("opens Events, unfocused, from an old Modules link without a module", () => {
@@ -148,67 +136,26 @@ describe("settings ?module= deep link", () => {
   // A real catalog key with no page: Billing is Plan and billing, not a
   // module page, so nothing may be focused or opened for it.
   it("ignores a module key that has no page", () => {
-    searchParams = new URLSearchParams("tab=events&module=billing");
+    window.history.replaceState(
+      null,
+      "",
+      "/settings?tab=events&module=billing",
+    );
     render(<SettingsPage />);
 
     expect(document.body).toHaveFocus();
+    expect(new URLSearchParams(window.location.search).has("setting")).toBe(
+      false,
+    );
   });
 
-  /**
-   * The regression the one-shot exists for. `TabsContent` carries no
-   * `forceMount`, so Radix unmounts the inactive page and remounts it on the
-   * way back. The switch that took focus takes `?module=` off the address
-   * (#6049), so neither coming back to the row nor Back onto the entry the
-   * nudge opened yanks focus to the switch again.
-   */
-  it("does not re-grab focus when the officer returns to the page", async () => {
-    const user = userEvent.setup();
-    const scrollSpy = vi.fn();
-    // jsdom implements no layout, so the effect's scrollIntoView is the only
-    // observable side effect that survives Radix taking focus back to the tab
-    // trigger on click.
-    Element.prototype.scrollIntoView = scrollSpy;
-
-    searchParams = null;
+  /*
+    The cold load: `SettingsPageContent` early-returns before the tabs render
+    while zustand's `persist` has no active chapter. The jump waits for the
+    switch to draw, so the officer still lands on it.
+  */
+  it("still lights the switch once the active chapter rehydrates", async () => {
     window.history.replaceState(null, "", "/settings?tab=events&module=events");
-    render(<SettingsPage />);
-
-    expect(eventsSwitch()).toHaveFocus();
-    expect(scrollSpy).toHaveBeenCalledTimes(1);
-
-    await user.click(screen.getByRole("tab", { name: /^chapter$/i }));
-    await user.click(screen.getByRole("tab", { name: /^events/i }));
-    // And Back onto the entry the nudge opened, twice over.
-    window.history.back();
-    await waitFor(() => expect(window.location.search).toBe("?tab=org"));
-    window.history.back();
-    await waitFor(() => expect(window.location.search).not.toBe("?tab=org"));
-    expect(window.location.search).toBe("?tab=events");
-    expect(eventsSwitch()).toBeInTheDocument();
-
-    expect(scrollSpy).toHaveBeenCalledTimes(1);
-  });
-});
-
-/**
- * The cold-load path. `SettingsPageContent` early-returns before the tabs
- * render, once for "no active chapter" (zustand `persist` starts null) and
- * again for the loading / offline / error banner, so a latch driven by an
- * effect on the page would consume `?module=` on renders where the module page
- * never mounted, and the officer would land unfocused.
- */
-describe("settings ?module= on a cold load", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    searchParams = new URLSearchParams("tab=events&module=events");
-    mockCurrentChapter.mockReturnValue({
-      data: { id: "chap-1", name: "Test", subscription_status: "active" },
-      isPending: false,
-      isError: false,
-    });
-  });
-
-  it("still focuses the switch once the active chapter rehydrates", () => {
     activeChapterId = null;
     const { rerender } = render(<SettingsPage />);
     expect(
@@ -218,7 +165,7 @@ describe("settings ?module= on a cold load", () => {
     activeChapterId = "chap-1";
     rerender(<SettingsPage />);
 
-    expect(eventsSwitch()).toHaveFocus();
+    await waitFor(() => expect(eventsSwitch()).toHaveFocus());
   });
 });
 

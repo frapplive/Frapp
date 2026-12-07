@@ -20,13 +20,21 @@ const h = vi.hoisted(() => ({
 vi.mock("@/components/shared/can", () => ({
   Can: ({
     permission,
+    allOf,
     children,
     deniedFallback = null,
   }: {
-    permission: string;
+    permission?: string;
+    allOf?: readonly string[];
     children: React.ReactNode;
     deniedFallback?: React.ReactNode;
-  }) => <>{h.allowed.has(permission) ? children : deniedFallback}</>,
+  }) => (
+    <>
+      {(allOf ?? [permission!]).every((p) => h.allowed.has(p))
+        ? children
+        : deniedFallback}
+    </>
+  ),
 }));
 vi.mock("@/components/shared/subscription-gate", () => ({
   SubscriptionNotice: () => null,
@@ -84,7 +92,7 @@ function setup(
 }
 
 beforeEach(() => {
-  h.allowed = new Set(["semester:rollover", "roles:manage"]);
+  h.allowed = new Set(["members:view", "semester:rollover", "roles:manage"]);
   h.toast.mockReset();
   window.history.replaceState(null, "", "/settings?tab=semester");
 });
@@ -108,6 +116,14 @@ describe("the Semester page (#6028)", () => {
 
   it("offers a new semester only to a semester:rollover holder", () => {
     h.allowed = new Set();
+    setup();
+    expect(
+      screen.queryByRole("link", { name: /start a new semester/i }),
+    ).toBeNull();
+  });
+
+  it("offers no new semester without members:view, which the rollover also needs (#5634)", () => {
+    h.allowed = new Set(["semester:rollover", "roles:manage"]);
     setup();
     expect(
       screen.queryByRole("link", { name: /start a new semester/i }),
