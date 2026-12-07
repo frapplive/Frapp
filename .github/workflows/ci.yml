@@ -36,9 +36,10 @@ concurrency:
 
 # ---------------------------------------------------------------------------
 # `packages-build` runs first. web-tests, web-responsive-floor, landing-fold,
-# pglite-migrations, api-tests, mobile-validate and mobile-tests-tokyo are
-# path-gated on PRs and in the merge queue by `changes` (#5195), and run in full
-# on a push the queue did not already test (below).
+# pglite-migrations, api-tests, api-docker-build, api-contract-check,
+# chapter-directory-seed, mobile-validate and mobile-tests-tokyo are
+# path-gated on PRs and in the merge queue by `changes` (#5195, #7326), and run
+# in full on a push the queue did not already test (below).
 # They are still required checks, because a job skipped by a job-level `if:` reports
 # Success (ADR-15 amendment 2026-08-19). `clean-checkout-typecheck` and
 # `web-production-build` deliberately prebuild nothing.
@@ -162,6 +163,8 @@ jobs:
               - 'supabase/seed/**'
               - 'scripts/load-chapter-directory.mjs'
               - 'scripts/lib/chapter-directory-seed.mjs'
+              # chapter-directory-seed gates on this filter too (#7326).
+              - 'scripts/check-chapter-directory-seed.mjs'
               # ...and the App Review demo seed (#2308) with the modules it imports.
               - 'scripts/demo/**'
               - 'scripts/ci/lib/env.mjs'
@@ -212,9 +215,12 @@ jobs:
               - 'apps/api/src/application/services/attendance.service.ts'
               - 'apps/api/src/interface/dtos/attendance.dto.ts'
               - 'apps/api/src/domain/utils/check-in-token.ts'
-            # What an API spec reads from apps/mobile and spec/, which `api` skips.
+            # What an API spec reads from apps/mobile and spec/, which `api` skips,
+            # and the shipped-builds registry api-contract-check holds the API to.
             api_reads:
               - 'apps/mobile/app.json'
+              - 'apps/mobile/store/api-breaking-ignore.txt'
+              - 'apps/mobile/store/shipped-builds.json'
               - 'spec/behavior/observability.md'
             # What a web spec reads from spec/, which `web` skips.
             web_reads:
@@ -638,7 +644,9 @@ jobs:
   # ── API Docker image (the Dockerfile the deploy job builds for Cloud Run) ─
   api-docker-build:
     needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
+    # Gated on `changes.api` like api-tests (#7326): the image holds apps/api,
+    # the packages it copies and the lockfile, all inside that filter.
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -720,7 +728,9 @@ jobs:
   # ── API contract freshness check ────────────────────────────────────────
   api-contract-check:
     needs: [packages-build, changes]
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
+    # Gated on `changes.api` (#7326): it reads apps/api, packages/api-sdk and
+    # apps/mobile/store's registry, which `api_reads` lists.
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.api == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -812,7 +822,9 @@ jobs:
   # would turn it green.
   duplicate-detection:
     needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
+    # Not in the merge queue (#7326): advisory, so a queue run can't act on it,
+    # and its runner slot delays the required jobs. The PR's own run reports it.
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name != 'merge_group') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -876,7 +888,9 @@ jobs:
   # the switch), so not a required check.
   migration-lock-safety:
     needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
+    # Not in the merge queue (#7326): advisory, and it lints only the entry's
+    # own migrations, which the PR's run already linted.
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name != 'merge_group') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Reports; never blocks. Don't remove without that baseline.
@@ -906,7 +920,9 @@ jobs:
   # plausible wrong color (#840). Node builtins only, so no install.
   chapter-directory-seed:
     needs: changes
-    if: ${{ needs.changes.outputs.skip_suite != 'true' }}
+    # Gated on `changes.pglite` (#7326), whose filter lists supabase/seed/** and
+    # the seed's parser beside ci.yml, the lockfile and package.json.
+    if: ${{ needs.changes.outputs.skip_suite != 'true' && (github.event_name == 'push' || needs.changes.outputs.pglite == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
