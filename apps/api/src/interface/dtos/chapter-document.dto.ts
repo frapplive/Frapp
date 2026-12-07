@@ -740,13 +740,6 @@ export class DocumentFolderAccessSavedDto {
   folders_inside_kept: number;
 }
 
-/** One grid preview link (#4647): the document and its inline signed URL. */
-export class DocumentPreviewUrlDto {
-  @ApiProperty() id: string;
-  @ApiProperty({ description: 'Inline signed URL, valid for an hour' })
-  url: string;
-}
-
 export class DocumentConfirmResultDto {
   @ApiProperty({ description: 'The storage path this result is for' })
   storage_path: string;

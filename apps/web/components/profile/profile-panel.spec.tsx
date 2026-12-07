@@ -151,6 +151,8 @@ function resetQueries() {
     id: "u-1",
     email: "member@example.com",
     display_name: "Member",
+    first_name: "Member",
+    last_name: null,
   };
   mocks.userQuery.isPending = false;
   mocks.userQuery.isLoading = false;
@@ -215,7 +217,7 @@ describe("ProfilePanel — offline, then loading, then error, then the screen", 
     mocks.userQuery.fetchStatus = "paused";
     render(<ProfilePanel />);
 
-    expect(screen.getByLabelText("Name")).toHaveValue("Member");
+    expect(screen.getByLabelText("First name")).toHaveValue("Member");
     expect(
       screen.queryByText(/your profile is unavailable offline/i),
     ).not.toBeInTheDocument();
@@ -256,7 +258,7 @@ describe("ProfilePanel — offline, then loading, then error, then the screen", 
     // dependency array — the exact regression this test names — leaves it
     // green.
     const { rerender } = render(<ProfilePanel />);
-    const name = screen.getByLabelText("Name");
+    const name = screen.getByLabelText("First name");
     await userEvent.clear(name);
     await userEvent.type(name, "Half-typed name");
 
@@ -273,7 +275,7 @@ describe("ProfilePanel — offline, then loading, then error, then the screen", 
 
   it("keeps an unsaved edit when a photo change refetches the profile (#732)", async () => {
     const { rerender } = render(<ProfilePanel />);
-    const name = screen.getByLabelText("Name");
+    const name = screen.getByLabelText("First name");
     await userEvent.clear(name);
     await userEvent.type(name, "Half-typed name");
 
@@ -548,13 +550,16 @@ describe("ProfilePanel — profile details (2026-11-06 form fixes)", () => {
     mocks.userQuery.data = {
       ...mocks.userQuery.data,
       display_name: "Ethan Smith",
+      first_name: "Ethan",
+      last_name: "Smith",
       display_name_locked: true,
     };
     render(<ProfilePanel />);
 
-    const name = screen.getByLabelText("Name");
+    const name = screen.getByLabelText("First name");
     expect(name).toHaveAttribute("readonly");
-    expect(name).toHaveValue("Ethan Smith");
+    expect(name).toHaveValue("Ethan");
+    expect(screen.getByLabelText("Last name")).toHaveValue("Smith");
     expect(name).toHaveAccessibleDescription(
       "Your chapter's officers set names.",
     );
@@ -575,9 +580,11 @@ describe("ProfilePanel — profile details (2026-11-06 form fixes)", () => {
     mocks.userQuery.data = {
       ...mocks.userQuery.data,
       display_name: "Ethan Smith",
+      first_name: "Ethan",
+      last_name: "Smith",
     };
     const { rerender } = render(<ProfilePanel />);
-    const name = screen.getByLabelText("Name");
+    const name = screen.getByLabelText("First name");
     await userEvent.clear(name);
     await userEvent.type(name, "Paul");
     await userEvent.type(screen.getByLabelText("Major"), "Economics");
@@ -587,7 +594,7 @@ describe("ProfilePanel — profile details (2026-11-06 form fixes)", () => {
       display_name_locked: true,
     };
     rerender(<ProfilePanel />);
-    expect(screen.getByLabelText("Name")).toHaveValue("Ethan Smith");
+    expect(screen.getByLabelText("First name")).toHaveValue("Ethan");
     await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
 
     await waitFor(() => {
@@ -600,7 +607,7 @@ describe("ProfilePanel — profile details (2026-11-06 form fixes)", () => {
 
   it("refuses a cleared name on the field and sends nothing (#3392)", async () => {
     render(<ProfilePanel />);
-    const name = screen.getByLabelText("Name");
+    const name = screen.getByLabelText("First name");
     await userEvent.clear(name);
     await userEvent.type(name, "  ");
     await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
@@ -614,9 +621,37 @@ describe("ProfilePanel — profile details (2026-11-06 form fixes)", () => {
     expect(name).not.toHaveAttribute("aria-invalid");
   });
 
+  it("saves first and last name together when either changes (2026-12-07)", async () => {
+    mocks.updateUser.mutateAsync.mockClear();
+    mocks.userQuery.data = {
+      ...mocks.userQuery.data,
+      display_name: "Martin Van Buren",
+      first_name: "Martin Van",
+      last_name: "Buren",
+    };
+    render(<ProfilePanel />);
+
+    await userEvent.clear(screen.getByLabelText("First name"));
+    await userEvent.type(screen.getByLabelText("First name"), "Martin");
+    await userEvent.clear(screen.getByLabelText("Last name"));
+    await userEvent.type(screen.getByLabelText("Last name"), "Van Buren");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+    await waitFor(() => {
+      expect(mocks.updateUser.mutateAsync).toHaveBeenCalled();
+    });
+    expect(mocks.updateUser.mutateAsync.mock.calls[0]![0]).toEqual({
+      first_name: "Martin",
+      last_name: "Van Buren",
+    });
+  });
+
   it("stops the name at the length the API takes", () => {
     render(<ProfilePanel />);
-    expect(screen.getByLabelText("Name")).toHaveAttribute("maxlength", "100");
+    expect(screen.getByLabelText("First name")).toHaveAttribute(
+      "maxlength",
+      "100",
+    );
   });
 
   it("refuses a birth year with no month and day (#4959)", async () => {

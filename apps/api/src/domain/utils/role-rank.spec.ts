@@ -1,3 +1,5 @@
+import { ASSIGN_OWN_LEVEL_PERMISSION } from '@repo/validation';
+import { SystemPermissions } from '#domain/constants/permissions';
 import {
   addedPermissions,
   canAssignAt,
@@ -201,5 +203,15 @@ describe('effectivePermissions', () => {
 describe('addedPermissions', () => {
   it('lists what after holds that before does not', () => {
     expect(addedPermissions(['a', 'b'], ['b', 'c', 'c', 'a'])).toEqual(['c']);
+  });
+});
+
+describe('the shared rank rules', () => {
+  it("read the same assign-own-level key the API's permissions use", () => {
+    // The apps judge `roles:assign_own_level` by the shared constant and the
+    // API by its own; a rename on one side only would split them (#5881).
+    expect(SystemPermissions.ROLES_ASSIGN_OWN_LEVEL).toBe(
+      ASSIGN_OWN_LEVEL_PERMISSION,
+    );
   });
 });

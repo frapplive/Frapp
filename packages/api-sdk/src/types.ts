@@ -5951,23 +5951,6 @@ export interface paths {
         patch: operations["ChapterDocumentController_updateType_v1"];
         trace?: never;
     };
-    "/v1/documents/previews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Inline preview links for up to 100 documents at once */
-        get: operations["ChapterDocumentController_previewUrls_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/documents/folders": {
         parameters: {
             query?: never;
@@ -7865,7 +7848,7 @@ export interface paths {
         put?: never;
         /**
          * Propose fields for one of the caller's drafts from its redacted text
-         * @description Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB, or a draft already marked `unreadable`, answers `unreadable` without its file being read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.
+         * @description Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB answers `unreadable` without being downloaded. A draft is answered once: one an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.
          */
         post: operations["BackworkFillController_fill_v1"];
         delete?: never;
@@ -8952,6 +8935,10 @@ export interface components {
         UpdateUserDto: {
             /** @description The member's name as their chapters see it. Trimmed; it may not be blank. */
             display_name?: string;
+            /** @description First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename. */
+            first_name?: string;
+            /** @description Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does. */
+            last_name?: string | null;
             /** @description An empty string clears it. */
             bio?: string;
             graduation_year?: number | null;
@@ -9174,6 +9161,8 @@ export interface components {
             needs_president?: boolean;
             /** @description Signed URL for the chapter logo, or null when none is set or signing failed. Computed, not a column. */
             logo_url: string | null;
+            /** @description The chapter's organization as the national directory names it (`chapter_directory.org_name`), or null for a chapter not created from the directory or when the lookup failed. Keys the organization's colors in the accent pickers, which the chapter's own name stops doing once it is renamed (#3372). Computed, not a column. */
+            org_name: string | null;
         };
         UpdateChapterDto: {
             /** @description The chapter's name. Trimmed; at least 3 characters. Omit it to leave it as stored. */
@@ -11055,6 +11044,10 @@ export interface components {
             updated_at: string;
             display_name: string;
             avatar_url: string | null;
+            /** @description First name (2026-12-07): everything but the last word of `display_name` unless the member set it. */
+            first_name: string | null;
+            /** @description Last name (2026-12-07): the last word of `display_name` unless the member set it; null for a one-word name. */
+            last_name: string | null;
             bio: string | null;
             graduation_year: number | null;
             major: string | null;
@@ -15174,11 +15167,6 @@ export interface components {
             /** @description New display position */
             sort_order?: number;
         };
-        DocumentPreviewUrlDto: {
-            id: string;
-            /** @description Inline signed URL, valid for an hour */
-            url: string;
-        };
         DocumentFolderDto: {
             id: string;
             chapter_id: string;
@@ -17372,11 +17360,11 @@ export interface components {
         };
         BackworkDraftFillResponseDto: {
             /**
-             * @description `filled`: fields were set. `nothing_found`: the file was read and nothing new could be told. `unreadable`: too little text to read (likely a scan) or too large to open. The rest leave the draft unchanged: `not_redacted` (uploaded as-is, so its file is never read), `not_checked` (saved without its pages being looked at, so it waits for the uploader to check it), `refused` (the provider declined), `unavailable` (a spend cap, `reason` says which), `invalid_output` (try again).
+             * @description `filled`: fields were set. `nothing_found`: the file was read and nothing new could be told. `unreadable`: too little text to read (likely a scan) or too large to open. A draft an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. The rest leave the draft unchanged: `not_redacted` (uploaded as-is, so its file is never read), `not_checked` (saved without its pages being looked at, so it waits for the uploader to check it), `refused` (the provider declined), `unavailable` (a spend cap, `reason` says which), `invalid_output` (try again).
              * @enum {string}
              */
             status: "filled" | "nothing_found" | "unreadable" | "not_redacted" | "not_checked" | "refused" | "unavailable" | "invalid_output";
-            /** @description The fields this fill set. Absent when the draft is unchanged. */
+            /** @description The fields this fill set: empty when an earlier fill had already answered the draft. Absent when the draft is unchanged. */
             filled?: string[];
             /** @description The draft as it now stands. `draft_fields.ai_filled` lists the fields an AI fill set that nobody has edited since. */
             draft?: {
@@ -31660,37 +31648,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentTypeDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ChapterDocumentController_previewUrls_v1: {
-        parameters: {
-            query: {
-                /** @description Document ids, at most 100: the parameter repeated, or one comma-separated value */
-                ids: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentPreviewUrlDto"][];
                 };
             };
             /** @description Error */

@@ -29,7 +29,12 @@ const APPS = {
     reads: "mobile_reads",
     jobs: ["mobile-validate", "mobile-tests-tokyo"],
   },
-  api: { dir: "apps/api", reads: "api_reads", jobs: ["api-tests"] },
+  // api-docker-build and api-contract-check gate on it too (#7326).
+  api: {
+    dir: "apps/api",
+    reads: "api_reads",
+    jobs: ["api-tests", "api-docker-build", "api-contract-check"],
+  },
   web: {
     dir: "apps/web",
     reads: "web_reads",
@@ -133,7 +138,7 @@ describe("the app path filters list every file their specs read from a skipped a
         const head = block.slice(0, block.indexOf("steps:"));
         assert.match(
           head,
-          /needs: \[packages-build, changes\]/,
+          /needs: (?:\[packages-build, changes\]|changes)\n/,
           `${job} needs changes`,
         );
         assert.ok(

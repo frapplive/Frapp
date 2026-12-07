@@ -1,5 +1,3 @@
-import { ASKS_CLAUDE } from "../hub.js";
-import { TOKEN } from "./hub-pages.js";
 import { NOTICE_PARAMS } from "./notice.js";
 /**
  * The console's one script, served from its own address and nowhere else.
@@ -17,450 +15,9 @@ import { NOTICE_PARAMS } from "./notice.js";
  * to and a page's pane are the server's own pages' markup, fetched from the
  * console's own address and parsed without running anything.
  */
-/**
- * The Hub's channel (#6948): kept apart as raw text so its patterns need no
- * second escaping, and run inside the one script so the live refresh below
- * can leave the composer alone (`inComposer`, `chatSwap`).
- */
-const CHAT = `  const CHAT_TOKEN = ${JSON.stringify(TOKEN.source)};
-  const CHAT_ASKS = ${JSON.stringify(ASKS_CLAUDE.source)};
-` + String.raw`
-  // ── The Hub's channel (#6948): the composer, sending without a reload, the @ and # lists, and the log's scroll. ──
-  // Every page without a channel skips all of it; the channel's form still posts without the script.
-  const chat = document.querySelector("[data-chat]");
-  const chatLog = chat ? chat.querySelector("[data-chat-log]") : null;
-  const composer = chat ? chat.querySelector("form[data-chat-composer]") : null;
-  const field = composer ? composer.querySelector("textarea[name=text]") : null;
-  // The log scrolls inside the pane on a wide screen; on a phone the page itself scrolls and the composer is pinned (styles.ts).
-  function chatScroller() {
-    if (!chatLog) return null;
-    const style = window.getComputedStyle(chatLog);
-    return style.overflowY === "auto" || style.overflowY === "scroll" ? chatLog : document.scrollingElement || document.documentElement;
-  }
-  function chatAtBottom() {
-    const scroller = chatScroller();
-    if (!scroller) return false;
-    const height = scroller === chatLog ? scroller.clientHeight : window.innerHeight;
-    return scroller.scrollHeight - scroller.scrollTop - height < 48;
-  }
-  function chatToBottom() {
-    const scroller = chatScroller();
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
-  }
-  // A follow-up (part 2 of #7024): while the reader's next message would follow Claude's answer to them, the server says for how
-  // many seconds more (data-follow-left on the composer), and the composer shows its Claude mark and "Reply to Claude". The window
-  // is kept on this browser's own clock, and every live swap says it again, so a message from someone else shuts it at once.
-  const chatTo = composer ? composer.querySelector("[data-chat-to]") : null;
-  let followUntil = 0;
-  // Follow-ups still being sent: the window reads as shut meanwhile, and a swap drawn before one was kept cannot open it again.
-  let followSending = 0;
-  function followSet(left) {
-    followUntil = left ? Date.now() + Number(left) * 1000 : 0;
-    followMark();
-  }
-  function followOpen() {
-    return !followSending && Date.now() < followUntil;
-  }
-  // The mark shows while the typed text asks @Claude or the window is open: then the message will be answered.
-  function followMark() {
-    if (!field) return;
-    const open = followOpen();
-    if (chatTo) chatTo.hidden = !(open || new RegExp(CHAT_ASKS, "i").test(field.value));
-    const resting = field.dataset.placeholder || field.placeholder;
-    const wanted = open ? "Reply to Claude" : resting;
-    if (field.placeholder !== wanted) field.placeholder = wanted;
-  }
-  if (composer) {
-    followSet(composer.dataset.followLeft);
-    if (field) field.addEventListener("input", followMark);
-    window.setInterval(followMark, 1000);
-  }
-  // A field in the composer never holds the page's live refresh back: the log is swapped around it (chatSwap).
-  function inComposer(node) {
-    return !!(composer && node && composer.contains(node));
-  }
-  // The live refresh's part for a channel: the log and the line by the composer are swapped, the composer is left as it is,
-  // a message still being sent stays at the end, and the view follows only a reader who was at the bottom.
-  function chatSwap(next) {
-    const nextLog = next.querySelector("[data-chat-log]");
-    if (!chatLog || !nextLog) return false;
-    const follow = chatAtBottom();
-    const scroller = chatScroller();
-    const top = scroller ? scroller.scrollTop : 0;
-    const local = [...chatLog.querySelectorAll("[data-local]")].filter((node) => !(node.dataset.id && nextLog.querySelector("#m" + node.dataset.id)));
-    // A Details or Show more the reader opened stays open (#7024): each is known by the message it is in and its kind.
-    const foldKey = (fold) => {
-      const holder = fold.closest("[id]");
-      return (holder ? holder.id : "") + " " + fold.className;
-    };
-    const opened = new Set([...chatLog.querySelectorAll("details[open]")].map(foldKey));
-    for (const fold of nextLog.querySelectorAll("details")) if (opened.has(foldKey(fold))) fold.open = true;
-    chatLog.replaceChildren(...nextLog.childNodes, ...local);
-    const why = chat.querySelector("[data-chat-why]");
-    const nextWhy = next.querySelector("[data-chat-why]");
-    if (why && nextWhy && !why.isEqualNode(nextWhy)) why.replaceChildren(...nextWhy.childNodes);
-    const nextComposer = next.querySelector("form[data-chat-composer]");
-    if (composer && nextComposer && !followSending) followSet(nextComposer.dataset.followLeft);
-    if (follow) chatToBottom();
-    else if (scroller) scroller.scrollTop = top;
-    return true;
-  }
-  // An answer's clock (hub-pages.ts elapsed) counts on, once a second, on every line that has one (#7024). The server says how many
-  // seconds it had been (data-ago); that is turned into a time on this browser's own clock the first time it is seen, so a device
-  // clock set wrong does not change the count.
-  function chatClocks() {
-    for (const clock of document.querySelectorAll(".clk[data-ago]")) {
-      clock.dataset.since = String(Date.now() - Number(clock.dataset.ago) * 1000);
-      delete clock.dataset.ago;
-    }
-    for (const clock of document.querySelectorAll(".clk[data-since]")) {
-      const seconds = Math.max(0, Math.floor((Date.now() - Number(clock.dataset.since)) / 1000));
-      clock.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
-    }
-  }
-  if (chatLog) window.setInterval(chatClocks, 1000);
-  // The line under a message that asks Claude, drawn the moment it is sent: the server's own copy, swapped in once the start
-  // is recorded, says which account answers (hub-pages.ts answerLine), as Remote and Manus say they are working at once.
-  function askingLine() {
-    const row = document.createElement("div");
-    row.className = "hb-st";
-    row.setAttribute("role", "status");
-    row.dataset.asking = "";
-    const mark = document.createElement("span");
-    mark.className = "s run";
-    mark.setAttribute("role", "img");
-    mark.setAttribute("aria-label", "Asking Claude");
-    mark.title = "Asking Claude";
-    const said = document.createElement("span");
-    const clock = document.createElement("span");
-    clock.className = "clk";
-    clock.dataset.since = String(Date.now());
-    clock.textContent = "0:00";
-    said.append("Asking Claude \u00b7 ", clock);
-    row.append(mark, said);
-    return row;
-  }
-  if (chat && chatLog && composer && field) {
-    const people = (composer.dataset.people || "").split(" ").filter(Boolean);
-    const known = new Set(people.map((login) => login.toLowerCase()));
-    const menu = composer.querySelector(".cmp-menu");
-    const box = composer.querySelector(".cmp-box");
-    const MOST_HEIGHT = 140;
-    // What is typed is drawn again behind the field, so a mention or a #number shows as one while it is typed.
-    const marks = document.createElement("div");
-    marks.className = "cmp-hl";
-    marks.setAttribute("aria-hidden", "true");
-    box.insertBefore(marks, field);
-    box.classList.add("hl");
-    // The server's own pattern (hub-pages.ts TOKEN), put in when the script is built, so typing and the sent message agree.
-    const TOKEN = new RegExp(CHAT_TOKEN, "g");
-    // Found in what was typed and put in as text nodes, as the server draws a sent message (hub-pages.ts): nothing typed becomes markup.
-    const draw = () => {
-      const text = field.value;
-      const parts = [];
-      let at = 0;
-      for (const match of text.matchAll(TOKEN)) {
-        const start = match.index + match[1].length;
-        const token = match[2];
-        const name = token.slice(1).toLowerCase();
-        parts.push(document.createTextNode(text.slice(at, start)));
-        if (token[0] === "#" || name === "claude" || known.has(name)) {
-          const mark = document.createElement("mark");
-          mark.className = "mn";
-          mark.textContent = token;
-          parts.push(mark);
-        } else parts.push(document.createTextNode(token));
-        at = start + token.length;
-      }
-      // A last line break is drawn as one, so the marks keep up with the field's own last empty line.
-      parts.push(document.createTextNode(text.slice(at) + "\n"));
-      marks.replaceChildren(...parts);
-      marks.scrollTop = field.scrollTop;
-    };
-    const grow = () => {
-      field.style.height = "auto";
-      field.style.height = Math.min(field.scrollHeight, MOST_HEIGHT) + "px";
-      field.style.overflowY = field.scrollHeight > MOST_HEIGHT ? "auto" : "hidden";
-      draw();
-    };
-    field.addEventListener("scroll", () => {
-      marks.scrollTop = field.scrollTop;
-    });
-
-    // Opened at the newest message, or at the one the address names.
-    const named = window.location.hash && /^#m\d+$/.test(window.location.hash) ? document.getElementById(window.location.hash.slice(1)) : null;
-    if (named) named.scrollIntoView({ block: "center" });
-    else chatToBottom();
-    grow();
-
-    // The @ and # lists: @ offers Claude, then the people who may sign in; # offers issues and pull requests from the console's copy.
-    let options = [];
-    let chosen = 0;
-    let asking = 0;
-    let wait = 0;
-    let token = null;
-    const close = () => {
-      menu.hidden = true;
-      menu.replaceChildren();
-      options = [];
-      token = null;
-      field.removeAttribute("aria-activedescendant");
-    };
-    const choose = (index) => {
-      chosen = (index + options.length) % options.length;
-      [...menu.children].forEach((row, turn) => {
-        row.classList.toggle("on", turn === chosen);
-        row.setAttribute("aria-selected", turn === chosen ? "true" : "false");
-      });
-      if (menu.children[chosen]) field.setAttribute("aria-activedescendant", menu.children[chosen].id);
-    };
-    const show = (list) => {
-      options = list;
-      menu.replaceChildren();
-      if (!list.length) return close();
-      list.forEach((one, turn) => {
-        const row = document.createElement("div");
-        row.className = "cmp-opt";
-        row.id = "cmp-opt-" + turn;
-        row.setAttribute("role", "option");
-        if (one.symbol) {
-          const mark = document.createElement("span");
-          mark.className = "s " + one.symbol;
-          mark.setAttribute("role", "img");
-          mark.setAttribute("aria-label", one.word || "");
-          row.append(mark);
-        }
-        const lead = document.createElement("span");
-        lead.className = one.number ? "mono" : "tt";
-        lead.textContent = one.lead;
-        row.append(lead);
-        if (one.about) {
-          const about = document.createElement("span");
-          about.className = "el mu";
-          about.textContent = one.about;
-          row.append(about);
-        }
-        row.addEventListener("mousedown", (event) => {
-          event.preventDefault();
-          pick(turn);
-        });
-        menu.append(row);
-      });
-      menu.hidden = false;
-      choose(0);
-    };
-    const pick = (index) => {
-      const one = options[index];
-      if (!one || !token) return close();
-      const before = field.value.slice(0, token.start);
-      const after = field.value.slice(field.selectionEnd);
-      const put = one.insert + " ";
-      field.value = before + put + after.replace(/^\s/, "");
-      const at = before.length + put.length;
-      field.setSelectionRange(at, at);
-      close();
-      grow();
-    };
-    const look = () => {
-      const caret = field.selectionEnd;
-      const typed = /(^|\s)([@#])([^\s@#]{0,40})$/.exec(field.value.slice(0, caret));
-      window.clearTimeout(wait);
-      if (!typed) return close();
-      const kind = typed[2];
-      const words = typed[3];
-      token = { start: caret - words.length - 1, kind };
-      if (kind === "@") {
-        const want = words.toLowerCase();
-        const list = [{ lead: "@Claude", about: "Starts an agent in your Claude account", insert: "@Claude" }]
-          .concat(people.map((login) => ({ lead: "@" + login, about: "", insert: "@" + login })))
-          .filter((one) => one.lead.slice(1).toLowerCase().startsWith(want));
-        return show(list.slice(0, 8));
-      }
-      if (!words) return close();
-      const mine = ++asking;
-      // Debounced like Find, and read from the console's own copy of GitHub (/find.json), never GitHub itself.
-      wait = window.setTimeout(async () => {
-        let results = [];
-        try {
-          const response = await fetch("/find.json?q=" + encodeURIComponent(words) + "&kind=all", { headers: { Accept: "application/json" }, credentials: "same-origin" });
-          if (response.ok) results = (await response.json()).results || [];
-        } catch (error) {
-          results = [];
-        }
-        if (mine !== asking || !token || token.kind !== "#") return;
-        show(
-          results.slice(0, 8).map((one) => ({
-            lead: "#" + one.number,
-            number: true,
-            about: one.title,
-            symbol: /^[a-z]+$/.test(one.symbol || "") ? one.symbol : "",
-            word: one.word,
-            insert: "#" + one.number,
-          })),
-        );
-      }, 140);
-    };
-
-    // Sending: the message is drawn at once, quiet until the server keeps it, and a failed one stays with Retry and Delete.
-    let turn = 0;
-    const me = document.querySelector("nav.sd .me .tt");
-    const myFace = document.querySelector("nav.sd .me .av");
-    const failed = (item, words, text, once) => {
-      const asking = item.querySelector("[data-asking]");
-      if (asking) asking.remove();
-      item.classList.remove("pend");
-      item.classList.add("fail");
-      const row = document.createElement("div");
-      row.className = "hb-st hb-fail";
-      row.setAttribute("role", "alert");
-      const mark = document.createElement("span");
-      mark.className = "s bad";
-      mark.setAttribute("role", "img");
-      mark.setAttribute("aria-label", "Not sent");
-      const said = document.createElement("span");
-      said.textContent = "Not sent: " + words;
-      const retry = document.createElement("button");
-      retry.type = "button";
-      retry.className = "lk";
-      retry.textContent = "Retry";
-      retry.addEventListener("click", () => {
-        if (field.value === text) field.value = "";
-        item.remove();
-        send(text, once);
-        grow();
-      });
-      const drop = document.createElement("button");
-      drop.type = "button";
-      drop.className = "lk";
-      drop.textContent = "Delete";
-      drop.addEventListener("click", () => item.remove());
-      row.append(mark, said, retry, drop);
-      item.append(row);
-      // What was typed goes back in the box when the box is empty, so it can be changed and sent again.
-      if (!field.value) {
-        field.value = text;
-        grow();
-      }
-    };
-    // Each message carries its own one-time value (once.ts, freshValue below): the composer's form is never drawn again
-    // between messages, and Retry sends the same value, so a message whose first send did arrive is not kept twice.
-    const send = async (text, once) => {
-      const value = once || freshValue();
-      const cid = "c" + ++turn;
-      const item = document.createElement("div");
-      item.className = "hg pend";
-      item.dataset.local = cid;
-      const face = myFace ? myFace.cloneNode(true) : document.createElement("span");
-      const body = document.createElement("div");
-      body.className = "bx";
-      const by = document.createElement("div");
-      by.className = "by";
-      const name = document.createElement("span");
-      name.className = "tt";
-      name.textContent = me ? me.textContent : "";
-      by.append(name);
-      const line = document.createElement("div");
-      line.className = "ml";
-      const words = document.createElement("p");
-      words.className = "hb-tx";
-      words.textContent = text;
-      line.append(words);
-      body.append(by, line);
-      // A follow-up is answered as an @Claude is, so it says so at once too. Once it is kept the window shuts until Claude answers
-      // again; a send that is refused or lost leaves it as it was, since the server would still answer the next one.
-      const following = followOpen();
-      if (new RegExp(CHAT_ASKS, "i").test(text) || following) body.append(askingLine());
-      if (following) followSending += 1;
-      followMark();
-      item.append(face, body);
-      const none = chatLog.querySelector(".hb-none");
-      if (none) none.remove();
-      chatLog.append(item);
-      chatToBottom();
-      const form = new URLSearchParams(new FormData(composer));
-      form.set("text", text);
-      form.set("once", value);
-      try {
-        const response = await fetch(composer.action, { method: "POST", body: form, headers: { Accept: "application/json" }, credentials: "same-origin" });
-        // Signed out: the words stay, with Retry, so nothing typed is lost to a reload.
-        if (response.status === 401 || response.redirected) return failed(item, "You are signed out. Sign in again in another tab, then press Retry.", text, value);
-        const answer = await response.json().catch(() => ({}));
-        if (!response.ok) return failed(item, answer.problem || "The console could not keep it. Try again.", text, value);
-        item.classList.remove("pend");
-        item.dataset.id = String(answer.id);
-        if (following) followUntil = 0;
-      } catch (error) {
-        failed(item, "No connection. Check the network and try again.", text, value);
-      } finally {
-        if (following) followSending -= 1;
-        followMark();
-      }
-    };
-    const submit = () => {
-      const text = field.value.trim();
-      if (!text) return;
-      field.value = "";
-      close();
-      grow();
-      send(text);
-    };
-    composer.addEventListener("submit", (event) => {
-      if (typeof window.fetch !== "function") return;
-      event.preventDefault();
-      submit();
-    });
-    // Enter sends, as in Slack and the new chat; Shift+Enter breaks the line; Ctrl+Enter and Cmd+Enter send too.
-    // A key while a word is being composed (an input method) is the composition's.
-    field.addEventListener("keydown", (event) => {
-      if (event.isComposing || event.keyCode === 229) return;
-      if (!menu.hidden && options.length) {
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          return choose(chosen + (event.key === "ArrowDown" ? 1 : -1));
-        }
-        if ((event.key === "Enter" && !event.shiftKey) || event.key === "Tab") {
-          event.preventDefault();
-          return pick(chosen);
-        }
-        if (event.key === "Escape") {
-          event.preventDefault();
-          return close();
-        }
-      }
-      if (event.key === "Enter" && !event.shiftKey) {
-        event.preventDefault();
-        submit();
-      }
-    });
-    field.addEventListener("input", () => {
-      grow();
-      look();
-    });
-    field.addEventListener("click", look);
-    field.addEventListener("blur", () => window.setTimeout(close, 100));
-    // On a phone the keyboard covers the bottom of the window: the composer rides above it.
-    if (window.visualViewport) {
-      const lift = () => {
-        const hidden = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop);
-        chat.style.setProperty("--kb", hidden + "px");
-      };
-      window.visualViewport.addEventListener("resize", lift);
-      window.visualViewport.addEventListener("scroll", lift);
-    }
-  }
-  // A box that is more than one line (a comment, a message to an agent, a lesson): Ctrl+Enter or Cmd+Enter sends it, and Enter breaks a line.
-  document.addEventListener("keydown", (event) => {
-    const box = event.target instanceof HTMLTextAreaElement && event.target.hasAttribute("data-send-keys") ? event.target : null;
-    if (!box || !box.form || event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
-    event.preventDefault();
-    sendForm(box.form);
-  });
-
-`;
-
 export const SCRIPT = `(() => {
   "use strict";
-${CHAT}  // ── Every press shows it is working, and is sent once (#7022). ──
+  // ── Every press shows it is working, and is sent once (#7022). ──
   // From the press until the next page draws, the pressed control is greyed and marked busy (press-styles.ts), and a thin
   // line moves at the top of the pane once the wait passes LINE_AFTER, so a fast page does not flash it.
   const LINE_AFTER = 120;
@@ -554,6 +111,13 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
     going(submitters(form)[0], form);
     form.submit();
   }
+  // A box that is more than one line (a comment, a message to an agent, a lesson): Ctrl+Enter or Cmd+Enter sends it, and Enter breaks a line.
+  document.addEventListener("keydown", (event) => {
+    const box = event.target instanceof HTMLTextAreaElement && event.target.hasAttribute("data-send-keys") ? event.target : null;
+    if (!box || !box.form || event.key !== "Enter" || !(event.ctrlKey || event.metaKey) || event.isComposing) return;
+    event.preventDefault();
+    sendForm(box.form);
+  });
   // A form already sent takes no second send: caught first, before any other handler, so two taps in one frame send once.
   document.addEventListener("submit", (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
@@ -561,7 +125,7 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
     event.preventDefault();
     event.stopImmediatePropagation();
   }, true);
-  // Every form, once nothing else has taken its send over (the Hub's composer sends by itself and draws its own message).
+  // Every form, once nothing else has taken its send over.
   document.addEventListener("submit", (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
     if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target")) || mayStay(form)) return;
@@ -907,9 +471,9 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
     const busy = () => {
       if (document.querySelector("dialog[open], details.menu[open], [aria-busy=true]") || pane.querySelector("form[data-sent]")) return true;
       const at = document.activeElement;
-      if (at && pane.contains(at) && !inComposer(at) && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) && at.type !== "submit") return true;
+      if (at && pane.contains(at) && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(at.tagName)) && at.type !== "submit") return true;
       for (const field of pane.querySelectorAll("textarea, input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit])")) {
-        if (field.value !== field.defaultValue && !inComposer(field)) return true;
+        if (field.value !== field.defaultValue) return true;
       }
       return false;
     };
@@ -939,11 +503,6 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
         const now = pane.querySelector(":scope > " + part);
         const then = nextPane.querySelector(":scope > " + part);
         if (!now || !then) continue;
-        // A channel's log is swapped around its composer, which keeps what is being typed (chatSwap above).
-        if (part === ".col" && chatSwap(then)) {
-          changed = true;
-          continue;
-        }
         // The live state is this page's own, not the fetched one's: a copy to compare, then the real one.
         const mark = then.querySelector("[data-page-live]");
         if (mark && shown) mark.replaceWith(shown.cloneNode(true));
@@ -986,15 +545,13 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
     };
     const settle = () => {
       if (busy()) return;
-      // A draft in the Hub's composer is not lost to a whole load: it waits until the box is empty or sent.
-      if (gone) return field && field.value ? undefined : window.location.reload();
+      if (gone) return window.location.reload();
       if (!held) return;
       const next = held;
       held = null;
       swap(next);
       lapses();
     };
-    let missed = false;
     const load = async () => {
       if (loading) {
         more = true;
@@ -1002,11 +559,7 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
       }
       loading = true;
       try {
-        // Out of view, the page says so: the Hub then does not count what it draws as read (#7076), and the page reads
-        // itself again once it is back in view.
-        const hidden = document.visibilityState !== "visible";
-        if (hidden) missed = true;
-        const response = await fetch(window.location.href, { headers: { Accept: "text/html", "X-Console-Live": "1", ...(hidden ? { "X-Console-Hidden": "1" } : {}) }, credentials: "same-origin", cache: "no-store" });
+        const response = await fetch(window.location.href, { headers: { Accept: "text/html", "X-Console-Live": "1" }, credentials: "same-origin", cache: "no-store" });
         // A blip on the console's side: the next change, or the stream coming back, asks again.
         if (response.status >= 500) return;
         // Signed out, or the page has gone: a whole load shows which, once nothing the person is doing would be lost.
@@ -1073,8 +626,7 @@ ${CHAT}  // ── Every press shows it is working, and is sent once (#7022). �
         return;
       }
       if (!stream.live()) stream.start();
-      else if (missed || (hiddenAt && Date.now() - hiddenAt > 30000)) refresh();
-      missed = false;
+      else if (hiddenAt && Date.now() - hiddenAt > 30000) refresh();
       hiddenAt = 0;
     };
     document.addEventListener("visibilitychange", wake);

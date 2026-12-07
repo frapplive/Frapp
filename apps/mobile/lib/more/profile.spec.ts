@@ -7,6 +7,8 @@ describe("selectViewerProfile", () => {
       selectViewerProfile({
         id: "u-1",
         display_name: "Paul Carlson",
+        first_name: "Paul",
+        last_name: "Carlson",
         email: "pdcarlson@rpi.edu",
         graduation_year: 2027,
         current_city: "Troy",
@@ -21,6 +23,8 @@ describe("selectViewerProfile", () => {
       }),
     ).toEqual({
       displayName: "Paul Carlson",
+      firstName: "Paul",
+      lastName: "Carlson",
       initials: "PC",
       email: "pdcarlson@rpi.edu",
       phone: null,

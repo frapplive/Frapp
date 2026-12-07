@@ -12,8 +12,12 @@ import {
   keepsTypedValue,
   parseBirthdayVisibility,
   MAJOR_MAX_LENGTH,
+  DISPLAY_NAME_MAX_LENGTH,
+  nameParts,
+  namePartsTooLong,
   parseGraduationYear,
   PHONE_INVALID_MESSAGE,
+  tooLongRefusal,
 } from "@repo/validation";
 import type { ViewerProfile } from "@/lib/more/profile";
 
@@ -26,7 +30,9 @@ import type { ViewerProfile } from "@/lib/more/profile";
  * included: a half-typed "20" is a draft, not a number.
  */
 export type ProfileDraft = {
-  displayName: string;
+  /** First and last name (2026-12-07); the API joins them into the shown name. */
+  firstName: string;
+  lastName: string;
   /** Free text (#6780), or one of `PRONOUN_SUGGESTIONS` tapped in. */
   pronouns: string;
   phone: string;
@@ -62,8 +68,17 @@ const MAJOR_TOO_LONG_MESSAGE = `Keep your major under ${MAJOR_MAX_LENGTH} charac
 
 /** What the sheet opens on: the profile as it stands, blanks for unset. */
 export function draftFromProfile(profile: ViewerProfile | null): ProfileDraft {
+  // The stored parts, or the name split as the database splits it when the
+  // response has neither (an API without them yet), so the sheet never opens
+  // blank for a member who has a name.
+  const name = nameParts({
+    display_name: profile?.displayName,
+    first_name: profile?.firstName,
+    last_name: profile?.lastName,
+  });
   return {
-    displayName: profile?.displayName ?? "",
+    firstName: name.first,
+    lastName: name.last,
     pronouns: profile?.pronouns ?? "",
     // Shown formatted, as the field formats what is typed (#5798).
     phone: formatPhone(profile?.phone),
@@ -114,9 +129,10 @@ function typedNumber(value: string): number | null {
  * another device changed after this sheet opened. Values are trimmed, and a
  * field compares as unchanged when only its surrounding spaces differ.
  *
- * - The name can't be cleared. The column is `NOT NULL DEFAULT ''` and the API
- *   takes an empty string, but every surface that names a member (the
- *   directory, chat, the roster) would fall back to an id-shaped label.
+ * - The first name can't be cleared (the API refuses it, "Enter a name."):
+ *   every surface that names a member (the directory, chat, the roster) would
+ *   fall back to an id-shaped label. Nor can the two parts joined pass the
+ *   API's cap, which each field's own `maxLength` doesn't catch.
  * - A blank graduation year clears it (`null`); anything else must be a whole
  *   year the API will take, so the refusal comes before a round trip that
  *   would only end in a 400.
@@ -131,11 +147,26 @@ export function profilePatch(
 ): ProfilePatchResult {
   const patch: ProfilePatch = {};
 
-  const name = draft.displayName.trim();
-  if (name.length === 0) {
-    return { ok: false, field: "displayName", message: NAME_REQUIRED_MESSAGE };
+  // First and last name go together whenever either changed (2026-12-07),
+  // so the API saves the name as the member split it.
+  const first = draft.firstName.trim();
+  const last = draft.lastName.trim();
+  const nameChanged =
+    first !== original.firstName.trim() || last !== original.lastName.trim();
+  if (first.length === 0) {
+    return { ok: false, field: "firstName", message: NAME_REQUIRED_MESSAGE };
   }
-  if (name !== original.displayName.trim()) patch.display_name = name;
+  if (nameChanged && namePartsTooLong(first, last)) {
+    return {
+      ok: false,
+      field: "firstName",
+      message: tooLongRefusal("your name", DISPLAY_NAME_MAX_LENGTH),
+    };
+  }
+  if (nameChanged) {
+    patch.first_name = first;
+    patch.last_name = last || null;
+  }
 
   // Compared and sent normalized (#5798): the API stores E.164 either way.
   const phone = normalizePhone(draft.phone);
@@ -291,7 +322,13 @@ export function aboutYouPatch(
   original: ProfileDraft,
   draft: ProfileDraft,
 ): ProfilePatchResult {
-  const held = { displayName: "-", bio: "", city: "", company: "" };
+  const held = {
+    firstName: "-",
+    lastName: "",
+    bio: "",
+    city: "",
+    company: "",
+  };
   return profilePatch({ ...original, ...held }, { ...draft, ...held });
 }
 

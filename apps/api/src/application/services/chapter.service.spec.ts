@@ -63,6 +63,7 @@ import {
   memberFixture,
   roleFixture,
 } from '#test/helpers/entity-fixtures';
+import { CHAPTER_DIRECTORY_REPOSITORY } from '#domain/repositories/chapter-directory.repository.interface';
 import {
   TENANT_SLUG_REPOSITORY,
   type ITenantSlugRepository,
@@ -106,8 +107,10 @@ describe('ChapterService', () => {
   let mockChannelRepo: { createMany: jest.Mock };
   let mockAuditLog: AuditLogServiceMock;
   let mockTenantSlugRepo: jest.Mocked<ITenantSlugRepository>;
+  let mockDirectoryRepo: { findOrgNameById: jest.Mock };
 
   beforeEach(async () => {
+    mockDirectoryRepo = { findOrgNameById: jest.fn() };
     mockTenantSlugRepo = {
       findBySlug: jest.fn().mockResolvedValue(null),
       findCurrentByChapterIds: jest.fn().mockResolvedValue([]),
@@ -240,6 +243,7 @@ describe('ChapterService', () => {
         { provide: USER_REPOSITORY, useValue: mockUserRepo },
         { provide: ChapterAuditLogService, useValue: mockAuditLog },
         { provide: TENANT_SLUG_REPOSITORY, useValue: mockTenantSlugRepo },
+        { provide: CHAPTER_DIRECTORY_REPOSITORY, useValue: mockDirectoryRepo },
       ],
     }).compile();
 
@@ -471,6 +475,53 @@ describe('ChapterService', () => {
       await expect(service.findByIdWithLogoUrl('ch-1')).rejects.toThrow(
         NotFoundException,
       );
+    });
+
+    describe("the organization's name (#3372)", () => {
+      it('reads it off the directory row the chapter was created from', async () => {
+        // Renamed since: its own name no longer names its organization.
+        mockChapterRepo.findById.mockResolvedValue({
+          ...chapterWith(null),
+          name: 'FIJI at RPI',
+          directory_id: 'dir-1',
+        });
+        mockDirectoryRepo.findOrgNameById.mockResolvedValue('Phi Gamma Delta');
+
+        const result = await service.findByIdWithLogoUrl('ch-1');
+
+        expect(mockDirectoryRepo.findOrgNameById).toHaveBeenCalledWith('dir-1');
+        expect(result.org_name).toBe('Phi Gamma Delta');
+        expect(result.name).toBe('FIJI at RPI');
+        // The id itself stays out of the member view (#930).
+        expect(result).not.toHaveProperty('directory_id');
+      });
+
+      it('is null without a directory row, and asks for none', async () => {
+        mockChapterRepo.findById.mockResolvedValue({
+          ...chapterWith(null),
+          directory_id: null,
+        });
+
+        const result = await service.findByIdWithLogoUrl('ch-1');
+
+        expect(result.org_name).toBeNull();
+        expect(mockDirectoryRepo.findOrgNameById).not.toHaveBeenCalled();
+      });
+
+      it('degrades to null when the lookup fails', async () => {
+        mockChapterRepo.findById.mockResolvedValue({
+          ...chapterWith(null),
+          directory_id: 'dir-1',
+        });
+        mockDirectoryRepo.findOrgNameById.mockRejectedValue(
+          new Error('database unreachable'),
+        );
+
+        const result = await service.findByIdWithLogoUrl('ch-1');
+
+        expect(result.org_name).toBeNull();
+        expect(result.name).toBe('Alpha');
+      });
     });
 
     describe('member-safe projection (#930)', () => {

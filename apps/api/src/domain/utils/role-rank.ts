@@ -1,69 +1,26 @@
 /**
  * Rank among a chapter's roles and tiers (#4071), and the rules that use it.
- *
- * A **rank** is a number where lower ranks higher, read from the chapter's
- * own tiers: a role's rank is its tier's `position`. A role outside the tiers
- * ranks below every tier ({@link OUTSIDE_TIERS_RANK}). A role carrying the
- * wildcard ranks above everything ({@link WILDCARD_RANK}) wherever it sits,
- * because `*` moves only through Transfer presidency. A member's rank is the
- * highest of their roles'.
- *
- * Nothing here reads a tier's name or assumes how many tiers a chapter has:
- * positions come from the chapter's rows, so a chapter that renames, adds or
- * reorders its tiers moves the ranks with them.
+ * What a rank is, and the reach rules both apps predict, are
+ * `@repo/validation`'s (`rank-reach.ts`, #5881); this file adapts them to the
+ * API's {@link ActorReach} and keeps the rules only the API enforces.
  */
-import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
+import {
+  assignsAtRank,
+  assignsRoleOnMemberAtRank,
+  type RankCaller,
+  ranksAtOrAbove,
+  reachesRank,
+} from '@repo/validation';
+import { SystemPermissions } from '#domain/constants/permissions';
 
-/** The rank of a role carrying `*`: above every tier. */
-export const WILDCARD_RANK = 0;
-
-/** The rank of a role outside the tiers, or of a member holding none. */
-export const OUTSIDE_TIERS_RANK = Number.POSITIVE_INFINITY;
-
-type RankedRole = {
-  tier_id: string | null;
-  permissions: readonly string[] | null;
-};
-
-type PositionedTier = { id: string; position: number };
-
-/** Each tier's position by id, for {@link roleRank}. */
-export function tierPositions(
-  tiers: readonly PositionedTier[],
-): ReadonlyMap<string, number> {
-  return new Map(tiers.map((tier) => [tier.id, tier.position]));
-}
-
-/**
- * A role's rank. A `tier_id` that names no tier of the chapter (a stale read)
- * counts as outside the tiers, which only ever ranks a role lower.
- */
-export function roleRank(
-  role: RankedRole,
-  positions: ReadonlyMap<string, number>,
-): number {
-  if (role.permissions?.includes(WILDCARD)) return WILDCARD_RANK;
-  if (role.tier_id === null) return OUTSIDE_TIERS_RANK;
-  return positions.get(role.tier_id) ?? OUTSIDE_TIERS_RANK;
-}
-
-/** A holder's rank: the highest of their roles', or outside when they hold none. */
-export function holderRank(
-  roles: readonly RankedRole[],
-  positions: ReadonlyMap<string, number>,
-): number {
-  let best = OUTSIDE_TIERS_RANK;
-  for (const role of roles) best = Math.min(best, roleRank(role, positions));
-  return best;
-}
-
-/**
- * Whether rank `a` is at or above rank `b`: "is A's highest tier at or above
- * B's" (#3985-style reach rules). Two holders outside the tiers are level.
- */
-export function ranksAtOrAbove(a: number, b: number): boolean {
-  return a <= b;
-}
+export {
+  holderRank,
+  OUTSIDE_TIERS_RANK,
+  ranksAtOrAbove,
+  roleRank,
+  tierPositionsOf as tierPositions,
+  WILDCARD_RANK,
+} from '@repo/validation';
 
 /**
  * Who is acting, for the rank rules: what they hold and how high they rank.
@@ -82,32 +39,29 @@ export interface ActorReach {
   wildcard: boolean;
 }
 
-/**
- * Whether the actor may edit, delete, assign or take away something at
- * `targetRank`: only what ranks strictly below them. Nobody edits a role or
- * tier ranked at or above their own, so a chair cannot edit the chairs' tier
- * or their own role, and an exec officer cannot edit the President's.
- */
+/** `reachesRank` (`@repo/validation`) for an {@link ActorReach}. */
 export function canReach(actor: ActorReach, targetRank: number): boolean {
-  return actor.wildcard || !ranksAtOrAbove(targetRank, actor.rank);
+  return reachesRank(actor, targetRank);
+}
+
+/** The shared rules' view of an actor. */
+function rankCaller(actor: ActorReach): RankCaller {
+  return {
+    wildcard: actor.wildcard,
+    rank: actor.rank,
+    assignsOwnLevel: actor.permissions.has(
+      SystemPermissions.ROLES_ASSIGN_OWN_LEVEL,
+    ),
+  };
 }
 
 /**
- * Whether the actor may give or take away a role at `targetRank` on a member
- * at or below their own rank (on a member ranked above them, it is
- * {@link canAssignRoleOnMemberAt}'s): what {@link canReach} allows, plus
- * their own rank when they hold `roles:assign_own_level` (Paul, 2026-11-20,
- * #5725). A chapter turns that on for its cabinet so one officer can make
- * another Stewardship Chair. A caller outside the tiers reaches nothing
- * either way.
+ * `assignsAtRank` (`@repo/validation`) for an {@link ActorReach}: on a member
+ * at or below the caller (above them, it is {@link canAssignRoleOnMemberAt}'s),
+ * below their rank, or at it with `roles:assign_own_level` (#5725).
  */
 export function canAssignAt(actor: ActorReach, targetRank: number): boolean {
-  if (canReach(actor, targetRank)) return true;
-  return (
-    actor.permissions.has(SystemPermissions.ROLES_ASSIGN_OWN_LEVEL) &&
-    Number.isFinite(actor.rank) &&
-    targetRank === actor.rank
-  );
+  return assignsAtRank(rankCaller(actor), targetRank);
 }
 
 /**
@@ -135,11 +89,7 @@ export function canAssignRoleOnMemberAt(
   roleRank: number,
   memberRank: number,
 ): boolean {
-  if (actor.wildcard) return true;
-  if (!Number.isFinite(actor.rank)) return false;
-  return ranksAtOrAbove(actor.rank, memberRank)
-    ? canAssignAt(actor, roleRank)
-    : canReach(actor, roleRank);
+  return assignsRoleOnMemberAtRank(rankCaller(actor), roleRank, memberRank);
 }
 
 /**

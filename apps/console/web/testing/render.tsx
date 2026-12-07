@@ -26,14 +26,19 @@ export function drawApp(at: string) {
   return { ...render(<App client={client} router={router} />), client, router };
 }
 
-/** The console's JSON reads, answered from a table by path and query. Returns every address asked for, in order. */
-export function answer(reads: Record<string, unknown>, status = 200): string[] {
+/**
+ * The console's JSON reads, answered from a table by path and query. Returns every address asked for, in order.
+ * `write` answers a POST by its path (and may change the table, as a real write changes the next read); left out, a POST is answered with `{}`.
+ */
+export function answer(reads: Record<string, unknown>, status = 200, write?: (path: string, form: URLSearchParams) => { status: number; body: unknown } | undefined): string[] {
   const asked: string[] = [];
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       asked.push(init?.method === "POST" ? `POST ${url} ${String(init.body)}` : url);
+      const written = init?.method === "POST" ? write?.(url, new URLSearchParams(String(init.body))) : undefined;
+      if (written) return new Response(JSON.stringify(written.body), { status: written.status });
       const body = reads[url];
       return new Response(JSON.stringify(body ?? {}), { status: body === undefined && init?.method !== "POST" ? 404 : status });
     }),

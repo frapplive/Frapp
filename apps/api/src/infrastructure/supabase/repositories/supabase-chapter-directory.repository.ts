@@ -50,6 +50,16 @@ export class SupabaseChapterDirectoryRepository implements IChapterDirectoryRepo
     return data ?? [];
   }
 
+  async findOrgNameById(id: string): Promise<string | null> {
+    const { data, error } = await this.supabase
+      .from('chapter_directory')
+      .select('org_name')
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data?.org_name ?? null;
+  }
+
   async createRequest(
     request: TablesInsert<'chapter_directory_requests'>,
   ): Promise<void> {
