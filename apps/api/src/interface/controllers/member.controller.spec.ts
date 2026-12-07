@@ -74,6 +74,7 @@ describe('MemberController', () => {
           display_name: 'Marcus Reid',
           avatar_url: null,
           role_color: null,
+          title: null,
         },
       ];
       memberService.findRosterByChapter.mockResolvedValue(roster);

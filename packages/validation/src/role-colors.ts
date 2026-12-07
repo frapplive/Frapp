@@ -11,6 +11,7 @@ import {
 } from "@repo/color";
 
 import {
+  heldRoles,
   highestRankedRole,
   type RankableRole,
   type TierPositions,
@@ -544,10 +545,8 @@ export function topRoleColor(
   roleIds: readonly string[],
   positions: TierPositions = new Map(),
 ): string | null {
-  if (roleIds.length === 0) return null;
-  const held = new Set(roleIds);
-  const colored = roles.filter(
-    (role) => held.has(role.id) && roleColorOrNull(role.color) !== null,
+  const colored = heldRoles(roles, roleIds).filter(
+    (role) => roleColorOrNull(role.color) !== null,
   );
   const best = highestRankedRole(colored, positions);
   return best ? roleColorOrNull(best.color) : null;

@@ -109,7 +109,7 @@ export class MemberController {
   @Get('roster')
   @ApiOperation({
     summary:
-      'Display roster for the chapter — id, name, avatar and role color only',
+      'Display roster for the chapter — id, name, avatar, role color and title only',
   })
   @ApiOkResponse({ type: MemberRosterEntryDto, isArray: true })
   async roster(@CurrentChapterId() chapterId: string) {
