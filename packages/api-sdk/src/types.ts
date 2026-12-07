@@ -10076,7 +10076,7 @@ export interface components {
             message_ids: string[];
         };
         FindDeletedMessagesDto: {
-            /** @description IDs of messages the phone holds pushes for in its notification tray, at most 100. */
+            /** @description IDs of messages the phone holds pushes for in its notification tray. */
             message_ids: string[];
         };
         DeletedMessagesResponseDto: {

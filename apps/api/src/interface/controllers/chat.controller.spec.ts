@@ -258,8 +258,6 @@ describe('ChatController', () => {
     });
   });
 
-  // The delete route used to hardcode `hasManagePermission = false`, so the
-  // moderation path in spec/behavior/chat/README.md could never fire.
   // #5154: the phone's check on the chat pushes left in its tray.
   describe('findDeletedMessages', () => {
     it('answers the service ids for the active chapter and caller', async () => {
@@ -280,6 +278,8 @@ describe('ChatController', () => {
     });
   });
 
+  // The delete route used to hardcode `hasManagePermission = false`, so the
+  // moderation path in spec/behavior/chat/README.md could never fire.
   describe('deleteMessage', () => {
     it('grants the moderation path to a channels:manage holder', async () => {
       rbacService.memberHasAnyPermission.mockResolvedValue(true);

@@ -45,6 +45,12 @@ import { useResumeUpdates } from "@/lib/updates/use-resume-updates";
  * queries wherever they're already fetched, and needs no screen of its own
  * (`lib/notifications/use-badge-sync.ts`).
  *
+ * **The deleted-push sweep** (#5154) asks the server, at launch and on each
+ * return from the background, which chat pushes still in the tray quote a
+ * message deleted while the app was closed, and takes those out
+ * (`lib/notifications/use-deleted-push-sweep.ts`). Here because the tray is
+ * the phone's, not any screen's.
+ *
  * **Unread first paint** (#4006) holds the last saved chat counts and the
  * channels whose pushes are still in the tray, which the screens and the badge
  * show until the server's counts answer (`lib/chat/unread-first-paint.ts`).

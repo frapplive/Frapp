@@ -4,7 +4,11 @@ import { isWebOrExpoGo } from "../expo-go";
 import { createIsolatedModule } from "../isolated-module";
 import { requireNotifications } from "./push-module";
 import { isRecord, str } from "../more/narrow";
-import { chatChannelIdFrom, isThreadChatPush } from "./targets";
+import {
+  chatChannelIdFrom,
+  isThreadChatPush,
+  pushChapterIdFrom,
+} from "./targets";
 import {
   chatPushMessageId,
   pushesQuotingMessages,
@@ -384,27 +388,6 @@ export async function dismissDeletedMessagePushes(
 }
 
 /**
- * The messages the single-message chat pushes still in the tray quote
- * (`chatPushMessageId`), for the foreground check that asks the server which
- * of them were deleted while the app was closed (#5154). Empty wherever the
- * tray can't be read, as in `presentedChatChannelIds`.
- */
-export async function presentedChatPushMessageIds(): Promise<string[]> {
-  const ids = new Set<string>();
-  const mod = localOnlyModule();
-  if (!mod) return [];
-  try {
-    for (const n of await mod.getPresentedNotificationsAsync()) {
-      const id = chatPushMessageId(n.request.content.data);
-      if (id !== null) ids.add(id);
-    }
-  } catch {
-    // As in `clearReadChatNotifications`: leave it at what was read.
-  }
-  return [...ids];
-}
-
-/**
  * Takes non-chat pushes (events, tasks, dues, and the rest) out of the tray
  * once the member has read their in-app row (`spec/behavior/notifications.md`
  * § Badge Count, #4011). Every push the server sends carries its row's
@@ -439,26 +422,58 @@ export async function clearReadNonChatNotifications(
 }
 
 /**
+ * The `data` of every push still in the tray. Empty wherever the tray can't be
+ * read (web, Expo Go, an older native build, the OS refusing), which to every
+ * reader below only means nothing is found.
+ */
+async function presentedPushData(): Promise<unknown[]> {
+  const mod = localOnlyModule();
+  if (!mod) return [];
+  try {
+    return (await mod.getPresentedNotificationsAsync()).map(
+      (n) => n.request.content.data,
+    );
+  } catch {
+    // As in `clearReadChatNotifications`: leave it at what was read.
+    return [];
+  }
+}
+
+/**
  * The channels whose chat pushes are still in the tray: what the phone was
  * told about and the member hasn't opened here. `lib/chat/unread-first-paint.ts`
  * lights those channels before `GET /v1/channels/unread` answers (#4006).
- *
- * Empty wherever the tray can't be read (web, Expo Go, an older native build,
- * the OS refusing), which only means nothing is lit early.
  */
 export async function presentedChatChannelIds(): Promise<Set<string>> {
   const ids = new Set<string>();
-  const mod = localOnlyModule();
-  if (!mod) return ids;
-  try {
-    for (const n of await mod.getPresentedNotificationsAsync()) {
-      const channelId = chatChannelIdFrom(n.request.content.data);
-      if (channelId !== null) ids.add(channelId);
-    }
-  } catch {
-    // As in `clearReadChatNotifications`: leave it at what was read.
+  for (const data of await presentedPushData()) {
+    const channelId = chatChannelIdFrom(data);
+    if (channelId !== null) ids.add(channelId);
   }
   return ids;
+}
+
+/** A single-message chat push in the tray: its message, and its chapter. */
+export interface PresentedChatPush {
+  messageId: string;
+  /** `null` from a server that doesn't send it (`pushChapterIdFrom`). */
+  chapterId: string | null;
+}
+
+/**
+ * The single-message chat pushes still in the tray (`chatPushMessageId`), for
+ * the foreground check that asks the server which of their messages were
+ * deleted while the app was closed (#5154).
+ */
+export async function presentedChatPushes(): Promise<PresentedChatPush[]> {
+  const pushes = new Map<string, PresentedChatPush>();
+  for (const data of await presentedPushData()) {
+    const messageId = chatPushMessageId(data);
+    if (messageId !== null && !pushes.has(messageId)) {
+      pushes.set(messageId, { messageId, chapterId: pushChapterIdFrom(data) });
+    }
+  }
+  return [...pushes.values()];
 }
 
 /**

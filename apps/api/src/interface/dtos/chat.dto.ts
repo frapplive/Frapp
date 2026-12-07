@@ -33,6 +33,7 @@ import {
   CHAT_NOTIFICATION_LEVELS,
   type ChatChapterLevel,
   type ChatMessageFlag,
+  MAX_DELETED_MESSAGE_IDS_PER_REQUEST,
   VIDEO_EMBED_PROVIDERS,
   type VideoEmbedProvider,
 } from '@repo/validation';
@@ -1394,19 +1395,14 @@ export class ResolveAuthorAvatarsDto {
   message_ids: string[];
 }
 
-/**
- * At most this many tray pushes asked about at once (#5154): well over what a
- * phone's notification tray holds of one app's single-message chat pushes.
- */
-const MAX_DELETED_MESSAGE_IDS_PER_REQUEST = 100;
-
 /** `POST messages/deleted` (#5154). */
 export class FindDeletedMessagesDto {
   @ApiProperty({
     type: [String],
     format: 'uuid',
     description:
-      'IDs of messages the phone holds pushes for in its notification tray, at most 100.',
+      'IDs of messages the phone holds pushes for in its notification tray.',
+    maxItems: MAX_DELETED_MESSAGE_IDS_PER_REQUEST,
   })
   @IsArray()
   @ArrayNotEmpty()
