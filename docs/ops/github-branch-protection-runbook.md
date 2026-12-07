@@ -205,7 +205,7 @@ Why neither review setting is enabled: [`CONTRIBUTING.md` § PR review requireme
 | `migration-safety`   | Migration filenames, promotion-doc ledger, and no edit to an applied migration's SQL (#2751)     |
 | `mobile-tests-tokyo` | The mobile Vitest suite again with `TZ=Asia/Tokyo` (#1058), beside `mobile-validate` |
 | `mobile-validate`    | Expo SDK-line check (`check:expo-sdk-line`) + mobile iOS production bundle (`expo export`, no prebuilt packages) + lint + typecheck + Vitest unit tests + native declarations over the introspected config (`check:mobile-native-declarations`) + native changes carry an `expo.version` bump (`check:mobile-native-version`) + `expo prebuild` |
-| `ci-scripts-tests`   | `node --test` over `scripts/ci/__tests__/` (`npm run test:ci-scripts`), covering the gate and deploy scripts under both `scripts/` and `scripts/ci/`, plus every `*.test.sh` shell suite (`shell-suites.test.mjs`) |
+| `ci-scripts-tests`   | `node --test` over `scripts/ci/__tests__/` (`npm run test:ci-scripts`), covering the gate and deploy scripts under both `scripts/` and `scripts/ci/`, plus every `*.test.sh` shell suite (`shell-suites.test.mjs`). On a PR and in the merge queue its first step is the hold guard (`scripts/ci/pr-hold-guard.mjs`): red while the PR or an issue it names carries `parked` |
 | `secret-scan`        | gitleaks over the PR/push commit range (ADR-13 push-protection replacement)                     |
 | `clean-checkout-typecheck` | Bare `npm ci` + typecheck + lint with no prebuilt packages (guards `turbo.json` `^build`) |
 | `dependency-audit`   | npm audit gate: any high/critical advisory not allowlisted in `scripts/npm-audit-allowlist.json` fails (issue #618) |
