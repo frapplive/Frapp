@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   BadRequestException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { GIVE_ROLE_FAILED_MESSAGE, MemberService } from './member.service';
 import { ProfilePhotoUrlService } from './profile-photo-url.service';
@@ -38,6 +39,7 @@ import {
 } from '#test/helpers/audit-log.mock';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import type { Member } from '#domain/entities/member.entity';
+import { ChatAttachmentService } from './chat-attachment.service';
 import type { User } from '#domain/entities/user.entity';
 import {
   memberFixture,
@@ -48,6 +50,10 @@ import {
 describe('MemberService', () => {
   let muteRows: { listForMember: jest.Mock };
   let channelReads: { canRead: jest.Mock };
+  let chatAttachments: {
+    scheduledUploadsIn: jest.Mock;
+    discardCascadedUploads: jest.Mock;
+  };
   let service: MemberService;
   let mockRepo: jest.Mocked<IMemberRepository>;
   let mockUserRepo: jest.Mocked<IUserRepository>;
@@ -168,6 +174,10 @@ describe('MemberService', () => {
 
     muteRows = { listForMember: jest.fn().mockResolvedValue([]) };
     channelReads = { canRead: jest.fn().mockResolvedValue(true) };
+    chatAttachments = {
+      scheduledUploadsIn: jest.fn().mockResolvedValue([]),
+      discardCascadedUploads: jest.fn().mockResolvedValue(undefined),
+    };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MemberService,
@@ -189,6 +199,8 @@ describe('MemberService', () => {
         // Which muted channels the viewer reads (#6334): all of them unless a
         // test says so.
         { provide: ChannelAccessService, useValue: channelReads },
+        // The scheduled messages a removal's cascade takes (#5017).
+        { provide: ChatAttachmentService, useValue: chatAttachments },
       ],
     }).compile();
 
@@ -1676,6 +1688,68 @@ describe('MemberService', () => {
     // #1302: a re-invite creates a new `members` row for the same `users.id`,
     // so an id left in a PRIVATE channel's `member_ids` would let the member
     // straight back in, full history included.
+    // #5017: the row delete cascades to the member's scheduled messages.
+    it('discards the uploads of the scheduled messages the removal takes, after the row goes', async () => {
+      const scheduled = [
+        {
+          id: 'sched-1',
+          chapter_id: 'chapter-1',
+          attachments: [],
+          lease_until: null,
+        },
+      ];
+      mockRepo.findById.mockResolvedValue(existingMember);
+      mockRepo.delete.mockResolvedValue(undefined);
+      chatAttachments.scheduledUploadsIn.mockResolvedValue(scheduled);
+
+      await service.remove('member-1', 'chapter-1', 'actor-1');
+
+      expect(chatAttachments.scheduledUploadsIn).toHaveBeenCalledWith({
+        chapterId: 'chapter-1',
+        memberId: 'member-1',
+      });
+      expect(chatAttachments.discardCascadedUploads).toHaveBeenCalledWith(
+        scheduled,
+        'member-removed',
+      );
+      expect(
+        chatAttachments.scheduledUploadsIn.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockRepo.delete.mock.invocationCallOrder[0]);
+      expect(mockRepo.delete.mock.invocationCallOrder[0]).toBeLessThan(
+        chatAttachments.discardCascadedUploads.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('keeps the scheduled uploads when the row delete fails', async () => {
+      mockRepo.findById.mockResolvedValue(existingMember);
+      mockRepo.delete.mockRejectedValue(new Error('db'));
+      const logged = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      await expect(
+        service.remove('member-1', 'chapter-1', 'actor-1'),
+      ).rejects.toThrow('db');
+      expect(chatAttachments.discardCascadedUploads).not.toHaveBeenCalled();
+      logged.mockRestore();
+    });
+
+    it('removes nothing when it cannot read the scheduled messages first', async () => {
+      mockRepo.findById.mockResolvedValue(existingMember);
+      chatAttachments.scheduledUploadsIn.mockRejectedValue(new Error('down'));
+
+      await expect(
+        service.remove('member-1', 'chapter-1', 'actor-1'),
+      ).rejects.toThrow('down');
+      // Read before anything changes: no photo purge, no prune, no delete.
+      expect(mockStorageProvider.listFiles).not.toHaveBeenCalled();
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
+      expect(
+        mockChannelRepo.removeUserFromPrivateChannels,
+      ).not.toHaveBeenCalled();
+      expect(mockRepo.delete).not.toHaveBeenCalled();
+    });
+
     it("takes the member off the chapter's PRIVATE channels, before the row goes", async () => {
       mockRepo.findById.mockResolvedValue(existingMember);
       mockRepo.delete.mockResolvedValue(undefined);

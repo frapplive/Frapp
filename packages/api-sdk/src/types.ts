@@ -793,719 +793,6 @@ export interface paths {
         patch: operations["RoleTierController_update_v1"];
         trace?: never;
     };
-    "/v1/members": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List chapter members */
-        get: operations["MemberController_list_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Search members by name */
-        get: operations["MemberController_search_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/roster": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Display roster for the chapter — id, name, avatar and role color only */
-        get: operations["MemberController_roster_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/birthdays": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Birthdays members share with the chapter
-         * @description Month and day of every member who shares their birthday with their chapter (#4959), for the calendar. A member who keeps theirs to themselves is left out, and the year is never sent.
-         */
-        get: operations["MemberController_birthdays_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/phone-reach": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Whether Frapp's notifications reach each member's phone
-         * @description Per member: notifications on, off, not reported yet, or web only (no phone signed in), with the platform and last-opened date. Officers who can invite members or manage roles get every member; anyone else gets only themselves.
-         */
-        get: operations["MemberController_phoneReach_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/me/custom-fields": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Your own custom-field values */
-        get: operations["MemberController_getOwnCustomFields_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Set your own custom-field values
-         * @description Each value is checked against its field's type and required flag; one refused value refuses the whole save (400). Fields not in the body keep their values. Recorded in the chapter audit log as member_custom_fields_updated, naming the fields changed but never their values. Answers with all your fields, as GET does.
-         */
-        patch: operations["MemberController_updateOwnCustomFields_v1"];
-        trace?: never;
-    };
-    "/v1/members/by-user/{userId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get member profile by user ID */
-        get: operations["MemberController_getByUser_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get member profile by ID */
-        get: operations["MemberController_getOne_v1"];
-        put?: never;
-        post?: never;
-        /** Remove member from chapter */
-        delete: operations["MemberController_remove_v1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/give-role": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Give one role to several members
-         * @description Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.
-         */
-        post: operations["MemberController_giveRole_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/members/{id}/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update member roles */
-        patch: operations["MemberController_updateRoles_v1"];
-        trace?: never;
-    };
-    "/v1/members/{id}/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Fix a member's name or graduation year (officers)
-         * @description Needs roles:manage. Refused (403) for your own profile (use PATCH /v1/users/me), for a member ranked above you (a member at your own rank is in reach, #5900), and for a member who is also in another chapter. Changes are recorded in the chapter audit log as member_profile_corrected. Answers with the member's profile.
-         */
-        patch: operations["MemberController_correctProfile_v1"];
-        trace?: never;
-    };
-    "/v1/members/me/onboarding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update onboarding status */
-        patch: operations["MemberController_updateOnboarding_v1"];
-        trace?: never;
-    };
-    "/v1/members/me/ops-nudges/dismiss": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Dismiss an ops-module setup nudge */
-        patch: operations["MemberController_dismissOpsNudge_v1"];
-        trace?: never;
-    };
-    "/v1/alumni": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List alumni members */
-        get: operations["AlumniController_list_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List chapter invites, newest first
-         * @description Only invites granting a role the caller could invite someone into now (#4546): ranked below them, carrying only permissions they hold. The rest are left out. A `*` holder gets every invite.
-         */
-        get: operations["InviteController_list_v1"];
-        put?: never;
-        /** Generate an invite token */
-        post: operations["InviteController_create_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/chapter-link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The chapter's shareable invite links, one per role (#3353, #5633)
-         * @description Links many people join with, each at the role an officer picked, for 7 days. Turn one off with DELETE /v1/invites/:id.
-         */
-        get: operations["InviteController_getChapterLink_v1"];
-        put?: never;
-        /**
-         * Make a shareable invite link for a role, turning off that role's link before it (#3353, #5633)
-         * @description The role defaults to the chapter default invite role. 403 when the role is above the caller; 409 when another officer made a link for the same role at the same moment.
-         */
-        post: operations["InviteController_createChapterLink_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/batch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Generate multiple invite tokens */
-        post: operations["InviteController_createBatch_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/email": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Generate invite tokens and email each address a join link */
-        post: operations["InviteController_createWithEmails_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/preview": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Read an invite's chapter, inviter and role without redeeming it (410 when the invite is dead) */
-        post: operations["InviteController_preview_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/ask-for-new-link": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask a dead invite's sender for a new link
-         * @description Notifies whoever sent the invite, by name, that the caller wants a new link (#5625). 409 when the invite still works or the caller is already in the chapter; 404 for an unknown invite.
-         */
-        post: operations["InviteController_askForNewLink_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/redeem": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Redeem an invite token to join a chapter */
-        post: operations["InviteController_redeem_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/mine": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Pending invites emailed to the caller's verified address, with their tokens */
-        get: operations["InviteController_listMine_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/roles": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The roles the caller may invite someone into
-         * @description Roles ranked below the caller whose permissions they hold, never one carrying `*` (#4071, #4546, #1830). The Everyone role is always among them for a caller who may invite. The invite dialog offers only these; POST /v1/invites refuses the rest.
-         */
-        get: operations["InviteController_listInvitableRoles_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/invited": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Who was invited and has not joined, and who joined lately
-         * @description Directory’s Invited list (`spec/behavior/members.md` § Invited list): the invites still joinable, chapter links among them, and who joined or whose invite ran out in the last 14 days, each with who sent it. Only invites granting a role the caller could invite someone into now, as `GET /v1/invites` lists them (#4546).
-         */
-        get: operations["InviteController_invited_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Revoke an invite
-         * @description Not found (404) for an invite the list leaves out for the caller (#4546).
-         */
-        delete: operations["InviteController_revoke_v1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/details": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** An invite link's chapter, sender, role and whether it still works, with no account needed */
-        post: operations["InviteDetailsController_details_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/invites/funnel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Record a step of the invite card funnel (card viewed, sign-in started, and so on), with no account needed */
-        post: operations["InviteDetailsController_funnelStep_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/push-tokens": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Register push token */
-        post: operations["NotificationController_registerPushToken_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/push-tokens/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Remove push token */
-        delete: operations["NotificationController_removePushToken_v1"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/notifications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List in-app notifications for current user
-         * @description Newest first. A row its reader can answer in place carries `action`, with where the ask stands now.
-         */
-        get: operations["NotificationController_listNotifications_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/notifications/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Mark all unread notifications read, or only those pointing at the named screens, or only the named ids */
-        post: operations["NotificationController_markAllRead_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/notifications/clear": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Clear (delete) the caller's own notifications by id */
-        post: operations["NotificationController_clearNotifications_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/notifications/{id}/read": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Mark notification as read */
-        patch: operations["NotificationController_markRead_v1"];
-        trace?: never;
-    };
-    "/v1/notifications/preferences": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get notification preferences */
-        get: operations["NotificationController_getPreferences_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update notification preferences */
-        patch: operations["NotificationController_updatePreference_v1"];
-        trace?: never;
-    };
-    "/v1/settings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get user settings */
-        get: operations["NotificationController_getSettings_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /** Update user settings (quiet hours, theme, status) */
-        patch: operations["NotificationController_updateSettings_v1"];
-        trace?: never;
-    };
-    "/v1/events": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List chapter events */
-        get: operations["EventController_list_v1"];
-        put?: never;
-        /** Create an event */
-        post: operations["EventController_create_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/events/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get event by id */
-        get: operations["EventController_getOne_v1"];
-        put?: never;
-        post?: never;
-        /** Delete an event, or cancel a recurring series from now forward */
-        delete: operations["EventController_delete_v1"];
-        options?: never;
-        head?: never;
-        /** Update an event */
-        patch: operations["EventController_update_v1"];
-        trace?: never;
-    };
-    "/v1/event-types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** List the chapter's event types, in its order */
-        get: operations["EventTypeController_list_v1"];
-        put?: never;
-        /** Add an event type at the end of the list */
-        post: operations["EventTypeController_create_v1"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/event-types/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /** Delete an event type; its events keep their points and attendance and lose the type */
-        delete: operations["EventTypeController_remove_v1"];
-        options?: never;
-        head?: never;
-        /** Change an event type's name, points or attendance; events already made keep theirs */
-        patch: operations["EventTypeController_update_v1"];
-        trace?: never;
-    };
     "/v1/channels": {
         parameters: {
             query?: never;
@@ -2842,6 +2129,719 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/push-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register push token */
+        post: operations["NotificationController_registerPushToken_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/push-tokens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove push token */
+        delete: operations["NotificationController_removePushToken_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List in-app notifications for current user
+         * @description Newest first. A row its reader can answer in place carries `action`, with where the ask stands now.
+         */
+        get: operations["NotificationController_listNotifications_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark all unread notifications read, or only those pointing at the named screens, or only the named ids */
+        post: operations["NotificationController_markAllRead_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Clear (delete) the caller's own notifications by id */
+        post: operations["NotificationController_clearNotifications_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mark notification as read */
+        patch: operations["NotificationController_markRead_v1"];
+        trace?: never;
+    };
+    "/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get notification preferences */
+        get: operations["NotificationController_getPreferences_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update notification preferences */
+        patch: operations["NotificationController_updatePreference_v1"];
+        trace?: never;
+    };
+    "/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get user settings */
+        get: operations["NotificationController_getSettings_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update user settings (quiet hours, theme, status) */
+        patch: operations["NotificationController_updateSettings_v1"];
+        trace?: never;
+    };
+    "/v1/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List chapter members */
+        get: operations["MemberController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search members by name */
+        get: operations["MemberController_search_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/roster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Display roster for the chapter — id, name, avatar and role color only */
+        get: operations["MemberController_roster_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/birthdays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Birthdays members share with the chapter
+         * @description Month and day of every member who shares their birthday with their chapter (#4959), for the calendar. A member who keeps theirs to themselves is left out, and the year is never sent.
+         */
+        get: operations["MemberController_birthdays_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/phone-reach": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether Frapp's notifications reach each member's phone
+         * @description Per member: notifications on, off, not reported yet, or web only (no phone signed in), with the platform and last-opened date. Officers who can invite members or manage roles get every member; anyone else gets only themselves.
+         */
+        get: operations["MemberController_phoneReach_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/me/custom-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your own custom-field values */
+        get: operations["MemberController_getOwnCustomFields_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Set your own custom-field values
+         * @description Each value is checked against its field's type and required flag; one refused value refuses the whole save (400). Fields not in the body keep their values. Recorded in the chapter audit log as member_custom_fields_updated, naming the fields changed but never their values. Answers with all your fields, as GET does.
+         */
+        patch: operations["MemberController_updateOwnCustomFields_v1"];
+        trace?: never;
+    };
+    "/v1/members/by-user/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get member profile by user ID */
+        get: operations["MemberController_getByUser_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get member profile by ID */
+        get: operations["MemberController_getOne_v1"];
+        put?: never;
+        post?: never;
+        /** Remove member from chapter */
+        delete: operations["MemberController_remove_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/give-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give one role to several members
+         * @description Adds the role to each member named, one save per member under the rules of `PATCH /v1/members/:id/roles`: the role and the member within the caller’s reach, one base role at a time (giving a base role takes the one they held), never a wildcard role. A member who can’t be given it is reported as `refused` with the reason, and the rest are still saved. A role that isn’t the chapter’s is a 400. 5 requests a minute.
+         */
+        post: operations["MemberController_giveRole_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/members/{id}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update member roles */
+        patch: operations["MemberController_updateRoles_v1"];
+        trace?: never;
+    };
+    "/v1/members/{id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Fix a member's name or graduation year (officers)
+         * @description Needs roles:manage. Refused (403) for your own profile (use PATCH /v1/users/me), for a member ranked above you (a member at your own rank is in reach, #5900), and for a member who is also in another chapter. Changes are recorded in the chapter audit log as member_profile_corrected. Answers with the member's profile.
+         */
+        patch: operations["MemberController_correctProfile_v1"];
+        trace?: never;
+    };
+    "/v1/members/me/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update onboarding status */
+        patch: operations["MemberController_updateOnboarding_v1"];
+        trace?: never;
+    };
+    "/v1/members/me/ops-nudges/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Dismiss an ops-module setup nudge */
+        patch: operations["MemberController_dismissOpsNudge_v1"];
+        trace?: never;
+    };
+    "/v1/alumni": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List alumni members */
+        get: operations["AlumniController_list_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List chapter invites, newest first
+         * @description Only invites granting a role the caller could invite someone into now (#4546): ranked below them, carrying only permissions they hold. The rest are left out. A `*` holder gets every invite.
+         */
+        get: operations["InviteController_list_v1"];
+        put?: never;
+        /** Generate an invite token */
+        post: operations["InviteController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/chapter-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chapter's shareable invite links, one per role (#3353, #5633)
+         * @description Links many people join with, each at the role an officer picked, for 7 days. Turn one off with DELETE /v1/invites/:id.
+         */
+        get: operations["InviteController_getChapterLink_v1"];
+        put?: never;
+        /**
+         * Make a shareable invite link for a role, turning off that role's link before it (#3353, #5633)
+         * @description The role defaults to the chapter default invite role. 403 when the role is above the caller; 409 when another officer made a link for the same role at the same moment.
+         */
+        post: operations["InviteController_createChapterLink_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate multiple invite tokens */
+        post: operations["InviteController_createBatch_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate invite tokens and email each address a join link */
+        post: operations["InviteController_createWithEmails_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read an invite's chapter, inviter and role without redeeming it (410 when the invite is dead) */
+        post: operations["InviteController_preview_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/ask-for-new-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a dead invite's sender for a new link
+         * @description Notifies whoever sent the invite, by name, that the caller wants a new link (#5625). 409 when the invite still works or the caller is already in the chapter; 404 for an unknown invite.
+         */
+        post: operations["InviteController_askForNewLink_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem an invite token to join a chapter */
+        post: operations["InviteController_redeem_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pending invites emailed to the caller's verified address, with their tokens */
+        get: operations["InviteController_listMine_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The roles the caller may invite someone into
+         * @description Roles ranked below the caller whose permissions they hold, never one carrying `*` (#4071, #4546, #1830). The Everyone role is always among them for a caller who may invite. The invite dialog offers only these; POST /v1/invites refuses the rest.
+         */
+        get: operations["InviteController_listInvitableRoles_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/invited": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who was invited and has not joined, and who joined lately
+         * @description Directory’s Invited list (`spec/behavior/members.md` § Invited list): the invites still joinable, chapter links among them, and who joined or whose invite ran out in the last 14 days, each with who sent it. Only invites granting a role the caller could invite someone into now, as `GET /v1/invites` lists them (#4546).
+         */
+        get: operations["InviteController_invited_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke an invite
+         * @description Not found (404) for an invite the list leaves out for the caller (#4546).
+         */
+        delete: operations["InviteController_revoke_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** An invite link's chapter, sender, role and whether it still works, with no account needed */
+        post: operations["InviteDetailsController_details_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/invites/funnel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a step of the invite card funnel (card viewed, sign-in started, and so on), with no account needed */
+        post: operations["InviteDetailsController_funnelStep_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List chapter events */
+        get: operations["EventController_list_v1"];
+        put?: never;
+        /** Create an event */
+        post: operations["EventController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/events/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get event by id */
+        get: operations["EventController_getOne_v1"];
+        put?: never;
+        post?: never;
+        /** Delete an event, or cancel a recurring series from now forward */
+        delete: operations["EventController_delete_v1"];
+        options?: never;
+        head?: never;
+        /** Update an event */
+        patch: operations["EventController_update_v1"];
+        trace?: never;
+    };
+    "/v1/event-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the chapter's event types, in its order */
+        get: operations["EventTypeController_list_v1"];
+        put?: never;
+        /** Add an event type at the end of the list */
+        post: operations["EventTypeController_create_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/event-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete an event type; its events keep their points and attendance and lose the type */
+        delete: operations["EventTypeController_remove_v1"];
+        options?: never;
+        head?: never;
+        /** Change an event type's name, points or attendance; events already made keep theirs */
+        patch: operations["EventTypeController_update_v1"];
         trace?: never;
     };
     "/v1/meetings": {
@@ -9599,1140 +9599,6 @@ export interface components {
             /** @description The tier's whole list; every role in it is rewritten to match, with its own overrides applied. Never `*`. */
             permissions?: string[];
         };
-        MemberCustomFieldValueDto: {
-            field_id: string;
-            key: string;
-            label: string;
-            /** @enum {string} */
-            type: "text" | "number" | "decimal" | "phone" | "select" | "boolean";
-            /** @enum {string} */
-            visibility: "self" | "chapter" | "exec" | "president";
-            value: string | null;
-        };
-        ChatMuteEntryDto: {
-            /**
-             * Format: uuid
-             * @description The muted channel, or null for every channel.
-             */
-            channel_id: string | null;
-            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
-            reason: string | null;
-        };
-        MemberProfileDto: {
-            id: string;
-            user_id: string;
-            chapter_id: string;
-            role_ids: string[];
-            /**
-             * @deprecated
-             * @description Always empty. Custom roles were folded into ordinary roles (#4075) and appear in role_ids; kept for the mobile builds already in the stores.
-             */
-            custom_role_ids: string[];
-            has_completed_onboarding: boolean;
-            created_at: string;
-            updated_at: string;
-            display_name: string;
-            avatar_url: string | null;
-            bio: string | null;
-            graduation_year: number | null;
-            major: string | null;
-            /** @description The member's pronouns, like "she/her" (#6780), or null. Only they set them. */
-            pronouns: string | null;
-            current_city: string | null;
-            current_company: string | null;
-            email: string;
-            /** @description The member's own phone number (#3711), stored E.164 when it is a valid number (#5798), else as typed, or null. Clients show it with `formatPhone` (`@repo/formatting`). Only they set it. */
-            phone: string | null;
-            /** @description The member's birthday month, 1-12, when they share it with their chapter (#4959); null when they don't or set none. */
-            birthday_month: number | null;
-            /** @description The day of `birthday_month`, under the same rule. The year is never sent. */
-            birthday_day: number | null;
-            /**
-             * Format: uuid
-             * @description The member's pledge class, one of `GET /v1/pledge-classes`, or null.
-             */
-            pledge_class_id: string | null;
-            /** @description The member's order within their pledge class, or chapter-wide (a roll or bond number), set by officers; or null. */
-            order_number: number | null;
-            /** @description Whether the member holds the chapter's Alumni system role, resolved the same way GET /alumni resolves it — a directory splitting actives from alumni filters on this rather than on role ids. */
-            is_alumni: boolean;
-            /** @description Custom-field values, present only on single-member reads and already filtered to the fields the requesting viewer may see. */
-            custom_fields?: components["schemas"]["MemberCustomFieldValueDto"][];
-            /** @description Whether the requesting viewer may remove this member from the chapter (DELETE /v1/members/{id}): they hold members:remove, it is not their own profile, and the member ranks below them. Present only on single-member reads. */
-            viewer_can_remove?: boolean;
-            /** @description Whether the requesting viewer may fix this member's name and graduation year (PATCH /v1/members/{id}/profile): they hold roles:manage, it is not their own profile, the member ranks below them or at their own rank, and the member is in no other chapter. Present only on single-member reads. */
-            viewer_can_edit_profile?: boolean;
-            /** @description Whether the requesting viewer may time this member out of chat or lift their timeout (PUT/DELETE /v1/members/{id}/chat-timeout): they hold members:timeout, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
-            viewer_can_timeout?: boolean;
-            /**
-             * Format: date-time
-             * @description Until when the member can't post or react in the chapter's channels. Set only for the member themselves and for a viewer who can time out; null otherwise and when there is no timeout.
-             */
-            chat_timeout_until?: string | null;
-            /** @description The reason the officer gave, under the same rule. */
-            chat_timeout_reason?: string | null;
-            /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
-            viewer_can_mute?: boolean;
-            /** @description The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise. */
-            chat_mutes?: components["schemas"]["ChatMuteEntryDto"][];
-        };
-        MemberRosterEntryDto: {
-            /** @description users.id — the id chat carries as sender_id */
-            user_id: string;
-            /** @description May be an empty string: the column is NOT NULL DEFAULT '', so clients treat empty as unresolved rather than rendering a blank name. */
-            display_name: string;
-            avatar_url: string | null;
-            /** @description Color (palette or readable custom, `isPaintableRoleColor`) of the member’s highest-ranked colored role (lowest `display_order`), or null when none of their roles has one. Chat paints the author’s name in it. */
-            role_color: string | null;
-        };
-        MemberBirthdayDto: {
-            /** @description users.id */
-            id: string;
-            display_name: string;
-            avatar_url: string | null;
-            birthday_month: number;
-            /** @description The day of the month. A 29 February birthday falls on 28 February outside leap years (`birthdayDateInYear` in `@repo/validation`). */
-            birthday_day: number;
-        };
-        MemberPhoneReachDto: {
-            /** Format: uuid */
-            user_id: string;
-            /**
-             * @description From the member's current phones (the one opened last, and any opened within 30 days of it). `on`: a current phone shows Frapp notifications. `off`: none does, and the phone opened last says off. `unknown`: none does, and the phone opened last is on a build that has not said yet. `web_only`: no phone signed in.
-             * @enum {string}
-             */
-            state: "on" | "off" | "unknown" | "web_only";
-            /**
-             * @description Platform of the phone opened last, when its label says.
-             * @enum {string|null}
-             */
-            platform: "ios" | "android" | null;
-            /**
-             * Format: date-time
-             * @description When the member last opened the app on any phone.
-             */
-            last_opened_at: string | null;
-        };
-        MemberPhoneReachListDto: {
-            /**
-             * @description `chapter` for officers who can invite members or manage roles; anyone else gets `self`, only their own entry.
-             * @enum {string}
-             */
-            scope: "chapter" | "self";
-            members: components["schemas"]["MemberPhoneReachDto"][];
-        };
-        OwnCustomFieldDto: {
-            field_id: string;
-            key: string;
-            label: string;
-            /** @enum {string} */
-            type: "text" | "number" | "decimal" | "phone" | "select" | "boolean";
-            /** @enum {string} */
-            visibility: "self" | "chapter" | "exec" | "president";
-            required: boolean;
-            /** @description A select field's choices; null for every other type */
-            choices: string[] | null;
-            /** @description A text field's own length cap, when it sets one */
-            max_length: number | null;
-            value: string | null;
-        };
-        OwnCustomFieldValueDto: {
-            /** Format: uuid */
-            field_id: string;
-            /** @description The value as text: a whole number, a decimal like 3.4, a phone number, one of a select field's choices, or "true"/"false". null or an empty string clears it; a required field with a value cannot be cleared. */
-            value: string | null;
-        };
-        UpdateOwnCustomFieldsDto: {
-            values: components["schemas"]["OwnCustomFieldValueDto"][];
-        };
-        GiveRoleDto: {
-            /**
-             * Format: uuid
-             * @description The role to give.
-             */
-            role_id: string;
-            /** @description The members to give it to, by member id. Each is saved on its own; a repeated id is saved once. */
-            member_ids: string[];
-        };
-        GiveRoleResultDto: {
-            /** Format: uuid */
-            member_id: string;
-            /**
-             * @description given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why. failed: their save broke on the server and nothing changed for them; asking again is safe.
-             * @enum {string}
-             */
-            outcome: "given" | "already_held" | "refused" | "failed";
-            /** @description The refusal’s stable code when it has one, as `PATCH /v1/members/:id/roles` answers it (`role.assign_out_of_reach`, `role.base_conflict` and the like). Null otherwise. */
-            code: string | null;
-            /** @description Why this member was refused, or that their save failed. Null for `given` and `already_held`. */
-            message: string | null;
-        };
-        GiveRoleResponseDto: {
-            /** @description One per member asked about, in the order asked. */
-            results: components["schemas"]["GiveRoleResultDto"][];
-        };
-        UpdateMemberRolesDto: {
-            role_ids: string[];
-            /**
-             * @deprecated
-             * @description Deprecated. Custom roles were folded into ordinary roles (#4075); assign them through role_ids. Still accepted, as [], so a web page loaded before that deploy can save; a non-empty list means the page read the member before the fold, so its role_ids would drop the folded roles, and the save is refused with 409.
-             */
-            custom_role_ids?: string[];
-        };
-        CorrectMemberProfileDto: {
-            /** @description The member's name as the chapter knows them. Trimmed; it may not be blank. */
-            display_name?: string;
-            /** @description The member's graduation year, or null to clear it. */
-            graduation_year?: number | null;
-        };
-        UpdateOnboardingDto: {
-            /** @description true marks onboarding done; the first time it does, the inviter and the officers are told who joined. Finishing is one-way: false is accepted and changes nothing (#5627). */
-            has_completed_onboarding: boolean;
-        };
-        DismissOpsNudgeDto: {
-            /**
-             * @description Module whose ops-setup nudge to dismiss for the caller in the active chapter, or `setup-checklist` for the officer setup checklist on chat home. Validated against the shared catalog rather than accepted as free text: `members.dismissed_ops_nudges` is an unconstrained `text[]`, so an unchecked value would persist forever and suppress nothing.
-             * @enum {string}
-             */
-            module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
-        };
-        CreateInviteDto: {
-            /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
-            role?: string;
-        };
-        /**
-         * @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it.
-         * @enum {string}
-         */
-        InviteStatus: "pending" | "joined" | "expired" | "revoked";
-        InviteListItemDto: {
-            id: string;
-            /** @description The single-use token. Clients build the join link from it; they never show it. */
-            token: string;
-            /** @description The role name joining grants */
-            role: string;
-            /** @description The address the invite was emailed to, or null for a share-link invite */
-            email: string | null;
-            /** @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it. */
-            status: components["schemas"]["InviteStatus"];
-            expires_at: string;
-            /** @description Set when it was used, and also when it was revoked */
-            used_at: string | null;
-            revoked_at: string | null;
-            created_at: string;
-            /** @description True for the chapter link (#3353): anyone with it joins until it expires or an officer turns it off, so it never reads joined. */
-            reusable: boolean;
-        };
-        ChapterLinkResponseDto: {
-            /** @description For builds from before #5633, which showed one link and replaced it with a body-less POST: the link that POST turns off, the default role's (`default_role`). Null when that role has none. */
-            link: components["schemas"]["InviteListItemDto"] | null;
-            /** @description The role a POST with no role makes a link for: the chapter default invite role, or the caller's own rank's member role when the default is above them. The role picker starts on it. Null when the caller can invite into neither. */
-            default_role: string | null;
-            /** @description The chapter's links that no officer has turned off, expired or not (status says which), at most one per role, newest first. Only those granting a role the caller could invite someone into. */
-            links: components["schemas"]["InviteListItemDto"][];
-        };
-        CreateChapterLinkDto: {
-            /** @description The role the link grants. Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. Making a link for a role turns off that role's old link only. */
-            role?: string;
-        };
-        BatchCreateInvitesDto: {
-            /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
-            role?: string;
-            /** @description Number of invites to generate */
-            count: number;
-        };
-        BulkEmailInviteDto: {
-            /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
-            role?: string;
-            /** @description Email addresses to invite, one invite token per address */
-            emails: string[];
-        };
-        BulkEmailInviteResponseDto: {
-            invites: components["schemas"]["InviteListItemDto"][];
-            /** @description Addresses whose invite was created but whose email did not send. Their invites still work as links. */
-            failed: string[];
-        };
-        PreviewInviteDto: {
-            /** @description The invite token, as the join link carries it */
-            token: string;
-        };
-        InvitePreviewResponseDto: {
-            chapter_name: string;
-            university: string;
-            /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
-            mark_text: string | null;
-            accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
-            invited_by: string | null;
-            /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
-            role: string | null;
-            expires_at: string;
-        };
-        RedeemInviteDto: {
-            token: string;
-            /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the join screens send it on every join, under their one-line Terms notice. Needed only if they have not accepted the current version. */
-            accept_terms_privacy?: boolean;
-            /** @description True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account. */
-            check_existing_member?: boolean;
-        };
-        PendingInviteDto: {
-            chapter_name: string;
-            university: string;
-            /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
-            mark_text: string | null;
-            accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
-            invited_by: string | null;
-            /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
-            role: string | null;
-            expires_at: string;
-            /** @description The single-use token, for redeem. Returned only because the invite was emailed to the address Auth verified for the caller. */
-            token: string;
-        };
-        InvitableRolesDto: {
-            /** @description Ids of the roles the caller may invite someone into. Match them against GET /v1/roles for names. */
-            role_ids: string[];
-        };
-        InvitedRowDto: {
-            /** @description The invite’s id: what revoke names. */
-            id: string;
-            /** @description The token. Clients build the join link from it; they never show it. */
-            token: string;
-            /** @description The role name joining grants */
-            role: string;
-            /** @description The address it was emailed to, or null for a link */
-            email: string | null;
-            /** @description True for a chapter link, which many people join with. */
-            reusable: boolean;
-            /**
-             * @description pending: still joinable (every `waiting` row). joined: this row is about someone who joined with it. expired: it ran out unused.
-             * @enum {string}
-             */
-            status: "pending" | "joined" | "expired";
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            expires_at: string;
-            /**
-             * Format: uuid
-             * @description Who sent or made it.
-             */
-            invited_by_id: string;
-            /** @description Their name; empty when they can’t be resolved. */
-            invited_by_name: string;
-            /**
-             * Format: uuid
-             * @description Who joined, on a `joined` row. Null on the others, and on a join that can’t be tied to a current member.
-             */
-            joined_user_id: string | null;
-            joined_name: string | null;
-            /**
-             * Format: date-time
-             * @description When they joined; null unless `joined`.
-             */
-            joined_at: string | null;
-            /** @description How many current members joined with this invite: 0 or 1 for an emailed invite, any number for a chapter link. */
-            use_count: number;
-        };
-        InvitedListDto: {
-            /** @description Still joinable, newest first: emailed invites and live chapter links. Its length is the Invited count. */
-            waiting: components["schemas"]["InvitedRowDto"][];
-            /** @description Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed. */
-            recent: components["schemas"]["InvitedRowDto"][];
-        };
-        InviteDetailsResponseDto: {
-            chapter_name: string;
-            university: string;
-            /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
-            mark_text: string | null;
-            accent_color: string | null;
-            /** @description The inviter's display name, or null when it can't be read. */
-            invited_by: string | null;
-            /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
-            role: string | null;
-            expires_at: string;
-            /**
-             * @description Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined.
-             * @enum {string}
-             */
-            state: "live" | "expired" | "used" | "off" | "locked";
-            /**
-             * Format: uuid
-             * @description The invite's chapter, so a signed-in visitor already in it is told so instead of offered Join.
-             */
-            chapter_id: string;
-            /**
-             * @description How many members the chapter has now. 0 when the link does not work: only a live link earns the count.
-             * @example 41
-             */
-            member_count: number;
-            /**
-             * Format: date-time
-             * @description When the invite was made, for a dead card ("sent it on Friday, November 14").
-             */
-            sent_at: string;
-        };
-        InviteFunnelStepDto: {
-            /** @description The invite token, as the join link carries it */
-            token: string;
-            /**
-             * Format: uuid
-             * @description A random id the card mints once per visit, so the steps of one visit form one funnel.
-             */
-            visit_id: string;
-            /** @enum {string} */
-            step: "card-viewed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "joined" | "join-failed" | "new-link-asked";
-            /**
-             * @description The way in tapped, for `sign-in-started`.
-             * @enum {string}
-             */
-            method?: "apple" | "google" | "email" | "password";
-            /**
-             * @description The state the card showed, for `card-viewed`.
-             * @enum {string}
-             */
-            state?: "live" | "expired" | "used" | "off" | "locked";
-            /** @description Whether the visitor was already signed in, for `card-viewed`. */
-            signed_in?: boolean;
-            /**
-             * @description Why the join failed, for `join-failed`.
-             * @enum {string}
-             */
-            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
-        };
-        RegisterPushTokenDto: {
-            /** @description Expo push token */
-            token: string;
-            /** @description The device's platform, OS version and model, such as `ios 26.1 · iPhone 16`. Never the name the member gave the device. A re-register with a different value replaces the stored one. */
-            device_name?: string;
-            /** @description Whether the phone lets Frapp's notifications show right now (the OS permission, and on Android the app's notification channel). Sent on every register so officers can see who a push reaches. Omitted by older builds, which leaves the stored value as it was. */
-            notifications_enabled?: boolean;
-            /** @description Whether this build draws chat pushes itself, as a message from the sender with their photo (Android builds with the app's own notification receiver). The API then sends this token its chat pushes as data-only messages. Omitted means no, and is stored as false. */
-            draws_chat_pushes?: boolean;
-        };
-        NotificationActionDto: {
-            /**
-             * @description What the row asks its reader to answer. service_hours: a member logged service hours, answered with PATCH /v1/service-entries/{entry_id}/review. excuse: a member asked to be excused from an event, answered with PATCH /v1/events/{event_id}/excuses/{user_id}.
-             * @enum {string}
-             */
-            type: "service_hours" | "excuse";
-            /**
-             * @description Where the ask stands now, read from the entry or the excuse itself each time the list is served. Offer Approve and Decline only on waiting. gone: nothing is left to answer (the entry was deleted, the excuse withdrawn or its event removed, or the member came to the event after all). It does not say whether this reader may still answer: the PATCH is the gate.
-             * @enum {string}
-             */
-            state: "waiting" | "approved" | "declined" | "gone";
-            /**
-             * Format: uuid
-             * @description Who asks: the member who logged the hours or sent the excuse.
-             */
-            user_id: string;
-            /**
-             * Format: uuid
-             * @description The service entry; null on an excuse.
-             */
-            entry_id: string | null;
-            /**
-             * Format: uuid
-             * @description The event; null on service hours.
-             */
-            event_id: string | null;
-            /**
-             * Format: uuid
-             * @description Who answered it. Null while waiting, when gone, or once their account is deleted.
-             */
-            answered_by: string | null;
-        };
-        NotificationDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            chapter_id: string;
-            /** Format: uuid */
-            user_id: string;
-            title: string;
-            body: string;
-            /** @description What the sender attached: `target` (the screen and ids a tap opens), and per kind `senderId`, `chatKind`, `channelName`, `mentioned`, `priority` and more (spec/behavior/notifications.md, Deep Linking). */
-            data: {
-                [key: string]: unknown;
-            };
-            /**
-             * Format: uuid
-             * @description The chat message a single-message chat row quotes; null on every other row.
-             */
-            chat_message_id?: string | null;
-            /** Format: date-time */
-            read_at: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** @description Set on a row its reader can answer in place (Approve, Decline); null on a row that only opens something. */
-            action: components["schemas"]["NotificationActionDto"] | null;
-        };
-        MarkNotificationsReadDto: {
-            /**
-             * @description Mark read only the notifications that point at one of these screens (`data.target.screen`). Omit to mark every unread notification read.
-             * @example [
-             *       "events"
-             *     ]
-             */
-            screens?: string[];
-            /** @description Mark read only these notifications (the caller's own, in the active chapter): the rows one inbox entry stands for. Combined with `screens`, a row must match both. */
-            ids?: string[];
-        };
-        MarkNotificationsReadResultDto: {
-            /**
-             * Format: date-time
-             * @description The instant written to `read_at` on every row this call read
-             */
-            read_at: string;
-            /** @description How many notifications this call marked read */
-            updated: number;
-        };
-        NotificationConversationDto: {
-            /**
-             * Format: uuid
-             * @description The chat channel (`data.target.channelId`)
-             */
-            channelId: string;
-            /**
-             * Format: uuid
-             * @description A thread's root message (`data.target.threadRootId`). Omit for the channel's own rows, which never include its threads'.
-             */
-            threadRootId?: string;
-        };
-        ClearNotificationsDto: {
-            /** @description The notifications to clear: the caller's own, in the active chapter. Ids that aren't are skipped. */
-            ids: string[];
-            /** @description Also clear every other row of this conversation the caller has in the chapter, created by now, except rows that mention them (each its own entry): rows past the page a client lists, or read rows its Unread filter hid. */
-            conversation?: components["schemas"]["NotificationConversationDto"];
-        };
-        ClearNotificationsResultDto: {
-            /** @description How many notifications this call cleared */
-            cleared: number;
-        };
-        UpdateNotificationPreferenceDto: {
-            /** @description Chapter ID */
-            chapter_id: string;
-            /** @description Notification category (e.g. chat, events) */
-            category: string;
-            /** @description Whether notifications for this category are enabled */
-            is_enabled: boolean;
-        };
-        UserSettingsDto: {
-            /**
-             * @description Quiet hours start, as Postgres returns a `time` (HH:mm:ss). Null when no window is set; quiet hours are enforced only while start and end are both set.
-             * @example 22:00:00
-             */
-            quiet_hours_start: string | null;
-            /**
-             * @description Quiet hours end (HH:mm:ss). Null when no window is set.
-             * @example 08:00:00
-             */
-            quiet_hours_end: string | null;
-            /**
-             * @description Time zone the window is evaluated in. Null means UTC while a window is set.
-             * @example America/New_York
-             */
-            quiet_hours_tz: string | null;
-            /**
-             * @description Theme preference. `system` until the member saves one.
-             * @enum {string}
-             */
-            theme: "light" | "dark" | "system";
-            /**
-             * @description The status in force now (#3845). `online` until the member picks another, and once a picked status reaches its end time.
-             * @enum {string}
-             */
-            status: "online" | "idle" | "dnd" | "invisible";
-            /**
-             * Format: date-time
-             * @description When `status` reverts to `online`. Null: until the member changes it.
-             */
-            status_expires_at: string | null;
-            /**
-             * @description The custom status line in force now, or null for none (also once it has reached its end time).
-             * @example At practice till 6
-             */
-            custom_status: string | null;
-            /**
-             * Format: date-time
-             * @description When the custom status line clears. Null: until the member clears it.
-             */
-            custom_status_expires_at: string | null;
-            /** @description Read receipts on direct messages (#5519). `true` until the member turns them off. */
-            read_receipts: boolean;
-            /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
-            autoplay_gifs: boolean;
-            /**
-             * @description The member's corners-and-spacing set in the new look (#6720). `soft` until the member picks another.
-             * @enum {string}
-             */
-            shape: "soft" | "balanced" | "crisp";
-            /** @description The member has run the Windows desktop app signed in. `false` until the app says so. The web "Get the desktop app" bar offers Open in place of Download when it is set. */
-            desktop_app_windows: boolean;
-            /** @description The member has run the Mac desktop app signed in. `false` until the app says so. */
-            desktop_app_mac: boolean;
-        };
-        UpdateUserSettingsDto: {
-            /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
-            quiet_hours_start?: string | null;
-            /** @description Quiet hours end (HH:mm format, e.g. 08:00). Pass null or an empty string to clear. */
-            quiet_hours_end?: string | null;
-            /** @description Time zone for quiet hours — must be a named zone this server can resolve (e.g. America/New_York). A fixed UTC offset such as -05:00 is rejected as a format on every runtime; DST-free zone names such as Etc/GMT+5 or UTC are accepted. Pass null or an empty string to clear. */
-            quiet_hours_tz?: string | null;
-            /**
-             * @description Theme preference
-             * @enum {string}
-             */
-            theme?: "light" | "dark" | "system";
-            /**
-             * @description The status the member picks (#3845). Sending it replaces `status_expires_at` with the value sent alongside it (absent: no end time). `online` never carries an end time.
-             * @enum {string}
-             */
-            status?: "online" | "idle" | "dnd" | "invisible";
-            /**
-             * Format: date-time
-             * @description When `status` reverts to `online`, as an ISO 8601 instant in the future. Accepted only together with `status`; null, blank or absent means no end time (and alone is ignored).
-             */
-            status_expires_at?: string | null;
-            /** @description One short custom status line (at most 80 characters, no line breaks). Trimmed; null or an empty string clears it, and its end time with it. Sending it replaces `custom_status_expires_at` with the value sent alongside it. */
-            custom_status?: string | null;
-            /**
-             * Format: date-time
-             * @description When the custom status line clears, as an ISO 8601 instant in the future. Accepted only together with `custom_status`; null, blank or absent means no end time (and alone is ignored).
-             */
-            custom_status_expires_at?: string | null;
-            /** @description Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is. */
-            read_receipts?: boolean;
-            /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
-            autoplay_gifs?: boolean;
-            /**
-             * @description The member's corners-and-spacing set in the new look (#6720): each is a step tighter than the last, and `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.
-             * @enum {string}
-             */
-            shape?: "soft" | "balanced" | "crisp";
-            /** @description The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
-            desktop_app_windows?: boolean;
-            /** @description The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
-            desktop_app_mac?: boolean;
-            /**
-             * @description The version of the desktop app the member is running, such as `0.1.3061`. The web app inside the desktop app sends it with `desktop_app_platform` each time it loads, so installs can be counted; the API records when. Both or neither. Never answered by `GET /v1/settings`.
-             * @example 0.1.3061
-             */
-            desktop_app_version?: string;
-            /**
-             * @description The kind of computer that desktop app runs on. Sent with `desktop_app_version`.
-             * @enum {string}
-             */
-            desktop_app_platform?: "windows" | "mac" | "linux";
-        };
-        EventAttendancePicksDto: {
-            /** @description Role ids and `tier:<role tier id>` entries that must attend. */
-            required: string[];
-            /** @description Role ids and tier entries invited, not required. */
-            optional: string[];
-            /** @description Role ids and tier entries not invited. */
-            not_invited: string[];
-        };
-        EventAgendaTabledFromDto: {
-            /** @description The posted minutes that first tabled this matter. */
-            meeting_id: string;
-            /** @description That meeting’s start (ISO 8601). */
-            start_time: string;
-            /** @description How many meetings have tabled it so far. */
-            times: number;
-        };
-        EventAgendaItemDto: {
-            /** @description The client's id for the item, so it keeps its place while the list is reordered or checked off. Unique within the event. */
-            id: string;
-            text: string;
-            /** @description Checked off during the meeting. */
-            done: boolean;
-            /** @description Set on an item added from an earlier meeting’s Tabled list (#5534): the agenda shows "Tabled from {day}". Read-only: a save keeps the stored value for the same item id and ignores this field. */
-            tabled_from?: components["schemas"]["EventAgendaTabledFromDto"] | null;
-            /** @description A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
-            indented?: boolean;
-            /** @description Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
-            tabled?: boolean;
-            /**
-             * @description The part of the agenda the item is in (#6478): its own items (absent, or `agenda`) or New business, which stays open once the meeting starts. Stored with New business last. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.
-             * @enum {string}
-             */
-            section?: "agenda" | "new_business";
-        };
-        EventAttachmentDto: {
-            /** @description The client's id for the entry. Unique within its list. */
-            id: string;
-            /** @enum {string} */
-            kind: "link" | "document" | "minutes" | "event" | "message";
-            /** @description A `link`'s address: http or https on a public site's name (not `localhost`, an IP address or a dotless name, #5883; 400 otherwise, unless the list already holds that address). Never fetched. */
-            url?: string;
-            /**
-             * Format: uuid
-             * @description A `document`'s Chapter Files document. A new one that isn't the chapter's is a 400.
-             */
-            document_id?: string;
-            /**
-             * Format: uuid
-             * @description `minutes`: the meeting whose minutes it opens.
-             */
-            meeting_id?: string;
-            /**
-             * Format: uuid
-             * @description `event`: the event.
-             */
-            event_id?: string;
-            /**
-             * Format: uuid
-             * @description `message`: the message's channel. On a save it is taken from the message, whatever is sent.
-             */
-            channel_id?: string;
-            /**
-             * Format: uuid
-             * @description `message`: the message.
-             */
-            message_id?: string;
-            /** @description A web link's title. On a record it is the kind's own word ("Document", "Minutes", "Event", "Message"), which the API sets whatever is sent, so no record's name is stored where a member who can't open it would read it. */
-            title: string;
-        };
-        GeofenceCoordinateDto: {
-            lat: number;
-            lng: number;
-        };
-        EventResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            chapter_id: string;
-            name: string;
-            description: string | null;
-            location: string | null;
-            /** Format: date-time */
-            start_time: string;
-            /** Format: date-time */
-            end_time: string;
-            /**
-             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed.
-             * @enum {string}
-             */
-            timing: "timed" | "all_day" | "time_tbd";
-            /**
-             * Format: date
-             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
-             */
-            start_date: string | null;
-            /**
-             * Format: date
-             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
-             */
-            end_date: string | null;
-            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
-            is_tentative: boolean;
-            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
-            calendar_only: boolean;
-            point_value: number;
-            is_mandatory: boolean;
-            recurrence_rule: string | null;
-            /** Format: uuid */
-            parent_event_id: string | null;
-            required_role_ids: string[] | null;
-            optional_role_ids: string[] | null;
-            excluded_role_ids: string[] | null;
-            /** @description Members required one by one (#6304); beats every role list. */
-            required_user_ids: string[];
-            /** @description Members invited, not required, one by one (#6304). */
-            optional_user_ids: string[];
-            /** @description Members left out one by one (#6304). */
-            excluded_user_ids: string[];
-            /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
-            others_invited: boolean | null;
-            /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
-            attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
-            notes: string | null;
-            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
-            agenda: components["schemas"]["EventAgendaItemDto"][];
-            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
-            agenda_revision: number;
-            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
-            attachments: components["schemas"]["EventAttachmentDto"][];
-            /** @description Optional check-in geofence. `null` means the event has no zone. */
-            check_in_zone: components["schemas"]["GeofenceCoordinateDto"][] | null;
-            check_in_zone_name: string | null;
-            /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
-            check_in_opens_minutes: number;
-            /**
-             * Format: uuid
-             * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
-             */
-            event_type_id: string | null;
-            /**
-             * Format: uuid
-             * @description Who made the event. Null for events made before it was recorded.
-             */
-            created_by: string | null;
-            /** Format: date-time */
-            created_at: string;
-        };
-        EventDetailResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            chapter_id: string;
-            name: string;
-            description: string | null;
-            location: string | null;
-            /** Format: date-time */
-            start_time: string;
-            /** Format: date-time */
-            end_time: string;
-            /**
-             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed.
-             * @enum {string}
-             */
-            timing: "timed" | "all_day" | "time_tbd";
-            /**
-             * Format: date
-             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
-             */
-            start_date: string | null;
-            /**
-             * Format: date
-             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
-             */
-            end_date: string | null;
-            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
-            is_tentative: boolean;
-            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
-            calendar_only: boolean;
-            point_value: number;
-            is_mandatory: boolean;
-            recurrence_rule: string | null;
-            /** Format: uuid */
-            parent_event_id: string | null;
-            required_role_ids: string[] | null;
-            optional_role_ids: string[] | null;
-            excluded_role_ids: string[] | null;
-            /** @description Members required one by one (#6304); beats every role list. */
-            required_user_ids: string[];
-            /** @description Members invited, not required, one by one (#6304). */
-            optional_user_ids: string[];
-            /** @description Members left out one by one (#6304). */
-            excluded_user_ids: string[];
-            /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
-            others_invited: boolean | null;
-            /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
-            attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
-            notes: string | null;
-            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
-            agenda: components["schemas"]["EventAgendaItemDto"][];
-            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
-            agenda_revision: number;
-            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
-            attachments: components["schemas"]["EventAttachmentDto"][];
-            /** @description Optional check-in geofence. `null` means the event has no zone. */
-            check_in_zone: components["schemas"]["GeofenceCoordinateDto"][] | null;
-            check_in_zone_name: string | null;
-            /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
-            check_in_opens_minutes: number;
-            /**
-             * Format: uuid
-             * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
-             */
-            event_type_id: string | null;
-            /**
-             * Format: uuid
-             * @description Who made the event. Null for events made before it was recorded.
-             */
-            created_by: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** @description Whether checking in now needs the officer's rotating code, so a client says to scan rather than offering a Check in the server would refuse. False when it cannot be worked out; the check-in route stays the authority. */
-            check_in_needs_code: boolean;
-            /** @description Whether the viewer takes this event's attendance (Take attendance's marks): an officer who can edit events, or its creator while it carries no points, or whatever it carries when nobody in the chapter can edit events. False on an event that takes no attendance. The marks routes stay the authority. */
-            can_take_attendance: boolean;
-            /** @description Whether the viewer decides this event's excuses: an officer who can edit events, or its creator (never their own excuse). The excuse routes stay the authority. */
-            can_decide_excuses: boolean;
-        };
-        CreateEventDto: {
-            name: string;
-            description?: string;
-            location?: string;
-            /** @description When a timed event starts. Required unless `timing` is `all_day` or `time_tbd`, whose bounds the server writes from `start_date`/`end_date`. */
-            start_time?: string;
-            /** @description When a timed event ends. Required unless `timing` is `all_day` or `time_tbd`. */
-            end_time?: string;
-            /**
-             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed. Omitted: timed.
-             * @enum {string}
-             */
-            timing?: "timed" | "all_day" | "time_tbd";
-            /**
-             * Format: date
-             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
-             */
-            start_date?: string | null;
-            /**
-             * Format: date
-             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
-             */
-            end_date?: string | null;
-            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. Omitted: false. */
-            is_tentative?: boolean;
-            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. Omitted: false. */
-            calendar_only?: boolean;
-            /**
-             * @description Points for attending. On create, kept only when the caller holds `events:update`; anyone else's event is stored with 0, whatever is sent (#3709).
-             * @default 10
-             */
-            point_value: number;
-            /**
-             * @description Whether everyone the event invites must attend. On create, kept only when the caller holds `events:update`; anyone else's event is stored as optional, with each role in `required_role_ids` moved to `optional_role_ids` (#3709).
-             * @default false
-             */
-            is_mandatory: boolean;
-            /** @description Repeat rule. Either a legacy token (WEEKLY, BIWEEKLY, MONTHLY: a fixed run of 12, 6 or 6 meetings after the first, still accepted from older phone builds) or an iCalendar RRULE subset such as `FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=20;TZID=America/New_York`: FREQ DAILY|WEEKLY|MONTHLY, INTERVAL 1-30, BYDAY (weekly: the days, required; monthly: the nth weekday such as 2TU or -1FR), BYMONTHDAY (monthly by date: 1-31, not with BYDAY), exactly one of COUNT (2-120 meetings, the first included) or UNTIL (YYYYMMDD, inclusive), and TZID (the zone whose wall clock the series keeps). */
-            recurrence_rule?: string;
-            /** @description Roles that must attend, each a role id or a tier as `tier:<role tier id>` (every role in the tier, kept current until the event ends). See `others_invited` for members holding none of the listed roles. */
-            required_role_ids?: string[];
-            /** @description Roles invited but not required, each a role id or a tier as `tier:<role tier id>`. */
-            optional_role_ids?: string[];
-            /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
-            excluded_role_ids?: string[];
-            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named. */
-            required_user_ids?: string[];
-            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named. */
-            optional_user_ids?: string[];
-            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named. */
-            excluded_user_ids?: string[];
-            /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older "only these roles" meaning, for a caller that predates this field. Omitted on update, it is left as stored. */
-            others_invited?: boolean;
-            notes?: string;
-            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
-            agenda?: components["schemas"]["EventAgendaItemDto"][];
-            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
-            attachments?: components["schemas"]["EventAttachmentDto"][];
-            /** @description Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. */
-            check_in_zone?: components["schemas"]["GeofenceCoordinateDto"][];
-            /** @description Human-readable name for `check_in_zone`, shown on the mobile scanner ("Inside the Great Hall zone"). */
-            check_in_zone_name?: string;
-            /** @description Minutes before start_time that check-in opens. Omitted on create, it is 10; the window closes 15 minutes after end_time. */
-            check_in_opens_minutes?: number;
-            /**
-             * Format: uuid
-             * @description One of the chapter's event types (`GET /v1/event-types`), or null for none. The type only fills the form: the event's own `point_value` and `is_mandatory` are what count. An id that isn't the chapter's is a 400.
-             */
-            event_type_id?: string | null;
-            /** @description When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.) */
-            channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. */
-            client_message_id?: string;
-        };
-        CreateEventResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            chapter_id: string;
-            name: string;
-            description: string | null;
-            location: string | null;
-            /** Format: date-time */
-            start_time: string;
-            /** Format: date-time */
-            end_time: string;
-            /**
-             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed.
-             * @enum {string}
-             */
-            timing: "timed" | "all_day" | "time_tbd";
-            /**
-             * Format: date
-             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
-             */
-            start_date: string | null;
-            /**
-             * Format: date
-             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
-             */
-            end_date: string | null;
-            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
-            is_tentative: boolean;
-            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
-            calendar_only: boolean;
-            point_value: number;
-            is_mandatory: boolean;
-            recurrence_rule: string | null;
-            /** Format: uuid */
-            parent_event_id: string | null;
-            required_role_ids: string[] | null;
-            optional_role_ids: string[] | null;
-            excluded_role_ids: string[] | null;
-            /** @description Members required one by one (#6304); beats every role list. */
-            required_user_ids: string[];
-            /** @description Members invited, not required, one by one (#6304). */
-            optional_user_ids: string[];
-            /** @description Members left out one by one (#6304). */
-            excluded_user_ids: string[];
-            /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
-            others_invited: boolean | null;
-            /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
-            attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
-            notes: string | null;
-            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
-            agenda: components["schemas"]["EventAgendaItemDto"][];
-            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
-            agenda_revision: number;
-            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
-            attachments: components["schemas"]["EventAttachmentDto"][];
-            /** @description Optional check-in geofence. `null` means the event has no zone. */
-            check_in_zone: components["schemas"]["GeofenceCoordinateDto"][] | null;
-            check_in_zone_name: string | null;
-            /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
-            check_in_opens_minutes: number;
-            /**
-             * Format: uuid
-             * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
-             */
-            event_type_id: string | null;
-            /**
-             * Format: uuid
-             * @description Who made the event. Null for events made before it was recorded.
-             */
-            created_by: string | null;
-            /** Format: date-time */
-            created_at: string;
-            /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the event row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — drop it and warn, without implying the create failed. Absent means the server reported no outcome (a dashboard create, or a request that did not attempt a card) — leave the placeholder for the echo. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
-            card_posted?: boolean;
-        };
-        UpdateEventDto: {
-            name?: string;
-            description?: string;
-            location?: string;
-            start_time?: string;
-            end_time?: string;
-            /**
-             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed. Omitted leaves it, except that times sent without it make the event timed (a build from before all-day events only ever edits a time).
-             * @enum {string}
-             */
-            timing?: "timed" | "all_day" | "time_tbd";
-            /**
-             * Format: date
-             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
-             */
-            start_date?: string;
-            /**
-             * Format: date
-             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
-             */
-            end_date?: string;
-            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
-            is_tentative?: boolean;
-            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
-            calendar_only?: boolean;
-            point_value?: number;
-            is_mandatory?: boolean;
-            /** @description Repeat rule. Either a legacy token (WEEKLY, BIWEEKLY, MONTHLY: a fixed run of 12, 6 or 6 meetings after the first, still accepted from older phone builds) or an iCalendar RRULE subset such as `FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=20;TZID=America/New_York`: FREQ DAILY|WEEKLY|MONTHLY, INTERVAL 1-30, BYDAY (weekly: the days, required; monthly: the nth weekday such as 2TU or -1FR), BYMONTHDAY (monthly by date: 1-31, not with BYDAY), exactly one of COUNT (2-120 meetings, the first included) or UNTIL (YYYYMMDD, inclusive), and TZID (the zone whose wall clock the series keeps). */
-            recurrence_rule?: string;
-            /** @description Roles that must attend, each a role id or a tier as `tier:<role tier id>` (every role in the tier, kept current until the event ends). See `others_invited` for members holding none of the listed roles. */
-            required_role_ids?: string[];
-            /** @description Roles invited but not required, each a role id or a tier as `tier:<role tier id>`. */
-            optional_role_ids?: string[];
-            /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
-            excluded_role_ids?: string[];
-            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it. */
-            required_user_ids?: string[];
-            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it. */
-            optional_user_ids?: string[];
-            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it. */
-            excluded_user_ids?: string[];
-            /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
-            others_invited?: boolean;
-            notes?: string;
-            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) and tabling (`tabled`) change on the agenda's own items: adding, removing, moving, rewording or re-nesting one is a 409 `event.agenda_locked`. New business stays open (#6478). */
-            agenda?: components["schemas"]["EventAgendaItemDto"][];
-            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
-            attachments?: components["schemas"]["EventAttachmentDto"][];
-            /** @description Set with `attachments` by a build that sends every Frapp link kind, so the list replaces what is stored. Without it, the stored minutes, event and message links are kept, since phone builds from before Frapp links drop the kinds they cannot read. */
-            attachments_all_kinds?: boolean;
-            /** @description Set with `agenda` by a build that sends each item's outline (`indented`, `tabled`, `section`, #6478), so the sent values replace what is stored. Without it, each item keeps the stored outline of the item with its id, since phone builds from before the outline drop those fields. */
-            agenda_outline?: boolean;
-            /** @description Set with `agenda`: the event's `agenda_revision` the sent list was edited from (#6483). When another save has changed the agenda since, the save is a 409 `event.agenda_stale` and nothing in the request is written; read the event again, re-apply the change to its agenda and send that with the new revision. Without it the agenda is written as sent (phone builds from before it). */
-            agenda_revision?: number;
-            /** @description Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. Send an empty array to clear an existing zone. */
-            check_in_zone?: components["schemas"]["GeofenceCoordinateDto"][];
-            /** @description Human-readable name for `check_in_zone`, shown on the mobile scanner ("Inside the Great Hall zone"). */
-            check_in_zone_name?: string;
-            /** @description Minutes before start_time that check-in opens; the window closes 15 minutes after end_time. Omitted leaves it unchanged; null is refused. */
-            check_in_opens_minutes?: number;
-            /**
-             * Format: uuid
-             * @description One of the chapter's event types (`GET /v1/event-types`), or null to clear it; omitted leaves it. The type only fills the form: the event's own `point_value` and `is_mandatory` are what count. An id that isn't the chapter's is a 400.
-             */
-            event_type_id?: string | null;
-            /**
-             * @description Which occurrences this applies to. `instance` (default) affects only this event. `series` affects the whole recurring series from now forward — occurrences that have already started are never modified or deleted, so attendance history is preserved.
-             * @enum {string}
-             */
-            scope?: "instance" | "series";
-        };
-        EventTypeDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            chapter_id: string;
-            name: string;
-            /** @description Points for attending, copied onto an event made as this type. */
-            point_value: number;
-            /** @description Whether everyone must attend, copied onto an event made as this type. */
-            is_mandatory: boolean;
-            /**
-             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
-             * @enum {string|null}
-             */
-            color: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
-            /**
-             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read.
-             * @enum {string}
-             */
-            color_key: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
-            /** @description The type's place in the chapter's list, lowest first. */
-            position: number;
-            /** Format: date-time */
-            created_at: string;
-            /** Format: date-time */
-            updated_at: string;
-        };
-        CreateEventTypeDto: {
-            /** @description The type as the chapter calls it ("Chapter meeting", "Work party"). Stored trimmed; unique within the chapter, ignoring case. */
-            name: string;
-            /** @default 0 */
-            point_value: number;
-            /** @default false */
-            is_mandatory: boolean;
-            /**
-             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
-             * @enum {string|null}
-             */
-            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
-            /**
-             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read. Left out, the type takes the key the chapter’s types wear least, the first of the eight among equals.
-             * @enum {string}
-             */
-            color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
-        };
-        UpdateEventTypeDto: {
-            name?: string;
-            point_value?: number;
-            is_mandatory?: boolean;
-            /**
-             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue.
-             * @enum {string|null}
-             */
-            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
-            /**
-             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read.
-             * @enum {string}
-             */
-            color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
-        };
         ChannelUnreadCountDto: {
             /** Format: uuid */
             channel_id: string;
@@ -11849,6 +10715,1140 @@ export interface components {
             send_at?: string;
             /** @description The `@` picks for the new `content`; read only with it. */
             mention_picks?: components["schemas"]["MentionPickDto"][];
+        };
+        RegisterPushTokenDto: {
+            /** @description Expo push token */
+            token: string;
+            /** @description The device's platform, OS version and model, such as `ios 26.1 · iPhone 16`. Never the name the member gave the device. A re-register with a different value replaces the stored one. */
+            device_name?: string;
+            /** @description Whether the phone lets Frapp's notifications show right now (the OS permission, and on Android the app's notification channel). Sent on every register so officers can see who a push reaches. Omitted by older builds, which leaves the stored value as it was. */
+            notifications_enabled?: boolean;
+            /** @description Whether this build draws chat pushes itself, as a message from the sender with their photo (Android builds with the app's own notification receiver). The API then sends this token its chat pushes as data-only messages. Omitted means no, and is stored as false. */
+            draws_chat_pushes?: boolean;
+        };
+        NotificationActionDto: {
+            /**
+             * @description What the row asks its reader to answer. service_hours: a member logged service hours, answered with PATCH /v1/service-entries/{entry_id}/review. excuse: a member asked to be excused from an event, answered with PATCH /v1/events/{event_id}/excuses/{user_id}.
+             * @enum {string}
+             */
+            type: "service_hours" | "excuse";
+            /**
+             * @description Where the ask stands now, read from the entry or the excuse itself each time the list is served. Offer Approve and Decline only on waiting. gone: nothing is left to answer (the entry was deleted, the excuse withdrawn or its event removed, or the member came to the event after all). It does not say whether this reader may still answer: the PATCH is the gate.
+             * @enum {string}
+             */
+            state: "waiting" | "approved" | "declined" | "gone";
+            /**
+             * Format: uuid
+             * @description Who asks: the member who logged the hours or sent the excuse.
+             */
+            user_id: string;
+            /**
+             * Format: uuid
+             * @description The service entry; null on an excuse.
+             */
+            entry_id: string | null;
+            /**
+             * Format: uuid
+             * @description The event; null on service hours.
+             */
+            event_id: string | null;
+            /**
+             * Format: uuid
+             * @description Who answered it. Null while waiting, when gone, or once their account is deleted.
+             */
+            answered_by: string | null;
+        };
+        NotificationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            /** Format: uuid */
+            user_id: string;
+            title: string;
+            body: string;
+            /** @description What the sender attached: `target` (the screen and ids a tap opens), and per kind `senderId`, `chatKind`, `channelName`, `mentioned`, `priority` and more (spec/behavior/notifications.md, Deep Linking). */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Format: uuid
+             * @description The chat message a single-message chat row quotes; null on every other row.
+             */
+            chat_message_id?: string | null;
+            /** Format: date-time */
+            read_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Set on a row its reader can answer in place (Approve, Decline); null on a row that only opens something. */
+            action: components["schemas"]["NotificationActionDto"] | null;
+        };
+        MarkNotificationsReadDto: {
+            /**
+             * @description Mark read only the notifications that point at one of these screens (`data.target.screen`). Omit to mark every unread notification read.
+             * @example [
+             *       "events"
+             *     ]
+             */
+            screens?: string[];
+            /** @description Mark read only these notifications (the caller's own, in the active chapter): the rows one inbox entry stands for. Combined with `screens`, a row must match both. */
+            ids?: string[];
+        };
+        MarkNotificationsReadResultDto: {
+            /**
+             * Format: date-time
+             * @description The instant written to `read_at` on every row this call read
+             */
+            read_at: string;
+            /** @description How many notifications this call marked read */
+            updated: number;
+        };
+        NotificationConversationDto: {
+            /**
+             * Format: uuid
+             * @description The chat channel (`data.target.channelId`)
+             */
+            channelId: string;
+            /**
+             * Format: uuid
+             * @description A thread's root message (`data.target.threadRootId`). Omit for the channel's own rows, which never include its threads'.
+             */
+            threadRootId?: string;
+        };
+        ClearNotificationsDto: {
+            /** @description The notifications to clear: the caller's own, in the active chapter. Ids that aren't are skipped. */
+            ids: string[];
+            /** @description Also clear every other row of this conversation the caller has in the chapter, created by now, except rows that mention them (each its own entry): rows past the page a client lists, or read rows its Unread filter hid. */
+            conversation?: components["schemas"]["NotificationConversationDto"];
+        };
+        ClearNotificationsResultDto: {
+            /** @description How many notifications this call cleared */
+            cleared: number;
+        };
+        UpdateNotificationPreferenceDto: {
+            /** @description Chapter ID */
+            chapter_id: string;
+            /** @description Notification category (e.g. chat, events) */
+            category: string;
+            /** @description Whether notifications for this category are enabled */
+            is_enabled: boolean;
+        };
+        UserSettingsDto: {
+            /**
+             * @description Quiet hours start, as Postgres returns a `time` (HH:mm:ss). Null when no window is set; quiet hours are enforced only while start and end are both set.
+             * @example 22:00:00
+             */
+            quiet_hours_start: string | null;
+            /**
+             * @description Quiet hours end (HH:mm:ss). Null when no window is set.
+             * @example 08:00:00
+             */
+            quiet_hours_end: string | null;
+            /**
+             * @description Time zone the window is evaluated in. Null means UTC while a window is set.
+             * @example America/New_York
+             */
+            quiet_hours_tz: string | null;
+            /**
+             * @description Theme preference. `system` until the member saves one.
+             * @enum {string}
+             */
+            theme: "light" | "dark" | "system";
+            /**
+             * @description The status in force now (#3845). `online` until the member picks another, and once a picked status reaches its end time.
+             * @enum {string}
+             */
+            status: "online" | "idle" | "dnd" | "invisible";
+            /**
+             * Format: date-time
+             * @description When `status` reverts to `online`. Null: until the member changes it.
+             */
+            status_expires_at: string | null;
+            /**
+             * @description The custom status line in force now, or null for none (also once it has reached its end time).
+             * @example At practice till 6
+             */
+            custom_status: string | null;
+            /**
+             * Format: date-time
+             * @description When the custom status line clears. Null: until the member clears it.
+             */
+            custom_status_expires_at: string | null;
+            /** @description Read receipts on direct messages (#5519). `true` until the member turns them off. */
+            read_receipts: boolean;
+            /** @description Play GIFs automatically. `true` until the member turns it off; off, GIFs hold their first frame until hovered, focused or tapped. */
+            autoplay_gifs: boolean;
+            /**
+             * @description The member's corners-and-spacing set in the new look (#6720). `soft` until the member picks another.
+             * @enum {string}
+             */
+            shape: "soft" | "balanced" | "crisp";
+            /** @description The member has run the Windows desktop app signed in. `false` until the app says so. The web "Get the desktop app" bar offers Open in place of Download when it is set. */
+            desktop_app_windows: boolean;
+            /** @description The member has run the Mac desktop app signed in. `false` until the app says so. */
+            desktop_app_mac: boolean;
+        };
+        UpdateUserSettingsDto: {
+            /** @description Quiet hours start (HH:mm format, e.g. 22:00). Pass null or an empty string to clear. */
+            quiet_hours_start?: string | null;
+            /** @description Quiet hours end (HH:mm format, e.g. 08:00). Pass null or an empty string to clear. */
+            quiet_hours_end?: string | null;
+            /** @description Time zone for quiet hours — must be a named zone this server can resolve (e.g. America/New_York). A fixed UTC offset such as -05:00 is rejected as a format on every runtime; DST-free zone names such as Etc/GMT+5 or UTC are accepted. Pass null or an empty string to clear. */
+            quiet_hours_tz?: string | null;
+            /**
+             * @description Theme preference
+             * @enum {string}
+             */
+            theme?: "light" | "dark" | "system";
+            /**
+             * @description The status the member picks (#3845). Sending it replaces `status_expires_at` with the value sent alongside it (absent: no end time). `online` never carries an end time.
+             * @enum {string}
+             */
+            status?: "online" | "idle" | "dnd" | "invisible";
+            /**
+             * Format: date-time
+             * @description When `status` reverts to `online`, as an ISO 8601 instant in the future. Accepted only together with `status`; null, blank or absent means no end time (and alone is ignored).
+             */
+            status_expires_at?: string | null;
+            /** @description One short custom status line (at most 80 characters, no line breaks). Trimmed; null or an empty string clears it, and its end time with it. Sending it replaces `custom_status_expires_at` with the value sent alongside it. */
+            custom_status?: string | null;
+            /**
+             * Format: date-time
+             * @description When the custom status line clears, as an ISO 8601 instant in the future. Accepted only together with `custom_status`; null, blank or absent means no end time (and alone is ignored).
+             */
+            custom_status_expires_at?: string | null;
+            /** @description Read receipts on direct messages (#5519). Off is two-way: the member's reads are not reported to anyone, and they are told about no one's. Null or absent leaves it as it is. */
+            read_receipts?: boolean;
+            /** @description Play GIFs automatically. On, GIFs loop in chat and the GIF picker whatever the device's reduced-motion setting; off, each holds its first frame until hovered, focused or tapped. Null or absent leaves it as it is. */
+            autoplay_gifs?: boolean;
+            /**
+             * @description The member's corners-and-spacing set in the new look (#6720): each is a step tighter than the last, and `soft` is the look as drawn. Kept on the account, so it follows the member to every device. Null or absent leaves it as it is.
+             * @enum {string}
+             */
+            shape?: "soft" | "balanced" | "crisp";
+            /** @description The member uses the Windows desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_windows?: boolean;
+            /** @description The member uses the Mac desktop app. The app sets it the first time it runs for them. Null or absent leaves it as it is. */
+            desktop_app_mac?: boolean;
+            /**
+             * @description The version of the desktop app the member is running, such as `0.1.3061`. The web app inside the desktop app sends it with `desktop_app_platform` each time it loads, so installs can be counted; the API records when. Both or neither. Never answered by `GET /v1/settings`.
+             * @example 0.1.3061
+             */
+            desktop_app_version?: string;
+            /**
+             * @description The kind of computer that desktop app runs on. Sent with `desktop_app_version`.
+             * @enum {string}
+             */
+            desktop_app_platform?: "windows" | "mac" | "linux";
+        };
+        MemberCustomFieldValueDto: {
+            field_id: string;
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "number" | "decimal" | "phone" | "select" | "boolean";
+            /** @enum {string} */
+            visibility: "self" | "chapter" | "exec" | "president";
+            value: string | null;
+        };
+        ChatMuteEntryDto: {
+            /**
+             * Format: uuid
+             * @description The muted channel, or null for every channel.
+             */
+            channel_id: string | null;
+            /** @description The reason the officer gave, shown to the member and to officers who can mute. */
+            reason: string | null;
+        };
+        MemberProfileDto: {
+            id: string;
+            user_id: string;
+            chapter_id: string;
+            role_ids: string[];
+            /**
+             * @deprecated
+             * @description Always empty. Custom roles were folded into ordinary roles (#4075) and appear in role_ids; kept for the mobile builds already in the stores.
+             */
+            custom_role_ids: string[];
+            has_completed_onboarding: boolean;
+            created_at: string;
+            updated_at: string;
+            display_name: string;
+            avatar_url: string | null;
+            bio: string | null;
+            graduation_year: number | null;
+            major: string | null;
+            /** @description The member's pronouns, like "she/her" (#6780), or null. Only they set them. */
+            pronouns: string | null;
+            current_city: string | null;
+            current_company: string | null;
+            email: string;
+            /** @description The member's own phone number (#3711), stored E.164 when it is a valid number (#5798), else as typed, or null. Clients show it with `formatPhone` (`@repo/formatting`). Only they set it. */
+            phone: string | null;
+            /** @description The member's birthday month, 1-12, when they share it with their chapter (#4959); null when they don't or set none. */
+            birthday_month: number | null;
+            /** @description The day of `birthday_month`, under the same rule. The year is never sent. */
+            birthday_day: number | null;
+            /**
+             * Format: uuid
+             * @description The member's pledge class, one of `GET /v1/pledge-classes`, or null.
+             */
+            pledge_class_id: string | null;
+            /** @description The member's order within their pledge class, or chapter-wide (a roll or bond number), set by officers; or null. */
+            order_number: number | null;
+            /** @description Whether the member holds the chapter's Alumni system role, resolved the same way GET /alumni resolves it — a directory splitting actives from alumni filters on this rather than on role ids. */
+            is_alumni: boolean;
+            /** @description Custom-field values, present only on single-member reads and already filtered to the fields the requesting viewer may see. */
+            custom_fields?: components["schemas"]["MemberCustomFieldValueDto"][];
+            /** @description Whether the requesting viewer may remove this member from the chapter (DELETE /v1/members/{id}): they hold members:remove, it is not their own profile, and the member ranks below them. Present only on single-member reads. */
+            viewer_can_remove?: boolean;
+            /** @description Whether the requesting viewer may fix this member's name and graduation year (PATCH /v1/members/{id}/profile): they hold roles:manage, it is not their own profile, the member ranks below them or at their own rank, and the member is in no other chapter. Present only on single-member reads. */
+            viewer_can_edit_profile?: boolean;
+            /** @description Whether the requesting viewer may time this member out of chat or lift their timeout (PUT/DELETE /v1/members/{id}/chat-timeout): they hold members:timeout, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
+            viewer_can_timeout?: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the member can't post or react in the chapter's channels. Set only for the member themselves and for a viewer who can time out; null otherwise and when there is no timeout.
+             */
+            chat_timeout_until?: string | null;
+            /** @description The reason the officer gave, under the same rule. */
+            chat_timeout_reason?: string | null;
+            /** @description Whether the requesting viewer may mute or unmute this member in a channel (PUT/DELETE /v1/members/{id}/chat-mutes/{channelId}): they hold members:mute, it is not their own profile, the member is not the President, and the member ranks below them. Present only on single-member reads. */
+            viewer_can_mute?: boolean;
+            /** @description The member's mutes, each a channel id or null for every channel. Set only for the member themselves and for a viewer who can mute, and only for channels that viewer reads; empty otherwise. */
+            chat_mutes?: components["schemas"]["ChatMuteEntryDto"][];
+        };
+        MemberRosterEntryDto: {
+            /** @description users.id — the id chat carries as sender_id */
+            user_id: string;
+            /** @description May be an empty string: the column is NOT NULL DEFAULT '', so clients treat empty as unresolved rather than rendering a blank name. */
+            display_name: string;
+            avatar_url: string | null;
+            /** @description Color (palette or readable custom, `isPaintableRoleColor`) of the member’s highest-ranked colored role (lowest `display_order`), or null when none of their roles has one. Chat paints the author’s name in it. */
+            role_color: string | null;
+        };
+        MemberBirthdayDto: {
+            /** @description users.id */
+            id: string;
+            display_name: string;
+            avatar_url: string | null;
+            birthday_month: number;
+            /** @description The day of the month. A 29 February birthday falls on 28 February outside leap years (`birthdayDateInYear` in `@repo/validation`). */
+            birthday_day: number;
+        };
+        MemberPhoneReachDto: {
+            /** Format: uuid */
+            user_id: string;
+            /**
+             * @description From the member's current phones (the one opened last, and any opened within 30 days of it). `on`: a current phone shows Frapp notifications. `off`: none does, and the phone opened last says off. `unknown`: none does, and the phone opened last is on a build that has not said yet. `web_only`: no phone signed in.
+             * @enum {string}
+             */
+            state: "on" | "off" | "unknown" | "web_only";
+            /**
+             * @description Platform of the phone opened last, when its label says.
+             * @enum {string|null}
+             */
+            platform: "ios" | "android" | null;
+            /**
+             * Format: date-time
+             * @description When the member last opened the app on any phone.
+             */
+            last_opened_at: string | null;
+        };
+        MemberPhoneReachListDto: {
+            /**
+             * @description `chapter` for officers who can invite members or manage roles; anyone else gets `self`, only their own entry.
+             * @enum {string}
+             */
+            scope: "chapter" | "self";
+            members: components["schemas"]["MemberPhoneReachDto"][];
+        };
+        OwnCustomFieldDto: {
+            field_id: string;
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "text" | "number" | "decimal" | "phone" | "select" | "boolean";
+            /** @enum {string} */
+            visibility: "self" | "chapter" | "exec" | "president";
+            required: boolean;
+            /** @description A select field's choices; null for every other type */
+            choices: string[] | null;
+            /** @description A text field's own length cap, when it sets one */
+            max_length: number | null;
+            value: string | null;
+        };
+        OwnCustomFieldValueDto: {
+            /** Format: uuid */
+            field_id: string;
+            /** @description The value as text: a whole number, a decimal like 3.4, a phone number, one of a select field's choices, or "true"/"false". null or an empty string clears it; a required field with a value cannot be cleared. */
+            value: string | null;
+        };
+        UpdateOwnCustomFieldsDto: {
+            values: components["schemas"]["OwnCustomFieldValueDto"][];
+        };
+        GiveRoleDto: {
+            /**
+             * Format: uuid
+             * @description The role to give.
+             */
+            role_id: string;
+            /** @description The members to give it to, by member id. Each is saved on its own; a repeated id is saved once. */
+            member_ids: string[];
+        };
+        GiveRoleResultDto: {
+            /** Format: uuid */
+            member_id: string;
+            /**
+             * @description given: they hold the role now. already_held: they did before, and nothing was written. refused: a single save of this member would have been refused; `message` says why. failed: their save broke on the server and nothing changed for them; asking again is safe.
+             * @enum {string}
+             */
+            outcome: "given" | "already_held" | "refused" | "failed";
+            /** @description The refusal’s stable code when it has one, as `PATCH /v1/members/:id/roles` answers it (`role.assign_out_of_reach`, `role.base_conflict` and the like). Null otherwise. */
+            code: string | null;
+            /** @description Why this member was refused, or that their save failed. Null for `given` and `already_held`. */
+            message: string | null;
+        };
+        GiveRoleResponseDto: {
+            /** @description One per member asked about, in the order asked. */
+            results: components["schemas"]["GiveRoleResultDto"][];
+        };
+        UpdateMemberRolesDto: {
+            role_ids: string[];
+            /**
+             * @deprecated
+             * @description Deprecated. Custom roles were folded into ordinary roles (#4075); assign them through role_ids. Still accepted, as [], so a web page loaded before that deploy can save; a non-empty list means the page read the member before the fold, so its role_ids would drop the folded roles, and the save is refused with 409.
+             */
+            custom_role_ids?: string[];
+        };
+        CorrectMemberProfileDto: {
+            /** @description The member's name as the chapter knows them. Trimmed; it may not be blank. */
+            display_name?: string;
+            /** @description The member's graduation year, or null to clear it. */
+            graduation_year?: number | null;
+        };
+        UpdateOnboardingDto: {
+            /** @description true marks onboarding done; the first time it does, the inviter and the officers are told who joined. Finishing is one-way: false is accepted and changes nothing (#5627). */
+            has_completed_onboarding: boolean;
+        };
+        DismissOpsNudgeDto: {
+            /**
+             * @description Module whose ops-setup nudge to dismiss for the caller in the active chapter, or `setup-checklist` for the officer setup checklist on chat home. Validated against the shared catalog rather than accepted as free text: `members.dismissed_ops_nudges` is an unconstrained `text[]`, so an unchecked value would persist forever and suppress nothing.
+             * @enum {string}
+             */
+            module_key: "dues" | "events" | "tasks" | "points" | "setup-checklist";
+        };
+        CreateInviteDto: {
+            /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
+            role?: string;
+        };
+        /**
+         * @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it.
+         * @enum {string}
+         */
+        InviteStatus: "pending" | "joined" | "expired" | "revoked";
+        InviteListItemDto: {
+            id: string;
+            /** @description The single-use token. Clients build the join link from it; they never show it. */
+            token: string;
+            /** @description The role name joining grants */
+            role: string;
+            /** @description The address the invite was emailed to, or null for a share-link invite */
+            email: string | null;
+            /** @description pending: still joinable. joined: someone joined with it. expired: unused past expires_at. revoked: an officer revoked it. */
+            status: components["schemas"]["InviteStatus"];
+            expires_at: string;
+            /** @description Set when it was used, and also when it was revoked */
+            used_at: string | null;
+            revoked_at: string | null;
+            created_at: string;
+            /** @description True for the chapter link (#3353): anyone with it joins until it expires or an officer turns it off, so it never reads joined. */
+            reusable: boolean;
+        };
+        ChapterLinkResponseDto: {
+            /** @description For builds from before #5633, which showed one link and replaced it with a body-less POST: the link that POST turns off, the default role's (`default_role`). Null when that role has none. */
+            link: components["schemas"]["InviteListItemDto"] | null;
+            /** @description The role a POST with no role makes a link for: the chapter default invite role, or the caller's own rank's member role when the default is above them. The role picker starts on it. Null when the caller can invite into neither. */
+            default_role: string | null;
+            /** @description The chapter's links that no officer has turned off, expired or not (status says which), at most one per role, newest first. Only those granting a role the caller could invite someone into. */
+            links: components["schemas"]["InviteListItemDto"][];
+        };
+        CreateChapterLinkDto: {
+            /** @description The role the link grants. Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. Making a link for a role turns off that role's old link only. */
+            role?: string;
+        };
+        BatchCreateInvitesDto: {
+            /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
+            role?: string;
+            /** @description Number of invites to generate */
+            count: number;
+        };
+        BulkEmailInviteDto: {
+            /** @description Role name to assign: one of the chapter's roles (400 otherwise), ranked below the caller and never one carrying `*` (403 otherwise; #1830). Omit to use the chapter's configured default invite role. */
+            role?: string;
+            /** @description Email addresses to invite, one invite token per address */
+            emails: string[];
+        };
+        BulkEmailInviteResponseDto: {
+            invites: components["schemas"]["InviteListItemDto"][];
+            /** @description Addresses whose invite was created but whose email did not send. Their invites still work as links. */
+            failed: string[];
+        };
+        PreviewInviteDto: {
+            /** @description The invite token, as the join link carries it */
+            token: string;
+        };
+        InvitePreviewResponseDto: {
+            chapter_name: string;
+            university: string;
+            /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
+            mark_text: string | null;
+            accent_color: string | null;
+            /** @description The inviter's display name, or null when it can't be read. */
+            invited_by: string | null;
+            /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
+            role: string | null;
+            expires_at: string;
+        };
+        RedeemInviteDto: {
+            token: string;
+            /** @description True when the user agreed to the current Terms of Service and Privacy Policy: the join screens send it on every join, under their one-line Terms notice. Needed only if they have not accepted the current version. */
+            accept_terms_privacy?: boolean;
+            /** @description True to refuse the join (409 `invite.possible_existing_member`, the token left unused) when a member of the chapter has the caller's full name or verified address, so the join screen can ask whether they are already in under another account. */
+            check_existing_member?: boolean;
+        };
+        PendingInviteDto: {
+            chapter_name: string;
+            university: string;
+            /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
+            mark_text: string | null;
+            accent_color: string | null;
+            /** @description The inviter's display name, or null when it can't be read. */
+            invited_by: string | null;
+            /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
+            role: string | null;
+            expires_at: string;
+            /** @description The single-use token, for redeem. Returned only because the invite was emailed to the address Auth verified for the caller. */
+            token: string;
+        };
+        InvitableRolesDto: {
+            /** @description Ids of the roles the caller may invite someone into. Match them against GET /v1/roles for names. */
+            role_ids: string[];
+        };
+        InvitedRowDto: {
+            /** @description The invite’s id: what revoke names. */
+            id: string;
+            /** @description The token. Clients build the join link from it; they never show it. */
+            token: string;
+            /** @description The role name joining grants */
+            role: string;
+            /** @description The address it was emailed to, or null for a link */
+            email: string | null;
+            /** @description True for a chapter link, which many people join with. */
+            reusable: boolean;
+            /**
+             * @description pending: still joinable (every `waiting` row). joined: this row is about someone who joined with it. expired: it ran out unused.
+             * @enum {string}
+             */
+            status: "pending" | "joined" | "expired";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /**
+             * Format: uuid
+             * @description Who sent or made it.
+             */
+            invited_by_id: string;
+            /** @description Their name; empty when they can’t be resolved. */
+            invited_by_name: string;
+            /**
+             * Format: uuid
+             * @description Who joined, on a `joined` row. Null on the others, and on a join that can’t be tied to a current member.
+             */
+            joined_user_id: string | null;
+            joined_name: string | null;
+            /**
+             * Format: date-time
+             * @description When they joined; null unless `joined`.
+             */
+            joined_at: string | null;
+            /** @description How many current members joined with this invite: 0 or 1 for an emailed invite, any number for a chapter link. */
+            use_count: number;
+        };
+        InvitedListDto: {
+            /** @description Still joinable, newest first: emailed invites and live chapter links. Its length is the Invited count. */
+            waiting: components["schemas"]["InvitedRowDto"][];
+            /** @description Joined, or ran out, in the last 14 days, the most recent first. One row per person who joined, so a chapter link two people used is two rows. Revoked invites are not listed. */
+            recent: components["schemas"]["InvitedRowDto"][];
+        };
+        InviteDetailsResponseDto: {
+            chapter_name: string;
+            university: string;
+            /** @description The chapter's text mark: its short name, else its Greek letters if it shows them, else null. Never letters the chapter hides, nor those of an organization that never displays them (such as Phi Gamma Delta), whatever the chapter's stored switch says (#3421). */
+            mark_text: string | null;
+            accent_color: string | null;
+            /** @description The inviter's display name, or null when it can't be read. */
+            invited_by: string | null;
+            /** @description The role name joining grants, or null when it names none: the invite grants only the Everyone role every member holds (#4191), or the invite role is gone and the chapter has no Everyone role to fall back to */
+            role: string | null;
+            expires_at: string;
+            /**
+             * @description Whether the link still works: `live`; `expired`; `used` (a personal invite someone already joined with); `off` (revoked, or its sender can no longer grant its role); `locked` (a working link into a chapter whose subscription is inactive, so it can't take new members until it's restored). Only `live` can be joined.
+             * @enum {string}
+             */
+            state: "live" | "expired" | "used" | "off" | "locked";
+            /**
+             * Format: uuid
+             * @description The invite's chapter, so a signed-in visitor already in it is told so instead of offered Join.
+             */
+            chapter_id: string;
+            /**
+             * @description How many members the chapter has now. 0 when the link does not work: only a live link earns the count.
+             * @example 41
+             */
+            member_count: number;
+            /**
+             * Format: date-time
+             * @description When the invite was made, for a dead card ("sent it on Friday, November 14").
+             */
+            sent_at: string;
+        };
+        InviteFunnelStepDto: {
+            /** @description The invite token, as the join link carries it */
+            token: string;
+            /**
+             * Format: uuid
+             * @description A random id the card mints once per visit, so the steps of one visit form one funnel.
+             */
+            visit_id: string;
+            /** @enum {string} */
+            step: "card-viewed" | "sign-in-started" | "email-code-sent" | "email-code-verified" | "joined" | "join-failed" | "new-link-asked";
+            /**
+             * @description The way in tapped, for `sign-in-started`.
+             * @enum {string}
+             */
+            method?: "apple" | "google" | "email" | "password";
+            /**
+             * @description The state the card showed, for `card-viewed`.
+             * @enum {string}
+             */
+            state?: "live" | "expired" | "used" | "off" | "locked";
+            /** @description Whether the visitor was already signed in, for `card-viewed`. */
+            signed_in?: boolean;
+            /**
+             * @description Why the join failed, for `join-failed`.
+             * @enum {string}
+             */
+            reason?: "gone" | "forbidden" | "rate_limited" | "offline" | "server" | "other";
+        };
+        EventAttendancePicksDto: {
+            /** @description Role ids and `tier:<role tier id>` entries that must attend. */
+            required: string[];
+            /** @description Role ids and tier entries invited, not required. */
+            optional: string[];
+            /** @description Role ids and tier entries not invited. */
+            not_invited: string[];
+        };
+        EventAgendaTabledFromDto: {
+            /** @description The posted minutes that first tabled this matter. */
+            meeting_id: string;
+            /** @description That meeting’s start (ISO 8601). */
+            start_time: string;
+            /** @description How many meetings have tabled it so far. */
+            times: number;
+        };
+        EventAgendaItemDto: {
+            /** @description The client's id for the item, so it keeps its place while the list is reordered or checked off. Unique within the event. */
+            id: string;
+            text: string;
+            /** @description Checked off during the meeting. */
+            done: boolean;
+            /** @description Set on an item added from an earlier meeting’s Tabled list (#5534): the agenda shows "Tabled from {day}". Read-only: a save keeps the stored value for the same item id and ignores this field. */
+            tabled_from?: components["schemas"]["EventAgendaTabledFromDto"] | null;
+            /** @description A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
+            indented?: boolean;
+            /** @description Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
+            tabled?: boolean;
+            /**
+             * @description The part of the agenda the item is in (#6478): its own items (absent, or `agenda`) or New business, which stays open once the meeting starts. Stored with New business last. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.
+             * @enum {string}
+             */
+            section?: "agenda" | "new_business";
+        };
+        EventAttachmentDto: {
+            /** @description The client's id for the entry. Unique within its list. */
+            id: string;
+            /** @enum {string} */
+            kind: "link" | "document" | "minutes" | "event" | "message";
+            /** @description A `link`'s address: http or https on a public site's name (not `localhost`, an IP address or a dotless name, #5883; 400 otherwise, unless the list already holds that address). Never fetched. */
+            url?: string;
+            /**
+             * Format: uuid
+             * @description A `document`'s Chapter Files document. A new one that isn't the chapter's is a 400.
+             */
+            document_id?: string;
+            /**
+             * Format: uuid
+             * @description `minutes`: the meeting whose minutes it opens.
+             */
+            meeting_id?: string;
+            /**
+             * Format: uuid
+             * @description `event`: the event.
+             */
+            event_id?: string;
+            /**
+             * Format: uuid
+             * @description `message`: the message's channel. On a save it is taken from the message, whatever is sent.
+             */
+            channel_id?: string;
+            /**
+             * Format: uuid
+             * @description `message`: the message.
+             */
+            message_id?: string;
+            /** @description A web link's title. On a record it is the kind's own word ("Document", "Minutes", "Event", "Message"), which the API sets whatever is sent, so no record's name is stored where a member who can't open it would read it. */
+            title: string;
+        };
+        GeofenceCoordinateDto: {
+            lat: number;
+            lng: number;
+        };
+        EventResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            description: string | null;
+            location: string | null;
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+            /**
+             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed.
+             * @enum {string}
+             */
+            timing: "timed" | "all_day" | "time_tbd";
+            /**
+             * Format: date
+             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
+             */
+            end_date: string | null;
+            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
+            is_tentative: boolean;
+            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
+            calendar_only: boolean;
+            point_value: number;
+            is_mandatory: boolean;
+            recurrence_rule: string | null;
+            /** Format: uuid */
+            parent_event_id: string | null;
+            required_role_ids: string[] | null;
+            optional_role_ids: string[] | null;
+            excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
+            /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
+            others_invited: boolean | null;
+            /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
+            attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
+            notes: string | null;
+            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
+            agenda: components["schemas"]["EventAgendaItemDto"][];
+            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
+            agenda_revision: number;
+            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
+            attachments: components["schemas"]["EventAttachmentDto"][];
+            /** @description Optional check-in geofence. `null` means the event has no zone. */
+            check_in_zone: components["schemas"]["GeofenceCoordinateDto"][] | null;
+            check_in_zone_name: string | null;
+            /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
+            check_in_opens_minutes: number;
+            /**
+             * Format: uuid
+             * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
+             */
+            event_type_id: string | null;
+            /**
+             * Format: uuid
+             * @description Who made the event. Null for events made before it was recorded.
+             */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        EventDetailResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            description: string | null;
+            location: string | null;
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+            /**
+             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed.
+             * @enum {string}
+             */
+            timing: "timed" | "all_day" | "time_tbd";
+            /**
+             * Format: date
+             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
+             */
+            end_date: string | null;
+            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
+            is_tentative: boolean;
+            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
+            calendar_only: boolean;
+            point_value: number;
+            is_mandatory: boolean;
+            recurrence_rule: string | null;
+            /** Format: uuid */
+            parent_event_id: string | null;
+            required_role_ids: string[] | null;
+            optional_role_ids: string[] | null;
+            excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
+            /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
+            others_invited: boolean | null;
+            /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
+            attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
+            notes: string | null;
+            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
+            agenda: components["schemas"]["EventAgendaItemDto"][];
+            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
+            agenda_revision: number;
+            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
+            attachments: components["schemas"]["EventAttachmentDto"][];
+            /** @description Optional check-in geofence. `null` means the event has no zone. */
+            check_in_zone: components["schemas"]["GeofenceCoordinateDto"][] | null;
+            check_in_zone_name: string | null;
+            /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
+            check_in_opens_minutes: number;
+            /**
+             * Format: uuid
+             * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
+             */
+            event_type_id: string | null;
+            /**
+             * Format: uuid
+             * @description Who made the event. Null for events made before it was recorded.
+             */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Whether checking in now needs the officer's rotating code, so a client says to scan rather than offering a Check in the server would refuse. False when it cannot be worked out; the check-in route stays the authority. */
+            check_in_needs_code: boolean;
+            /** @description Whether the viewer takes this event's attendance (Take attendance's marks): an officer who can edit events, or its creator while it carries no points, or whatever it carries when nobody in the chapter can edit events. False on an event that takes no attendance. The marks routes stay the authority. */
+            can_take_attendance: boolean;
+            /** @description Whether the viewer decides this event's excuses: an officer who can edit events, or its creator (never their own excuse). The excuse routes stay the authority. */
+            can_decide_excuses: boolean;
+        };
+        CreateEventDto: {
+            name: string;
+            description?: string;
+            location?: string;
+            /** @description When a timed event starts. Required unless `timing` is `all_day` or `time_tbd`, whose bounds the server writes from `start_date`/`end_date`. */
+            start_time?: string;
+            /** @description When a timed event ends. Required unless `timing` is `all_day` or `time_tbd`. */
+            end_time?: string;
+            /**
+             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed. Omitted: timed.
+             * @enum {string}
+             */
+            timing?: "timed" | "all_day" | "time_tbd";
+            /**
+             * Format: date
+             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
+             */
+            start_date?: string | null;
+            /**
+             * Format: date
+             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
+             */
+            end_date?: string | null;
+            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. Omitted: false. */
+            is_tentative?: boolean;
+            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. Omitted: false. */
+            calendar_only?: boolean;
+            /**
+             * @description Points for attending. On create, kept only when the caller holds `events:update`; anyone else's event is stored with 0, whatever is sent (#3709).
+             * @default 10
+             */
+            point_value: number;
+            /**
+             * @description Whether everyone the event invites must attend. On create, kept only when the caller holds `events:update`; anyone else's event is stored as optional, with each role in `required_role_ids` moved to `optional_role_ids` (#3709).
+             * @default false
+             */
+            is_mandatory: boolean;
+            /** @description Repeat rule. Either a legacy token (WEEKLY, BIWEEKLY, MONTHLY: a fixed run of 12, 6 or 6 meetings after the first, still accepted from older phone builds) or an iCalendar RRULE subset such as `FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=20;TZID=America/New_York`: FREQ DAILY|WEEKLY|MONTHLY, INTERVAL 1-30, BYDAY (weekly: the days, required; monthly: the nth weekday such as 2TU or -1FR), BYMONTHDAY (monthly by date: 1-31, not with BYDAY), exactly one of COUNT (2-120 meetings, the first included) or UNTIL (YYYYMMDD, inclusive), and TZID (the zone whose wall clock the series keeps). */
+            recurrence_rule?: string;
+            /** @description Roles that must attend, each a role id or a tier as `tier:<role tier id>` (every role in the tier, kept current until the event ends). See `others_invited` for members holding none of the listed roles. */
+            required_role_ids?: string[];
+            /** @description Roles invited but not required, each a role id or a tier as `tier:<role tier id>`. */
+            optional_role_ids?: string[];
+            /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
+            excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, nobody is named. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, nobody is named. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, nobody is named. */
+            excluded_user_ids?: string[];
+            /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted on create, it is stored as null, which reads as true unless `required_role_ids` is non-empty: the older "only these roles" meaning, for a caller that predates this field. Omitted on update, it is left as stored. */
+            others_invited?: boolean;
+            notes?: string;
+            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
+            agenda?: components["schemas"]["EventAgendaItemDto"][];
+            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
+            attachments?: components["schemas"]["EventAttachmentDto"][];
+            /** @description Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. */
+            check_in_zone?: components["schemas"]["GeofenceCoordinateDto"][];
+            /** @description Human-readable name for `check_in_zone`, shown on the mobile scanner ("Inside the Great Hall zone"). */
+            check_in_zone_name?: string;
+            /** @description Minutes before start_time that check-in opens. Omitted on create, it is 10; the window closes 15 minutes after end_time. */
+            check_in_opens_minutes?: number;
+            /**
+             * Format: uuid
+             * @description One of the chapter's event types (`GET /v1/event-types`), or null for none. The type only fills the form: the event's own `point_value` and `is_mandatory` are what count. An id that isn't the chapter's is a 400.
+             */
+            event_type_id?: string | null;
+            /** @description When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.) */
+            channel_id?: string;
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. */
+            client_message_id?: string;
+        };
+        CreateEventResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            description: string | null;
+            location: string | null;
+            /** Format: date-time */
+            start_time: string;
+            /** Format: date-time */
+            end_time: string;
+            /**
+             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed.
+             * @enum {string}
+             */
+            timing: "timed" | "all_day" | "time_tbd";
+            /**
+             * Format: date
+             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
+             */
+            start_date: string | null;
+            /**
+             * Format: date
+             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
+             */
+            end_date: string | null;
+            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
+            is_tentative: boolean;
+            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
+            calendar_only: boolean;
+            point_value: number;
+            is_mandatory: boolean;
+            recurrence_rule: string | null;
+            /** Format: uuid */
+            parent_event_id: string | null;
+            required_role_ids: string[] | null;
+            optional_role_ids: string[] | null;
+            excluded_role_ids: string[] | null;
+            /** @description Members required one by one (#6304); beats every role list. */
+            required_user_ids: string[];
+            /** @description Members invited, not required, one by one (#6304). */
+            optional_user_ids: string[];
+            /** @description Members left out one by one (#6304). */
+            excluded_user_ids: string[];
+            /** @description Null on a row written without it: read it as true unless `required_role_ids` is non-empty (`eventOthersInvited` in `@repo/validation`). */
+            others_invited: boolean | null;
+            /** @description What was picked when the event names a tier, else null. The three `*_role_ids` lists always hold the effective role ids (each tier read as the roles in it now), so only an editor reads this. */
+            attendance_picks: components["schemas"]["EventAttendancePicksDto"] | null;
+            notes: string | null;
+            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. */
+            agenda: components["schemas"]["EventAgendaItemDto"][];
+            /** @description Moves by one each time `agenda` changes (#6483). An editor sends it back as `agenda_revision` with its next agenda save, so a save made from a stale copy is refused instead of dropping what another officer saved since. */
+            agenda_revision: number;
+            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
+            attachments: components["schemas"]["EventAttachmentDto"][];
+            /** @description Optional check-in geofence. `null` means the event has no zone. */
+            check_in_zone: components["schemas"]["GeofenceCoordinateDto"][] | null;
+            check_in_zone_name: string | null;
+            /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
+            check_in_opens_minutes: number;
+            /**
+             * Format: uuid
+             * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
+             */
+            event_type_id: string | null;
+            /**
+             * Format: uuid
+             * @description Who made the event. Null for events made before it was recorded.
+             */
+            created_by: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** @description Whether the accompanying chat card was posted. Only an explicit `false` is actionable: the event row committed and the card did not, so no Realtime echo will arrive to reconcile the caller’s optimistic placeholder — drop it and warn, without implying the create failed. Absent means the server reported no outcome (a dashboard create, or a request that did not attempt a card) — leave the placeholder for the echo. Full contract: `spec/behavior/chat/integrations.md` § Slash command dispatch. */
+            card_posted?: boolean;
+        };
+        UpdateEventDto: {
+            name?: string;
+            description?: string;
+            location?: string;
+            start_time?: string;
+            end_time?: string;
+            /**
+             * @description `timed` (a start and end time), `all_day` (whole days, `start_date` through `end_date`) or `time_tbd` (one day, time not set yet; no check-in until it is). A dated event's `start_time`/`end_time` are the server's local-midnight bounds of its days, in the `X-Time-Zone` zone; show its days, not those instants. A repeating event must be timed. Omitted leaves it, except that times sent without it make the event timed (a build from before all-day events only ever edits a time).
+             * @enum {string}
+             */
+            timing?: "timed" | "all_day" | "time_tbd";
+            /**
+             * Format: date
+             * @description First day of an `all_day` or `time_tbd` event, `YYYY-MM-DD` with no zone (it reads as that day for everyone). Null on a timed event.
+             */
+            start_date?: string;
+            /**
+             * Format: date
+             * @description Last day, inclusive, of an `all_day` event (omitted: one day; at most 366 days); a `time_tbd` event's is its start_date. Null on a timed event.
+             */
+            end_date?: string;
+            /** @description The event might not happen. Shown as a status and sent to calendars as tentative. */
+            is_tentative?: boolean;
+            /** @description On the calendar for information only: nobody checks in, earns points or is marked absent. Stored with 0 points, nobody required, and no Required or Optional roles (sending one is a 400); Not invited still hides it from a role. */
+            calendar_only?: boolean;
+            point_value?: number;
+            is_mandatory?: boolean;
+            /** @description Repeat rule. Either a legacy token (WEEKLY, BIWEEKLY, MONTHLY: a fixed run of 12, 6 or 6 meetings after the first, still accepted from older phone builds) or an iCalendar RRULE subset such as `FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,TH;COUNT=20;TZID=America/New_York`: FREQ DAILY|WEEKLY|MONTHLY, INTERVAL 1-30, BYDAY (weekly: the days, required; monthly: the nth weekday such as 2TU or -1FR), BYMONTHDAY (monthly by date: 1-31, not with BYDAY), exactly one of COUNT (2-120 meetings, the first included) or UNTIL (YYYYMMDD, inclusive), and TZID (the zone whose wall clock the series keeps). */
+            recurrence_rule?: string;
+            /** @description Roles that must attend, each a role id or a tier as `tier:<role tier id>` (every role in the tier, kept current until the event ends). See `others_invited` for members holding none of the listed roles. */
+            required_role_ids?: string[];
+            /** @description Roles invited but not required, each a role id or a tier as `tier:<role tier id>`. */
+            optional_role_ids?: string[];
+            /** @description Roles not invited, each a role id or a tier as `tier:<role tier id>`: their holders do not see the event and cannot check in, unless another role of theirs is listed as required or optional. */
+            excluded_role_ids?: string[];
+            /** @description Members who must attend, named one by one (#6304), each a `users.id` of a member of the chapter. A person's own answer beats every role's, so a member of an Optional role can be Required. Omitted, it is left as stored; `[]` clears it. */
+            required_user_ids?: string[];
+            /** @description Members invited but not required, named one by one (#6304): one outside the invited roles is invited, one inside a Required role is only Optional. Omitted, it is left as stored; `[]` clears it. */
+            optional_user_ids?: string[];
+            /** @description Members left out one by one (#6304), even when an invited role includes them: they do not see the event, cannot check in and are never marked absent. Omitted, it is left as stored; `[]` clears it. */
+            excluded_user_ids?: string[];
+            /** @description Whether a member holding none of the listed roles is invited (then `is_mandatory` says whether they must attend). Omitted, it is left as stored. A stored null reads as true unless `required_role_ids` is non-empty, the older "only these roles" meaning. */
+            others_invited?: boolean;
+            notes?: string;
+            /** @description This meeting's agenda, in order: at most 30 short items. Sent whole; it replaces the stored list, and `[]` clears it (null is refused). Belongs to this one meeting: with `scope: 'series'` it is still written to the addressed occurrence only (the response is the series head, as for any series save, so read the occurrence again), and a new occurrence starts with none. Once the meeting has started only check-offs (`done`) and tabling (`tabled`) change on the agenda's own items: adding, removing, moving, rewording or re-nesting one is a 409 `event.agenda_locked`. New business stays open (#6478). */
+            agenda?: components["schemas"]["EventAgendaItemDto"][];
+            /** @description This meeting's attachments, in order: at most 10 Frapp links: titled web links, or Chapter Files documents, minutes, events or chat messages. Sent whole; it replaces the stored list, and `[]` clears it. Per meeting, like `agenda`. A record must be the chapter's when it is added; one the meeting already holds stays even if it was deleted since. A repeat of a record already in the list is dropped. On an update, send `attachments_all_kinds: true` with it; without it (phone builds from before Frapp links, which read only web links and documents) the stored minutes, event and message links are kept. */
+            attachments?: components["schemas"]["EventAttachmentDto"][];
+            /** @description Set with `attachments` by a build that sends every Frapp link kind, so the list replaces what is stored. Without it, the stored minutes, event and message links are kept, since phone builds from before Frapp links drop the kinds they cannot read. */
+            attachments_all_kinds?: boolean;
+            /** @description Set with `agenda` by a build that sends each item's outline (`indented`, `tabled`, `section`, #6478), so the sent values replace what is stored. Without it, each item keeps the stored outline of the item with its id, since phone builds from before the outline drop those fields. */
+            agenda_outline?: boolean;
+            /** @description Set with `agenda`: the event's `agenda_revision` the sent list was edited from (#6483). When another save has changed the agenda since, the save is a 409 `event.agenda_stale` and nothing in the request is written; read the event again, re-apply the change to its agenda and send that with the new revision. Without it the agenda is written as sent (phone builds from before it). */
+            agenda_revision?: number;
+            /** @description Optional check-in geofence: polygon vertices a member must stand inside to check in. At least 3 points; the closing edge is implicit. Omit for an event with no geofence. Send an empty array to clear an existing zone. */
+            check_in_zone?: components["schemas"]["GeofenceCoordinateDto"][];
+            /** @description Human-readable name for `check_in_zone`, shown on the mobile scanner ("Inside the Great Hall zone"). */
+            check_in_zone_name?: string;
+            /** @description Minutes before start_time that check-in opens; the window closes 15 minutes after end_time. Omitted leaves it unchanged; null is refused. */
+            check_in_opens_minutes?: number;
+            /**
+             * Format: uuid
+             * @description One of the chapter's event types (`GET /v1/event-types`), or null to clear it; omitted leaves it. The type only fills the form: the event's own `point_value` and `is_mandatory` are what count. An id that isn't the chapter's is a 400.
+             */
+            event_type_id?: string | null;
+            /**
+             * @description Which occurrences this applies to. `instance` (default) affects only this event. `series` affects the whole recurring series from now forward — occurrences that have already started are never modified or deleted, so attendance history is preserved.
+             * @enum {string}
+             */
+            scope?: "instance" | "series";
+        };
+        EventTypeDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            chapter_id: string;
+            name: string;
+            /** @description Points for attending, copied onto an event made as this type. */
+            point_value: number;
+            /** @description Whether everyone must attend, copied onto an event made as this type. */
+            is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
+            /**
+             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read.
+             * @enum {string}
+             */
+            color_key: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+            /** @description The type's place in the chapter's list, lowest first. */
+            position: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        CreateEventTypeDto: {
+            /** @description The type as the chapter calls it ("Chapter meeting", "Work party"). Stored trimmed; unique within the chapter, ignoring case. */
+            name: string;
+            /** @default 0 */
+            point_value: number;
+            /** @default false */
+            is_mandatory: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
+            /**
+             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read. Left out, the type takes the key the chapter’s types wear least, the first of the eight among equals.
+             * @enum {string}
+             */
+            color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
+        };
+        UpdateEventTypeDto: {
+            name?: string;
+            point_value?: number;
+            is_mandatory?: boolean;
+            /**
+             * @description The type’s hue on Activity and the Calendar, one of the six event-type hues (`EVENT_TYPE_HUES`). Null when nobody picked one: clients then give the type the chapter’s next unused hue, in list order. Send null to go back to the derived hue.
+             * @enum {string|null}
+             */
+            color?: "#F2994A" | "#8FA8FF" | "#3DD6C4" | "#C5E06A" | "#D9B99B" | "#A9B4C2" | null;
+            /**
+             * @description The type’s colour in the new look: one of eight keys (`EVENT_TYPE_COLOR_KEYS`), each a token in `@repo/theme/tokens` (`eventTypeColor`). Every type carries one. Separate from `color`, which only the screens before the new look read.
+             * @enum {string}
+             */
+            color_key?: "amber" | "coral" | "sky" | "pink" | "sand" | "lime" | "teal" | "green";
         };
         MeetingListItemDto: {
             /** Format: uuid */
@@ -19829,1518 +19829,6 @@ export interface operations {
             };
         };
     };
-    MemberController_list_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberProfileDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_search_v1: {
-        parameters: {
-            query: {
-                /** @description Search query (name) */
-                q: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberProfileDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_roster_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberRosterEntryDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_birthdays_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberBirthdayDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_phoneReach_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberPhoneReachListDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_getOwnCustomFields_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OwnCustomFieldDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_updateOwnCustomFields_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateOwnCustomFieldsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OwnCustomFieldDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_getByUser_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                userId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberProfileDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_getOne_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberProfileDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_remove_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_giveRole_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["GiveRoleDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["GiveRoleResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_updateRoles_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateMemberRolesDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_correctProfile_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CorrectMemberProfileDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MemberProfileDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_updateOnboarding_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateOnboardingDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    MemberController_dismissOpsNudge_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DismissOpsNudgeDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    AlumniController_list_v1: {
-        parameters: {
-            query?: {
-                /** @description Filter by graduation year */
-                graduation_year?: string;
-                /** @description Filter by current city (partial match) */
-                city?: string;
-                /** @description Filter by current company (partial match) */
-                company?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_list_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InviteListItemDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateInviteDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InviteListItemDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_getChapterLink_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChapterLinkResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_createChapterLink_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CreateChapterLinkDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InviteListItemDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_createBatch_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BatchCreateInvitesDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_createWithEmails_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["BulkEmailInviteDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BulkEmailInviteResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_preview_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviewInviteDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvitePreviewResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_askForNewLink_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviewInviteDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_redeem_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RedeemInviteDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_listMine_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PendingInviteDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_listInvitableRoles_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvitableRolesDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_invited_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvitedListDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteController_revoke_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteDetailsController_details_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["PreviewInviteDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InviteDetailsResponseDto"];
-                };
-            };
-            /** @description No such invite, or its chapter is gone */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    InviteDetailsController_funnelStep_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["InviteFunnelStepDto"];
-            };
-        };
-        responses: {
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_registerPushToken_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["RegisterPushTokenDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_removePushToken_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_listNotifications_v1: {
-        parameters: {
-            query?: {
-                /** @description Max notifications to return. Integers outside 1–200 are rejected; omitted defaults to 50 after clamp. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_markAllRead_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MarkNotificationsReadDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MarkNotificationsReadResultDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_clearNotifications_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ClearNotificationsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ClearNotificationsResultDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_markRead_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_getPreferences_v1: {
-        parameters: {
-            query: {
-                /** @description Chapter to read preferences for */
-                chapterId: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_updatePreference_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateNotificationPreferenceDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_getSettings_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserSettingsDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    NotificationController_updateSettings_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateUserSettingsDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserSettingsDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventController_list_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventResponseDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateEventDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CreateEventResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventController_getOne_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventDetailResponseDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventController_delete_v1: {
-        parameters: {
-            query?: {
-                /** @description Which occurrences this applies to. `instance` (default) affects only this event. `series` affects the whole recurring series from now forward — occurrences that have already started are never modified or deleted, so attendance history is preserved. */
-                scope?: "instance" | "series";
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventController_update_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateEventDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventTypeController_list_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventTypeDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventTypeController_create_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateEventTypeDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventTypeDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventTypeController_remove_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    EventTypeController_update_v1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateEventTypeDto"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["EventTypeDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     ChatController_listChannels_v1: {
         parameters: {
             query?: never;
@@ -24415,6 +22903,1518 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatMessageDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_registerPushToken_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterPushTokenDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_removePushToken_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_listNotifications_v1: {
+        parameters: {
+            query?: {
+                /** @description Max notifications to return. Integers outside 1–200 are rejected; omitted defaults to 50 after clamp. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_markAllRead_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkNotificationsReadDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkNotificationsReadResultDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_clearNotifications_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearNotificationsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClearNotificationsResultDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_markRead_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_getPreferences_v1: {
+        parameters: {
+            query: {
+                /** @description Chapter to read preferences for */
+                chapterId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_updatePreference_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNotificationPreferenceDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_getSettings_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    NotificationController_updateSettings_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateUserSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserSettingsDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProfileDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_search_v1: {
+        parameters: {
+            query: {
+                /** @description Search query (name) */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProfileDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_roster_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberRosterEntryDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_birthdays_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberBirthdayDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_phoneReach_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberPhoneReachListDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_getOwnCustomFields_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnCustomFieldDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_updateOwnCustomFields_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOwnCustomFieldsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnCustomFieldDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_getByUser_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProfileDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_getOne_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProfileDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_giveRole_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveRoleDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiveRoleResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_updateRoles_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMemberRolesDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_correctProfile_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectMemberProfileDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberProfileDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_updateOnboarding_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOnboardingDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    MemberController_dismissOpsNudge_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DismissOpsNudgeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AlumniController_list_v1: {
+        parameters: {
+            query?: {
+                /** @description Filter by graduation year */
+                graduation_year?: string;
+                /** @description Filter by current city (partial match) */
+                city?: string;
+                /** @description Filter by current company (partial match) */
+                company?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteListItemDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInviteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteListItemDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_getChapterLink_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChapterLinkResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_createChapterLink_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateChapterLinkDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteListItemDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_createBatch_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchCreateInvitesDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_createWithEmails_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkEmailInviteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkEmailInviteResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_preview_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInviteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitePreviewResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_askForNewLink_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInviteDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_redeem_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedeemInviteDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_listMine_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingInviteDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_listInvitableRoles_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitableRolesDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_invited_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitedListDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteController_revoke_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteDetailsController_details_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewInviteDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDetailsResponseDto"];
+                };
+            };
+            /** @description No such invite, or its chapter is gone */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    InviteDetailsController_funnelStep_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteFunnelStepDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventResponseDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEventDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateEventResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_getOne_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDetailResponseDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_delete_v1: {
+        parameters: {
+            query?: {
+                /** @description Which occurrences this applies to. `instance` (default) affects only this event. `series` affects the whole recurring series from now forward — occurrences that have already started are never modified or deleted, so attendance history is preserved. */
+                scope?: "instance" | "series";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEventDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventTypeController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTypeDto"][];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventTypeController_create_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateEventTypeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTypeDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventTypeController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    EventTypeController_update_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEventTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventTypeDto"];
                 };
             };
             /** @description Error */

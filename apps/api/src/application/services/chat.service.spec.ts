@@ -38,6 +38,7 @@ describe('ChatService', () => {
   let service: ChatService;
   let attachments: ChatAttachmentService;
   let mockChannelRepo: ChatServiceFixture['mockChannelRepo'];
+  let mockScheduledRepo: ChatServiceFixture['mockScheduledRepo'];
   let mockMessageRepo: ChatServiceFixture['mockMessageRepo'];
   let mockAttachmentRepo: ChatServiceFixture['mockAttachmentRepo'];
   let mockReadReceiptRepo: ChatServiceFixture['mockReadReceiptRepo'];
@@ -59,6 +60,7 @@ describe('ChatService', () => {
       service,
       attachments,
       mockChannelRepo,
+      mockScheduledRepo,
       mockMessageRepo,
       mockAttachmentRepo,
       mockReadReceiptRepo,
@@ -2201,6 +2203,79 @@ describe('ChatService', () => {
       await service.deleteChannel('ch-chan-1', 'ch-1');
 
       expect(mockChannelCache.invalidate).toHaveBeenCalledWith('ch-chan-1');
+    });
+
+    // #5017: the delete cascades to the channel's scheduled messages.
+    it('discards the uploads of the scheduled messages the delete takes, after it', async () => {
+      const photo = 'chapters/ch-1/chat/ch-chan-1/a/photo.jpg';
+      mockChannelRepo.findById.mockResolvedValue(baseChannel);
+      mockScheduledRepo.findWithUploads.mockResolvedValue([
+        {
+          id: 'sched-1',
+          chapter_id: 'ch-1',
+          lease_until: null,
+          attachments: [
+            {
+              storage_path: photo,
+              filename: 'photo.jpg',
+              content_type: 'image/jpeg',
+            },
+          ],
+        },
+      ]);
+      const order: string[] = [];
+      mockChannelRepo.delete.mockImplementation(async () => {
+        order.push('delete');
+      });
+      mockStorageProvider.deleteFiles.mockImplementation(async () => {
+        order.push('deleteFiles');
+      });
+
+      await service.deleteChannel('ch-chan-1', 'ch-1');
+
+      expect(mockScheduledRepo.findWithUploads).toHaveBeenCalledWith({
+        chapterId: 'ch-1',
+        channelId: 'ch-chan-1',
+      });
+      expect(mockStorageProvider.deleteFiles).toHaveBeenCalledWith('chat', [
+        photo,
+        'chapters/ch-1/chat/ch-chan-1/a/preview/preview.jpg',
+      ]);
+      expect(order).toEqual(['delete', 'deleteFiles']);
+    });
+
+    it('deletes nothing when it cannot read the scheduled messages first', async () => {
+      mockChannelRepo.findById.mockResolvedValue(baseChannel);
+      mockScheduledRepo.findWithUploads.mockRejectedValue(new Error('down'));
+
+      await expect(service.deleteChannel('ch-chan-1', 'ch-1')).rejects.toThrow(
+        'down',
+      );
+      expect(mockChannelRepo.delete).not.toHaveBeenCalled();
+    });
+
+    it('keeps the scheduled uploads when the channel delete fails', async () => {
+      mockChannelRepo.findById.mockResolvedValue(baseChannel);
+      mockScheduledRepo.findWithUploads.mockResolvedValue([
+        {
+          id: 'sched-1',
+          chapter_id: 'ch-1',
+          lease_until: null,
+          attachments: [
+            {
+              storage_path: 'chapters/ch-1/chat/ch-chan-1/b/dues.pdf',
+              filename: 'dues.pdf',
+              content_type: 'application/pdf',
+            },
+          ],
+        },
+      ]);
+      mockChannelRepo.delete.mockRejectedValue(new Error('db'));
+
+      await expect(service.deleteChannel('ch-chan-1', 'ch-1')).rejects.toThrow(
+        'db',
+      );
+      expect(mockStorageProvider.deleteFiles).not.toHaveBeenCalled();
     });
 
     it('does not evict the cache when the channel is not found', async () => {

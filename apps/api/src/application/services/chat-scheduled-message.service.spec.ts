@@ -75,6 +75,7 @@ describe('ChatScheduledMessageService', () => {
         .fn()
         .mockResolvedValue({ outcome: 'deleted', row: row() }),
       findPathsInUse: jest.fn().mockResolvedValue([]),
+      findWithUploads: jest.fn().mockResolvedValue([]),
       findDue: jest.fn(),
       claim: jest.fn(async (r, _lease: string, _now: string, _due?: string) =>
         row({ ...r, attempts: r.attempts + 1 }),

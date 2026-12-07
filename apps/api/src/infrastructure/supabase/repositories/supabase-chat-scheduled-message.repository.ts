@@ -7,6 +7,8 @@ import type {
 } from '../database.types';
 import type {
   ChatScheduledMessagePatch,
+  ChatScheduledUploadScope,
+  ChatScheduledUploads,
   IChatScheduledMessageRepository,
   NewChatScheduledMessage,
 } from '#domain/repositories/chat-scheduled-message.repository.interface';
@@ -15,10 +17,13 @@ import type {
   ChatScheduledMessageFailure,
 } from '#domain/entities/chat-scheduled-message.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllById } from '../supabase.utils';
 
 const TABLE = 'chat_scheduled_messages';
 /** The tail `chatPreviewPathFor` gives every photo's preview copy. */
 const PREVIEW_SUFFIX = '/preview/preview.jpg';
+/** Rows asked for per page; a request size, not the server's cap. */
+const PAGE_SIZE = 1000;
 
 /**
  * Scheduled chat messages (#4956). The table has RLS on and no policies; the
@@ -140,6 +145,31 @@ export class SupabaseChatScheduledMessageRepository implements IChatScheduledMes
     return (await this.findForAuthor(chapterId, userId, id))
       ? { outcome: 'held' }
       : { outcome: 'missing' };
+  }
+
+  async findWithUploads(
+    scope: ChatScheduledUploadScope,
+  ): Promise<ChatScheduledUploads[]> {
+    // Keyset paging by id: only an empty page ends the read, whatever the
+    // server's row cap, so no row's uploads are missed (`fetchAllById`).
+    return fetchAllById((after) => {
+      let query = this.supabase
+        .from(TABLE)
+        .select('id, chapter_id, attachments, lease_until')
+        .filter('attachments', 'neq', '[]');
+      if ('userId' in scope) {
+        // Every chapter on purpose: account deletion takes all of them.
+        query = query.eq('user_id', scope.userId);
+      } else {
+        query = query.eq('chapter_id', scope.chapterId);
+        query =
+          'channelId' in scope
+            ? query.eq('channel_id', scope.channelId)
+            : query.eq('member_id', scope.memberId);
+      }
+      if (after !== null) query = query.gt('id', after);
+      return query.order('id', { ascending: true }).limit(PAGE_SIZE);
+    });
   }
 
   async findPathsInUse(

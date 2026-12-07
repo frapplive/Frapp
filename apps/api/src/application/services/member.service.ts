@@ -14,6 +14,7 @@ import type { IChatChannelRepository } from '#domain/repositories/chat.repositor
 import { CHAT_MUTE_REPOSITORY } from '#domain/repositories/chat-mute.repository.interface';
 import type { IChatMuteRepository } from '#domain/repositories/chat-mute.repository.interface';
 import type { ChatMute } from '#domain/entities/chat-mute.entity';
+import { ChatAttachmentService } from './chat-attachment.service';
 import { ChannelAccessService } from './channel-access.service';
 import { ChannelCacheService } from './channel-cache.service';
 import {
@@ -271,6 +272,9 @@ export class MemberService {
     @Inject(CHAT_MUTE_REPOSITORY)
     private readonly muteRepo: IChatMuteRepository,
     private readonly channelAccess: ChannelAccessService,
+    // Removal cascades to the member's scheduled messages, whose uploads it
+    // discards (#5017).
+    private readonly chatAttachments: ChatAttachmentService,
   ) {}
 
   async findByChapter(chapterId: string): Promise<MemberSummary[]> {
@@ -786,6 +790,14 @@ export class MemberService {
       throw new ForbiddenException('Member not in current chapter');
     }
     await this.assertRemovable(member, actorUserId);
+    // The row delete below cascades to their scheduled messages (#5017):
+    // read their uploads now, before anything changes, so a failed read
+    // refuses the removal with nothing done; they are discarded once the rows
+    // are gone.
+    const scheduled = await this.chatAttachments.scheduledUploadsIn({
+      chapterId,
+      memberId,
+    });
     // #711: purge this chapter's profile-photo folder before the row goes.
     // No independent sweep reaps orphaned profile photos (unlike generated
     // report exports, which the 24h retention sweep covers regardless), so a
@@ -859,6 +871,10 @@ export class MemberService {
       );
       throw error;
     }
+    await this.chatAttachments.discardCascadedUploads(
+      scheduled,
+      'member-removed',
+    );
     // Written before the orphan-presidency check below, not after: that check
     // deliberately fails loud (spec/behavior/rbac.md's flag is security-load-
     // bearing, so a failure to set it must not be silently swallowed), and
