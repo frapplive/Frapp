@@ -66,6 +66,9 @@ import {
   type LocationBlocker,
 } from "@/lib/events/check-in-location";
 import { useWarmCheckInFix } from "@/lib/events/check-in-fix";
+import { useEventInOtherChapter } from "@/lib/events/event-other-chapter";
+import { clearPendingCheckIn } from "@/lib/events/pending-check-in";
+import { useSelectChapter } from "@/lib/select-chapter";
 import { selectEventDetail, selectMyAttendance } from "@/lib/events/select";
 import { useConnection } from "@/lib/connection/use-connection";
 import { successHaptic } from "@/lib/haptics";
@@ -273,6 +276,11 @@ export default function CheckInScreen() {
     [eventId, params.t],
   );
 
+  // Delivered: a check-in kept across sign-in has opened (#4767).
+  useEffect(() => {
+    clearPendingCheckIn();
+  }, []);
+
   const eventQuery = useEvent(eventId);
   const event = useMemo(
     () => selectEventDetail(eventQuery.data),
@@ -285,6 +293,30 @@ export default function CheckInScreen() {
    */
   const eventLoaded = event !== null;
   const needsLocation = event?.hasCheckInZone ?? false;
+
+  /**
+   * A code from another of the member's chapters (#4767): the link names only
+   * the event, so its read in the active chapter is a 404. Find which of the
+   * member's other chapters has it and offer to switch, as Slack does for a
+   * link into another workspace; the event then loads in the chapter it is in.
+   */
+  // A 403 too: a council as the active tenant refuses an event read
+  // outright (`chapter.context.invalid`), and its member's chapter may have it.
+  const eventMissing =
+    !eventLoaded &&
+    eventQuery.isError &&
+    [403, 404].includes(statusOf(eventQuery.error) ?? 0);
+  const otherChapter = useEventInOtherChapter(eventId, eventMissing);
+  const selectChapter = useSelectChapter();
+  const [switching, setSwitching] = useState(false);
+  const [switchFailed, setSwitchFailed] = useState(false);
+  const switchChapter = async (chapterId: string) => {
+    setSwitching(true);
+    setSwitchFailed(false);
+    const switched = await selectChapter(chapterId);
+    setSwitching(false);
+    if (!switched) setSwitchFailed(true);
+  };
 
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const focused = useIsFocused();
@@ -724,14 +756,55 @@ export default function CheckInScreen() {
             </Text>
           </Pressable>
         </View>
-      ) : eventId && !eventLoaded && eventQuery.isError ? (
+      ) : eventId &&
+        !eventLoaded &&
+        eventQuery.isError &&
+        !otherChapter.pending ? (
         <View style={styles.stateWrap}>
-          <ErrorState
-            title="Event didn't load"
-            body="Check-in needs the event's details first."
-            onRetry={() => void eventQuery.refetch()}
-            isRetrying={eventQuery.isFetching}
-          />
+          {otherChapter.chapter ? (
+            <ErrorState
+              title={`This code is for ${otherChapter.chapter.name}`}
+              body={
+                switchFailed
+                  ? `Couldn't switch to ${otherChapter.chapter.name}. Check your connection and try again.`
+                  : `It's an event in another of your chapters. Switch to ${otherChapter.chapter.name} to check in.`
+              }
+              onRetry={() => {
+                if (otherChapter.chapter) {
+                  void switchChapter(otherChapter.chapter.id);
+                }
+              }}
+              retryLabel={`Switch to ${otherChapter.chapter.name}`}
+              retryingText="Switching…"
+              isRetrying={switching}
+            />
+          ) : eventMissing && !otherChapter.failed ? (
+            // No chapter of the member's shows it: deleted, not theirs, or
+            // an event for a role they don't hold yet (the API 404s those
+            // too), which an officer can change, so the retry stays.
+            <ErrorState
+              title="Event not found"
+              body="This check-in code isn't for an event you can see in your chapters."
+              onRetry={() => {
+                void eventQuery.refetch();
+                otherChapter.retry();
+              }}
+              isRetrying={eventQuery.isFetching || otherChapter.retrying}
+            />
+          ) : (
+            <ErrorState
+              title="Event didn't load"
+              body="Check-in needs the event's details first."
+              onRetry={
+                eventMissing
+                  ? otherChapter.retry
+                  : () => void eventQuery.refetch()
+              }
+              isRetrying={
+                eventMissing ? otherChapter.retrying : eventQuery.isFetching
+              }
+            />
+          )}
         </View>
       ) : status.kind === "location" ? (
         <LocationState

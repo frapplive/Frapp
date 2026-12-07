@@ -1,4 +1,5 @@
 import { MemberFacingError } from "@repo/hooks/error-copy";
+import { UPLOAD_TIMED_OUT_COPY } from "@repo/hooks/put-signed-upload";
 
 /**
  * A bulk upload step that stopped answering. Without a bound, a request
@@ -8,9 +9,7 @@ import { MemberFacingError } from "@repo/hooks/error-copy";
  * queue shows it on the item beside Retry.
  */
 export class UploadStalledError extends MemberFacingError {
-  constructor(
-    message = "This upload stopped responding. Check your connection, then try again.",
-  ) {
+  constructor(message = UPLOAD_TIMED_OUT_COPY) {
     super(message);
     this.name = "UploadStalledError";
   }

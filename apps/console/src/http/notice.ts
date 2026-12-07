@@ -44,6 +44,8 @@ export const NOTICES = {
   started: { done: "Started {start}", again: "Already started {start}" },
   fix_started: { done: "{start}", again: "Already {start}" },
   investigate_started: { done: "{start}", again: "Already {start}" },
+  queued: { done: "Waiting in line for a free slot on #N", again: "Already waiting in line on #N" },
+  queue_cancelled: { done: "Taken out of the line", again: "Already out of the line" },
   test_started: { done: "Test agent started in {account}", again: "Test agent already started in {account}" },
   test_failed: { done: "The test agent did not start in {account}. Its row says why.", again: "The test agent did not start in {account}. Its row says why." },
   address_stored: { done: "Start address stored", again: "Start address already stored" },
@@ -64,6 +66,8 @@ export const NOTICES = {
   lesson_not_moved: { done: "Marked as not moved", again: "Already marked as not moved" },
   settings_saved: { done: "Settings saved", again: "Settings already saved" },
   connection_ended: { done: "Connection ended", again: "Connection already ended" },
+  provider_connected: { done: "Key tested and kept", again: "Key already tested and kept" },
+  provider_disconnected: { done: "Key removed", again: "Key already removed" },
 } as const satisfies Record<string, Words>;
 
 export type NoticeCode = keyof typeof NOTICES;

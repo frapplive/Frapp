@@ -4,6 +4,7 @@ import {
   notificationHref,
   notificationIdFrom,
   openNotificationTarget,
+  pushChapterIdFrom,
   replaceablePathname,
   resolveNotificationTarget,
 } from "./targets";
@@ -370,6 +371,17 @@ describe("notificationIdFrom", () => {
   it("is null when absent, so a tap still navigates", () => {
     expect(notificationIdFrom({})).toBeNull();
     expect(notificationIdFrom(null)).toBeNull();
+  });
+});
+
+describe("pushChapterIdFrom (#3805)", () => {
+  it("reads the chapter of the row the push was sent for", () => {
+    expect(pushChapterIdFrom({ chapterId: "chap-x" })).toBe("chap-x");
+  });
+
+  it("is null for a push from a server that doesn't send it", () => {
+    expect(pushChapterIdFrom({ notificationId: "n1" })).toBeNull();
+    expect(pushChapterIdFrom(null)).toBeNull();
   });
 });
 

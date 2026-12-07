@@ -122,6 +122,10 @@ function sectionReaders(s: {
     /** `GET /v1/documents` with no folder or search */
     documents: ({ userId, chapterId }: Caller) =>
       s.documents.findByChapter(chapterId, userId, undefined),
+    /** `GET /v1/documents/any` */
+    documents_any: async ({ userId, chapterId }: Caller) => ({
+      any: await s.documents.hasVisible(chapterId, userId),
+    }),
     /** `GET /v1/members/roster` */
     member_roster: ({ chapterId }: Caller) =>
       s.members.findRosterByChapter(chapterId),
@@ -165,6 +169,7 @@ export const BOOTSTRAP_SECTION_NAMES = [
   'events',
   'geofences',
   'documents',
+  'documents_any',
   'member_roster',
   'notifications',
 ] as const satisfies readonly BootstrapSectionName[];

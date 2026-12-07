@@ -7,6 +7,7 @@ import type {
 } from '../database.types';
 import type {
   IChapterDocumentRepository,
+  ChapterDocumentAccessFacts,
   ChapterDocumentFilter,
 } from '#domain/repositories/chapter-document.repository.interface';
 import type { ChapterDocument } from '#domain/entities/chapter-document.entity';
@@ -99,6 +100,26 @@ export class SupabaseChapterDocumentRepository implements IChapterDocumentReposi
       return query.order('id', { ascending: true }).limit(PAGE_SIZE);
     });
     return rows.sort(newestFirst);
+  }
+
+  async findFilePage(
+    chapterId: string,
+    after: string | null,
+    limit: number,
+  ): Promise<ChapterDocumentAccessFacts[]> {
+    let query = this.supabase
+      .from('chapter_documents')
+      .select(
+        'id, folder, who_can_see, uploaded_by, drive_file_id, drive_link_status, meeting_id',
+      )
+      .eq('chapter_id', chapterId)
+      .is('meeting_id', null);
+    if (after !== null) query = query.gt('id', after);
+    const { data, error } = await query
+      .order('id', { ascending: true })
+      .limit(limit);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
   }
 
   /**

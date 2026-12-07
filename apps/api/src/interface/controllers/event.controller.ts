@@ -77,11 +77,14 @@ export class EventController {
     // Additive (#4808): whether check-in now needs the officer's code, so web
     // says to scan rather than offering a Check in the server refuses. Never
     // fails the read (`checkInNeedsCode`).
-    const checkInNeedsCode = await this.eventService.checkInNeedsCode(
-      event,
-      userId,
-    );
-    return { ...event, check_in_needs_code: checkInNeedsCode };
+    const [checkInNeedsCode, powers] = await Promise.all([
+      this.eventService.checkInNeedsCode(event, userId),
+      // Who may take attendance and decide excuses (#7000), from the
+      // server's one rule, so the client never copies it. Never fails the
+      // read either (`organizerPowers`).
+      this.eventService.organizerPowers(event, chapterId, userId),
+    ]);
+    return { ...event, check_in_needs_code: checkInNeedsCode, ...powers };
   }
 
   @Post()

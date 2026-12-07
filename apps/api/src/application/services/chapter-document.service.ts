@@ -72,6 +72,7 @@ import {
 } from '#domain/adapters/storage.interface';
 import { assertSafeStoragePath } from '#domain/utils/storage-path';
 import { toReportableError } from '../../infrastructure/observability/reportable-error';
+import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { SystemPermissions, WILDCARD } from '#domain/constants/permissions';
 import {
   DOCUMENTS_BUCKET,
@@ -92,6 +93,14 @@ import {
   mintChapterUpload,
 } from './chapter-upload';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+
+/**
+ * `hasVisible`'s pages (#7112): a small first page, since a chapter whose
+ * files are open answers on it, then big ones, so a viewer a large drive
+ * hides almost everything from isn't walked through it a hundred at a time.
+ */
+const HAS_VISIBLE_FIRST_PAGE = 100;
+const HAS_VISIBLE_PAGE = 1000;
 
 /** Ids one `GET /documents/previews` may sign (#4647). */
 const MAX_PREVIEW_IDS = 100;
@@ -365,6 +374,76 @@ export class ChapterDocumentService {
         )
         .map((doc) => doc.id),
     );
+  }
+
+  /**
+   * Whether the member sees at least one file (`GET /documents/any`, #7112):
+   * what the nav's not-set-up check and the setup checklist ask, which used
+   * to read the whole list (`findByChapter`) only to count it. On a chapter
+   * with an imported Drive that was thousands of rows read in serial pages,
+   * every folder, and megabytes back in the bootstrap on every app open.
+   *
+   * It decides each file as `findByChapter` does with no folder, search or
+   * minutes (`canSeeDocument`, files only), so the two never disagree on
+   * "none": it walks the files in id order (narrow rows) and stops at the
+   * first one the member sees. Of the folders it reads only those with a
+   * list, name and list alone, and only once a page has no file that is
+   * plainly open. The Drive-copy rewrite in `seen` changes what a row shows,
+   * never whether it is shown, so it has no part here.
+   */
+  async hasVisible(chapterId: string, userId: string): Promise<boolean> {
+    // Read once, and only when a page has no file that is plainly open.
+    let lists: ReadonlyMap<string, readonly string[] | null> | null = null;
+    let viewer: { value: DocumentViewer; groups: boolean } | null = null;
+    let after: string | null = null;
+    let limit = HAS_VISIBLE_FIRST_PAGE;
+    for (;;) {
+      const page = await this.documentRepo.findFilePage(
+        chapterId,
+        after,
+        limit,
+      );
+      // Only an empty page ends the walk: a server row cap below `limit`
+      // makes every page short (`fetchAllById`).
+      if (page.length === 0) return false;
+      if (
+        page.some(
+          (doc) =>
+            isOwnUpload(doc, userId) ||
+            (doc.folder === null && doc.who_can_see === null),
+        )
+      ) {
+        return true;
+      }
+
+      lists ??= folderListsByName(
+        await this.folderRepo.findRestrictedLists(chapterId),
+      );
+      const known = lists;
+      const inPlay = listsInPlay([
+        ...page.map((doc) => doc.who_can_see),
+        ...page.map((doc) =>
+          doc.folder !== null ? known.get(doc.folder) : null,
+        ),
+      ]);
+      if (!inPlay.any) return true;
+      if (viewer === null || (inPlay.groups && !viewer.groups)) {
+        viewer = {
+          value: await this.viewerFor(chapterId, userId, inPlay.groups),
+          groups: inPlay.groups,
+        };
+      }
+      const seer = viewer.value;
+      if (
+        page.some((doc) =>
+          canSeeDocument(doc, known, seer, NO_READABLE_MINUTES),
+        )
+      ) {
+        return true;
+      }
+      after = page[page.length - 1].id;
+      limit = HAS_VISIBLE_PAGE;
+    }
   }
 
   /**
@@ -1547,11 +1626,27 @@ export class ChapterDocumentService {
       throw new ConflictException(MINUTES_ARE_THE_MEETINGS);
     }
 
-    await this.storageProvider.deleteFile(
-      DOCUMENTS_BUCKET,
-      document.storage_path,
-    );
+    // The row goes first, then its file (#3526). The other order, on a row
+    // delete that fails after the file is gone, leaves the file listed with
+    // every download pointing at nothing. This order leaves at worst an
+    // unlisted object, which stays in the bucket until an orphan sweep for
+    // documents exists (#1428).
     await this.documentRepo.delete(id, chapterId);
+    try {
+      await this.storageProvider.deleteFile(
+        DOCUMENTS_BUCKET,
+        document.storage_path,
+      );
+    } catch (error) {
+      // Reported, not only logged: the row is gone, so nothing in the app
+      // can retry, and an officer may have deleted it to take the file down.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'document-file-delete',
+        message: `Document delete ${id}: couldn't delete ${document.storage_path}`,
+        error,
+      });
+    }
   }
 
   // ---------------------------------------------------------------------------

@@ -520,6 +520,15 @@ export class DocumentTypeDto {
   @ApiProperty() created_at: string;
 }
 
+/** `GET /documents/any` (#7112): whether the caller sees any file. */
+export class DocumentsAnyDto {
+  @ApiProperty({
+    description:
+      'True when the caller sees at least one file, as `GET /v1/documents` with no folder, search or minutes would list',
+  })
+  any: boolean;
+}
+
 /** The caller's own starred folders and documents (#3934). */
 export class DocumentStarsDto {
   @ApiProperty({

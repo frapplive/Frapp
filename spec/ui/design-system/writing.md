@@ -369,6 +369,16 @@ The line under the top bar inside the desktop app: Restart to update once an upd
 | Button, copy that can't update itself | `Download the update` (the new Frapp's sidebar button too) |
 | Close button | Labelled `Dismiss the Update the desktop app notice` for a screen reader. |
 
+### Restart to update (phone)
+
+The pill at the top of the phone's window once an over-the-air update has downloaded (#7103, [`mobile.md` § 6.7](../../../docs/ops/deployment/mobile.md#67-ota-updates)). Words in `RESTART_TO_UPDATE_WORDS` (`@repo/validation`), shared with the desktop rows above.
+
+| Part | Text |
+|---|---|
+| Pill | `Restart to update` |
+| Pill, for a screen reader | Hint `Restarts Frapp now.` |
+| Close button | Labelled `Dismiss`, hint `The update runs the next time you open Frapp.` |
+
 ### Events (dashboard)
 
 | State | Title | Description |

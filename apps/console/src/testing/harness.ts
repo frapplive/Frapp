@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { fileURLToPath } from "node:url";
@@ -69,6 +70,16 @@ export const textOf = (html: string) =>
     .replace(/&amp;/g, "&")
     .replace(/\s+/g, " ");
 
+/**
+ * Gives a connection what signing in leaves it: an unspent refresh token
+ * (agent-door.ts), so starts.ts `accountFlag` does not call its account signed
+ * out. Only the hash is kept, as there.
+ */
+export async function signedIn(db: Db, connectionId: number, until = new Date("2099-01-01T00:00:00Z")): Promise<void> {
+  const hash = randomBytes(32);
+  await db.query("insert into console.agent_tokens (token_hash, family, connection_id, kind, expires_at) values ($1, $1, $2, 'refresh', $3)", [hash, connectionId, until]);
+}
+
 export const OWNER = { id: 187889249, login: "octo-owner" };
 export const STRANGER = { id: 4242, login: "octo-stranger" };
 const SUPABASE_URL = "https://consoleref.supabase.co";
@@ -122,7 +133,7 @@ function repositoryAnswer(repository: FakeRepository, url: URL): unknown {
 }
 
 /** Supabase Auth's two endpoints and GitHub's `/user`, as the console sees them. */
-function fakeProviders(): FakeProviders {
+function fakeProviders(fetchFor?: (url: URL, init?: RequestInit) => Response | null): FakeProviders {
   const codes = new Map<string, { account: { id: number; login: string }; challenge: string }>();
   const tokens = new Map<string, { id: number; login: string }>();
   let counter = 0;
@@ -139,6 +150,9 @@ function fakeProviders(): FakeProviders {
     },
     fetchImpl: (async (input: string | URL | Request, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : input);
+      // A test's own provider (Sentry, PostHog) answers first.
+      const own = fetchFor?.(url, init);
+      if (own) return own;
       const headers = new Headers(init?.headers);
       const json = (status: number, body: unknown) =>
         new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -201,11 +215,11 @@ interface Browser {
 }
 
 export async function start(
-  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"]; sidebarKeptMs?: number; github?: AppOptions["github"]; timings?: AppOptions["timings"] } = {},
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"]; sentrySource?: AppOptions["sentrySource"]; connectionKey?: AppOptions["connectionKey"]; connectionsChanged?: AppOptions["connectionsChanged"]; fetchFor?: (url: URL, init?: RequestInit) => Response | null; sidebarKeptMs?: number; github?: AppOptions["github"]; timings?: AppOptions["timings"] } = {},
 ): Promise<Running> {
-  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, sidebarKeptMs = 0, github, timings, ...configOverrides } = overrides;
+  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, sentrySource, connectionKey, connectionsChanged, fetchFor, sidebarKeptMs = 0, github, timings, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
-  const providers = fakeProviders();
+  const providers = fakeProviders(fetchFor);
   const logs: string[] = [];
   const server = createServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -239,6 +253,9 @@ export async function start(
       ...(manager ? { manager } : {}),
       ...(sentry ? { sentry } : {}),
       ...(sentryBlocked ? { sentryBlocked } : {}),
+      ...(sentrySource ? { sentrySource } : {}),
+      ...(connectionKey ? { connectionKey } : {}),
+      ...(connectionsChanged ? { connectionsChanged } : {}),
       ...(github ? { github } : {}),
       ...(timings ? { timings } : {}),
       now,

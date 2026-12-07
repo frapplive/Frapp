@@ -1,25 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarItem } from "@repo/hooks/calendar-tasks";
-import { monthCellSummary } from "./month-cell";
-import type { EventRow } from "./select";
+import type { EventAttendanceFields } from "@repo/validation";
+import type { CalendarItem } from "./calendar-tasks";
+import { monthCellSummary, type MonthCellEvent } from "./month-cell";
 
-function event(id: string, name: string, hour: number, required = false) {
+function event(id: string, name: string, required = false): MonthCellEvent {
   return {
     id,
     name,
-    location: null,
-    start_time: `2026-11-16T${String(hour).padStart(2, "0")}:00:00.000Z`,
-    end_time: `2026-11-16T${String(hour + 1).padStart(2, "0")}:00:00.000Z`,
-    point_value: null,
-    check_in_opens_minutes: 15,
-    attendance: { required } as unknown as EventRow["attendance"],
-    recurrence_rule: null,
-    parent_event_id: null,
-    event_type_id: null,
-  } satisfies EventRow;
+    attendance: { required } as unknown as EventAttendanceFields,
+  };
 }
 
-const requiredOf = (fields: EventRow["attendance"]) =>
+const requiredOf = (fields: EventAttendanceFields) =>
   (fields as unknown as { required: boolean }).required;
 
 function task(key: string, overdue = false): CalendarItem {
@@ -45,7 +37,7 @@ function birthday(key: string, title: string): CalendarItem {
 describe("monthCellSummary", () => {
   it("writes the day's events in the order given, then its birthdays", () => {
     const cell = monthCellSummary(
-      [event("a", "Exec Sync", 15), event("b", "Chapter Meeting", 20, true)],
+      [event("a", "Exec Sync"), event("b", "Chapter Meeting", true)],
       [birthday("u1", "Ava Chen")],
       requiredOf,
     );
@@ -60,7 +52,7 @@ describe("monthCellSummary", () => {
 
   it("folds what doesn't fit into a count when the line under is needed", () => {
     const cell = monthCellSummary(
-      [event("a", "One", 13), event("b", "Two", 14), event("c", "Three", 15)],
+      [event("a", "One"), event("b", "Two"), event("c", "Three")],
       [task("t1")],
       requiredOf,
     );
@@ -73,7 +65,7 @@ describe("monthCellSummary", () => {
 
   it("shows a third title instead of +1 when no task needs the line", () => {
     const cell = monthCellSummary(
-      [event("a", "One", 13), event("b", "Two", 14), event("c", "Three", 15)],
+      [event("a", "One"), event("b", "Two"), event("c", "Three")],
       [],
       requiredOf,
     );
@@ -83,7 +75,7 @@ describe("monthCellSummary", () => {
 
   it("folds everything past two titles once there are two or more over", () => {
     const cell = monthCellSummary(
-      ["a", "b", "c", "d"].map((id, index) => event(id, id, 13 + index)),
+      ["a", "b", "c", "d"].map((id) => event(id, id)),
       [],
       requiredOf,
     );
@@ -93,7 +85,7 @@ describe("monthCellSummary", () => {
 
   it("keeps a line for a birthday on a busy day", () => {
     const withTask = monthCellSummary(
-      [event("a", "One", 13), event("b", "Two", 14)],
+      [event("a", "One"), event("b", "Two")],
       [task("t1"), birthday("u1", "Ava Chen")],
       requiredOf,
     );
@@ -104,7 +96,7 @@ describe("monthCellSummary", () => {
     expect(withTask.hidden).toBe(1);
 
     const crowded = monthCellSummary(
-      ["a", "b", "c"].map((id, index) => event(id, id, 13 + index)),
+      ["a", "b", "c"].map((id) => event(id, id)),
       [birthday("u1", "Ava Chen"), birthday("u2", "Ben Ortiz")],
       requiredOf,
     );

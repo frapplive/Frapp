@@ -19,7 +19,7 @@ When this page changes, paste the block again: a Claude Project does not read th
 | "What's working?" | Reads what is in progress and in review, who is on each, and each one's pull request | `list_board`, `get_issue` |
 | "What's next?", "What can we work on?" | Reads the backlog by priority, leaves out what is blocked or already taken, and proposes a short ordered list with a reason each | `list_board`, `get_issue`, `find_lessons` |
 | "File this", "make that P1", "close it" | Changes the tracker, as the person the connection acts for | `create_issue`, `add_comment`, `set_priority`, `set_state`, `close_issue`, `reopen_issue` |
-| "Put an agent on this", "build that plan" | Starts a planning agent in an account that can be started, shows the plan that comes back, and starts the build once the person says yes to it | `list_accounts`, `start_agent`, `get_plan`, `list_starts` |
+| "Put an agent on this", "build that plan" | Starts a planning agent in an account that can be started (or puts it in line when the console already runs as many as it allows), shows the plan that comes back, and starts the build once the person says yes to it | `list_accounts`, `queue_list`, `start_agent`, `get_plan`, `list_starts` |
 | "Fix the conflicts on #N", "fix its CI" | Starts an agent on that pull request that merges main and settles the conflicts, or fixes the failed checks, then pushes and stops. No plan: the person's ask is the yes | `fix_conflicts` |
 | "What needs my answer?", "go with the second one" | Shows the decision cards waiting for the person, each with its options as the agent wrote them, and passes the person's pick or their own words on | `list_cards`, `answer_card` |
 | "What broke?", "any new errors?" | Lists the errors Sentry opened or that came back this week, with what holds each, and says which wait on a press of "File and plan it" | `list_errors` |
@@ -79,6 +79,8 @@ PROPOSE, THEN ACT
   comment with the brief (what is wanted and why, how to tell it is done, what must not change,
   which lessons from the playbook apply). Then start_agent with kind "plan". list_accounts says
   which accounts can be started; leave the account out to let the console pick one (it skips an account at its limit or not picking up starts).
+  If it answers waiting, the start is in line and goes on its own when a slot frees: say so, and
+  queue_list shows its place.
 - A build needs a plan first. When a plan is waiting (get_plan, list_starts), check it against the
   playbook and against what other agents are on: does a lesson contradict it, does it touch a
   screen another open pull request is changing, does it do more than its issue asks. Say what you

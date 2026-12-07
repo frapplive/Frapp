@@ -13,7 +13,11 @@ import {
   STATUS_ERROR_COPY,
   TRY_AGAIN,
 } from "@repo/validation";
-import { SignedUploadError } from "./put-signed-upload";
+import {
+  SignedUploadError,
+  SignedUploadTimeoutError,
+  UPLOAD_TIMED_OUT_COPY,
+} from "./put-signed-upload";
 
 /**
  * The one map from a failed call to what a member reads, shared by web and
@@ -31,7 +35,8 @@ import { SignedUploadError } from "./put-signed-upload";
  * 1. An error the client wrote for members ({@link MemberFacingError}, and a
  *    refused upload's {@link SignedUploadError}, whose message each surface
  *    writes) shows its own message; a refused upload that was too large says
- *    so.
+ *    so, and an upload that stopped answering
+ *    ({@link SignedUploadTimeoutError}) says that.
  * 2. A refusal the API names with a code, or with one of the guard sentences
  *    the shared matchers already read (module off, subscription lapsed).
  * 3. A server sentence in `SERVER_MESSAGE_COPY` (`@repo/validation`): the refusals that carry
@@ -50,6 +55,7 @@ export function errorCopy(
   options: ErrorCopyOptions = {},
 ): string {
   if (error instanceof MemberFacingError) return error.message;
+  if (error instanceof SignedUploadTimeoutError) return UPLOAD_TIMED_OUT_COPY;
   if (error instanceof SignedUploadError) {
     return error.status === 413 ? STATUS_ERROR_COPY[413]! : error.message;
   }

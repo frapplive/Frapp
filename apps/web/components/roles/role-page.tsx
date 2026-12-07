@@ -11,6 +11,8 @@ import {
 } from "@repo/hooks";
 import {
   deleteRoleConfirm,
+  everyoneKeepsPermission,
+  EVERYONE_KEEPS_PERMISSION,
   isActiveRole,
   isEveryoneRole,
   memberCountLabel,
@@ -602,7 +604,11 @@ function RoleBody({
             wildcard ? undefined : rolePermissionsFootnote(null, words.plural)
           }
           rowLockedReason={(permission, on) =>
-            !on && !mayGrant(reach, permission) ? CANT_GIVE : null
+            on && everyoneKeepsPermission(role, permission)
+              ? EVERYONE_KEEPS_PERMISSION
+              : !on && !mayGrant(reach, permission)
+                ? CANT_GIVE
+                : null
           }
           pendingPermission={
             pending?.id === role.id ? pending.permission : null

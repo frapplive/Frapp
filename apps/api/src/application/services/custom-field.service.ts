@@ -163,16 +163,17 @@ export class CustomFieldService {
   }
 
   /**
-   * Raw `member_custom_field_values` rows for a set of field ids, across
-   * every member holding one — the caller (search) already restricted
-   * `fieldIds` to what the requesting viewer may see via
-   * {@link findFieldIdsByVisibility}, so this performs no visibility check of
-   * its own.
+   * Raw `member_custom_field_values` rows for a set of field ids whose value
+   * contains `search` (ignoring case), across every member holding one, all of
+   * them however many match. The caller (search) already restricted `fieldIds`
+   * to what the requesting viewer may see via {@link findFieldIdsByVisibility},
+   * so this performs no visibility check of its own.
    */
-  async findValuesByFieldIds(
+  async findValuesMatching(
     fieldIds: string[],
+    search: string,
   ): Promise<{ member_id: string; field_id: string; value: string | null }[]> {
-    return this.fields.findValuesByFieldIds(fieldIds);
+    return this.fields.findValuesMatching(fieldIds, search);
   }
 
   /**

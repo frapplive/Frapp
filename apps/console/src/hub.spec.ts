@@ -11,6 +11,7 @@ import { issueAgents, silentLines } from "./http/start-pages.js";
 import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
 import { ANSWER_MOST, ANSWER_RESERVE, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { createQueue } from "./queue.js";
 import { behindSettled } from "./drain.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -78,6 +79,7 @@ async function desk() {
     comments: () => Promise.resolve(null),
     commented: () => {},
     starts,
+    queue: createQueue({ db, starts, now: () => clock }),
     cards: null,
   });
   const run = async (name: string, sessionId: string | null, args: Record<string, unknown>, caller?: Parameters<typeof context>[1]) =>
@@ -229,6 +231,8 @@ describe("the account an @Claude runs in", () => {
     promptVersion: 1,
     lastCheckInAt: null,
     silentSince: null,
+    signedIn: true,
+    refusedFor: null,
     ...more,
   });
 
@@ -356,6 +360,7 @@ describe("the #dev page", () => {
         comments: () => Promise.resolve(null),
         commented: () => {},
         starts,
+        queue: null,
         cards: null,
       },
       { message: id, text: "Two console pull requests merged. I read list_pulls." },
@@ -639,6 +644,8 @@ describe("why @Claude cannot answer", () => {
     promptVersion: PROMPT_VERSION,
     lastCheckInAt: null,
     silentSince: null,
+    signedIn: true,
+    refusedFor: null,
     ...over,
   });
   it("names each reason once, with where it is put right, and the day a limit lifts when it is not today", () => {
@@ -927,7 +934,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
 
   it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
     const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: STARTS_AN_HOUR - ANSWER_RESERVE, room: ANSWER_RESERVE, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null });
+    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: STARTS_AN_HOUR - ANSWER_RESERVE, room: ANSWER_RESERVE, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null, signedIn: true, refusedFor: null });
     const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
     expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
     expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);

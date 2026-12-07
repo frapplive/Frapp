@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   baseRoleIds,
+  everyoneKeepsPermission,
   isBaseRole,
   isEveryoneRole,
   mentionRoleHint,
@@ -182,5 +183,16 @@ describe("baseRoleIds", () => {
     expect(baseRoleIds(["chair", "alumni", "everyone"], roles)).toEqual([
       "alumni",
     ]);
+  });
+});
+
+describe("everyoneKeepsPermission (#5820)", () => {
+  it("keeps members:view on the Everyone role only", () => {
+    const everyone = { id: "everyone", system_key: "EVERYONE" };
+    const actives = { id: "actives", system_key: "MEMBER" };
+    expect(everyoneKeepsPermission(everyone, "members:view")).toBe(true);
+    expect(everyoneKeepsPermission(everyone, "events:create")).toBe(false);
+    expect(everyoneKeepsPermission(actives, "members:view")).toBe(false);
+    expect(everyoneKeepsPermission(null, "members:view")).toBe(false);
   });
 });

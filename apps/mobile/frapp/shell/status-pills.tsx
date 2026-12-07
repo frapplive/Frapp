@@ -7,6 +7,7 @@ import {
   CONNECTION_DISMISS_HINT,
   CONTROL_WORDS,
   MEETING_RECORDER_COPY,
+  RESTART_TO_UPDATE_WORDS,
   connectionIndicator,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -14,8 +15,11 @@ import { useIndicatorDismissal } from "@/lib/connection/use-indicator-dismissal"
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { recordingBarView } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
+import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
+import { useAccent } from "../ui/provider";
+import { Symbol } from "../ui/symbol";
 
 /** Where the minutes of a meeting open today; meetings' own stage rebuilds it. */
 const MINUTES_PATH = "/minutes-details";
@@ -48,6 +52,13 @@ const MINUTES_PATH = "/minutes-details";
  * A press on the recording opens that meeting's minutes, where the controls
  * are. That is today's screen until meetings are rebuilt (Stage 3), the
  * one current screen the new tree opens; back returns to the new one.
+ *
+ * Restart to update comes last, once an over-the-air update has downloaded
+ * (#7103): a press restarts into it, Dismiss hides it until a newer one
+ * downloads. `lib/updates/update-ready.ts` says when it is offered; today's
+ * app draws the same state (`components/update-ready-pill.tsx`), in the
+ * words the desktop app's sidebar says it with. Its symbol takes the
+ * chapter's colour, as that control does.
  */
 export function StatusPills() {
   const insets = useSafeAreaInsets();
@@ -72,7 +83,9 @@ export function StatusPills() {
     recording !== null &&
     meetingId !== null &&
     !(pathname === MINUTES_PATH && openId === meetingId);
-  if (!showsConnection && !showsRecording) return null;
+  const update = useRestartToUpdate();
+  const accent = useAccent();
+  if (!showsConnection && !showsRecording && !update.shown) return null;
 
   return (
     <View
@@ -143,6 +156,35 @@ export function StatusPills() {
             {recording.label}
           </Text>
         </Pressable>
+      ) : null}
+      {update.shown ? (
+        <View
+          accessibilityLiveRegion="polite"
+          style={[styles.pill, styles.pillWithClose]}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={RESTART_TO_UPDATE_WORDS.restart}
+            accessibilityHint={RESTART_TO_UPDATE_WORDS.restartHint}
+            onPress={update.restart}
+            style={({ pressed }) => [
+              styles.labelPress,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Symbol name="restart" size="small" tint={accent.text} />
+            <Text style={styles.words} numberOfLines={1}>
+              {RESTART_TO_UPDATE_WORDS.restart}
+            </Text>
+          </Pressable>
+          <IconButton
+            symbol="close"
+            label={CONTROL_WORDS.dismiss}
+            hint={RESTART_TO_UPDATE_WORDS.dismissHint}
+            size="base"
+            onPress={update.dismiss}
+          />
+        </View>
       ) : null}
     </View>
   );

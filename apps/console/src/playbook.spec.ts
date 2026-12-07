@@ -10,6 +10,7 @@ import { issue } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
+import { account, person } from "./http/who.js";
 
 /**
  * The playbook: an agent leaves a lesson, others say whether it held, an
@@ -58,6 +59,7 @@ function contextFor(db: Db, who: typeof A, workingOn: number | null = null, at =
     publicUrl: "https://console.test",
     people: [],
     starts: null,
+    queue: null,
     cards: null,
     acts: null,
     writing: () => Promise.resolve({ can: false, why: "not connected" }),
@@ -281,6 +283,12 @@ describe("the playbook's pages", () => {
     return { db, browser, csrf };
   }
 
+  it("names an agent's lesson by its account: a square", async () => {
+    const { db, browser } = await signedIn();
+    const id = (await addLesson(db, A, SAID, NOON)).id;
+    expect(await (await browser.get(`/playbook/${id}`)).text()).toContain(`<dd>${account(A.label)}</dd>`);
+  });
+
   it("is in the sidebar, and says so when it holds nothing", async () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/playbook")).text();
@@ -352,6 +360,8 @@ describe("the playbook's pages", () => {
     expect(added.headers.get("location")).toBe("/playbook/1?done=lesson_added");
     // A person's lesson has no connection: it is theirs.
     expect(await readLesson(db, 1)).toMatchObject({ label: null, login: OWNER.login, area: "dx", tool: "check_in", issue: 1 });
+    // Its page names its writer as a person: a circle.
+    expect(await (await browser.get("/playbook/1")).text()).toContain(`<dd>${person(OWNER.login)}</dd>`);
     // The same advice a second time adds nothing, and says so with what was typed still there.
     const twice = await browser.post("/playbook/new", { csrf, doNext: "do the thing.", whatHappened: "A different story.", area: "", tool: "", issue: "" });
     expect(twice.status).toBe(422);

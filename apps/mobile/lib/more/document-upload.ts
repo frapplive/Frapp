@@ -1,4 +1,5 @@
 import { requireOptionalNativeModule } from "expo";
+import { trackUpload } from "@/lib/uploads-in-flight";
 import { ImageManipulator } from "expo-image-manipulator";
 import { Platform } from "react-native";
 import type { components } from "@repo/api-sdk";
@@ -336,7 +337,7 @@ export interface DocumentVersionMutations {
  * keep. Never rejects. A confirm that fails leaves the bytes it sent in the
  * bucket, as an upload's does, and the document keeps its earlier file.
  */
-export async function uploadDocumentVersion(
+async function uploadDocumentVersionUntracked(
   image: PickedImage,
   mutations: DocumentVersionMutations,
 ): Promise<{ status: "uploaded" } | { status: "refused"; reason: string }> {
@@ -368,12 +369,22 @@ export async function uploadDocumentVersion(
 }
 
 /**
+ * The upload and the replace that files it, as one. Counted as an upload until it settles, so Restart to update
+ * waits for it (`lib/uploads-in-flight.ts`, #7103).
+ */
+export function uploadDocumentVersion(
+  ...args: Parameters<typeof uploadDocumentVersionUntracked>
+): ReturnType<typeof uploadDocumentVersionUntracked> {
+  return trackUpload(() => uploadDocumentVersionUntracked(...args));
+}
+
+/**
  * Upload a picked photo and file it, or, given `sent` from a refusal whose
  * confirm failed on this same photo, file those bytes again with the title
  * and folder they were sent with, without sending the bytes twice. Never
  * rejects.
  */
-export async function uploadDocumentPhoto(
+async function uploadDocumentPhotoUntracked(
   image: PickedImage,
   draft: {
     title: string;
@@ -431,4 +442,14 @@ export async function uploadDocumentPhoto(
       sent: { image, uploaded: stored, title, folder, whoCanSee, documentType },
     };
   }
+}
+
+/**
+ * The upload and the confirm that files it, as one. Counted as an upload until it settles, so Restart to update
+ * waits for it (`lib/uploads-in-flight.ts`, #7103).
+ */
+export function uploadDocumentPhoto(
+  ...args: Parameters<typeof uploadDocumentPhotoUntracked>
+): ReturnType<typeof uploadDocumentPhotoUntracked> {
+  return trackUpload(() => uploadDocumentPhotoUntracked(...args));
 }

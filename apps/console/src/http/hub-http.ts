@@ -17,13 +17,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { TEXT_MOST } from "../agent-talk.js";
-import { audit } from "../audit.js";
 import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { afterAnswer } from "../drain.js";
 import { NotValid } from "../github-act.js";
 import { asksClaude, channelExists, followsAnswer, markAnswer, markRead, message, postMessage, readChannel, readThread, unreadForYou } from "../hub.js";
 import type { Session } from "../sessions.js";
+import type { Queue } from "../queue.js";
 import { isLimited, isSilent, NotStarted, notStartable, promptCurrent, promptWords, silentWords, type Account, type StartRow, type Starts } from "../starts.js";
 import { linkedMany, startFacts } from "../work.js";
 import { accountAnchor } from "./prompt-pages.js";
@@ -34,6 +34,8 @@ import { done, refusedFor } from "./notice.js";
 export interface HubHost {
   db: Db;
   starts: Starts;
+  /** The start queue an answer waits in when no slot is free (queue.ts, #7018). */
+  queue: Queue;
   /** The logins that may sign in: an `@` before one is drawn as a mention. */
   people(): readonly string[];
   now(): Date;
@@ -95,7 +97,7 @@ export function cannotAnswer(accounts: readonly Account[], who: { githubId: numb
 }
 
 export function createHubRoutes(host: HubHost) {
-  const { db, starts, now, send, redirect } = host;
+  const { db, starts, queue, now, send, redirect } = host;
 
   /** A channel's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   async function show(response: ServerResponse, viewer: Viewer, channel: string, status = 200, { problem, ...said }: { problem?: string; draft?: string } = {}, marks = true) {
@@ -106,13 +108,16 @@ export function createHubRoutes(host: HubHost) {
     // The issues an answer offers as next steps (part 2 of #7024): their titles and states, and what their cards may offer.
     const offered = [...new Set(all.flatMap((one) => (one.next ?? []).flatMap((step) => ("issue" in step ? [step.issue] : []))))];
     const numbers = [...all.flatMap((one) => [one.text, ...(one.needsYou ?? []), one.details ?? ""].flatMap(numbersIn)), ...offered];
-    const [answers, linked, accounts, follow, nextFor] = await Promise.all([
+    const [answers, linked, accounts, follow, nextFor, line] = await Promise.all([
       starts.forMessages(threads.filter((thread) => thread.answer?.startId != null).map((thread) => thread.id)),
       linkedMany(db, numbers),
       starts.accounts(),
       followsAnswer(db, session.githubId, channel, now()),
       nextIssues(offered),
+      queue.line(),
     ]);
+    // An answer waiting in the start queue (#7018), by its message: its place in line.
+    const waiting = new Map(line.flatMap((row) => (row.kind === "answer" && row.message !== null && row.place !== null ? [[row.message, row.place] as const] : [])));
     // The person has opened the channel (#7076): the Hub's number drops at once on this page, and their other pages
     // draw it again from the database. A live refetch while the tab is out of view moves nothing (script.ts).
     if (marks && (await markRead(db, session.githubId, channel, now()))) {
@@ -123,7 +128,7 @@ export function createHubRoutes(host: HubHost) {
     const cannot = cannotAnswer(accounts, session, now());
     // The composer marks a follow-up only while one would be answered, as it marks an @Claude.
     const followLeft = follow && !cannot ? Math.max(0, Math.ceil((follow.until.getTime() - now().getTime()) / 1000)) : null;
-    send(response, status, channelPage(session, { channel, threads, answers, linked, people, cannot, followLeft, nextFor, now: now(), ...said }));
+    send(response, status, channelPage(session, { channel, threads, answers, linked, people, cannot, followLeft, nextFor, waiting, now: now(), ...said }));
   }
 
   /**
@@ -140,11 +145,12 @@ export function createHubRoutes(host: HubHost) {
 
   /** Starts the answer to a message that asked `@Claude`, and records on the message what came of it. */
   async function ask(session: Session, id: number) {
-    let started: Awaited<ReturnType<Starts["start"]>>;
     try {
       const account = answeringAccount(await starts.accounts(), session, now());
       if (!account) return await markAnswer(db, id, { problem: NO_ACCOUNT });
-      started = await starts.start({ kind: "answer", issue: null, message: id, account: { githubId: account.githubId, label: account.label }, by: session });
+      // Through the start queue, at the top of its line (#7018): started now when a slot is free, else waiting. The queue records
+      // on the message what came of it (hub.ts `markAnswer`) and audits the start, whenever it is made.
+      await queue.add({ kind: "answer", issue: null, message: id, account: { githubId: account.githubId, label: account.label }, by: session });
     } catch (error) {
       // The message is already kept, so it says what came of its @Claude whatever went wrong. A start that was made and
       // failed (the fire endpoint refused, or did not answer), or one made before that still counts, stays linked, so the
@@ -153,11 +159,7 @@ export function createHubRoutes(host: HubHost) {
       if (error instanceof NotStarted && newest) await markAnswer(db, id, { startId: newest.id });
       else await markAnswer(db, id, { problem: error instanceof NotStarted ? error.message : "The console could not start an answer." });
       if (!(error instanceof NotStarted)) throw error;
-      return;
     }
-    // Made: recorded on the message before anything else can fail, so a start that runs is never shown as not asked.
-    await markAnswer(db, id, { startId: started.id });
-    await audit(db, "agent_started", session, { start: started.id, kind: "answer", message: id, account: started.account });
   }
 
   /** The messages whose start is being made in this process, so a second Ask again meanwhile is refused. */

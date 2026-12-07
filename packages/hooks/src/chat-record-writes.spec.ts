@@ -14,11 +14,13 @@ describe("chatRecordKindForCommand", () => {
     expect(chatRecordKindForCommand("task")).toBe("task");
     expect(chatRecordKindForCommand("hours")).toBe("hours");
     expect(chatRecordKindForCommand("points")).toBe("points");
+    // The phone's calendar has no Realtime listener (#7090).
+    expect(chatRecordKindForCommand("event")).toBe("event");
   });
 
   it("maps nothing for commands no page reads, or a prototype key", () => {
-    // `/event`: the Events page refetches over Realtime. `/rush`: no list.
-    for (const name of ["event", "rush", "poll", "announce", "toString"]) {
+    // `/rush`: no list.
+    for (const name of ["rush", "poll", "announce", "toString"]) {
       expect(chatRecordKindForCommand(name)).toBeNull();
     }
   });
@@ -35,6 +37,7 @@ describe("withChatRecordRefresh", () => {
     ["task", ["tasks"]],
     ["hours", ["service-entries"]],
     ["points", ["points"]],
+    ["event", ["events"]],
   ] as const)("refreshes %s's page on ok", async (kind, queryKey) => {
     const { queryClient, invalidate } = client();
     const result = await withChatRecordRefresh(queryClient, kind, async () => ({

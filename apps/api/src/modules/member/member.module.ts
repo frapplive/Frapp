@@ -22,6 +22,7 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
 // InviteModule → InviteService: the "<name> joined" notices go out when a
 // member first finishes onboarding (#5627).
 import { InviteModule } from '../invite/invite.module';
+import { ChatModule } from '../chat/chat.module';
 
 @Module({
   imports: [
@@ -34,6 +35,9 @@ import { InviteModule } from '../invite/invite.module';
     ChannelCacheModule,
     ProfilePhotoModule,
     InviteModule,
+    // `ChatAttachmentService`: removal discards the uploads of the scheduled
+    // messages its cascade takes (#5017).
+    ChatModule,
   ],
   controllers: [MemberController, AlumniController],
   providers: [

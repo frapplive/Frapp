@@ -298,6 +298,10 @@ export function elapsedSince(since: DeviceInstant, now: DeviceInstant): number {
   return Math.max(now.monotonic - since.monotonic, now.wall - since.wall);
 }
 
+/** The mint route's answer (`MintedCheckInTokenDto`, #3445). */
+export type MintedCheckInTokenResponse =
+  components["schemas"]["MintedCheckInTokenDto"];
+
 /**
  * What `useMintCheckInToken` resolves to: the server's response, untouched,
  * and when this device sent the request.
@@ -310,7 +314,12 @@ export function elapsedSince(since: DeviceInstant, now: DeviceInstant): number {
  * would err the other way, by the response's whole trip.
  */
 export interface MintedCheckInTokenResult {
-  response: unknown;
+  /**
+   * Typed from the contract, but still read field by field: a 2xx with an
+   * empty or partial body reaches here (`throwUnlessOk` checks only the
+   * status), and a QR drawn from a missing `qrPayload` scans to nothing.
+   */
+  response: MintedCheckInTokenResponse | undefined;
   requestedAt: DeviceInstant;
 }
 
@@ -332,9 +341,10 @@ const CHECK_IN_TOKEN_ROTATION_SLACK_MS = 500;
 export const CHECK_IN_TOKEN_MIN_POLL_MS = 1_000;
 
 /** `rotatesInMs` from a mint response, or `null` when it has none. */
-function rotatesInMsOf(response: unknown): number | null {
-  if (typeof response !== "object" || response === null) return null;
-  const value = (response as { rotatesInMs?: unknown }).rotatesInMs;
+function rotatesInMsOf(
+  response: MintedCheckInTokenResponse | undefined,
+): number | null {
+  const value: unknown = response?.rotatesInMs;
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 

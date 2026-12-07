@@ -275,6 +275,13 @@ describe('SupabaseChapterDocumentRepository — tenant scope', () => {
     expect(files.map((doc) => doc.id)).toEqual([DOC_A]);
     const all = await repo.findByChapter(CHAPTER_A);
     expect(all).toHaveLength(2);
+
+    // `hasVisible`'s page (#7112): files only, in the caller chapter only.
+    const page = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findFilePage(CHAPTER_A, null, 100),
+    );
+    expect(page.map((doc) => doc.id)).toEqual([DOC_A]);
+    await expect(repo.findFilePage(CHAPTER_A, DOC_A, 100)).resolves.toEqual([]);
   });
 
   it('fileMinutes hands the database the chapter under its own name', async () => {

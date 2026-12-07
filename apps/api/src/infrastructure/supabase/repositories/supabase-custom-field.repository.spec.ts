@@ -8,8 +8,10 @@ import {
   createTenantHarness,
   inA,
   inB,
+  type Row,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedId, pagedNs, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `chapter_custom_fields` and the `member_custom_field_values`
@@ -25,6 +27,8 @@ import {
 
 const FIELD_A = '0a000000-0000-4000-8000-000000000300';
 const FIELD_B = '0b000000-0000-4000-8000-000000000300';
+const FIELD_A2 = '0a000000-0000-4000-8000-000000000303';
+const FIELD_B2 = '0b000000-0000-4000-8000-000000000303';
 const MEMBER_A = '0a000000-0000-4000-8000-000000000301';
 const MEMBER_B = '0b000000-0000-4000-8000-000000000301';
 
@@ -224,7 +228,7 @@ describe('SupabaseCustomFieldRepository — tenant scope', () => {
 
   it('value reads return only rows for the field ids they are handed', async () => {
     const forMember = await repo.findValuesForMember(MEMBER_B, [FIELD_B]);
-    const byField = await repo.findValuesByFieldIds([FIELD_B]);
+    const byField = await repo.findValuesMatching([FIELD_B], 'phys');
 
     expect(forMember).toEqual([
       expect.objectContaining({ field_id: FIELD_B, value: 'Physics' }),
@@ -286,9 +290,89 @@ describe('SupabaseCustomFieldRepository — tenant scope', () => {
     expect(harness.ops).toHaveLength(0);
   });
 
-  it('findValuesByFieldIds does not query for an empty id list', async () => {
-    await expect(repo.findValuesByFieldIds([])).resolves.toEqual([]);
+  it('findValuesMatching does not query for an empty id list, an empty search, or one longer than any value', async () => {
+    await expect(repo.findValuesMatching([], 'phys')).resolves.toEqual([]);
+    await expect(repo.findValuesMatching([FIELD_B], '')).resolves.toEqual([]);
+    await expect(
+      repo.findValuesMatching([FIELD_B], 'a'.repeat(501)),
+    ).resolves.toEqual([]);
     expect(harness.ops).toHaveLength(0);
+  });
+
+  it('findValuesMatching sends the search as a literal, contains-match pattern', async () => {
+    await repo.findValuesMatching([FIELD_B], '50%_off\\');
+
+    expect(harness.ops[0].filters).toContainEqual(
+      expect.objectContaining({
+        op: 'ilike',
+        column: 'value',
+        value: '%50\\%\\_off\\\\%',
+      }),
+    );
+  });
+});
+
+describe('SupabaseCustomFieldRepository — findValuesMatching across pages (#3262)', () => {
+  it('returns every matching value past the server cap, and no other value', async () => {
+    const twinField: Record<string, string> = {
+      [FIELD_A]: FIELD_B,
+      [FIELD_A2]: FIELD_B2,
+    };
+    // Chapter B's twin of each row sits on chapter B's matching field.
+    const matching = pagedRows(
+      (n) => ({
+        member_id: pagedId('0c', n),
+        field_id: n % 2 ? FIELD_A : FIELD_A2,
+        ...valueRow(),
+        value: `Mechanical Engineering ${n}`,
+      }),
+      'ascending',
+    ).map((row: Row) =>
+      row.chapter_id === CHAPTER_A
+        ? row
+        : { ...row, field_id: twinField[row.field_id as string] },
+    );
+    const harness = createTenantHarness({
+      tables: {
+        chapter_custom_fields: [
+          inA({ id: FIELD_A, ...fieldRow() }),
+          inB({ id: FIELD_B, ...fieldRow() }),
+          inA({ id: FIELD_A2, ...fieldRow(), key: 'minor' }),
+          inB({ id: FIELD_B2, ...fieldRow(), key: 'minor' }),
+        ],
+        member_custom_field_values: [
+          ...matching,
+          inA({
+            id: pagedId('0a', 90),
+            member_id: pagedId('0c', 90),
+            field_id: FIELD_A,
+            ...valueRow(),
+          }),
+          inB({
+            id: pagedId('0b', 90),
+            member_id: pagedId('0c', 90),
+            field_id: FIELD_B,
+            ...valueRow(),
+          }),
+        ],
+      },
+      collisionExempt: {
+        member_custom_field_values: ['member_id', 'field_id'],
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseCustomFieldRepository(harness.client);
+
+    const rows = await repo.findValuesMatching(
+      [FIELD_A, FIELD_A2],
+      'MECHANICAL',
+    );
+
+    // Five matches through a two-row cap: an unpaged read returns two, and
+    // the non-matching "Physics" row never travels.
+    expect(rows.map((r) => r.member_id)).toEqual(
+      pagedNs('ascending').map((n) => pagedId('0c', n)),
+    );
   });
 });
 

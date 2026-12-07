@@ -51,6 +51,7 @@ import {
   MarkAttendanceByHandResultDto,
   MarkAttendanceHereDto,
   MarkAttendanceHereResultDto,
+  MintedCheckInTokenDto,
   MyAttendanceDto,
   SetAttendanceMarkDto,
   UpdateAttendanceDto,
@@ -162,10 +163,11 @@ export class AttendanceController {
     description:
       'Returns the current 30-second token, its QR payload, and the short manual code. Officer-only: the code is what admits members to the attendance record. Returns 503 when the environment has no signing secret configured.',
   })
+  @ApiOkResponse({ type: MintedCheckInTokenDto })
   async mintCheckInToken(
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @CurrentChapterId() chapterId: string,
-  ) {
+  ): Promise<MintedCheckInTokenDto> {
     return this.attendanceService.mintCheckInToken(eventId, chapterId);
   }
 

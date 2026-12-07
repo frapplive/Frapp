@@ -13,7 +13,7 @@
 import { isLive, LIVE_MINUTES, QUIET_HOURS } from "./agent-state.js";
 import type { Db } from "./db.js";
 import { fixingPhrase, isFixJob, type FixJob } from "./fix-jobs.js";
-import { NotStarted, type StartAsk, type Started } from "./starts.js";
+import { NotStarted, type Placed, type QueueAsk } from "./starts.js";
 import { conflictsOf, item, type PullFacts, type PullState } from "./work.js";
 
 /** A pull request as the rule reads it. */
@@ -207,10 +207,10 @@ export async function builderOf(db: Db, target: Pick<PullKey, "headRef" | "close
   return null;
 }
 
-/** Everything the press and the tool share: the checks, then the start. Answers the start, or throws NotStarted with the reason. */
+/** Everything the press and the tool share: the checks, then the start queue (queue.ts). Answers what came of it, or throws NotStarted with the reason. */
 export async function startFix(
   db: Db,
-  starts: { start: (ask: StartAsk) => Promise<Started> },
+  queue: { add: (ask: QueueAsk) => Promise<Placed> },
   number: number,
   by: { githubId: number; login: string },
   now: Date,
@@ -219,10 +219,10 @@ export async function startFix(
   const target = await fixTarget(db, number);
   const checked = await fixRefusal(db, target, number, now, agent?.session ?? null);
   if ("refusal" in checked || !target) throw new NotStarted("refusal" in checked ? checked.refusal : `#${number} is not a pull request.`);
-  const queue = mayQueue(target, by.login);
+  const may = mayQueue(target, by.login);
   const prefer = await builderOf(db, target);
-  const started = await starts.start({ kind: "chore", issue: number, job: checked.job, mayQueue: queue, account: null, prefer, by, ...(agent ? { agent } : {}) });
-  return { started, job: checked.job, mayQueue: queue };
+  const placed = await queue.add({ kind: "chore", issue: number, job: checked.job, mayQueue: may, account: null, prefer, by, ...(agent ? { agent } : {}) });
+  return { placed, job: checked.job, mayQueue: may };
 }
 
 /** What each of these pull requests' rows draws (`fixView`), in the reads of `fixFacts`. Only the ones that draw something are in the map. */

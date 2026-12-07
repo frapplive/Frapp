@@ -249,8 +249,13 @@ export async function createChatServiceFixture() {
 
   // No open report holds anything unless a case says so (#2481).
   // What scheduled messages still name (#4971): nothing, unless a test says.
-  const mockScheduledRepo: { findPathsInUse: jest.Mock } = {
+  // The rows a cascade is about to take (#5017): none, unless a test says.
+  const mockScheduledRepo: {
+    findPathsInUse: jest.Mock;
+    findWithUploads: jest.Mock;
+  } = {
     findPathsInUse: jest.fn().mockResolvedValue([]),
+    findWithUploads: jest.fn().mockResolvedValue([]),
   };
   const mockReportRepo: { findHeldObjects: jest.Mock } = {
     findHeldObjects: jest.fn().mockResolvedValue([]),

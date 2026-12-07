@@ -132,6 +132,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import {
   allDayCheckInWords,
+  datedEventDays,
   formatDayHeading,
   eventRunsIntoToday,
   formatContinuingRowTime,
@@ -144,7 +145,6 @@ import {
 import {
   AGENDA_SPAN_DAYS,
   buildAgenda,
-  datedEventDays,
   dateOfKey,
   kindsByDay,
   type AgendaDay,

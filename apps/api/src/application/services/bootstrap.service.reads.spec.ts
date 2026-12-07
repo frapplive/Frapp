@@ -212,7 +212,9 @@ const READS = {
   // the empty page that ends it. The caller's own channel-opening groups
   // (`crew`'s who-can-see list) are picked out of it.
   chapter_group_memberships: 2,
-  chapter_documents: 1,
+  // The documents list and the any-documents check (#7112), which reads its
+  // own narrow first page.
+  chapter_documents: 2,
   chapter_groups: 1,
   chapters: 1,
   chat_channel_categories: 1,

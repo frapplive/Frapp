@@ -16,6 +16,7 @@ import { LaunchCover } from "@/components/launch-cover";
 import { AppErrorScreen } from "@/components/route-error";
 import { RecordingBar } from "@/components/minutes/recording-bar";
 import { NetworkBanner } from "@/components/network-banner";
+import { UpdateReadyPill } from "@/components/update-ready-pill";
 import { FrappProvider } from "@/lib/frapp-client";
 import { ItemMenuHost } from "@/components/item-actions-menu";
 import { AnalyticsProvider } from "@/lib/analytics-provider";
@@ -179,6 +180,8 @@ function RootProviders() {
                       */}
                       <NetworkBanner />
                       <RecordingBar />
+                      {/* Restart to update, once one has downloaded (#7103). */}
+                      <UpdateReadyPill />
                       {/* The glass menu `openItemMenu` opens from anywhere. */}
                       <ItemMenuHost />
                     </ClientPolicyGate>

@@ -12,6 +12,7 @@ import {
 } from "./github-copy.js";
 import { personFor } from "./home.js";
 import { createCards } from "./cards.js";
+import { createQueue } from "./queue.js";
 import { createStarts } from "./starts.js";
 import { readSidebar } from "./http/sidebar.js";
 import { announce } from "./changes.js";
@@ -148,20 +149,23 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // One more each (#7076) for the sidebar's Hub number, the unread messages meant for the reader (hub.ts `unreadForYou`),
   // measured 24 → 25 for the sidebar alone; and one more for the Hub's own page, which writes the reader's read mark
   // (hub.ts `markRead`), and reads the number again only once the mark moves.
-  "/hub/dev": 31,
+  // One more (#7018) for the start queue's line: an answer waiting in it says so under its message.
+  "/hub/dev": 32,
   "/inbox": 31,
   // One more each (the Hub's too) for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
   // And one more each for the sidebar's Hub row, which turns while the reader's own @Claude waits on its answer
   // (#7024, hub.ts `waitingAnswer`): one query that reads the last minutes' answer starts and joins each to its message by its key.
   "/issues": 33,
-  "/issues/1": 45,
+  // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
+  "/issues/1": 46,
   "/pulls": 27,
   "/agents": 34,
   // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
   // One more for Health's chips and Uptime card (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
+  // One more for the provider keys connected on Health (#7072, connections.ts `status`): one query on that table, read beside the others.
   // One more for the "Speed data" line (#7111, speed.ts `speedReads`).
-  "/health": 35,
+  "/health": 36,
 };
 
 describe("the meter", () => {
@@ -379,7 +383,7 @@ describe("queries per page", () => {
       key: () => null,
       now: () => NOON,
     });
-    const cards = createCards({ db, starts, now: () => NOON });
+    const cards = createCards({ db, queue: createQueue({ db, starts, now: () => NOON }), now: () => NOON });
     const sidebarQueries = async (account: typeof OWNER) =>
       (
         await metered(async (meter) => {

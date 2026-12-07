@@ -153,6 +153,11 @@ function PinnedMessage({
   const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
   const chips = useMentionChips(message);
   const author = resolveAuthorLabel(message, nameFor, null);
+  const sender = {
+    name: author,
+    src: resolveAuthorAvatar(message, avatarFor, undefined) ?? null,
+    tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
+  };
   const pinnedDay = formatDay(message.pinned_at);
   const entries: MenuEntry[] = [
     {
@@ -172,9 +177,9 @@ function PinnedMessage({
     <article className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-3 fr:pt-2 fr:pb-3">
       <header className="fr:flex fr:items-center fr:gap-2">
         <Face
-          name={author}
-          src={resolveAuthorAvatar(message, avatarFor, undefined)}
-          tint={message.sender_id ? avatarTintFor(message.sender_id) : null}
+          name={sender.name}
+          src={sender.src}
+          tint={sender.tint}
           size="small"
         />
         <span className="fr:min-w-0 fr:truncate fr:text-label fr:font-semibold">
@@ -199,7 +204,7 @@ function PinnedMessage({
         <Words message={message} chips={chips} />
       </div>
       {message.attachment_count > 0 ? (
-        <MessageFiles message={message} confirmed />
+        <MessageFiles message={message} confirmed sender={sender} />
       ) : null}
       {pinnedDay ? (
         <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:pt-2 fr:text-small fr:text-text-faint">

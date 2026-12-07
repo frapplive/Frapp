@@ -320,9 +320,6 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .cmp-opt{display:flex;align-items:center;gap:8px;min-width:0;height:34px;padding:0 10px;border-radius:8px;font-size:13.5px;cursor:pointer}
 .cmp-opt.on{background:var(--held)}
 .hb-st>span:nth-child(2){flex:1;min-width:0}
-.fin{border-top:1px solid var(--line)}
-.fin:first-child{border-top:0}
-.fin>summary{border-top:0}
 .fin>summary:hover{background:var(--held)}
 
 dialog{color:inherit}
@@ -407,9 +404,9 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .ag a.tt:hover{color:var(--acc)}
 .lg .x-ms{text-align:right}
 .lg .x-sym{display:none}
-.cl{border-top:1px solid var(--line)}
-.cl:first-child{border-top:0}
-.cl>summary{border-top:0}
+.fin,.cl{border-top:1px solid var(--line)}
+.fin:first-child,.cl:first-child{border-top:0}
+.fin>summary,.cl>summary{border-top:0}
 .cl>summary::-webkit-details-marker{display:none}
 .cl>summary:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offset:-3px}
 .cl[open]>summary{background:var(--held)}

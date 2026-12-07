@@ -31,7 +31,9 @@ export const SENTRY_ORG = "frapp-live";
 export const SENTRY_PROJECTS: Readonly<Record<string, string>> = { "frapp-api": "area:api", "frapp-web": "area:web", "frapp-mobile": "area:mobile" };
 /** The environments members are in. Test Lab's robots file under `test-lab` and are never read, as Beta Watch does. */
 export const SENTRY_ENVIRONMENTS = ["production", "staging"] as const;
-const API = "https://sentry.io/api/0";
+/** Sentry's API, for the reader here and the test call in connections.ts. */
+export const SENTRY_API = "https://sentry.io/api/0";
+const API = SENTRY_API;
 
 /** How often the console reads Sentry: every minute with no webhook, every five with one. */
 export const READ_EVERY_MS = { webhook: 300_000, timer: 60_000 } as const;

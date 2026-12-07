@@ -1096,6 +1096,7 @@ describe("useUploadSignedUrl", () => {
       method: "PUT",
       body: file,
       headers: { "content-type": "application/msword" },
+      signal: expect.any(AbortSignal),
     });
   });
 });

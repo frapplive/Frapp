@@ -19,6 +19,7 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
+import { createQueue } from "../queue.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
 import { CHANNELS } from "../hub.js";
@@ -31,8 +32,8 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { messagePage, notAvailablePage, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
-import { parseHours, setStallHours, stallSettings } from "../settings.js";
+import { messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { metricsPage } from "./metrics-pages.js";
@@ -68,6 +69,9 @@ import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
+import { createConnections, type SentrySource } from "../connections.js";
+import { connectionLines } from "./connect-pages.js";
+import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
@@ -106,12 +110,20 @@ export interface AppOptions {
   fire?: Fire;
   /** The key start tokens are sealed with, or null while the console holds no secret to make it from. */
   startKey?: () => Buffer | null;
+  /** True in the running console: the start queue's runner goes every minute and after each change (queue.ts). Tests run it by hand. */
+  runQueue?: boolean;
   /** Whether the manager's Anthropic key is stored, and why it could not be read when it is not (#6877). Asked on each use. Never the key. */
   manager?: () => { on: boolean; blocked: string | null };
   /** The console's reader of Sentry (sentry.ts) once its token is stored, else null. Asked on each use, as `copy` is. */
   sentry?: () => Sentry | null;
   /** Why Sentry's secrets could not be read although something may be stored; else null. */
   sentryBlocked?: () => string | null;
+  /** Where the Sentry reader's token came from (connections.ts `SentrySource`). Asked on each use. */
+  sentrySource?: () => SentrySource;
+  /** The key provider keys are sealed with (connections.ts), or null while the console holds no secret to make it from. */
+  connectionKey?: () => Buffer | null;
+  /** Told when a provider key is kept or removed, so the process reads it again now and not in five minutes. */
+  connectionsChanged?: () => void;
   /** Where each request's time is kept for Health (timing.ts); made here when not given. */
   timings?: Timings;
   /** How long a person's sidebar is kept between pages, unless something it shows changes first. A test that writes the database behind the console's back sets 0. */
@@ -211,14 +223,16 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   gaps: "/inbox#gaps",
   // A stalled claim is a chip on its Issues row, and its own page releases it.
   stalled: "/issues",
-  prompt: "/inbox#prompt",
+  accounts: "/inbox#accounts",
   errors: "/health",
   incidents: "/health",
   by_hand: "/issues?show=by_hand",
   triage: "/issues?show=triage",
 };
+/** Kinds renamed since a link to them was written: an old "Show all" still lands on its rows. */
+const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts" };
 const shownAt = (show: string | null) => {
-  const kind = WAITING_KINDS.find((one) => one === show);
+  const kind = WAITING_KINDS.find((one) => one === show) ?? (show ? RENAMED[show] : undefined);
   return kind ? SHOWN_AT[kind] : null;
 };
 
@@ -652,7 +666,9 @@ export function createApp(options: AppOptions) {
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (await hubRoutes.signedIn(request, response, url, session)) return;
+    if (await connectRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
+    if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
     const parking = method === "POST" ? PARK_PATH.exec(path) : null;
@@ -672,6 +688,11 @@ export function createApp(options: AppOptions) {
       return send(response, 200, metricsPage(session, metrics, byAccount, now()));
     }
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
+    return showSection(response, session, url, path);
+  }
+
+  /** Health or Settings, with a dialog drawn over it when `over` holds one (connect-http.ts). */
+  async function showSection(response: ServerResponse, session: Viewer, url: URL, path: "/health" | "/settings", status = 200, over = "") {
     const section = { path } as const;
     const data: PageData = {
       now: now(),
@@ -693,7 +714,7 @@ export function createApp(options: AppOptions) {
     if (section.path === "/settings") {
       data.connections = (await connections(db)).length;
       data.startable = await starts.readyCount();
-      data.stalls = { settings: await stallSettings(db), owner: personFor(config, session).owner };
+      data.stalls = { settings: await stallSettings(db), owner: personFor(config, session).owner, atATime: await atATime(db) };
     }
     // GitHub is read only for the page that shows it, and a slow or failing
     // GitHub shows the last answer instead of holding the page.
@@ -704,7 +725,7 @@ export function createApp(options: AppOptions) {
       const manager = options.manager?.() ?? { on: false, blocked: null };
       const sentry = options.sentry?.() ?? null;
       const all = url.searchParams.get("errors") === "all";
-      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime, speed] = await Promise.all([
+      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime, keys, speed] = await Promise.all([
         healthSoon(),
         options.backups ? lastBackupAt(db) : ("off" as const),
         connected ? copyState(db) : null,
@@ -715,6 +736,7 @@ export function createApp(options: AppOptions) {
         writing(),
         starts.accounts(),
         uptimeView(db, now()),
+        providerKeys.status(),
         speedReads(db),
       ]);
       // A line for each account not picking up starts (#7087).
@@ -728,13 +750,27 @@ export function createApp(options: AppOptions) {
       data.health.granted = granted;
       if (!connected) data.health.copyBlocked = options.copyBlocked?.() ?? null;
       data.health.manager = spend ? { on: true, blocked: manager.blocked, ...spend } : { on: false, blocked: manager.blocked };
-      data.health.sentry = sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now());
+      data.health.sentry =
+        sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now()) +
+        connectionLines(keys, options.sentrySource?.() ?? null, personFor(config, session).owner, now());
       data.health.errors = errorsSection(session, errors, write, now(), all, state !== null);
       data.health.speed = timings.read();
       data.health.uptime = uptime;
       data.health.speedReads = speed;
     }
-    return send(response, 200, sectionPage(section.path, session, config, data));
+    return send(response, status, sectionPage(section.path, session, config, data, over));
+  }
+
+  /** Settings drawn again with what was stored, and the reason a save was refused in the notice line. */
+  async function settingsRefused(response: ServerResponse, session: Viewer, owner: boolean, error: NotValid | NotAllowed) {
+    const data: PageData = {
+      now: now(),
+      health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null, manager: null },
+      connections: (await connections(db)).length,
+      startable: await starts.readyCount(),
+      stalls: { settings: await stallSettings(db), owner, atATime: await atATime(db) },
+    };
+    return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", refusedFor(session, error.message), config, data));
   }
 
   /** The owner sets the stalled-claim rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
@@ -747,16 +783,24 @@ export function createApp(options: AppOptions) {
       await setStallHours(db, { githubId: session.githubId, login: session.login, owner: person.owner }, { flagHours, releaseHours }, now());
     } catch (error) {
       if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
-      const data: PageData = {
-        now: now(),
-        health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null, manager: null },
-        connections: (await connections(db)).length,
-        startable: await starts.readyCount(),
-        stalls: { settings: await stallSettings(db), owner: person.owner },
-      };
-      return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", refusedFor(session, error.message), config, data));
+      return settingsRefused(response, session, person.owner, error);
     }
     return redirect(response, done("/settings#stalls", "settings_saved"));
+  }
+
+  /** The owner sets how many agents the start queue runs at once (settings.ts, queue.ts); a refusal comes back on Settings. */
+  async function saveQueueSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
+    const form = await requireCsrf(request, session);
+    const person = personFor(config, session);
+    try {
+      await setAtATime(db, { githubId: session.githubId, login: session.login, owner: person.owner }, parseAtATime(form.get("at_a_time") ?? ""), now());
+    } catch (error) {
+      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
+      return settingsRefused(response, session, person.owner, error);
+    }
+    // More room may let rows in line start now.
+    queue.nudge();
+    return redirect(response, done("/settings#queue", "settings_saved"));
   }
 
   /**
@@ -902,7 +946,6 @@ export function createApp(options: AppOptions) {
   };
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
-  const cards = createCards({ db, starts, now });
   /**
    * The sidebar, kept per person for a few seconds and dropped the moment
    * anything it shows is announced as changed (below). Every page and every
@@ -927,6 +970,16 @@ export function createApp(options: AppOptions) {
   };
 
   const live = options.live ?? createLive({ log });
+  // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
+  const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
+  const cards = createCards({ db, queue, now });
+  if (options.runQueue) {
+    // The runner: every minute, and whenever an agent or a pull request changes (a check-in done, a merge), so a slot that frees is filled.
+    setInterval(() => queue.nudge(), 60_000).unref();
+    onAnnounce(live, (change) => {
+      if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
+    });
+  }
   // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
   // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
   onAnnounce(live, (change) => {
@@ -956,6 +1009,7 @@ export function createApp(options: AppOptions) {
     },
     askerName,
     starts,
+    queue,
     cards,
   });
 
@@ -998,9 +1052,22 @@ export function createApp(options: AppOptions) {
     );
   };
 
+  const providerKeys = createConnections({ db, key: options.connectionKey ?? (() => null), fetchImpl, now });
+  const connectRoutes = createConnectRoutes({
+    db,
+    connections: providerKeys,
+    now,
+    redirect,
+    requireCsrf,
+    isOwner: (githubId) => config.allowlist[0]?.id === githubId,
+    changed: () => options.connectionsChanged?.(),
+    showHealth: (response, session, status, over) => showSection(response, session, new URL("/health", config.publicUrl), "/health", status, over),
+  });
+
   const startRoutes = createStartRoutes({
     db,
     starts,
+    queue,
     now,
     send,
     redirect,
@@ -1013,6 +1080,7 @@ export function createApp(options: AppOptions) {
   const hubRoutes = createHubRoutes({
     db,
     starts,
+    queue,
     now,
     send,
     redirect,

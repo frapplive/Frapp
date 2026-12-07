@@ -807,10 +807,17 @@ export class ChatService {
     if (isDirectChannel(existing)) {
       throw new BadRequestException("A DM or group DM can't be deleted");
     }
+    // The delete cascades to the channel's scheduled messages, so their
+    // uploads are read first and discarded once the rows are gone (#5017).
+    const scheduled = await this.attachments.scheduledUploadsIn({
+      chapterId,
+      channelId: id,
+    });
     await this.channelRepo.delete(id, chapterId);
     // A deleted channel's stale row must not outlive it in the push worker's
     // cache — see `updateChannel`'s note on `ChannelCacheService`.
     this.channelCache.invalidate(id);
+    await this.attachments.discardCascadedUploads(scheduled, 'channel-deleted');
   }
 
   /**

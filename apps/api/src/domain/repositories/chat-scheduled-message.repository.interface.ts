@@ -20,6 +20,22 @@ export interface NewChatScheduledMessage {
   send_at: string;
 }
 
+/**
+ * Whose scheduled rows a cascade is about to take: a channel's, one
+ * membership's, or (account deletion, which deletes every membership) one
+ * user's in every chapter.
+ */
+export type ChatScheduledUploadScope =
+  | { chapterId: string; channelId: string }
+  | { chapterId: string; memberId: string }
+  | { userId: string };
+
+/** A scheduled row's uploads, read before a cascade deletes the row (#5017). */
+export type ChatScheduledUploads = Pick<
+  ChatScheduledMessage,
+  'id' | 'chapter_id' | 'attachments' | 'lease_until'
+>;
+
 export interface ChatScheduledMessagePatch {
   content?: string;
   mention_picks?: { user_id: string; label: string }[] | null;
@@ -87,6 +103,14 @@ export interface IChatScheduledMessageRepository {
     paths: readonly string[],
     excludingId: string | null,
   ): Promise<string[]>;
+  /**
+   * The rows in `scope` that hold uploads, pending or failed, every page of
+   * them. Read just before a delete whose `on delete cascade` takes them
+   * (#5017), so their files can be discarded once the rows are gone.
+   */
+  findWithUploads(
+    scope: ChatScheduledUploadScope,
+  ): Promise<ChatScheduledUploads[]>;
   /** Pending rows due by `now` that no send holds, soonest first. */
   findDue(now: string, limit: number): Promise<ChatScheduledMessage[]>;
   /**

@@ -10,6 +10,7 @@ import type { Db } from "../db.js";
 import { NotValid } from "../github-act.js";
 import { addLesson, editLesson, findLessons, graduateLesson, lesson as readLesson, retireLesson, shelves, SHELVES, verdicts, type Lesson, type LessonText, type Shelf } from "../playbook.js";
 import type { Session } from "../sessions.js";
+import { issueNumber } from "../work.js";
 import { messagePage, type Viewer } from "./pages.js";
 import { done, refusedFor, type NoticeCode } from "./notice.js";
 import { EMPTY_LESSON, formOf, lessonDialog, lessonPage, playbookPage, type FromIssue, type LessonForm, type PlaybookView } from "./playbook-pages.js";
@@ -50,8 +51,9 @@ const typedOf = (form: URLSearchParams): LessonForm => ({
 
 /** What was typed, as a lesson. An issue that is not a number is refused, not dropped. */
 function textOf(typed: LessonForm): LessonText {
-  if (typed.issue && !/^#?\d{1,9}$/.test(typed.issue)) throw new NotValid("From issue is an issue's number.");
-  return { doNext: typed.doNext, whatHappened: typed.whatHappened, area: typed.area, tool: typed.tool, issue: typed.issue ? Number(typed.issue.replace("#", "")) : null };
+  const issue = typed.issue ? issueNumber(typed.issue) : null;
+  if (typed.issue && issue === null) throw new NotValid("From issue is an issue's number.");
+  return { doNext: typed.doNext, whatHappened: typed.whatHappened, area: typed.area, tool: typed.tool, issue };
 }
 
 export function createPlaybook(host: PlaybookHost) {

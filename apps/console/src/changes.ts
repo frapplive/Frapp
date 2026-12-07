@@ -57,6 +57,7 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   // A card answered with a yes starts a build, which is a start and a plan built.
   answer_card: ["cards", "plans", "agents"],
   start_agent: ["plans", "agents"],
+  queue_add: ["plans", "agents"],
   // A fix is a start on a pull request: its row on Pull requests turns to Fixing.
   fix_conflicts: ["pulls", "agents"],
   investigate: ["agents"],

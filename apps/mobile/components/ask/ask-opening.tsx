@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, {
   FadeIn,
   useAnimatedStyle,
@@ -28,6 +28,7 @@ import { AskQuestionBubble } from "@/components/ask/ask-turn";
 import { FrappCrest } from "@/components/frapp-crest";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
+import { useKeyboardUp } from "@/lib/use-keyboard-up";
 
 /**
  * What Ask opens on before the first turn (#4904; Paul, 2026-11-17: "a big
@@ -251,21 +252,6 @@ function ArrowGlyph({ color }: { color: string }) {
       />
     </Svg>
   );
-}
-
-/** Whether the keyboard is on screen (iOS says so as it starts to move). */
-function useKeyboardUp(): boolean {
-  const [up, setUp] = useState(() => Keyboard.isVisible?.() ?? false);
-  useEffect(() => {
-    const subscriptions = [
-      Keyboard.addListener("keyboardWillShow", () => setUp(true)),
-      Keyboard.addListener("keyboardDidShow", () => setUp(true)),
-      Keyboard.addListener("keyboardWillHide", () => setUp(false)),
-      Keyboard.addListener("keyboardDidHide", () => setUp(false)),
-    ];
-    return () => subscriptions.forEach((subscription) => subscription.remove());
-  }, []);
-  return up;
 }
 
 function createStyles(tokens: SignetTokens) {

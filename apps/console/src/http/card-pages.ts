@@ -4,7 +4,7 @@
  * they may answer (src/cards.ts: the owner every account's, anyone else
  * their own), newest first; then, for the owner, the pull requests ready to
  * merge; the agents waiting on them; what their accounts could not reach;
- * and their accounts whose saved prompt is out of date (home.ts
+ * and their accounts that need them (starts.ts `accountFlag`, home.ts
  * `INBOX_KINDS`). The sidebar's number counts exactly these rows. Answered
  * cards fold away under a count. By hand and triage are on Issues,
  * incidents on Health, and stalled claims on their issue's page.
@@ -25,14 +25,15 @@
 import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
-import { GIVE_BACK_MINUTES, promptCurrent, promptWords, type PromptAccount } from "../starts.js";
-import type { InboxKind, Waiting } from "../home.js";
+import { GIVE_BACK_MINUTES, promptCurrent, promptWords } from "../starts.js";
+import type { FlaggedAccount, InboxKind, Waiting } from "../home.js";
 import { hrefOf, type PullRow } from "../work.js";
 import { githubUrl } from "../github.js";
 import { agentRow } from "./agent-view-pages.js";
+import { READY_WORD } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { agoInline, CARDS_PATH, count, emptyRow, escapeHtml, face, heading, icon, post, shell, STALLS_PATH, status } from "./pages.js";
-import { accountAnchor, copyPrompt, TASKS_URL } from "./prompt-pages.js";
+import { accountAnchor, copyPrompt, flagStatus } from "./prompt-pages.js";
 import { splitMeter } from "./charts.js";
 import type { Symbol } from "./pages.js";
 
@@ -44,6 +45,10 @@ interface Drawn {
   /** What was not done about one card, said on it. */
   problem?: { card: number; words: string } | undefined;
 }
+
+/** What was not done about this card, if that is what the last press was about. */
+const problemFor = (drawn: Drawn, card: number) =>
+  drawn.problem?.card === card ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
 
 const issueLink = (card: Card) => `<a href="${hrefOf({ isPull: false, number: card.issue })}">Issue <span class="mono">#${card.issue}</span></a>${card.title ? ` · ${escapeHtml(card.title)}` : ""}`;
 
@@ -68,7 +73,7 @@ function openCard(card: Card, drawn: Drawn): string {
         : `<div class="opt off${option.recommended ? " rec" : ""}">${inner(option)}</div>`,
     )
     .join("");
-  const problem = drawn.problem?.card === card.id ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
+  const problem = problemFor(drawn, card.id);
   const answers = can
     ? post(drawn.session, action, options, ' class="cop" data-once') +
       post(
@@ -193,7 +198,7 @@ function factCard(card: Card, drawn: Drawn): string {
     : "";
   const plan = card.planBody ? `<details class="cx" id="card-plan-${card.id}"><summary>Read the whole plan</summary><div class="md">${markdown(card.planBody)}</div></details>` : "";
   const openPull = pull ? `<a class="cxl" href="${hrefOf({ isPull: true, number: pull.number })}">Open the PR</a>` : "";
-  const problem = drawn.problem?.card === card.id ? `<div class="mid gap" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(drawn.problem.words)}</span></div>` : "";
+  const problem = problemFor(drawn, card.id);
   return (
     `<article class="cd cdf" id="card-${card.id}" aria-labelledby="card-q-${card.id}">` +
     kind +
@@ -265,12 +270,14 @@ function gapRow(gap: Gap, session: Session, person: Drawn["person"], now: Date):
 const gapsSection = (gaps: Waiting["gaps"], session: Session, person: Drawn["person"], now: Date) => rowsSection("gaps", "Can't reach", gaps, (gap) => gapRow(gap, session, person, now));
 
 /**
- * One account whose task runs an older saved prompt: its name, what is
- * wrong, and the versions smaller; then what does the job from the row
- * (copy the prompt, open Claude's tasks, start a test). No dismiss: the row
- * is gone once a start reports the current version.
+ * One account that needs its person (#6879): its one symbol and word, the
+ * flag's sentence first, the account's name smaller, then the one press
+ * that puts it right. An older prompt keeps its three (copy the prompt, open
+ * Claude's tasks, start a test); not picking up starts adds the test, which
+ * still goes. No dismiss: the row is gone once what it says is put right.
  */
-function promptRow(account: PromptAccount, session: Session): string {
+function accountRow(account: FlaggedAccount, session: Session): string {
+  const { flag } = account;
   // It lands on Starting agents, where the start shows as a row, refused or not.
   const test = post(
     session,
@@ -279,17 +286,21 @@ function promptRow(account: PromptAccount, session: Session): string {
       `<button class="btn gh sm" type="submit" aria-label="Start a test agent in ${escapeHtml(account.label)}">Start a test agent</button>`,
     " data-once",
   );
-  const tasks = `<a class="btn gh sm" href="${TASKS_URL}" target="_blank" rel="noreferrer">${icon("out")}<span>Claude tasks</span></a>`;
+  const fix = flag.fix.outside
+    ? `<a class="btn gh sm" href="${escapeHtml(flag.fix.href)}" target="_blank" rel="noreferrer">${icon("out")}<span>${escapeHtml(flag.fix.label)}</span></a>`
+    : `<a class="btn gh sm" href="${escapeHtml(flag.fix.href)}" aria-label="${escapeHtml(`${flag.fix.label} for ${account.label}`)}">${escapeHtml(flag.fix.label)}</a>`;
+  const versions = flag.kind === "prompt" ? ` · ${promptWords(promptCurrent(account))}` : "";
+  const presses = flag.kind === "prompt" ? copyPrompt() + fix + test : flag.kind === "silent" ? fix + test : fix;
   return (
-    `<div class="r t top ac" id="prompt-${escapeHtml(accountAnchor(account))}">${status("wt", "Out of date")}` +
-    `<div class="bx"><div class="tt">${escapeHtml(account.label)} · Saved prompt is out of date</div>` +
-    `<div class="mt">${promptWords(promptCurrent(account))}</div></div>` +
-    `<div class="ra">${copyPrompt()}${tasks}${test}</div></div>`
+    `<div class="r t top ac" id="${escapeHtml(accountAnchor(account))}">${flagStatus(flag)}` +
+    `<div class="bx"><div class="tt">${escapeHtml(flag.words)}</div>` +
+    `<div class="mt">${escapeHtml(account.label)}${versions}</div></div>` +
+    `<div class="ra">${presses}</div></div>`
   );
 }
 
-/** "Out-of-date prompt": the reader's accounts whose task needs the new prompt pasted. Nothing when none does. */
-const promptsSection = (accounts: Waiting["prompt"], session: Session) => rowsSection("prompt", "Out-of-date prompt", accounts, (account) => promptRow(account, session));
+/** "Accounts": the reader's accounts that need them. Nothing when none does. */
+const accountsSection = (accounts: Waiting["accounts"], session: Session) => rowsSection("accounts", "Accounts", accounts, (account) => accountRow(account, session));
 
 /**
  * One pull request ready to merge: its title opens it in the console, and the one press, merging or queueing it, is
@@ -297,7 +308,7 @@ const promptsSection = (accounts: Waiting["prompt"], session: Session) => rowsSe
  */
 function mergeRow(pull: PullRow, now: Date): string {
   return (
-    `<div class="r t ac" id="merge-${pull.number}">${status("ok", "Ready to merge")}` +
+    `<div class="r t ac" id="merge-${pull.number}">${status("ok", READY_WORD.ready)}` +
     `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: true, number: pull.number })}">${escapeHtml(pull.title)}</a><div class="mt el">Pull request <span class="mono">#${pull.number}</span> · ${escapeHtml(pull.author)} · ${escapeHtml(agoInline(pull.changedAt, now))}</div></div>` +
     `<div class="ra"><a class="btn gh sm" href="${githubUrl(pull.number, true)}" target="_blank" rel="noreferrer" aria-label="Merge #${pull.number} on GitHub">${icon("out")}<span>Merge on GitHub</span></a></div></div>`
   );
@@ -328,6 +339,6 @@ export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, 
     rowsSection("merge", "Pull requests to merge", data.waiting.merge, (pull) => mergeRow(pull, drawn.now)) +
     rowsSection("agents", "Agents waiting on you", data.waiting.agents, (agent) => agentRow(agent, drawn.now)) +
     gapsSection(data.waiting.gaps, session, drawn.person, drawn.now) +
-    promptsSection(data.waiting.prompt, session);
+    accountsSection(data.waiting.accounts, session);
   return shell("/inbox", session, "Inbox", heading("Inbox"), `${lead}<div class="stack">${waiting}${rest}${others}${folded}</div>`);
 }

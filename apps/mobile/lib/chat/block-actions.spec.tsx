@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { emptyCache, mergeServerRow } from "@repo/chat-core/cache";
 import {
   chatMessagesKey,
+  chatThreadRepliesKey,
   type ChannelCache,
   type RawChatMessage,
 } from "@repo/chat-core/types";
@@ -188,6 +189,51 @@ describe("useBlockActions", () => {
       content: "the real words",
       sender_blocked: false,
     });
+  });
+
+  it("an unblock re-reads an open thread's masked replies through the thread's route (#4451)", async () => {
+    mutations.unblock.mockResolvedValue(undefined);
+    const queryClient = new QueryClient();
+    const repliesKey = chatThreadRepliesKey("chan-1", "root-1");
+    queryClient.setQueryData<ChannelCache>(
+      repliesKey,
+      mergeServerRow(
+        emptyCache(),
+        restRow("r1", BLOCKED, {
+          sender_blocked: true,
+          content: "hidden",
+          thread_root_id: "root-1",
+        }),
+      ),
+    );
+    api.GET.mockResolvedValue(
+      page([
+        restRow("r1", BLOCKED, {
+          content: "the reply",
+          thread_root_id: "root-1",
+        }),
+      ]),
+    );
+    const { result } = renderHook(() => useBlockActions(), {
+      wrapper: wrapperFor(queryClient),
+    });
+
+    await act(() => result.current.unblock(BLOCKED));
+    await flush();
+
+    expect(api.GET).toHaveBeenCalledTimes(1);
+    expect(api.GET).toHaveBeenCalledWith(
+      "/v1/channels/{id}/threads/{rootId}/messages",
+      {
+        params: {
+          path: { id: "chan-1", rootId: "root-1" },
+          query: { limit: MASKED_REFRESH_PAGE_LIMIT },
+        },
+      },
+    );
+    expect(
+      queryClient.getQueryData<ChannelCache>(repliesKey)!.byId["r1"],
+    ).toMatchObject({ content: "the reply", sender_blocked: false });
   });
 
   it("keeps a Realtime write that lands while the re-read is in flight (finding 3)", async () => {

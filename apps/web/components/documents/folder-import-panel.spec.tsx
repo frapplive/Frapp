@@ -25,12 +25,20 @@ vi.mock("next/navigation", async () => ({
 }));
 beforeEach(() => window.history.replaceState(null, "", "/documents"));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useRequestDocumentUploadUrls: () => ({ mutateAsync: mockMint }),
-  useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
-  useInvalidateDocuments: () => mockInvalidate,
-}));
+const putSpy = vi.hoisted(() => ({ calls: [] as Array<Record<string, unknown>> }));
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/hooks")>();
+  return {
+    ...actual,
+    putSignedUpload: (input: Parameters<typeof actual.putSignedUpload>[0]) => {
+      putSpy.calls.push(input as unknown as Record<string, unknown>);
+      return actual.putSignedUpload(input);
+    },
+    useRequestDocumentUploadUrls: () => ({ mutateAsync: mockMint }),
+    useConfirmDocumentUploads: () => ({ mutateAsync: mockConfirm }),
+    useInvalidateDocuments: () => mockInvalidate,
+  };
+});
 
 vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u-1" }));
 
@@ -108,6 +116,7 @@ describe("FolderImportPanel's address (#6157)", () => {
 describe("FolderImportPanel (#2242)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    putSpy.calls = [];
     // The import outlives the panel on purpose; start each test without one.
     setFolderImport("chap-1", null);
     mockMint.mockImplementation(async ({ files }: { files: { filename: string }[] }) => ({
@@ -183,6 +192,13 @@ describe("FolderImportPanel (#2242)", () => {
     ]);
     expect(documents[0]).toMatchObject({ folder: "Governance", document_type: "Bylaws" });
     await waitFor(() => expect(mockInvalidate).toHaveBeenCalledTimes(1));
+    // Each PUT carries the queue's signal, so a dropped file stops uploading,
+    // and a limit sized for the uploads sharing the link (#5402).
+    expect(putSpy.calls).toHaveLength(2);
+    for (const call of putSpy.calls) {
+      expect(call.signal).toBeInstanceOf(AbortSignal);
+      expect(call.timeoutMs).toBeGreaterThan(60_000);
+    }
   });
 
   it("names a file the server refused and retries it", async () => {
