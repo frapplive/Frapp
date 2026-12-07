@@ -4,13 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const route = vi.hoisted(() => ({
   params: {} as Record<string, string | undefined>,
   setParams: vi.fn(),
+  /** The props the screen was last drawn with. */
+  screen: null as Record<string, unknown> | null,
 }));
 
 vi.mock("expo-router", () => ({
   useLocalSearchParams: () => route.params,
   useNavigation: () => ({ setParams: route.setParams }),
 }));
-vi.mock("@/frapp/chat/channel-screen", () => ({ ChannelScreen: () => null }));
+vi.mock("@/frapp/chat/channel-screen", () => ({
+  ChannelScreen: (props: Record<string, unknown>) => {
+    route.screen = props;
+    return null;
+  },
+}));
 vi.mock("@/frapp/ui/states", () => ({ EmptyLine: () => null }));
 
 import NewFrappChannel from "@/app/(app)/(frapp)/x/channel";
@@ -38,11 +45,25 @@ describe("the new Frapp's channel route", () => {
     expect(route.setParams).toHaveBeenCalledWith({ landing: undefined });
   });
 
+  it("opens at the member's place from the swipe, and keeps it once resume is dropped (#7155)", () => {
+    route.params = { channel: "ch1", resume: "1" };
+    act(() => {
+      tree = create(<NewFrappChannel />);
+    });
+    expect(route.screen?.resume).toBe(true);
+    expect(route.setParams).toHaveBeenCalledWith({ resume: undefined });
+    // The param is off the route; the screen still opened as resumed.
+    route.params = { channel: "ch1" };
+    act(() => tree!.update(<NewFrappChannel />));
+    expect(route.screen?.resume).toBe(true);
+  });
+
   it("leaves the route alone for any other open", () => {
     route.params = { channel: "ch1" };
     act(() => {
       tree = create(<NewFrappChannel />);
     });
     expect(route.setParams).not.toHaveBeenCalled();
+    expect(route.screen?.resume).toBe(false);
   });
 });

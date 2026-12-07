@@ -5,7 +5,14 @@ import {
   type ReactNode,
   useState,
 } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  type AccessibilityActionEvent,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
 import { type MenuEntry, useThingMenu } from "./menu";
@@ -69,7 +76,20 @@ type RowProps = {
   menuAs?: "menu" | "sheet";
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
+  /**
+   * Actions a screen reader offers on the row beside its menu's (a rotor
+   * entry on VoiceOver, TalkBack's actions menu), for what a finger does by
+   * a gesture no screen reader can discover: the Chat list's swipe back to
+   * the last conversation (#7155).
+   */
+  spokenActions?: readonly SpokenAction[];
 };
+
+/** A screen-reader action on a row (`spokenActions`). */
+export type SpokenAction = { label: string; onSelect: () => void };
+
+/** Spoken actions are named apart from the menu's, which go by place. */
+const SPOKEN_PREFIX = "spoken-";
 
 /**
  * The compact list row: a lead, a title, one meta line and a trailing
@@ -89,6 +109,7 @@ export function Row({
   menu,
   menuAs = "menu",
   label,
+  spokenActions,
 }: RowProps) {
   const [pressed, setPressed] = useState(false);
   const named = label ?? (meta ? `${title}, ${meta}` : title);
@@ -123,8 +144,11 @@ export function Row({
       menuAs === "sheet" ? <View style={styles.head}>{words}</View> : undefined,
   });
   const pressable = Boolean(onOpen) || thing.has;
+  // Inside a screen-wide swipe (the Chat list's), the release of a slide
+  // that started on the row is the swipe's, never a tap (`lib/swipe-claim.ts`).
+  const open = useGuardedBySwipe(onOpen) ?? undefined;
   const press = {
-    onPress: onOpen,
+    onPress: open,
     onPressIn: () => setPressed(true),
     onPressOut: () => setPressed(false),
     onLongPress: thing.onLongPress,
@@ -144,7 +168,7 @@ export function Row({
           accessibilityRole="button"
           accessibilityLabel={named}
           accessibilityState={{ selected: current || undefined }}
-          {...thing.actions}
+          {...withSpoken(thing.actions, spokenActions)}
           style={styles.main}
           {...press}
         >
@@ -171,6 +195,34 @@ export function Row({
       {thing.node}
     </View>
   );
+}
+
+/** The menu's actions, then the spoken ones. */
+function withSpoken(
+  actions: {
+    accessibilityActions: { name: string; label: string }[];
+    onAccessibilityAction: (event: AccessibilityActionEvent) => void;
+  },
+  spoken: readonly SpokenAction[] | undefined,
+) {
+  if (!spoken || spoken.length === 0) return actions;
+  return {
+    accessibilityActions: [
+      ...actions.accessibilityActions,
+      ...spoken.map((action, index) => ({
+        name: `${SPOKEN_PREFIX}${index}`,
+        label: action.label,
+      })),
+    ],
+    onAccessibilityAction: (event: AccessibilityActionEvent) => {
+      const name = event.nativeEvent.actionName;
+      if (name.startsWith(SPOKEN_PREFIX)) {
+        spoken[Number(name.slice(SPOKEN_PREFIX.length))]?.onSelect();
+      } else {
+        actions.onAccessibilityAction(event);
+      }
+    },
+  };
 }
 
 const styles = StyleSheet.create({

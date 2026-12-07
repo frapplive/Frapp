@@ -147,11 +147,14 @@ describe("the phone's channel list", () => {
     tree = undefined;
   });
 
-  const draw = async (holding = false) => {
+  const draw = async (
+    holding = false,
+    returnTo: { label: string; onSelect: () => void } | null = null,
+  ) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ChannelList onOpen={onOpen} holding={holding} />
+          <ChannelList onOpen={onOpen} holding={holding} returnTo={returnTo} />
         </FrappUi>,
       );
     });
@@ -183,6 +186,32 @@ describe("the phone's channel list", () => {
     ]);
     await press("rides");
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it("offers the swipe back to the last conversation on every row, to a screen reader (#7155)", async () => {
+    const onSelect = vi.fn();
+    await draw(false, { label: "Return to #rides", onSelect });
+    const row = pressables().find(
+      (node) => node.props.accessibilityLabel === "general",
+    )!;
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "spoken-0", label: "Return to #rides" },
+    ]);
+    act(() =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "spoken-0" },
+      }),
+    );
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("offers no such action with nothing to bring back", async () => {
+    await draw();
+    const row = pressables().find(
+      (node) => node.props.accessibilityLabel === "general",
+    )!;
+    expect(row.props.accessibilityActions).toEqual([]);
   });
 
   it("holds its skeleton while launch may still open the last channel (#7153)", async () => {

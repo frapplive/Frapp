@@ -443,6 +443,34 @@ describe("a row", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  it("offers its spoken actions after its menu's, named apart from them (#7155)", async () => {
+    const remove = vi.fn();
+    const back = vi.fn();
+    await draw(
+      <Row
+        title="general"
+        onOpen={() => {}}
+        menu={[{ label: "Remove", icon: "delete", onSelect: remove }]}
+        spokenActions={[{ label: "Return to #rides", onSelect: back }]}
+      />,
+    );
+    const row = pressable("general");
+    expect(row.props.accessibilityActions).toEqual([
+      { name: "0", label: "Remove" },
+      { name: "spoken-0", label: "Return to #rides" },
+    ]);
+    act(() =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "spoken-0" },
+      }),
+    );
+    expect(back).toHaveBeenCalledTimes(1);
+    act(() =>
+      row.props.onAccessibilityAction({ nativeEvent: { actionName: "0" } }),
+    );
+    expect(remove).toHaveBeenCalledTimes(1);
+  });
+
   it("keeps a row's open menu with its item when the list reorders", async () => {
     const people = ["Maya Kim", "Cole Hartman", "Jordan Ellis"];
     const list = (names: string[]) => (
