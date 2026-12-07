@@ -782,9 +782,10 @@ type EventEditorDialogProps = {
   /**
    * Forwarded to the underlying `PanelContent`. `useGatedDialog` splits its
    * contract across `dialogProps` and `contentProps`; `events-page.tsx` owns
-   * `open` while this component owns the content, so without this the revoke
-   * path falls back to Radix's default and refocuses a "New event" trigger that
-   * just went `disabled` — dropping focus to `<body>`.
+   * `open` while this component owns the content, so without this a panel the
+   * gate closed would fall back to the panel's own close-focus, which returns
+   * to the "New event" button that opened it. That button just went
+   * `disabled`, so focus would drop to `<body>` instead of reaching the notice.
    */
   onCloseAutoFocus?: (event: Event) => void;
   mode: "create" | "edit";
