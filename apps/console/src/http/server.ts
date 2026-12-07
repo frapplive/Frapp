@@ -20,6 +20,7 @@ import { countSessions, createSession, endSession, endSessionsOf, findSession, s
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { createQueue } from "../queue.js";
+import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
 import { CHANNELS } from "../hub.js";
@@ -1019,6 +1020,17 @@ export function createApp(options: AppOptions) {
     onAnnounce(live, (change) => {
       if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
     });
+    // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
+    // without a press. The test's check-in announces "agents", which nudges the queue above.
+    setInterval(
+      () =>
+        void sendDueTests({ db, starts, now: now(), log })
+          .then((made) => {
+            if (made.length) announce(live, ["agents"]);
+          })
+          .catch((error: unknown) => log(JSON.stringify({ event: "wake_tests_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }))),
+      WAKE_TICK_MS,
+    ).unref();
   }
   // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
   // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.

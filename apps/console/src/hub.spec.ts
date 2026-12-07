@@ -234,6 +234,8 @@ describe("the account an @Claude runs in", () => {
     promptVersion: 1,
     lastCheckInAt: null,
     silentSince: null,
+    lastTestAt: null,
+    testOut: false,
     signedIn: true,
     refusedFor: null,
     ...more,
@@ -647,6 +649,8 @@ describe("why @Claude cannot answer", () => {
     promptVersion: PROMPT_VERSION,
     lastCheckInAt: null,
     silentSince: null,
+    lastTestAt: null,
+    testOut: false,
     signedIn: true,
     refusedFor: null,
     ...over,
@@ -937,7 +941,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
 
   it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
     const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: STARTS_AN_HOUR - ANSWER_RESERVE, room: ANSWER_RESERVE, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null, signedIn: true, refusedFor: null });
+    const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: STARTS_AN_HOUR - ANSWER_RESERVE, room: ANSWER_RESERVE, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null, lastTestAt: null, testOut: false, signedIn: true, refusedFor: null });
     const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
     expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
     expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);
