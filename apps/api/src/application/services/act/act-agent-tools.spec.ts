@@ -330,6 +330,12 @@ describe('the cards the tool loop may propose', () => {
         title: 'Study night',
         date: '2026-11-20',
         start_time: '19:00',
+        event_shape: {
+          timing: 'timed',
+          end_date: null,
+          tentative: false,
+          calendar_only: false,
+        },
         // Who is invited, by the chapter's names, for the action to look
         // up (#5853): never ids from the model.
         invite: {
@@ -428,5 +434,90 @@ describe('the cards the tool loop may propose', () => {
     // The loop is told never to retry with a member it picked itself (#6625).
     expect(proposalNote(outcomes[0])).toContain('Do not call again');
     expect(proposalNote(outcomes[2])).toContain('a name for it is missing');
+  });
+});
+
+describe('the event shapes create_event takes (#6099)', () => {
+  const propose = async (args: Record<string, unknown>) => {
+    const { named, proposePlanned } = build();
+    const tool = named('create_event');
+    const result = await tool.propose(tool.input.parse(args), context);
+    return { result, proposePlanned };
+  };
+
+  it('asks for a time or a dated timing rather than inventing one', async () => {
+    const { result, proposePlanned } = await propose({
+      name: 'Rush kickoff',
+      date: '2027-01-22',
+    });
+    expect(proposePlanned).not.toHaveBeenCalled();
+    expect(result.card).toBeNull();
+    expect(result.note).toContain('timing all_day');
+    expect(result.note).toContain('Never invent a time');
+  });
+
+  it('refuses a repeat on an event with no time', async () => {
+    const { result, proposePlanned } = await propose({
+      name: 'Study hours',
+      date: '2027-01-22',
+      timing: 'all_day',
+      repeats: 'weekly',
+    });
+    expect(proposePlanned).not.toHaveBeenCalled();
+    expect(result.note).toContain('only a timed event can repeat');
+  });
+
+  it('refuses a last day before the first', async () => {
+    const { result } = await propose({
+      name: 'Greek week',
+      date: '2027-04-09',
+      timing: 'all_day',
+      end_date: '2027-04-05',
+    });
+    expect(result.note).toContain('end_date is before date');
+  });
+
+  it('refuses anyone Required or Optional on an event on the calendar only', async () => {
+    const { result, proposePlanned } = await propose({
+      name: 'Finals week',
+      date: '2027-05-03',
+      timing: 'all_day',
+      calendar_only: true,
+      invite: { required: ['Exec board'], everyone_else: 'optional' },
+    });
+    expect(proposePlanned).not.toHaveBeenCalled();
+    expect(result.note).toContain('on the calendar only');
+    // Leaving a role out is still allowed.
+    const left = await propose({
+      name: 'Finals week',
+      date: '2027-05-03',
+      timing: 'all_day',
+      calendar_only: true,
+      invite: { not_invited: ['Alumni'], everyone_else: 'optional' },
+    });
+    expect(left.proposePlanned).toHaveBeenCalled();
+  });
+
+  it('hands a dated, tentative or calendar-only event over as its shape, with no time', async () => {
+    const { proposePlanned } = await propose({
+      name: 'Formal recruitment begins',
+      date: '2027-01-22',
+      timing: 'all_day',
+      // A time sent with a dated timing is dropped, never half-used.
+      start_time: '09:00',
+      end_date: '2027-01-24',
+      tentative: true,
+      calendar_only: true,
+    });
+    expect(proposePlanned.mock.calls[0][2]).toMatchObject({
+      start_time: null,
+      end_time: null,
+      event_shape: {
+        timing: 'all_day',
+        end_date: '2027-01-24',
+        tentative: true,
+        calendar_only: true,
+      },
+    });
   });
 });

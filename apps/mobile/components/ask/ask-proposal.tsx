@@ -468,7 +468,9 @@ function EventFacts({
   styles: Styles;
 }) {
   const { accentPrimary } = useChapterBranding();
-  const when = actWhenParts(event.start_time, event.end_time);
+  // All day, time TBD, tentative or a guessed end, as the card says it
+  // (#6099).
+  const when = actWhenParts(event.start_time, event.end_time, undefined, event);
   const repeat = actRepeatParts(event.recurrence_rule, event.start_time);
   return (
     <>

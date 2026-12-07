@@ -13600,6 +13600,8 @@ export interface components {
             roles: {
                 [key: string]: "required" | "optional" | "not_invited";
             };
+            /** @description On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`. */
+            calendarOnly?: boolean;
         };
         NewEventSuggestionDto: {
             name: string;
@@ -13630,6 +13632,23 @@ export interface components {
             attendance_from: components["schemas"]["NewEventPointsFromDto"] | null;
             /** @description The repeat the series is made with (the `recurrence_rule` format of `POST /v1/events`), or null for one event. */
             recurrence_rule: string | null;
+            /**
+             * @description How it happens (#6099): `timed`, `all_day` or `time_tbd`, as `POST /v1/events` takes it. A dated one's `start_time` and `end_time` are the midnights around its days in `time_zone`; draw `start_date` and `end_date`. `timed` on a card made before it.
+             * @enum {string}
+             */
+            timing: "timed" | "all_day" | "time_tbd";
+            /** @description A dated event's first day, YYYY-MM-DD. Null when timed. */
+            start_date: string | null;
+            /** @description A dated event's last day, YYYY-MM-DD (its first for one day). Null when timed. */
+            end_date: string | null;
+            /** @description The source hedged: it might not happen. */
+            is_tentative: boolean;
+            /** @description On the calendar only: nobody attends and it is worth no points. `attendance.calendarOnly` agrees. */
+            calendar_only: boolean;
+            /** @description A timed event whose end nobody gave: `end_time` is an hour after the start, and the card says the end was not given. */
+            end_guessed: boolean;
+            /** @description The IANA zone a dated event's days are midnights in: the asking member's. Null on a card made before #6099. */
+            time_zone: string | null;
         };
         AiSuggestionDto: {
             /** Format: uuid */

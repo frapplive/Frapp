@@ -2527,7 +2527,7 @@ describe('AskService', () => {
         expect(one.tools).toEqual(['roster', 'create_task']);
         expect(one.maxCards).toBe(1);
         expect(one.system).toContain('prepare a card');
-        expect((await names(OFFICER, { cards: 'many' })).maxCards).toBe(5);
+        expect((await names(OFFICER, { cards: 'many' })).maxCards).toBe(10);
         // And the prompt says nothing of cards to a member offered none.
         expect((await names(OFFICER, {})).system).not.toContain('card');
       });

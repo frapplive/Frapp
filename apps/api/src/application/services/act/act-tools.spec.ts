@@ -9,6 +9,7 @@ import type { AttendanceService } from '../attendance.service';
 import type { EventService } from '../event.service';
 import type { EventTypeService } from '../event-type.service';
 import { TaskSuggestionKind } from '../ai-suggestion-task-kind';
+import { NewEventSuggestionKind } from '../ai-suggestion-new-event-kind';
 import type { TaskAudienceService } from '../task-audience.service';
 import type { AgentToolContext } from '../ask/agent/agent-tool';
 import { actProposeTools } from './act-agent-tools';
@@ -29,6 +30,7 @@ import {
   JORDAN,
   NOW,
   OFFICER,
+  ZONE,
   audienceOver,
   plan,
   profile,
@@ -1013,6 +1015,14 @@ describe('CreateEventActTool', () => {
         event_type_id: null,
         is_mandatory: false,
         recurrence_rule: null,
+        timing: 'timed',
+        start_date: null,
+        end_date: null,
+        is_tentative: false,
+        calendar_only: false,
+        // No end was said: an hour, and the card says it was not given.
+        end_guessed: true,
+        time_zone: ZONE,
       },
       notes: [],
     });
@@ -1846,5 +1856,213 @@ describe('inviteesLine (#6359)', () => {
     expect(
       inviteesLine({ everyone: 'required', roles: {} }, new Map(), many),
     ).toBeNull();
+  });
+});
+
+describe('event shapes Ask proposes (#6099)', () => {
+  function shapedTool(events: Event[] = []) {
+    return new CreateEventActTool(
+      {
+        findByChapter: jest.fn().mockResolvedValue(events),
+      } as unknown as EventService,
+      {
+        list: jest.fn().mockResolvedValue([]),
+      } as unknown as EventTypeService,
+      audienceOver(),
+      NO_PEOPLE as unknown as ActPeopleResolver,
+    );
+  }
+  const officer = toolContext(['events:create', 'events:update']);
+  const kind = new NewEventSuggestionKind(
+    {} as unknown as EventService,
+    {} as unknown as EventTypeService,
+  );
+
+  /**
+   * The loop's front with `ActService.proposePlanned` reduced to the
+   * action's draft and the kind's `normalizeProposal`: what the card holds.
+   */
+  function cardsFrom(tool: CreateEventActTool) {
+    const stored: Record<string, unknown>[] = [];
+    const [front] = actProposeTools([tool], {
+      proposePlanned: async (
+        _input: unknown,
+        _name: string,
+        planned: ActPlan,
+      ) => {
+        const draft = await tool.draft(planned, officer);
+        if (draft.status === 'draft') {
+          const payload = kind.normalizeProposal(draft.payload);
+          if (payload) stored.push(payload);
+        }
+        return { status: 'refused' } as ActOutcome;
+      },
+    } as unknown as ActService);
+    return { front, stored };
+  }
+
+  it("turns Paul's IFC message into six cards, none of them with an invented time", async () => {
+    const { front, stored } = cardsFrom(shapedTool());
+    const info = (name: string, date: string) => ({
+      name,
+      date,
+      timing: 'all_day',
+      calendar_only: true,
+    });
+    const calls = [
+      info('First day of classes', '2027-01-11'),
+      info('Rush themes and events due to IFC or Greek Dean', '2027-01-12'),
+      {
+        name: 'Meet the Greeks',
+        date: '2027-01-14',
+        start_time: '21:00',
+        location: 'the Union',
+        tentative: true,
+      },
+      info('Formal recruitment begins', '2027-01-22'),
+      info('Bids opened to be extended', '2027-02-05'),
+      info('Formal rush ends', '2027-02-12'),
+    ];
+    const context = {
+      chapterId: CHAPTER,
+      userId: OFFICER,
+      now: NOW,
+      timeZone: ZONE,
+    } as AgentToolContext;
+    for (const call of calls) {
+      await front.propose(front.input.parse(call), context);
+    }
+
+    expect(stored).toHaveLength(6);
+    const dated = stored.filter((card) => card.timing === 'all_day');
+    expect(dated.map((card) => card.start_date)).toEqual([
+      '2027-01-11',
+      '2027-01-12',
+      '2027-01-22',
+      '2027-02-05',
+      '2027-02-12',
+    ]);
+    for (const card of dated) {
+      expect(card).toMatchObject({
+        calendar_only: true,
+        is_tentative: false,
+        point_value: 0,
+        is_mandatory: false,
+        end_guessed: false,
+        attendance: { calendarOnly: true, everyone: 'optional' },
+        attendance_line: 'On the calendar only for everyone',
+      });
+      expect(card.end_date).toBe(card.start_date);
+    }
+    // January 11 in New York: its midnights, as the event route stores them.
+    expect(dated[0]).toMatchObject({
+      start_time: '2027-01-11T05:00:00.000Z',
+      end_time: '2027-01-12T05:00:00.000Z',
+      time_zone: ZONE,
+    });
+    const greeks = stored.find((card) => card.name === 'Meet the Greeks');
+    expect(greeks).toMatchObject({
+      timing: 'timed',
+      start_date: null,
+      start_time: '2027-01-15T02:00:00.000Z',
+      is_tentative: true,
+      calendar_only: false,
+      // No end was given: an hour is shown, and the card says so.
+      end_guessed: true,
+    });
+    expect(String(greeks?.name)).not.toMatch(/unconfirmed|tentative/i);
+  });
+
+  it('runs an all-day event over several days, and keeps a time-TBD one to its day', async () => {
+    const tool = shapedTool();
+    const allDay = await tool.draft(
+      plan({
+        title: 'Greek week',
+        date: '2027-04-05',
+        event_shape: {
+          timing: 'all_day',
+          end_date: '2027-04-09',
+          tentative: false,
+          calendar_only: false,
+        },
+      }),
+      officer,
+    );
+    expect(allDay).toMatchObject({
+      status: 'draft',
+      payload: {
+        timing: 'all_day',
+        start_date: '2027-04-05',
+        end_date: '2027-04-09',
+        start_time: '2027-04-05T04:00:00.000Z',
+        end_time: '2027-04-10T04:00:00.000Z',
+      },
+    });
+    const tbd = await tool.draft(
+      plan({
+        title: 'Bid day',
+        date: '2027-02-05',
+        // A time-TBD event is on one day, whatever was sent.
+        event_shape: {
+          timing: 'time_tbd',
+          end_date: null,
+          tentative: true,
+          calendar_only: false,
+        },
+      }),
+      officer,
+    );
+    expect(tbd).toMatchObject({
+      payload: {
+        timing: 'time_tbd',
+        start_date: '2027-02-05',
+        end_date: '2027-02-05',
+        is_tentative: true,
+      },
+    });
+  });
+
+  it('sends back days the event route would refuse', async () => {
+    expect(
+      await shapedTool().draft(
+        plan({
+          title: 'Greek week',
+          date: '2027-04-09',
+          event_shape: {
+            timing: 'all_day',
+            end_date: '2027-04-05',
+            tentative: false,
+            calendar_only: false,
+          },
+        }),
+        officer,
+      ),
+    ).toEqual({ status: 'unclear', missing: 'date' });
+  });
+
+  it('keeps only who is left out on an event on the calendar only', async () => {
+    const draft = await shapedTool().draft(
+      plan({
+        title: 'Finals week',
+        date: '2027-05-03',
+        required: true,
+        event_shape: {
+          timing: 'all_day',
+          end_date: null,
+          tentative: false,
+          calendar_only: true,
+        },
+      }),
+      officer,
+    );
+    expect(draft).toMatchObject({
+      payload: {
+        calendar_only: true,
+        is_mandatory: false,
+        point_value: 0,
+        points_from: null,
+        attendance: { calendarOnly: true, everyone: 'optional', roles: {} },
+      },
+    });
   });
 });

@@ -734,7 +734,9 @@ type ProposedEvent = NonNullable<AiSuggestion["new_event"]>;
  * with the weekday and the day, then the whole date over the times.
  */
 function EventWhen({ event }: { event: ProposedEvent }) {
-  const when = actWhenParts(event.start_time, event.end_time);
+  // All day, time TBD, tentative or a guessed end, as the card says it
+  // (#6099).
+  const when = actWhenParts(event.start_time, event.end_time, undefined, event);
   if (!when) return null;
   return (
     <div className="flex items-center gap-3">
@@ -1042,6 +1044,8 @@ function ActCard({
             is_mandatory: event.is_mandatory,
             // Who the card invites, as the form's Who's coming (#5853).
             ...(event.attendance ? attendanceToWire(event.attendance) : {}),
+            // On the calendar only (#6099), as the form's Who's coming.
+            calendar_only: event.calendar_only === true,
             event_type_id: event.event_type_id ?? null,
           }
         : null,
@@ -1334,6 +1338,21 @@ function ActCard({
         initialStartAt={isoToLocalInput(event.start_time)}
         initialEndAt={isoToLocalInput(event.end_time)}
         initialRepeatRule={event.recurrence_rule}
+        // A dated proposal opens on its days (#6099).
+        initialDated={
+          event.timing && event.timing !== "timed" && event.start_date
+            ? {
+                timing: event.timing,
+                startDate: event.start_date,
+                endDate:
+                  event.end_date && event.end_date !== event.start_date
+                    ? event.end_date
+                    : "",
+                tentative: event.is_tentative === true,
+              }
+            : null
+        }
+        initialTentative={event.is_tentative === true}
         keptDraft={`ask-event:${suggestion.id}`}
         onCreated={recordMadeEvent}
         onSaved={() => undefined}

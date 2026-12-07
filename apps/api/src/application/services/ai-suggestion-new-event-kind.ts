@@ -9,6 +9,9 @@ import {
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   MAX_REPEAT_RULE_LENGTH,
+  eventDatesProblem,
+  isEventTiming,
+  type EventTiming,
   EVENT_ATTENDANCE_STATUSES,
   POINTS_ADJUSTMENT_MAX,
   eventOthersInvited,
@@ -31,6 +34,7 @@ import type {
 } from './ai-suggestion-kinds';
 import { EventService } from './event.service';
 import { EventTypeService } from './event-type.service';
+import { validTimeZone } from '#domain/utils/zoned-time';
 
 /** An event proposal is stale by the next day (the acting agent, #718). */
 const NEW_EVENT_SUGGESTION_EXPIRY_DAYS = 1;
@@ -90,6 +94,31 @@ export interface NewEventSuggestionPayload {
    * format), or null for one event.
    */
   recurrence_rule: string | null;
+  /**
+   * How it happens (#6099): at a time, all day, or on a day whose time is
+   * TBD. `timed` on a card made before it. A dated one's `start_time` and
+   * `end_time` are the member's midnights around its days, as
+   * `POST /v1/events` stores them; the card draws its days.
+   */
+  timing: EventTiming;
+  /** A dated event's first day, `YYYY-MM-DD`; null when timed. */
+  start_date: string | null;
+  /** A dated event's last day (its first for one day); null when timed. */
+  end_date: string | null;
+  /** The source hedges: it might not happen (`is_tentative`). */
+  is_tentative: boolean;
+  /** Information only: on the calendar, nobody attends (`calendar_only`). */
+  calendar_only: boolean;
+  /**
+   * A timed event the source gave no end for: `end_time` is an hour after
+   * the start, and the card says it was not given (#6099).
+   */
+  end_guessed: boolean;
+  /**
+   * The zone a dated event's days are midnights in: the asking member's.
+   * Confirm creates it in that zone. Null on a card made before #6099.
+   */
+  time_zone: string | null;
 }
 
 interface NewEventPointsFrom {
@@ -162,6 +191,19 @@ function attendanceOrNull(value: unknown): EventAttendanceDraft | null {
       if (read && PERSON_KEY.test(key)) people[key.toLowerCase()] = read;
     }
   }
+  // On the calendar only (#6099): nobody attends, so only Not invited holds.
+  if (raw.calendarOnly === true) {
+    const left = (entries: Record<string, EventAttendanceStatus>) =>
+      Object.fromEntries(
+        Object.entries(entries).filter(([, s]) => s === 'not_invited'),
+      );
+    return {
+      calendarOnly: true,
+      everyone: 'optional',
+      roles: left(roles),
+      people: left(people),
+    };
+  }
   return { everyone, roles, people };
 }
 
@@ -186,6 +228,37 @@ function ruleOrNull(value: unknown): string | null {
     isRepeatRule(value)
     ? value
     : null;
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function dayOrNull(value: unknown): string | null {
+  return typeof value === 'string' && DAY.test(value) ? value : null;
+}
+
+/** An IANA zone name as stored, or null. */
+function zoneOrNull(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 64) return null;
+  return validTimeZone(value) === value ? value : null;
+}
+
+/**
+ * The timing fields, consistent: a dated shape keeps only real days that
+ * `eventDatesProblem` accepts, and anything else reads as timed.
+ */
+function shapeOf(
+  input: Record<string, unknown>,
+): Pick<NewEventSuggestionPayload, 'timing' | 'start_date' | 'end_date'> {
+  const timing = isEventTiming(input.timing) ? input.timing : 'timed';
+  if (timing === 'timed') {
+    return { timing, start_date: null, end_date: null };
+  }
+  const start = dayOrNull(input.start_date);
+  const end = dayOrNull(input.end_date) ?? start;
+  if (!start || !end || eventDatesProblem(timing, start, end)) {
+    return { timing: 'timed', start_date: null, end_date: null };
+  }
+  return { timing, start_date: start, end_date: end };
 }
 
 function text(value: unknown, max: number): string | null {
@@ -231,6 +304,11 @@ export function readNewEventPayload(
     invitees_line: text(payload.invitees_line, INVITEES_LINE_MAX),
     attendance_from: pointsFromOrNull(payload.attendance_from),
     recurrence_rule: ruleOrNull(payload.recurrence_rule),
+    ...shapeOf(payload),
+    is_tentative: payload.is_tentative === true,
+    calendar_only: payload.calendar_only === true,
+    end_guessed: payload.end_guessed === true,
+    time_zone: zoneOrNull(payload.time_zone),
   };
 }
 
@@ -246,6 +324,12 @@ export const NEW_EVENT_CHANGE_FIELDS: ChangeFieldSpec = {
   event_type_id: 'id',
   is_mandatory: 'boolean',
   recurrence_rule: 'text',
+  // How it happens (#6099).
+  timing: 'text',
+  start_date: 'text',
+  end_date: 'text',
+  is_tentative: 'boolean',
+  calendar_only: 'boolean',
   // Who is invited: null on every side is the whole chapter. A proposal
   // carries none today (set in the form); a proposal that does is compared.
   required_role_ids: 'ids',
@@ -326,6 +410,11 @@ export function savedEventChangeView(event: Event): ChangeView {
     event_type_id: event.event_type_id,
     is_mandatory: event.is_mandatory,
     recurrence_rule: event.recurrence_rule,
+    timing: event.timing,
+    start_date: event.start_date,
+    end_date: event.end_date,
+    is_tentative: event.is_tentative,
+    calendar_only: event.calendar_only,
     required_role_ids: event.required_role_ids,
     optional_role_ids: event.optional_role_ids,
     excluded_role_ids: event.excluded_role_ids,
@@ -403,7 +492,15 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
       invitees_line: text(input.invitees_line, INVITEES_LINE_MAX),
       attendance_from: pointsFromOrNull(input.attendance_from),
       recurrence_rule: ruleOrNull(input.recurrence_rule),
+      ...shapeOf(input),
+      is_tentative: input.is_tentative === true,
+      calendar_only: input.calendar_only === true,
+      end_guessed: false,
+      time_zone: zoneOrNull(input.time_zone),
     };
+    event.end_guessed = event.timing === 'timed' && input.end_guessed === true;
+    // A dated event repeats only once it has a time (`EventService.create`).
+    if (event.timing !== 'timed') event.recurrence_rule = null;
     // Never from a proposal: only the member's accept names an event made.
     return { ...event };
   }
@@ -440,6 +537,8 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
       const end = instantOrNull(edits.end_time);
       if (!end) throw new BadRequestException('Pick when it ends.');
       next.end_time = end;
+      // Picked on the card: no longer a guess.
+      next.end_guessed = false;
     }
     if (has('point_value')) {
       const points = pointsOrNull(edits.point_value);
@@ -524,34 +623,48 @@ export class NewEventSuggestionKind implements AiSuggestionKindHandler {
     // Who it invites, as the event form would send it. A card from before
     // #5853 has no list: everyone, as `is_mandatory` says.
     const wire = event.attendance ? attendanceToWire(event.attendance) : null;
-    const created = await this.events.create({
-      chapter_id: input.chapterId,
-      created_by: input.userId,
-      name: event.name,
-      description: event.description,
-      location: event.location,
-      start_time: event.start_time,
-      end_time: event.end_time,
-      is_mandatory: wire ? wire.is_mandatory : event.is_mandatory,
-      ...(wire
-        ? {
-            required_role_ids: wire.required_role_ids,
-            optional_role_ids: wire.optional_role_ids,
-            excluded_role_ids: wire.excluded_role_ids,
-            required_user_ids: wire.required_user_ids,
-            optional_user_ids: wire.optional_user_ids,
-            excluded_user_ids: wire.excluded_user_ids,
-            // Always said: the server and its event service ship together.
-            others_invited: wire.others_invited,
-          }
-        : {}),
-      ...(event.point_value === null ? {} : { point_value: event.point_value }),
-      ...(typeId === null ? {} : { event_type_id: typeId }),
-      ...(event.recurrence_rule === null
-        ? {}
-        : { recurrence_rule: event.recurrence_rule }),
-      // Never a chat card (no `channel_id`).
-    });
+    const created = await this.events.create(
+      {
+        chapter_id: input.chapterId,
+        created_by: input.userId,
+        name: event.name,
+        description: event.description,
+        location: event.location,
+        // A dated one is sent as its days, and the event route works out its
+        // instants in the zone it was proposed in (#6099).
+        ...(event.timing === 'timed'
+          ? { start_time: event.start_time, end_time: event.end_time }
+          : {
+              timing: event.timing,
+              start_date: event.start_date,
+              end_date: event.end_date,
+            }),
+        ...(event.is_tentative ? { is_tentative: true } : {}),
+        ...(event.calendar_only ? { calendar_only: true } : {}),
+        is_mandatory: wire ? wire.is_mandatory : event.is_mandatory,
+        ...(wire
+          ? {
+              required_role_ids: wire.required_role_ids,
+              optional_role_ids: wire.optional_role_ids,
+              excluded_role_ids: wire.excluded_role_ids,
+              required_user_ids: wire.required_user_ids,
+              optional_user_ids: wire.optional_user_ids,
+              excluded_user_ids: wire.excluded_user_ids,
+              // Always said: the server and its event service ship together.
+              others_invited: wire.others_invited,
+            }
+          : {}),
+        ...(event.point_value === null
+          ? {}
+          : { point_value: event.point_value }),
+        ...(typeId === null ? {} : { event_type_id: typeId }),
+        ...(event.recurrence_rule === null
+          ? {}
+          : { recurrence_rule: event.recurrence_rule }),
+        // Never a chat card (no `channel_id`).
+      },
+      event.time_zone,
+    );
     return { resultId: created.id };
   }
 }

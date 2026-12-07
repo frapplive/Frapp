@@ -36,6 +36,8 @@ import {
   type TaskProofKind,
   type TaskSuggestionAudience,
   EVENT_ATTENDANCE_STATUSES,
+  EVENT_TIMINGS,
+  type EventTiming,
   type EventAttendanceStatus,
 } from '@repo/validation';
 import {
@@ -653,6 +655,11 @@ export class NewEventAttendanceDto {
       'Each role (by id) set apart from `everyone`, with its status. A tier is listed as its roles.',
   })
   roles: Record<string, EventAttendanceStatus>;
+  @ApiPropertyOptional({
+    description:
+      'On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`.',
+  })
+  calendarOnly?: boolean;
 }
 
 /** An event the acting agent proposes to create (#718). */
@@ -742,6 +749,53 @@ export class NewEventSuggestionDto {
       'The repeat the series is made with (the `recurrence_rule` format of `POST /v1/events`), or null for one event.',
   })
   recurrence_rule: string | null;
+
+  @ApiProperty({
+    enum: EVENT_TIMINGS,
+    description:
+      "How it happens (#6099): `timed`, `all_day` or `time_tbd`, as `POST /v1/events` takes it. A dated one's `start_time` and `end_time` are the midnights around its days in `time_zone`; draw `start_date` and `end_date`. `timed` on a card made before it.",
+  })
+  timing: EventTiming;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "A dated event's first day, YYYY-MM-DD. Null when timed.",
+  })
+  start_date: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "A dated event's last day, YYYY-MM-DD (its first for one day). Null when timed.",
+  })
+  end_date: string | null;
+
+  @ApiProperty({
+    description: 'The source hedged: it might not happen.',
+  })
+  is_tentative: boolean;
+
+  @ApiProperty({
+    description:
+      'On the calendar only: nobody attends and it is worth no points. `attendance.calendarOnly` agrees.',
+  })
+  calendar_only: boolean;
+
+  @ApiProperty({
+    description:
+      'A timed event whose end nobody gave: `end_time` is an hour after the start, and the card says the end was not given.',
+  })
+  end_guessed: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The IANA zone a dated event's days are midnights in: the asking member's. Null on a card made before #6099.",
+  })
+  time_zone: string | null;
 }
 
 export class AiSuggestionSourceDto {

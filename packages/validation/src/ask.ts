@@ -35,8 +35,8 @@ export const ASK_HISTORY_MAX_TURNS = 6;
 /** An earlier answer is cut to this before it is sent back. */
 export const ASK_HISTORY_ANSWER_MAX_LENGTH = 2000;
 
-/** The most cards one answer can come with. */
-export const ASK_PROPOSALS_MAX = 5;
+/** The most cards one answer can come with (Paul, 2026-11-25, #6099). */
+export const ASK_PROPOSALS_MAX = 10;
 
 /**
  * One earlier turn of the conversation: what the member typed, and what
