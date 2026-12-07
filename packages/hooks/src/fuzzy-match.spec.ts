@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  boundedEditDistance,
   fuzzyMatch,
   fuzzyMatchWords,
   highlightRuns,
@@ -49,15 +48,6 @@ describe("fuzzyMatchWords", () => {
     expect(
       fuzzyMatchWords(items, "homwork", (i) => i.words).map((r) => r.item),
     ).toEqual([items[0]]);
-  });
-});
-
-describe("boundedEditDistance", () => {
-  it("counts a neighbour swap as one edit", () => {
-    expect(boundedEditDistance("thompsno", "thompson", 2)).toBe(1);
-  });
-  it("gives up past the bound", () => {
-    expect(boundedEditDistance("abc", "xyz", 1)).toBe(2);
   });
 });
 

@@ -9,6 +9,7 @@ import {
   type InviteParams,
 } from "@/lib/onboarding/invite-token";
 import { useAuthGateDestination } from "@/lib/onboarding/use-auth-gate";
+import { peekPendingCheckIn } from "@/lib/events/pending-check-in";
 
 /**
  * Pin the group's anchor to sign-in.
@@ -101,6 +102,23 @@ export default function AuthLayout() {
   // is marked complete, staying on s03 would strand them (the #957 finding).
   if (DELIBERATE_AUTH_ROUTES.includes(pathname)) {
     return <Stack screenOptions={{ headerShown: false }} />;
+  }
+
+  // A check-in link that sent a signed-out member to sign-in (#4767): open it
+  // now instead of home. The check-in screen clears it when it opens. Only
+  // straight from sign-in: welcome and the chapter wizard end with their own
+  // navigation home, which would replace the check-in a moment after it
+  // opened, so a member who had either ahead scans again.
+  const pendingCheckIn = pathname === "/sign-in" ? peekPendingCheckIn() : null;
+  if (pendingCheckIn) {
+    return (
+      <Redirect
+        href={{
+          pathname: "/check-in",
+          params: { event: pendingCheckIn.eventId, t: pendingCheckIn.token },
+        }}
+      />
+    );
   }
 
   return <Redirect href="/" />;

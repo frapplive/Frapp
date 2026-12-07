@@ -16,10 +16,8 @@ import {
 } from "@repo/chat-core/block-copy";
 import { FORWARDED_LABEL } from "@repo/chat-core/forwarded";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
-import {
-  emojiFromActionType,
-  type ChatMessage,
-} from "@repo/chat-core/types";
+import { reactedByLabel } from "@repo/chat-core/reactors";
+import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
 import { size } from "@repo/theme/tokens";
 import { useMentionChips } from "@repo/hooks/mention-chips";
@@ -478,8 +476,10 @@ function Reactions({
   picking: boolean;
   onPickingChange: (open: boolean) => void;
 }) {
-  // Keyed by the stored action (`reaction:` and the emoji), as today's chips read them.
-  const entries = Object.entries(message.reactions).flatMap(
+  // Keyed by the stored action (`reaction:` and the emoji), as today's chips
+  // read them, after the viewer's block list: a blocked member's reaction is
+  // neither counted nor named (#2632).
+  const entries = Object.entries(kit.reactionsOf(message)).flatMap(
     ([action, users]) => {
       const emoji = emojiFromActionType(action);
       return emoji && users.length > 0 ? [[emoji, users] as const] : [];
@@ -493,7 +493,8 @@ function Reactions({
         return (
           <HoverWord
             key={emoji}
-            word={users.map((id) => kit.nameOf(id)).join(", ")}
+            // "Reacted with 👍 by You, Alex Brandt and 3 others" (#6627).
+            word={reactedByLabel(emoji, users, kit.viewerId, kit.nameOf)}
           >
             <button
               type="button"

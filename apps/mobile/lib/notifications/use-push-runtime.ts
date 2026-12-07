@@ -93,7 +93,7 @@ import {
   switchToPushChapter,
   type PushChapterSwitch,
 } from "./push-chapter-switch";
-import { settleChatLaunch } from "@/lib/chat/last-channel";
+import { standAsideForTap } from "@/lib/chat/last-channel";
 import { useLaunchHold } from "@/lib/launch/launch-gate";
 import {
   clearStoredPushTokenRow,
@@ -260,9 +260,9 @@ export function usePushRuntime(): void {
   ]);
 
   const handleResponse = useCallback((response: PushNotificationResponse) => {
-    // A tap decides where the member goes, so chat home's launch jump to the
-    // last channel stands aside (`lib/chat/last-channel.ts`).
-    settleChatLaunch();
+    // A tap decides where the member goes, so the launch jump to the last
+    // channel stands aside, in either Frapp (`lib/chat/last-channel.ts`).
+    standAsideForTap();
     const data = response.notification.request.content.data;
     const identifier = response.notification.request.identifier;
     const decision = excuseDecisionFrom(response);
