@@ -2093,8 +2093,8 @@ function ChannelThreadScreen() {
           onOpenThread={canThreadHere ? openThread : undefined}
           threadUnread={threadUnread[item.message.id] ?? 0}
           memberAvatarFor={memberAvatarFor}
-          // Nothing in the audit log or an archived conversation takes a
-          // card's answer or Close (#5388).
+          // Nothing in an archived conversation takes a card's answer or
+          // Close (#5388).
           takesAnswers={postCapability.takesCardAnswers}
         />
       );

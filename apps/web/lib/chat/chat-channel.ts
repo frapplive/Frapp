@@ -51,6 +51,12 @@ export interface ChatChannel {
    */
   is_audit_log?: boolean;
   /**
+   * When a group DM everyone else left was archived (#348); its cards take no
+   * answers (`channelTakesCardAnswers`). The channel list leaves archived
+   * channels out, so a row read from it carries `null`.
+   */
+  archived_at?: string | null;
+  /**
    * Always formal (#3787): everyone sees the channel in the formal display.
    * The shell copies it into `@repo/chat-core/density` for every row.
    */

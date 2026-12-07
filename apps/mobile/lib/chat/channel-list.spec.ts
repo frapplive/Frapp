@@ -480,7 +480,7 @@ describe("the audit log", () => {
       isReadOnly: true,
       isArchived: false,
       isAuditLog: true,
-      takesCardAnswers: false,
+      takesCardAnswers: true,
     });
   });
 });

@@ -239,7 +239,13 @@ describe("FormCard on the phone (#3926 step 3)", () => {
     });
     expect(button(tree, "Fill out")!.props.disabled).toBe(true);
     expect(button(tree, "Close form")).toBeUndefined();
-    // A closed form's View only reads, so it still opens.
+    // A member's own answers, and a closed form's View, still open to be read.
+    own.data = { answers: { q1: "Sam" }, updated_at: "2026-11-13T00:00:00Z" };
+    expect(
+      button(render(form(), { takesAnswers: false }), "Edit your answers")!
+        .props.disabled,
+    ).toBe(false);
+    own.data = null;
     const closed = render(form({ closed_at: "2026-11-12T00:00:00Z" }), {
       takesAnswers: false,
     });

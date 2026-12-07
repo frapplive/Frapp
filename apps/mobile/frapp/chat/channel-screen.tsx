@@ -507,10 +507,11 @@ function Conversation({
       discard: (message) => void discard(message.client_message_id),
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
-      act: !takesAnswers
-        ? null
-        : (message, actionType, payload) =>
-            void answer(message.id, actionType, payload),
+      act:
+        capability.isAuditLog || !takesAnswers
+          ? null
+          : (message, actionType, payload) =>
+              void answer(message.id, actionType, payload),
       memberCount,
       openActions,
       heldId,
@@ -526,6 +527,7 @@ function Conversation({
       toggleReaction,
       retry,
       discard,
+      capability.isAuditLog,
       takesAnswers,
       answer,
       memberCount,

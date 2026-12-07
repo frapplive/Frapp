@@ -8,16 +8,13 @@ import { SERVER_MESSAGE_COPY } from "./error-copy";
 describe("channelTakesCardAnswers (#5388)", () => {
   it("takes answers in an ordinary channel", () => {
     expect(channelTakesCardAnswers({})).toBe(true);
-    expect(
-      channelTakesCardAnswers({ is_audit_log: false, archived_at: null }),
-    ).toBe(true);
+    expect(channelTakesCardAnswers({ archived_at: null })).toBe(true);
   });
 
-  it("takes none in an archived conversation or the audit log", () => {
+  it("takes none in an archived conversation", () => {
     expect(
       channelTakesCardAnswers({ archived_at: "2026-11-17T00:00:00.000Z" }),
     ).toBe(false);
-    expect(channelTakesCardAnswers({ is_audit_log: true })).toBe(false);
   });
 });
 

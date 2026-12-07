@@ -71,9 +71,9 @@ export interface ChatCardFrameProps {
   onJumpToParent?: () => void;
   /**
    * Whether the conversation takes a card's answers and its Close
-   * (`channelTakesCardAnswers` in `@repo/validation`): not the audit log or an
-   * archived conversation, where the server refuses both (#5388). Left out,
-   * it does, as on Activity's sheet.
+   * (`channelTakesCardAnswers` in `@repo/validation`): not an archived
+   * conversation, where the server refuses both (#5388). Left out, it does,
+   * as on Activity's sheet.
    */
   takesAnswers?: boolean;
 }

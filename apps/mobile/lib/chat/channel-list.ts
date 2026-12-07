@@ -241,8 +241,8 @@ export interface ChannelPostCapability {
   isAuditLog: boolean;
   /**
    * Whether a card here takes answers and a Close (`channelTakesCardAnswers`
-   * in `@repo/validation`): not the audit log or an archived conversation,
-   * where the server refuses both (#5388).
+   * in `@repo/validation`): not in an archived conversation, where the server
+   * refuses both (#5388).
    */
   takesCardAnswers: boolean;
 }
@@ -279,7 +279,6 @@ export function selectPostCapability(data: unknown): ChannelPostCapability {
       typeof data.archived_at === "string" && data.archived_at.length > 0,
     isAuditLog,
     takesCardAnswers: channelTakesCardAnswers({
-      is_audit_log: isAuditLog,
       archived_at:
         typeof data.archived_at === "string" ? data.archived_at : null,
     }),

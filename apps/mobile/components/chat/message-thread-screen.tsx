@@ -231,8 +231,8 @@ export function MessageThreadScreen({
     () => selectPostCapability(channelQuery.data),
     [channelQuery.data],
   );
-  // A card in the audit log or an archived conversation takes no answer or
-  // Close (#5388): the server refuses both there.
+  // A card in an archived conversation takes no answer or Close (#5388): the
+  // server refuses both there.
   const takesAnswers = postCapability.takesCardAnswers;
   const canReply = channelAllowsThreadReplies({
     can_post: postCapability.canPost,

@@ -724,10 +724,11 @@ export function Conversation({
         message.id === receipt?.messageId ? receipt.status : null,
       // Nothing in the audit log or an archived conversation is answered
       // (the server refuses it too, #5388).
-      act: !takesAnswers
-        ? null
-        : (message, actionType, payload) =>
-            void answer(message.id, actionType, payload),
+      act:
+        isAuditLog || !takesAnswers
+          ? null
+          : (message, actionType, payload) =>
+              void answer(message.id, actionType, payload),
       memberCount: readers,
       albumOfferOf: (message) =>
         message.id === albumOffer?.anchorId ? albumOffer.kit : null,
@@ -752,6 +753,7 @@ export function Conversation({
       openThread,
       jumpTo,
       receipt,
+      isAuditLog,
       takesAnswers,
       answer,
       readers,

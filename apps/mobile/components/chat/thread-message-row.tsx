@@ -159,8 +159,8 @@ export interface ThreadMessageRowProps {
   memberAvatarFor?: (userId: string) => string | null;
   /**
    * Whether the conversation takes a card's answers and its Close
-   * (`channelTakesCardAnswers`): not the audit log or an archived
-   * conversation (#5388). Defaults to `true`.
+   * (`channelTakesCardAnswers`): not an archived conversation (#5388).
+   * Defaults to `true`.
    */
   takesAnswers?: boolean;
 }

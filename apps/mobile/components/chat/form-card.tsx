@@ -115,8 +115,9 @@ export function FormCard(props: FormCardProps) {
           label={action.label}
           variant={action.done ? "secondary" : "primary"}
           // Answering is a write the server refuses in an archived
-          // conversation (#5388); a closed form's View only reads.
-          disabled={!canOpen || (!takesAnswers && !closed)}
+          // conversation (#5388). A closed form's View, and a member's own
+          // answers, still open to be read.
+          disabled={!canOpen || (!takesAnswers && !closed && !action.done)}
           accessibilityHint={
             isConfirmed ? undefined : "Opens once the form has posted."
           }

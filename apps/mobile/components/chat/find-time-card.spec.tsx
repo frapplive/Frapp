@@ -272,6 +272,15 @@ describe("FindTimeCard on the phone (#6335)", () => {
     ).toHaveLength(0);
   });
 
+  // #5388: an archived conversation refuses the link after the event is made,
+  // so it offers no Schedule, answer or Close there.
+  it("offers no Schedule, answer or Close where the conversation takes no answers", () => {
+    const tree = render(card([], {}, VIEWER), { takesAnswers: false });
+    expect(buttons(tree, /^Schedule /)).toHaveLength(0);
+    expect(answersOf(tree, 0).yes.props.disabled).toBe(true);
+    expect(buttons(tree, /^Close /)).toHaveLength(0);
+  });
+
   it("opens New event filled in from the time, then links the event it makes", async () => {
     const onSchedule = vi.fn(async () => {});
     const tree = render(card([], {}, VIEWER), { onSchedule });
