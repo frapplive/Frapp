@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { checkIn } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
@@ -28,7 +29,20 @@ afterEach(async () => {
 });
 
 /** A console with issues 1 to 9 and, by default, one account that can be started. */
-async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]; hub?: boolean } = {}) {
+async function desk({
+  labels = ["Account A"],
+  hub = false,
+  ids = "in_link",
+}: {
+  labels?: string[];
+  hub?: boolean;
+  /**
+   * What Anthropic answers a start with. "in_link": an id the session's own link carries, as these tests first assumed.
+   * "cse": a `cse_…` id and page, which no session's link carries (what production answers, #7196). "url_only": a `cse_…`
+   * id, and a page carrying the `session_…` id. "none": no id and no page.
+   */
+  ids?: "in_link" | "cse" | "url_only" | "none";
+} = {}) {
   /** How many times the queue said the line moved: what tells open pages to read it again. */
   const told = { changed: 0 };
   const db = await testDatabase();
@@ -40,7 +54,11 @@ async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]
   const fire: Fire = (url, _token, text) => {
     made += 1;
     fired.push({ url, text });
-    return Promise.resolve({ ok: true, sessionId: `session_${String(made).padStart(2, "0")}`, sessionUrl: `https://claude.ai/code/session_${String(made).padStart(2, "0")}` });
+    const n = String(made).padStart(2, "0");
+    if (ids === "none") return Promise.resolve({ ok: true, sessionId: null, sessionUrl: null });
+    if (ids === "cse") return Promise.resolve({ ok: true, sessionId: `cse_${n}`, sessionUrl: `https://claude.ai/code/cse_${n}` });
+    if (ids === "url_only") return Promise.resolve({ ok: true, sessionId: `cse_${n}`, sessionUrl: `https://claude.ai/code/session_${n}` });
+    return Promise.resolve({ ok: true, sessionId: `session_${n}`, sessionUrl: `https://claude.ai/code/session_${n}` });
   };
   // `hub` is said outright, off unless asked for, so nothing here changes with hub-switch.ts `HUB_ENABLED` (#7172).
   const starts = createStarts({ db, fire, key: () => KEY, now: () => clock, hub });
@@ -66,6 +84,21 @@ async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]
       [`mcp-${start}`, connections.get(label?.account_label ?? "") ?? 0, at, issueNumber, `https://claude.ai/code/${label?.session_id ?? ""}`, state],
     );
   };
+  /** Any MCP session, as it stands after a call: whose account, what it checked in on and with which link, and when it began. */
+  const session = async (
+    id: string,
+    { label = "Account A", on = null, state = null, link = null, began = clock }: { label?: string; on?: number | null; state?: string | null; link?: string | null; began?: Date } = {},
+  ) => {
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, working_on, session_link, state, checked_in_at) values ($1, $2, 'claude', $3, $4, $5, $6, $7, $4) " +
+        "on conflict (id) do update set state = excluded.state, working_on = excluded.working_on, session_link = excluded.session_link, last_seen_at = excluded.last_seen_at, checked_in_at = excluded.checked_in_at",
+      [id, connections.get(label) ?? 0, began, clock, on, link, state],
+    );
+  };
+  /** The session calls get_start for a start made in its account. */
+  const took = (start: number, id: string, label = "Account A") => starts.steps(start, { githubId: OWNER.id, label }, id, PROMPT_VERSION);
+  /** The start numbers that hold a slot, with how each one's session was tied (null: no session yet). */
+  const holding = async () => (await queue.runningStarts()).map((one) => [one.start, one.session?.tiedBy ?? null]);
   return {
     db,
     starts,
@@ -74,6 +107,9 @@ async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]
     plan,
     fired,
     checkedIn,
+    session,
+    took,
+    holding,
     tick: (minutes: number) => {
       clock = new Date(clock.getTime() + minutes * 60_000);
     },
@@ -284,10 +320,11 @@ describe("the start queue", () => {
     for (const number of [1, 2, 3]) placed.push(await plan(number));
     const second = startedId(placed[1] as Placed);
     await checkedIn(second, "working", 2);
-    expect(await queue.runningStarts()).toEqual([
-      { id: startedId(placed[0] as Placed), kind: "plan", issue: 1, title: "Issue 1", account: "Account A", at: NOON, row: placed[0]?.row, session: null },
-      { id: second, kind: "plan", issue: 2, title: "Issue 2", account: "Account A", at: NOON, row: placed[1]?.row, session: `mcp-${second}` },
-      { id: startedId(placed[2] as Placed), kind: "plan", issue: 3, title: "Issue 3", account: "Account A", at: NOON, row: placed[2]?.row, session: null },
+    const [first, , third] = placed.map((one) => startedId(one as Placed));
+    expect((await queue.runningStarts()).map(({ start, issue, title, account, startedAt, row, session }) => ({ start, issue, title, account, startedAt, row, session: session?.id ?? null }))).toEqual([
+      { start: first, issue: 1, title: "Issue 1", account: "Account A", startedAt: NOON, row: placed[0]?.row, session: null },
+      { start: second, issue: 2, title: "Issue 2", account: "Account A", startedAt: NOON, row: placed[1]?.row, session: `mcp-${second}` },
+      { start: third, issue: 3, title: "Issue 3", account: "Account A", startedAt: NOON, row: placed[2]?.row, session: null },
     ]);
     // One done: it holds no slot, in the list as in the count.
     await checkedIn(second, "done", 2);
@@ -612,6 +649,174 @@ describe("the start queue", () => {
     await checkedIn(first[2] ?? 0, "working", 3);
     await queue.runOnce();
     expect(fired.map((one) => JSON.parse(one.text).issue)).toContain(7);
+  });
+
+  describe("which session a start became (#7196)", () => {
+    const LINK = "https://claude.ai/code/session_01XYZ";
+
+    it("frees a finished plan's slot though Anthropic's id for the start (cse_…) is nowhere in the session's link (session_…)", async () => {
+      const { db, queue, plan, fired, session, took, holding } = await desk({ ids: "cse" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      // No session of it has reached the console: it holds its slot, and says until when.
+      expect(await queue.runningStarts()).toMatchObject([{ start: first, kind: "plan", issue: 1, account: "Account A", session: null, why: "No session of it has reached the console yet. It holds its slot until 19:00Z." }]);
+      // Its session reads its steps and checks in with its own link: tied by get_start, and still running.
+      await took(first, "mcp-a");
+      await session("mcp-a", { on: 1, state: "working", link: LINK });
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      expect(await queue.runningStarts()).toMatchObject([{ start: first, session: { tiedBy: "get_start", state: "working" }, why: "Its session last called at 17:00Z and has not stopped (working)." }]);
+      // A plan's steps end at waiting_for_review: the slot frees on the next pass.
+      await session("mcp-a", { on: 1, state: "waiting_for_review", link: LINK });
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+      expect(await holding()).toEqual([[first + 1, null]]);
+    });
+
+    it("frees a finished build's slot when Anthropic answered with no id at all, and its session never called get_start", async () => {
+      const { db, queue, plan, starts, fired, session, holding } = await desk({ ids: "none" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const posted = await starts.planPosted(1, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" });
+      const build = startedId(await queue.add({ kind: "build", issue: 1, plan: posted, account: null, by: owner }));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      // Tied by its account and its issue alone. A build waiting for review still watches its pull request: it keeps the slot.
+      await session("mcp-a", { on: 1, state: "waiting_for_review", link: LINK });
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      expect(await holding()).toEqual([[build, "account_and_issue"]]);
+      await session("mcp-a", { on: 1, state: "done", link: LINK });
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+    });
+
+    it("ties a session by the session_… id its link shares with the page Anthropic answered with, whatever the start's own id", async () => {
+      const { db, queue, plan, fired, session, holding } = await desk({ ids: "url_only" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      // It checked in on no issue and never called get_start: only the link ties it. Another host and path around the id still match.
+      await session("mcp-a", { state: "working", link: "https://claude.ai/chat/code/session_01?from=task" });
+      expect(await holding()).toEqual([[first, "link"]]);
+      await session("mcp-a", { state: "done", link: "https://claude.ai/chat/code/session_01?from=task" });
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+    });
+
+    it("lets the newest session decide: one that says done under a new MCP session frees the slot though the one that called get_start never stopped", async () => {
+      const { db, queue, plan, fired, session, took, holding, tick } = await desk({ ids: "cse" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      await took(first, "mcp-a");
+      await session("mcp-a", { on: 1, state: "working", link: LINK });
+      // The connection is opened again: a new MCP session, same account, same issue, and no link this time.
+      tick(5);
+      await session("mcp-b", { on: 1, state: "working" });
+      expect(await holding()).toEqual([[first, "account_and_issue"]]);
+      await session("mcp-b", { on: 1, state: "done" });
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+      expect((await holding()).map(([start]) => start)).toEqual([first + 1]);
+    });
+
+    it("frees the slot when the reconnected session checks in limit_hit and names no issue, as the saved prompt has it do", async () => {
+      const { db, queue, plan, fired, session, took, holding, now } = await desk({ ids: "cse" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      await took(first, "mcp-a");
+      await session("mcp-a", { on: 1, state: "working", link: LINK });
+      await session("mcp-b", { on: 1, state: "working" });
+      await checkIn(db, "mcp-b", { issue: null, branch: null, sessionLink: null, state: "limit_hit" }, now());
+      expect((await db.query<{ working_on: number | null }>("select working_on from console.agent_sessions where id = 'mcp-b'")).rows).toEqual([{ working_on: 1 }]);
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+      expect((await holding()).map(([start]) => start)).toEqual([first + 1]);
+    });
+
+    it("does not tie by account and issue a session whose link names another Claude session than the one that called get_start: a person's own chat on the issue", async () => {
+      const { db, queue, plan, fired, session, took, holding, tick } = await desk({ ids: "cse" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      await took(first, "mcp-a");
+      await session("mcp-a", { on: 1, state: "working", link: LINK });
+      // A chat in the same account checks in on #1, later, and says done: the start's own session still decides.
+      tick(5);
+      await session("chat", { on: 1, state: "done", link: "https://claude.ai/code/session_01OTHER" });
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      expect(await holding()).toEqual([[first, "get_start"]]);
+    });
+
+    it("does not let the session that asked for a start become its session by reading its steps", async () => {
+      const { db, plan, took, holding } = await desk({ ids: "cse" });
+      const start = startedId(await plan(1));
+      // An agent's session asked for it (start_agent), and then reads get_start to see what the plan agent was told.
+      await db.query("update console.agent_starts set by_session = 'asker' where id = $1", [start]);
+      await took(start, "asker");
+      expect((await db.query<{ bound_session: string | null }>("select bound_session from console.agent_starts where id = $1", [start])).rows).toEqual([{ bound_session: null }]);
+      expect(await holding()).toEqual([[start, null]]);
+    });
+
+    it.each(["blocked", "limit_hit", "done"])("frees a build's slot when its session checks in %s", async (state) => {
+      const { db, queue, plan, starts, fired, session, took } = await desk({ ids: "cse" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const posted = await starts.planPosted(1, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" });
+      const build = startedId(await queue.add({ kind: "build", issue: 1, plan: posted, account: null, by: owner }));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      await took(build, "mcp-a");
+      await session("mcp-a", { on: 1, state: "waiting_for_review", link: LINK });
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      await session("mcp-a", { on: 1, state, link: LINK });
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+    });
+
+    it("does not tie by account and issue a session that began before the start, one in another account, or one that began after a later start on the issue", async () => {
+      const { db, queue, fired, session, holding, tick } = await desk({ ids: "cse", labels: ["Account A", "Account B"] });
+      await setAtATime(db, { ...owner, owner: true }, 2, NOON);
+      const inA = { githubId: OWNER.id, label: "Account A" };
+      // A session of the account was already on #1 before any start was made on it.
+      await session("before", { on: 1, state: "working" });
+      tick(1);
+      const first = startedId(await queue.add({ kind: "plan", issue: 1, account: inA, by: owner }));
+      await session("before", { on: 1, state: "done" });
+      // Another account's session on #1 says done.
+      await session("elsewhere", { label: "Account B", on: 1, state: "done" });
+      expect(await holding()).toEqual([[first, null]]);
+      // A second start is made on #1 in the same account: a session that begins after it is the second start's, not the first's.
+      tick(11);
+      const second = startedId(await queue.add({ kind: "plan", issue: 1, account: inA, by: owner }));
+      expect(await queue.add({ kind: "plan", issue: 2, account: inA, by: owner })).toMatchObject({ state: "waiting" });
+      tick(1);
+      await session("later", { on: 1, state: "working" });
+      expect(await holding()).toEqual([
+        [first, null],
+        [second, "account_and_issue"],
+      ]);
+      // A start Anthropic turned away made no session: it does not end the window of the one before it.
+      await db.query(
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, reason, created_at) values ($1, $2, 'Account A', 'plan', 1, $1, $2, 'failed', 'http_429', $3)",
+        [OWNER.id, OWNER.login, new Date(NOON.getTime() + 12.5 * 60_000)],
+      );
+      expect(await holding()).toEqual([
+        [first, null],
+        [second, "account_and_issue"],
+      ]);
+      // It says done: only the later start's slot frees, and the count is the list's length.
+      await session("later", { on: 1, state: "done" });
+      await queue.runOnce();
+      expect(fired).toHaveLength(3);
+      expect(await holding()).toEqual([
+        [first, null],
+        [second + 2, null],
+      ]);
+      expect(await queue.running()).toBe((await queue.runningStarts()).length);
+      expect(await queue.running()).toBe(2);
+    });
   });
 
   it("runs as many at a time as the owner sets", async () => {

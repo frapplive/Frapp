@@ -8,6 +8,7 @@ import {
   ServiceEntryFilters,
   ServiceLeaderboardRow,
 } from '#domain/entities/service-entry.entity';
+import { createKeyCollision } from '../create-key-collision';
 import { SupabaseQueryError } from '../supabase-query-error';
 import {
   fetchCountedPages,
@@ -182,12 +183,16 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
   /**
    * Insert, and translate a hit on `service_entries_chapter_proof_path_key`
    * into "here is the entry that already holds this proof file". The id an
-   * insert names is freshly minted (`ServiceEntryService.create`), and that
-   * index is the table's only other unique key, so a `23505` here means the
+   * insert names is freshly minted (`ServiceEntryService.create`), and the
+   * create key's index is checked first, so any other `23505` here means the
    * path is taken. That happens when two creates for
    * one receipt (a resend after a lost response) race past the service's own
    * lookup. A null re-read means that entry was deleted between the failed
    * insert and the read, and the original error is the honest answer.
+   *
+   * A hit on `idx_service_entries_create_dedupe` instead throws
+   * `CreateKeyTakenError`: the request's idempotency key is already on an
+   * entry, and the service decides whether that entry answers it (#3984).
    */
   async create(data: TablesInsert<'service_entries'>): Promise<ServiceEntry> {
     const { data: created, error } = await this.supabase
@@ -197,6 +202,13 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
       .single();
 
     if (error) {
+      const keyTaken = createKeyCollision(
+        error,
+        'service_entries',
+        data.chapter_id,
+        data.client_message_id,
+      );
+      if (keyTaken) throw keyTaken;
       if (
         error.code === PG_UNIQUE_VIOLATION &&
         data.proof_path &&
@@ -211,6 +223,20 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
       throw new SupabaseQueryError(error);
     }
     return created;
+  }
+
+  async findByClientMessageId(
+    chapterId: string,
+    clientMessageId: string,
+  ): Promise<ServiceEntry | null> {
+    const { data, error } = await this.supabase
+      .from('service_entries')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('client_message_id', clientMessageId)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? null;
   }
 
   async findByProofPath(

@@ -2,6 +2,8 @@ import {
   User,
   UserContact,
   UserDisplayIdentity,
+  UserProfileCorrection,
+  UserProfileCorrectionOutcome,
   UserSharedBirthday,
 } from '../entities/user.entity';
 
@@ -47,6 +49,20 @@ export interface IUserRepository {
     expected: string | null,
     next: string,
   ): Promise<boolean>;
+  /**
+   * An officer's correction of `display_name` and `graduation_year` (#4484),
+   * through the `correct_single_chapter_user_profile` RPC: it locks the live
+   * row, re-checks that the person belongs to no chapter but `chapterId`,
+   * and that they are still in it, and writes the fields present in
+   * `changes`, in one transaction, so an invite redeemed (or a removal) mid-
+   * request can't land between the check and the write. Every outcome but
+   * `'written'` writes nothing; `'missing'` means no live row.
+   */
+  correctSingleChapterProfile(
+    id: string,
+    chapterId: string,
+    changes: UserProfileCorrection,
+  ): Promise<UserProfileCorrectionOutcome>;
   /**
    * Atomically tombstone the user via the `anonymize_user` RPC: scrub PII in
    * place, purge current-state rows (memberships, settings, tokens,

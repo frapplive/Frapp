@@ -490,6 +490,9 @@ describe("an account that does not pick up starts (#7087)", () => {
     const second = await starts.start({ kind: "plan", issue: 2, account: null, by: owner });
     await starts.steps(second.id, { githubId: OWNER.id, label: ADMIN }, "z".repeat(43));
     expect((await db.query<{ taken_at: Date | null }>("select taken_at from console.agent_starts where id = $1", [second.id])).rows[0]?.taken_at).toEqual(clock);
+    // And get_start records which session took a plan (#7196): the start queue frees its slot by it.
+    expect((await db.query<{ bound_session: string | null }>("select bound_session from console.agent_starts where id = $1", [second.id])).rows[0]?.bound_session).toBe("z".repeat(43));
+    expect((await db.query<{ bound_session: string | null }>("select bound_session from console.agent_starts where id = $1", [made.id])).rows[0]?.bound_session).toBeNull();
   });
 
   it("gives back a build that never checked in: its plan waits again, its card opens naming it, and its session is refused", async () => {
@@ -607,6 +610,11 @@ describe("a plan comes before a build", () => {
     expect(await starts.forIssue(1)).toMatchObject([{ kind: "build", byAgent: "Account A", outcome: "started" }]);
     // Its session picks it up (otherwise, ten minutes on, the account would count as not picking up starts: #7087).
     await starts.steps(built.id, { githubId: OWNER.id, label: "Account A" }, "builder");
+    // get_start records the session that took the build, and a session that reconnects and reads its steps again takes it over, unrefused (#7196).
+    const bound = async () => (await db.query<{ bound_session: string | null }>("select bound_session from console.agent_starts where id = $1", [built.id])).rows[0]?.bound_session;
+    expect(await bound()).toBe("builder");
+    expect(await starts.steps(built.id, { githubId: OWNER.id, label: "Account A" }, "builder-again")).toMatchObject({ start: built.id, kind: "build" });
+    expect(await bound()).toBe("builder-again");
     // The plan is spent: a second build needs a new plan.
     clock = new Date(NOON.getTime() + 11 * 60_000);
     await refusal(starts.start({ kind: "build", issue: 1, account: null, by: owner }));
@@ -693,6 +701,11 @@ describe("the tools for starting agents", () => {
     const planned = await run("start_agent", "hub", { issue: 1, kind: "plan" });
     expect(planned).toMatchObject({ kind: "plan", issue: 1, account: "Account A", person: OWNER.login, session_url: "https://claude.ai/code/session_01" });
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, plan: null, account: "Account A", started_by: OWNER.login });
+    // queue_list names the start that holds a slot, and why (#7196): nobody has to read the database to see what is counted.
+    expect(await run("queue_list", "hub")).toMatchObject({
+      running: 1,
+      running_starts: [{ start: planned.start, kind: "plan", issue: 1, account: "Account A", started: NOON.toISOString(), why: expect.stringMatching(/^No session of it has reached the console yet\. It holds its slot until \d\d:\d\dZ\.$/) }],
+    });
 
     // The agent that was started posts its plan: a comment on the issue, under a heading, and a row that waits.
     const posted = await run("post_plan", "planner", { issue: 1, plan: "  Change the one line.\n\nProve it with the test.  " });

@@ -92,6 +92,13 @@ export interface Event {
    */
   check_in_opens_minutes: number;
   /**
+   * The idempotency key of the `POST /v1/events` that made this row (#3984):
+   * a repeat of that create, same chapter and same key, answers with this row
+   * and writes nothing new. `null` on every create that sent none. Optional
+   * only because a row built in code before its insert has none.
+   */
+  client_message_id?: string | null;
+  /**
    * The chapter's event type this was made as (`event_types`, #3730), or
    * `null`. The type only filled in the form: the event's own `point_value`
    * and `is_mandatory` are what count. Deleting the type clears this.
