@@ -8,6 +8,7 @@ import {
   currentSemesterStart,
   dayAfter,
   newSemesterDefaults,
+  SEMESTER_ROLLOVER_PERMISSIONS,
   SEMESTER_SETTINGS_COPY as COPY,
   semesterRolloverOpensOn,
 } from "@repo/validation";
@@ -135,7 +136,7 @@ export function SettingsSemesterTab(props: Props) {
   */
   return (
     <Can
-      permission="semester:rollover"
+      allOf={SEMESTER_ROLLOVER_PERMISSIONS}
       deniedFallback={main}
       offlineFallback={(retry) => (
         <PermissionsOfflineSurface
@@ -183,7 +184,7 @@ function SemesterPage({
           }
         />
         <Can
-          permission="semester:rollover"
+          allOf={SEMESTER_ROLLOVER_PERMISSIONS}
           deniedFallback={null}
           // Inside the group's list, so the offline chip takes a row of its own.
           offlineFallback={(retry) => (

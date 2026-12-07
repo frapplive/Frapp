@@ -381,12 +381,14 @@ describe('MemberService', () => {
           display_name: 'Marcus Reid',
           avatar_url: null,
           role_color: null,
+          title: null,
         },
         {
           user_id: 'user-2',
           display_name: 'Dana Lowe',
           avatar_url: 'signed:chapters/chapter-1/profiles/user-2/a.png',
           role_color: null,
+          title: null,
         },
       ]);
     });
@@ -502,6 +504,7 @@ describe('MemberService', () => {
           display_name: 'Marcus Reid',
           avatar_url: null,
           role_color: null,
+          title: null,
         },
       ]);
     });
@@ -531,6 +534,7 @@ describe('MemberService', () => {
           display_name: '',
           avatar_url: null,
           role_color: null,
+          title: null,
         },
       ]);
     });
@@ -549,6 +553,7 @@ describe('MemberService', () => {
           display_name: 'Marcus Reid',
           avatar_url: null,
           role_color: null,
+          title: null,
         },
       ]);
     });
@@ -590,6 +595,80 @@ describe('MemberService', () => {
         '#6FD08C',
         null,
       ]);
+    });
+
+    it('names each member by their highest-ranked role, tier before display_order, and never by Everyone (#6449)', async () => {
+      mockRepo.findByChapter.mockResolvedValue([
+        memberFixture({
+          id: 'member-1',
+          user_id: 'user-1',
+          chapter_id: 'chapter-1',
+          // Stored uppercase: `role_ids` is not foreign-keyed.
+          role_ids: ['role-floor', 'ROLE-EVENTS', 'role-everyone'],
+        }),
+        memberFixture({
+          id: 'member-2',
+          user_id: 'user-2',
+          chapter_id: 'chapter-1',
+          role_ids: ['role-everyone'],
+        }),
+        memberFixture({
+          id: 'member-3',
+          user_id: 'user-3',
+          chapter_id: 'chapter-1',
+          role_ids: [],
+        }),
+      ]);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-1', display_name: 'Marcus Reid', avatar_url: null },
+        { id: 'user-2', display_name: 'Dana Lowe', avatar_url: null },
+        { id: 'user-3', display_name: 'Sam Ortiz', avatar_url: null },
+      ]);
+      mockRoleRepo.findByChapter.mockResolvedValue([
+        roleFixture({
+          id: 'role-floor',
+          name: 'First Floor',
+          display_order: 0,
+          tier_id: null,
+        }),
+        roleFixture({
+          id: 'role-events',
+          name: 'Events Chair',
+          display_order: 4,
+          tier_id: 'tier-cabinet',
+        }),
+        roleFixture({
+          id: 'role-everyone',
+          name: 'Everyone',
+          display_order: 9,
+          tier_id: null,
+          is_system: true,
+          system_key: 'EVERYONE',
+        }),
+      ]);
+      mockTierRepo.findByChapter.mockResolvedValueOnce([
+        { id: 'tier-cabinet', position: 1 },
+      ]);
+
+      const result = await service.findRosterByChapter('chapter-1');
+
+      expect(result.map((entry) => entry.title)).toEqual([
+        'Events Chair',
+        null,
+        null,
+      ]);
+    });
+
+    it('leaves every title null instead of failing when the roles read fails (#6449)', async () => {
+      mockRepo.findByChapter.mockResolvedValue([memberRow('user-1')]);
+      mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-1', display_name: 'Marcus Reid', avatar_url: null },
+      ]);
+      mockRoleRepo.findByChapter.mockRejectedValue(new Error('timeout'));
+
+      const [entry] = await service.findRosterByChapter('chapter-1');
+
+      expect(entry.title).toBeNull();
     });
   });
 

@@ -59,6 +59,7 @@ vi.mock("@repo/hooks", async () => {
     }),
     useTask: () => ({ data: undefined }),
     useEvent: () => ({ data: undefined, isError: false }),
+    useEventCardEvent: () => ({ data: undefined, isError: false }),
     useAttendance: () => ({ data: undefined }),
     useMyAttendance: () => ({ data: undefined }),
     useCheckIn: () => ({ mutateAsync: vi.fn(), isPending: false }),

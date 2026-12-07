@@ -1,7 +1,7 @@
 "use client";
 
 import { describeLoadFailure } from "@repo/hooks/error-copy";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
 import { replaceAddress } from "@/lib/address/address";
 import { pushSameRouteLink } from "@/lib/address/address-links";
@@ -107,7 +107,7 @@ import {
   settingsSubpageFor,
 } from "@/lib/settings/settings-paths";
 import { useSettingJump } from "@/lib/settings/use-setting-jump";
-import { settingEntryById } from "@repo/hooks/settings-search";
+import { moduleSettingId, settingEntryById } from "@repo/hooks/settings-search";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
 import {
   MeetingSectionsRow,
@@ -296,48 +296,21 @@ function SettingsPageContent() {
   // was scrolled to: the panel scrolls inside the shell's tool pane.
   const { changeTab, onRowClick } = useSettingsRowsAddress();
 
-  /**
-   * `?module=` lands an officer on that module's page with its switch
-   * focused, which is how chat's ops-setup nudge (#492) sends them to turn a
-   * module on. Validated against the module pages rather than passed
-   * through.
-   *
-   * **Consumed once, not held for the visit.** `TabsContent` carries no
-   * `forceMount`, so Radix unmounts the inactive page and remounts it when
-   * the officer comes back. The switch that took focus latches here and
-   * takes `?module=` off the address (a one-shot, § Addresses), so neither
-   * coming back to the row nor Back onto it yanks focus to the switch again.
-   */
-  const [consumedModuleKey, setConsumedModuleKey] = useState<string | null>(
-    null,
-  );
-  const focusModuleKey =
-    requestedModuleKey && consumedModuleKey !== requestedModuleKey
-      ? requestedModuleKey
-      : undefined;
   /*
-    Latched by the switch that actually took focus, NOT by an effect up here.
-    An effect on this component would fire on renders where the module page
-    was never mounted — this function early-returns for "no active chapter"
-    below, and again for the loading / offline / error banner — so a cold load
-    (a pasted link, a refresh, open-in-new-tab, or just a slow first
-    `useCurrentChapter`) would consume `?module=` while there was nothing to
-    focus, and the officer would land at the top of the full module list. That
-    is the exact thing this param exists to prevent, so the latch has to mean
-    "focus was delivered", not "a render happened".
-
-    State rather than a ref because `focusModuleKey` is read during render, and
-    `react-hooks/refs` rightly forbids reading `ref.current` there.
+    An old link's `?module=<key>` (the Modules list's
+    `?tab=modules&module=<key>`) opens that module's page with its switch
+    lit, through the same `?setting=` jump settings search and chat's
+    ops-setup nudge use (#5634): one way to land on a switch.
   */
-  const handleModuleFocused = useCallback((key: string) => {
-    setConsumedModuleKey(key);
-    // One-shot (#6049): off the address once acted on, so a reload or Back
-    // doesn't focus the switch again. The page stays the module's.
-    replaceAddress({ tab: key, module: null });
-  }, []);
+  useEffect(() => {
+    if (!requestedModuleKey) return;
+    replaceAddress({
+      tab: requestedModuleKey,
+      module: null,
+      setting: moduleSettingId(requestedModuleKey),
+    });
+  }, [requestedModuleKey]);
 
-  // `?setting=` from settings search: scroll to the setting and light it.
-  useSettingJump();
 
   const accentDraft = useAccentDraft(chapterQuery.data);
   const rolloverForm = useRolloverForm();
@@ -450,9 +423,9 @@ function SettingsPageContent() {
 
   const config = orgConfigQuery.data;
   // A viewer the config read refuses still gets the chapter's own terms: a
-  // `semester:rollover` holder without `chapter-config:view` reaches the
-  // Semester tab (#2946), whose promotion copy names the chapter's pledge
-  // role. The member view of the chapter carries `org_archetype` and
+  // rollover holder (`SEMESTER_ROLLOVER_PERMISSIONS`) without
+  // `chapter-config:view` reaches the Semester tab (#2946), whose promotion
+  // copy names the chapter's pledge role. The member view of the chapter carries `org_archetype` and
   // `vocabulary` as well, for exactly this kind of reader.
   const memberView = chapterQuery.data as
     | {
@@ -675,7 +648,16 @@ function SettingsPageContent() {
           />
         </div>,
       );
-    } else if (key === "meetings" && canViewConfig) {
+    } else if (
+      key === "meetings" &&
+      canViewConfig &&
+      canSeeWhoCan &&
+      moduleOn(key)
+    ) {
+      // `MeetingController` carries `members:view` and
+      // `@RequireModule('meetings')`, so with Meetings off every flip would
+      // be refused (#5634). Like Recruitment below, and the phone's screen,
+      // the sections show only where their routes answer.
       rules = (
         <SettingsGroup heading="Rules">
           <MeetingSectionsRow href={href("sections")} />
@@ -818,6 +800,14 @@ function SettingsPageContent() {
   // address's mark, so that page's back arrow goes Back to it (#6049).
   return (
     <div className="space-y-6" onClickCapture={pushSameRouteLink}>
+      {/*
+        `?setting=` from settings search, the ops-setup nudge or an old
+        `?module=` link: scroll to the setting and light it. Mounted here, past
+        the no-chapter and loading/offline/error states, so the jump's wait
+        starts once the page draws and a slow cold load can't run it out
+        before the setting exists (#5634).
+      */}
+      <SettingJump />
       <SettingsTabAddress
         rawTab={rawTabParam}
         resolvedTab={activeTab}
@@ -994,8 +984,7 @@ function SettingsPageContent() {
                   { default_invite_role_id: roleId },
                   "Default invite role saved",
                 );
-              }
-              }
+              }}
             />
           </TabsContent>
 
@@ -1054,8 +1043,6 @@ function SettingsPageContent() {
                     permissionNotes={content.permissionNotes}
                     canSeeWhoCan={canSeeWhoCan}
                     canEditRoles={can("roles:manage", permissions)}
-                    focusSwitch={focusModuleKey === module.key}
-                    onSwitchFocused={handleModuleFocused}
                   />
                 )}
               </TabsContent>
@@ -1128,4 +1115,10 @@ export function SettingsPage() {
       </Suspense>
     </>
   );
+}
+
+/** Runs the `?setting=` jump; renders nothing. */
+function SettingJump() {
+  useSettingJump();
+  return null;
 }

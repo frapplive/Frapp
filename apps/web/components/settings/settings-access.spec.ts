@@ -96,10 +96,17 @@ describe("isSettingsTabVisible", () => {
     );
   });
 
-  it("gives a semester:rollover holder the Semester tab and no other", () => {
-    // The rollover card is the only web surface for a rollover.
-    expect(isSettingsTabVisible("semester", ["semester:rollover"])).toBe(true);
-    expect(isSettingsTabVisible("org", ["semester:rollover"])).toBe(false);
+  it("gives a rollover holder the Semester tab and no other", () => {
+    // The rollover card is the only web surface for a rollover, and the
+    // rollover takes members:view as well (#5634).
+    const rollover = ["members:view", "semester:rollover"];
+    expect(isSettingsTabVisible("semester", rollover)).toBe(true);
+    expect(isSettingsTabVisible("org", rollover)).toBe(false);
+  });
+
+  it("gives semester:rollover alone no Semester tab: its card would 403 (#5634)", () => {
+    expect(isSettingsTabVisible("semester", ["semester:rollover"])).toBe(false);
+    expect(isSettingsTabVisible("semester", ["members:view"])).toBe(false);
   });
 
   it("shows no tab while permissions are unresolved, like the nav (#3854)", () => {
@@ -153,7 +160,14 @@ describe("hasSettingsDestination", () => {
       true,
     );
     expect(hasSettingsDestination(["roles:manage"])).toBe(true);
-    expect(hasSettingsDestination(["semester:rollover"])).toBe(true);
+    expect(hasSettingsDestination(["members:view", "semester:rollover"])).toBe(
+      true,
+    );
+  });
+
+  it("is false for half of an all-of way in (#5634)", () => {
+    expect(hasSettingsDestination(["semester:rollover"])).toBe(false);
+    expect(hasSettingsDestination(["members:view"])).toBe(false);
   });
 
   it("follows a tools-only viewer's tool modules", () => {

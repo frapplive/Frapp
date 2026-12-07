@@ -478,10 +478,11 @@ export class EventService {
     // member saw in chat exactly what `GET /v1/events/:id` 404s to hide.
     //
     // Refusing is the only option the current architecture actually supports.
-    // The card is a *snapshot*, not a live window — the renderer reads the
-    // embedded payload and never re-reads the event (its only refetch is the
-    // `events:update`-gated attendance roster, whose holders are exempt from
-    // the role gate anyway; see
+    // The card is a *snapshot*, not a live window — the renderer draws the
+    // embedded payload, never a re-read of the event (it reads the event only
+    // to judge its check-in window and zone, #3766, where an ineligible
+    // member's 404 shows nothing; and the `events:update`-gated attendance
+    // roster, whose holders are exempt from the role gate anyway; see
     // `apps/web/components/chat/renderers/event-card.tsx`), so the details are
     // already in the row before any client-side check could run. Redacting
     // per viewer would mean the server withholding payload fields per

@@ -209,6 +209,7 @@ describe("useChapterRoster / useMemberDisplayNames", () => {
         display_name: "Kept Name",
         avatar_url: null,
         role_color: null,
+        title: null,
       },
     ];
     let answer: ((value: unknown) => void) | null = null;
@@ -262,6 +263,7 @@ describe("useChapterRoster / useMemberDisplayNames", () => {
         display_name: "Kept Name",
         avatar_url: null,
         role_color: null,
+        title: null,
       },
     ];
     const offline = new QueryClient({

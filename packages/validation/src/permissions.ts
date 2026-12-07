@@ -209,6 +209,24 @@ export const CHAPTER_LOGS_PERMISSIONS = [
 ] as const;
 
 /**
+ * What it takes to start a new semester: `POST /chapters/current/rollover`
+ * carries `semester:rollover`, and `SemesterRolloverController` adds
+ * `members:view` at class level, which `PermissionsGuard` requires alongside
+ * it (AND, not override). Its `GET /semesters` list takes `members:view` too.
+ * Offering the rollover on `semester:rollover` alone hands a custom role a
+ * card whose every start is refused (#5634).
+ *
+ * **The one spelling** for the clients' gates: web's Semester tab
+ * (`settings-access.ts`), its Start a new semester card and page
+ * (`settings-semester-tab.tsx`), and the settings search entry
+ * (`settings-search.ts`).
+ */
+export const SEMESTER_ROLLOVER_PERMISSIONS = [
+  "members:view",
+  "semester:rollover",
+] as const;
+
+/**
  * What it takes to create an event: `POST /v1/events` carries `events:create`,
  * and `EventController` adds `members:view` at class level, which
  * `PermissionsGuard` requires alongside it (AND, not override). Offering a

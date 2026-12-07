@@ -22,6 +22,7 @@ import type {
   AttendanceMarkWrite,
   BackworkCourse,
   BackworkDepartment,
+  BackworkDraftFields,
   BackworkProfessor,
   BackworkResource,
   BirthdayPost,
@@ -589,6 +590,25 @@ export interface Database {
         Args: { p_chapter_id: string; p_assignments: PledgeClassAssignment[] };
         Returns: Member[];
       };
+      /**
+       * `20261207030845` (#5237). Puts an AI fill on one of the uploader's
+       * drafts: only keys still empty take a value, `ai_filled` gains them,
+       * `ai_fill` is set. Merged in SQL; service role only.
+       */
+      backwork_apply_ai_fill: {
+        Args: {
+          p_chapter_id: string;
+          p_uploader_id: string;
+          p_id: string;
+          p_fields: BackworkDraftFields;
+          p_outcome: string;
+          p_course_read?: {
+            department_code: string | null;
+            course_number: string | null;
+          } | null;
+        };
+        Returns: BackworkResource[];
+      };
       backwork_course_write: {
         Args: {
           p_chapter_id: string;
@@ -602,6 +622,36 @@ export interface Database {
           p_clamp?: boolean;
         };
         Returns: BackworkCourse;
+      };
+      /**
+       * `20261207030845` (#5237). Sets and clears keys on the uploader's
+       * drafts among `p_ids` and takes them off `ai_filled`. Merged in SQL;
+       * service role only.
+       */
+      backwork_edit_draft_fields: {
+        Args: {
+          p_chapter_id: string;
+          p_uploader_id: string;
+          p_ids: string[];
+          p_set: BackworkDraftFields;
+          p_clear: string[];
+        };
+        Returns: BackworkResource[];
+      };
+      /**
+       * `20261207030845` (#5237). The pages check that added boxes: points
+       * the draft at its new redacted file and removes `pages_unchecked` and
+       * `ai_fill`, keeping every other key. Service role only.
+       */
+      backwork_replace_draft_file: {
+        Args: {
+          p_chapter_id: string;
+          p_uploader_id: string;
+          p_id: string;
+          p_storage_path: string;
+          p_file_hash: string;
+        };
+        Returns: BackworkResource[];
       };
       /**
        * `20261129223009` (#6263). A channel's image attachments, newest

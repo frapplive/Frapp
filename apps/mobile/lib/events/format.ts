@@ -19,7 +19,6 @@ import {
 import {
   checkInWindowBounds,
   eventDatedPhase,
-  eventTakesAttendance,
   type EventTimingFields,
 } from "@repo/validation";
 
@@ -170,27 +169,4 @@ export function isCurrentOrUpcoming(
   const dated = shape ? eventDatedPhase(shape, now) : null;
   if (dated !== null) return dated !== "after";
   return resolveCheckInWindow(startTime, endTime, now).state !== "closed";
-}
-
-/**
- * Whether the event's check-in is open now: never for one that takes no
- * attendance (on the calendar only, or time TBD, #6098), else the window.
- */
-export function checkInOpenFor(
-  event: EventTimingFields & {
-    start_time: string;
-    end_time: string;
-    check_in_opens_minutes?: unknown;
-  },
-  now: Date,
-): boolean {
-  if (!eventTakesAttendance(event)) return false;
-  return (
-    resolveCheckInWindow(
-      event.start_time,
-      event.end_time,
-      now,
-      event.check_in_opens_minutes,
-    ).state === "open"
-  );
 }

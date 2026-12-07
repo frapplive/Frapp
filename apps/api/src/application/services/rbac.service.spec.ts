@@ -2509,7 +2509,11 @@ describe('RbacService', () => {
           role_ids: ['role-member', 'role-officer'],
           top_role_rank: 2,
           top_tier: null,
-          top_role: { id: 'role-officer', name: 'role-role-officer' },
+          top_role: {
+            id: 'role-officer',
+            name: 'role-role-officer',
+            title: 'role-role-officer',
+          },
           channel_access: {
             entries: new Set(['role:role-member', 'role:role-officer']),
             wildcard: false,
@@ -2573,7 +2577,7 @@ describe('RbacService', () => {
       const byUser = new Map(result.map((entry) => [entry.user_id, entry]));
 
       expect(byUser.get('user-gabe')).toMatchObject({
-        top_role: { id: 'role-treasurer' },
+        top_role: { id: 'role-treasurer', title: 'role-role-treasurer' },
         top_role_rank: 0,
         top_tier: { id: 'cabinet', name: 'tier-cabinet', position: 1 },
       });
@@ -2706,6 +2710,7 @@ describe('RbacService', () => {
       expect(entry?.top_role).toEqual({
         id: 'role-officer',
         name: 'role-role-officer',
+        title: 'role-role-officer',
       });
       expect([...(entry?.channel_access.entries ?? [])]).toEqual([
         'role:role-officer',
@@ -2758,7 +2763,11 @@ describe('RbacService', () => {
           role_ids: ['role-a', 'role-b'],
           top_role_rank: 1,
           top_tier: null,
-          top_role: { id: 'role-b', name: 'role-role-b' },
+          top_role: {
+            id: 'role-b',
+            name: 'role-role-b',
+            title: 'role-role-b',
+          },
           channel_access: {
             entries: new Set(['role:role-a', 'role:role-b']),
             wildcard: false,
@@ -2790,7 +2799,11 @@ describe('RbacService', () => {
 
       const [entry] = await service.getChapterMemberAccess('ch-1');
 
-      expect(entry?.top_role).toEqual({ id: 'r-a', name: 'Alpha' });
+      expect(entry?.top_role).toEqual({
+        id: 'r-a',
+        name: 'Alpha',
+        title: 'Alpha',
+      });
     });
 
     it('marks the Everyone role, so chat can file its holders as Members (#4191)', async () => {
@@ -2812,6 +2825,7 @@ describe('RbacService', () => {
       expect(entry?.top_role).toEqual({
         id: 'r-everyone',
         name: 'Everyone',
+        title: null,
         everyone: true,
       });
     });

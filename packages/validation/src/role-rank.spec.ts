@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   compareRolesByRank,
   highestRankedRole,
+  roleTitle,
   listStillReads,
   nextRoleDisplayOrder,
   roleListKey,
   roleOrderWrites,
   rolesInList,
   sortRolesByRank,
+  topRoleTitle,
   tierPositionsOf,
 } from "./role-rank";
 
@@ -138,6 +140,20 @@ describe("the Everyone floor (#5802)", () => {
       sortRolesByRank([floor, firstFloor, guest], positions).at(-1)?.id,
     ).toBe("floor-everyone");
     expect(highestRankedRole([floor], positions)?.id).toBe("floor-everyone");
+  });
+
+  it("is nobody's title: a member is called by their highest-ranked other role, or nothing", () => {
+    expect(roleTitle(floor)).toBeNull();
+    expect(roleTitle(guest)).toBe("Rush Guest");
+    expect(roleTitle(null)).toBeNull();
+    const roles = [floor, firstFloor, guest];
+    expect(topRoleTitle(roles, ["floor-everyone"], positions)).toBeNull();
+    expect(topRoleTitle(roles, [], positions)).toBeNull();
+    expect(topRoleTitle(roles, ["gone"], positions)).toBeNull();
+    // `role_ids` may hold an uppercase id.
+    expect(topRoleTitle(roles, ["floor-everyone", "GUEST"], positions)).toBe(
+      "Rush Guest",
+    );
   });
 });
 

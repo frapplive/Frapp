@@ -128,8 +128,15 @@ describeIntegration(
 
     it("never edits, publishes or deletes someone else's draft", async () => {
       await expect(
-        repo.updateDraftFields(othersDraftId, chapterId, uploader, {
-          title: 'Hijacked',
+        repo.editDraftFields([othersDraftId], chapterId, uploader, {
+          set: { title: 'Hijacked' },
+          clear: [],
+        }),
+      ).resolves.toEqual([]);
+      await expect(
+        repo.applyAiFill(othersDraftId, chapterId, uploader, {
+          fields: { title: 'Hijacked' },
+          outcome: 'filled',
         }),
       ).resolves.toBeNull();
       await expect(
@@ -156,14 +163,11 @@ describeIntegration(
     });
 
     it('edits a draft, then publishes it once into the library', async () => {
-      const edited = await repo.updateDraftFields(
-        draftId,
+      const [edited] = await repo.editDraftFields(
+        [draftId],
         chapterId,
         uploader,
-        {
-          title: 'Final draft title',
-          semester: 'Fall',
-        },
+        { set: { title: 'Final draft title', semester: 'Fall' }, clear: [] },
       );
       expect(edited?.draft_fields).toEqual({
         title: 'Final draft title',
