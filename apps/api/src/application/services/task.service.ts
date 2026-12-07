@@ -109,6 +109,8 @@ import { planSeriesStart, readTaskRule } from './task-series-schedule';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
+import { replayFor } from './create-replay';
 
 /** Task photos' private bucket (#4565). */
 const TASKS_BUCKET = 'tasks';
@@ -1652,6 +1654,15 @@ export class TaskService {
         attachments,
       );
     }
+    // A create sent again with its idempotency key, because its answer never
+    // arrived, is answered with the task it made and writes nothing (#3984).
+    // Looked up after the request's shape is checked and a task for everyone
+    // has refused its key above, so a malformed request is still a 400. Two
+    // creates with one key that both miss this read meet the unique index at
+    // the insert below.
+    const keyed = await this.keyedTask(input);
+    if (keyed) return this.answerKeyedCreate(keyed);
+
     const assigneeId = input.assignee_id ?? people[0];
     if (!assigneeId) {
       throw new BadRequestException('A task needs an assignee');
@@ -1682,45 +1693,62 @@ export class TaskService {
     }
 
     const repeat = this.checkedRepeat(input, dueDate, dueAt);
-    const task = repeat
-      ? await this.taskRepo.createSeries({
-          chapter_id: input.chapter_id,
-          created_by: input.created_by,
-          title: input.title,
-          description: input.description ?? null,
-          assignee_id: assigneeId,
-          point_reward: input.point_reward ?? null,
-          proof_kind: input.proof_kind ?? 'none',
-          subtask_titles: subtaskTitles,
-          due_time: repeat.due_time,
-          recurrence_rule: repeat.rule,
-          // `checkedRepeat` refuses a repeat with no due date.
-          first_due_date: repeat.first_due_date,
-          first_due_at: dueAt,
-          latest_due_at: repeat.latest_due_at,
-          next_due_date: repeat.next_due_date,
-          attachments,
-          fixed_deadline: input.fixed_deadline ?? false,
-        })
-      : await this.taskRepo.create({
-          chapter_id: input.chapter_id,
-          title: input.title,
-          description: input.description ?? null,
-          assignee_id: assigneeId,
-          created_by: input.created_by,
-          due_date: dueDate,
-          due_at: dueAt,
-          status: TaskStatus.TODO,
-          point_reward: input.point_reward ?? null,
-          points_awarded: false,
-          completed_at: null,
-          confirmed_at: null,
-          proof_kind: input.proof_kind ?? 'none',
-          ...(input.fixed_deadline ? { fixed_deadline: true } : {}),
-          ...(input.meeting_id ? { meeting_id: input.meeting_id } : {}),
-          ...(followedBy ? { followed_by: followedBy } : {}),
-          ...(attachments.length > 0 ? { attachments } : {}),
-        });
+    let task: Task;
+    try {
+      task = repeat
+        ? await this.taskRepo.createSeries({
+            chapter_id: input.chapter_id,
+            created_by: input.created_by,
+            title: input.title,
+            description: input.description ?? null,
+            assignee_id: assigneeId,
+            point_reward: input.point_reward ?? null,
+            proof_kind: input.proof_kind ?? 'none',
+            subtask_titles: subtaskTitles,
+            due_time: repeat.due_time,
+            recurrence_rule: repeat.rule,
+            // `checkedRepeat` refuses a repeat with no due date.
+            first_due_date: repeat.first_due_date,
+            first_due_at: dueAt,
+            latest_due_at: repeat.latest_due_at,
+            next_due_date: repeat.next_due_date,
+            attachments,
+            fixed_deadline: input.fixed_deadline ?? false,
+            ...(input.client_message_id
+              ? { client_message_id: input.client_message_id }
+              : {}),
+          })
+        : await this.taskRepo.create({
+            chapter_id: input.chapter_id,
+            title: input.title,
+            description: input.description ?? null,
+            assignee_id: assigneeId,
+            created_by: input.created_by,
+            due_date: dueDate,
+            due_at: dueAt,
+            status: TaskStatus.TODO,
+            point_reward: input.point_reward ?? null,
+            points_awarded: false,
+            completed_at: null,
+            confirmed_at: null,
+            proof_kind: input.proof_kind ?? 'none',
+            ...(input.fixed_deadline ? { fixed_deadline: true } : {}),
+            ...(input.meeting_id ? { meeting_id: input.meeting_id } : {}),
+            ...(followedBy ? { followed_by: followedBy } : {}),
+            ...(attachments.length > 0 ? { attachments } : {}),
+            ...(input.client_message_id
+              ? { client_message_id: input.client_message_id }
+              : {}),
+          });
+    } catch (error) {
+      // Two creates with one key raced past `keyedTask`; the loser answers
+      // with the winner's task. None readable means it was deleted between
+      // the insert and the read, and the original error is the honest answer.
+      if (!(error instanceof CreateKeyTakenError)) throw error;
+      const raced = await this.keyedTask(input);
+      if (!raced) throw error;
+      return this.answerKeyedCreate(raced);
+    }
 
     // Reference photos go in after their task, like the checklist below. A
     // failed insert is reported and the create stands; the officer sees no
@@ -2500,6 +2528,39 @@ export class TaskService {
 
     if (reassigned) await this.notifyAssigned(updated, actorId);
     return updated;
+  }
+
+  /**
+   * The task this request's idempotency key already made, or null; a 409
+   * when the key is on a task someone else made (`replayFor`, #3984).
+   */
+  private async keyedTask(input: CreateTaskInput): Promise<Task | null> {
+    if (!input.client_message_id) return null;
+    return replayFor(
+      await this.taskRepo.findByClientMessageId(
+        input.chapter_id,
+        input.client_message_id,
+      ),
+      (task) => task.created_by,
+      input.created_by,
+      'task',
+    );
+  }
+
+  /**
+   * Answer a create its key already made with that task, its photos and its
+   * follower's name. Nobody is told again and no chat card is posted again:
+   * the stored task may have changed since, and the repeat may name another
+   * channel than the first, so `card_posted` is absent, as on a points replay
+   * with no stored origin (spec/behavior/chat/integrations.md § Slash command
+   * dispatch).
+   */
+  private async answerKeyedCreate(task: Task): Promise<CreateTaskResult> {
+    const [photos, followedByName] = await Promise.all([
+      this.taskRepo.findPhotos(task.chapter_id, [task.id]),
+      this.followerNameOf(task.chapter_id, task, 'task-create-follower-name'),
+    ]);
+    return { ...task, photos, followed_by_name: followedByName };
   }
 
   /**

@@ -9,6 +9,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import {
   pagedAt,
   pagedId,
@@ -283,6 +284,25 @@ describe('SupabaseServiceEntryRepository — create when the proof path is taken
       ['chapter_id', CHAPTER_A],
       ['proof_path', PATH],
     ]);
+  });
+
+  it('throws CreateKeyTakenError, not the path re-read, when the create key is taken (#3984)', async () => {
+    const { client, filters } = createClient({
+      insertError: {
+        code: '23505',
+        message:
+          'duplicate key value violates unique constraint "idx_service_entries_create_dedupe"',
+      },
+      reread: holder,
+    });
+
+    await expect(
+      new SupabaseServiceEntryRepository(client).create({
+        ...insert,
+        client_message_id: 'key-1',
+      }),
+    ).rejects.toBeInstanceOf(CreateKeyTakenError);
+    expect(filters).toEqual([]);
   });
 
   it('rethrows when the holder vanished between the insert and the re-read', async () => {

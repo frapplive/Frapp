@@ -76,6 +76,14 @@ export interface IEventRepository {
   findChildren(parentId: string, chapterId: string): Promise<Event[]>;
   create(data: Partial<Event>): Promise<Event>;
   /**
+   * The event the create carrying this idempotency key made in the chapter,
+   * or null (#3984).
+   */
+  findByClientMessageId(
+    chapterId: string,
+    clientMessageId: string,
+  ): Promise<Event | null>;
+  /**
    * Insert several rows in one statement, so they all land or none do. A
    * recurring series' generated occurrences go through here (#3235). An
    * empty list writes nothing.
