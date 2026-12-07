@@ -34,6 +34,7 @@ import {
   type StartRow,
 } from "../starts.js";
 import { hrefOf } from "../work.js";
+import { standingWords } from "../plan-standing.js";
 import { waitingWords, type QueueRow } from "../queue.js";
 import { kindWord } from "../starts.js";
 import { agentRow } from "./agent-view-pages.js";
@@ -536,10 +537,13 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   const agents = rowsOf(data.agents).map((row) => ({ ...numbered(row), earlier: row.earlier.map(numbered) }));
   const sessions = agents.flatMap((row) => [row, ...row.earlier]);
   const loose = data.starts.filter((start) => !sessions.some((agent) => madeBy(start, agent)));
-  // The plan that waits is said by its agent's row while that session is on the page; otherwise it has a row of its own.
+  // The plan that waits is said by its agent's row while that session is on the page; otherwise it has a row of its own,
+  // which says where it stands (plan-standing.ts). One whose build is in the start queue is said by that row, above.
+  const stands = data.plan ? standingWords(data.plan.id, data.plan.standing) : null;
+  const inLine = data.plan !== null && ["queued", "held", "starting"].includes(data.plan.standing.kind);
   const plan =
-    data.plan && !agents.some((agent) => agent.planWaiting?.id === data.plan?.id)
-      ? `<div class="r t">${status("wt", `Plan ${data.plan.id} waits for a yes`)}<div class="bx"><div class="tt">Plan ${data.plan.id} waits for a yes</div>` +
+    data.plan && stands && !inLine && !agents.some((agent) => agent.planWaiting?.id === data.plan?.id)
+      ? `<div class="r t">${status(stands.symbol, stands.words)}<div class="bx"><div class="tt">${escapeHtml(data.plan.standing.kind === "no_build" ? `Plan ${data.plan.id}: ${stands.words.toLowerCase()}` : stands.words)}</div>` +
         `<div class="mt el">${escapeHtml(data.plan.byLabel)} · ${escapeHtml(agoInline(data.plan.postedAt, now))}</div></div></div>`
       : "";
   const queued = (data.queued ?? []).filter(({ row }) => row.state !== "needs_yes");
