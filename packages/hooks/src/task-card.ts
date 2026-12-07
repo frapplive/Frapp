@@ -208,6 +208,12 @@ export interface LiveTaskPhoto {
   id: string;
   kind: "reference" | "proof";
   storage_path: string;
+  /**
+   * The link the task read signed with it (#4646), until `url_expires_at`;
+   * `useTaskPhotoUrl` draws from it before asking for one of its own.
+   */
+  url?: string | null;
+  url_expires_at?: string | null;
 }
 
 /**
@@ -327,7 +333,13 @@ export function readLiveTaskPhotos(value: unknown): LiveTaskPhoto[] {
     ) {
       return [];
     }
-    return [{ id: r.id, kind: r.kind, storage_path: r.storage_path }];
+    const signed =
+      typeof r.url === "string" && typeof r.url_expires_at === "string"
+        ? { url: r.url, url_expires_at: r.url_expires_at }
+        : {};
+    return [
+      { id: r.id, kind: r.kind, storage_path: r.storage_path, ...signed },
+    ];
   });
 }
 

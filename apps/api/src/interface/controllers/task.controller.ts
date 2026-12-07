@@ -266,9 +266,13 @@ export class TaskController {
     const task = await this.readableTask(chapterId, userId, id);
     // A follower's read carries only the reference photos (#5473): a proof
     // photo's id is one it can't link to.
-    if (!task.photos?.some((photo) => photo.id === photoId)) {
+    const photo = task.photos?.find((row) => row.id === photoId);
+    if (!photo) {
       throw new NotFoundException('This task has no such photo');
     }
+    // The read signed its photos already (#4646); sign this one alone only
+    // when that batch couldn't.
+    if (photo.url) return { url: photo.url };
     return this.taskService.getPhotoDownloadUrl(task.id, chapterId, photoId);
   }
 

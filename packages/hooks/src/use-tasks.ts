@@ -8,6 +8,7 @@ import {
   type TaskAudience,
   type TaskProofKind,
 } from "@repo/validation";
+import type { LiveTaskPhoto } from "./task-card";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
 import { useViewerUserId } from "./use-user";
 import { useChapterScope } from "./chapter-scope";
@@ -718,23 +719,54 @@ export function useRequestTaskPhotoUploadUrl() {
   });
 }
 
+/** How long a task photo's link works, read or per photo: the API's hour. */
+const TASK_PHOTO_LINK_MS = 60 * 60 * 1000;
+
+/**
+ * The link a task read signed with a photo (#4646), with when it was signed,
+ * or null when it has none or it has under a quarter of its hour left.
+ */
+export function taskPhotoReadLink(
+  photo: Pick<LiveTaskPhoto, "url" | "url_expires_at"> | null,
+  now = Date.now(),
+): { url: string; signedAt: number } | null {
+  if (!photo?.url || !photo.url_expires_at) return null;
+  const expiresAt = Date.parse(photo.url_expires_at);
+  if (!Number.isFinite(expiresAt) || expiresAt - now < TASK_PHOTO_LINK_MS / 4) {
+    return null;
+  }
+  return { url: photo.url, signedAt: expiresAt - TASK_PHOTO_LINK_MS };
+}
+
 /**
  * A short-lived link to one of a task's photos (#4635), for its assignee or a
  * `tasks:manage` holder. Keyed on the photo's id, which a replaced photo never
  * reuses, and kept well inside the link's lifetime so a cached link never
- * outlives it. Pass `photoId: null` to read nothing.
+ * outlives it. Pass `photo: null` to read nothing.
+ *
+ * A task read signs its photos in one batch (#4646), so a board of them
+ * draws with no request per photo: one request each counted against the read
+ * throttle, and past it the thumbnails drew nothing. That link seeds the
+ * cache, dated by when it was signed; the per-photo route is asked only when
+ * the read carried none, or once the cached link goes stale.
  */
-export function useTaskPhotoUrl(taskId: string, photoId: string | null) {
+export function useTaskPhotoUrl(
+  taskId: string,
+  photo: Pick<LiveTaskPhoto, "id" | "url" | "url_expires_at"> | null,
+) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
+  const photoId = photo?.id ?? null;
+  const fromRead = taskPhotoReadLink(photo);
   return useQuery({
     // Its own root, not under `["tasks"]`: a task write invalidates the
     // task keys, and a photo link refetched with them would be signed anew,
     // change its `src` and send the browser for the whole image again.
     queryKey: ["task-photo-url", chapterId, taskId, photoId],
     enabled: Boolean(photoId && taskId),
-    // Under the link's hour (`getSignedDownloadUrl`'s default), so a cached
-    // link is never handed out expired.
+    initialData: fromRead?.url,
+    initialDataUpdatedAt: fromRead?.signedAt,
+    // Under the link's hour, so a cached link is never handed out expired.
     staleTime: 45 * 60 * 1000,
     gcTime: 50 * 60 * 1000,
     refetchOnWindowFocus: false,

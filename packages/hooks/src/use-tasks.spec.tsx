@@ -9,11 +9,13 @@ import {
   taskKeys,
   useConfirmTask,
   subtaskProgress,
+  taskPhotoReadLink,
   useDeleteSubtask,
   useRejectTask,
   useRemoveFromTaskGroup,
   useAddToTaskGroup,
   useSetSubtaskDone,
+  useTaskPhotoUrl,
   useTasks,
   useUpdateTask,
   useUpdateTaskStatus,
@@ -912,5 +914,70 @@ describe("useRemoveFromTaskGroup (#5492)", () => {
     });
     expect(POST).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: taskKeys.all });
+  });
+});
+
+describe("task photo links (#4646)", () => {
+  const NOW = Date.parse("2026-12-07T12:00:00.000Z");
+  const inMinutes = (minutes: number) =>
+    new Date(NOW + minutes * 60_000).toISOString();
+
+  it("takes the read's link while it has over a quarter of its hour left", () => {
+    expect(
+      taskPhotoReadLink(
+        { url: "https://read", url_expires_at: inMinutes(50) },
+        NOW,
+      ),
+    ).toEqual({ url: "https://read", signedAt: NOW - 10 * 60_000 });
+    expect(
+      taskPhotoReadLink(
+        { url: "https://read", url_expires_at: inMinutes(10) },
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      taskPhotoReadLink({ url: null, url_expires_at: null }, NOW),
+    ).toBeNull();
+    expect(
+      taskPhotoReadLink({ url: "https://read", url_expires_at: "soon" }, NOW),
+    ).toBeNull();
+    expect(taskPhotoReadLink(null, NOW)).toBeNull();
+  });
+
+  it("draws a fresh link from the read without asking for one", async () => {
+    const queryClient = createTestQueryClient();
+    const GET = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useTaskPhotoUrl(TASK, {
+          id: "p1",
+          url: "https://read",
+          url_expires_at: new Date(Date.now() + 55 * 60_000).toISOString(),
+        }),
+      { wrapper: createWrapper({ GET }, queryClient) },
+    );
+    expect(result.current.data).toBe("https://read");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(GET).not.toHaveBeenCalled();
+  });
+
+  it("asks the per-photo route when the read carried no link", async () => {
+    const queryClient = createTestQueryClient();
+    const GET = vi.fn().mockResolvedValue({
+      data: { url: "https://one" },
+      error: null,
+    });
+    const { result } = renderHook(
+      () =>
+        useTaskPhotoUrl(TASK, { id: "p1", url: null, url_expires_at: null }),
+      { wrapper: createWrapper({ GET }, queryClient) },
+    );
+    await waitFor(() => expect(result.current.data).toBe("https://one"));
+    expect(GET).toHaveBeenCalledWith(
+      "/v1/tasks/{id}/photos/{photoId}/url",
+      expect.objectContaining({
+        params: { path: { id: TASK, photoId: "p1" } },
+      }),
+    );
   });
 });

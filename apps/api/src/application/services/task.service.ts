@@ -112,6 +112,9 @@ import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 /** Task photos' private bucket (#4565). */
 const TASKS_BUCKET = 'tasks';
 
+/** How long a task photo's link works: the hour, read or per photo. */
+const TASK_PHOTO_LINK_SECONDS = 3600;
+
 /**
  * Folder holding one chapter's task photos, trailing slash included. Lowercased
  * for the same reason as the service-proof prefix: storage prefix math is
@@ -606,6 +609,7 @@ export class TaskService {
       const url = await this.storageProvider.getSignedDownloadUrl(
         TASKS_BUCKET,
         photo.storage_path,
+        TASK_PHOTO_LINK_SECONDS,
       );
       return { url };
     } catch (error) {
@@ -1162,13 +1166,66 @@ export class TaskService {
       list.push(photo);
       byTask.set(photo.task_id, list);
     }
+    const links = await this.signPhotos(chapterId, photos);
     const order = (photo: TaskPhoto) => (photo.kind === 'reference' ? 0 : 1);
     return tasks.map((task) => ({
       ...task,
-      photos: (byTask.get(task.id) ?? []).sort(
-        (a, b) => order(a) - order(b) || a.position - b.position,
-      ),
+      photos: (byTask.get(task.id) ?? [])
+        .sort((a, b) => order(a) - order(b) || a.position - b.position)
+        .map((photo) => {
+          const url = links?.urls[photo.storage_path] ?? null;
+          return {
+            ...photo,
+            url,
+            url_expires_at: url ? links!.expiresAt : null,
+          };
+        }),
     }));
+  }
+
+  /**
+   * Short-lived links for a read's photos (#4646), in one signing call, so a
+   * board with many photos loads with no request per photo: each per-photo
+   * read counts against the read throttle, and past it the thumbnails drew
+   * nothing. Signed like {@link getPhotoDownloadUrl} (inline, the hour), and
+   * only inside the chapter's prefix. A failure costs the links, never the
+   * read: the client falls back to the per-photo route. A follower's read
+   * drops the proof photos afterwards (`asReadBy`), links with them.
+   */
+  private async signPhotos(
+    chapterId: string,
+    photos: TaskPhoto[],
+  ): Promise<{ urls: Record<string, string>; expiresAt: string } | null> {
+    const prefix = taskPhotoPrefix(chapterId);
+    const paths = [
+      ...new Set(
+        photos
+          .map((photo) => photo.storage_path)
+          .filter((path) => path.startsWith(prefix)),
+      ),
+    ];
+    if (paths.length === 0) return null;
+    // Stamped before the call, so the stated expiry is never later than the
+    // link's own.
+    const expiresAt = new Date(
+      Date.now() + TASK_PHOTO_LINK_SECONDS * 1000,
+    ).toISOString();
+    try {
+      const urls = await this.storageProvider.getSignedDownloadUrls(
+        TASKS_BUCKET,
+        paths,
+        TASK_PHOTO_LINK_SECONDS,
+      );
+      return { urls, expiresAt };
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        `Could not sign task photos for chapter ${chapterId}; reads carry no links`,
+        error,
+      );
+      return null;
+    }
   }
 
   /** One task as a write returns it: display status and its photos. */

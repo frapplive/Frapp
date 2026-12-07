@@ -303,6 +303,19 @@ describe('TaskController', () => {
       );
     });
 
+    it('hands back the link the read signed, without signing again (#4646)', async () => {
+      taskService.findById.mockResolvedValue({
+        ...task,
+        photos: [{ id: PHOTO_ID, kind: 'proof', url: 'https://read' }],
+      });
+      rbacService.memberHasAnyPermission.mockResolvedValue(false);
+
+      await expect(
+        controller.getPhotoUrl('chapter-1', 'user-1', 'task-1', PHOTO_ID),
+      ).resolves.toEqual({ url: 'https://read' });
+      expect(taskService.getPhotoDownloadUrl).not.toHaveBeenCalled();
+    });
+
     it('refuses a member who is neither the assignee nor an officer', async () => {
       taskService.findById.mockResolvedValue(task);
       rbacService.memberHasAnyPermission.mockResolvedValue(false);

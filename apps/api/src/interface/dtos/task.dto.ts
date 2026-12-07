@@ -605,6 +605,22 @@ export class TaskPhotoDto implements TaskPhoto {
 
   @ApiProperty({ format: 'date-time' })
   created_at: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    description:
+      'On task reads and status writes (#4646): a link to the photo that works until `url_expires_at`, signed with the rest of the read in one batch. Null when it could not be signed; then, or once it has expired, read it through `GET /v1/tasks/:id/photos/:photoId/url`.',
+  })
+  url?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When `url` stops working; null with it.',
+  })
+  url_expires_at?: string | null;
 }
 
 export class TaskSubtaskDto implements TaskSubtask {

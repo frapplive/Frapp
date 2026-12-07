@@ -97,6 +97,7 @@ describe('TaskService', () => {
       IStorageProvider,
       | 'getSignedUploadUrl'
       | 'getSignedDownloadUrl'
+      | 'getSignedDownloadUrls'
       | 'listFiles'
       | 'deleteFiles'
       | 'downloadFile'
@@ -245,6 +246,13 @@ describe('TaskService', () => {
     mockStorage = {
       getSignedUploadUrl: jest.fn().mockResolvedValue('https://upload'),
       getSignedDownloadUrl: jest.fn().mockResolvedValue('https://view'),
+      getSignedDownloadUrls: jest.fn((_bucket: string, paths: string[]) =>
+        Promise.resolve(
+          Object.fromEntries(
+            paths.map((path) => [path, `https://view/${path}`]),
+          ),
+        ),
+      ),
       listFiles: jest.fn().mockResolvedValue([]),
       deleteFiles: jest.fn().mockResolvedValue(undefined),
       downloadFile: jest.fn().mockResolvedValue(null),
@@ -549,8 +557,20 @@ describe('TaskService', () => {
       };
       mockTaskRepo.findByChapter.mockResolvedValue([followed]);
       mockTaskRepo.findPhotos.mockResolvedValue([
-        { id: 'p-ref', task_id: 'followed', kind: 'reference', position: 0 },
-        { id: 'p-proof', task_id: 'followed', kind: 'proof', position: 0 },
+        {
+          id: 'p-ref',
+          task_id: 'followed',
+          kind: 'reference',
+          position: 0,
+          storage_path: 'chapters/ch-1/tasks/user-1/ref.jpg',
+        },
+        {
+          id: 'p-proof',
+          task_id: 'followed',
+          kind: 'proof',
+          position: 0,
+          storage_path: 'chapters/ch-1/tasks/user-1/proof.jpg',
+        },
       ] as never);
       const follows = await service.followEntriesOf('ch-1', 'exec-2');
       const [view] = await service.list('ch-1', 'exec-2', false, {}, follows);
@@ -5060,7 +5080,13 @@ describe('TaskService', () => {
         ).toBeLessThan(
           mockTaskRepo.updateIfMatches.mock.invocationCallOrder[0],
         );
-        expect(result.photos).toEqual([proofRow]);
+        expect(result.photos).toEqual([
+          {
+            ...proofRow,
+            url: `https://view/${PROOF}`,
+            url_expires_at: expect.any(String),
+          },
+        ]);
       });
 
       it('deletes the proof rows again when the task update throws', async () => {
@@ -5839,6 +5865,76 @@ describe('TaskService', () => {
       ]);
     });
 
+    describe('links on reads (#4646)', () => {
+      beforeEach(() => {
+        mockTaskRepo.findById.mockResolvedValue(inProgress());
+      });
+
+      it('signs every photo of a read in one inline call, with its expiry', async () => {
+        mockTaskRepo.findPhotos.mockResolvedValue([
+          photo('ph-2', 'proof', PROOF),
+          photo('ph-1', 'reference', REF),
+        ]);
+        const before = Date.now();
+        const view = await service.findById('task-1', 'ch-1');
+
+        expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledTimes(1);
+        expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledWith(
+          'tasks',
+          [PROOF, REF],
+          3600,
+        );
+        expect(view.photos?.map((row) => [row.id, row.url])).toEqual([
+          ['ph-1', `https://view/${REF}`],
+          ['ph-2', `https://view/${PROOF}`],
+        ]);
+        const expires = Date.parse(view.photos![0].url_expires_at!);
+        expect(expires).toBeGreaterThanOrEqual(before + 3600 * 1000);
+        expect(expires).toBeLessThanOrEqual(Date.now() + 3600 * 1000);
+        expect(mockStorage.getSignedDownloadUrl).not.toHaveBeenCalled();
+      });
+
+      it('signs nothing outside the chapter, and leaves it without a link', async () => {
+        const OTHER = 'chapters/ch-2/tasks/p/x.jpg';
+        mockTaskRepo.findPhotos.mockResolvedValue([
+          photo('ph-1', 'reference', REF),
+          photo('ph-2', 'reference', OTHER, 1),
+        ]);
+        const view = await service.findById('task-1', 'ch-1');
+        expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledWith(
+          'tasks',
+          [REF],
+          3600,
+        );
+        expect(view.photos?.[1]).toMatchObject({
+          id: 'ph-2',
+          url: null,
+          url_expires_at: null,
+        });
+      });
+
+      it('keeps the read when signing fails, with no links', async () => {
+        mockTaskRepo.findPhotos.mockResolvedValue([
+          photo('ph-1', 'reference', REF),
+        ]);
+        mockStorage.getSignedDownloadUrls.mockRejectedValueOnce(
+          new Error('storage down'),
+        );
+        const view = await service.findById('task-1', 'ch-1');
+        expect(view.photos?.[0]).toMatchObject({
+          id: 'ph-1',
+          url: null,
+          url_expires_at: null,
+        });
+      });
+
+      it('calls storage not at all for a read with no photos', async () => {
+        mockTaskRepo.findPhotos.mockResolvedValue([]);
+        await service.findById('task-1', 'ch-1');
+        expect(mockStorage.getSignedDownloadUrls).not.toHaveBeenCalled();
+      });
+    });
+
     describe('getPhotoDownloadUrl', () => {
       it('signs one of the task’s photos by id', async () => {
         mockTaskRepo.findPhotos.mockResolvedValue([
@@ -5854,6 +5950,7 @@ describe('TaskService', () => {
         expect(mockStorage.getSignedDownloadUrl).toHaveBeenCalledWith(
           'tasks',
           PROOF,
+          3600,
         );
       });
 
@@ -5875,6 +5972,7 @@ describe('TaskService', () => {
         expect(mockStorage.getSignedDownloadUrl).toHaveBeenCalledWith(
           'tasks',
           OLD,
+          3600,
         );
       });
 
