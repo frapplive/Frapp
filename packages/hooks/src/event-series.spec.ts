@@ -186,6 +186,61 @@ describe("seriesCadenceLabel", () => {
     );
   });
 
+  describe("breaks a tie between two days (#3903)", () => {
+    const on = (month: number, day: number) =>
+      new Date(2027, month, day, 18).toISOString();
+
+    it("keeps a monthly series' day when the head alone is moved later", () => {
+      // Meets on the 10th; the head was moved to the 12th on its own.
+      const starts = [on(0, 12), on(1, 10)];
+      expect(seriesCadenceLabel("MONTHLY", on(0, 12), starts)).toBe(
+        "Every month on the 10th",
+      );
+    });
+
+    it("keeps a monthly series' day when the head alone is moved earlier", () => {
+      // Meets on the 12th; the head was moved to the 10th on its own.
+      const starts = [on(0, 10), on(1, 12)];
+      expect(seriesCadenceLabel("MONTHLY", on(0, 10), starts)).toBe(
+        "Every month on the 12th",
+      );
+    });
+
+    it("reads a clamped month-end meeting as the later day, in any order", () => {
+      // On the 31st: March 31 and April's meeting clamped to the 30th.
+      const clamp = [on(2, 31), on(3, 30)];
+      expect(seriesCadenceLabel("MONTHLY", on(3, 30), clamp)).toBe(
+        "Every month on the 31st",
+      );
+      // February's clamp to the 28th, then the 31st.
+      expect(
+        seriesCadenceLabel("MONTHLY", on(1, 28), [on(2, 31), on(1, 28)]),
+      ).toBe("Every month on the 31st");
+    });
+
+    it("takes only a month-end day for a clamp", () => {
+      // Meets on the 30th; the head alone was moved to the 27th, which is no
+      // month end, so the tie goes to the meeting furthest out.
+      expect(
+        seriesCadenceLabel("MONTHLY", on(2, 27), [on(2, 27), on(3, 30)]),
+      ).toBe("Every month on the 30th");
+    });
+
+    it("keeps a weekly series' weekday when the head alone is moved", () => {
+      // Meets on Sundays; the head was moved from Sunday Nov 15 to Monday.
+      const starts = [
+        new Date(2026, 10, 16, 18).toISOString(),
+        new Date(2026, 10, 22, 18).toISOString(),
+      ];
+      expect(seriesCadenceLabel("WEEKLY", starts[0], starts)).toBe(
+        "Every Sunday",
+      );
+      expect(
+        seriesCadenceLabel("WEEKLY", starts[0], [...starts].reverse()),
+      ).toBe("Every Sunday");
+    });
+  });
+
   it("reads a rule outside the catalog in sentence case", () => {
     expect(seriesCadenceLabel("DAILY", sunday)).toBe("Daily");
     expect(ruleTokenLabel("TWICE_WEEKLY")).toBe("Twice weekly");
