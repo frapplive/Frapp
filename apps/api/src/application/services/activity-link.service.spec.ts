@@ -112,7 +112,11 @@ describe('ActivityLinkService', () => {
         limit: 100,
       });
       expect(
-        rows.map(({ id, state, channel_name }) => ({ id, state, channel_name })),
+        rows.map(({ id, state, channel_name }) => ({
+          id,
+          state,
+          channel_name,
+        })),
       ).toEqual([
         { id: 'mine', state: null, channel_name: 'advertising' },
         { id: 'done', state: 'done', channel_name: 'advertising' },
