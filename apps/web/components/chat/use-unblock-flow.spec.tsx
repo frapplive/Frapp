@@ -10,6 +10,7 @@ import { maskedRefresh } from "@repo/chat-core/blocks";
 import { emptyCache, mergeServerRow } from "@repo/chat-core/cache";
 import {
   chatMessagesKey,
+  chatThreadRepliesKey,
   type ChannelCache,
   type RawChatMessage,
 } from "@repo/chat-core/types";
@@ -139,6 +140,49 @@ describe("useUnblockFlow (#2313)", () => {
       variant: "destructive",
     });
     expect(mocks.GET).not.toHaveBeenCalled();
+  });
+
+  it("a Reload re-reads a thread's masked replies through the thread's route (#4451)", async () => {
+    const { queryClient, result } = setup();
+    const repliesKey = chatThreadRepliesKey("chan-1", "root-1");
+    queryClient.setQueryData<ChannelCache>(
+      repliesKey,
+      mergeServerRow(emptyCache(), {
+        ...maskedRow("r1"),
+        thread_root_id: "root-1",
+      }),
+    );
+    mocks.GET.mockImplementation((path: string) =>
+      Promise.resolve({
+        data:
+          path === "/v1/channels/{id}/threads/{rootId}/messages"
+            ? [
+                {
+                  ...maskedRow("r1"),
+                  thread_root_id: "root-1",
+                  content: "the reply",
+                  sender_blocked: false,
+                },
+              ]
+            : [{ ...maskedRow("m1"), sender_blocked: false }],
+        response: new Response(null, { status: 200 }),
+      }),
+    );
+
+    await act(() => result.current.reloadMaskedCopies(BLAKE));
+
+    expect(mocks.GET).toHaveBeenCalledWith(
+      "/v1/channels/{id}/threads/{rootId}/messages",
+      expect.objectContaining({
+        params: expect.objectContaining({
+          path: { id: "chan-1", rootId: "root-1" },
+        }),
+      }),
+    );
+    expect(
+      queryClient.getQueryData<ChannelCache>(repliesKey)!.byId["r1"]!.content,
+    ).toBe("the reply");
+    expect(mocks.toast).not.toHaveBeenCalled();
   });
 
   it("says so when a Reload's re-read fails again", async () => {

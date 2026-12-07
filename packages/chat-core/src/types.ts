@@ -61,6 +61,25 @@ export function chatThreadRepliesKey(channelId: string, rootId: string) {
 }
 
 /**
+ * The channel and parent in a `chatThreadRepliesKey`, or `null` for any other
+ * key. The one test of that key's shape, as `chatMessagesChannelId` is for the
+ * timeline's.
+ */
+export function chatThreadRepliesIds(
+  queryKey: readonly unknown[],
+): { channelId: string; rootId: string } | null {
+  const [root, channelId, thread, rootId, leaf] = queryKey;
+  return root === CHAT_MESSAGE_QUERY_ROOT &&
+    typeof channelId === "string" &&
+    thread === "thread" &&
+    typeof rootId === "string" &&
+    leaf === "replies" &&
+    queryKey.length === 5
+    ? { channelId, rootId }
+    : null;
+}
+
+/**
  * The cache that holds a message: its thread's when it is a thread reply
  * (`threadRootId`), else its channel's. Every row write (react, edit, delete,
  * a card action) patches through this, so a reply's write lands where the

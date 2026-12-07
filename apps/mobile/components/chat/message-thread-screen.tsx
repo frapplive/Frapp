@@ -623,10 +623,9 @@ export function MessageThreadScreen({
     [nameFor, unblock, retryLoad],
   );
 
-  // A stale tombstone's Reload, as the channel's (`refreshMaskedCopies`), and
-  // the thread read again. That re-read is a backfill of newer replies and
-  // the parent: a masked reply already held stays masked until the thread's
-  // cache is dropped, on web too (#4451).
+  // A stale tombstone's Reload, as the channel's (`refreshMaskedCopies`, which
+  // also re-reads this thread's held replies, #4451), and the thread read
+  // again for newer replies and the parent.
   const maskedRefresh = useMaskedRefresh();
   const { reloadMaskedCopies } = useBlockActions();
   const onReload = useCallback(

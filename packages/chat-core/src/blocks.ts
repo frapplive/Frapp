@@ -49,6 +49,8 @@ import {
   CHAT_MESSAGE_QUERY_ROOT,
   chatMessagesChannelId,
   chatMessagesKey,
+  chatThreadRepliesIds,
+  chatThreadRepliesKey,
   type ChannelCache,
   type ChatMessage,
   type ForwardedFrom,
@@ -832,6 +834,54 @@ function oldestMaskedCopyTime(
   return oldest;
 }
 
+/**
+ * One cache the post-unblock re-read may need to read (`refreshMaskedCopies`):
+ * a channel's timeline, or one thread's replies (#4451), with the read that
+ * serves its rows newest first, paged back by `before`.
+ */
+interface MaskedSource {
+  key: readonly unknown[];
+  readPage(before: string | undefined): Promise<{
+    data?: unknown;
+    response: Response;
+  }>;
+}
+
+/** The re-read for a timeline or thread replies key, or `null` for any other. */
+function maskedSourceOf(
+  client: FrappClient,
+  queryKey: readonly unknown[],
+): MaskedSource | null {
+  const page = (before: string | undefined) => ({
+    limit: MASKED_REFRESH_PAGE_LIMIT,
+    ...(before ? { before } : {}),
+  });
+  const channelId = chatMessagesChannelId(queryKey);
+  if (channelId !== null) {
+    return {
+      key: chatMessagesKey(channelId),
+      readPage: (before) =>
+        client.GET("/v1/channels/{id}/messages", {
+          params: { path: { id: channelId }, query: page(before) },
+        }),
+    };
+  }
+  const thread = chatThreadRepliesIds(queryKey);
+  if (thread !== null) {
+    return {
+      key: chatThreadRepliesKey(thread.channelId, thread.rootId),
+      readPage: (before) =>
+        client.GET("/v1/channels/{id}/threads/{rootId}/messages", {
+          params: {
+            path: { id: thread.channelId, rootId: thread.rootId },
+            query: page(before),
+          },
+        }),
+    };
+  }
+  return null;
+}
+
 /** Waits between attempts of one thread's re-read: two retries, then give up. */
 export const MASKED_REFRESH_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
 
@@ -852,6 +902,13 @@ function wait(ms: number): Promise<void> {
  * cache holds, and each page is folded into the cache **as it is when the
  * response lands**, through `replaceMaskedCopies`, which only swaps masked
  * copies for their clear twins.
+ *
+ * "Thread" here means any cache of rows: a channel's timeline, and each
+ * message thread's replies (`chatThreadRepliesKey`, #4451), read through the
+ * thread's own route. A reply never sits in its channel's timeline, so the
+ * timeline's read can't bring it back, and the thread's gap read
+ * (`backfillThreadReplies`) asks only for replies newer than the newest it
+ * holds.
  *
  * Only threads that hold a masked copy from this member are read. Reading
  * back to the oldest copy, not just the newest page, is what older history
@@ -882,20 +939,23 @@ export async function refreshMaskedCopies(
   userId: string,
   retryDelaysMs: readonly number[] = MASKED_REFRESH_RETRY_DELAYS_MS,
 ): Promise<boolean> {
-  const holdsMaskedCopy = (channelId: string) =>
+  const holdsMaskedCopy = (source: MaskedSource) =>
     hasMaskedCopyFrom(
-      queryClient.getQueryData<ChannelCache>(chatMessagesKey(channelId)),
+      queryClient.getQueryData<ChannelCache>(source.key),
       userId,
     );
 
-  const channelIds = queryClient
+  // Every timeline, and every thread's replies (#4451): a reply is a row of
+  // the channel that never sits in the channel's cache, so the channel's read
+  // can't reach it.
+  const sources = queryClient
     .getQueryCache()
     .findAll({ queryKey: [CHAT_MESSAGE_QUERY_ROOT] })
-    .map((query) => chatMessagesChannelId(query.queryKey))
-    .filter((channelId): channelId is string => channelId !== null)
+    .map((query) => maskedSourceOf(client, query.queryKey))
+    .filter((source): source is MaskedSource => source !== null)
     .filter(holdsMaskedCopy);
 
-  if (channelIds.length === 0) {
+  if (sources.length === 0) {
     maskedRefresh.set(userId, null);
     return true;
   }
@@ -921,10 +981,10 @@ export async function refreshMaskedCopies(
    * the same way, every time.
    */
   async function readMaskedRange(
-    channelId: string,
+    source: MaskedSource,
     read: { before?: string; pages: number; reachedTime?: number },
   ): Promise<boolean> {
-    const key = chatMessagesKey(channelId);
+    const { key } = source;
     try {
       while (read.pages < MASKED_REFRESH_MAX_PAGES) {
         const target = oldestMaskedCopyTime(
@@ -932,15 +992,7 @@ export async function refreshMaskedCopies(
           userId,
         );
         if (target === null) return true;
-        const result = await client.GET("/v1/channels/{id}/messages", {
-          params: {
-            path: { id: channelId },
-            query: {
-              limit: MASKED_REFRESH_PAGE_LIMIT,
-              ...(read.before ? { before: read.before } : {}),
-            },
-          },
-        });
+        const result = await source.readPage(read.before);
         if (!result.response.ok || !Array.isArray(result.data)) return false;
         const rows = result.data as RawChatMessage[];
         read.pages += 1;
@@ -979,16 +1031,16 @@ export async function refreshMaskedCopies(
   }
 
   const results = await Promise.all(
-    channelIds.map(async (channelId) => {
+    sources.map(async (source) => {
       const read: { before?: string; pages: number; reachedTime?: number } = {
         pages: 0,
       };
       for (let attempt = 0; ; attempt += 1) {
-        if (await readMaskedRange(channelId, read)) return true;
+        if (await readMaskedRange(source, read)) return true;
         const delay = retryDelaysMs[attempt];
         if (delay === undefined) return false;
         await wait(delay);
-        if (!holdsMaskedCopy(channelId)) return true;
+        if (!holdsMaskedCopy(source)) return true;
       }
     }),
   );
