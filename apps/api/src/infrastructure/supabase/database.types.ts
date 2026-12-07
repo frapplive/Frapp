@@ -880,6 +880,8 @@ export interface Database {
           p_set_graduation_year: boolean;
           p_graduation_year: number | null;
         };
+        Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
+      };
       /**
        * `20261202161540` (#6449) — `returns jsonb`. Makes a folder inside
        * another, named under it and starting with its three lists, under the
@@ -1870,8 +1872,6 @@ export interface Database {
           p_limit?: number;
         };
         Returns: ChapterDirectoryEntry[];
-      };
-        Returns: 'written' | 'other_chapter' | 'not_member' | 'missing';
       };
       /**
        * `20261112131300` (#3965). Chat search with a filter and no text: each
