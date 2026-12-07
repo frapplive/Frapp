@@ -1,9 +1,12 @@
+import { useCallback } from "react";
 import { useListChapters } from "@repo/hooks";
 import { SHELL_WORDS, chapterPageLabel } from "@repo/validation";
 import { ChannelList } from "../chat/channel-list";
 import { useNewFrappLaunchChannel } from "../chat/launch-channel";
+import { useSwipeToLast } from "../chat/swipe-to-last";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
+import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { BellButton } from "./bell-button";
 import { chapterPageHasRows } from "./chapter-page";
@@ -24,6 +27,11 @@ import { useShellNav } from "./use-shell-nav";
  * Under it, the chapter's channels (#6851); a channel opens pushed over the
  * tab, with the way back to the list. A launch into the new Frapp opens the
  * member's last channel over it, landing rather than sliding in (#7153).
+ *
+ * A swipe left anywhere on the tab brings that conversation back at the
+ * place the member left it (#7155, `chat/swipe-to-last.tsx`); with reduced
+ * motion on it appears without the slide, as the launch jump does. A screen
+ * reader gets the same as each row's "Return to" action.
  */
 export function ChatTab() {
   const open = useShellNav();
@@ -33,11 +41,24 @@ export function ChatTab() {
   const holding = useNewFrappLaunchChannel((channelId) =>
     open(channelPath(channelId, undefined, { landing: true })),
   );
+  const { reduceMotion } = useUi();
+  const swipe = useSwipeToLast(
+    useCallback(
+      (channelId: string) =>
+        open(
+          channelPath(channelId, undefined, {
+            resume: true,
+            landing: reduceMotion,
+          }),
+        ),
+      [open, reduceMotion],
+    ),
+  );
   const door = chapterPageHasRows(
     places,
     Array.isArray(memberships) ? memberships.length : 0,
   );
-  return (
+  return swipe.area(
     <Screen
       header={
         <Header
@@ -61,7 +82,8 @@ export function ChatTab() {
       <ChannelList
         holding={holding}
         onOpen={(channelId) => open(channelPath(channelId))}
+        returnTo={swipe.returnTo}
       />
-    </Screen>
+    </Screen>,
   );
 }

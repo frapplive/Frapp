@@ -23,9 +23,8 @@ import { ActivityRowDetail, ActivityRowLead } from "./activity-row-lead";
 type ReminderRow = Extract<ActivityRow, { kind: "reminder" }>;
 
 /**
- * Where the row goes: the message in chat. A thread reply isn't on the
- * channel's timeline, so it goes to the thread's first message, as a link
- * row's "Open in chat" does. A message the member can no longer read (gone,
+ * Where the row goes: the message in chat. A thread reply opens its thread
+ * scrolled to it (#4975), as a link row's "Open in chat" does. A message the member can no longer read (gone,
  * or its channel left) goes nowhere.
  */
 function reminderChatHref(row: ReminderRow): string | null {
@@ -33,7 +32,8 @@ function reminderChatHref(row: ReminderRow): string | null {
   if (!reminder.message_available) return null;
   return chatDeepLink({
     channelId: reminder.channel_id,
-    messageId: reminder.thread_root_id ?? reminder.message_id,
+    threadRootId: reminder.thread_root_id,
+    messageId: reminder.message_id,
   });
 }
 

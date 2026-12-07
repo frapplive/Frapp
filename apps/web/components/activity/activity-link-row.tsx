@@ -31,13 +31,13 @@ type LinkRow = Extract<ActivityRow, { kind: "link" }>;
 
 /**
  * Where "Open in chat" goes: the message the link was posted in. A thread
- * reply isn't on the channel's timeline, so it goes to the thread's first
- * message, where the thread opens from.
+ * reply opens its thread scrolled to it (#4975).
  */
 function linkChatHref(row: LinkRow): string {
   return chatDeepLink({
     channelId: row.link.channel_id,
-    messageId: row.link.thread_root_id ?? row.link.message_id,
+    threadRootId: row.link.thread_root_id,
+    messageId: row.link.message_id,
   });
 }
 

@@ -31,17 +31,28 @@ export type ChatView = "channels" | "direct";
 export interface ChatLinkTarget {
   channelId?: string | null;
   messageId?: string | null;
+  /**
+   * The thread the message is a reply in (its first message's id). The link
+   * opens that thread and scrolls it to the reply (#4975), as the phone's
+   * `/chat-thread` does with `focusMessageId`; the channel's timeline doesn't
+   * hold replies.
+   */
+  threadRootId?: string | null;
 }
 
 /**
- * Builds a `/chat` URL carrying whichever of `channelId` / `messageId` are
- * present. Neither is required — `chatDeepLink()` is a bare `/chat`, matching
- * every existing caller that has no target to carry.
+ * Builds a `/chat` URL carrying whichever of `channelId` / `threadRootId` /
+ * `messageId` are present. None is required — `chatDeepLink()` is a bare
+ * `/chat`, matching every existing caller that has no target to carry. A
+ * message that is the thread's own first message opens the thread alone.
  */
 export function chatDeepLink(target: ChatLinkTarget = {}): string {
   const params = new URLSearchParams();
   if (target.channelId) params.set(CHAT_CHANNEL_PARAM, target.channelId);
-  if (target.messageId) params.set(CHAT_MESSAGE_PARAM, target.messageId);
+  if (target.threadRootId) params.set(CHAT_THREAD_PARAM, target.threadRootId);
+  if (target.messageId && target.messageId !== target.threadRootId) {
+    params.set(CHAT_MESSAGE_PARAM, target.messageId);
+  }
   const query = params.toString();
   return query ? `/chat?${query}` : "/chat";
 }

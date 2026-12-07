@@ -35,6 +35,7 @@ import {
   CHAT_NOTIFICATION_LEVELS,
   type ChatChapterLevel,
   type ChatMessageFlag,
+  MAX_DELETED_MESSAGE_IDS_PER_REQUEST,
   VIDEO_EMBED_PROVIDERS,
   type VideoEmbedProvider,
 } from '@repo/validation';
@@ -1416,6 +1417,33 @@ export class ResolveAuthorAvatarsDto {
   @ArrayMaxSize(MAX_AUTHOR_AVATAR_PATHS_PER_REQUEST)
   @IsUUID(undefined, { each: true })
   message_ids: string[];
+}
+
+/** `POST messages/deleted` (#5154). */
+export class FindDeletedMessagesDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'IDs of messages the phone holds pushes for in its notification tray.',
+    maxItems: MAX_DELETED_MESSAGE_IDS_PER_REQUEST,
+  })
+  @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(MAX_DELETED_MESSAGE_IDS_PER_REQUEST)
+  @IsUUID(undefined, { each: true })
+  message_ids: string[];
+}
+
+/** What `POST messages/deleted` answers (#5154). */
+export class DeletedMessagesResponseDto {
+  @ApiProperty({
+    type: [String],
+    format: 'uuid',
+    description:
+      'The asked-about messages that were deleted, in channels the caller reads. An id in a channel the caller cannot read, still live, or unknown is left out.',
+  })
+  deleted_ids: string[];
 }
 
 /**

@@ -204,6 +204,10 @@ export class SupabaseChatScheduledMessageRepository implements IChatScheduledMes
     return inUse;
   }
 
+  /**
+   * Copied by `scheduled_work_due` (chat_scheduled_messages): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async findDue(now: string, limit: number): Promise<ChatScheduledMessage[]> {
     const { data, error } = await this.supabase
       .from(TABLE)

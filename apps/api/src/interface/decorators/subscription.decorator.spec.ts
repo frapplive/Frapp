@@ -1,6 +1,10 @@
 // ChapterController + ChapterConfigController pull in services that import the
 // ESM-only @repo packages. Mock them so the module graph loads under jest.
 jest.mock('@repo/org-archetypes', () => ({
+  // @repo/validation builds its config schema from the real key list (#4394).
+  ARCHETYPE_KEYS: jest.requireActual<typeof import('@repo/org-archetypes')>(
+    '@repo/org-archetypes',
+  ).ARCHETYPE_KEYS,
   buildChapterConfigFromArchetype: jest.fn(() => ({
     archetype: 'ifc',
     modules: {},
@@ -204,6 +208,13 @@ describe('subscription decorator wiring', () => {
       'GoogleDriveController.disconnect',
       GoogleDriveController.prototype.disconnect,
       GoogleDriveController,
+    ],
+    // #5154: a read sent as a POST, so a removed message's push still leaves
+    // the tray of a member in a locked chapter.
+    [
+      'ChatController.findDeletedMessages',
+      ChatController.prototype.findDeletedMessages,
+      ChatController,
     ],
   ];
 

@@ -21,11 +21,12 @@ import { createApp } from "./http/server.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets } from "./secrets.js";
+import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, loadVercelToken } from "./secrets.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, sealKey, sweepStarts } from "./starts.js";
 import { connectionKey, createConnections, sentryLookup, type SentrySource } from "./connections.js";
 import { sweepSessions } from "./sessions.js";
+import { pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
 import { sweepStalls } from "./stalls.js";
 import { probePass, pruneUptime } from "./uptime.js";
 
@@ -219,6 +220,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     await sweepTalk(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await sweepKeys(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await pruneUptime(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
+    await pruneSpeed(db).catch((error: unknown) => console.error(JSON.stringify({ event: "sweep_failed", reason: reason(error) })));
     await stalls();
     if (!store) return;
     try {
@@ -280,6 +282,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // Sentry: look for its token every five minutes until it is stored, so storing it needs no restart; once
   // connected, read every minute (every five where it sends a webhook, which is checked here every minute too).
   let sentrySecrets: SentrySecrets | null = null;
+  // The token speed data reads the API with (speed.ts): what the last good look found, so a deleted token is let go
+  // at once, while the New errors reader keeps the one it holds as before.
+  let speedSentryToken: string | null = null;
   const keepSentry = async () => {
     // Looked for again every five minutes even once connected, so a client secret stored after the token, or a
     // rotated value, is taken without a restart.
@@ -292,6 +297,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
           sentryBlocked = null;
           sentrySource = next.source;
           const found = next.use;
+          speedSentryToken = found.apiToken;
           const same = sentrySecrets && found.apiToken === sentrySecrets.apiToken && found.clientSecret === sentrySecrets.clientSecret;
           if (!same) {
             sentrySecrets = found;
@@ -306,6 +312,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
           // Nothing kept and nothing (readable) in Infisical: stop, so a Disconnect is never undone by a failed read.
           sentryBlocked = next.blocked;
           sentrySource = null;
+          speedSentryToken = null;
           if (next.blocked) console.error(JSON.stringify({ event: "sentry_blocked", reason: next.blocked }));
           if (sentry) {
             sentrySecrets = null;
@@ -353,6 +360,44 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       void keepUptime();
     }, untilNextMinute()).unref();
   nextUptime();
+
+  // Speed data (speed.ts, #7111): every five minutes on the five-minute mark, read how fast the API (Sentry, with
+  // the token `keepSentry` holds) and the web app (Vercel) answer. The Vercel token is looked for on each pass, so
+  // storing it needs no restart; a refused look keeps the token held before. A pass still running skips the next.
+  let vercelToken: string | null = null;
+  let vercelBlocked: string | null = null;
+  let speedRunning = false;
+  const keepSpeed = async () => {
+    if (speedRunning) return;
+    speedRunning = true;
+    try {
+      try {
+        const found = await loadVercelToken({ projectId: config.gcpProjectId, env });
+        if ((found !== null) !== (vercelToken !== null)) console.log(JSON.stringify({ event: found ? "vercel_token_stored" : "vercel_token_removed" }));
+        vercelToken = found;
+        vercelBlocked = null;
+      } catch (error) {
+        // The reason names the secret and the refusal, never a value. A token held before is kept.
+        vercelBlocked = reason(error).slice(0, 200);
+        console.error(JSON.stringify({ event: "vercel_token_blocked", reason: vercelBlocked }));
+      }
+      const keys = { sentry: speedSentryToken, vercel: vercelToken, blocked: { api: sentryBlocked?.slice(0, 200) ?? null, web: vercelBlocked } };
+      const changed = await speedPass(db, keys, { log: (line) => console.error(line) });
+      if (changed) announce(live, ["health"]);
+    } catch (error) {
+      console.error(JSON.stringify({ event: "speed_failed", reason: reason(error) }));
+    } finally {
+      speedRunning = false;
+    }
+  };
+  // A little after the mark, so the window that just closed has reached the providers.
+  const untilNextWindow = () => WINDOW_MS - (Date.now() % WINDOW_MS) + 30_000;
+  const nextSpeed = () =>
+    setTimeout(() => {
+      nextSpeed();
+      void keepSpeed();
+    }, untilNextWindow()).unref();
+  nextSpeed();
 
   const stop = (signal: string) => {
     console.log(JSON.stringify({ event: "stopping", signal }));

@@ -44,6 +44,7 @@ import {
   LIVE_RECORDING_STALE_MS,
   type Meeting,
   type MeetingNote,
+  type MeetingWithoutTranscript,
   type PostedMeetingSummary,
 } from '#domain/entities/meeting.entity';
 import type { Event } from '#domain/entities/event.entity';
@@ -471,7 +472,7 @@ export class MeetingService {
     viewerId: string,
     since: Date,
     limit: number,
-  ): Promise<Meeting[]> {
+  ): Promise<MeetingWithoutTranscript[]> {
     const rows = await this.meetingRepo.findPostedSince(
       chapterId,
       since.toISOString(),
@@ -491,7 +492,7 @@ export class MeetingService {
     before: string,
     meetingType: MeetingType | null,
     limit: number,
-  ): Promise<Meeting[]> {
+  ): Promise<MeetingWithoutTranscript[]> {
     const rows = await this.meetingRepo.findPostedBefore(
       chapterId,
       before,
@@ -565,11 +566,11 @@ export class MeetingService {
   }
 
   /** The rows of `rows` the viewer may read (`readable`), in their order. */
-  private async readableRows(
+  private async readableRows<Row extends MeetingReadFacts>(
     chapterId: string,
     viewerId: string,
-    rows: Meeting[],
-  ): Promise<Meeting[]> {
+    rows: Row[],
+  ): Promise<Row[]> {
     return (await this.readableWithEvents(chapterId, viewerId, rows)).rows;
   }
 

@@ -2,6 +2,7 @@ import { GoogleCalendarSyncSweepService } from './google-calendar-sync-sweep.ser
 import type { GoogleCalendarSyncService } from '../services/google-calendar/google-calendar-sync.service';
 import type { IGoogleCalendarRepository } from '#domain/repositories/google-calendar.repository.interface';
 import type { GoogleCalendarConnection } from '#domain/entities/google-calendar-connection.entity';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = new Date('2026-11-12T19:00:00.000Z');
 
@@ -21,6 +22,7 @@ function setup(claimed: GoogleCalendarConnection[]) {
   const sweep = new GoogleCalendarSyncSweepService(
     repo as unknown as IGoogleCalendarRepository,
     sync as unknown as GoogleCalendarSyncService,
+    workDue(),
   );
   return { sweep, repo, sync };
 }

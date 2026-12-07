@@ -1,4 +1,4 @@
-import type { Db } from "./db.js";
+import { pruneBefore, type Db } from "./db.js";
 
 /**
  * Uptime on Health (#7071): the console checks four services itself, keeps
@@ -115,12 +115,8 @@ export async function probePass(db: Db, options: { fetchImpl?: typeof fetch; now
 }
 
 /** Deletes rows older than `KEPT_DAYS`; the hourly job runs it. */
-export async function pruneUptime(db: Db, now = new Date()): Promise<number> {
-  const { rows } = await db.query<{ n: string | number }>(
-    "with gone as (delete from console.uptime_checks where at < $1 returning 1) select count(*) as n from gone",
-    [new Date(now.getTime() - KEPT_DAYS * 86_400_000)],
-  );
-  return Number(rows[0]?.n ?? 0);
+export function pruneUptime(db: Db, now = new Date()): Promise<number> {
+  return pruneBefore(db, "uptime_checks", new Date(now.getTime() - KEPT_DAYS * 86_400_000));
 }
 
 /** A chip's state: up, slow or one miss, down three in a row, or nothing recent to say. */

@@ -36,6 +36,8 @@ import type {
 } from '#domain/entities/discord-import.entity';
 import type { ImportedMessageRow } from '#domain/utils/discord-export';
 import { DiscordApiError } from '#domain/adapters/discord.interface';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 jest.mock('@sentry/nestjs', () => ({
   captureException: jest.fn(),
@@ -409,6 +411,7 @@ async function buildWorker(
     providers: [
       DiscordImportWorkerService,
       { provide: NotificationService, useValue: notifications },
+      { provide: ScheduledWorkProbe, useValue: workDue() },
       { provide: DISCORD_IMPORT_REPOSITORY, useValue: repo },
       { provide: STORAGE_PROVIDER, useValue: storage },
       { provide: CHAT_CHANNEL_REPOSITORY, useValue: channelRepo },

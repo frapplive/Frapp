@@ -193,7 +193,18 @@ export type OpenedDocument = ListedDocument & {
   forcedDownloadUrl: string | null;
 };
 
-const NOT_FOUND_DOCUMENT = 'Document not found';
+/**
+ * A document that isn't there, or that this member can't see: one answer for
+ * both, so a hidden file gives no hint it exists. The code lets a client tell
+ * this refusal (a file removed since its row was drawn) from an unknown 404,
+ * which its error reporter sends to Sentry (#7165).
+ */
+function documentNotFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'document.not_found',
+    message: 'Document not found',
+  });
+}
 const MINUTES_ARE_THE_MEETINGS =
   "These are a meeting's minutes. Open them to change or delete them.";
 const NOT_FOUND_FOLDER = 'Folder not found';
@@ -456,9 +467,9 @@ export class ChapterDocumentService {
     userId: string,
   ): Promise<ChapterDocument> {
     const document = await this.documentRepo.findById(id, chapterId);
-    if (!document) throw new NotFoundException(NOT_FOUND_DOCUMENT);
+    if (!document) throw documentNotFound();
     const [visible] = await this.visibleTo(chapterId, userId, [document]);
-    if (!visible) throw new NotFoundException(NOT_FOUND_DOCUMENT);
+    if (!visible) throw documentNotFound();
     return document;
   }
 
@@ -909,7 +920,7 @@ export class ChapterDocumentService {
     );
     const list = (await this.checkedList(chapterId, userId, whoCanSee)) ?? null;
     const updated = await this.documentRepo.setWhoCanSee(id, chapterId, list);
-    if (!updated) throw new NotFoundException(NOT_FOUND_DOCUMENT);
+    if (!updated) throw documentNotFound();
     return updated;
   }
 
@@ -966,7 +977,7 @@ export class ChapterDocumentService {
     if (Object.keys(patch).length === 0) return document;
 
     const updated = await this.documentRepo.updateFiling(id, chapterId, patch);
-    if (!updated) throw new NotFoundException(NOT_FOUND_DOCUMENT);
+    if (!updated) throw documentNotFound();
     return updated;
   }
 
@@ -989,7 +1000,7 @@ export class ChapterDocumentService {
       await this.documentRepo.findByIds(unique, chapterId),
     );
     if (documents.length !== unique.length) {
-      throw new NotFoundException(NOT_FOUND_DOCUMENT);
+      throw documentNotFound();
     }
     const mover = await this.assertMayRefile(documents, chapterId, userId);
     const target = normalizeFolderName(folder);
@@ -1136,7 +1147,7 @@ export class ChapterDocumentService {
       drive_held_folder_id: null,
     });
     const moved = await this.documentRepo.findById(id, chapterId);
-    if (!moved) throw new NotFoundException(NOT_FOUND_DOCUMENT);
+    if (!moved) throw documentNotFound();
     return moved;
   }
 
@@ -1431,7 +1442,7 @@ export class ChapterDocumentService {
       // Deleted meanwhile, or another new version landed first: the old
       // file is no longer this call's to remove.
       if (!(await this.documentRepo.findById(id, chapterId))) {
-        throw new NotFoundException(NOT_FOUND_DOCUMENT);
+        throw documentNotFound();
       }
       throw new ConflictException(
         'Someone else uploaded a new version first. Reopen the file and try again.',
@@ -1534,10 +1545,10 @@ export class ChapterDocumentService {
     userId: string,
   ): Promise<OpenedDocument> {
     const found = await this.documentRepo.findById(id, chapterId);
-    if (!found) throw new NotFoundException(NOT_FOUND_DOCUMENT);
+    if (!found) throw documentNotFound();
     const { documents, minutes } = await this.seen(chapterId, userId, [found]);
     const [document] = documents;
-    if (!document) throw new NotFoundException(NOT_FOUND_DOCUMENT);
+    if (!document) throw documentNotFound();
     // A meeting's minutes have no file to sign: the row opens the minutes.
     if (!isDocumentFile(document)) {
       return {
@@ -2057,7 +2068,7 @@ export class ChapterDocumentService {
       pinned ? new Date().toISOString() : null,
     );
     if (!updated) {
-      throw new NotFoundException('Document not found');
+      throw documentNotFound();
     }
     return updated;
   }
@@ -2151,7 +2162,9 @@ export class ChapterDocumentService {
       await this.starRepo.add(userId, chapterId, target);
     } catch (error) {
       if (isForeignKeyViolation(error)) {
-        throw new NotFoundException(`${noun} not found`);
+        throw noun === 'Document'
+          ? documentNotFound()
+          : new NotFoundException(NOT_FOUND_FOLDER);
       }
       throw error;
     }

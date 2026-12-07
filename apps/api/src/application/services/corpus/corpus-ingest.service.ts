@@ -30,7 +30,7 @@ import {
   corpusEmbeddingText,
   type CorpusChunkDraft,
 } from '#domain/utils/corpus-chunker';
-import { corpusFingerprint } from '#domain/utils/corpus-ranking';
+import { currentCorpusFingerprint } from '#domain/utils/corpus-ranking';
 import { AiGatewayService, type AiUnavailable } from '../ai/ai-gateway.service';
 import {
   AiRunFailure,
@@ -47,6 +47,7 @@ import {
 
 const CORPUS_INDEX_RUN_KIND = 'corpus_index';
 const EMBED_TASK = 'corpus.embed';
+
 /** Stamped on the ledger row of every indexing embed call. */
 const CORPUS_INDEX_PROMPT_VERSION = 'corpus.index@v1';
 
@@ -132,8 +133,7 @@ export class CorpusIngestService implements AiRunHandler, OnModuleInit {
 
   /** What this build's passages are made with. */
   fingerprint(): string {
-    const entry = AI_MODEL_CATALOG[EMBED_TASK];
-    return corpusFingerprint(entry.model, entry.dimensions);
+    return currentCorpusFingerprint();
   }
 
   /**

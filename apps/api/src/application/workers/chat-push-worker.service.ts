@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { CoalescingRunner, laterDate } from './coalescing-runner';
 import * as Sentry from '@sentry/nestjs';
 import type {
   RealtimeChannel,
@@ -373,9 +374,8 @@ export class ChatPushWorkerService
     RealtimeChannel,
     { timer: ReturnType<typeof setTimeout>; status: string }
   >();
-  /** A catch-up is running; another `SUBSCRIBED` meanwhile only asks for a rerun. */
-  private catchingUp = false;
-  private catchUpAgain = false;
+  /** One catch-up at a time; another `SUBSCRIBED` meanwhile only asks for a rerun. */
+  private readonly catchUps = new CoalescingRunner<Date>({ merge: laterDate });
   private catchUpPresenceSyncMs = CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS;
 
   constructor(
@@ -521,22 +521,7 @@ export class ChatPushWorkerService
    * injectable clock, for unit tests.
    */
   async catchUp(now: Date): Promise<void> {
-    if (this.catchingUp) {
-      this.catchUpAgain = true;
-      return;
-    }
-    this.catchingUp = true;
-    try {
-      let at = now;
-      for (;;) {
-        this.catchUpAgain = false;
-        await this.catchUpOnce(at);
-        if (!this.catchUpAgain) break;
-        at = new Date();
-      }
-    } finally {
-      this.catchingUp = false;
-    }
+    await this.catchUps.run(now, (at) => this.catchUpOnce(at));
   }
 
   private async catchUpOnce(now: Date): Promise<void> {

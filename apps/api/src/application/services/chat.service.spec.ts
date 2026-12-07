@@ -4763,6 +4763,85 @@ describe('ChatService', () => {
     });
   });
 
+  // #5154: the phone's foreground check on the pushes left in its tray.
+  describe('findDeletedMessageIds', () => {
+    const dmTheirs: ChatChannel = {
+      ...baseChannel,
+      id: 'ch-dm-theirs',
+      name: 'dm-user-2-user-3',
+      type: 'DM',
+      member_ids: ['user-2', 'user-3'],
+    };
+    const archivedGroup: ChatChannel = {
+      ...baseChannel,
+      id: 'ch-group-archived',
+      name: 'group',
+      type: 'GROUP_DM',
+      member_ids: ['user-1'],
+      archived_at: '2026-02-01T00:00:00.000Z',
+    };
+
+    it('answers only deleted messages in channels the caller reads, an archived group DM included', async () => {
+      mockMessageRepo.findDeletedAmong.mockResolvedValue([
+        { id: 'm-public', channel_id: baseChannel.id },
+        { id: 'm-theirs', channel_id: dmTheirs.id },
+        { id: 'm-archived', channel_id: archivedGroup.id },
+        // In another chapter: `findByIds` is scoped to the active one.
+        { id: 'm-elsewhere', channel_id: 'ch-other-chapter' },
+      ]);
+      mockChannelRepo.findByIds.mockResolvedValue([
+        baseChannel,
+        dmTheirs,
+        archivedGroup,
+      ]);
+
+      const ids = await service.findDeletedMessageIds('ch-1', 'user-1', [
+        'm-public',
+        'm-theirs',
+        'm-archived',
+        'm-elsewhere',
+        'm-live',
+      ]);
+
+      expect(ids.sort()).toEqual(['m-archived', 'm-public']);
+      expect(mockChannelRepo.findByIds).toHaveBeenCalledWith('ch-1', [
+        baseChannel.id,
+        dmTheirs.id,
+        archivedGroup.id,
+        'ch-other-chapter',
+      ]);
+    });
+
+    it('asks about each id once and reads no channel when nothing was deleted', async () => {
+      mockMessageRepo.findDeletedAmong.mockResolvedValue([]);
+
+      const ids = await service.findDeletedMessageIds('ch-1', 'user-1', [
+        'm-1',
+        'm-1',
+        'm-2',
+      ]);
+
+      expect(ids).toEqual([]);
+      expect(mockMessageRepo.findDeletedAmong).toHaveBeenCalledWith([
+        'm-1',
+        'm-2',
+      ]);
+      expect(mockChannelRepo.findByIds).not.toHaveBeenCalled();
+    });
+
+    it('answers nothing to a caller outside the chapter', async () => {
+      mockMessageRepo.findDeletedAmong.mockResolvedValue([
+        { id: 'm-public', channel_id: baseChannel.id },
+      ]);
+      mockChannelRepo.findByIds.mockResolvedValue([baseChannel]);
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(null);
+
+      await expect(
+        service.findDeletedMessageIds('ch-1', 'user-1', ['m-public']),
+      ).resolves.toEqual([]);
+    });
+  });
+
   describe('deleteMessage', () => {
     it('should soft-delete own message', async () => {
       mockMessageRepo.findById.mockResolvedValue(baseMessage);

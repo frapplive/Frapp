@@ -48,6 +48,13 @@ function urlsOf(fetchMock: ReturnType<typeof stubFetch>): string[] {
   });
 }
 
+/** The headers a fetch call sent, from its `Request` or its `init`. */
+function headersOf([input, init]: [RequestInfo | URL, RequestInit?]): Headers {
+  return input instanceof Request
+    ? input.headers
+    : new Headers(init?.headers);
+}
+
 function client(overrides: { token?: string; chapter?: string } = {}) {
   return createFrappClient({
     baseUrl: BASE,
@@ -237,8 +244,7 @@ describe("first-screen batching", () => {
 
     await Promise.all([api.GET("/v1/users/me"), api.GET("/v1/settings")]);
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    const headers = new Headers(init.headers);
+    const headers = headersOf(fetchMock.mock.calls[0]!);
     expect(headers.get("authorization")).toBe("Bearer token-9");
     expect(headers.get("x-chapter-id")).toBe("chapter-9");
     expect(headers.get(REQUEST_ID_HEADER)).toMatch(/^req_/);
@@ -355,8 +361,8 @@ describe("first-screen batching", () => {
       "/v1/bootstrap?include=user,chapters,whats_new",
       "/v1/bootstrap?include=channels,channel_unread",
     ]);
-    for (const [, init] of fetchMock.mock.calls as [string, RequestInit][]) {
-      expect(new Headers(init.headers).get("x-chapter-id")).toBe("chapter-1");
+    for (const call of fetchMock.mock.calls) {
+      expect(headersOf(call).get("x-chapter-id")).toBe("chapter-1");
     }
   });
 
@@ -669,6 +675,40 @@ describe("first-screen batching", () => {
       const [me] = await reads;
 
       expect(me.data).toEqual({ route: "/v1/users/me" });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("sends the reads on their routes when the bootstrap's body never finishes (#4457)", async () => {
+    vi.useFakeTimers();
+    try {
+      // The headers came; the connection dropped while the body downloaded.
+      // On an iPhone (`expo/fetch`) that read never settles, and the abort
+      // doesn't settle it either, so only the batch's own limit ends it.
+      const fetchMock = stubFetch(
+        () =>
+          new Response(new ReadableStream<Uint8Array>(), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+      );
+      const api = client({ token: "token-dropped-body" });
+
+      const reads = Promise.all([
+        api.GET("/v1/users/me"),
+        api.GET("/v1/settings"),
+      ]);
+      await vi.advanceTimersByTimeAsync(FIRST_SCREEN_BATCH_TIMEOUT_MS + 50);
+      const [me, settings] = await reads;
+
+      expect(me.data).toEqual({ route: "/v1/users/me" });
+      expect(settings.data).toEqual({ route: "/v1/settings" });
+      expect(urlsOf(fetchMock).map((u) => u.split("?")[0])).toEqual([
+        "/v1/bootstrap",
+        "/v1/users/me",
+        "/v1/settings",
+      ]);
     } finally {
       vi.useRealTimers();
     }

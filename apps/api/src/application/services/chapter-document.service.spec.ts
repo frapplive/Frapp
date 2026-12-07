@@ -1325,9 +1325,14 @@ describe('ChapterDocumentService', () => {
     it('should throw NotFoundException when document not found', async () => {
       mockDocumentRepo.findById.mockResolvedValue(null);
 
-      await expect(service.delete('doc-x', 'ch-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
-      );
+      // The path every change to a file takes (delete, pin, star, rename,
+      // move): removed since its row was drawn, it answers the coded 404.
+      await expect(
+        service.delete('doc-x', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'document.not_found' },
+      });
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
@@ -1832,12 +1837,19 @@ describe('ChapterDocumentService', () => {
       );
       await expect(
         service.setFolderStarred('user-1', 'ch-1', 'folder-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { message: 'Folder not found' },
+      });
 
+      // A file's 404 carries its code here too; a folder's has none (#7165).
       mockDocumentRepo.findById.mockResolvedValue(baseDocument);
       await expect(
         service.setDocumentStarred('user-1', 'ch-1', 'doc-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'document.not_found' },
+      });
     });
 
     it('lets any other insert failure through', async () => {
@@ -1986,6 +1998,26 @@ describe('ChapterDocumentService', () => {
         service.deleteFolder('folder-exec', 'ch-1', 'user-1'),
       ).rejects.toThrow(NotFoundException);
       expect(mockFolderRepo.deleteMovingDocuments).not.toHaveBeenCalled();
+    });
+
+    it("answers a missing file and one the member can't see with the same coded 404 (#7165)", async () => {
+      // One code for both, so a hidden file gives no hint it exists, and so
+      // the clients' error reporter can leave the refusal out of Sentry.
+      const coded = {
+        status: 404,
+        response: { code: 'document.not_found', message: 'Document not found' },
+      };
+      mockDocumentRepo.findById.mockResolvedValue(null);
+      await expect(
+        service.findById('doc-x', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject(coded);
+      mockDocumentRepo.findById.mockResolvedValue(inExec);
+      await expect(
+        service.findById('doc-exec', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject(coded);
+      await expect(
+        service.setDocumentPinned('doc-exec', 'ch-1', 'user-1', true),
+      ).rejects.toMatchObject(coded);
     });
 
     it("answers 404 for deleting, pinning or starring a file the member can't see", async () => {

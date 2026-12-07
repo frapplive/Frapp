@@ -156,12 +156,10 @@ import {
   type ChannelActionsMenuTarget,
 } from "@/components/chat/channel-actions-menu";
 import { pressHaptic } from "@/lib/haptics";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import { GestureDetector } from "react-native-gesture-handler";
 import {
-  isSwipeForward,
   returnToLabel,
-  SWIPE_ACTIVATE_PX,
-  SWIPE_VERTICAL_SLOP_PX,
+  swipeToLastPan,
   useLastConversation,
 } from "@/lib/chat/swipe-to-last";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
@@ -871,19 +869,12 @@ export default function ChatHomeScreen() {
   const [swipeClaim] = useState(createSwipeClaim);
   const swipeForward = useMemo(
     () =>
-      Gesture.Pan()
+      swipeToLastPan({
         // Not under an open menu, whose own touches it would take.
-        .enabled(hasLastConversation && !swipeBlocked)
-        .activeOffsetX(-SWIPE_ACTIVATE_PX)
-        .failOffsetX(SWIPE_ACTIVATE_PX)
-        .failOffsetY([-SWIPE_VERTICAL_SLOP_PX, SWIPE_VERTICAL_SLOP_PX])
-        .runOnJS(true)
-        .onBegin(() => swipeClaim.begin())
-        .onStart(() => swipeClaim.claim())
-        .onEnd((event, success) => {
-          if (success && isSwipeForward(event)) returnToLastRef.current();
-        })
-        .onFinalize(() => swipeClaim.release()),
+        enabled: hasLastConversation && !swipeBlocked,
+        claim: swipeClaim,
+        onSwipe: () => returnToLastRef.current(),
+      }),
     [hasLastConversation, swipeBlocked, swipeClaim],
   );
 

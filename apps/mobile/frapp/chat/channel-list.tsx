@@ -34,7 +34,7 @@ import {
 import { color, size, space } from "../theme";
 import { IconButton } from "../ui/button";
 import { Menu, type MenuEntry, useMenu } from "../ui/menu";
-import { Group, Row } from "../ui/row";
+import { Group, Row, type SpokenAction } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
@@ -91,8 +91,15 @@ export type ListedChannel = {
 export function ChannelList({
   onOpen,
   holding = false,
+  returnTo = null,
 }: {
   onOpen: (channelId: string) => void;
+  /**
+   * The swipe left's action, offered to a screen reader on every row
+   * ("Return to #Brothers", `swipe-to-last.tsx`), since a swipe isn't
+   * discoverable there.
+   */
+  returnTo?: SpokenAction | null;
   /**
    * Keeps the skeleton up while launch may still open the last channel
    * over the list (`launch-channel.ts`), so the list never flashes first.
@@ -240,6 +247,7 @@ export function ChannelList({
       />,
     );
   }
+  const spoken = returnTo ? [returnTo] : undefined;
   const flat: ReactNode[] = [];
   for (const section of arranged.sections) {
     const rows = section.rows.map((channel) => {
@@ -274,6 +282,7 @@ export function ChannelList({
             ) : undefined
           }
           onOpen={() => onOpen(channel.id)}
+          spokenActions={spoken}
         />
       );
     });

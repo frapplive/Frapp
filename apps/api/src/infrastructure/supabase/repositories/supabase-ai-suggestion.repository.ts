@@ -139,6 +139,26 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
     return data?.length ?? 0;
   }
 
+  async setSourcePositions(
+    chapterId: string,
+    positions: readonly { id: string; position: number }[],
+  ): Promise<void> {
+    // One row per position, so one update each: a source holds a few dozen
+    // at most, and a save usually moves none.
+    const results = await Promise.all(
+      positions.map(({ id, position }) =>
+        this.supabase
+          .from('ai_suggestions')
+          .update({ source_position: position })
+          .eq('chapter_id', chapterId)
+          .eq('status', 'pending')
+          .eq('id', id),
+      ),
+    );
+    const failed = results.find((result) => result.error);
+    if (failed?.error) throw new SupabaseQueryError(failed.error);
+  }
+
   async listUnnotified(
     chapterId: string,
     batchId: string,
@@ -198,6 +218,15 @@ export class SupabaseAiSuggestionRepository implements IAiSuggestionRepository {
       request = request
         .eq('source_type', query.source.type)
         .eq('source_id', query.source.id);
+    }
+    if (query.source) {
+      // One source's list reads in the source's order, across the batches
+      // its edits wrote (#5489): minutes' action items top to bottom. Rows
+      // with no place yet follow, in the order below.
+      request = request.order('source_position', {
+        ascending: true,
+        nullsFirst: false,
+      });
     }
     const { data, error } = await request
       .order('created_at', { ascending: false })

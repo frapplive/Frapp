@@ -1,6 +1,7 @@
 import type { ChatCorpusConsentService } from '../services/corpus/chat-corpus-consent.service';
 import type { CorpusIngestService } from '../services/corpus/corpus-ingest.service';
 import { CorpusIndexSweepService } from './corpus-index-sweep.service';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 describe('CorpusIndexSweepService', () => {
   function setup() {
@@ -9,6 +10,7 @@ describe('CorpusIndexSweepService', () => {
     const worker = new CorpusIndexSweepService(
       { sweep } as unknown as CorpusIngestService,
       { reconcile } as unknown as ChatCorpusConsentService,
+      workDue(),
     );
     return { worker, sweep, reconcile };
   }

@@ -2,6 +2,7 @@ import { ChatTimeoutSweepService } from './chat-timeout-sweep.service';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import type { ChatTimeoutService } from '../services/chat-timeout.service';
 import type { Member } from '#domain/entities/member.entity';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = Date.parse('2026-11-25T15:00:00.000Z');
 
@@ -31,7 +32,30 @@ describe('ChatTimeoutSweepService', () => {
     sweep = new ChatTimeoutSweepService(
       memberRepo as unknown as IMemberRepository,
       timeouts as unknown as ChatTimeoutService,
+      workDue(),
     );
+  });
+
+  it('reads nothing on a tick the shared read says has no ended timeout (#6061)', async () => {
+    const work = workDue(false);
+    const idle = new ChatTimeoutSweepService(
+      memberRepo as unknown as IMemberRepository,
+      timeouts as unknown as ChatTimeoutService,
+      work,
+    );
+
+    await idle.handleTimeoutSweep();
+
+    expect(work.isDue).toHaveBeenCalledWith('chat_timeouts');
+    expect(memberRepo.findEndedChatTimeouts).not.toHaveBeenCalled();
+  });
+
+  it('sweeps on a tick the shared read says has one', async () => {
+    memberRepo.findEndedChatTimeouts.mockResolvedValue([]);
+
+    await sweep.handleTimeoutSweep();
+
+    expect(memberRepo.findEndedChatTimeouts).toHaveBeenCalledTimes(1);
   });
 
   it('clears each ended timeout by the time it read, and tells the member', async () => {

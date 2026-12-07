@@ -238,6 +238,14 @@ export interface IChatCategoryRepository {
 export interface IChatMessageRepository {
   findById(id: string): Promise<ChatMessage | null>;
   /**
+   * Of `ids`, the messages that are soft-deleted, with their channel, so the
+   * caller can keep only those in channels the viewer reads (#5154). A row
+   * that is gone altogether, or still live, is left out.
+   */
+  findDeletedAmong(
+    ids: string[],
+  ): Promise<{ id: string; channel_id: string }[]>;
+  /**
    * Each channel's latest message in a chapter, for one viewer, through the
    * `get_channel_latest_messages` RPC: deleted rows and members the viewer
    * blocked are skipped. Rows for every channel, readable or not, as with

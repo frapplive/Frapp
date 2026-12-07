@@ -27,6 +27,7 @@ export type NewAiSuggestion = Pick<
   ask_id?: string | null;
   request_sealed?: string | null;
   drew_on_chat?: boolean;
+  source_position?: number | null;
 };
 
 /** A change log row as written; `decided_at` defaults to now. */
@@ -119,6 +120,16 @@ export interface IAiSuggestionRepository {
    */
   deletePending(chapterId: string, ids: readonly string[]): Promise<number>;
 
+  /**
+   * Moves waiting suggestions to their source's current order (#5489): each
+   * row's `source_position` becomes the one given. A row decided meanwhile
+   * is left as it is.
+   */
+  setSourcePositions(
+    chapterId: string,
+    positions: readonly { id: string; position: number }[],
+  ): Promise<void>;
+
   /** A batch's waiting rows whose push has not gone out yet. */
   listUnnotified(chapterId: string, batchId: string): Promise<AiSuggestion[]>;
 
@@ -131,7 +142,11 @@ export interface IAiSuggestionRepository {
 
   findById(chapterId: string, id: string): Promise<AiSuggestion | null>;
 
-  /** Waiting suggestions, newest first, filtered as the query says. */
+  /**
+   * Waiting suggestions, filtered as the query says: newest first, or, for
+   * one source, in the source's order (`source_position`) and then newest
+   * first.
+   */
   listPending(
     chapterId: string,
     query: ListPendingAiSuggestionsQuery,

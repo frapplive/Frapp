@@ -4,6 +4,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 
+import { MAX_DELETED_MESSAGE_IDS_PER_REQUEST } from '@repo/validation';
 import { LIST_QUERY_LIMIT_MAX } from '#domain/constants/list-query-limits';
 import { VALIDATION_PIPE_OPTIONS } from '../pipes/validation-pipe.options';
 import {
@@ -11,6 +12,7 @@ import {
   ChatMessageActionDto,
   CreateDmDto,
   CreateGroupDmDto,
+  FindDeletedMessagesDto,
   GetChannelMessagesQueryDto,
   NameGroupConversationDto,
   SendMessageDto,
@@ -283,6 +285,32 @@ describe('CreateGroupDmDto', () => {
     await expect(transform({ member_ids: [upper] })).resolves.toMatchObject({
       member_ids: [upper.toLowerCase()],
     });
+  });
+});
+
+describe('FindDeletedMessagesDto (#5154)', () => {
+  const transform = bodyTransform(FindDeletedMessagesDto);
+  const ids = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, i) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(i).padStart(12, '0')}`,
+    );
+
+  it('takes up to the shared cap, the size the phone chunks at', async () => {
+    await expect(
+      transform({ message_ids: ids(MAX_DELETED_MESSAGE_IDS_PER_REQUEST) }),
+    ).resolves.toBeDefined();
+  });
+
+  it.each([
+    [
+      'one past the cap',
+      { message_ids: ids(MAX_DELETED_MESSAGE_IDS_PER_REQUEST + 1) },
+    ],
+    ['an empty list', { message_ids: [] }],
+    ['an id that is not a uuid', { message_ids: ['not-a-uuid'] }],
+  ])('refuses %s', async (_name, body) => {
+    await expect(transform(body)).rejects.toBeInstanceOf(BadRequestException);
   });
 });
 

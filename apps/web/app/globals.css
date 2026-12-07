@@ -1,6 +1,19 @@
 @import "@repo/theme/signet.css";
 
 /*
+ * The entrance utilities the shadcn primitives in `components/ui` carry
+ * (`animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-top-2`, …): dialogs,
+ * sheets, popovers, menus, selects, tooltips and toasts fade and settle in,
+ * inside the transition budgets of `spec/ui/design-system/README.md` §7.
+ * Until #5436 no plugin provided them, so every one of those classes compiled
+ * to nothing and nothing moved. They close instantly, with no exit classes:
+ * many dialogs clear what they show in the same render that closes them, so an
+ * exit animation would show them emptying. Reduced motion keeps the fade and
+ * drops the movement: see the end of this file.
+ */
+@import "tw-animate-css";
+
+/*
  * v4 has no `presets` key and no automatic `tailwind.config.ts` pickup: a
  * config file is opt-in, named from the CSS. `@config` is the documented
  * compatibility path for a v3-shaped JS config, and it keeps this app's
@@ -211,5 +224,33 @@
     animation: none;
     background-color: var(--accent-subtle);
     box-shadow: 0 0 0 2px var(--primary);
+  }
+}
+
+/*
+ * Reduced motion for the `tw-animate-css` utilities imported at the top: every
+ * primitive's entrance carries `fade-in-0`, so its arrival still reads, but
+ * nothing slides, zooms, spins or blurs, the way iOS and macOS swap a slide
+ * for a dissolve under Reduce Motion. The utilities only set these variables
+ * and the package's `enter` / `exit` keyframes read them, so pinning them to
+ * rest covers every variant spelling (`data-[state=open]:zoom-in-95` and the
+ * rest), which a class selector would miss. Redefining the keyframes instead
+ * does nothing: Tailwind emits the package's own after this file's rules, and
+ * the later definition wins. `globals-motion.spec.ts` holds both halves.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-enter-scale: 1 !important;
+    --tw-enter-rotate: 0 !important;
+    --tw-enter-blur: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-exit-rotate: 0 !important;
+    --tw-exit-blur: 0 !important;
   }
 }

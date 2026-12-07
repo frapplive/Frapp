@@ -24,6 +24,7 @@ import {
   CONTROL_WORDS,
   MESSAGE_WORDS,
 } from "@repo/validation";
+import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { FOLLOW_ARRIVALS_WITHIN } from "@/lib/chat/use-jump-to-latest";
 import { useJumpToMessage } from "@/lib/chat/use-jump-to-message";
 import {
@@ -69,6 +70,10 @@ const MAINTAIN_POSITION = {
  * (#6990): the list's foot makes room the sheet's height while it is open,
  * and once the sheet settles the row is measured and, if the sheet hides
  * it, scrolled just clear of it (`held-in-view.ts`).
+ *
+ * It keeps the message at the top of the screen as the member's place, and
+ * opened by the swipe left on the Chat list (`resume`, #7155) puts it back
+ * there: `useThreadPlace`, the rule today's thread keeps (#6641).
  */
 export function Timeline({
   channelId,
@@ -86,6 +91,7 @@ export function Timeline({
   follow,
   landing = null,
   jumping = false,
+  resume = false,
 }: {
   channelId: string;
   /** The conversation's name, for a screen reader: "Brothers". */
@@ -124,6 +130,8 @@ export function Timeline({
    * the "New" line isn't scrolled to over it.
    */
   jumping?: boolean;
+  /** Brought back by the swipe: opens at the member's place, if one is kept. */
+  resume?: boolean;
 }) {
   // Newest first: the inverted list's order.
   const items = useMemo(() => [...rows].reverse(), [rows]);
@@ -133,6 +141,28 @@ export function Timeline({
     useMemo(() => items.map((item) => item.row), [items]),
     channelId,
   );
+
+  // Where the member left the conversation: the message at the top of the
+  // screen, put back there unanimated when the swipe brings it back.
+  const placeRowIds = useMemo(
+    () => items.map((item) => item.row.message.id),
+    [items],
+  );
+  const placeAtTop = useCallback(
+    (messageId: string) =>
+      jumpToMessage(messageId, { viewPosition: 1, animated: false }),
+    [jumpToMessage],
+  );
+  const place = useThreadPlace({
+    channelId,
+    resume,
+    rowIds: placeRowIds,
+    jumpTo: placeAtTop,
+  });
+  const placeViewableRef = useRef(place.onViewable);
+  useEffect(() => {
+    placeViewableRef.current = place.onViewable;
+  }, [place.onViewable]);
 
   const newRows = useMemo<NewMessagesRow[]>(
     () =>
@@ -169,7 +199,7 @@ export function Timeline({
     scrollToRow,
     loadOlder,
     onMarkRead,
-    holdLanding: jumping,
+    holdLanding: jumping || place.holdLanding,
   });
 
   // A jump's landing: once for each jump, to the row in the middle of the
@@ -213,19 +243,26 @@ export function Timeline({
       onViewableItemsChanged: ({
         viewableItems,
       }: {
-        viewableItems: { index: number | null; key: string }[];
+        viewableItems: { index: number | null; key: string; item?: Item }[];
       }) => {
         const shown = viewableItems.filter(
-          (entry): entry is { index: number; key: string } =>
+          (entry): entry is { index: number; key: string; item?: Item } =>
             typeof entry.index === "number",
         );
         if (shown.length === 0) return;
         // Newest first on the inverted list: the lowest index is the newest.
         const ordered = [...shown].sort((a, b) => a.index - b.index);
+        const top = ordered[ordered.length - 1]!;
         viewableRef.current = {
           newest: ordered[0]!.key,
-          oldest: ordered[ordered.length - 1]!.key,
+          oldest: top.key,
         };
+        // The place: the row at the top of the screen, unless the newest
+        // row is in view.
+        placeViewableRef.current(
+          ordered[0]!.index === 0,
+          top.item ? top.item.row.message.id : null,
+        );
         report();
       },
     },
@@ -277,6 +314,14 @@ export function Timeline({
     listRef.current?.scrollToOffset({ offset: 0, animated: false });
   }, [follow, listRef]);
 
+  // The member's own drag ends the place's wait as well as the "New" line's.
+  const { userScrolled } = unread;
+  const { onScrollBeginDrag: placeScrollBeginDrag } = place;
+  const onScrollBeginDrag = useCallback(() => {
+    userScrolled();
+    placeScrollBeginDrag();
+  }, [userScrolled, placeScrollBeginDrag]);
+
   const onEndReached = useCallback(() => {
     if (hasOlder && !isLoadingOlder && !olderError) loadOlder();
   }, [hasOlder, isLoadingOlder, olderError, loadOlder]);
@@ -322,7 +367,7 @@ export function Timeline({
         }
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
-        onScrollBeginDrag={unread.userScrolled}
+        onScrollBeginDrag={onScrollBeginDrag}
         onScrollToIndexFailed={onScrollToIndexFailed}
         maintainVisibleContentPosition={MAINTAIN_POSITION}
         viewabilityConfigCallbackPairs={viewabilityPairs}

@@ -306,12 +306,16 @@ function batchFor(
  *
  * Runs after the auth middleware, which sets those headers.
  */
-export function createFirstScreenBatchMiddleware(options?: {
+export function createFirstScreenBatchMiddleware(options: {
   windowMs?: number;
-  /** Defaults to the global `fetch` at call time, so a test can replace it. */
-  fetch?: typeof fetch;
+  /**
+   * Sends the bootstrap: `client.ts`'s `fetchWithTimeout` at
+   * {@link FIRST_SCREEN_BATCH_TIMEOUT_MS}, the one place a request and its
+   * body are bounded, so this file keeps no second copy of that race.
+   */
+  send: (request: Request) => Promise<Response>;
 }): Middleware {
-  const windowMs = options?.windowMs ?? FIRST_SCREEN_BATCH_WINDOW_MS;
+  const windowMs = options.windowMs ?? FIRST_SCREEN_BATCH_WINDOW_MS;
 
   /**
    * Splits a batch into its layers (shell, then the page) and sends each at
@@ -376,29 +380,21 @@ export function createFirstScreenBatchMiddleware(options?: {
       url.search = `?include=${[...asked, ...companions].join(",")}`;
       const headers = new Headers(batch.request.headers);
       headers.set(REQUEST_ID_HEADER, mintRequestId());
-      const doFetch = options?.fetch ?? globalThis.fetch;
-      // A controller and a timer, not `AbortSignal.timeout`, which React
-      // Native's runtime may not have.
-      const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(),
-        FIRST_SCREEN_BATCH_TIMEOUT_MS,
+      // `send` bounds the whole answer, body included, and fails once
+      // FIRST_SCREEN_BATCH_TIMEOUT_MS runs out. The body bound matters on an
+      // iPhone: `expo/fetch`'s `json()` never settles when the connection
+      // drops after the headers, and an abort doesn't settle it either, so an
+      // unbounded read left the first screen's reads waiting for good instead
+      // of going to their routes (#4457). On Android the same drop resolves
+      // with a cut-off body, whose parse fails into the catch below.
+      const response = await options.send(
+        new Request(url.toString(), { method: "GET", headers }),
       );
-      let response: Response;
-      try {
-        response = await doFetch(url.toString(), {
-          method: "GET",
-          headers,
-          signal: controller.signal,
-        });
-        if (response.ok) {
-          const parsed: unknown = await response.json();
-          if (parsed && typeof parsed === "object") {
-            body = parsed as Record<string, unknown>;
-          }
+      if (response.ok) {
+        const parsed: unknown = await response.json();
+        if (parsed && typeof parsed === "object") {
+          body = parsed as Record<string, unknown>;
         }
-      } finally {
-        clearTimeout(timer);
       }
     } catch {
       body = null;

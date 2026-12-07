@@ -139,6 +139,17 @@ const DEAD_FETCH_MESSAGES: readonly RegExp[] = [
  * (skipped by `isCancelled`), not the fetch's rejection, so a native cancel
  * that reaches here is the OS tearing the request down, which is what a
  * connection drop on resume looks like (#3746).
+ *
+ * A drop after the headers, while the body downloads, never reaches here in
+ * this shape (#4457, read from the same expo source). On iOS the native
+ * `text()` never settles, and `@repo/api-sdk`'s `fetchWithTimeout`, which
+ * reads every non-streamed body, fails the request with its
+ * `RequestTimeoutError` (`Network request timed out`). On Android `text()`
+ * resolves with the part that arrived, and the SDK fails the call that can't
+ * parse it with its `ResponseCutOffError` (`Network request failed`). Both
+ * are matched above. Only `response.body`'s stream rejects with the bare
+ * native text (`new Error(<native>)`), and the one reader of a streamed body,
+ * Ask's, handles that itself.
  */
 const EXPO_FETCH_FAILED_PREFIX = "fetch failed: ";
 const EXPO_FETCH_ABORTED = `${EXPO_FETCH_FAILED_PREFIX}The operation was aborted.`;

@@ -1,4 +1,4 @@
-# 20261207032918_chat_message_pinned_by.sql
+# 20261207051607_chat_message_pinned_by.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure

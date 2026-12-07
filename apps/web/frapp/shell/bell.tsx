@@ -82,7 +82,9 @@ export function kindPage(kind: NotificationKind): string | null {
 /**
  * Where a notification opens. A chat notice opens its conversation at the
  * message it is about, a thread reply's at its thread's first message
- * (`notificationChatTarget`, the rule today's panel follows); a direct
+ * (`notificationChatTarget`), until this look's conversation can scroll an
+ * open thread to a reply (today's panel opens the thread at the reply,
+ * #4975; follow-up #7194); a direct
  * conversation's address moves itself to Messages. Anything else opens the
  * page of its kind, or nothing.
  */

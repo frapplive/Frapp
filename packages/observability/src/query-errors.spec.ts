@@ -200,6 +200,18 @@ describe("createQueryErrorReporter", () => {
       expect(h.reports).toHaveLength(0);
     });
 
+    it("leaves out a file that was removed, but not every 404 under documents (#7165)", () => {
+      const h = harness();
+      const key = ["documents", "document-download-url"];
+      h.mutation(apiBody(404, { code: "document.not_found" }), key);
+      expect(h.reports).toHaveLength(0);
+
+      // The code is what says a member met it, not the status or the root.
+      h.mutation(apiBody(404), key);
+      expect(h.reports).toHaveLength(1);
+      expect(h.reports[0]!.level).toBe("warning");
+    });
+
     it("still reports a member-caused code that means the server's setup is wrong", () => {
       const h = harness();
       h.mutation(apiBody(409, { code: "meeting.recording_unavailable" }), [
@@ -274,7 +286,13 @@ describe("createQueryErrorReporter", () => {
       "Failed to fetch",
       "Load failed",
       "NetworkError when attempting to fetch resource.",
+      // React Native's own dead fetch, and `@repo/api-sdk`'s
+      // `ResponseCutOffError` (pinned in its `client.spec.ts`): an Android
+      // phone's drop while a body downloads (#4457).
       "Network request failed",
+      // React Native's own timeout, and `@repo/api-sdk`'s `RequestTimeoutError`
+      // (pinned in its `client.spec.ts`): an iPhone's drop while a body
+      // downloads, whose read never settles until the SDK's limit (#4457).
       "Network request timed out",
       // Sentry's fetch instrumentation appends the host to the browser three.
       "Failed to fetch (api.frapp.live)",

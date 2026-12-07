@@ -36,11 +36,17 @@ export interface Meeting {
 }
 
 /**
- * Posted minutes as a Documents row reads them (#5949): every column but the
- * transcript, which can run to a few hundred kilobytes, and whether there is
- * one.
+ * Minutes read without `transcript`, which can run to a few hundred
+ * kilobytes: for a read that shows or reasons over the minutes themselves and
+ * never the recording (#5549).
  */
-export type PostedMeetingSummary = Omit<Meeting, 'transcript'> & {
+export type MeetingWithoutTranscript = Omit<Meeting, 'transcript'>;
+
+/**
+ * Posted minutes as a Documents row reads them (#5949): every column but the
+ * transcript, and whether there is one.
+ */
+export type PostedMeetingSummary = MeetingWithoutTranscript & {
   has_transcript: boolean;
 };
 
