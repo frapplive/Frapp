@@ -386,11 +386,9 @@ export function groupReactions(
  * of their own. A follow-on's screen-reader handle moves into the row's left
  * inset, since there is no gutter to hold it.
  *
- * A plain tap on the row puts the keyboard away. On a card row that holds
- * only for the gutter, avatar and author line: a tap on the card's body
- * doesn't (#3461), because the card wraps its body in a long-press
- * `Pressable` of its own (`ChatCardShell`), which takes the tap before this
- * one sees it.
+ * A plain tap on the row puts the keyboard away. On a card row the card's
+ * own long-press `Pressable` (`ChatCardShell`) takes a tap on its body before
+ * this one sees it, so it puts the keyboard away itself (#3461).
  */
 export function MessageRowFrame({
   message,
@@ -520,8 +518,7 @@ export function MessageRowFrame({
       // tap anywhere on the row, so without this a tap on a message no longer
       // put the keyboard away. The row has no tap action of its own; its
       // controls (chips, links, photos, Retry) claim their own taps first,
-      // and so does a card's own Pressable, so a tap on a card's body leaves
-      // the keyboard up (#3461, see above).
+      // and a card's own Pressable dismisses for its body (#3461, see above).
       onPress={Keyboard.dismiss}
       disabled={!onOpenActions}
       style={[

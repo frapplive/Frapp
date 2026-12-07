@@ -2670,9 +2670,8 @@ function ChannelThreadScreen() {
                         // once with the keyboard up; React Native's default spent
                         // that tap on dismissing the keyboard. Dragging the thread
                         // puts the keyboard away, as every messenger does, and so
-                        // does a tap on a plain message (`MessageRowFrame`). A tap
-                        // on a card's body doesn't (#3461): the card's own
-                        // long-press Pressable takes it first.
+                        // does a tap on a message (`MessageRowFrame`, and a
+                        // card's own `ChatCardShell` for its body, #3461).
                         // `on-drag` rather than iOS's `interactive`, on both: the
                         // avoiding view under the composer follows keyboard frame
                         // events, which an interactive drag only sends at its end,
