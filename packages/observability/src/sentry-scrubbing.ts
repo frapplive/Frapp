@@ -753,11 +753,11 @@ export function createSentryScrubber(pseudonyms: SentryPseudonymizer): {
     // Appended after the sweep, which cuts any `?…` it sees. A key the sweep
     // would still rewrite (a key-shaped or id-shaped column name) is dropped,
     // so the sweep's rules hold over the keys too.
-    const keys = postgrestQueryShape(url.slice(cut))
-      .slice(1)
-      .split('&')
-      .filter((key) => key && redactFreeText(key) === key);
-    return keys.length > 0 ? `${swept}?${keys.join('&')}` : swept;
+    const shape = postgrestQueryShape(
+      url.slice(cut),
+      (key) => redactFreeText(key) === key,
+    );
+    return `${swept}${shape}`;
   }
 
   /**
@@ -1015,8 +1015,9 @@ export function createSentryScrubber(pseudonyms: SentryPseudonymizer): {
 
   /**
    * An HTTP breadcrumb's URL as its recorded copy keeps it (#3104): the scheme
-   * and host, then the path {@link pathOnly} gives. The query, the fragment
-   * and any `userinfo` are gone, and the path is swept.
+   * and host, then the path {@link pathOnly} gives. The fragment and any
+   * `userinfo` are gone, the path is swept, and so is the query, except a
+   * PostgREST path's keys without their values (#5661).
    *
    * The origin stays because the SDK still reads it after the hook. React
    * Native's `defaultBeforeBreadcrumb` (`sdk.js`) drops an `http` crumb whose

@@ -1859,6 +1859,29 @@ describe("PostgREST query shape (#5661)", () => {
     ).toBe("GET /rest/v1/events?starts_at");
   });
 
+  it("drops a column-path key the free-text sweep would rewrite", () => {
+    expect(
+      spanDescription("GET /rest/v1/t?sk_test_abcdefgh12345=eq.1&kind=eq.2"),
+    ).toBe("GET /rest/v1/t?kind");
+  });
+
+  it("keeps at most 20 keys", () => {
+    const query = Array.from({ length: 30 }, (_, i) => `c${i}=eq.1`).join("&");
+    const kept = spanDescription(`GET /rest/v1/t?${query}`)?.split("?")[1];
+    expect(kept?.split("&")).toEqual(
+      Array.from({ length: 20 }, (_, i) => `c${i}`),
+    );
+  });
+
+  it("reads no key from the fragment", () => {
+    expect(
+      spanDescription("GET /rest/v1/t?kind=eq.1#x&anything_here=1"),
+    ).toBe("GET /rest/v1/t?kind");
+    expect(spanDescription("GET /rest/v1/t#x&anything_here=1")).toBe(
+      "GET /rest/v1/t",
+    );
+  });
+
   it("keeps no query on any other path", () => {
     expect(spanDescription(`GET /v1/members?email=${MEMBER_EMAIL}`)).toBe(
       "GET /v1/members",

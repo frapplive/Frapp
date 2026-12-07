@@ -18,9 +18,11 @@
  * A key survives only when it reads as a column path (identifiers joined by
  * dots, the form an embedded resource's filter takes). Anything else, such as
  * a JSON path (`data->>name`), an encoded oddity, or an empty key, is dropped
- * rather than kept, so a key can never carry a value through. This is the
- * one place either the API's span naming or the scrubber decides what a
- * PostgREST query may show, so the two cannot disagree.
+ * rather than kept, so a key can never carry a value through. The API's span
+ * naming and the scrubber both read keys through {@link postgrestQueryShape},
+ * so they share one rule. The scrubber passes a stricter `keep` (a key its
+ * free-text sweep would rewrite is dropped too), so it can only show less
+ * than the API named, never more.
  */
 
 /** `/rest/v1/<table>` or `/rest/v1/rpc/<function>`, and nothing deeper. */
@@ -44,9 +46,13 @@ export function isPostgrestPath(path: string): boolean {
 /**
  * The value-free `?key&key` form of a query string, or `''` when no key
  * qualifies. `query` may start with `?` and may carry a `#fragment`; the
- * fragment is dropped. Keys keep their first-seen order, once each.
+ * fragment is dropped. Keys keep their first-seen order, once each. `keep`
+ * can drop a key the column-path rule would allow.
  */
-export function postgrestQueryShape(query: string): string {
+export function postgrestQueryShape(
+  query: string,
+  keep: (key: string) => boolean = () => true,
+): string {
   const hash = query.indexOf("#");
   const bare = (hash === -1 ? query : query.slice(0, hash)).replace(/^\?/, "");
   if (!bare) return "";
@@ -61,7 +67,9 @@ export function postgrestQueryShape(query: string): string {
     } catch {
       continue;
     }
-    if (!POSTGREST_KEY_RE.test(key) || keys.includes(key)) continue;
+    if (!POSTGREST_KEY_RE.test(key) || !keep(key) || keys.includes(key)) {
+      continue;
+    }
     keys.push(key);
     if (keys.length === MAX_POSTGREST_KEYS) break;
   }
