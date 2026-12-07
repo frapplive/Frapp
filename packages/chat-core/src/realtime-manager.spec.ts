@@ -897,6 +897,50 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
     ).toBeUndefined();
   });
 
+  test("a reaction during a channel's first read leaves its cache unmade, so it still reads as loading (#6019)", () => {
+    chatRealtime.subscribe("channel-1");
+    current("channel-1").trigger("SUBSCRIBED");
+    const actions = channels.get("chat:actions:global")!;
+    const handler = (event: string) =>
+      (actions.on as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+        (call) => (call[1] as { event?: string }).event === event,
+      )![2] as (payload: { new?: unknown; old?: unknown }) => void;
+
+    // Someone reacts in another channel while channel-1's page is in flight.
+    handler("INSERT")({
+      new: {
+        id: "act-9",
+        message_id: "elsewhere-1",
+        user_id: "user-2",
+        action_type: "reaction:👍",
+        payload: null,
+        created_at: "2026-11-10T00:00:01.000Z",
+      },
+    });
+    handler("UPDATE")({
+      new: {
+        id: "vote-9",
+        message_id: "elsewhere-2",
+        user_id: "user-2",
+        action_type: "vote",
+        payload: { option_id: ["sat"] },
+        created_at: "2026-11-10T00:00:02.000Z",
+      },
+    });
+    handler("DELETE")({ old: { id: "act-9" } });
+    // And a message deleted in this channel before its page landed.
+    current("channel-1").emitPostgresChange({
+      eventType: "DELETE",
+      old: { id: "gone-1" },
+    });
+
+    // An empty cache here would end the channel query's pending state and draw
+    // the channel's start over a channel that has history.
+    expect(
+      queryClient.getQueryData(chatMessagesKey("channel-1")),
+    ).toBeUndefined();
+  });
+
   test("a reaction on a thread's parent reaches the panel's read of it (#4034)", () => {
     chatRealtime.subscribe("channel-1");
     current("channel-1").trigger("SUBSCRIBED");

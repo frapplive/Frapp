@@ -1201,10 +1201,11 @@ class ChatRealtimeManager {
         // DELETE — default replica identity gives us only `old.id`, so we
         // remove the message from the cache (matches either the server id or
         // the client_message_id key) and intentionally do *not* advance
-        // last-seen (a delete is not a new tail).
+        // last-seen (a delete is not a new tail). A channel whose first read
+        // hasn't landed holds nothing to remove, so no cache is made for it.
         const old = payload.old as { id?: string } | undefined;
         if (old?.id) {
-          this.patchCache(state.channelId, (cache) =>
+          this.patchLoadedCache(state.channelId, (cache) =>
             removeMessage(cache, old.id!),
           );
         }
@@ -2063,15 +2064,18 @@ class ChatRealtimeManager {
    * no channel): its timeline cache, every thread reply cache of that channel
    * a panel holds, since a thread's replies never sit in the timeline's, and
    * every open thread's parent (`chatThreadKey`), which a panel draws from
-   * its own read while the timeline doesn't hold it (#4034). A thread cache is
-   * only patched, never created.
+   * its own read while the timeline doesn't hold it (#4034). No cache is
+   * created here, the timeline's included (`patchLoadedCache`): a frame only
+   * changes a row a cache already holds, and an empty timeline cache made
+   * during a cold open drew "Welcome to #channel" over a channel with history
+   * whenever anyone in the chapter reacted (#6019).
    */
   private patchActionCaches(
     channelId: string,
     updater: (cache: ChannelCache) => ChannelCache,
   ): void {
     if (!this.ctx) return;
-    this.patchCache(channelId, updater);
+    this.patchLoadedCache(channelId, updater);
     const threads = this.ctx.queryClient.getQueriesData<unknown>({
       queryKey: [CHAT_MESSAGE_QUERY_ROOT, channelId, "thread"],
     });
@@ -2097,6 +2101,24 @@ class ChatRealtimeManager {
     this.ctx.queryClient.setQueryData<ChannelCache>(
       chatMessagesKey(channelId),
       (prev) => updater(prev ?? emptyCache()),
+    );
+  }
+
+  /**
+   * `patchCache` for a write that only changes rows a cache already holds (a
+   * delete, a reaction or vote). It never creates the cache: an empty one made
+   * while the channel's first read is in flight ends that query's pending
+   * state, and the timeline draws the channel's start over a channel with
+   * history (#6019).
+   */
+  private patchLoadedCache(
+    channelId: string,
+    updater: (cache: ChannelCache) => ChannelCache,
+  ): void {
+    if (!this.ctx) return;
+    this.ctx.queryClient.setQueryData<ChannelCache>(
+      chatMessagesKey(channelId),
+      (prev) => (prev ? updater(prev) : prev),
     );
   }
 
