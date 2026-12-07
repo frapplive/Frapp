@@ -66,6 +66,21 @@ describe('SupabaseTaskRepository — tenant scope', () => {
     expect(harness.ops).toHaveLength(1);
   });
 
+  it('findSince reads a list that fits one page in one request (#5756)', async () => {
+    await repo.findSince(CHAPTER_B, {
+      dueFrom: '2000-01-01',
+      createdFrom: '2000-01-01T00:00:00.000Z',
+    });
+    expect(harness.ops).toHaveLength(1);
+  });
+
+  it('findGroupCopies reads a batch that fits one page in one request (#5756)', async () => {
+    await repo.findGroupCopies(CHAPTER_B, [
+      '0c000000-0000-4000-8000-000000000061',
+    ]);
+    expect(harness.ops).toHaveLength(1);
+  });
+
   it('findByChapter returns only the caller chapter tasks', async () => {
     const tasks = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findByChapter(CHAPTER_B),

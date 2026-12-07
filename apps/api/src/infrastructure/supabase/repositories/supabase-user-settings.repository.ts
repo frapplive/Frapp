@@ -38,10 +38,10 @@ export class SupabaseUserSettingsRepository implements IUserSettingsRepository {
     const pages = await Promise.all(
       chunkIds(userIds).map((chunk) =>
         fetchAllPages<UserSettings>(
-          (from, to) =>
+          (from, to, withCount) =>
             this.supabase
               .from('user_settings')
-              .select('*')
+              .select('*', withCount ? { count: 'exact' } : undefined)
               .in('user_id', chunk)
               .order('id', { ascending: true })
               .range(from, to),

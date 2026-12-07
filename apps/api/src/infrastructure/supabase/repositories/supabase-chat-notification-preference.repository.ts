@@ -23,8 +23,8 @@ import type {
  * cap becomes reachable and has to be paged for.
  *
  * The page size is a **request, not an assumption**: the shared
- * `fetchAllPages` advances by the rows that arrived and stops only on an
- * *empty* page, so it is correct whatever the server's cap turns out to be.
+ * `fetchAllPages` advances by the rows that arrived and never takes a *short*
+ * page for the end, so it is correct whatever the server's cap turns out to be.
  * That matters because `supabase/config.toml`'s `max_rows = 1000` governs the
  * **local** stack only — the hosted project's Max rows is a dashboard setting
  * this code cannot read, so "our page size is below the cap" is not a fact any
@@ -191,10 +191,13 @@ export class SupabaseChatNotificationPreferenceRepository implements IChatNotifi
   ): Promise<ChatNotificationPreferenceRow[] | null> {
     try {
       return await fetchAllPages<ChatNotificationPreferenceRow>(
-        (from, to) =>
+        (from, to, withCount) =>
           this.supabase
             .from('chat_notification_preferences')
-            .select('user_id, chapter_id, scope, scope_id, scope_kind, level')
+            .select(
+              'user_id, chapter_id, scope, scope_id, scope_kind, level',
+              withCount ? { count: 'exact' } : undefined,
+            )
             .in('user_id', chunk)
             .eq('chapter_id', chapterId)
             // Offset paging needs a total order or a row sharing a sort value

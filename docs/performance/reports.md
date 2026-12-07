@@ -56,7 +56,7 @@ Five consequences worth remembering when editing these queries:
   ends on an empty page or on a count, never on a short page. Holding a page
   size below the cap is **not** a safe strategy — that was the bug #1628
   fixed, and the loops that relied on it silently dropped rows.
-- **A counted read is the one other ending (#5746).** `fetchCountedPages`
+- **A counted read is the other ending (#5746).** `fetchCountedPages`
   asks PostgREST for the exact count with the first page and stops once it
   holds that many rows (or its `limit`), so a server cap still costs extra
   round-trips rather than rows, and no empty request follows. It fits a read
@@ -118,8 +118,8 @@ which altered how many rows it takes to reach that number, not the arithmetic.
 
 But the ceiling now counts **scoring members, not transactions** — one row per
 member who has ever scored in the chapter. That still grows over a chapter's
-life, since an alumnus's rows keep their group, but per *member* rather than per
-*entry*: the stream it replaced could cross 50,000 in a single active semester,
+life, since an alumnus's rows keep their group, but per _member_ rather than per
+_entry_: the stream it replaced could cross 50,000 in a single active semester,
 and crossing it meant a roster of the right length carrying wrong balances.
 
 The aggregate needs no new index: `point_transactions` already carries two
