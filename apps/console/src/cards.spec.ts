@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
+import { buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
 import { createQueue } from "./queue.js";
 import { areasForPage, areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
@@ -293,6 +293,17 @@ describe("what a plan's card says will change", () => {
     await run("post_plan", "planner", { issue: 2, plan: "Fix up #10.", outcome: "Land it", pull: 10 });
     const [named] = await cards.open();
     expect(named).toMatchObject({ issue: 2, facts: { pull: 10 }, pull: { number: 10, additions: 120, deletions: 30, files: 7 } });
+  });
+});
+
+describe("the option a one-press yes picks (#7353)", () => {
+  const option = (label: string, recommended: boolean, builds: boolean) => ({ label, effect: "", recommended, builds });
+  it("is the recommended option when it builds, else the only one that builds, else none", () => {
+    expect(buildOption({ options: [option("Hold", false, false), option("Build it", true, true)] })).toBe(1);
+    expect(buildOption({ options: [option("Build small", false, true), option("Build all", true, true)] })).toBe(1);
+    expect(buildOption({ options: [option("Hold", true, false), option("Build it", false, true)] })).toBe(1);
+    expect(buildOption({ options: [option("Hold", true, false), option("Build a", false, true), option("Build b", false, true)] })).toBeNull();
+    expect(buildOption({ options: [option("Hold", true, false)] })).toBeNull();
   });
 });
 

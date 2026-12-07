@@ -6,6 +6,7 @@ import { Button, LinkButton } from "./button.js";
 import { Chip } from "./chip.js";
 import { Count } from "./count.js";
 import { Icon } from "./icon.js";
+import { Menu } from "./menu.js";
 import { PageHeader } from "./page-header.js";
 import { Row } from "./row.js";
 import { Section } from "./section.js";
@@ -196,5 +197,37 @@ describe("PageHeader", () => {
     expect(screen.getByRole("link", { name: "Issues" }).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "All" }).getAttribute("aria-current")).toBeNull();
     expect(screen.getByRole("button", { name: "File an issue" })).toBeTruthy();
+  });
+});
+
+describe("Menu", () => {
+  it("is a ⋮ named for its row that opens a menu of its items, presses one and closes, and draws nothing with no items", () => {
+    const pressed = vi.fn();
+    const { container } = draw(
+      <>
+        <Menu
+          label="More for #7"
+          items={[
+            { label: "Start now", onPress: pressed },
+            { label: "Remove", onPress: () => {}, disabled: true },
+          ]}
+        />
+        <Menu label="More for #8" items={[]} />
+      </>,
+    );
+    expect(container.querySelectorAll(".menu")).toHaveLength(1);
+    const more = screen.getByRole("button", { name: "More for #7" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    fireEvent.click(more);
+    expect(screen.getByRole("menu", { name: "More for #7" })).toBeTruthy();
+    expect(more.getAttribute("aria-controls")).toBe(screen.getByRole("menu").id);
+    // A disabled item is drawn but skipped by the keys.
+    expect((screen.getByRole("menuitem", { name: "Remove" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Start now" }), { key: "ArrowDown" });
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Start now" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Start now" }));
+    expect(pressed).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(more);
   });
 });

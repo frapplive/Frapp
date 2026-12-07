@@ -107,7 +107,21 @@ export interface Queue {
    * start as it is read here. The write is refused, too, when a session of it called after that read: it is at work again.
    */
   release(start: number, who: { githubId: number; login: string; owner: boolean }, stuck: (holding: RunningStart) => boolean | Promise<boolean>): Promise<Released | NotReleased>;
+  /**
+   * The owner's "Start now" (#7353): a waiting row drops its `after` (the owner's word overrides the wait), goes to the top
+   * of the line, and the line runs. A row whose `after` has not happened is refused unless `again` says the owner was shown
+   * that and pressed Start anyway, so a stale or script-less press cannot skip the question.
+   */
+  startNow(id: number, who: { githubId: number; login: string; owner: boolean }, again: boolean): Promise<StartedNow>;
 }
+
+/** What came of "Start now": its start, first in line with why it still waits, or why nothing was done. */
+export type StartedNow =
+  | { started: number; issue: number | null }
+  | { top: true; issue: number | null; reason: string | null }
+  | { refused: "not_allowed" | "not_waiting" }
+  | { refused: "after_unmet"; row: QueueRow }
+  | { refused: "not_started"; reason: string };
 
 /** What a release kept: the branch its session was on and that branch's pull request, when there are any. */
 export interface Released {
@@ -790,6 +804,29 @@ export function createQueue({
       await audit(db, "queue_cancelled", who, { row: id, kind: rows[0].kind, issue: rows[0].issue });
       changed();
       return true;
+    },
+    async startNow(id, who, again) {
+      if (!who.owner) return { refused: "not_allowed" };
+      const before = await one(id);
+      if (before?.state !== "waiting") return { refused: "not_waiting" };
+      if (before.after !== null && !before.afterMet && !again) return { refused: "after_unmet", row: before };
+      const moved = await db.transaction(async (tx) => {
+        // Under the line's lock, as `move` is, so a row added or moved meanwhile cannot take the top worked out here.
+        await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
+        const position = await edge(tx, true);
+        const { rows } = await tx.query("update console.agent_queue set after_issue = null, position = $2, changed_at = $3 where id = $1 and state = 'waiting' returning id", [id, position, now()]);
+        return rows.length > 0;
+      });
+      if (!moved) return { refused: "not_waiting" };
+      // The `after` it dropped is kept here, since the row no longer carries it.
+      await audit(db, "queue_started_now", who, { row: id, kind: before.kind, issue: before.issue, after: before.after });
+      changed();
+      await runOnce();
+      const after = await one(id);
+      if (after?.state === "started" && after.startId !== null) return { started: after.startId, issue: before.issue };
+      // Refused when it reached the top (its issue closed meanwhile, say): it has left the line, and says why.
+      if (after && after.state !== "waiting" && after.state !== "starting") return { refused: "not_started", reason: after.reason ?? "It was not started." };
+      return { top: true, issue: before.issue, reason: after?.reason ?? null };
     },
     async release(start, who, stuck) {
       const holding = (await runningStarts()).find((one) => one.start === start);

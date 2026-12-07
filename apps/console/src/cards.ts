@@ -286,6 +286,17 @@ export interface Cards {
 /** Whether `person` may answer a card: it is their own account's, or they are the owner. */
 export const mayAnswer = (card: Pick<Card, "byGithubId">, person: Pick<Answerer, "githubId" | "owner">) => person.owner || person.githubId === card.byGithubId;
 
+/**
+ * The option a one-press yes picks (the Queue's "Build it", #7353): the recommended option when it builds, else the only one
+ * that builds. Null when several build and none is recommended: that choice is made on the card itself.
+ */
+export function buildOption(card: Pick<Card, "options">): number | null {
+  const building = card.options.flatMap((option, index) => (option.builds ? [{ option, index }] : []));
+  const recommended = building.find((one) => one.option.recommended);
+  if (recommended) return recommended.index;
+  return building.length === 1 ? (building[0]?.index ?? null) : null;
+}
+
 /** True when the card's own answer was the yes that started its plan's build: an option that builds was picked on it. */
 export const startedTheBuild = (card: Pick<Card, "answerOption" | "options" | "planId">) => card.planId !== null && card.answerOption !== null && card.options[card.answerOption]?.builds === true;
 

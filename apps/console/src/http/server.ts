@@ -1114,6 +1114,7 @@ export function createApp(options: AppOptions) {
     db,
     starts,
     queue,
+    cards,
     now,
     send,
     json,

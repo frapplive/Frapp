@@ -13,7 +13,12 @@ a.tin:hover{background:var(--held);color:inherit}
 .qr[draggable=true]{cursor:grab}
 .qr .tt a{color:inherit;font-weight:600}
 .qr .tt a:hover{color:var(--acc)}
-.qr .btn{height:30px;padding:0 12px;font-size:13px}
+.qr .btn,.qc .btn{height:30px;padding:0 12px;font-size:13px}
+/* A build waiting for its yes keeps Build it and See plan in the row (#7353); nothing else is a button there. */
+.qb{display:flex;gap:6px;flex:none}
+/* Start now's question, right under its row: the words, Start anyway and Cancel. */
+.qc{min-height:44px;padding-left:54px;background:var(--acc-bg);border-top-color:var(--acc-bd)}
+.qc .mt{flex:1;min-width:0;color:#f5f5f5}
 .grip{width:28px;height:36px;margin-left:-8px;border:0;border-radius:8px;background:none;color:var(--mut2);display:grid;place-items:center;flex:none;cursor:grab}
 .grip:hover{color:#f5f5f5;background:rgba(255,255,255,.08)}
 .grip svg{stroke-width:3}
@@ -22,7 +27,11 @@ a.tin:hover{background:var(--held);color:inherit}
 .qr.above:before{top:-1px}
 .qr.under:after{bottom:-1px}
 .note.bad{color:var(--bad)}
-@media (max-width:820px){
-  .qr{flex-wrap:wrap}
-  .qr .bx{flex-basis:60%}
+/* A row never wraps to a second line of buttons (#7353): its words are cut short, and on a phone See plan gives way
+   (the title opens the same card). Start now's question may wrap, under its own words. */
+@media (max-width:520px){
+  .qr{gap:8px;padding-right:8px}
+  .qb .btn.gh{display:none}
+  .qc{flex-wrap:wrap;padding-left:14px}
+  .qc .mt{flex-basis:100%}
 }

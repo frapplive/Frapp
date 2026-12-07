@@ -18,6 +18,9 @@ const waiting = (id: number, issue: number, over: Partial<QueueData["line"][numb
   symbol: "wt",
   mayMove: true,
   mayRemove: true,
+  mayStartNow: true,
+  confirm: null,
+  mayBuild: false,
   href: `/issues/${issue}`,
   ...over,
 });
@@ -41,6 +44,18 @@ async function opened(data: QueueData = QUEUE, at = "/queue", refuse?: { status:
     const moving = /^\/queue\/(\d+)\/move$/.exec(path);
     const removing = /^\/queue\/(\d+)\/cancel$/.exec(path);
     const releasing = /^\/queue\/start\/(\d+)\/release$/.exec(path);
+    const startingNow = /^\/queue\/(\d+)\/start-now$/.exec(path);
+    const building = /^\/queue\/(\d+)\/build$/.exec(path);
+    if (startingNow) {
+      const row = now.line.find((one) => one.id === Number(startingNow[1]));
+      reads["/queue.json"] = { ...now, line: now.line.filter((one) => one !== row) };
+      return { status: 200, body: { ok: true, notice: `Started #${row?.issue}.` } };
+    }
+    if (building) {
+      const row = now.line.find((one) => one.id === Number(building[1]));
+      reads["/queue.json"] = { ...now, line: now.line.map((one) => (one === row ? { ...one, words: "Waiting for a free slot, number 1 in line.", mayBuild: false } : one)) };
+      return { status: 200, body: { ok: true, notice: "Build queued, place 1." } };
+    }
     if (releasing) {
       reads["/queue.json"] = { ...now, running: now.running.filter((tile) => tile.start !== Number(releasing[1])) };
       return { status: 200, body: { ok: true, notice: `Released start ${releasing[1]}. Kept branch claude/x and PR #7319. Its slot is free; if its session calls again, it carries on.` } };
@@ -63,6 +78,11 @@ async function opened(data: QueueData = QUEUE, at = "/queue", refuse?: { status:
 const order = () => [...document.querySelectorAll(".qr")].map((row) => Number(row.getAttribute("data-row")));
 const posts = (asked: readonly string[]) => asked.filter((one) => one.startsWith("POST ")).map((one) => one.replace(/&?csrf=.*$/, "").trim());
 const rowOf = (id: number) => document.querySelector(`.qr[data-row="${id}"]`) as HTMLElement;
+/** Opens a row's ⋮ menu and presses one of its items. */
+const pick = (row: string, item: string) => {
+  fireEvent.click(screen.getByRole("button", { name: `More for ${row}` }));
+  fireEvent.click(screen.getByRole("menuitem", { name: item }));
+};
 /** What a browser hands a drag's listeners; jsdom has none of its own. */
 const dataTransfer = { effectAllowed: "", setData: () => {} };
 /** A drag held over a row with the pointer at `clientY`, which jsdom's own drag event does not carry. */
@@ -112,15 +132,99 @@ describe("the Queue page", () => {
     expect(screen.getByRole("link", { name: "Settings: At a time" }).getAttribute("href")).toBe("/settings#queue");
   });
 
-  it("moves a row to the top with its button, which the first row does not have", async () => {
+  it("draws each row as its title over one line of state, with no Move to top or Remove button, and the rest in its ⋮ menu", async () => {
+    await opened();
+    expect(screen.queryByRole("button", { name: /Move to top/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+    expect([...rowOf(11).querySelectorAll(".bx > span")].map((one) => one.textContent)).toEqual(["#6 Issue 6", "Plan · Console chooses · Waiting for a free slot, number 1 in line. · Asked by octo-owner"]);
+    expect(rowOf(11).querySelector(".bx .mt")?.getAttribute("title")).toBe("Plan · Console chooses · Waiting for a free slot, number 1 in line. · Asked by octo-owner");
+    const more = screen.getByRole("button", { name: "More for #6 Issue 6" });
+    expect([more.getAttribute("aria-haspopup"), more.getAttribute("aria-expanded")]).toEqual(["menu", "false"]);
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Start now", "Remove"]);
+  });
+
+  it("moves through the ⋮ menu with the arrow keys, and closes it with Escape or a press elsewhere, giving the focus back", async () => {
+    await opened();
+    const more = screen.getByRole("button", { name: "More for #7 Issue 7" });
+    fireEvent.click(more);
+    const [startItem, removeItem] = screen.getAllByRole("menuitem");
+    await waitFor(() => expect(document.activeElement).toBe(startItem));
+    fireEvent.keyDown(startItem as HTMLElement, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(removeItem);
+    fireEvent.keyDown(removeItem as HTMLElement, { key: "ArrowDown" });
+    expect(document.activeElement).toBe(startItem);
+    fireEvent.keyDown(startItem as HTMLElement, { key: "ArrowUp" });
+    expect(document.activeElement).toBe(removeItem);
+    fireEvent.keyDown(removeItem as HTMLElement, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(more);
+    fireEvent.click(more);
+    expect(screen.getByRole("menu")).toBeTruthy();
+    fireEvent.pointerDown(document.body);
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("starts a row now from its ⋮ menu, and says so", async () => {
     const { asked } = await opened();
-    expect(screen.queryByRole("button", { name: "Move to top: #6 Issue 6" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Move to top: #8 Issue 8" }));
-    await waitFor(() => expect(order()).toEqual([13, 11, 12]));
-    await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/13/move to=top"]));
-    // The read after the write agrees, so the row stays where it was put.
-    await waitFor(() => expect(asked.filter((one) => one === "/queue.json")).toHaveLength(2));
-    expect(order()).toEqual([13, 11, 12]);
+    pick("#8 Issue 8", "Start now");
+    expect((await screen.findByRole("status")).textContent).toBe("Started #8.");
+    await waitFor(() => expect(order()).toEqual([11, 12]));
+    expect(posts(asked)).toEqual(["POST /queue/13/start-now"]);
+  });
+
+  it("asks first when the row waits on an issue that has not closed, and starts it only on Start anyway", async () => {
+    const confirm = "#7 waits for #5 (PR #6), which hasn't merged. Start anyway?";
+    const { asked } = await opened({ ...QUEUE, line: [waiting(11, 6), waiting(12, 7, { words: "Waiting on #5 to merge (PR #6)", confirm })] });
+    pick("#7 Issue 7", "Start now");
+    const question = screen.getByRole("group", { name: "Start #7 Issue 7 now?" });
+    expect(question.textContent).toBe(`${confirm}Start anywayCancel`);
+    // It sits right under its row.
+    expect(rowOf(12).nextElementSibling).toBe(question);
+    expect(posts(asked)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("group", { name: /Start #7/ })).toBeNull();
+    expect(posts(asked)).toEqual([]);
+
+    pick("#7 Issue 7", "Start now");
+    fireEvent.click(screen.getByRole("button", { name: "Start anyway: #7 Issue 7" }));
+    // The question goes with the press, and the ⋮'s Start now is off until the console answers: a second press sends nothing.
+    expect(screen.queryByRole("group", { name: /Start #7/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More for #6 Issue 6" }));
+    expect((screen.getByRole("menuitem", { name: "Start now" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((await screen.findByRole("status")).textContent).toBe("Started #7.");
+    expect(posts(asked)).toEqual(["POST /queue/12/start-now again=1"]);
+  });
+
+  it("says why when Start now is refused", async () => {
+    await opened(QUEUE, "/queue", { status: 409, problem: "That start is no longer waiting in line." });
+    pick("#6 Issue 6", "Start now");
+    expect((await screen.findByRole("alert")).textContent).toBe("Not started. That start is no longer waiting in line.");
+  });
+
+  it("puts Build it and See plan on a build waiting for its yes, and Build it answers its card once", async () => {
+    const yes = waiting(12, 7, { kind: "Build", words: "Needs your yes", href: "/inbox#card-4", mayStartNow: false, mayBuild: true });
+    const { asked } = await opened({ ...QUEUE, line: [waiting(11, 6), yes] });
+    expect(screen.getByRole("link", { name: "See plan" }).getAttribute("href")).toBe("/inbox#card-4");
+    // The one visible button a row keeps; the other rows have none.
+    expect(screen.getAllByRole("button", { name: /^Build it/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Build it: #7 Issue 7"]);
+    // Its ⋮ has no Start now: the yes comes first.
+    fireEvent.click(screen.getByRole("button", { name: "More for #7 Issue 7" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Remove"]);
+    fireEvent.keyDown(screen.getByRole("menuitem", { name: "Remove" }), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Build it: #7 Issue 7" }));
+    fireEvent.click(screen.getByRole("button", { name: "Build it: #7 Issue 7" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Build queued, place 1.");
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Build it/ })).toBeNull());
+    expect(posts(asked)).toEqual(["POST /queue/12/build"]);
+  });
+
+  it("says why when Build it is refused", async () => {
+    const yes = waiting(12, 7, { kind: "Build", words: "Needs your yes", href: "/inbox#card-4", mayStartNow: false, mayBuild: true });
+    await opened({ ...QUEUE, line: [yes] }, "/queue", { status: 409, problem: "A newer plan was posted on #7, so nothing was started. Its card is the one to answer." });
+    fireEvent.click(screen.getByRole("button", { name: "Build it: #7 Issue 7" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not built. A newer plan was posted on #7, so nothing was started. Its card is the one to answer.");
   });
 
   it("moves a row one place with the arrow keys on its grip, and sends nothing at either end", async () => {
@@ -137,7 +241,7 @@ describe("the Queue page", () => {
     expect(posts(asked)).toEqual(["POST /queue/11/move to=before&before=13", "POST /queue/11/move to=end", "POST /queue/11/move to=before&before=13"]);
   });
 
-  it("keeps the keyboard on the row it moved: its grip has the focus after an arrow press and after Move to top", async () => {
+  it("keeps the keyboard on the row it moved: its grip has the focus after an arrow press", async () => {
     await opened();
     const grip = (id: number) => rowOf(id).querySelector(".grip") as HTMLElement;
     grip(11).focus();
@@ -147,10 +251,6 @@ describe("the Queue page", () => {
     (document.activeElement as HTMLElement).blur();
     fireEvent.keyDown(grip(11), { key: "ArrowDown" });
     await waitFor(() => expect(order()).toEqual([12, 13, 11]));
-    await waitFor(() => expect(document.activeElement).toBe(grip(11)));
-    // "Move to top" is not drawn on the first row, so the press would leave the focus on nothing.
-    fireEvent.click(screen.getByRole("button", { name: "Move to top: #6 Issue 6" }));
-    await waitFor(() => expect(order()).toEqual([11, 12, 13]));
     await waitFor(() => expect(document.activeElement).toBe(grip(11)));
   });
 
@@ -162,8 +262,8 @@ describe("the Queue page", () => {
       cancelled += 1;
       return cancel(...args);
     };
-    fireEvent.click(screen.getByRole("button", { name: "Move to top: #8 Issue 8" }));
-    await waitFor(() => expect(order()).toEqual([13, 11, 12]));
+    fireEvent.keyDown(rowOf(13).querySelector(".grip") as HTMLElement, { key: "ArrowUp" });
+    await waitFor(() => expect(order()).toEqual([11, 13, 12]));
     expect(cancelled).toBe(1);
   });
 
@@ -204,30 +304,32 @@ describe("the Queue page", () => {
 
   it("puts the line back and says why when a move is refused", async () => {
     await opened(QUEUE, "/queue", { status: 403, problem: "Only the owner reorders the line." });
-    fireEvent.click(screen.getByRole("button", { name: "Move to top: #8 Issue 8" }));
+    fireEvent.keyDown(rowOf(13).querySelector(".grip") as HTMLElement, { key: "ArrowUp" });
     expect((await screen.findByRole("alert")).textContent).toBe("Not moved. Only the owner reorders the line.");
     expect(order()).toEqual([11, 12, 13]);
   });
 
-  it("removes a row", async () => {
+  it("removes a row from its ⋮ menu", async () => {
     const { asked } = await opened();
-    fireEvent.click(screen.getByRole("button", { name: "Remove: #7 Issue 7" }));
+    pick("#7 Issue 7", "Remove");
     await waitFor(() => expect(order()).toEqual([11, 13]));
     expect(posts(asked)).toEqual(["POST /queue/12/cancel"]);
   });
 
   it("keeps a row whose removal the console refuses, and says why", async () => {
     await opened(QUEUE, "/queue", { status: 409, problem: "That start is no longer waiting in line." });
-    fireEvent.click(screen.getByRole("button", { name: "Remove: #7 Issue 7" }));
+    pick("#7 Issue 7", "Remove");
     expect((await screen.findByRole("alert")).textContent).toBe("Not removed. That start is no longer waiting in line.");
     expect(order()).toEqual([11, 12, 13]);
   });
 
-  it("shows anyone but the owner the line with no grip and no Move to top, and Remove only on their own rows", async () => {
-    await opened({ ...QUEUE, owner: false, line: [waiting(11, 6, { mayMove: false, mayRemove: false }), waiting(12, 7, { mayMove: false })] });
+  it("shows anyone but the owner the line with no grip and no Start now, and a ⋮ with Remove only on their own rows", async () => {
+    await opened({ ...QUEUE, owner: false, line: [waiting(11, 6, { mayMove: false, mayRemove: false, mayStartNow: false }), waiting(12, 7, { mayMove: false, mayStartNow: false })] });
     expect(document.querySelectorAll(".grip")).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: /Move to top/ })).toBeNull();
-    expect(screen.getAllByRole("button", { name: /^Remove/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Remove: #7 Issue 7"]);
+    // A row with nothing to do to it has no ⋮ at all.
+    expect(screen.getAllByRole("button", { name: /^More for/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["More for #7 Issue 7"]);
+    fireEvent.click(screen.getByRole("button", { name: "More for #7 Issue 7" }));
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Remove"]);
     expect(rowOf(11).getAttribute("draggable")).toBe("false");
     // A drag that starts anyway moves nothing.
     fireEvent.dragStart(rowOf(11), { dataTransfer });
@@ -295,7 +397,7 @@ describe("the Queue page", () => {
     await waitFor(() => expect(document.querySelectorAll(".tile.free")).toHaveLength(4));
     expect(posts(asked)).toEqual(["POST /queue/start/3/release"]);
     // The next change says its own outcome: the release's notice goes.
-    fireEvent.click(screen.getByRole("button", { name: "Remove: #7 Issue 7" }));
+    pick("#7 Issue 7", "Remove");
     await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
   });
 

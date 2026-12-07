@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router";
 import { postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Icon } from "../kit/icon.js";
+import { Menu } from "../kit/menu.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
@@ -19,6 +20,8 @@ type Place = { to: "top" } | { to: "end" } | { to: "before"; before: number };
 
 /** "#7179 Console rebuild 5", or what it is when it names no issue. */
 const subject = (one: { issue: number | null; title: string | null; kind: string }) => (one.issue === null ? one.kind : `#${one.issue}${one.title ? ` ${one.title}` : ""}`);
+/** A row's one line of state: its kind, account, what it waits on, and who asked. */
+const stateLine = (row: Waiting) => `${row.kind} · ${row.account} · ${row.words} · Asked by ${row.by}`;
 
 /** The line with one row taken out and put back at `place`: what the server will answer, drawn before it does. */
 export function reordered(line: readonly Waiting[], id: number, place: Place): Waiting[] {
@@ -69,11 +72,14 @@ function RunningTile({ tile, marked, onRelease, busy }: { tile: Tile; marked: bo
 
 /**
  * Queue (#7018, #7179): the slots that run agents now, one tile each, and
- * the line waiting for one. The owner reorders the line by dragging a row,
- * with the arrow keys on its grip, or with "Move to top"; a row's asker or
- * the owner removes it. A change is drawn at once and sent; a refused one
- * puts the line back and says why. It reads `/queue.json` and listens for
- * the changes that move the line, so it never needs a reload.
+ * the line waiting for one. Each row is its title over one line of state
+ * (#7353). The owner reorders the line by dragging a row, or with the arrow
+ * keys on its grip. What else can be done to a row is in its ⋮ menu: the
+ * owner's Start now, and Remove for its asker or the owner. A build waiting
+ * for its plan's yes keeps the one visible button, Build it, beside See plan.
+ * A reorder or a removal is drawn at once and sent; a refused one puts the
+ * line back and says why. It reads `/queue.json` and listens for the changes
+ * that move the line, so it never needs a reload.
  */
 export function QueuePage() {
   const client = useQueryClient();
@@ -83,6 +89,10 @@ export function QueuePage() {
   const [notice, setNotice] = useState<string | null>(null);
   // The start a Release is on its way for: its button is off until the console answers, so a second press sends nothing.
   const [releasing, setReleasing] = useState<number | null>(null);
+  // The row a Start now or a Build it is on its way for: a second press sends nothing until the console answers.
+  const [pressing, setPressing] = useState<number | null>(null);
+  // The row whose Start now waits for "Start anyway": it waits on an issue that has not closed.
+  const [confirming, setConfirming] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<{ id: number; below: boolean } | null>(null);
   // The row whose grip takes the keyboard back once the line is drawn in its new order.
@@ -101,8 +111,8 @@ export function QueuePage() {
     if (found && typeof found.scrollIntoView === "function") found.scrollIntoView({ block: "center" });
   }, [landed, ready]);
 
-  // Moving a row moves its element, which drops the keyboard's focus in a browser; and "Move to top" is gone from
-  // the row it put first. The grip of the row that moved takes the focus back, so the next arrow press still moves it.
+  // Moving a row moves its element, which drops the keyboard's focus in a browser. The grip of the row that moved
+  // takes the focus back, so the next arrow press still moves it.
   useEffect(() => {
     if (held) document.querySelector<HTMLElement>(`.qr[data-row="${held.id}"] .grip`)?.focus();
   }, [held]);
@@ -155,6 +165,33 @@ export function QueuePage() {
     await client.invalidateQueries({ queryKey: QUEUE_READ.key });
     setReleasing(null);
   };
+  /** A press the server answers with a notice (Start now, Build it): said here, then the line is read again. */
+  const press = async (row: Waiting, path: string, fields: Record<string, string>, refused: string) => {
+    if (pressing !== null) return;
+    setPressing(row.id);
+    setConfirming(null);
+    setProblem(null);
+    setNotice(null);
+    try {
+      const response = await postForm(path, fields);
+      const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string } | null;
+      if (response.ok) setNotice(body?.notice ?? null);
+      else setProblem(`${refused} ${body?.problem ?? `The console answered ${response.status}.`}`);
+    } catch {
+      setProblem(`${refused} The console did not answer.`);
+    }
+    await client.invalidateQueries({ queryKey: QUEUE_READ.key });
+    setPressing(null);
+  };
+  /** Start now: a row that waits on an issue asks first, under the row; any other starts at once, or goes first in line. */
+  const startNow = (row: Waiting, again = false) => {
+    if (row.confirm !== null && !again) {
+      setConfirming(row.id);
+      return;
+    }
+    void press(row, `/queue/${row.id}/start-now`, again ? { again: "1" } : {}, "Not started.");
+  };
+  const build = (row: Waiting) => void press(row, `/queue/${row.id}/build`, {}, "Not built.");
   const remove = (row: Waiting) => void send(`/queue/${row.id}/cancel`, {}, (now) => now.filter((one) => one.id !== row.id), "Not removed.");
 
   /** One place up or down from the grip's arrow keys. */
@@ -220,7 +257,7 @@ export function QueuePage() {
           </section>
         ) : null}
         <Section title="Waiting">
-          {line.map((row, index) => (
+          {line.flatMap((row, index) => [
             <div
               key={row.id}
               className={`r qr${dragging === row.id ? " lift" : ""}${over?.id === row.id && dragging !== row.id ? (over.below ? " under" : " above") : ""}${landed === row.id ? " hit" : ""}`}
@@ -254,22 +291,43 @@ export function QueuePage() {
               <StatusMark symbol={row.symbol} word={row.words} />
               <span className="bx">
                 <span className="tt el">{row.href === null ? subject(row) : <Link to={row.href}>{subject(row)}</Link>}</span>
-                <span className="mt el">
-                  {row.kind} · {row.account} · {row.words} · Asked by {row.by}
+                {/* One grey line of state; cut short on a narrow screen, and whole in its tooltip. */}
+                <span className="mt el" title={stateLine(row)}>
+                  {stateLine(row)}
                 </span>
               </span>
-              {row.mayMove && index > 0 ? (
-                <Button quiet label={`Move to top: ${subject(row)}`} onPress={() => move(row, { to: "top" }, true)}>
-                  Move to top
-                </Button>
+              {row.mayBuild ? (
+                <span className="qb">
+                  <Button label={`Build it: ${subject(row)}`} onPress={() => build(row)} disabled={pressing !== null}>
+                    Build it
+                  </Button>
+                  {row.href ? (
+                    <LinkButton to={row.href} quiet>
+                      See plan
+                    </LinkButton>
+                  ) : null}
+                </span>
               ) : null}
-              {row.mayRemove ? (
-                <Button quiet label={`Remove: ${subject(row)}`} onPress={() => remove(row)}>
-                  Remove
+              <Menu
+                label={`More for ${subject(row)}`}
+                items={[
+                  ...(row.mayStartNow ? [{ label: "Start now", onPress: () => startNow(row), disabled: pressing !== null }] : []),
+                  ...(row.mayRemove ? [{ label: "Remove", onPress: () => remove(row) }] : []),
+                ]}
+              />
+            </div>,
+            confirming === row.id && row.confirm !== null ? (
+              <div key={`confirm-${row.id}`} className="r qc" role="group" aria-label={`Start ${subject(row)} now?`}>
+                <span className="mt">{row.confirm}</span>
+                <Button label={`Start anyway: ${subject(row)}`} onPress={() => startNow(row, true)} disabled={pressing !== null}>
+                  Start anyway
                 </Button>
-              ) : null}
-            </div>
-          ))}
+                <Button quiet onPress={() => setConfirming(null)}>
+                  Cancel
+                </Button>
+              </div>
+            ) : null,
+          ])}
         </Section>
       </div>
     </>
