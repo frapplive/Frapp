@@ -21,6 +21,8 @@
 
 import type { Db } from "../db.js";
 import { fixingPhrase, isFixJob } from "../fix-jobs.js";
+import { PLACE } from "../plan-standing.js";
+import { QUEUE_PATH } from "../../web/routes.js";
 
 interface Words {
   /** What the line says, with `#N` where the issue's number goes and `{start}` where a start's words go. */
@@ -41,9 +43,12 @@ export const NOTICES = {
   to_backlog: { done: "Moved #N to the Backlog", again: "#N is already in the Backlog" },
   closed: { done: "Closed #N", again: "#N is already closed" },
   reopened: { done: "Reopened #N", again: "#N is already open" },
+  started: { done: "Started {start}", again: "Already started {start}" },
   fix_started: { done: "{start}", again: "Already {start}" },
   investigate_started: { done: "{start}", again: "Already {start}" },
   queued: { done: "Waiting in line for a free slot on #N", again: "Already waiting in line on #N" },
+  // A yes to a plan (#7187): where its build is in the start queue, and that it was there already when the yes was a second one.
+  in_line: { done: "In line, {place}", again: "Build already in line, {place}" },
   queue_cancelled: { done: "Taken out of the line", again: "Already out of the line" },
   test_started: { done: "Test agent started in {account}", again: "Test agent already started in {account}" },
   test_failed: { done: "The test agent did not start in {account}. Its row says why.", again: "The test agent did not start in {account}. Its row says why." },
@@ -78,6 +83,8 @@ export interface NoticeIds {
   n?: number;
   /** A start (agent_starts.id). */
   start?: number;
+  /** A row of the start queue (agent_queue.id). */
+  row?: number;
 }
 
 /** What the frame draws: a symbol, the words, and the thing it was done to as a link. */
@@ -88,7 +95,7 @@ export interface Notice {
 }
 
 /** The address params this file owns, which the script takes off the address once the line is drawn. */
-export const NOTICE_PARAMS = ["done", "n", "start", "again"] as const;
+export const NOTICE_PARAMS = ["done", "n", "start", "row", "again"] as const;
 
 /**
  * `location` with the code and its numbers added, keeping its own query and
@@ -103,6 +110,7 @@ export function done(location: string, code: NoticeCode, ids: NoticeIds = {}): s
   url.searchParams.set("done", code);
   if (ids.n !== undefined) url.searchParams.set("n", String(ids.n));
   if (ids.start !== undefined) url.searchParams.set("start", String(ids.start));
+  if (ids.row !== undefined) url.searchParams.set("row", String(ids.row));
   return url.pathname + url.search + hash;
 }
 
@@ -117,8 +125,8 @@ export function again(location: string): string {
   return url.pathname + url.search + (hashAt === -1 ? "" : location.slice(hashAt));
 }
 
-/** A plan or a build lands on its row of the Queue with no line (#7179), so only an investigation is named here; a fix says its own job. */
-const KIND_WORD: Record<string, string> = { investigate: "investigating" };
+/** A build a card's yes started is named here (a plan or a build started from an issue's page lands on its row of the Queue with no line, #7179); a fix says its own job. */
+const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a build agent", test: "a test agent", answer: "an answer", investigate: "investigating" };
 
 const numberOf = (value: string | null) => (value !== null && /^\d{1,12}$/.test(value) ? Number(value) : null);
 
@@ -161,6 +169,22 @@ export async function noticeOf(db: Db, params: URLSearchParams): Promise<Notice 
     const startWords = row ? `${fixing ?? KIND_WORD[row.kind] ?? "an agent"}${row.issue !== null ? `${on}#${row.issue}` : ""} in ${row.label}` : "an agent";
     text = text.replace("{start}", startWords).replace("{account}", account).replace(/^./, (first) => first.toUpperCase());
     if (row?.issue != null) link = { href: `/${row.kind === "chore" ? "pulls" : "issues"}/${row.issue}`, text: `#${row.issue}` };
+  }
+  if (text.includes("{place}")) {
+    const id = numberOf(params.get("row"));
+    // The row's place among those the runner will start, as the queue counts it (queue.ts); a row that has left the line has none.
+    const { rows } =
+      id === null
+        ? { rows: [] }
+        : await db.query<{ state: string; place: string | number }>(
+            `select q.state, ${PLACE} as place from console.agent_queue q where q.id = $1`,
+            [id],
+          );
+    const row = rows[0];
+    const place = row && (row.state === "waiting" || row.state === "starting") ? `number ${Math.max(1, Number(row.place))}` : null;
+    text = place ? text.replace("{place}", place) : text.replace(", {place}", "");
+    // The line itself is the Queue page, which marks the row it is sent to (#7179).
+    if (place && id !== null) link = { href: `${QUEUE_PATH}?row=${id}`, text: place };
   }
   return { kind: code === "test_failed" ? "bad" : "ok", words: text, ...(link ? { link } : {}) };
 }

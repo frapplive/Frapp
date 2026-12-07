@@ -72,6 +72,11 @@ export * from "./read-cursor";
 export * from "./read-receipts";
 // Mentioning an event or a document in chat with `+` (#6843).
 export * from "./record-mentions";
+// Resources in the new look (cutover 3C, #6453): the one menu, stepping into
+// folders and search, and Changed lately.
+export * from "./resource-menu";
+export * from "./resources-browse";
+export * from "./resources-changed";
 export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";
@@ -161,6 +166,7 @@ export * from "./use-frapp-links";
 export * from "./use-gifs";
 export * from "./use-google-calendar";
 export * from "./use-google-drive";
+export * from "./use-google-drive-links";
 export * from "./use-groups";
 export * from "./use-hidden-permissions";
 export * from "./use-important-messages";

@@ -60,17 +60,16 @@ describe("the notice codes", () => {
     const db = await testDatabase();
     open.push(db);
     await db.query(
-      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Burner Account', 'investigate', 6948, $1, $2, 'started')",
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Burner Account', 'build', 6948, $1, $2, 'started')",
       [OWNER.id, OWNER.login],
     );
-    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=1"))).toEqual({
+    // What a card's yes says when its build starts at once.
+    expect(await noticeOf(db, new URLSearchParams("done=started&start=1"))).toEqual({
       kind: "ok",
-      words: "Investigating #6948 in Burner Account",
+      words: "Started a build agent on #6948 in Burner Account",
       link: { href: "/issues/6948", text: "#6948" },
     });
-    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=99"))).toEqual({ kind: "ok", words: "An agent" });
-    // A plan or a build lands on its row of the Queue (#7179): its old code draws no line.
-    expect(await noticeOf(db, new URLSearchParams("done=started&start=1"))).toBeNull();
+    expect(await noticeOf(db, new URLSearchParams("done=started&start=99"))).toEqual({ kind: "ok", words: "Started an agent" });
   });
 
   it("draw one line with its symbol, its words escaped and the thing as a link, and a close mark", () => {
@@ -335,7 +334,7 @@ describe("the same press received twice", () => {
     // A card answered twice, even from two pages (two values): one answer, one start, and the second says so.
     const firstAnswer = await post("/inbox/1/answer", { option: "1" });
     const secondAnswer = await post("/inbox/1/answer", { option: "1" });
-    expect(firstAnswer.location).toBe("/inbox?done=answered");
+    expect(firstAnswer.location).toBe("/inbox?done=started&start=4");
     expect(secondAnswer.location).toBe("/inbox?done=answered&again=1");
     expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
     expect(textOf(await (await (await desk()).browser.get("/inbox?done=answered&again=1")).text())).toContain("Already answered");

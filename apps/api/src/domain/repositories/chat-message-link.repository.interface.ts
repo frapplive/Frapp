@@ -34,13 +34,13 @@ export const CHAT_MESSAGE_LINK_REPOSITORY = 'CHAT_MESSAGE_LINK_REPOSITORY';
 export interface IChatMessageLinkRepository {
   /**
    * The chapter's links still showing (not removed by an officer), posted
-   * after `since`, in `channelIds`, newest first, at most `limit`. An empty
-   * `channelIds` reads nothing.
+   * after `since` (any time when it is absent), in `channelIds`, newest
+   * first, at most `limit`. An empty `channelIds` reads nothing.
    */
   findShowing(
     chapterId: string,
     options: {
-      since: string;
+      since?: string;
       channelIds: string[];
       limit: number;
     },

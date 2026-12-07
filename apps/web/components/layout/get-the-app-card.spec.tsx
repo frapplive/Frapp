@@ -4,7 +4,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import {
   PRODUCTION_NATIVE_APP,
   STAGING_NATIVE_APP,
-  STAGING_TESTFLIGHT_URL,
   type NativeApp,
 } from "@repo/validation";
 
@@ -74,13 +73,11 @@ describe("Get the app card (#4002)", () => {
     ).toBe("https://testflight.apple.com/join/AbCd1234");
   });
 
-  it("offers Frapp Staging's own TestFlight link on staging, or the one set (#6487)", () => {
+  it("offers Frapp Staging only the link staging sets, never the store app's (#6487)", () => {
     device.phone = "ios";
     device.app = STAGING_NATIVE_APP;
     const unset = render(<GetTheAppCard />);
-    expect(
-      screen.getByRole("link", { name: "Get the app" }).getAttribute("href"),
-    ).toBe(STAGING_TESTFLIGHT_URL);
+    expect(screen.queryByRole("link", { name: "Get the app" })).toBeNull();
     unset.unmount();
 
     vi.stubEnv(

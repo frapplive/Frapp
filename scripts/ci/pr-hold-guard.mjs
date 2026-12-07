@@ -34,15 +34,12 @@
 import { readFileSync } from "node:fs";
 import { ghRequest } from "./lib/github.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { queuePullNumber } from "./lib/merge-queue.mjs";
 
 /** The label that is the owner's hold. */
 export const HOLD_LABEL = "parked";
 
-/** The pull request a merge queue ref was built for, or null when the ref is not a queue ref. */
-export function queuePullNumber(ref) {
-  const match = /^(?:refs\/heads\/)?gh-readonly-queue\/.+\/pr-(\d+)-[0-9a-f]+$/i.exec(String(ref ?? ""));
-  return match ? Number(match[1]) : null;
-}
+export { queuePullNumber };
 
 /** The pull request this run is for, or null when the event names none. */
 export function pullNumberFor({ eventName, event, ref }) {

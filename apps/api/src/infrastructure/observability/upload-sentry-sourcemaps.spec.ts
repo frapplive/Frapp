@@ -132,7 +132,7 @@ describe('planSentrySourcemapUpload', () => {
 
   it('skips inject and upload when SENTRY_AUTH_TOKEN is unset', () => {
     const plan = planSentrySourcemapUpload({
-      env: { RENDER_GIT_COMMIT: '0ca478e9105105ff7013834615eee81499813d0e' },
+      env: { DEPLOYED_GIT_COMMIT: '0ca478e9105105ff7013834615eee81499813d0e' },
       distDir,
     });
     expect(plan).toEqual({
@@ -145,17 +145,17 @@ describe('planSentrySourcemapUpload', () => {
   it('skips when the token is an empty string', () => {
     expect(
       planSentrySourcemapUpload({
-        env: { SENTRY_AUTH_TOKEN: '', RENDER_GIT_COMMIT: '0ca478e' },
+        env: { SENTRY_AUTH_TOKEN: '', DEPLOYED_GIT_COMMIT: '0ca478e' },
         distDir,
       }).kind,
     ).toBe('skip');
   });
 
-  it('uploads to frapp-live/frapp-api with RENDER_GIT_COMMIT as release', () => {
+  it('uploads to frapp-live/frapp-api with DEPLOYED_GIT_COMMIT as release', () => {
     const plan = planSentrySourcemapUpload({
       env: {
         SENTRY_AUTH_TOKEN: 'sntrys_test',
-        RENDER_GIT_COMMIT: 'd85d933302834b3376c9733a761819020d7b0939',
+        DEPLOYED_GIT_COMMIT: 'd85d933302834b3376c9733a761819020d7b0939',
       },
       distDir,
     });
@@ -180,9 +180,12 @@ describe('planSentrySourcemapUpload', () => {
     ]);
   });
 
-  it('uploads without --release when RENDER_GIT_COMMIT is not a SHA', () => {
+  it('uploads without --release when DEPLOYED_GIT_COMMIT is not a SHA', () => {
     const plan = planSentrySourcemapUpload({
-      env: { SENTRY_AUTH_TOKEN: 'sntrys_test', RENDER_GIT_COMMIT: 'not-a-sha' },
+      env: {
+        SENTRY_AUTH_TOKEN: 'sntrys_test',
+        DEPLOYED_GIT_COMMIT: 'not-a-sha',
+      },
       distDir,
     });
     expect(plan.kind).toBe('upload');
@@ -220,7 +223,7 @@ describe('runSentrySourcemapUpload', () => {
       runSentrySourcemapUpload({
         env: {
           SENTRY_AUTH_TOKEN: 'sntrys_test',
-          RENDER_GIT_COMMIT: '0ca478e9105105ff7013834615eee81499813d0e',
+          DEPLOYED_GIT_COMMIT: '0ca478e9105105ff7013834615eee81499813d0e',
         },
         distDir,
         runCli: (args, { timeoutMs }) => {
@@ -948,7 +951,7 @@ describe('defaultRunSentryCli', () => {
         delete process.env.SENTRY_AUTH_TOKEN;
         try {
           const env = withMountedSentryToken(
-            { RENDER_GIT_COMMIT: 'a'.repeat(40) },
+            { DEPLOYED_GIT_COMMIT: 'a'.repeat(40) },
             () => 'sntrys_from_secret\n',
           );
           runSentrySourcemapUpload({
@@ -1159,9 +1162,9 @@ describe('withMountedSentryToken', () => {
   it('reads the mounted BuildKit secret when the ARG is unset', () => {
     const readFile = jest.fn(() => 'from-secret\n');
     expect(
-      withMountedSentryToken({ RENDER_GIT_COMMIT: 'abc' }, readFile),
+      withMountedSentryToken({ DEPLOYED_GIT_COMMIT: 'abc' }, readFile),
     ).toEqual({
-      RENDER_GIT_COMMIT: 'abc',
+      DEPLOYED_GIT_COMMIT: 'abc',
       SENTRY_AUTH_TOKEN: 'from-secret',
     });
     expect(readFile).toHaveBeenCalledWith(SENTRY_TOKEN_SECRET_FILE);
@@ -1201,6 +1204,7 @@ describe('the built entry, run by node as the Docker step runs it', () => {
     for (const key of [
       'SENTRY_AUTH_TOKEN',
       'SENTRY_BINARY_PATH',
+      'DEPLOYED_GIT_COMMIT',
       'RENDER_GIT_COMMIT',
       'NODE_OPTIONS',
       'NODE_PATH',
@@ -1316,7 +1320,11 @@ describe('API Docker / CI wiring', () => {
   it('invokes the upload entry after nest build and does not ENV the token', () => {
     expect(dockerfile).toContain(DOCKER_UPLOAD_RUN);
     expect(dockerfile).toMatch(/ARG SENTRY_AUTH_TOKEN/);
-    expect(dockerfile).toMatch(/ARG RENDER_GIT_COMMIT/);
+    // The builder stage, where the upload runs, must see the commit, or the
+    // maps go up without the release Sentry events carry.
+    expect(dockerfile).toContain(
+      `ARG DEPLOYED_GIT_COMMIT\n${DOCKER_UPLOAD_RUN}`,
+    );
     expect(dockerfile).not.toMatch(/ENV SENTRY_AUTH_TOKEN/);
     // The linux-x64 sentry-cli is static-pie: no glibc shim, and no network
     // fetch in the build that an Alpine mirror outage could fail.

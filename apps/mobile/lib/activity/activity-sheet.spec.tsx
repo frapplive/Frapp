@@ -202,6 +202,7 @@ const linkActions = {
   hide: vi.fn(),
   openInChat: vi.fn(),
   remove: vi.fn(),
+  clear: vi.fn(),
 };
 
 const reminderActions = {
@@ -440,7 +441,9 @@ describe("Activity sheet (#3897)", () => {
     it("opens the member's proof when there is some (#5950)", async () => {
       expect(() => button(render(rowOf("hours")), "View proof")).toThrow();
       approverReads.proofPath = "chapter/entry-1.jpg";
-      approverReads.proofUrl.mockResolvedValue({ url: "https://proof.example/1" });
+      approverReads.proofUrl.mockResolvedValue({
+        url: "https://proof.example/1",
+      });
       const open = vi.mocked(Linking.openURL);
       const tree = render(rowOf("hours"));
       await act(async () => {
@@ -611,6 +614,26 @@ describe("Activity sheet (#3897)", () => {
         });
         expect(dismiss).toHaveBeenCalledTimes(1);
         expect(linkActions[key]).toHaveBeenCalledWith(linkRow);
+      },
+    );
+
+    it.each([
+      ["done", "Not done", "Done"],
+      ["hidden", "Unhide", "Hide"],
+    ] as const)(
+      "offers to take back a %s mark in a channel's Links, in its button's place (#5809)",
+      (state, label, gone) => {
+        const marked = {
+          ...linkRow,
+          link: { ...(linkRow as { link: object }).link, state },
+        } as unknown as ActivityRow;
+        const tree = render(marked);
+        expect(() => button(tree, gone)).toThrow();
+        act(() => {
+          button(tree, label).props.onPress();
+        });
+        expect(dismiss).toHaveBeenCalledTimes(1);
+        expect(linkActions.clear).toHaveBeenCalledWith(marked);
       },
     );
 

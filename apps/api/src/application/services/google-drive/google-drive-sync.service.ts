@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   DOCUMENT_FOLDER_NAME_MAX,
+  DOCUMENT_FOLDER_PATH_ELLIPSIS,
   DOCUMENT_FOLDER_PATH_SEPARATOR,
   isAllowedUploadMime,
   MAX_UPLOAD_BYTES,
@@ -86,7 +87,7 @@ const FOLDER_NAME_MAX = DOCUMENT_FOLDER_NAME_MAX;
 /** A shortened path's longest, leaving room for `freeName`'s " (2)". */
 const SHORTENED_MAX = FOLDER_NAME_MAX - 5;
 /** Stands for the middle of a synced folder's path too long to name whole. */
-const ELLIPSIS = '…';
+const ELLIPSIS = DOCUMENT_FOLDER_PATH_ELLIPSIS;
 /** Google's own types Frapp turns into files people can open anywhere. */
 const EXPORTS: Record<string, { mime: string; extension: string }> = {
   'application/vnd.google-apps.document': {

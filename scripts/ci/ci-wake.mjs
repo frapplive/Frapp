@@ -49,6 +49,7 @@ import { readFileSync } from "node:fs";
 import { ghRequest } from "./lib/github.mjs";
 import { requireEnv } from "./lib/env.mjs";
 import { isInvokedDirectly } from "./lib/invoked-directly.mjs";
+import { queuePullNumber } from "./lib/merge-queue.mjs";
 
 // ── Classification semantics ────────────────────────────────────────────────
 // Steps the Actions runner itself owns. A job whose only failed step is one of
@@ -289,16 +290,12 @@ export function classifyRun({
  * for the full limit.
  */
 function timedOutVerdict(timedOut) {
-  const which = timedOut
-    .map(({ name, limit }) => `\`${name}\` (limit ${limit})`)
-    .join(", ");
   return {
     verdict: "timed-out",
     shouldRerun: false,
     shouldComment: true,
     reason:
-      `${which} ran to ${timedOut.length === 1 ? "its" : "their"} ` +
-      "`timeout-minutes`, which GitHub concludes `cancelled` — a hang " +
+      `${describeTimedOut(timedOut)}, which GitHub concludes \`cancelled\` — a hang ` +
       "inside the job, not a deliberate cancel and not Actions infra, so " +
       "not auto-requeued. Find what hung in the job log; re-run once only " +
       "if it was transient (a package mirror or registry that stalled).",
@@ -572,6 +569,320 @@ export function warningAnnotation(message) {
   return `::warning::${message.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`;
 }
 
+// ── Merge queue runs (#5013) ────────────────────────────────────────────────
+// A queue entry's checks run on `merge_group` (CI and the Migration drift
+// gate), against a temporary branch that holds `main`, the entries ahead and
+// this PR. When a required check fails, GitHub drops the PR from the queue,
+// and nothing else says so: the run isn't attached to the PR (its payload's
+// `pull_requests` is empty), so the PR-activity webhook carries nothing, and
+// the owning session unsubscribed when it queued the PR (AGENTS.md
+// § Autonomous PR lifecycle step 5). On #6076 (2026-11-25) one test that a PR
+// merged ahead of it had added failed three queue entries in a row, and each
+// was requeued by hand without anyone being told which test it was.
+//
+// So a failed queue run is commented on, naming the failed jobs, when the PR
+// really did leave the queue. A failed run doesn't prove that: a job outside
+// the required set can fail while the PR stays queued, and a run for a group
+// the queue has since rebuilt (an entry ahead failed) can still finish, since
+// ci.yml's concurrency is keyed on each entry's own ref. Only GraphQL says
+// whether the PR is still queued (`isInMergeQueue`; REST has no queue
+// endpoint), and the answer is re-read once after a pause, because GitHub may
+// dequeue the PR a moment after the run completes.
+//
+// It is never auto-requeued: the PR has already left the queue, so re-running
+// the run can't put it back, and re-adding it from here would go through
+// GITHUB_TOKEN, whose events start no workflow — the new entry would wait for
+// its checks forever.
+
+// How long to wait before re-reading a PR that still shows as queued.
+export const QUEUE_RECHECK_MS = 20_000;
+
+/**
+ * Pure classifier for a `merge_group` run, the queue's twin of
+ * {@link classifyRun}. Same inputs, minus freshness: a queue branch is made
+ * once per entry, so there is no newer run to be superseded by. Never
+ * requeues (see above). Unknowns lean toward commenting, because here the
+ * wake is the only signal there is, and the queue-state check in
+ * {@link processQueueRun} keeps a wake off a PR that is still queued.
+ */
+export function classifyQueueRun({ run, jobs = [], timedOut = [] }) {
+  const silent = (verdict, reason) => ({
+    verdict,
+    shouldRerun: false,
+    shouldComment: false,
+    reason,
+  });
+  const wake = (verdict, reason) => ({
+    verdict,
+    shouldRerun: false,
+    shouldComment: true,
+    reason,
+  });
+
+  if (run.conclusion === "success") {
+    return silent("success", "Queue run green; the PR merges.");
+  }
+
+  if (run.conclusion === "cancelled") {
+    if (jobs === null) {
+      return wake(
+        "queue-cancelled",
+        "The merge queue run was cancelled and the PR is no longer queued. " +
+          "The jobs API was unavailable, so a job that ran to its timeout " +
+          "can't be ruled out: open the run before re-adding it.",
+      );
+    }
+    const anyJobStarted = jobs.some((job) => (job.steps ?? []).length > 0);
+    if (anyJobStarted && timedOut?.length) {
+      return wake("queue-timed-out", queueTimedOutReason(timedOut));
+    }
+    if (anyJobStarted && timedOut === null) {
+      return wake(
+        "queue-cancelled",
+        "The merge queue run was cancelled after a job started, and that " +
+          "job's annotations couldn't be read, so a timeout can't be told " +
+          "from a deliberate dequeue: open the run before re-adding it.",
+      );
+    }
+    // The queue cancels an entry's run when it regroups (an entry ahead
+    // failed or was removed) and the PR stays queued, and a person who
+    // dequeues the PR knows they did. Neither needs a wake.
+    return silent(
+      "ignored",
+      "Queue run cancelled without a timeout: the queue regrouped or the " +
+        "PR was dequeued.",
+    );
+  }
+
+  if (run.conclusion === "failure") {
+    if (jobs === null) {
+      return wake(
+        "queue-failure",
+        "The merge queue run failed, so the PR left the queue. The jobs API " +
+          "was unavailable, so which job failed is unknown: open the run.",
+      );
+    }
+    const failedJobs = jobs.filter((job) => job.conclusion === "failure");
+    if (failedJobs.some(jobFailedInRealStep)) {
+      return wake(
+        "queue-code-failure",
+        "The merge queue run failed, so the PR left the queue. The queue " +
+          "tests this PR on top of `main` and the entries ahead of it, so " +
+          "the cause is usually something merged after this PR's own CI ran. " +
+          "Re-adding it runs the same check on the same code and fails the " +
+          "same way, unless the failure was a flake: merge `main` into the " +
+          "branch (`npm run merge:main`), reproduce the failure, fix it and push.",
+      );
+    }
+    if (timedOut?.length) {
+      return wake("queue-timed-out", queueTimedOutReason(timedOut));
+    }
+    return wake(
+      "queue-infra-failure",
+      "The merge queue run failed before any job reached a repo step " +
+        "(runner setup), so the PR left the queue for a GitHub Actions " +
+        "problem, not its code" +
+        (timedOut === null
+          ? " (a started job's annotations couldn't be read, so a hang " +
+            "isn't ruled out)"
+          : "") +
+        ". Re-add it to the merge queue once Actions is healthy.",
+    );
+  }
+
+  if (INFRA_RUN_CONCLUSIONS.has(run.conclusion)) {
+    return wake(
+      "queue-infra-failure",
+      `The merge queue run ended \`${run.conclusion}\`, so the PR left the ` +
+        "queue without its code being judged. Re-add it to the merge queue " +
+        "once Actions is healthy.",
+    );
+  }
+
+  return silent("ignored", `Conclusion "${run.conclusion}" needs no wake.`);
+}
+
+function queueTimedOutReason(timedOut) {
+  return (
+    `${describeTimedOut(timedOut)} in the merge queue, so the PR left the ` +
+    "queue. Find what hung in the job log before re-adding it."
+  );
+}
+
+function describeTimedOut(timedOut) {
+  const which = timedOut
+    .map(({ name, limit }) => `\`${name}\` (limit ${limit})`)
+    .join(", ");
+  return `${which} ran to ${timedOut.length === 1 ? "its" : "their"} \`timeout-minutes\``;
+}
+
+/**
+ * The wake comment for a queue run. Shares the workflow's PR-run marker, so
+ * the workflow's next verdict on the PR clears it: a green PR run after the
+ * fix, or a green queue run after the PR is re-added.
+ */
+export function buildQueueWakeComment({ run, verdict, reason, jobs }) {
+  const lines = [
+    wakeMarkerFor(run.name),
+    `**CI wake** — \`${run.name}\` in the **merge queue**: **${run.conclusion}** (${verdict}). This PR is no longer queued.`,
+    "",
+    reason,
+  ];
+  const failedJobs = (jobs ?? []).filter(
+    (job) => job.conclusion === "failure",
+  );
+  if (failedJobs.length) {
+    lines.push("", "Failed jobs:");
+    for (const job of failedJobs) {
+      const steps = (job.steps ?? [])
+        .filter((step) => step.conclusion === "failure")
+        .map((step) => `\`${step.name}\``);
+      const where = steps.length ? ` at ${steps.join(", ")}` : "";
+      lines.push(
+        `- \`${job.name}\`${where}${job.html_url ? `: ${job.html_url}` : ""}`,
+      );
+    }
+  }
+  lines.push(
+    "",
+    `- Run: ${run.html_url}`,
+    `- Queue commit: ${run.head_sha}`,
+    "",
+    "_Automated wake signal (`docs/ci-cd/pr-babysitting.md` § Wake coverage): a failed merge queue run removes the PR from the queue and reaches no PR-activity webhook, so this comment is the only notice. Never auto-requeued._",
+  );
+  return lines.join("\n");
+}
+
+/**
+ * The PR's state and whether it is in the merge queue, as
+ * `{ state: "OPEN" | "CLOSED" | "MERGED", queued }`, or null when the read
+ * failed. GraphQL, because REST has no merge queue field.
+ */
+export async function fetchQueueState({ token, repo, prNumber, fetchImpl }) {
+  const [owner, name] = repo.split("/");
+  const { ok, data } = await ghRequest({
+    token,
+    fetchImpl,
+    method: "POST",
+    path: "/graphql",
+    body: {
+      query:
+        "query($owner: String!, $name: String!, $number: Int!) { " +
+        "repository(owner: $owner, name: $name) { " +
+        "pullRequest(number: $number) { state isInMergeQueue } } }",
+      variables: { owner, name, number: prNumber },
+    },
+  });
+  const pr = ok ? data?.data?.repository?.pullRequest : null;
+  if (!pr || typeof pr.state !== "string") return null;
+  return { state: pr.state, queued: pr.isInMergeQueue === true };
+}
+
+const defaultSleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** {@link processCompletedRun} for a `merge_group` run. */
+export async function processQueueRun({
+  token,
+  repo,
+  run,
+  fetchImpl,
+  logger,
+  sleep = defaultSleep,
+}) {
+  const prNumber = queuePullNumber(run.head_branch);
+  if (!prNumber) {
+    logger.log?.(
+      `[ci-wake] ${run.name} #${run.id}: queue branch ${run.head_branch} names no PR; nothing to wake`,
+    );
+    return {
+      verdict: "ignored",
+      reason: "queue branch names no PR",
+      commented: false,
+    };
+  }
+  const marker = wakeMarkerFor(run.name);
+
+  const jobs =
+    run.conclusion === "failure" || run.conclusion === "cancelled"
+      ? await fetchLatestJobs({ token, repo, run, fetchImpl })
+      : [];
+  // Annotations are read only where the verdict turns on them: a cancel
+  // after a job started, or a failure with no repo-step failure.
+  const consultsTimeouts =
+    jobs !== null &&
+    ((run.conclusion === "cancelled" &&
+      jobs.some((job) => (job.steps ?? []).length > 0)) ||
+      (run.conclusion === "failure" &&
+        !jobs.some(
+          (job) => job.conclusion === "failure" && jobFailedInRealStep(job),
+        )));
+  const timedOut = consultsTimeouts
+    ? await fetchTimedOutJobs({ token, repo, jobs, fetchImpl })
+    : [];
+  const classification = classifyQueueRun({ run, jobs, timedOut });
+  logger.log?.(
+    `[ci-wake] ${run.name} #${run.id} (merge queue, PR #${prNumber}): ` +
+      `${run.conclusion} → ${classification.verdict} (${classification.reason})`,
+  );
+  const result = { ...classification, rerunResult: null, prNumber };
+
+  if (classification.verdict === "success") {
+    // A green queue run after a re-add supersedes the wake that said the PR
+    // had left the queue.
+    const { found, deleted } = await clearMarkedComments({
+      token,
+      repo,
+      prNumber,
+      marker,
+      fetchImpl,
+    });
+    if (found) {
+      logger.log?.(
+        `[ci-wake] cleared ${deleted} of ${found} stale wake comment(s) on #${prNumber}`,
+      );
+    }
+    return { ...result, commented: false, cleared: deleted };
+  }
+  if (!classification.shouldComment) return { ...result, commented: false };
+
+  let queueState = await fetchQueueState({ token, repo, prNumber, fetchImpl });
+  if (queueState?.state === "OPEN" && queueState.queued) {
+    await sleep(QUEUE_RECHECK_MS);
+    queueState = await fetchQueueState({ token, repo, prNumber, fetchImpl });
+  }
+  // Unknown (null) still posts: a possibly-stale wake beats silence here.
+  if (queueState && (queueState.state !== "OPEN" || queueState.queued)) {
+    logger.log?.(
+      `[ci-wake] PR #${prNumber} is ${queueState.state === "OPEN" ? "still queued (a job outside the required set failed, or the queue rebuilt this group)" : queueState.state.toLowerCase()}; no wake`,
+    );
+    return { ...result, commented: false };
+  }
+
+  const body = buildQueueWakeComment({
+    run,
+    verdict: classification.verdict,
+    reason: classification.reason,
+    jobs,
+  });
+  const { posted, status, error } = await upsertWakeComment({
+    token,
+    repo,
+    prNumber,
+    marker,
+    body,
+    fetchImpl,
+  });
+  logger.log?.(
+    posted
+      ? `[ci-wake] merge queue wake posted on #${prNumber}`
+      : warningAnnotation(
+          `[ci-wake] merge queue wake FAILED on #${prNumber} (${describeWakeFailure({ status, error })}); ` +
+            "nobody was told the PR left the queue",
+        ),
+  );
+  return { ...result, commented: posted };
+}
+
 // ── Orchestration ───────────────────────────────────────────────────────────
 
 /**
@@ -585,7 +896,11 @@ export async function processCompletedRun({
   run,
   fetchImpl = fetch,
   logger = console,
+  sleep,
 }) {
+  if (run.event === "merge_group") {
+    return processQueueRun({ token, repo, run, fetchImpl, logger, sleep });
+  }
   if (run.event !== "pull_request") {
     return { verdict: "ignored", reason: `event ${run.event} is not a PR run` };
   }

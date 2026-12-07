@@ -73,33 +73,33 @@ describe('HealthController', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('includes commit when Render injected a git SHA', async () => {
-      const previous = process.env.RENDER_GIT_COMMIT;
-      process.env.RENDER_GIT_COMMIT =
+    it('includes commit when the deploy set a git SHA', async () => {
+      const previous = process.env.DEPLOYED_GIT_COMMIT;
+      process.env.DEPLOYED_GIT_COMMIT =
         '0ca478e9105105ff7013834615eee81499813d0e';
       try {
         const result = await controller.check();
         expect(result.commit).toBe('0ca478e9105105ff7013834615eee81499813d0e');
       } finally {
         if (previous === undefined) {
-          delete process.env.RENDER_GIT_COMMIT;
+          delete process.env.DEPLOYED_GIT_COMMIT;
         } else {
-          process.env.RENDER_GIT_COMMIT = previous;
+          process.env.DEPLOYED_GIT_COMMIT = previous;
         }
       }
     });
 
-    it('omits commit when RENDER_GIT_COMMIT is not a git SHA', async () => {
-      const previous = process.env.RENDER_GIT_COMMIT;
-      process.env.RENDER_GIT_COMMIT = 'not-a-sha';
+    it('omits commit when DEPLOYED_GIT_COMMIT is not a git SHA', async () => {
+      const previous = process.env.DEPLOYED_GIT_COMMIT;
+      process.env.DEPLOYED_GIT_COMMIT = 'not-a-sha';
       try {
         const result = await controller.check();
         expect(result).not.toHaveProperty('commit');
       } finally {
         if (previous === undefined) {
-          delete process.env.RENDER_GIT_COMMIT;
+          delete process.env.DEPLOYED_GIT_COMMIT;
         } else {
-          process.env.RENDER_GIT_COMMIT = previous;
+          process.env.DEPLOYED_GIT_COMMIT = previous;
         }
       }
     });
@@ -215,18 +215,18 @@ describe('HealthController', () => {
     // The staging deploy gate (scripts/ci/verify-served-commit.mjs) passes only
     // on a /health/ready 2xx whose `commit` is the deployed SHA (#2505).
     // Trimming this payload would fail every staging deploy.
-    it('includes commit when Render injected a git SHA', async () => {
-      const previous = process.env.RENDER_GIT_COMMIT;
-      process.env.RENDER_GIT_COMMIT =
+    it('includes commit when the deploy set a git SHA', async () => {
+      const previous = process.env.DEPLOYED_GIT_COMMIT;
+      process.env.DEPLOYED_GIT_COMMIT =
         '0ca478e9105105ff7013834615eee81499813d0e';
       try {
         const result = await controller.ready();
         expect(result.commit).toBe('0ca478e9105105ff7013834615eee81499813d0e');
       } finally {
         if (previous === undefined) {
-          delete process.env.RENDER_GIT_COMMIT;
+          delete process.env.DEPLOYED_GIT_COMMIT;
         } else {
-          process.env.RENDER_GIT_COMMIT = previous;
+          process.env.DEPLOYED_GIT_COMMIT = previous;
         }
       }
     });

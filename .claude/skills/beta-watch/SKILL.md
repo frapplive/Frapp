@@ -160,8 +160,10 @@ at or before the mark.
 Since [#5658](https://github.com/pdcarlson/Frapp/issues/5658) (Paul, 2026-11-19: "why don't we
 have an automated system of recognizing slow queries"). Activity took 15 seconds on production
 because two of its reads had no index and scanned every chat message. Sentry's API p95 alert fired,
-but it names no endpoint and no query, and Sentry's database spans name only the table
-(`GET /rest/v1/chat_messages`). Postgres had the answer all along, in two statistics views nobody
+but it names no endpoint and no query, and Sentry's database spans then named only the table
+(`GET /rest/v1/chat_messages`; since #5661 they carry the query's keys, such as
+`GET /rest/v1/chat_messages?select&kind&order&limit`, which says which read a slow trace ran but
+not how long it takes across all calls). Postgres had the answer all along, in two statistics views nobody
 read. This section reads them once a day.
 
 Both views count from the last statistics reset (months ago), so a cumulative number never goes

@@ -24,7 +24,7 @@
 import type { Role } from '#domain/entities/role.entity';
 import { SystemRoleKeys, WILDCARD } from '#domain/constants/permissions';
 import { permissionsNotGivable } from '@repo/validation';
-import { ranksAtOrAbove, roleRank } from '#domain/utils/role-rank';
+import { canReach, roleRank } from '#domain/utils/role-rank';
 import type { RankContext } from '#domain/utils/rank-context';
 
 /** Why an invite can't grant a role carrying `*`. */
@@ -53,11 +53,7 @@ export function inviteRefusal(
   if (role.permissions.includes(WILDCARD)) return INVITE_PRESIDENT_REFUSAL;
   const { reach, positions } = context;
   const everyone = everyoneRoleOf(context);
-  if (
-    !reach.wildcard &&
-    role.id !== everyone?.id &&
-    ranksAtOrAbove(roleRank(role, positions), reach.rank)
-  ) {
+  if (role.id !== everyone?.id && !canReach(reach, roleRank(role, positions))) {
     return INVITE_RANK_REFUSAL;
   }
   const missing = permissionsNotGivable(
