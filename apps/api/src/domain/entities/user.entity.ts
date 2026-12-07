@@ -43,6 +43,14 @@ export interface User {
   supabase_auth_id: string;
   email: string;
   display_name: string;
+  /**
+   * First and last name (2026-12-07), kept beside `display_name`: the member
+   * sets them on their profile, and any write of the name alone splits it on
+   * its last word (`users_keep_name_parts`). Last name is null for a one-word
+   * name. Optional so fixtures that predate them still type-check.
+   */
+  first_name?: string | null;
+  last_name?: string | null;
   avatar_url: string | null;
   bio: string | null;
   graduation_year: number | null;
