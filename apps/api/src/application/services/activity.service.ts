@@ -486,6 +486,17 @@ export interface ActivityTaskExtension {
   created_at: string;
 }
 
+/** The lists the Activity card picks from, as {@link ActivityService.cardSources} reads them. */
+export interface ActivityCardSources {
+  coming_up: ActivityEvent[];
+  cards: ActivityCard[];
+  task_confirmations: Pick<
+    ActivityTask,
+    'id' | 'completed_at' | 'created_at' | 'snoozed_until'
+  >[];
+  hours_approvals: ActivityHoursEntry[];
+}
+
 export interface ActivityView {
   needs_you: {
     /** Open tasks assigned to the caller, soonest due first. */
@@ -684,6 +695,39 @@ const NO_SNOOZES: Snoozes = { active: new Map(), ended: new Map() };
 
 function itemKey(kind: ActivityItemKind, id: string): string {
   return `${kind}:${id}`;
+}
+
+/**
+ * Each row carrying `snoozed_until` while the caller's snooze on it holds. A
+ * snoozed row is still served, so a client can list it under Snoozed and
+ * bring it back on its own clock.
+ */
+function withSnooze<T extends { snoozed_until: string | null }>(
+  snoozes: Snoozes,
+  kindOf: (row: NoInfer<T>) => ActivityItemKind,
+  rows: T[],
+  idOf: (row: T) => string,
+): T[] {
+  return rows.map((row) => {
+    const until = snoozes.active.get(itemKey(kindOf(row), idOf(row)));
+    return until === undefined ? row : { ...row, snoozed_until: until };
+  });
+}
+
+/**
+ * What still waits keeps the list's slots: a snoozed row goes after every
+ * awake one, in its own order, so snoozing the first 25 never pushes the next
+ * ones out of the read (a stable sort keeps each group's order). A list read
+ * already capped (confirmations, Coming up, links) can only reorder what it
+ * holds.
+ */
+function awakeFirst<T extends { snoozed_until: string | null }>(
+  rows: T[],
+): T[] {
+  return [...rows].sort(
+    (a, b) =>
+      Number(a.snoozed_until !== null) - Number(b.snoozed_until !== null),
+  );
 }
 
 /**
@@ -1355,48 +1399,31 @@ export class ActivityService {
     const myMinutes = valueOf('minutes', minutes, NO_MINUTES);
 
     const snoozes = await snoozesRead;
-    // A snoozed row is still served, carrying `snoozed_until`, so a client
-    // can list it under Snoozed and bring it back on its own clock. It is
-    // not counted: it doesn't wait on the member until it comes back.
-    const snoozed = (kind: ActivityItemKind, id: string) =>
-      snoozes.active.get(itemKey(kind, id)) ?? null;
-    const withSnooze = <T extends { snoozed_until: string | null }>(
+    // A snoozed row is not counted: it doesn't wait on the member until it
+    // comes back.
+    const snoozed = <T extends { snoozed_until: string | null }>(
       kind: ActivityItemKind,
       rows: T[],
       idOf: (row: T) => string,
-    ): T[] =>
-      rows.map((row) => {
-        const until = snoozed(kind, idOf(row));
-        return until === null ? row : { ...row, snoozed_until: until };
-      });
+    ): T[] => withSnooze(snoozes, () => kind, rows, idOf);
     const awake = <T extends { snoozed_until: string | null }>(rows: T[]) =>
       rows.filter((row) => row.snoozed_until === null);
-    // What still waits keeps the list's slots: a snoozed row goes after
-    // every awake one, in its own order, so snoozing the first 25 never
-    // pushes the next ones out of the read (a stable sort keeps each group's
-    // order). A list read already capped (confirmations, Coming up, links)
-    // can only reorder what it holds.
-    const awakeFirst = <T extends { snoozed_until: string | null }>(
-      rows: T[],
-    ): T[] =>
-      [...rows].sort(
-        (a, b) =>
-          Number(a.snoozed_until !== null) - Number(b.snoozed_until !== null),
-      );
 
-    const myTasks = withSnooze('task', taskLists.mine, (row) => row.id);
-    const confirmations = withSnooze(
+    const myTasks = snoozed('task', taskLists.mine, (row) => row.id);
+    const confirmations = snoozed(
       'task',
       taskLists.confirmations,
       (row) => row.id,
     );
-    const approvals = withSnooze('hours_entry', hoursApprovals, (r) => r.id);
-    const unvoted = withSnooze('poll', pollLists.unvoted, (r) => r.message_id);
-    const unanswered = openCards.map((row) => {
-      const until = snoozed(cardReadKind(row), row.message_id);
-      return until === null ? row : { ...row, snoozed_until: until };
-    });
-    const upcoming = withSnooze('event', comingUp, (row) => row.id);
+    const approvals = snoozed('hours_entry', hoursApprovals, (r) => r.id);
+    const unvoted = snoozed('poll', pollLists.unvoted, (r) => r.message_id);
+    const unanswered = withSnooze(
+      snoozes,
+      cardReadKind,
+      openCards,
+      (row) => row.message_id,
+    );
+    const upcoming = snoozed('event', comingUp, (row) => row.id);
 
     const needsYouCount =
       awake(myTasks).length +
@@ -1426,7 +1453,7 @@ export class ActivityService {
         cards: awakeFirst(unanswered).slice(0, LIST_LIMIT),
       },
       coming_up: awakeFirst(upcoming),
-      links: awakeFirst(withSnooze('link', myLinks, (row) => row.id)),
+      links: awakeFirst(snoozed('link', myLinks, (row) => row.id)),
       reminders: myReminders,
       minutes: {
         to_write: myMinutes.to_write.slice(0, LIST_LIMIT),
@@ -1472,6 +1499,161 @@ export class ActivityService {
       },
       unread_since: null,
     });
+  }
+
+  /**
+   * The four lists the card at the top of Activity picks from
+   * (`ActivityCardService`, #5464): Coming up, the chat cards waiting on the
+   * caller, and an officer's task confirmations and hours approvals, each as
+   * {@link getActivity} serves it, with the same snooze rule and caps. Only
+   * the readers those lists need run (#5483): no week, polls, links,
+   * reminders, Events you made, minutes, roster or progress, so the card no
+   * longer runs Activity's whole aggregation a second time on each open. One
+   * read is still wider than the card needs: an officer's confirmations come
+   * from `activity_task_reads`, which returns every task list Activity draws
+   * in one call (#7215).
+   *
+   * A list that fails is served empty, as `getActivity` serves a failed
+   * section; the card is an extra, so it never fails over one. `channels` and
+   * `permissions` are the caller's when the card has already read them, so a
+   * card request reads each once.
+   */
+  async cardSources(
+    chapterId: string,
+    userId: string,
+    enabledModules: EnabledModules,
+    options: {
+      now?: Date;
+      channels?: () => Promise<ChatChannelView[]>;
+      permissions?: Promise<string[]>;
+    } = {},
+  ): Promise<ActivityCardSources> {
+    const permissions = await (options.permissions ??
+      this.rbacService.getEffectivePermissions(chapterId, userId));
+    const on = (moduleKey: string) =>
+      isModuleEnabled(enabledModules, moduleKey);
+    const nowDate = options.now ?? new Date();
+    const now = nowDate.getTime();
+    const channels =
+      options.channels ??
+      (() => this.chatService.getChannels(chapterId, userId));
+
+    // Coming up's part of `getActivity`'s event read: the invited events from
+    // a day back (the check-in grace) to the end of its window.
+    let eventRead: Promise<ActivityEventReads> | null = null;
+    const eventReads = () =>
+      (eventRead ??= this.eventService.activityReads(chapterId, userId, {
+        invited: {
+          endsAfter: new Date(now - DAY_MS).toISOString(),
+          startsBefore: new Date(now + COMING_UP_WINDOW_MS).toISOString(),
+        },
+        made: null,
+        ended: null,
+      }));
+    const viewer = () =>
+      this.readViewer(chapterId, userId, () =>
+        eventReads().then((reads) => reads.alumni_role_id),
+      );
+
+    // Only the snoozes that still hold: no reminders, and no ended snoozes,
+    // which only the unread dots read.
+    const memberRead = this.readRepo.readMember(chapterId, userId, {
+      now: nowDate.toISOString(),
+      snoozesEndedAfter: nowDate.toISOString(),
+      reminderLimit: 0,
+    });
+    memberRead.catch(() => undefined);
+    const snoozesRead = this.readSnoozes(chapterId, memberRead, now);
+
+    const canManage = can(SystemPermissions.TASKS_MANAGE, permissions);
+    const [comingUp, cards, confirmations, approvals] = await Promise.all([
+      this.settle('coming_up', chapterId, () =>
+        on('events')
+          ? this.readComingUp(userId, now, viewer, eventReads)
+          : Promise.resolve([]),
+      ),
+      this.settle('cards', chapterId, () =>
+        this.readCards(
+          chapterId,
+          userId,
+          now,
+          () =>
+            Promise.all([
+              channels(),
+              this.chatBlocks.listBlockedUserIds(chapterId, userId),
+            ]).then(([list, blockedUserIds]) => ({
+              channels: list,
+              blockedUserIds,
+            })),
+          () =>
+            this.messageRepo.readActivityCards(chapterId, userId, {
+              limit: CARD_SCAN_LIMIT,
+              polls: false,
+              cards: true,
+            }),
+          defaultWeekStart(nowDate).getTime(),
+        ),
+      ),
+      // Waiting confirmations are an officer's alone (`activity_task_reads`
+      // reads them only for a `tasks:manage` holder).
+      this.settle('tasks', chapterId, () =>
+        on('tasks') && canManage
+          ? this.taskService
+              .activityLists(chapterId, userId, true, {
+                weekStart: defaultWeekStart(nowDate),
+                limit: LIST_LIMIT,
+                now: nowDate,
+              })
+              .then((lists) =>
+                lists.waiting.map((task) => ({
+                  id: task.id,
+                  completed_at: task.completed_at,
+                  created_at: task.created_at,
+                  snoozed_until: null,
+                })),
+              )
+          : Promise.resolve([]),
+      ),
+      this.settle('hours_approvals', chapterId, () =>
+        on('hours') && can(SystemPermissions.SERVICE_APPROVE, permissions)
+          ? this.readHoursApprovals(chapterId, userId)
+          : Promise.resolve([]),
+      ),
+    ]);
+
+    const snoozes = await snoozesRead;
+    const valueOf = <T>(result: Settled<T[]>): T[] =>
+      result.ok ? result.value : [];
+    const capped = <T extends { snoozed_until: string | null }>(
+      kind: ActivityItemKind,
+      rows: T[],
+      idOf: (row: T) => string,
+    ): T[] =>
+      awakeFirst(withSnooze(snoozes, () => kind, rows, idOf)).slice(
+        0,
+        LIST_LIMIT,
+      );
+
+    return {
+      coming_up: awakeFirst(
+        withSnooze(
+          snoozes,
+          () => 'event',
+          valueOf(comingUp),
+          (row) => row.id,
+        ),
+      ),
+      cards: awakeFirst(
+        withSnooze(
+          snoozes,
+          cardReadKind,
+          cards.ok ? cards.value.open : [],
+          (row) => row.message_id,
+        ),
+      ).slice(0, LIST_LIMIT),
+      task_confirmations: capped('task', valueOf(confirmations), (r) => r.id),
+      hours_approvals: capped('hours_entry', valueOf(approvals), (r) => r.id),
+    };
   }
 
   /**
