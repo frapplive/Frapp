@@ -13,6 +13,11 @@ const harness = vi.hoisted(() => ({
   chapter: vi.fn(),
   activeChapter: "chap-mobile" as string | null,
   optOut: vi.fn(),
+  testLab: false,
+}));
+
+vi.mock("./test-lab", () => ({
+  isFirebaseTestLab: () => harness.testLab,
 }));
 
 vi.mock("@repo/hooks", () => ({
@@ -65,6 +70,7 @@ describe("mobile AnalyticsProvider", () => {
     harness.post.mockResolvedValue({ data: {}, error: undefined });
     harness.chapter.mockReset();
     harness.optOut.mockReset();
+    harness.testLab = false;
   });
 
   it("posts logged-hours with the active chapter when opt-out is false", () => {
@@ -82,6 +88,13 @@ describe("mobile AnalyticsProvider", () => {
     fireEvent.click(screen.getByRole("button", { name: "send" }));
     expect(harness.post).not.toHaveBeenCalled();
     expect(harness.optOut).toHaveBeenCalledWith(true);
+  });
+
+  it("posts nothing from a Firebase Test Lab device, even opted in (#6384)", () => {
+    harness.testLab = true;
+    mountProvider(false);
+    fireEvent.click(screen.getByRole("button", { name: "send" }));
+    expect(harness.post).not.toHaveBeenCalled();
   });
 
   it("treats a missing analytics_opt_out as opted in", () => {

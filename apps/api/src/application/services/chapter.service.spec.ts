@@ -225,6 +225,7 @@ describe('ChapterService', () => {
       update: jest.fn(),
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      correctSingleChapterProfile: jest.fn(),
     };
 
     mockChannelRepo = { createMany: jest.fn().mockResolvedValue(undefined) };

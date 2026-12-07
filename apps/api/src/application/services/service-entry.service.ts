@@ -49,6 +49,8 @@ import type { IUserRepository } from '#domain/repositories/user.repository.inter
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
+import { replayFor } from './create-replay';
 
 const SERVICE_BUCKET = 'service';
 
@@ -385,6 +387,16 @@ export class ServiceEntryService {
       throw new BadRequestException('description is required');
     }
 
+    // A create sent again with its idempotency key, because its answer never
+    // arrived, is answered with the entry it made and writes nothing (#3984).
+    // Checked before the receipt policy, so an entry that saved is never
+    // refused afterwards for a policy turned on since. Two creates with one key
+    // that both miss this read meet the unique index below. No hours card is
+    // posted again: the repeat may name another channel than the first, so
+    // `card_posted` is absent, as on a points replay with no stored origin.
+    const keyed = await this.keyedEntry(input);
+    if (keyed) return keyed;
+
     // Whitespace-only proof must not satisfy the receipt policy below (or be
     // stored as a "proof" the review queue can't render).
     const proofPath = input.proof_path?.trim() || null;
@@ -439,24 +451,38 @@ export class ServiceEntryService {
     // the entry: two creates for one receipt can race past the lookup above,
     // and the repository hands the loser the winner's entry.
     const id = randomUUID();
-    const entry =
-      existing ??
-      (await this.serviceEntryRepo.create({
-        id,
-        chapter_id: input.chapter_id,
-        user_id: input.user_id,
-        date: input.date,
-        duration_minutes,
-        description: description.trim(),
-        proof_path: proofPath,
-        status: 'PENDING',
-        reviewed_by: null,
-        review_comment: null,
-        points_awarded: false,
-        // `awarded_points` is left out on purpose: the column is null until
-        // approval, and naming it here would fail every create against a
-        // database that hasn't applied 20261112153700 yet (#3868).
-      }));
+    let entry: ServiceEntry;
+    try {
+      entry =
+        existing ??
+        (await this.serviceEntryRepo.create({
+          id,
+          chapter_id: input.chapter_id,
+          user_id: input.user_id,
+          date: input.date,
+          duration_minutes,
+          description: description.trim(),
+          proof_path: proofPath,
+          status: 'PENDING',
+          reviewed_by: null,
+          review_comment: null,
+          points_awarded: false,
+          ...(input.client_message_id
+            ? { client_message_id: input.client_message_id }
+            : {}),
+          // `awarded_points` is left out on purpose: the column is null until
+          // approval, and naming it here would fail every create against a
+          // database that hasn't applied 20261112153700 yet (#3868).
+        }));
+    } catch (error) {
+      // Two creates with one key raced past `keyedEntry`; the loser answers
+      // with the winner's entry. None readable means it was deleted between
+      // the insert and the read, and the original error is the honest answer.
+      if (!(error instanceof CreateKeyTakenError)) throw error;
+      const raced = await this.keyedEntry(input);
+      if (!raced) throw error;
+      return raced;
+    }
     if (proofPath) this.assertOwnProofHolder(entry, input);
 
     // Tell the members who approve hours, once per entry: only the request
@@ -488,10 +514,28 @@ export class ServiceEntryService {
     // first time is found rather than posted twice, and one that failed gets
     // its second try.
     const cardPosted = await this.tryPostHoursCard(input, entry);
-
     return cardPosted === undefined
       ? entry
       : { ...entry, card_posted: cardPosted };
+  }
+
+  /**
+   * The entry this request's idempotency key already made, or null; a 409
+   * when the key is on another member's entry (`replayFor`, #3984).
+   */
+  private async keyedEntry(
+    input: CreateServiceEntryInput,
+  ): Promise<ServiceEntry | null> {
+    if (!input.client_message_id) return null;
+    return replayFor(
+      await this.serviceEntryRepo.findByClientMessageId(
+        input.chapter_id,
+        input.client_message_id,
+      ),
+      (entry) => entry.user_id,
+      input.user_id,
+      'service entry',
+    );
   }
 
   /**

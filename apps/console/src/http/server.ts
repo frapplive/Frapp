@@ -20,6 +20,7 @@ import { countSessions, createSession, endSession, endSessionsOf, findSession, s
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { createQueue } from "../queue.js";
+import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
 import { createDoor } from "./agent-http.js";
@@ -221,8 +222,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   merge: "/inbox#merge",
   agents: "/inbox#agents",
   gaps: "/inbox#gaps",
-  // Every stalled claim is a row on the Stuck page, with Release (#7173).
-  stalled: STALLS_PATH,
+  // Every stuck claim is a row on the Stuck page, with Release (#7173).
+  stuck: STALLS_PATH,
   accounts: "/inbox#accounts",
   errors: "/health",
   incidents: "/health",
@@ -230,7 +231,7 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   triage: "/issues?show=triage",
 };
 /** Kinds renamed since a link to them was written: an old "Show all" still lands on its rows. */
-const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts" };
+const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts", stalled: "stuck" };
 const shownAt = (show: string | null) => {
   const kind = WAITING_KINDS.find((one) => one === show) ?? (show ? RENAMED[show] : undefined);
   return kind ? SHOWN_AT[kind] : null;
@@ -793,7 +794,7 @@ export function createApp(options: AppOptions) {
     return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", refusedFor(session, error.message), config, data));
   }
 
-  /** The owner sets the stalled-claim rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
+  /** The owner sets the stuck rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
   async function saveStallSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
     const form = await requireCsrf(request, session);
     const person = personFor(config, session);
@@ -1013,6 +1014,17 @@ export function createApp(options: AppOptions) {
     onAnnounce(live, (change) => {
       if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
     });
+    // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
+    // without a press. The test's check-in announces "agents", which nudges the queue above.
+    setInterval(
+      () =>
+        void sendDueTests({ db, starts, now: now(), log, allowed: (githubId) => config.allowlist.some((account) => account.id === githubId) })
+          .then((made) => {
+            if (made.length) announce(live, ["agents"]);
+          })
+          .catch((error: unknown) => log(JSON.stringify({ event: "wake_tests_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }))),
+      WAKE_TICK_MS,
+    ).unref();
   }
   // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
   // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
@@ -1064,7 +1076,7 @@ export function createApp(options: AppOptions) {
       found.comments > 0 ? (response.req.method === "GET" ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
       writing(),
       found.isPull ? null : stallOf(db, found.number),
-      // "Fix conflicts" / "Fix CI" (#7052): on a pull request's own page, and on an issue's pull request strip.
+      // "Fix conflicts" / "Fix checks" (#7052): on a pull request's own page, and on an issue's pull request strip.
       found.isPull
         ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
         : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
@@ -1263,7 +1275,7 @@ export function createApp(options: AppOptions) {
     if (path === ROADMAP_PATH) return showRoadmap(response, session, 200, parseRoadmapView(url.searchParams));
     if (path === "/pulls") {
       const board = await pullBoard(db, moment);
-      // Which open pull requests draw "Fix conflicts" or "Fix CI", and which are being fixed (#7052).
+      // Which open pull requests draw "Fix conflicts" or "Fix checks", and which are being fixed (#7052).
       const fixes = await fixViews(db, board.open.map(fixPullOf), moment);
       return send(response, 200, pullsPage(session, board, moment, fixes));
     }

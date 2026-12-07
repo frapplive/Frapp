@@ -4,10 +4,10 @@
  * they may answer (src/cards.ts: the owner every account's, anyone else
  * their own), newest first; then, for the owner, the pull requests ready to
  * merge; the agents waiting on them; what their accounts could not reach;
- * and their accounts that need them (starts.ts `accountFlag`, home.ts
+ * and their accounts that need them (starts.ts `accountNeeds`, home.ts
  * `INBOX_KINDS`). The sidebar's number counts exactly these rows. Answered
  * cards fold away under a count. By hand and triage are on Issues,
- * incidents on Health, and stalled claims on their issue's page and on the
+ * incidents on Health, and stuck claims on their issue's page and on the
  * Stuck page below (`stallsPage`, #7173), which the Roadmap leads to.
  *
  * A card leads with the one thing that matters, its question, then the
@@ -32,7 +32,8 @@ import { hrefOf, type PullRow } from "../work.js";
 import { clock } from "../day.js";
 import { githubUrl } from "../github.js";
 import { quietFor, releaseWords } from "../issue-now.js";
-import type { OutOfUsage, StuckRow } from "../stalls.js";
+import { ACCOUNT_WORD, FIX_WORD, START_WORD } from "../facts.js";
+import type { OutOfUsage, StuckItem, StuckRow } from "../stalls.js";
 import { agentRow } from "./agent-view-pages.js";
 import { READY_WORD, releaseButton } from "./work-pages.js";
 import { markdown } from "./markdown.js";
@@ -365,9 +366,9 @@ export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, 
 
 // ── Stuck ────────────────────────────────────────────────────────────────────
 
-/** What the Stuck page draws: the stalled claims, the claims held by an account out of usage, and the epic it was cut to. */
+/** What the Stuck page draws: everything stuck (stalls.ts `stuckNow`), the claims held by an account out of usage, and the epic it was cut to. */
 export interface StallsData {
-  rows: readonly StuckRow[];
+  rows: readonly StuckItem[];
   usage: readonly OutOfUsage[];
   /** The epic in the address, with its title when the console holds it. */
   epic: { number: number; title: string | null } | null;
@@ -392,38 +393,48 @@ const leftBehind = (stall: Pick<StuckRow, "pull" | "branch">) =>
       : "";
 
 /**
- * One stuck agent: the Stalled symbol, the issue (its title opens it), whose
- * account and how long quiet, what it last said, and what it left to pick up
- * from. Its one press, Release, trails the row and drops under the words on
- * a phone. Wake joins it there when the console can wake a session (#7052).
+ * One stuck agent: the Stuck symbol, the issue (its title opens it), whose
+ * account and how long with no activity, its fix, what it last said, and
+ * what it left to pick up from. Its one press, Release, trails the row and
+ * drops under the words on a phone. Wake joins it there when the console can
+ * wake a session (#7052).
  */
-function stuckRow(stall: StuckRow, viewer: Viewer, back: string, now: Date): string {
+function stuckRow(stall: StuckRow & { fix: StuckItem["fix"] }, viewer: Viewer, back: string, now: Date): string {
   const title = stall.title ?? `Issue #${stall.number}`;
   const said = stall.said ? `“${escapeHtml(stall.said)}”` : (STATE_SAID[stall.state ?? ""] ?? "");
   const who = stall.lastBy ? `<span class="who">${face(stall.lastBy, true, true, true)}</span>` : "";
   return (
-    `<div class="r t top ac" id="stall-${stall.number}">${status("wt", "Stalled")}` +
+    `<div class="r t top ac" id="stall-${stall.number}">${status("wt", START_WORD.stuck)}` +
     `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: false, number: stall.number })}">${escapeHtml(title)}</a>` +
-    `<div class="mt mid gap">${who}<span><span class="mono">#${stall.number}</span>${stall.lastBy ? ` · ${escapeHtml(stall.lastBy)}` : ""} · Quiet ${quietFor(stall.lastActivityAt, now)}${leftBehind(stall)}</span></div>` +
+    `<div class="mt mid gap">${who}<span><span class="mono">#${stall.number}</span>${stall.lastBy ? ` · ${escapeHtml(stall.lastBy)}` : ""} · No activity for ${quietFor(stall.lastActivityAt, now)} · ${nextFix(stall.fix)}${leftBehind(stall)}</span></div>` +
     (said ? `<div class="mt">${said}</div>` : "") +
     `<div class="mt">${releaseWords(stall, now)}</div></div>` +
     `<div class="ra">${releaseButton(stall.number, viewer, back)}</div></div>`
   );
 }
 
+/** "Next: Fix conflicts": a stuck row's fix, as words. The press is on the row (Release) or on the pull request's own page (its Fix button). */
+const nextFix = (fix: StuckItem["fix"]) => `Next: ${FIX_WORD[fix]}`;
+
+/** One stuck pull request: nobody is on it, and it has a conflict or failed checks. Its title opens it, where its Fix button is. */
+const stuckPullRow = (pull: Extract<StuckItem, { kind: "pull" }>, now: Date) =>
+  `<div class="r t top" id="pull-${pull.number}">${status("bad", START_WORD.stuck)}` +
+  `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: true, number: pull.number })}">${escapeHtml(pull.title)}</a>` +
+  `<div class="mt mid gap"><span>Pull request <span class="mono">#${pull.number}</span> · ${escapeHtml(pull.why)} · No activity for ${quietFor(pull.changedAt, now)} · ${nextFix(pull.fix)}</span></div></div></div>`;
+
 /** One claim whose account is out of usage: nothing to press, it goes on when the usage is back. */
 const usageRow = (one: OutOfUsage) =>
-  `<div class="r t top" id="usage-${one.number}">${status("idle", "Out of usage")}` +
+  `<div class="r t top" id="usage-${one.number}">${status("idle", ACCOUNT_WORD.out_of_usage)}` +
   `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: false, number: one.number })}">${escapeHtml(one.title)}</a>` +
-  `<div class="mt mid gap"><span class="who">${face(one.account, true, true, true)}</span><span><span class="mono">#${one.number}</span> · ${escapeHtml(one.account)} · Out of usage until ${escapeHtml(clock(one.until))}` +
+  `<div class="mt mid gap"><span class="who">${face(one.account, true, true, true)}</span><span><span class="mono">#${one.number}</span> · ${escapeHtml(one.account)} · ${ACCOUNT_WORD.out_of_usage} until ${escapeHtml(clock(one.until))}` +
   `${leftBehind({ pull: one.pull, branch: null })}</span></div></div></div>`;
 
 /**
- * Stuck (#7173): every claim flagged as stalled, longest quiet first, each
- * with Release. It is where the Roadmap's Stuck tile and each epic's
- * "N stuck" chip lead, and the tile's number is this page's row count: both
- * are `stalledNow`. Under it, the claims that only wait for an account's
- * usage to come back, which are not stuck and carry no press.
+ * Stuck (#7173, #7175): every stuck claim, longest first, each with Release,
+ * then every stuck pull request. It is where the Roadmap's Stuck tile and
+ * each epic's "N stuck" chip lead, and the tile's number is this page's row
+ * count: both are `stuckNow`. Under it, the claims that only wait for an
+ * account's usage to come back, which are not stuck and carry no press.
  */
 export function stallsPage(viewer: Viewer, data: StallsData, now: Date): string {
   const back = stallsHref(data.epic?.number);
@@ -431,11 +442,11 @@ export function stallsPage(viewer: Viewer, data: StallsData, now: Date): string 
     ? ` under <a href="${hrefOf({ isPull: false, number: data.epic.number })}">${data.epic.title ? `${escapeHtml(data.epic.title)} ` : ""}<span class="mono">#${data.epic.number}</span></a>`
     : "";
   const all = data.epic ? `<a href="${STALLS_PATH}">All stuck</a>` : "";
-  const header = `<a class="ib bk" href="/roadmap" aria-label="Back to roadmap" title="Back to roadmap">${icon("back")}</a>` + heading("Stuck");
+  const header = `<a class="ib bk" href="/roadmap" aria-label="Back to roadmap" title="Back to roadmap">${icon("back")}</a>` + heading(START_WORD.stuck);
   const stuck =
-    `<section class="st" id="stuck"><div class="sec"><span class="el">Stuck${under}</span> <span class="n">${count(data.rows.length)}</span>${all}</div>` +
-    `<div class="grp">${data.rows.length ? data.rows.map((stall) => stuckRow(stall, viewer, back, now)).join("") : emptyRow(data.epic ? "Nothing under it is stuck." : "Nothing is stuck.")}</div></section>`;
-  const usage = rowsSection("usage", "Out of usage", { total: data.usage.length, rows: data.usage }, usageRow);
+    `<section class="st" id="stuck"><div class="sec"><span class="el">${START_WORD.stuck}${under}</span> <span class="n">${count(data.rows.length)}</span>${all}</div>` +
+    `<div class="grp">${data.rows.length ? data.rows.map((item) => (item.kind === "claim" ? stuckRow(item, viewer, back, now) : stuckPullRow(item, now))).join("") : emptyRow(data.epic ? "Nothing under it is stuck." : "Nothing is stuck.")}</div></section>`;
+  const usage = rowsSection("usage", ACCOUNT_WORD.out_of_usage, { total: data.usage.length, rows: data.usage }, usageRow);
   // The Roadmap stays the lit place: this page is one step in from it.
-  return shell("/roadmap", viewer, "Stuck", header, `<div class="stack">${stuck}${usage}</div>`);
+  return shell("/roadmap", viewer, START_WORD.stuck, header, `<div class="stack">${stuck}${usage}</div>`);
 }

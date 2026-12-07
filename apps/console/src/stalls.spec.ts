@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { isQuiet, stateSentence } from "./agent-state.js";
+import { GRACE_DAYS, pastFlagTime as isQuiet, releaseAtOf, stallVerdict, stateSentence } from "./facts.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
@@ -9,7 +9,7 @@ import { noteRuleArrived, setStallHours, stallSettings, type StallSettings } fro
 import { withWork } from "./agent-talk.js";
 import { agentsSeen } from "./agent-door.js";
 import { roadmap } from "./roadmap.js";
-import { GRACE_DAYS, outOfUsageNow, releaseAtOf, releaseOne, stallCandidates, stalledNow, stallOf, stallVerdict, stuckRows, sweepStalls, underEpic } from "./stalls.js";
+import { outOfUsageNow, releaseOne, stallCandidates, stalledNow, stallOf, stuckNow, stuckRows, sweepStalls, underEpic } from "./stalls.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
@@ -359,9 +359,9 @@ describe("what a stall shows", () => {
 
     const owner = personFor({ allowlist: [OWNER] }, { githubId: OWNER.id, login: OWNER.login });
     const waiting = await waitingOn(db, owner, after(4));
-    expect(waiting.stalled.rows.map((stall) => [stall.number, stall.title, stall.lastBy])).toEqual([[1, "Quiet work", "Account A"]]);
+    expect(waiting.stuck.rows.map((stall) => [stall.number, stall.title, stall.lastBy])).toEqual([[1, "Quiet work", "Account A"]]);
     const someone = await waitingOn(db, { githubId: 9, login: "octo-other", owner: false }, after(4));
-    expect(someone.stalled.total).toBe(0);
+    expect(someone.stuck.total).toBe(0);
 
     // The same seeded issue: stalled on the board, and its session "Stuck" on the Agents page.
     const settings = await stallSettings(db);
@@ -375,11 +375,11 @@ describe("what a stall shows", () => {
         planWaiting: null,
         ownPlan: null,
         kind: "build",
-        quietHours: settings.flagHours,
+        flagHours: settings.flagHours,
       },
       after(4),
     );
-    expect(sentence.group).toBe("stuck");
+    expect(sentence.now).toBe("stuck");
   });
 
   it("is said by get_issue and list_board", async () => {
@@ -392,19 +392,19 @@ describe("what a stall shows", () => {
     const getIssue = TOOLS.find((one) => one.name === "get_issue");
     const listBoard = TOOLS.find((one) => one.name === "list_board");
     const one = ((await getIssue?.run(context, { number: 1, comments: false })) as { result: Record<string, unknown> }).result;
-    expect(one.stalled_since).toBe(after(3).toISOString());
-    expect(one.stalled_last_by).toBe("Account A");
+    expect(one.stuck_since).toBe(after(3).toISOString());
+    expect(one.stuck_last_by).toBe("Account A");
     const board = ((await listBoard?.run(context, {})) as { result: { sections: { issues: Record<string, unknown>[] }[] } }).result;
     const rows = board.sections.flatMap((section) => section.issues);
-    expect(rows.find((row) => row.number === 1)?.stalled_since).toBe(after(3).toISOString());
-    expect(rows.find((row) => row.number === 2)).not.toHaveProperty("stalled_since");
+    expect(rows.find((row) => row.number === 1)?.stuck_since).toBe(after(3).toISOString());
+    expect(rows.find((row) => row.number === 2)).not.toHaveProperty("stuck_since");
 
     // Released: both tools say when, until the issue is taken up again.
     const fake = fakeGithub(items);
     await sweepStalls({ db, acts: createActs({ db, app: fake.app, now: () => after(13) }), now: after(13) });
     const released = ((await getIssue?.run(context, { number: 1, comments: false })) as { result: Record<string, unknown> }).result;
     expect(released.released_at).toBe(after(13).toISOString());
-    expect(released).not.toHaveProperty("stalled_since");
+    expect(released).not.toHaveProperty("stuck_since");
     const later = ((await listBoard?.run(context, {})) as { result: { sections: { issues: Record<string, unknown>[] }[] } }).result;
     expect(later.sections.flatMap((section) => section.issues).find((row) => row.number === 1)?.released_at).toBe(after(13).toISOString());
     // Taken up again: the copy holds it in progress, newer than the release.
@@ -418,7 +418,7 @@ describe("what a stall shows", () => {
     await session(db, "Account A", 1, after(0), "working", "claude/one");
     await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) select $1, id, 'tools/call', 'check_in', 'ok' from console.agent_sessions", [after(0)]);
     await held(db, 20, "claude/one", { failed: 1 });
-    const group = async () => (await withWork(db, await agentsSeen(db, new Date(0)), after(4)))[0]?.summary.group;
+    const group = async () => (await withWork(db, await agentsSeen(db, new Date(0)), after(4)))[0]?.summary.now;
     expect(await group()).toBe("stuck");
     await setStallHours(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { flagHours: 6, releaseHours: 12 }, after(0));
     expect(await group()).not.toBe("stuck");
@@ -453,7 +453,7 @@ describe("the pages", () => {
     const { db, github, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" })], STRANGER);
     // The Inbox holds only what waits on its reader alone; a stall is a chip on Issues and a press on its own page.
     expect(await (await browser.get("/inbox")).text()).not.toContain('id="stall-1"');
-    expect(await (await browser.get("/issues")).text()).toContain('<span class="chip">Stalled</span>');
+    expect(await (await browser.get("/issues")).text()).toContain('<span class="chip">Stuck</span>');
     const html = await (await browser.get("/issues/1")).text();
     const text = textOf(html);
     // When it goes, not how the rule works.
@@ -484,7 +484,7 @@ describe("the pages", () => {
     const html = await (await browser.get("/issues/1")).text();
     // One press on the page, in the State block, since the Now line speaks of the pull request.
     expect(html.match(/action="\/inbox\/stalls\/1\/release"/g)).toHaveLength(1);
-    expect(html).toMatch(/<div class="r ac"><span class="s wt"[^>]*><\/span><div class="bx"><div class="tt">Stalled since[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/stalls\/1\/release"/);
+    expect(html).toMatch(/<div class="r ac"><span class="s wt"[^>]*><\/span><div class="bx"><div class="tt">Stuck since[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/stalls\/1\/release"/);
     const refused = await browser.post("/inbox/stalls/1/release", { csrf: csrfOf(html) });
     expect(refused.status).toBe(403);
     const page = await refused.text();
@@ -495,7 +495,7 @@ describe("the pages", () => {
   it("lets the owner set the two times on Settings, and shows them to anyone else without a form", async () => {
     const { db, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"])]);
     const html = await (await browser.get("/settings")).text();
-    expect(textOf(html)).toContain("Stalled claims");
+    expect(textOf(html)).toContain("Stuck");
     expect(html).toContain('name="flag_hours"');
     const refused = await browser.post("/settings/stalls", { csrf: csrfOf(html), flag_hours: "6", release_hours: "4" });
     expect(refused.status).toBe(400);
@@ -603,6 +603,68 @@ describe("the Stuck page", () => {
     expect(shown.headers.get("location")).toBe("/inbox/stalls");
   });
 
+  it("counts a pull request with a conflict or failed checks and nobody on it: the tile, its epic's chip and the page's rows are one list (#7175)", async () => {
+    const { db, items } = await seeded();
+    // The team's own pull requests (their author has a connection here): one closing an issue under the active epic, one closing nothing,
+    // one an agent is live on, and one with changes asked for, which is a person's call.
+    const teamPull = (number: number, body: string) => issue(number, { title: `Team pull ${number}`, body, pull_request: { merged_at: null }, user: { login: OWNER.login }, updated_at: QUIET.toISOString() });
+    // And one that closes a stuck claim's own issue: the same piece of work, so it is the claim's fix and not a row of its own.
+    const more = [teamPull(401, "Fixes #102"), teamPull(402, "No issue"), teamPull(403, "Fixes #102"), teamPull(404, "Fixes #102"), teamPull(405, "Fixes #300")];
+    await storeItems(db, more, QUIET);
+    await held(db, 401, "claude/red", { failed: 1 });
+    await held(db, 402, "claude/loose", { failed: 1 });
+    await held(db, 403, "claude/being-fixed", { failed: 1 });
+    await held(db, 404, "claude/asked", { failed: 1 });
+    await held(db, 405, "claude/own", { failed: 1 });
+    await db.query("update console.github_pulls set review = 'changes_requested' where number = 404");
+    await session(db, "Account E", 403, after(4), "working", "claude/being-fixed");
+
+    const stuck = await stuckNow(db, after(4));
+    expect(stuck.map((item) => [item.kind, item.number, item.fix])).toEqual([
+      ["claim", 101, "restart"],
+      ["claim", 201, "restart"],
+      ["claim", 300, "fix_checks"],
+      ["claim", 111, "restart"],
+      ["pull", 401, "fix_checks"],
+      ["pull", 402, "fix_checks"],
+    ]);
+    const map = await roadmap(db, after(4), { all: true });
+    expect(map.tiles.stuck).toBe(stuck.length);
+    // The epic's chip: its two claims and the one stuck pull request closing an issue under it.
+    expect(map.active.find((epic) => epic.number === 100)?.stuck).toBe(3);
+    expect(await stuckNow(db, after(4), await underEpic(db, 100))).toHaveLength(3);
+
+    const { browser } = await browserOn(db, [...items, ...more]);
+    const html = await (await browser.get("/inbox/stalls")).text();
+    const rows = [...html.matchAll(/id="(?:stall|pull)-(\d+)"/g)].map((found) => Number(found[1]));
+    expect(rows).toHaveLength(map.tiles.stuck);
+    // A pull request's row: one symbol, its title opening it (where its Fix button is), why, and its fix as words, with no button of its own.
+    const row = /<div class="r t top" id="pull-401">[\s\S]*?<\/div><\/div><\/div>/.exec(html)?.[0] ?? "";
+    expect(row.match(/class="s [a-z]+"/g)).toEqual(['class="s bad"']);
+    expect(row).toContain('<a class="tt el" href="/pulls/401">Team pull 401</a>');
+    expect(textOf(row)).toContain("Pull request #401 · 1 of 30 checks failed · No activity for 4 hours · Next: Fix checks");
+    expect(row).not.toContain("<button");
+    // A claim's row says its fix too.
+    expect(textOf(html)).toContain("#101 · Account A · No activity for 4 hours · Next: Restart");
+    expect(textOf(await (await browser.get("/roadmap")).text())).toContain(`${stuck.length} Stuck See`);
+    const cut = await (await browser.get("/inbox/stalls?epic=100")).text();
+    expect([...cut.matchAll(/id="(?:stall|pull)-(\d+)"/g)].map((found) => Number(found[1])).sort()).toEqual([101, 111, 401]);
+    expect(await browser.get("/pulls/401").then((response) => response.status)).toBe(200);
+    expect(html).not.toContain('id="pull-405"');
+    expect(textOf(html)).toContain("#300 · Account B · No activity for 4 hours · Next: Fix checks");
+    // The tools say the same fix for the same thing, whichever is asked.
+    const tool = (name: string) => TOOLS.find((one) => one.name === name);
+    const context = { db, now: after(4), publicUrl: "https://console.example", comments: () => Promise.resolve(null) } as unknown as Parameters<NonNullable<ReturnType<typeof tool>>["run"]>[0];
+    expect(((await tool("get_issue")?.run(context, { number: 300, comments: false }))?.result as { fix?: string }).fix).toBe("fix_checks");
+    expect(((await tool("get_issue")?.run(context, { number: 401, comments: false }))?.result as { merging: { state: string; fix?: string } }).merging).toMatchObject({ state: "needs_fix", fix: "fix_checks" });
+    expect(((await tool("get_issue")?.run(context, { number: 404, comments: false }))?.result as { merging: { fix?: string } }).merging).not.toHaveProperty("fix");
+    const board = (await tool("list_board")?.run(context, { state: "in_progress" }))?.result as { sections: { issues: { number: number; fix?: string; stuck_since?: string }[] }[] };
+    expect(board.sections.flatMap((section) => section.issues).find((row) => row.number === 300)).toMatchObject({ fix: "fix_checks", stuck_since: after(3).toISOString() });
+    // A claim no agent can be started on any more (parked since it was flagged) is given back, not restarted.
+    await db.query(`update console.github_items set labels = labels || '[{"name": "parked", "color": ""}]'::jsonb where number = 111`);
+    expect((await stuckNow(db, after(4))).find((item) => item.number === 111)?.fix).toBe("give_back");
+  });
+
   it("draws a row with one status symbol and its press in the trailing slot, and says so when nothing is stuck", async () => {
     const { db, items } = await seeded();
     const { browser } = await browserOn(db, items);
@@ -611,7 +673,7 @@ describe("the Stuck page", () => {
     expect(row.match(/class="s [a-z]+"/g)).toEqual(['class="s wt"']);
     expect(row).toMatch(/<div class="ra"><form method="post" action="\/inbox\/stalls\/101\/release" data-once>.*?<input type="hidden" name="back" value="\/inbox\/stalls"><button class="btn gh sm" type="submit" aria-label="Release #101">Release it<\/button><\/form><\/div><\/div>$/);
     expect(row).toContain('<a class="tt el" href="/issues/101">Under the active epic</a>');
-    expect(textOf(row)).toContain("#101 · Account A · Quiet 4 hours");
+    expect(textOf(row)).toContain("#101 · Account A · No activity for 4 hours");
     // From an epic's chip, the press comes back to that epic's rows.
     expect(await (await browser.get("/inbox/stalls?epic=100")).text()).toContain('name="back" value="/inbox/stalls?epic=100"');
 

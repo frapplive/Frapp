@@ -17,9 +17,9 @@ import {
   actionItemTaskRefusalLine,
   minutesActionMakeable,
   minutesActionSuggestions,
-  taskTitleFrom,
   taskWhoPeopleIds,
   type MeetingActionItem,
+  actionItemTaskSeed,
 } from "@repo/validation";
 import {
   CheckGlyph,
@@ -260,15 +260,7 @@ function itemSeed(
   onTaken: () => void,
 ): TaskSuggestionSeed {
   return {
-    title: taskTitleFrom(item.text),
-    who: item.owner_user_id
-      ? { kind: "person", userId: item.owner_user_id }
-      : null,
-    dueDay: item.due_date ?? null,
-    dueAt: null,
-    subtasks: [],
-    peopleOnly: true,
-    dayOnly: true,
+    ...actionItemTaskSeed(item),
     refusalLine: actionItemTaskRefusalLine,
     accept: async (form) => {
       const assigneeIds = taskWhoPeopleIds(form.who);

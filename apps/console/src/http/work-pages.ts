@@ -12,12 +12,10 @@ import type { Stall } from "../stalls.js";
 import {
   isPriority,
   MERGED_DAYS,
-  PULL_WORD,
   ROWS_ALONE,
   hrefOf,
   SECTIONS,
   STATE_LABELS,
-  STATE_WORD,
   type IssueBoard,
   type IssueChoices,
   type IssueFilter,
@@ -25,7 +23,6 @@ import {
   type Item,
   type Linked,
   type PullBoard,
-  conflictsOf,
   type PullAt,
   type PullFacts,
   type PullRow,
@@ -34,9 +31,8 @@ import {
   type Section,
   type WorkState,
 } from "../work.js";
-import { checksWords as checksSaid, openPullState } from "../agent-state.js";
+import { checksWords as checksSaid, conflictsOf, FIX_LABEL, FIXING_WORD, fixingPhrase, openPullState, PULL_WORD, START_WORD, STATE_WORD, type FixJob } from "../facts.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
-import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob } from "../fix-jobs.js";
 import type { FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
@@ -205,7 +201,7 @@ function issueRow(issue: IssueRow, now: Date, stalled = false): string {
   const chips =
     (issue.incident ? `<span class="chip bad">Incident</span>` : "") +
     // Held with no activity past the flag time (stalls.ts): its own page releases it.
-    (stalled ? `<span class="chip">Stalled</span>` : "") +
+    (stalled ? `<span class="chip">${START_WORD.stuck}</span>` : "") +
     (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
     (issue.byHand ? `<span class="chip">By hand</span>` : "") +
     (issue.isEpic ? `<span class="chip">Epic</span>` : "");
@@ -383,7 +379,7 @@ const changes = (facts: PullFacts) => `<span class="add">+${count(facts.addition
 /** The fix views of a page's pull requests (fixes.ts `fixViews`): only the ones that draw something. */
 export type Fixes = ReadonlyMap<number, NonNullable<FixView>>;
 
-/** "Fix conflicts", "Fix CI" or both (#7052): one press starts the agent, and the page it was pressed on is where it lands. */
+/** "Fix conflicts", "Fix checks" or both (#7052): one press starts the agent, and the page it was pressed on is where it lands. */
 const fixForm = (session: Session, number: number, job: FixJob, back: string) =>
   post(session, `/pulls/${number}/fix`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">${FIX_LABEL[job]}</button>`, " data-once");
 
@@ -476,7 +472,7 @@ interface ItemActs {
   agents?: string;
   /** The notes agents left on it (agent-view-pages.ts), already drawn. */
   notes?: string;
-  /** What the stalled-claim rule holds of it (stalls.ts): flagged, or released. */
+  /** What the stuck rule holds of it (stalls.ts): flagged, or released. */
   stall?: Stall | null;
   /** What is happening on it now (issue-now.ts), drawn first under the title. */
   now?: NowLine | null;
@@ -549,7 +545,7 @@ function mergeSection(item: Item, now: Date, acts: ItemActs): string {
   if (!facts) return section("Merging", row(status("idle", "Not read yet"), "Not read from GitHub yet", "Its checks and review are read within a few minutes of a change."));
   const base = escapeHtml(facts.baseRef ?? "main");
   const checks = facts.checks;
-  // "Fix conflicts" / "Fix CI" (#7052) sits on the row of what it fixes: the conflict's when there is one, else the checks'.
+  // "Fix conflicts" / "Fix checks" (#7052) sits on the row of what it fixes: the conflict's when there is one, else the checks'.
   const fix = acts.fixes?.get(item.number) ?? null;
   const fixOn: "base" | "checks" | null = fix ? (fix.job === "fix_ci" ? "checks" : "base") : null;
   const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : "";
@@ -628,7 +624,7 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
     const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
     const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : fix?.kind === "fixing" ? "run" : openPullState(pull).symbol;
     const words = pullFactsWords(pull, now) + (fix?.kind === "fixing" ? ` · ${fixingPhrase(fix.job)}` : busy ? ` · ${busy}` : "");
-    // With "Fix conflicts" or "Fix CI" (#7052), the row is the link and the button side by side, as for a merged pull request's Close.
+    // With "Fix conflicts" or "Fix checks" (#7052), the row is the link and the button side by side, as for a merged pull request's Close.
     if (fix?.kind === "fix")
       return (
         `<div class="r ac">${status(symbol, words)}<a class="bx el" href="${href}" rel="noreferrer">${escapeHtml(words)}</a>` +
@@ -672,7 +668,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
         ? post(acts.session, `${hrefOf(item)}/backlog`, `<button class="btn gh sm" type="submit">Move to Backlog</button>`)
         : `<span class="btn gh sm off" aria-disabled="true" title="Give it a priority first">Move to Backlog</span>`
       : "";
-  // A flagged claim is what is true, so Stalled leads, and the board's label is a small fact under it (#6950).
+  // A flagged claim is what is true, so Stuck leads, and the board's label is a small fact under it (#6950).
   const stalled = acts.stall && !acts.stall.releasedAt ? acts.stall : null;
   const board = `On the board: ${wordOf(item)}, changed ${escapeHtml(agoInline(item.changedAt, now))}`;
   const state = stalled
@@ -763,7 +759,7 @@ function confirmRow(item: Item, acts: ItemActs): string {
 }
 
 /**
- * "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
+ * "Release it" on a stuck claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
  * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
  * The Stuck page (#7173) passes its own address as `back`, so the press lands there again.
  */
@@ -785,7 +781,7 @@ function stallRow(stall: Stall | null, now: Date, acts: ItemActs): string {
     return `<div class="r">${status("idle", "Released")}<div class="bx"><div class="tt">Released ${escapeHtml(agoInline(stall.releasedAt, now))}</div><div class="mt">Nobody had worked on it for the release time, so it went back on the board.</div></div></div>`;
   const press = acts.now?.action?.kind === "stall" ? "" : releaseButton(stall.number, acts.session);
   return (
-    `<div class="r${press ? " ac" : ""}">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
+    `<div class="r${press ? " ac" : ""}">${status("wt", START_WORD.stuck)}<div class="bx"><div class="tt">${START_WORD.stuck} since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
     `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}.</div></div>` +
     `${press ? `<div class="ra">${press}</div>` : ""}</div>`
   );

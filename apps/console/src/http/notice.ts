@@ -20,7 +20,7 @@
  */
 
 import type { Db } from "../db.js";
-import { fixingPhrase, isFixJob } from "../fix-jobs.js";
+import { fixingPhrase, isFixJob } from "../facts.js";
 import { PLACE } from "../plan-standing.js";
 import { QUEUE_PATH } from "../../web/routes.js";
 
@@ -176,12 +176,12 @@ export async function noticeOf(db: Db, params: URLSearchParams): Promise<Notice 
     const { rows } =
       id === null
         ? { rows: [] }
-        : await db.query<{ state: string; place: string | number }>(
+        : await db.query<{ state: string; place: string | number | null }>(
             `select q.state, ${PLACE} as place from console.agent_queue q where q.id = $1`,
             [id],
           );
     const row = rows[0];
-    const place = row && (row.state === "waiting" || row.state === "starting") ? `number ${Math.max(1, Number(row.place))}` : null;
+    const place = row && row.place !== null && (row.state === "waiting" || row.state === "starting") ? `number ${Math.max(1, Number(row.place))}` : null;
     text = place ? text.replace("{place}", place) : text.replace(", {place}", "");
     // The line itself is the Queue page, which marks the row it is sent to (#7179).
     if (place && id !== null) link = { href: `${QUEUE_PATH}?row=${id}`, text: place };

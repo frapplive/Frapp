@@ -349,7 +349,7 @@ describe("the old Hub landing (#6948)", () => {
     // The agent is drawn as the Agents page draws it (agent-view-pages.ts `agentRow`).
     expect(inbox.html).toMatch(/<section class="st" id="agents">[\s\S]*?<a class="r t ag" href="\/agents\/a">/);
     // Incidents, by hand, triage and stalled claims live elsewhere now.
-    for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stalled"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
+    for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stuck"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
     for (const absent of ["Check on a phone", "Something odd", "Staging is drifting"]) expect(inbox.text).not.toContain(absent);
     // The blocked agent's account has no start address, so it is a third row, under Accounts (#6879).
     expect(inbox.html).toContain('<section class="st" id="accounts">');
@@ -400,7 +400,7 @@ describe("the old Hub landing (#6948)", () => {
     await started(db, "Account G", 15, "started");
     const needs = await page("/inbox");
     expect(needs.html).toContain('<section class="st" id="accounts">');
-    // One row each, the flag's sentence first, then the account; the setup's order decides which flag (starts.ts `accountFlag`).
+    // One row each, the flag's sentence first, then the account; the setup's order decides which flag (facts.ts `accountFlag`).
     expect(needs.text).toContain("Accounts 5");
     expect(needs.text).toContain("Saved prompt is out of date Account B · has not reported a version");
     expect(needs.text).toContain("Set up starting Account C");

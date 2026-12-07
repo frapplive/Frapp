@@ -19,8 +19,8 @@ import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
-import type { AnyKind } from "./starts.js";
-import { pullOf, sessionKey, stateSentence, type StateSentence } from "./agent-state.js";
+import { notStartable, type AnyKind } from "./starts.js";
+import { stateSentence, type PlanState, type StateSentence } from "./facts.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
@@ -382,23 +382,22 @@ export interface WorkingAgent extends SeenAgent {
   work: Linked | null;
   /** The epic above that issue, or the issue itself when it is an epic. */
   epic: Linked | null;
-  /** The pull request for its work (agent-state.ts `pullOf`): by its branch, else the one that closes its issue. */
+  /** The pull request for its work (`pullOf`): by its branch, else the one that closes its issue. */
   pull: Linked | null;
   /** The same pull request with its way to a merge. */
   pullAt: PullAt | null;
   /** A plan its account posted on its issue that has not been built, the card it was posted with while that is open, and where it stands (plan-standing.ts). */
   planWaiting: { id: number; card: number | null; standing: PlanStanding } | null;
   /** The newest plan this session posted, whatever became of it. */
-  ownPlan: { id: number; state: "waiting" | "built" | "replaced" } | null;
+  ownPlan: { id: number; state: PlanState } | null;
   /** What the console started it for, matched by its session's link. */
   kind: AnyKind | null;
   /** The number of the start that made it, matched the same way. Null for a session the console did not start, or one that checked in with no link. */
   start: number | null;
-  /** What is true of its work, as one sentence (agent-state.ts). */
+  /** What is true of its work, as one sentence (facts.ts `stateSentence`). */
   summary: StateSentence;
 }
 
-type PlanState = "waiting" | "built" | "replaced";
 
 /**
  * What the console's copy and its own tables say about each agent's work,
@@ -410,7 +409,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
   const issues = [...new Set(seen.flatMap((agent) => (agent.workingOn === null ? [] : [agent.workingOn])))];
   const branches = [...new Set(seen.flatMap((agent) => (agent.branch ? [agent.branch] : [])))];
   const ids = seen.map((agent) => agent.id);
-  // A session and its start are matched by the session id both links carry (agent-state.ts `sessionKey`).
+  // A session and its start are matched by the session id both links carry (`sessionKey`).
   const links = [...new Set(seen.flatMap((agent) => (agent.sessionLink ? [sessionKey(agent.sessionLink)] : [])))];
   const [found, pulls, plans, started, settings] = await Promise.all([
     workOn(db, issues),
@@ -425,11 +424,11 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
       : Promise.resolve({ rows: [] }),
     links.length
       ? db.query<{ id: string | number; kind: AnyKind; session_url: string }>(
-          "select id, kind, session_url from console.agent_starts where session_url = any($1::text[]) or substring(session_url from 'session_[A-Za-z0-9]+') = any($1::text[]) order by id desc",
+          `select id, kind, session_url from console.agent_starts where session_url = any($1::text[]) or substring(session_url from '${SESSION_ID}') = any($1::text[]) order by id desc`,
           [links],
         )
       : Promise.resolve({ rows: [] }),
-    // "Stuck" is the stalled-claim rule's flag time (stalls.ts), read once for every row.
+    // The flag time a session is stuck after (facts.ts `stuckOf`), read once for every row.
     stallSettings(db),
   ]);
   const waiting = new Map<string, { id: number; card: number | null; standing: PlanStanding }>();
@@ -455,8 +454,10 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     // A session that posted a plan is a plan session, whatever started it.
     const madeIt = agent.sessionLink ? made.get(sessionKey(agent.sessionLink)) : undefined;
     const kind = madeIt?.kind ?? (ownPlan ? "plan" : null);
+    // Whether an agent can be started on its issue now: a stuck session is restarted only then, else its work is given back.
+    const startable = on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand }) === null;
     const summary = stateSentence(
-      { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, quietHours: settings.flagHours },
+      { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, flagHours: settings.flagHours, startable },
       now,
     );
     return {
@@ -582,3 +583,50 @@ export async function sweepTalk(db: Db, now = new Date()): Promise<void> {
   await db.query("delete from console.agent_messages where at < $1", [old]);
   await db.query("delete from console.agent_message_reads where read_at < $1", [old]);
 }
+
+/**
+ * The pull request an agent's state is read from. In order: one made from
+ * the branch the session checked in with (which ties a session to its pull
+ * request even when the body never names the issue), then one whose body
+ * says it closes the issue. Of several, the open one, else the newest.
+ *
+ * Of the ones that only name the issue, a closed or merged one counts only
+ * when it merged after the session started (`since`): an earlier attempt's
+ * pull request, closed or merged before this session began, says nothing
+ * about this session's work.
+ */
+export function pullOf(pulls: readonly PullAt[], on: { branch: string | null; issue: number | null; since?: Date | null }): PullAt | null {
+  const best = (found: readonly PullAt[]) => found.find((pull) => pull.state === "open" || pull.state === "draft") ?? [...found].sort((a, b) => b.number - a.number)[0] ?? null;
+  const byBranch = on.branch ? pulls.filter((pull) => pull.headRef === on.branch) : [];
+  if (byBranch.length) return best(byBranch);
+  const issue = on.issue;
+  if (issue === null) return null;
+  const since = on.since ?? null;
+  return best(
+    pulls.filter(
+      (pull) => pull.closes.includes(issue) && (pull.state === "open" || pull.state === "draft" || (pull.state === "merged" && since !== null && pull.mergedAt !== null && pull.mergedAt >= since)),
+    ),
+  );
+}
+
+/** The Claude session id a link carries, as a pattern TypeScript and Postgres both read: `sessionKey` here, and `substring(… from '…')` in SQL. */
+export const SESSION_ID = "session_[A-Za-z0-9]+";
+
+/**
+ * What ties a session's own link to the start that made it: the
+ * `session_…` id both carry. A session reports its link at check-in and
+ * Anthropic answers a start with one, and the two can differ around the id
+ * (a host, a path). A link with no such id is compared whole.
+ */
+export const sessionKey = (link: string) => new RegExp(SESSION_ID).exec(link)?.[0] ?? link;
+
+/**
+ * Whether a start made this session: by the link Anthropic answered with,
+ * else by its account and issue for a session that began after the start
+ * was made.
+ */
+export const madeBy = (
+  start: { sessionUrl: string | null; account: string; issue: number | null; at: Date },
+  agent: { sessionLink: string | null; label: string; workingOn: number | null; startedAt: Date },
+) =>
+  start.sessionUrl && agent.sessionLink ? sessionKey(start.sessionUrl) === sessionKey(agent.sessionLink) : agent.label === start.account && agent.workingOn === start.issue && agent.startedAt >= start.at;

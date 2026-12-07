@@ -7,6 +7,7 @@ import {
   setLivePostHogAdapter,
 } from "@repo/observability/identified-posthog";
 import { runningUpdateProperties } from "@/lib/updates/running-update";
+import { isFirebaseTestLab } from "@/lib/test-lab";
 import {
   buildMobilePostHogInitOptions,
   mobilePostHogEnvironment,
@@ -45,7 +46,12 @@ function registerRunningUpdate(client: PostHog): void {
 }
 
 /**
- * Init exactly once. No-op without `EXPO_PUBLIC_POSTHOG_KEY`. Tests bind a
+ * Init exactly once. No-op without `EXPO_PUBLIC_POSTHOG_KEY`, and on a
+ * Firebase Test Lab device (`lib/test-lab.ts`, #6384): Google Play's
+ * pre-launch robot installs every store build, and its Installed / Opened
+ * lifecycle events (and, once it signs in, an identified person) would land
+ * in the member project as real traffic. No client means no transport, the
+ * same as a build without a key. Tests bind a
  * memory adapter (or mock `posthog-react-native`) so they never open a
  * transport. Identify / groups / opt-out / the marker live in
  * `@repo/observability/identified-posthog`.
@@ -54,6 +60,7 @@ export function initMobilePostHog(): void {
   if (!canStartLivePostHogInit()) return;
   const key = mobilePostHogKey();
   if (!key) return;
+  if (isFirebaseTestLab()) return;
   const client = new PostHog(key, buildMobilePostHogInitOptions());
   registerRunningUpdate(client);
   setLivePostHogAdapter({

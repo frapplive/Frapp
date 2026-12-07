@@ -4,6 +4,7 @@ import {
   minutesRowTags,
   guessMeetingType,
   minutesGist,
+  notesSaveStatusLine,
 } from "./meeting-copy";
 
 describe("guessMeetingType", () => {
@@ -154,5 +155,14 @@ describe("minutesGist", () => {
     const gist = minutesGist(`- ${"word ".repeat(60)}`)!;
     expect(gist.length).toBeLessThanOrEqual(141);
     expect(gist.endsWith("word…")).toBe(true);
+  });
+});
+
+describe("notesSaveStatusLine", () => {
+  it("says where a note-taker's save stands, and nothing while idle", () => {
+    expect(notesSaveStatusLine("idle")).toBeNull();
+    expect(notesSaveStatusLine("saving")).toBe("Saving…");
+    expect(notesSaveStatusLine("saved")).toBe("Saved");
+    expect(notesSaveStatusLine("failed")).toContain("Couldn't save your notes");
   });
 });

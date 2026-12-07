@@ -269,7 +269,7 @@ interface Answered {
    * The build the answer put in the start queue, when no slot was free (#7018): it starts on its own when one frees.
    * `already` when that build was in line before this press (#7187): the yes had been given, and nothing new was queued.
    */
-  queued: { row: number; place: number; already?: true } | null;
+  queued: { row: number; place: number | null; already?: true } | null;
 }
 
 export interface Cards {

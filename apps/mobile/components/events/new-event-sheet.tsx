@@ -469,7 +469,8 @@ export const NewEventSheet = forwardRef<BottomSheetModal, NewEventSheetProps>(
     const [errors, setErrors] = useState<NewEventErrors>({});
     const [submitFailed, setSubmitFailed] = useState(false);
     // The server's answer was lost (an empty-bodied or gateway 5xx): the
-    // event may exist, and `POST /v1/events` has no dedupe, so this says
+    // event may exist, and this sheet sends no key for `POST /v1/events` to
+    // dedupe on (#3984), so this says
     // check first rather than "try again" (#1717).
     const [unconfirmed, setUnconfirmed] = useState(false);
     /** A gate refusal's member copy: retrying can't win, so Create goes. */

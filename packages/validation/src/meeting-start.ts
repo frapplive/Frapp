@@ -1,5 +1,9 @@
 import { checkInWindowBounds } from "./check-in-window";
-import { eventIsDated, type EventTimingFields } from "./event-timing";
+import {
+  eventIsDated,
+  eventTimingFieldsOf,
+  type EventTimingFields,
+} from "./event-timing";
 
 /**
  * Which meeting a set of minutes starts on (`spec/behavior/meetings.md`
@@ -71,7 +75,9 @@ export function likelyMeeting<T extends MeetingEventLike>(
   // A dated or calendar-only event is no meeting to take minutes on.
   const open = events.filter(
     (event) =>
-      !withMinutes.has(event.id) && !eventIsDated(event) && !event.calendar_only,
+      !withMinutes.has(event.id) &&
+      !eventIsDated(event) &&
+      !event.calendar_only,
   );
   const on = open.find((event) => meetingIsOn(event, now));
   if (on) return on;
@@ -105,4 +111,41 @@ export function meetingInTheRoom<T extends MeetingEventLike>(
       )
       .sort((a, b) => distance(a) - distance(b))[0] ?? null
   );
+}
+
+/** The fields {@link liveMeetingFor} reads off an event row. */
+export type LiveMeetingEvent = {
+  id: string;
+  name: string;
+  start_time: string;
+  end_time: string;
+  check_in_opens_minutes?: number | null;
+  created_by?: string | null;
+} & Record<string, unknown>;
+
+/**
+ * The event the viewer runs that is on now and has no minutes they can see
+ * (#5219): they created it, its check-in window is open, and it isn't one
+ * they waved off. The newest start wins when two overlap.
+ */
+export function liveMeetingFor<T extends LiveMeetingEvent>(
+  events: readonly T[],
+  viewerId: string,
+  withMinutes: ReadonlySet<string>,
+  dismissed: ReadonlySet<string>,
+  now: number,
+): T | null {
+  let best: T | null = null;
+  for (const event of events) {
+    if (event?.created_by !== viewerId) continue;
+    if (withMinutes.has(event.id) || dismissed.has(event.id)) continue;
+    // "On" is the one rule `meetingIsOn` holds: never an all-day, time-TBD
+    // or calendar-only event (#6098), whose stored times are midnights.
+    if (!meetingIsOn({ ...event, ...eventTimingFieldsOf(event) }, now)) {
+      continue;
+    }
+    if (!best || Date.parse(best.start_time) < Date.parse(event.start_time))
+      best = event;
+  }
+  return best;
 }
