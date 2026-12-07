@@ -1432,8 +1432,9 @@ export class MemberService {
     const selfFieldIds = new Set(
       fields.filter((f) => f.visibility === 'self').map((f) => f.id),
     );
-    const values = await this.customFieldService.findValuesByFieldIds(
+    const values = await this.customFieldService.findValuesMatching(
       fields.map((f) => f.id),
+      q,
     );
 
     const viewerMemberId = members.find((m) => m.user_id === viewerUserId)?.id;

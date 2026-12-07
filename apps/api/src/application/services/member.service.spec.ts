@@ -61,7 +61,7 @@ describe('MemberService', () => {
   let mockCustomFieldService: {
     findVisibleValuesForMember: jest.Mock;
     findFieldIdsByVisibility: jest.Mock;
-    findValuesByFieldIds: jest.Mock;
+    findValuesMatching: jest.Mock;
   };
   let mockRbacService: {
     getEffectivePermissions: jest.Mock;
@@ -132,7 +132,7 @@ describe('MemberService', () => {
     mockCustomFieldService = {
       findVisibleValuesForMember: jest.fn().mockResolvedValue([]),
       findFieldIdsByVisibility: jest.fn().mockResolvedValue([]),
-      findValuesByFieldIds: jest.fn().mockResolvedValue([]),
+      findValuesMatching: jest.fn().mockResolvedValue([]),
     };
     mockRbacService = {
       getEffectivePermissions: jest.fn().mockResolvedValue([]),
@@ -2831,7 +2831,7 @@ describe('MemberService', () => {
       mockCustomFieldService.findFieldIdsByVisibility.mockResolvedValue([
         { id: 'field-1', visibility: 'chapter' },
       ]);
-      mockCustomFieldService.findValuesByFieldIds.mockResolvedValue([
+      mockCustomFieldService.findValuesMatching.mockResolvedValue([
         {
           member_id: 'member-1',
           field_id: 'field-1',
@@ -2848,8 +2848,47 @@ describe('MemberService', () => {
       expect(
         mockCustomFieldService.findFieldIdsByVisibility,
       ).toHaveBeenCalledWith('chapter-1', new Set(['chapter', 'self']));
+      // The match runs in SQL over the visible fields only (#3262).
+      expect(mockCustomFieldService.findValuesMatching).toHaveBeenCalledWith(
+        ['field-1'],
+        'mechanical',
+      );
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('member-1');
+    });
+
+    it('re-checks each value it is handed, since a `*` in the search over-matches in SQL (#3262)', async () => {
+      const members = [
+        memberFixture({
+          id: 'member-1',
+          user_id: 'user-1',
+          chapter_id: 'chapter-1',
+          has_completed_onboarding: true,
+        }),
+      ];
+      mockRepo.findByChapter.mockResolvedValue(members);
+      mockUserRepo.findByIds.mockResolvedValue([
+        userFixture({
+          id: 'user-1',
+          display_name: 'Alice',
+          email: 'alice@example.com',
+        }),
+      ]);
+      mockCustomFieldService.findFieldIdsByVisibility.mockResolvedValue([
+        { id: 'field-1', visibility: 'chapter' },
+      ]);
+      // What PostgREST hands back for `j*n`, read as `%j%n%`.
+      mockCustomFieldService.findValuesMatching.mockResolvedValue([
+        { member_id: 'member-1', field_id: 'field-1', value: 'Junior' },
+      ]);
+
+      const result = await service.searchByChapterAndName(
+        'chapter-1',
+        'j*n',
+        'viewer-user-1',
+      );
+
+      expect(result).toEqual([]);
     });
 
     it('never matches an exec-tier field value for a baseline member viewer (#588)', async () => {
@@ -2921,7 +2960,7 @@ describe('MemberService', () => {
       ]);
       // Both the viewer's own row and another member's row hold a matching
       // value on the self-tier field — only the viewer's own row may match.
-      mockCustomFieldService.findValuesByFieldIds.mockResolvedValue([
+      mockCustomFieldService.findValuesMatching.mockResolvedValue([
         {
           member_id: 'member-1',
           field_id: 'field-self',
