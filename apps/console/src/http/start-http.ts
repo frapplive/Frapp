@@ -258,7 +258,7 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      // "Fix conflicts" / "Fix CI" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
+      // "Fix conflicts" / "Fix checks" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
       const fixing = posting ? /^\/pulls\/(\d{1,9})\/fix$/.exec(path) : null;
       if (fixing) {
         const form = await host.requireCsrf(request, session);

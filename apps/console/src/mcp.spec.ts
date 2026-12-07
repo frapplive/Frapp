@@ -552,7 +552,7 @@ describe("the tools", () => {
     const mine = (await call(client, "waiting_on")).value as Answer;
     // Account A is signed in but has no start address yet, so it waits on its person too (#6879).
     expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 5]);
-    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["accounts", 1], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stuck", 0], ["accounts", 1], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
     expect(mine.waiting[4]?.rows).toEqual([
       { account: "Account A", flag: "no_address", says: "Set up starting", fix: { label: "Set up", url: `${(running as Running).origin}/settings/accounts/setup?label=Account+A` } },
     ]);
@@ -665,14 +665,14 @@ describe("the tools", () => {
         title: "Sign-in, the page",
         asked_by: "Paul",
         closes: [11],
-        merging: { state: "ready", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
+        merging: { state: "ready_to_merge", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
         url: "https://github.com/frapplive/Frapp/pull/40",
         console_url: `${running?.origin}/pulls/40`,
       },
     ]);
-    expect(pulls.in_merge_queue).toEqual([]);
-    expect(pulls.not_ready).toMatchObject([
-      { number: 41, merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
+    expect(pulls.merge_queue).toEqual([]);
+    expect(pulls.needs_fix).toMatchObject([
+      { number: 41, merging: { state: "needs_fix", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
       { number: 43, merging: null },
     ]);
     // A draft has its facts and no verdict.
@@ -681,10 +681,10 @@ describe("the tools", () => {
     expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
 
     await db.query("update console.github_pulls set in_queue = true where number = 40");
-    expect(((await call(client, "list_pulls")).value as typeof pulls).in_merge_queue).toMatchObject([{ number: 40, merging: { state: "queued", in_merge_queue: true } }]);
+    expect(((await call(client, "list_pulls")).value as typeof pulls).merge_queue).toMatchObject([{ number: 40, merging: { state: "merge_queue", in_merge_queue: true } }]);
     expect((await call(client, "get_issue", { number: 41, comments: false })).value).toMatchObject({
       kind: "pull_request",
-      merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], review: "none", github_merges_it_when_ready: false, read_from_github: NOON.toISOString() },
+      merging: { state: "needs_fix", why_not: ["2 of 30 checks failed"], review: "none", github_merges_it_when_ready: false, read_from_github: NOON.toISOString() },
     });
     expect((await call(client, "get_issue", { number: 43, comments: false })).value).toMatchObject({ kind: "pull_request", merging: null });
     expect((await call(client, "get_issue", { number: 11, comments: false })).value).not.toHaveProperty("merging");

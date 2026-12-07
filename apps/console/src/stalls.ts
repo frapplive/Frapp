@@ -349,6 +349,9 @@ export async function stuckNow(db: Db, now: Date, under: ReadonlySet<number> | n
   return all.filter((item) => (item.kind === "claim" ? under.has(item.number) : item.closes.some((issue) => under.has(issue))));
 }
 
+/** The fix of everything stuck now, by number: the word a tool gives beside a stuck issue or pull request, the same one its Stuck row says. */
+export const stuckFixes = async (db: Db, now: Date): Promise<Map<number, StuckFix>> => new Map((await stuckNow(db, now)).map((item) => [item.number, item.fix]));
+
 async function readStuckNow(db: Db, now: Date): Promise<StuckItem[]> {
   const [claims, board] = await Promise.all([stuckRows(db), pullBoard(db, now)]);
   const { rows: held } = claims.length

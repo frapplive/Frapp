@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { createCards } from "./cards.js";
 import { createQueue, type Placed } from "./queue.js";
 import type { Db } from "./db.js";
-import { fixFacts, fixView, fixViews, jobOf, startFix, type FixPull } from "./fixes.js";
+import { jobOf, type FixPull } from "./facts.js";
+import { fixFacts, fixView, fixViews, startFix } from "./fixes.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { createStarts, NotStarted, sealKey, START_STEPS, type Fire, type Started } from "./starts.js";
@@ -14,7 +15,7 @@ import { toolNamed } from "./tools.js";
 import type { PullFacts } from "./work.js";
 
 /**
- * "Fix conflicts" and "Fix CI" on a pull request (#7052): which pull
+ * "Fix conflicts" and "Fix checks" on a pull request (#7052): which pull
  * requests show the button, the one start a press makes (no plan, no card),
  * a second press that starts nothing, the steps the started agent reads, and
  * the tool that makes the same start. Anthropic is never called: `fire`
@@ -404,7 +405,7 @@ describe("the button on the pages", () => {
     expect(pulls.html).not.toContain('action="/pulls/42/fix"');
     expect(pulls.html).not.toContain('action="/pulls/43/fix"');
     expect(pulls.text).toContain("Fix conflicts");
-    expect(pulls.text).toContain("Fix CI");
+    expect(pulls.text).toContain("Fix checks");
     // The form sits beside the row's link, never inside it.
     expect(pulls.html).toMatch(/<div class="tbx"><a class="tb" href="\/pulls\/40">[^]*?<\/a><div class="ra"><form method="post" action="\/pulls\/40\/fix"/);
     expect((await read("/pulls/40")).html).toContain('action="/pulls/40/fix"');

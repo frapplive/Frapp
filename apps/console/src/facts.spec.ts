@@ -8,11 +8,43 @@ import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH } from "./agent-door.js";
-import { isFinished, isLive, LIVE_MINUTES, pullOf, QUIET_HOURS, stateSentence, type StateFacts } from "./agent-state.js";
-import { agentsAtWork } from "./agent-talk.js";
+import { agentsAtWork, pullOf } from "./agent-talk.js";
 import { closeOnMerge, MERGE_GRACE_MINUTES, mergedToClose } from "./close-on-merge.js";
 import { createActs } from "./github-act.js";
 import type { Db } from "./db.js";
+import {
+  ACCOUNT_STATES,
+  ACCOUNT_WORD,
+  accountFlag,
+  accountState,
+  canBeStarted,
+  DEFAULT_FLAG_HOURS as QUIET_HOURS,
+  FIX_LABEL,
+  FIX_WORD,
+  isFinished,
+  isLive,
+  LIVE_MINUTES,
+  PLAN_STATES,
+  PLAN_WORD,
+  planApproved,
+  planStateOf,
+  PULL_NOW,
+  PULL_NOW_WORD,
+  pullNow,
+  pullStateOf,
+  START_STATES,
+  START_WORD,
+  startNow,
+  STATE_WORD,
+  stateOf,
+  stateSentence,
+  STUCK_FIXES,
+  stallVerdict,
+  stuckOf,
+  type AccountFacts,
+  type AgentHold,
+  type StateFacts,
+} from "./facts.js";
 import { storeItems } from "./github-copy.js";
 import { WORK_NOT_OVER } from "./starts.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
@@ -74,18 +106,18 @@ describe("the state sentence", () => {
   it("says what is true of the pull request, and who acts", () => {
     const cases: [Partial<StateFacts>, string, string, string | null][] = [
       [{ pull: pullAt(7, { facts: facts({ checks: { total: 30, passed: 20, failed: 0, running: 10, failedNames: [] } }) }) }, "Pull request #7 open, checks running", "working", null],
-      [{ state: "waiting_for_review", pull: pullAt(7) }, "Waiting on the owner's merge of #7", "needs_you", "owner"],
+      [{ state: "waiting_for_review", pull: pullAt(7) }, "Waiting on the owner's merge of #7", "waiting_on_you", "owner"],
       [{ pull: pullAt(7, { facts: facts({ inQueue: true }) }) }, "#7 in the merge queue", "working", null],
       [{ pull: pullAt(7, { state: "merged", mergedAt: hoursAgo(1) }) }, "#7 merged", "finished", null],
       [{ pull: pullAt(7, { facts: facts({ checks: { total: 30, passed: 28, failed: 2, running: 0, failedNames: ["lint", "test"] }, mergeableState: "unstable" }) }) }, "#7 checks failed: lint, test", "working", "agent"],
       [{ pull: pullAt(7, { facts: facts({ mergeable: false, mergeableState: "dirty" }) }) }, "#7 conflicts with main", "working", "agent"],
-      [{ state: "waiting_for_review" }, "Says it is done; no pull request found", "needs_you", "person"],
-      [{ state: "blocked", note: "Which migration number?" }, "Blocked: Which migration number?", "needs_you", "person"],
-      [{ state: "limit_hit" }, "Stopped at its account's usage limit", "needs_you", "person"],
+      [{ state: "waiting_for_review" }, "Says it is done; no pull request found", "waiting_on_you", "person"],
+      [{ state: "blocked", note: "Which migration number?" }, "Blocked: Which migration number?", "waiting_on_you", "person"],
+      [{ state: "limit_hit" }, "Stopped at its account's usage limit", "waiting_on_you", "person"],
       // What is still to happen of its work comes first: the plan it posted waits for a yes all the same.
-      [{ state: "limit_hit", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "needs_you", "person"],
-      [{ state: "blocked" }, "Blocked", "needs_you", "person"],
-      [{ state: "waiting_for_review", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "needs_you", "person"],
+      [{ state: "limit_hit", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "waiting_on_you", "person"],
+      [{ state: "blocked" }, "Blocked", "waiting_on_you", "person"],
+      [{ state: "waiting_for_review", planWaiting: { id: 37 } }, "Plan 37 waits for a yes", "waiting_on_you", "person"],
       [{ kind: "plan" }, "Writing the plan", "working", "agent"],
       [{ kind: "build" }, "Building", "working", "agent"],
       [{ state: "starting" }, "Starting", "working", "agent"],
@@ -94,7 +126,7 @@ describe("the state sentence", () => {
     ];
     for (const [over, words, group, who] of cases) {
       const sentence = said(over);
-      expect({ words: sentence.words, group: sentence.group, who: sentence.who }).toEqual({ words, group, who });
+      expect({ words: sentence.words, group: sentence.now, who: sentence.who }).toEqual({ words, group, who });
     }
   });
 
@@ -105,7 +137,7 @@ describe("the state sentence", () => {
     const five = said({ kind: "plan", lastSeenAt: minutesAgo(5) });
     expect([five.words, five.symbol, five.live]).toEqual(["Writing the plan", "run", true]);
     const forty = said({ kind: "plan", lastSeenAt: minutesAgo(40) });
-    expect([forty.words, forty.symbol, forty.live, forty.group]).toEqual(["Writing the plan, no call for 40 minutes", "wt", false, "working"]);
+    expect([forty.words, forty.symbol, forty.live, forty.now]).toEqual(["Writing the plan, no call for 40 minutes", "wt", false, "working"]);
     expect(said({ state: "starting", lastSeenAt: minutesAgo(150) }).words).toBe("Starting, no call for 2 hours");
     // Nothing but a live agent and running checks spins: the queue is waiting, and so is everything that waits on a person.
     expect(said({ pull: pullAt(7, { facts: facts({ inQueue: true }) }) }).symbol).toBe("wt");
@@ -153,9 +185,9 @@ describe("the state sentence", () => {
     expect(isFinished(at({ lastSeenAt: quiet, planWaiting: { id: 3 } }), NOON)).toBe(false);
     expect(isFinished(at({ lastSeenAt: quiet, state: "blocked" }), NOON)).toBe(false);
     // Says it is done and nothing shows it: a person has to look, however quiet it is.
-    expect(stateSentence(at({ lastSeenAt: quiet, state: "waiting_for_review" }), NOON)).toMatchObject({ finished: false, group: "needs_you", who: "person" });
+    expect(stateSentence(at({ lastSeenAt: quiet, state: "waiting_for_review" }), NOON)).toMatchObject({ finished: false, now: "waiting_on_you", who: "person" });
     // Quiet with failed checks: stuck, not finished.
-    expect(stateSentence(at({ lastSeenAt: quiet, pull: pullAt(7, { facts: facts({ checks: { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] } }) }) }), NOON).group).toBe("stuck");
+    expect(stateSentence(at({ lastSeenAt: quiet, pull: pullAt(7, { facts: facts({ checks: { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] } }) }) }), NOON).now).toBe("stuck");
   });
 
   it("appears nowhere in the console's pages or tool answers in the old words", () => {
@@ -523,5 +555,196 @@ describe("the tools", () => {
     await call(b, "check_in", { issue: 2, state: "waiting_for_review" });
     const { rows: branch } = await db.query<{ branch: string | null }>("select s.branch from console.agent_sessions s join console.agent_connections c on c.id = s.connection_id where c.label = 'Account B'");
     expect(branch[0]?.branch).toBe("claude/two");
+  });
+});
+
+/**
+ * The glossary in code (#7175): one table per word. Each row is a state of
+ * the glossary and the facts that make it, so a state nobody can reach, or a
+ * word with two meanings, fails here.
+ */
+describe("the glossary's words, one meaning each (#7175)", () => {
+  const label = (name: string) => ({ name, color: "" });
+
+  it("an issue: triage, backlog, in progress, in review, parked, done, dropped", () => {
+    const cases: [Parameters<typeof stateOf>[0], keyof typeof STATE_WORD][] = [
+      [{ state: "open", state_reason: null, labels: [label("triage")] }, "triage"],
+      [{ state: "open", state_reason: null, labels: [label("P2")] }, "backlog"],
+      [{ state: "open", state_reason: null, labels: [label("in-progress")] }, "in_progress"],
+      [{ state: "open", state_reason: null, labels: [label("in-review"), label("in-progress")] }, "in_review"],
+      [{ state: "open", state_reason: null, labels: [label("parked"), label("triage")] }, "parked"],
+      // Parked is a hold on top of a state: work under way keeps its state.
+      [{ state: "open", state_reason: null, labels: [label("parked"), label("in-progress")] }, "in_progress"],
+      [{ state: "closed", state_reason: "completed", labels: [] }, "done"],
+      [{ state: "closed", state_reason: "not_planned", labels: [] }, "dropped"],
+      [{ state: "closed", state_reason: "duplicate", labels: [] }, "dropped"],
+    ];
+    for (const [row, state] of cases) expect(stateOf(row)).toBe(state);
+    expect(new Set(cases.map(([, state]) => state))).toEqual(new Set(Object.keys(STATE_WORD)));
+  });
+
+  it("a pull request: ready to merge, merge queue, needs a fix, open, draft, merged, closed", () => {
+    const red = { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] };
+    const cases: [Parameters<typeof pullNow>[0], (typeof PULL_NOW)[number], string[]][] = [
+      // Green, review-clean, not in the merge queue.
+      [{ state: "open", facts: facts() }, "ready_to_merge", []],
+      [{ state: "open", facts: facts({ inQueue: true }) }, "merge_queue", []],
+      [{ state: "open", facts: facts({ mergeable: false, mergeableState: "dirty" }) }, "needs_fix", ["Conflicts with main"]],
+      [{ state: "open", facts: facts({ checks: red }) }, "needs_fix", ["1 of 2 checks failed"]],
+      [{ state: "open", facts: facts({ review: "changes_requested" }) }, "needs_fix", ["Changes asked for"]],
+      // It only waits: nothing has to be done to it.
+      [{ state: "open", facts: facts({ checks: { total: 2, passed: 1, failed: 0, running: 1, failedNames: [] } }) }, "open", ["Checks running, 1 of 2 passed"]],
+      [{ state: "open", facts: facts({ baseRef: "claude/below" }) }, "open", ["Stacked on claude/below: waits until it targets main"]],
+      [{ state: "open", facts: null }, "open", ["Not read from GitHub yet"]],
+      [{ state: "draft", facts: facts() }, "draft", []],
+      [{ state: "merged", facts: facts() }, "merged", []],
+      [{ state: "closed", facts: null }, "closed", []],
+    ];
+    for (const [pull, state, reasons] of cases) expect(pullNow(pull)).toEqual({ state, reasons });
+    expect(new Set(cases.map(([, state]) => state))).toEqual(new Set(PULL_NOW));
+    expect(Object.keys(PULL_NOW_WORD).sort()).toEqual([...PULL_NOW].sort());
+    expect(pullStateOf({ state: "open", draft: true, merged_at: null })).toBe("draft");
+    expect(pullStateOf({ state: "closed", draft: false, merged_at: "2026-12-01T00:00:00Z" })).toBe("merged");
+    expect(pullStateOf({ state: "closed", draft: false, merged_at: null })).toBe("closed");
+  });
+
+  it("a plan: waiting, built, replaced; a yes is a plan that was built", () => {
+    for (const state of PLAN_STATES) expect(planStateOf(state)).toBe(state);
+    expect(planStateOf("something_new")).toBe("replaced");
+    expect(Object.keys(PLAN_WORD)).toEqual([...PLAN_STATES]);
+    expect(planApproved({ state: "built", decidedAt: NOON })).toBe(true);
+    expect(planApproved({ state: "replaced", decidedAt: NOON })).toBe(false);
+    expect(planApproved({ state: "waiting", decidedAt: null })).toBe(false);
+  });
+
+  it("a start: in the queue, on its way, waiting on you, working, stuck, finished", () => {
+    const session = (over: Partial<StateFacts>) => stateSentence(at(over), NOON);
+    const red = facts({ checks: { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] } });
+    const cases: [Parameters<typeof startNow>[0], (typeof START_STATES)[number]][] = [
+      [{ inQueue: true, sentAt: null, session: null }, "in_queue"],
+      [{ inQueue: false, sentAt: hoursAgo(0.05), session: null }, "on_its_way"],
+      // Sent and never answered: nothing more comes of it.
+      [{ inQueue: false, sentAt: hoursAgo(1), session: null }, "finished"],
+      [{ inQueue: false, sentAt: hoursAgo(1), session: session({ state: "blocked" }) }, "waiting_on_you"],
+      [{ inQueue: false, sentAt: hoursAgo(1), session: session({ state: "working" }) }, "working"],
+      [{ inQueue: false, sentAt: hoursAgo(9), session: session({ lastSeenAt: hoursAgo(QUIET_HOURS + 1), pull: pullAt(7, { facts: red }) }) }, "stuck"],
+      [{ inQueue: false, sentAt: hoursAgo(9), session: session({ pull: pullAt(7, { state: "merged" }) }) }, "finished"],
+    ];
+    for (const [start, state] of cases) expect(startNow(start, NOON)).toBe(state);
+    expect(new Set(cases.map(([, state]) => state))).toEqual(new Set(START_STATES));
+    expect(Object.keys(START_WORD)).toEqual([...START_STATES]);
+  });
+
+  it("a finished build says how it ended: with a pull request, or without one and why", () => {
+    expect(stateSentence(at({ kind: "build", pull: pullAt(7, { state: "merged" }) }), NOON).end).toEqual({ kind: "pull_request", number: 7 });
+    expect(stateSentence(at({ kind: "build", state: "working", lastSeenAt: hoursAgo(QUIET_HOURS + 1) }), NOON).end).toEqual({ kind: "ended_without_pull", reason: "Stopped calling" });
+    // Not a build, or not finished: nothing to say.
+    expect(stateSentence(at({ kind: "plan", state: "done" }), NOON).end).toBeNull();
+    expect(stateSentence(at({ kind: "build", state: "working" }), NOON).end).toBeNull();
+  });
+
+  it("stuck: an agent with no activity for the flag time, with restart or give back", () => {
+    const hold = (over: Partial<AgentHold> = {}): AgentHold => ({ claimed: true, excluded: false, waitsOn: null, lastActivityAt: hoursAgo(4), ...over });
+    const since = new Date(hoursAgo(4).getTime() + 3 * 3_600_000);
+    expect(stuckOf({ agent: hold(), flagHours: 3, startable: true }, NOON)).toEqual({ since, fix: "restart" });
+    expect(stuckOf({ agent: hold(), flagHours: 3, startable: false }, NOON)).toEqual({ since, fix: "give_back" });
+    // Each exception: under the flag time, waiting on a person, its account out of usage, nobody's claim, a person's own work.
+    const not: Partial<AgentHold>[] = [{ lastActivityAt: hoursAgo(2) }, { waitsOn: "the owner's merge of #7" }, { waitsOn: "Account A's usage, back 13:00" }, { claimed: false }, { excluded: true }];
+    for (const over of not) expect(stuckOf({ agent: hold(over), flagHours: 3, startable: true }, NOON)).toBeNull();
+    // The hourly pass flags at the flag time and releases at the release time, by the same rule.
+    const times = { flagHours: 3, releaseHours: 12, ruleSince: new Date(0) };
+    expect(stallVerdict(hold(), times, NOON)).toEqual({ kind: "flag", since });
+    expect(stallVerdict(hold({ lastActivityAt: hoursAgo(13) }), times, NOON).kind).toBe("release");
+    expect(stallVerdict(hold({ waitsOn: "a person" }), times, NOON)).toEqual({ kind: "none" });
+  });
+
+  it("stuck: an open pull request with a conflict or failed checks and nobody on it, with its fix", () => {
+    const red = { total: 2, passed: 1, failed: 1, running: 0, failedNames: ["lint"] };
+    const pull = (over: Parameters<typeof facts>[0], state: "open" | "draft" = "open") => ({ number: 7, state, facts: facts(over) });
+    expect(stuckOf({ pull: pull({ mergeable: false, mergeableState: "dirty" }), nobody: true }, NOON)).toEqual({ since: null, fix: "fix_conflicts" });
+    // A conflict with failed checks too is a conflict first.
+    expect(stuckOf({ pull: pull({ mergeable: false, mergeableState: "dirty", checks: red }), nobody: true }, NOON)).toEqual({ since: null, fix: "fix_conflicts" });
+    expect(stuckOf({ pull: pull({ checks: red }), nobody: true }, NOON)).toEqual({ since: null, fix: "fix_checks" });
+    // Each exception: someone is on it, changes asked for (a person's call), a draft, in the merge queue, green.
+    expect(stuckOf({ pull: pull({ checks: red }), nobody: false }, NOON)).toBeNull();
+    expect(stuckOf({ pull: pull({ checks: red, review: "changes_requested" }), nobody: true }, NOON)).toBeNull();
+    expect(stuckOf({ pull: pull({ checks: red }, "draft"), nobody: true }, NOON)).toBeNull();
+    expect(stuckOf({ pull: pull({ checks: red, inQueue: true }), nobody: true }, NOON)).toBeNull();
+    expect(stuckOf({ pull: pull({}), nobody: true }, NOON)).toBeNull();
+    // A stuck session whose pull request needs a mechanical fix says that fix; any other is restarted, or given back when no agent can be started.
+    const quiet = hoursAgo(QUIET_HOURS + 1);
+    expect(stateSentence(at({ lastSeenAt: quiet, pull: pullAt(7, { facts: facts({ checks: red }) }) }), NOON)).toMatchObject({ now: "stuck", fix: "fix_checks" });
+    expect(stateSentence(at({ lastSeenAt: quiet, pull: pullAt(7, { state: "draft" }) }), NOON)).toMatchObject({ now: "stuck", fix: "restart" });
+    expect(stateSentence(at({ lastSeenAt: quiet, pull: pullAt(7, { state: "draft" }), startable: false }), NOON)).toMatchObject({ now: "stuck", fix: "give_back" });
+    expect(stateSentence(at({ state: "working" }), NOON).fix).toBeNull();
+    // The four fixes are the only ones, and the button's words are the glossary's.
+    expect(Object.keys(FIX_WORD)).toEqual([...STUCK_FIXES]);
+    expect(FIX_WORD).toEqual({ fix_conflicts: "Fix conflicts", fix_checks: "Fix checks", restart: "Restart", give_back: "Give back" });
+    expect(FIX_LABEL.fix_ci).toBe(FIX_WORD.fix_checks);
+  });
+
+  it("an account: ready, out of usage (until), not picking up (since), needs setup (which step)", () => {
+    const healthy: AccountFacts = { ready: true, signedIn: true, refusedFor: null, silentSince: null, promptVersion: 99, limitUntil: null };
+    const later = new Date(NOON.getTime() + 3_600_000);
+    const cases: [Partial<AccountFacts>, ReturnType<typeof accountState>, boolean][] = [
+      [{}, { state: "ready" }, true],
+      [{ limitUntil: later }, { state: "out_of_usage", until: later }, false],
+      // A limit that has lifted, or one with no reset time, holds nothing.
+      [{ limitUntil: hoursAgo(1) }, { state: "ready" }, true],
+      [{ silentSince: hoursAgo(1) }, { state: "not_picking_up", since: hoursAgo(1) }, false],
+      // Out of usage leads: nothing is started in it whatever else is true.
+      [{ limitUntil: later, silentSince: hoursAgo(1) }, { state: "out_of_usage", until: later }, false],
+      [{ ready: false }, { state: "needs_setup", step: "no_address" }, false],
+      [{ signedIn: false }, { state: "needs_setup", step: "signed_out" }, true],
+      [{ refusedFor: "http_401" }, { state: "needs_setup", step: "start_refused" }, true],
+      [{ promptVersion: null }, { state: "needs_setup", step: "prompt" }, true],
+    ];
+    for (const [over, state, startable] of cases) {
+      expect(accountState({ ...healthy, ...over }, NOON)).toEqual(state);
+      expect(canBeStarted({ ...healthy, ...over }, NOON)).toBe(startable);
+    }
+    expect(new Set(cases.map(([, state]) => state.state))).toEqual(new Set(ACCOUNT_STATES));
+    expect(Object.keys(ACCOUNT_WORD)).toEqual([...ACCOUNT_STATES]);
+    // What an account needs of its person: the earliest step of setting it up wins.
+    expect(accountFlag(healthy)).toBeNull();
+    expect(accountFlag({ ...healthy, ready: false, signedIn: false, silentSince: NOON })).toBe("no_address");
+    expect(accountFlag({ ...healthy, signedIn: false, refusedFor: "http_401" })).toBe("signed_out");
+    expect(accountFlag({ ...healthy, refusedFor: "http_401", silentSince: NOON })).toBe("start_refused");
+    expect(accountFlag({ ...healthy, silentSince: NOON, promptVersion: null })).toBe("silent");
+    expect(accountFlag({ ...healthy, promptVersion: null })).toBe("prompt");
+  });
+});
+
+/** Every source file of the console but the specs and the test kit, with its comments taken out: what a person or an agent can be shown. */
+function sources(): { file: string; code: string }[] {
+  const root = dirname(fileURLToPath(import.meta.url));
+  const walk = (dir: string): string[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? (entry.name === "testing" || entry.name === "__snapshots__" ? [] : walk(join(dir, entry.name))) : entry.name.endsWith(".ts") && !entry.name.endsWith(".spec.ts") ? [join(dir, entry.name)] : [],
+    );
+  return walk(root).map((path) => ({
+    file: path.slice(root.length + 1),
+    // Block comments, then whole-line and trailing line comments (a `//` after a colon is an address, not a comment).
+    code: readFileSync(path, "utf8")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1"),
+  }));
+}
+
+describe("one module owns the state words (#7175)", () => {
+  it("no string a person or an agent reads says Stalled or Quiet, and no tool field is stalled_*", () => {
+    const hits = sources().flatMap(({ file, code }) => (code.match(/\bStalled\b|\bQuiet\b|stalled_since|stalled_last_by|Fix CI|Fixing CI/g) ?? []).map((word) => `${file}: ${word}`));
+    expect(hits).toEqual([]);
+  });
+
+  it("no file but facts.ts exports a state rule", () => {
+    const rules = ["stateOf", "pullStateOf", "readinessOf", "conflictsOf", "pullNow", "stateSentence", "stallVerdict", "releaseAtOf", "stuckOf", "jobOf", "accountFlag", "accountState", "planStateOf"];
+    const exported = new RegExp(`export\\s+(?:async\\s+)?(?:function|const)\\s+(${rules.join("|")})\\b|export\\s*\\{[^}]*\\b(${rules.join("|")})\\b[^}]*\\}`, "g");
+    const elsewhere = sources().flatMap(({ file, code }) => (file === "facts.ts" ? [] : [...code.matchAll(exported)].map((match) => `${file}: ${match[1] ?? match[2]}`)));
+    expect(elsewhere).toEqual([]);
+    const own = sources().find(({ file }) => file === "facts.ts")?.code ?? "";
+    for (const rule of rules) expect(own).toMatch(new RegExp(`export (?:function|const) ${rule}\\b`));
+    // Pure: nothing it imports runs, so any file may import it.
+    expect(own).not.toMatch(/^import (?!type )/m);
   });
 });

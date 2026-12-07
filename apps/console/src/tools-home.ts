@@ -8,6 +8,7 @@ import type { Db } from "./db.js";
 import { gapSentence } from "./gaps.js";
 import { NotValid } from "./github-act.js";
 import { githubUrl } from "./github.js";
+import { stuckFixes } from "./stalls.js";
 import { personFor, waitingOn, WAITING_ALONE, WAITING_KINDS, WAITING_WORD, type WaitingKind } from "./home.js";
 import { promptCurrent, promptFields, promptWords } from "./starts.js";
 import { errorOf } from "./tools-errors.js";
@@ -28,7 +29,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
     name: "waiting_on",
     title: "Read what waits on a person",
     description:
-      "What is waiting on one person now, and nothing else, in every kind (the console's Inbox draws only the merges, agents, gaps and accounts; incidents and new errors are on Health, by-hand and triage are views of Issues, stalled claims are on their issue's page): pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), what their accounts' agents reported they could not reach (a connector, a permission, a host), their accounts that need them (no start address, the connection signed out, a start token Anthropic refused, not picking up starts, or an older saved prompt; each with the one place that puts it right), for the owner the errors Sentry opened today that no issue holds yet, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
+      "What is waiting on one person now, and nothing else, in every kind (the console's Inbox draws only the merges, agents, gaps and accounts; incidents and new errors are on Health, by-hand and triage are views of Issues, stuck claims are on the Stuck page and their issue's page): pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), what their accounts' agents reported they could not reach (a connector, a permission, a host), their accounts that need them (no start address, the connection signed out, a start token Anthropic refused, not picking up starts, or an older saved prompt; each with the one place that puts it right), for the owner the errors Sentry opened today that no issue holds yet, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
@@ -44,6 +45,7 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
       const person = personFor({ allowlist: context.people }, found);
       const waiting = await waitingOn(context.db, person, context.now, args.kind);
       const link = (number: number, isPull: boolean) => ({ url: githubUrl(number, isPull), console_url: `${context.publicUrl}${hrefOf({ number, isPull })}` });
+      const fixes = await stuckFixes(context.db, context.now);
       const rows = {
         merge: waiting.merge.rows.map((pull) => ({
           number: pull.number,
@@ -74,10 +76,11 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
           last_reported: gap.lastAt.toISOString(),
           says: gapSentence(gap),
         })),
-        stalled: waiting.stalled.rows.map((stall) => ({
+        stuck: waiting.stuck.rows.map((stall) => ({
           number: stall.number,
           title: stall.title,
-          stalled_since: stall.stalledSince.toISOString(),
+          stuck_since: stall.stalledSince.toISOString(),
+          ...(fixes.has(stall.number) ? { fix: fixes.get(stall.number) } : {}),
           last_activity: stall.lastActivityAt.toISOString(),
           last_by: stall.lastBy,
           branch: stall.branch,

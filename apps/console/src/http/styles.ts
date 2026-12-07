@@ -159,7 +159,7 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
 .pl{--cols:16px 52px minmax(0,1fr) 120px 128px 132px 112px 120px 76px}
 .why{display:none}
-/* A Pull requests row with a "Fix conflicts" or "Fix CI" button (#7052): the row's link spans the grid and the button sits at the end of the
+/* A Pull requests row with a "Fix conflicts" or "Fix checks" button (#7052): the row's link spans the grid and the button sits at the end of the
    title's column on a wide screen, under the title on a phone. A button can't sit inside the link. */
 .tbx{display:grid;grid-template-columns:var(--cols);column-gap:14px;align-items:center;padding:0 14px;border-top:1px solid var(--line)}
 .grp .tbx:first-child{border-top:0}

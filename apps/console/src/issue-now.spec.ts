@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stateSentence } from "./agent-state.js";
+import { stateSentence } from "./facts.js";
 import type { WorkingAgent } from "./agent-talk.js";
 import { liveWork, liveWords, nowLine, sameKindOnItsWay, type NowFacts } from "./issue-now.js";
 import { startState } from "./http/start-pages.js";
@@ -102,7 +102,7 @@ describe("the Now line", () => {
       [{ state: "done" }, "Closed as done", "ok", null],
       [{ live, plan: { id: 58, card: 4 }, stall: stall() }, "Shawn's agent is writing the plan, last call 1 minute ago", "run", null],
       [{ plan: { id: 58, card: 4 }, stall: stall() }, "Plan 58 waits for a yes", "wt", "card"],
-      [{ stall: stall(), claimedBy: "Account B" }, "Stalled: Account B, no activity for 25 hours. Releases itself in 23 hours", "wt", "stall"],
+      [{ stall: stall(), claimedBy: "Account B" }, "Stuck: Account B, no activity for 25 hours. Releases itself in 23 hours", "wt", "stall"],
       [{ pulls: [pull(6762, { state: "closed" })] }, "Its pull request #6762 was closed without merging. Nobody is on it", "off", "start"],
       [{ state: "in_review" }, "In review, but no pull request is linked", "wt", "start"],
       [{ claimedBy: "Account B" }, "Account B holds it, with no agent live on it", "hand", "start"],
@@ -125,7 +125,7 @@ describe("the Now line", () => {
 
   it("says the #6720 shape: stalled with a closed pull request, then a plan just started", () => {
     const frozen = base({ pulls: [pull(6762, { state: "closed" })], stall: stall(), claimedBy: "Account B" });
-    expect(nowLine(frozen, NOON)).toMatchObject({ symbol: "wt", words: "Stalled: Account B, no activity for 25 hours. Releases itself in 23 hours", action: { kind: "stall" } });
+    expect(nowLine(frozen, NOON)).toMatchObject({ symbol: "wt", words: "Stuck: Account B, no activity for 25 hours. Releases itself in 23 hours", action: { kind: "stall" } });
     // Paul starts a plan in Shawn's account: the start has not checked in, so it is what is happening now.
     const started = liveWork(6720, [], [start()], NOON);
     expect(nowLine({ ...frozen, live: started }, NOON)).toMatchObject({ symbol: "run", words: "Shawn's agent was started to plan it and has not checked in yet, started 1 minute ago", action: null });

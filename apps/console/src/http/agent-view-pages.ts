@@ -14,7 +14,7 @@ import type { Gap } from "../gaps.js";
 import type { Call } from "../call-log.js";
 import type { AgentRow, Message, Note, NoteKind, WorkingAgent } from "../agent-talk.js";
 import { rowsOf, TEXT_MOST } from "../agent-talk.js";
-import type { Group } from "../agent-state.js";
+import { SESSION_STATES, START_WORD, type SessionState } from "../facts.js";
 import type { Session } from "../sessions.js";
 import { hrefOf, type Linked } from "../work.js";
 import type { AnyKind } from "../starts.js";
@@ -68,8 +68,8 @@ export function agentRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>
   );
 }
 
-const GROUP_TITLE: Record<Group, string> = { needs_you: "Waiting on you", working: "Working", stuck: "Stuck", finished: "Finished today" };
-const GROUP_EMPTY: Record<Exclude<Group, "finished">, string> = { needs_you: "Nothing waits on a person.", working: "No agent is working.", stuck: "None." };
+const GROUP_TITLE: Record<SessionState, string> = { waiting_on_you: START_WORD.waiting_on_you, working: START_WORD.working, stuck: START_WORD.stuck, finished: `${START_WORD.finished} today` };
+const GROUP_EMPTY: Record<Exclude<SessionState, "finished">, string> = { waiting_on_you: "Nothing waits on a person.", working: "No agent is working.", stuck: "None." };
 
 export type AgentsView = "groups" | "epic";
 
@@ -100,17 +100,17 @@ export function agentsPage(
     `<a href="/agents?view=epic"${view === "epic" ? ' class="on" aria-current="page"' : ""}>By epic</a></span>`;
   const header = heading("Agents", `${toggle}<span class="fx"></span><a class="btn gh sm" href="/settings/gateway">MCP gateway</a>`);
   if (view === "epic") return shell("/agents", session, "Agents", header, byEpic(rows.filter((row) => !row.summary.finished), now));
-  const of = (group: Group) => rows.filter((row) => row.summary.group === group);
+  const of = (group: SessionState) => rows.filter((row) => row.summary.now === group);
   const finished = of("finished");
   // What each account has done today and this week leads (usage.ts), so a person sees an account near its limit before starting more in it.
   const body =
     (usage.length ? usageSection(usage, now) : "") +
-    (["needs_you", "working", "stuck"] as const)
+    (SESSION_STATES.filter((state) => state !== "finished") as Exclude<SessionState, "finished">[])
       .map((group) => {
         const in_ = of(group);
         // "Stuck" says nothing when nothing is.
         if (group === "stuck" && in_.length === 0) return "";
-        const drawn = in_.map((row) => agentRow(group === "needs_you" ? cannotReach(row) : row, now));
+        const drawn = in_.map((row) => agentRow(group === "waiting_on_you" ? cannotReach(row) : row, now));
         return section(GROUP_TITLE[group], in_.length ? drawn.join("") : emptyRow(GROUP_EMPTY[group]), { count: in_.length });
       })
       .join("") +
