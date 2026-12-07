@@ -1,12 +1,13 @@
 -- `task_read_details`: everything a task read attaches to its rows, in one
 -- call (#5746).
 --
--- Every task read (`GET /v1/tasks`, one task, a status write's answer) built
--- its views from up to ten more PostgREST requests: subtasks, photos, series,
+-- Every task read (`GET /v1/tasks`, one task, a write's answer) built its
+-- views from up to 13 more PostgREST requests: subtasks, photos, series,
 -- groups, the groups' copies, the open tasks they were claimed from, the
--- latest request for more time, and the live names of the tiers, roles and
--- groups they come from or went to. Each by-id read ran in batches of 100,
--- so a board of 300 tasks multiplied them. Staging's PostgREST has about ten
+-- latest request for more time, and two reads of up to three each for the
+-- live names of the tiers, roles and groups they come from or went to. The
+-- subtask, photo, series, group and claimed-from reads ran in batches of 100
+-- ids, so a board of 300 tasks multiplied them. Staging's PostgREST has about ten
 -- connections, so one board load queued behind itself.
 --
 -- Keys, each read in the chapter alone, for the tasks in `p_task_ids`:

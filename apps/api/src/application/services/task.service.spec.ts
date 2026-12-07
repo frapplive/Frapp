@@ -57,7 +57,6 @@ import {
 } from '#test/helpers/geotagged-photo.fixture';
 import { FrappLinkChecker } from './frapp-link/frapp-link-checker.service';
 
-/** A send-back's caller: an officer who isn't the assignee (#5917). */
 /** What `task_read_details` returns for tasks with nothing attached (#5746). */
 function noDetails(over: Partial<TaskReadDetails> = {}): TaskReadDetails {
   return {
@@ -73,6 +72,7 @@ function noDetails(over: Partial<TaskReadDetails> = {}): TaskReadDetails {
   };
 }
 
+/** A send-back's caller: an officer who isn't the assignee (#5917). */
 const ADMIN = { actorUserId: 'admin-1' };
 
 describe('TaskService', () => {

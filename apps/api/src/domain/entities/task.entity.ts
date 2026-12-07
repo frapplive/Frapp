@@ -205,7 +205,6 @@ export interface ActivityTaskReads {
   names?: { id: string; display_name: string | null }[];
 }
 
-/** What a task read says about its group (#4295 step 3). */
 /**
  * Everything a task read attaches to its rows, from one request
  * (`task_read_details`, #5746), each read in the chapter alone.
@@ -232,6 +231,7 @@ export interface TaskReadDetails {
   names: { id: string; name: string }[];
 }
 
+/** What a task read says about its group (#4295 step 3). */
 export interface TaskGroupSummary extends TaskGroupProgress {
   id: string;
   audience: TaskGroupAudience;

@@ -5,7 +5,7 @@
      lives in ../promotion.md and ../../db-rollback-playbook.md; link to it,
      don't copy it. -->
 
-Adds `task_read_details`, one read of everything a task read attaches to its rows, so `GET /v1/tasks`, one task's read and a task write's answer stop making up to ten more PostgREST requests, each repeated per 100 tasks (#5746).
+Adds `task_read_details`, one read of everything a task read attaches to its rows, so `GET /v1/tasks`, one task's read and a task write's answer stop making up to 13 more PostgREST requests, five of them repeated per 100 tasks (#5746).
 
 ## Promotion
 
