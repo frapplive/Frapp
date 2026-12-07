@@ -9,7 +9,7 @@ import { noteRuleArrived, setStallHours, stallSettings, type StallSettings } fro
 import { withWork } from "./agent-talk.js";
 import { agentsSeen } from "./agent-door.js";
 import { roadmap } from "./roadmap.js";
-import { GRACE_DAYS, outOfUsageNow, releaseAtOf, releaseOne, stallCandidates, stalledNow, stallOf, stallVerdict, stuckRows, sweepStalls } from "./stalls.js";
+import { GRACE_DAYS, outOfUsageNow, releaseAtOf, releaseOne, stallCandidates, stalledNow, stallOf, stallVerdict, stuckRows, sweepStalls, underEpic } from "./stalls.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
@@ -519,8 +519,9 @@ describe("the pages", () => {
  * rows with Release; an account out of usage is not stuck.
  */
 describe("the Stuck page", () => {
-  const limit = (db: Db, label: string, until: Date | null) =>
-    db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login, by_agent) values ($1, $2, $3, $4, 'octo-owner', true)", [OWNER.id, label, QUIET, until]);
+  /** An account's limit: reported by its agent at the claim's last call unless told otherwise. */
+  const limit = (db: Db, label: string, until: Date | null, { hitAt = QUIET, byAgent = true } = {}) =>
+    db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login, by_agent) values ($1, $2, $3, $4, 'octo-owner', $5)", [OWNER.id, label, hitAt, until, byAgent]);
 
   /** Stalled claims under an active epic, a quiet epic and no epic, and a pull request that cannot land. */
   async function seeded() {
@@ -532,6 +533,9 @@ describe("the Stuck page", () => {
       issue(200, { title: "Quiet epic", created_at: "2026-10-01T00:00:00Z", updated_at: "2026-10-01T00:00:00Z" }),
       quietIssue(201, ["in-progress", "P2", "claimed:account-c"], { title: "Under the quiet epic", parent: 200 }),
       quietIssue(300, ["in-progress", "P2"], { title: "Under no epic" }),
+      // An epic inside the active epic, with a stalled claim two levels down.
+      issue(110, { title: "Inner epic", parent: 100 }),
+      quietIssue(111, ["in-progress", "P2", "claimed:account-d"], { title: "Two levels down", parent: 110 }),
     ];
     const db = await copied(items);
     await session(db, "Account A", 101, QUIET, "working", "claude/one");
@@ -557,11 +561,12 @@ describe("the Stuck page", () => {
     const { db, items } = await seeded();
     const map = await roadmap(db, after(4), { all: true });
     // Every stalled claim, whichever epic or none; the pull request that cannot land is its card's Fix, not Stuck.
-    expect(map.tiles.stuck).toBe(3);
-    expect((await stalledNow(db)).map((stall) => stall.number).sort()).toEqual([101, 201, 300]);
+    expect(map.tiles.stuck).toBe(4);
+    expect((await stalledNow(db)).map((stall) => stall.number).sort()).toEqual([101, 111, 201, 300]);
     expect(await stuckRows(db)).toHaveLength(map.tiles.stuck);
     const active = map.active.find((epic) => epic.number === 100);
-    expect(active?.stuck).toBe(1);
+    // At any depth: the claim under the inner epic counts for the epic above it.
+    expect(active?.stuck).toBe(2);
     expect(active?.next).toMatchObject({ kind: "fix", pull: 400 });
     expect(map.quiet.find((epic) => epic.number === 200)?.stuck).toBe(1);
 
@@ -578,19 +583,20 @@ describe("the Stuck page", () => {
     expect(textOf(html)).toContain("Releases itself in 8 hours");
 
     const cut = await (await browser.get("/inbox/stalls?epic=100")).text();
-    expect(rowIds(cut)).toEqual([101]);
-    expect(await stuckRows(db, 100)).toHaveLength(active?.stuck ?? -1);
-    expect(textOf(cut)).toContain("Stuck under Active epic #100 1");
+    expect(rowIds(cut).sort()).toEqual([101, 111]);
+    expect(await stuckRows(db, await underEpic(db, 100))).toHaveLength(active?.stuck ?? -1);
+    expect(rowIds(await (await browser.get("/inbox/stalls?epic=110")).text())).toEqual([111]);
+    expect(textOf(cut)).toContain("Stuck under Active epic #100 2");
     expect(cut).toContain('<a href="/inbox/stalls">All stuck</a>');
     expect(rowIds(await (await browser.get("/inbox/stalls?epic=200")).text())).toEqual([201]);
     // Not an epic's number: every stalled claim, as with no query.
-    expect(rowIds(await (await browser.get("/inbox/stalls?epic=x")).text())).toHaveLength(3);
+    expect(rowIds(await (await browser.get("/inbox/stalls?epic=x")).text())).toHaveLength(4);
 
     // The Roadmap leads here: the tile's button, and each epic's chip cut to that epic.
     const board = await (await browser.get("/roadmap")).text();
-    expect(textOf(board)).toContain("3 Stuck See");
+    expect(textOf(board)).toContain("4 Stuck See");
     expect(board).toContain('<a class="btn gh sm" href="/inbox/stalls" aria-label="See what is stuck">See</a>');
-    expect(board).toContain('<a class="chip bad" href="/inbox/stalls?epic=100">1 stuck</a>');
+    expect(board).toContain('<a class="chip bad" href="/inbox/stalls?epic=100">2 stuck</a>');
     expect(await (await browser.get("/roadmap?tab=quiet")).text()).toContain('<a class="chip bad" href="/inbox/stalls?epic=200">1 stuck</a>');
     // An old "Show all" for stalled claims lands on the page too.
     const shown = await browser.get("/?show=stalled");
@@ -624,7 +630,7 @@ describe("the Stuck page", () => {
     expect(labelsOf(github?.issues.get(101))).toEqual(["P2"]);
     const landed = await (await browser.get("/inbox/stalls?done=released&n=101")).text();
     expect(textOf(landed)).toContain("Released #101");
-    expect(rowIds(landed).sort()).toEqual([201, 300]);
+    expect(rowIds(landed).sort()).toEqual([111, 201, 300]);
 
     for (const back of ["https://evil.test/", "//evil.test", "/inbox/stalls?epic=1&x=1", "/inbox/stalls/../settings"]) {
       await db.query("update console.stalls set released_at = null, released_by_login = null where number = 300");
@@ -644,7 +650,11 @@ describe("the Stuck page", () => {
     const page = await refused.text();
     expect(page).toContain("<title>Stuck · Frapp Console</title>");
     expect(textOf(page)).toContain("The console is not connected to GitHub, so nothing can be released from here.");
-    expect(rowIds(page)).toHaveLength(3);
+    expect(rowIds(page)).toHaveLength(4);
+    // Pressed on an epic's rows, the refusal is drawn on that epic's rows.
+    const under = await browser.post("/inbox/stalls/101/release", { csrf: csrfOf(html), back: "/inbox/stalls?epic=200" });
+    expect(under.status).toBe(403);
+    expect(rowIds(await under.text())).toEqual([201]);
   });
 
   it("does not call a claim stuck while its account is out of usage, and starts the flag time when the usage comes back", async () => {
@@ -655,7 +665,7 @@ describe("the Stuck page", () => {
     // Account A is out until 20 hours on; Tuesday 3:00 PM on the owner's clock.
     await limit(db, "Account A", after(20));
     const waits = async (now: Date) => (await stallCandidates(db, now)).find((one) => one.number === 1)?.waitsOn;
-    expect(await waits(after(4))).toBe("Account A's usage, back Tue 3:00 PM");
+    expect(await waits(after(4))).toBe("Account A's usage, back Dec 1, 15:00");
 
     const fake = fakeGithub(items);
     const acts = (now: Date) => createActs({ db, app: fake.app, now: () => now });
@@ -673,7 +683,7 @@ describe("the Stuck page", () => {
     const html = await (await browser.get("/inbox/stalls")).text();
     expect(textOf(html)).toContain("Nothing is stuck.");
     expect(textOf(html)).toContain("Out of usage 1");
-    expect(textOf(html)).toContain("#1 · Account A · Out of usage until Tue 3:00 PM");
+    expect(textOf(html)).toContain("#1 · Account A · Out of usage until Dec 1, 15:00");
     const row = /<div class="r t top" id="usage-1">[\s\S]*?<\/div><\/div><\/div>/.exec(html)?.[0] ?? "";
     expect(row).not.toContain("<form");
     expect(row.match(/class="s [a-z]+"/g)).toEqual(['class="s idle"']);
@@ -695,18 +705,59 @@ describe("the Stuck page", () => {
     await session(db, "Account C", 3, QUIET, "blocked");
     await sweepStalls({ db, acts: null, now: after(4) });
     expect((await stalledNow(db)).map((stall) => stall.number)).toEqual([1, 2]);
-    // Before the next hourly pass: Account A's limit is said, with a reset time; Account B's with none.
-    await limit(db, "Account A", after(20));
-    await limit(db, "Account B", null);
-    await limit(db, "Account C", after(20));
+    // Before the next hourly pass, their person marks Account A at its limit, with a reset time; Account B's has none.
+    const marked = { hitAt: after(4, 30), byAgent: false };
+    await limit(db, "Account A", after(20), marked);
+    await limit(db, "Account B", null, marked);
+    await limit(db, "Account C", after(20), marked);
     expect((await stalledNow(db)).map((stall) => stall.number)).toEqual([2]);
     const candidates = await stallCandidates(db, after(5));
     expect(candidates.map((one) => [one.number, one.usageUntil])).toEqual([[1, after(20)], [2, null], [3, null]]);
     // Blocked waits on a person, which is said before the usage.
     expect(candidates[2]?.waitsOn).toBe("a person: its agent is blocked");
-    // A press from a page drawn before the limit releases nothing.
+    // A press from a page drawn before the limit releases nothing, and the page says why instead of "already released".
     const fake = fakeGithub(items);
-    expect(await releaseOne(db, createActs({ db, app: fake.app, now: () => after(5) }), { githubId: OWNER.id, login: OWNER.login, name: "Owner" }, 1, after(5))).toBe(false);
+    const copy = createGithubCopy({ db, app: fake.app, now: () => after(5), log: () => {} });
+    running = await start({ db, now: () => after(5), allowlist: [OWNER, STRANGER], copy: () => ({ webhookSecret: "secret", copy, app: fake.app }) });
+    const browser = running.browser();
+    await browser.signIn(STRANGER);
+    const pressed = await browser.post("/inbox/stalls/1/release", { csrf: await browser.csrf(), back: "/inbox/stalls" });
+    expect(pressed.status).toBe(409);
+    expect(textOf(await pressed.text())).toContain("#1 was not released: Account A is out of usage until Dec 1, 15:00, and its claim goes on from there.");
     expect(fake.sent).toHaveLength(0);
+    expect(labelsOf(fake.issues.get(1))).toContain("in-progress");
+  });
+
+  it("holds a claim only for the limit that stopped it: not one its account reached later on other work, nor a stale mark that is cleared", async () => {
+    const items = [quietIssue(1, ["in-progress", "P2"]), quietIssue(2, ["in-progress", "P2"]), quietIssue(3, ["in-progress", "P2"]), quietIssue(4, ["in-progress", "P2"])];
+    const db = await copied(items);
+    // #1 was abandoned at QUIET; the same account reports a limit on other work 10 hours later.
+    await session(db, "Account A", 1, QUIET);
+    await limit(db, "Account A", after(30), { hitAt: after(10) });
+    // #2's account was marked at its limit with no reset time a day before; its agent worked on, and the mark is cleared at 11 hours.
+    await session(db, "Account B", 2, QUIET);
+    await limit(db, "Account B", after(11), { hitAt: after(-24), byAgent: false });
+    // #3's agent stopped an hour before another session of its account reported the limit: inside the flag time, so the limit is taken as what stopped it.
+    await session(db, "Account C", 3, QUIET);
+    await limit(db, "Account C", after(30), { hitAt: after(1) });
+    // #4's own agent said so, whenever the account's row was written.
+    await session(db, "Account D", 4, QUIET, "limit_hit");
+    await limit(db, "Account D", after(30), { hitAt: after(-0.1) });
+
+    const fake = fakeGithub(items);
+    const acts = createActs({ db, app: fake.app, now: () => after(12, 1) });
+    expect((await stallCandidates(db, after(12, 1))).map((one) => [one.number, one.usageUntil, one.lastActivityAt])).toEqual([
+      [1, null, QUIET],
+      [2, null, QUIET],
+      [3, after(30), QUIET],
+      [4, after(30), QUIET],
+    ]);
+    await sweepStalls({ db, acts: null, now: after(4) });
+    // Flagged, and still listed: neither limit ends the flag between passes.
+    expect((await stalledNow(db)).map((stall) => stall.number)).toEqual([1, 2]);
+    expect(await sweepStalls({ db, acts, now: after(12, 1) })).toEqual({ flagged: [], released: [1, 2] });
+    expect((await outOfUsageNow(db, after(12, 1))).map((one) => one.number)).toEqual([3, 4]);
+    // Cut to an epic's issues, as the page does for `?epic=N`.
+    expect((await outOfUsageNow(db, after(12, 1), new Set([4]))).map((one) => one.number)).toEqual([4]);
   });
 });

@@ -286,8 +286,24 @@ export const STALLS_PATH = `${CARDS_PATH}/stalls`;
 /** The Stuck page's address: every stalled claim, or those under one epic. */
 export const stallsHref = (epic?: number | null) => (epic ? `${STALLS_PATH}?epic=${epic}` : STALLS_PATH);
 
-/** Where a release pressed on the Stuck page may send the person back to: that page as `stallsHref` writes it, and nothing else. */
-export const isStallsBack = (value: string) => /^\/inbox\/stalls(?:\?epic=[1-9]\d{0,8})?$/.test(value);
+/** An epic's number as the Stuck page's address carries it. */
+const STALLS_EPIC = /^[1-9]\d{0,8}$/;
+
+/** The epic a Stuck page address names in `?epic=`; undefined for anything else, which is every stalled claim. */
+export const stallsEpicIn = (query: URLSearchParams) => {
+  const value = query.get("epic") ?? "";
+  return STALLS_EPIC.test(value) ? Number(value) : undefined;
+};
+
+/**
+ * Where a release pressed on the Stuck page may send the person back to: that page exactly as `stallsHref` writes it,
+ * and nothing else, so a form cannot send anyone elsewhere.
+ */
+export const isStallsBack = (value: string) => {
+  if (value === STALLS_PATH) return true;
+  const lead = `${STALLS_PATH}?epic=`;
+  return value.startsWith(lead) && STALLS_EPIC.test(value.slice(lead.length));
+};
 
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:

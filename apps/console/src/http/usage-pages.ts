@@ -7,7 +7,7 @@
  * with the control a person marks their own account "at its limit" with.
  */
 
-import { ZONE } from "../day.js";
+import { clock } from "../day.js";
 import type { Session } from "../sessions.js";
 import { atLimit, recentNoReset, type AccountUsage, type UsageWindow } from "../usage.js";
 import { barsInline } from "./charts.js";
@@ -48,9 +48,7 @@ function windowLine(window: UsageWindow): string {
   return `${plural(started, "start")}${failed} · ${plural(window.sessions, "session")} · ${plural(window.calls, "call")} · ${hours(window.hours)}`;
 }
 
-/** A time in the owner's zone, as "Dec 5, 18:00". */
-export const clock = (date: Date) =>
-  new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
+export { clock };
 
 /** What is known of the account's usage limit, in a sentence; empty when nothing was ever said. */
 export function limitLine(usage: AccountUsage, now: Date): string {

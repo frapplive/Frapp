@@ -29,7 +29,7 @@ import type { Session } from "../sessions.js";
 import { GIVE_BACK_MINUTES, promptCurrent, promptWords } from "../starts.js";
 import type { FlaggedAccount, InboxKind, Waiting } from "../home.js";
 import { hrefOf, type PullRow } from "../work.js";
-import { clockIn } from "../day.js";
+import { clock } from "../day.js";
 import { githubUrl } from "../github.js";
 import { quietFor, releaseWords } from "../issue-now.js";
 import type { OutOfUsage, StuckRow } from "../stalls.js";
@@ -399,7 +399,7 @@ function stuckRow(stall: StuckRow, viewer: Viewer, back: string, now: Date): str
 const usageRow = (one: OutOfUsage) =>
   `<div class="r t top" id="usage-${one.number}">${status("idle", "Out of usage")}` +
   `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: false, number: one.number })}">${escapeHtml(one.title)}</a>` +
-  `<div class="mt mid gap"><span class="who">${face(one.account, true, true, true)}</span><span><span class="mono">#${one.number}</span> · ${escapeHtml(one.account)} · Out of usage until ${escapeHtml(clockIn(one.until))}` +
+  `<div class="mt mid gap"><span class="who">${face(one.account, true, true, true)}</span><span><span class="mono">#${one.number}</span> · ${escapeHtml(one.account)} · Out of usage until ${escapeHtml(clock(one.until))}` +
   `${leftBehind({ pull: one.pull, branch: null })}</span></div></div></div>`;
 
 /**

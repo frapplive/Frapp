@@ -31,10 +31,6 @@ export function dayStart(date: Date): Date {
   return new Date(midnight - ahead(midnight - ahead(midnight)));
 }
 
-/** "Tue 1:00 PM": a moment within the week or so ahead, on the owner's clock. */
-export const clockIn = (date: Date) =>
-  new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: ZONE })
-    .format(date)
-    // Newer ICU data puts a narrow no-break space before AM and PM, and may put a comma after the day.
-    .replace(/\u202f/g, " ")
-    .replace(",", "");
+/** A time in the owner's zone, as "Dec 5, 18:00": when a usage limit lifts, wherever that is said. */
+export const clock = (date: Date) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);

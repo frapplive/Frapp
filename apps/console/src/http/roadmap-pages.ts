@@ -5,10 +5,11 @@
  * is on it, and the one thing to do next on it as a button. Quiet epics are
  * compact rows with the same Next button and, for the owner, Park.
  *
- * Stuck means one thing (#7173): a claim flagged as stalled (stalls.ts
+ * Stuck means one thing here (#7173): a claim flagged as stalled (stalls.ts
  * `stalledNow`). The tile counts every one and each epic's chip those under
  * it, and both open the Stuck page (card-pages.ts `stallsPage`), which lists
- * the same rows with Release.
+ * the same rows with Release. The Agents page's "Stuck" group is a rule of
+ * its own (agent-state.ts).
  *
  * Drawn on the server as every page is (no script needed): each button is a
  * form or a link, so the press feedback and the one-send guard in script.ts

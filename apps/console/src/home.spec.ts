@@ -318,7 +318,8 @@ describe("the old Hub landing (#6948)", () => {
       merge: "/inbox#merge",
       agents: "/inbox#agents",
       gaps: "/inbox#gaps",
-      stalled: "/issues",
+      // Every stalled claim is a row on the Stuck page (#7173).
+      stalled: "/inbox/stalls",
       accounts: "/inbox#accounts",
       // Renamed by #6879: a link written before still lands on its rows.
       prompt: "/inbox#accounts",

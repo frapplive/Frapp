@@ -14,11 +14,12 @@ import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../gi
 import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
-import { outOfUsageNow, releaseOne, stuckRows } from "../stalls.js";
+import { clock } from "../day.js";
+import { outOfUsageNow, releaseOne, stuckRows, underEpic } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { CARDS_PATH, inboxPage, stallsPage, STALLS_PATH } from "./card-pages.js";
 import { again, done, refusedFor } from "./notice.js";
-import { isStallsBack, type Viewer } from "./pages.js";
+import { isStallsBack, stallsEpicIn, type Viewer } from "./pages.js";
 
 export interface CardHost {
   config: Pick<ConsoleConfig, "allowlist">;
@@ -53,17 +54,16 @@ export function createCardRoutes(host: CardHost) {
     send(response, status, inboxPage(viewer, { open, answered, waiting, ...(all ? { others: all.filter((card) => !mine.has(card.id)) } : {}) }, { person, now: now(), problem }));
   };
 
-  /** The epic a Stuck page address names: `?epic=N`, digits only; anything else is every stalled claim. */
-  const epicIn = (query: URLSearchParams) => {
-    const value = query.get("epic") ?? "";
-    return /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined;
-  };
-
   /** The Stuck page (#7173), with what was not done in the frame's notice line when a release was refused. */
   const showStalls = async (response: ServerResponse, session: Session, status: number, epic: number | undefined, problem?: string) => {
     const moment = now();
-    const [rows, usage, found] = await Promise.all([stuckRows(db, epic), outOfUsageNow(db, moment, epic), epic === undefined ? null : readItem(db, epic)]);
-    const data = { rows, usage, epic: epic === undefined ? null : { number: epic, title: found && !found.isPull ? found.title : null } };
+    // The epic's tree is walked once for both lists, and only its title is read.
+    const [under, named] = await Promise.all([
+      epic === undefined ? null : underEpic(db, epic),
+      epic === undefined ? null : db.query<{ title: string }>("select title from console.github_items where number = $1 and not is_pull", [epic]),
+    ]);
+    const [rows, usage] = await Promise.all([stuckRows(db, under), outOfUsageNow(db, moment, under)]);
+    const data = { rows, usage, epic: epic === undefined ? null : { number: epic, title: named?.rows[0]?.title ?? null } };
     send(response, status, stallsPage(refusedFor(session, problem), data, moment));
   };
 
@@ -76,7 +76,7 @@ export function createCardRoutes(host: CardHost) {
         return true;
       }
       if (path === STALLS_PATH && request.method === "GET") {
-        await showStalls(response, session, 200, epicIn(url.searchParams));
+        await showStalls(response, session, 200, stallsEpicIn(url.searchParams));
         return true;
       }
       // A form drawn by a page from before the Inbox was renamed (#7054) still posts to /needs-you/…: a 301 would turn its
@@ -110,7 +110,7 @@ export function createCardRoutes(host: CardHost) {
         const asked = form.get("back") ?? "";
         const page = isStallsBack(asked) ? asked : null;
         const refuse = async (status: number, problem: string) => {
-          if (page) return showStalls(response, session, status, epicIn(new URL(page, "http://console").searchParams), problem);
+          if (page) return showStalls(response, session, status, stallsEpicIn(new URL(page, "http://console").searchParams), problem);
           const found = await readItem(db, number);
           if (found) await host.showIssue(response, session, status, found, { problem });
           else await showList(response, session, status, undefined, problem);
@@ -128,6 +128,12 @@ export function createCardRoutes(host: CardHost) {
         } catch (error) {
           if (error instanceof NotAllowed || error instanceof NotValid) await refuse(409, error.message);
           else await refuse(502, refusalWords(error));
+          return true;
+        }
+        // Not released because its account went out of usage since the page was drawn: it was not given back, and the person is told so.
+        const held = released ? undefined : (await outOfUsageNow(db, now())).find((one) => one.number === number);
+        if (held) {
+          await refuse(409, `#${number} was not released: ${held.account} is out of usage until ${clock(held.until)}, and its claim goes on from there.`);
           return true;
         }
         const to = done(page ?? hrefOf({ isPull: false, number }), "released", { n: number });
