@@ -64,12 +64,21 @@ export class ActivityCardService {
     const { chapterId, userId, enabledModules, timeZone } = input;
     const on = (key: string) => isModuleEnabled(enabledModules, key);
 
+    // Read once, for the chat cards' list and the unread channels both.
+    let channelRead: ReturnType<ChatService['getChannels']> | null = null;
+    const channels = () =>
+      (channelRead ??= this.chat.getChannels(chapterId, userId));
+
     const [aiUse, activity, standing, chat, minutes] = await Promise.all([
       this.rbac
         .memberHasAnyPermission(chapterId, userId, [SystemPermissions.AI_USE])
         .catch(() => false),
+      // Only the lists the pick reads, not Activity's whole view (#5483).
       this.read('activity', () =>
-        this.activity.getActivity(chapterId, userId, enabledModules, { now }),
+        this.activity.cardSources(chapterId, userId, enabledModules, {
+          now,
+          channels,
+        }),
       ),
       on('study')
         ? this.read('standing', () =>
@@ -79,12 +88,12 @@ export class ActivityCardService {
           )
         : null,
       this.read('chat', async () => {
-        const [channels, unread, latest] = await Promise.all([
-          this.chat.getChannels(chapterId, userId),
+        const [channelList, unread, latest] = await Promise.all([
+          channels(),
           this.chat.getUnreadCounts(chapterId, userId),
           this.chat.getLatestMessages(chapterId, userId),
         ]);
-        return { channels, unread, latest };
+        return { channels: channelList, unread, latest };
       }),
       on('meetings')
         ? this.read('minutes', () =>
@@ -104,11 +113,11 @@ export class ActivityCardService {
     const items: NudgeItem[] = [];
     if (activity) {
       items.push(...eventItems(activity.coming_up, now, timeZone));
-      items.push(...signupItems(activity.needs_you.cards, now, timeZone));
+      items.push(...signupItems(activity.cards, now, timeZone));
       const queue = officerQueueItem(
         {
-          tasks: activity.needs_you.task_confirmations,
-          hours: activity.needs_you.hours_approvals,
+          tasks: activity.task_confirmations,
+          hours: activity.hours_approvals,
         },
         now,
       );

@@ -14,27 +14,38 @@ const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
 function setup(
   options: { chatFails?: boolean; modules?: Record<string, boolean> } = {},
 ) {
-  const activity = {
-    getActivity: jest.fn().mockResolvedValue({
-      coming_up: [
-        {
-          id: 'event-1',
-          name: 'Chapter Meeting',
-          location: null,
-          start_time: at(5 * HOUR),
-          end_time: at(7 * HOUR),
-          attendance: 'optional',
-          point_value: 0,
-          checked_in: null,
-          snoozed_until: null,
-        },
-      ],
-      needs_you: {
-        cards: [],
-        task_confirmations: [],
-        hours_approvals: [{ id: 'h1', created_at: at(-HOUR) }],
+  const sources = {
+    coming_up: [
+      {
+        id: 'event-1',
+        name: 'Chapter Meeting',
+        location: null,
+        start_time: at(5 * HOUR),
+        end_time: at(7 * HOUR),
+        attendance: 'optional',
+        point_value: 0,
+        checked_in: null,
+        snoozed_until: null,
       },
-    }),
+    ],
+    cards: [],
+    task_confirmations: [],
+    hours_approvals: [{ id: 'h1', created_at: at(-HOUR) }],
+  };
+  const activity = {
+    // As the real read does, it reads the chat cards under the channel list
+    // the card hands it.
+    cardSources: jest.fn(
+      async (
+        _chapterId: string,
+        _userId: string,
+        _modules: unknown,
+        sourceOptions: { channels?: () => Promise<unknown> },
+      ) => {
+        await sourceOptions.channels?.();
+        return sources;
+      },
+    ),
   };
   const standing = {
     getStanding: jest.fn().mockResolvedValue({
@@ -90,7 +101,7 @@ function setup(
       timeZone: 'America/New_York',
       now: NOW,
     });
-  return { run, nudges, meetings, standing };
+  return { run, nudges, meetings, standing, activity, chat };
 }
 
 describe('ActivityCardService', () => {
@@ -132,5 +143,17 @@ describe('ActivityCardService', () => {
     expect(standing.getStanding).not.toHaveBeenCalled();
     const [input] = nudges.card.mock.calls[0] as [{ tasksOn: boolean }];
     expect(input.tasksOn).toBe(false);
+  });
+
+  it('reads only the card lists from Activity, and the channel list once', async () => {
+    const { run, activity, chat } = setup();
+    await run();
+    expect(activity.cardSources).toHaveBeenCalledWith(
+      'chapter-1',
+      'user-1',
+      null,
+      expect.objectContaining({ now: NOW }),
+    );
+    expect(chat.getChannels).toHaveBeenCalledTimes(1);
   });
 });
