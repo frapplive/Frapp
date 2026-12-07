@@ -296,19 +296,22 @@ describe('SupabasePointTransactionRepository — findByUser across pages', () =>
 });
 
 describe('SupabasePointTransactionRepository — leaderboard across pages', () => {
-  it('reads every ranked member past the server cap, ties broken by user id', async () => {
+  it('reads every ranked member past the server cap, in rank order', async () => {
     // An unpaged read stops at the cap, and because the board is ranked the
     // members it drops are the lowest scorers, who then show no standing at
-    // all (#1695). Members `2k` and `2k + 1` tie on total and are canned in
-    // reverse id order, so a read that pages without the `user_id` tie-break
-    // hands a pair back swapped.
-    const board = pagedNs('descending').map((n) => ({
+    // all (#1695). Totals rise with the id, so the ranked order is the reverse
+    // of the paging order: a read that returned pages as they came, or ranked
+    // on anything but the total, fails. Members `2k` and `2k + 1` tie, and the
+    // smaller id comes first.
+    const member = (n: number) => ({
       user_id: pagedId('0a', n),
-      total: 10 - Math.floor(n / 2),
-    }));
+      total: Math.floor(n / 2),
+    });
     const harness = createTenantHarness({
       tables: seed(),
-      rpc: { get_points_leaderboard: { data: board } },
+      rpc: {
+        get_points_leaderboard: { data: pagedNs('ascending').map(member) },
+      },
       maxRows: 2,
     });
     const repo = new SupabasePointTransactionRepository(harness.client);
@@ -317,16 +320,29 @@ describe('SupabasePointTransactionRepository — leaderboard across pages', () =
       repo.leaderboard(CHAPTER_A, { since: '2026-01-01T00:00:00.000Z' }),
     );
 
-    expect(rows).toEqual(
-      pagedIds('ascending').map((user_id, n) => ({
-        user_id,
-        total: 10 - Math.floor(n / 2),
-      })),
-    );
+    expect(rows).toEqual([4, 2, 3, 0, 1].map(member));
     expect(harness.rpcCalls[0].args).toEqual({
       p_chapter_id: CHAPTER_A,
       p_since: '2026-01-01T00:00:00.000Z',
       p_until: null,
     });
+  });
+
+  it('reads a board that fits one page in one request', async () => {
+    // Uncounted, the read would end on a second, empty request, and an award
+    // landing between the two could repeat a member.
+    const harness = createTenantHarness({
+      tables: seed(),
+      rpc: {
+        get_points_leaderboard: {
+          data: [{ user_id: USER_SHARED, total: 5 }],
+        },
+      },
+    });
+    const repo = new SupabasePointTransactionRepository(harness.client);
+
+    await repo.leaderboard(CHAPTER_A, {});
+
+    expect(harness.rpcCalls).toHaveLength(1);
   });
 });

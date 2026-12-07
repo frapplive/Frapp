@@ -8,7 +8,7 @@ import {
   ServiceLeaderboardRow,
 } from '#domain/entities/service-entry.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchAllPages, fetchCountedPages } from '../supabase.utils';
+import { fetchCountedPages } from '../supabase.utils';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
 @Injectable()
@@ -79,29 +79,42 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
 
   /**
    * Paged, like the points leaderboard: `max_rows` caps an RPC's result set
-   * with a 200 and no error (#1695). The order is the function's own
-   * (`total_minutes` descending, then name, in Postgres's collation) with
-   * `user_id` last, which the function groups by, so two members sharing a
-   * name and a total can't repeat or vanish at a page boundary.
+   * with a 200 and no error (#1695). Counted, so a board that fits one page is
+   * one statement, with no trailing empty request for an approval to land
+   * before. The order is the function's own (`total_minutes` descending, then
+   * name in Postgres's collation, which a sort here couldn't reproduce) with
+   * `user_id` last, so it is total and two members sharing minutes and a name
+   * can't repeat or vanish at a page boundary. Past one page an approval
+   * landing between pages can still move a member across a boundary; the Map
+   * keeps a repeated member once, and callers sum these rows.
    */
   async leaderboard(
     chapterId: string,
     range: { startDate?: string; endDate?: string },
   ): Promise<ServiceLeaderboardRow[]> {
-    return fetchAllPages<ServiceLeaderboardRow>(
-      (from, to) =>
+    const { rows } = await fetchCountedPages<ServiceLeaderboardRow>(
+      (from, to, withCount) =>
         this.supabase
-          .rpc('get_service_leaderboard', {
-            p_chapter_id: chapterId,
-            p_start_date: range.startDate ?? null,
-            p_end_date: range.endDate ?? null,
-          })
+          .rpc(
+            'get_service_leaderboard',
+            {
+              p_chapter_id: chapterId,
+              p_start_date: range.startDate ?? null,
+              p_end_date: range.endDate ?? null,
+            },
+            withCount ? { count: 'exact' } : undefined,
+          )
           .order('total_minutes', { ascending: false })
           .order('member_name', { ascending: true })
           .order('user_id', { ascending: true })
           .range(from, to),
       { pageSize: 1000 },
     );
+    const byMember = new Map<string, ServiceLeaderboardRow>();
+    for (const row of rows) {
+      if (!byMember.has(row.user_id)) byMember.set(row.user_id, row);
+    }
+    return [...byMember.values()];
   }
 
   /**

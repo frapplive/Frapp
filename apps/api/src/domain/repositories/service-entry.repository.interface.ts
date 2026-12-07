@@ -28,7 +28,8 @@ export interface IServiceEntryRepository {
   /**
    * Chapter-wide leaderboard over APPROVED entries, aggregated by the
    * `get_service_leaderboard` RPC. Ordered by total approved minutes
-   * descending, then member name — the tie-break keeps paging stable.
+   * descending, then member name, then `user_id`: the name alone can repeat,
+   * so `user_id` is what keeps paging stable.
    */
   leaderboard(
     chapterId: string,
