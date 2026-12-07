@@ -1,5 +1,8 @@
 import { type CookieOptions, createServerClient } from "@supabase/ssr";
+import { createRefreshRefusalLogger } from "@repo/observability";
 import { cookies } from "next/headers";
+
+import { reportServerAuthFailure } from "@/lib/sentry/auth-failures";
 
 /**
  * Read Supabase env vars at call time so that modules importing this file do
@@ -23,6 +26,9 @@ export async function createSupabaseServerClient() {
   const cookieStore = await cookies();
 
   return createServerClient(url, anonKey, {
+    // The proxy refreshes first (`proxy.ts`); a refresh refused here instead
+    // is reported the same way (#4438). One logger per client.
+    auth: { debug: createRefreshRefusalLogger({ report: reportServerAuthFailure }) },
     cookies: {
       getAll() {
         return cookieStore.getAll();
