@@ -30,6 +30,7 @@ import {
   notesLookLikeTranscript,
   notesWordCount,
   type MinutesDraftSource,
+  notesSaveStatusLine,
 } from "@repo/validation";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,6 @@ import { ReportAiButton } from "@/components/ai/report-ai";
 import { RecordingUpload } from "@/components/meetings/recording-upload";
 import {
   NoteTakersList,
-  saveStatusLine,
   useNotesAutosave,
 } from "@/components/meetings/note-takers";
 import { cn, getErrorMessage } from "@/lib/utils";
@@ -375,7 +375,7 @@ export function NotesDraftPanel({
     othersWrote: takersWrote,
     recordingReady: transcriptReady,
   });
-  const saving = saveStatusLine(autosave.status);
+  const saving = notesSaveStatusLine(autosave.status);
   const status = problem
     ? { tone: "problem" as const, text: problem }
     : autosave.status === "failed" && saving

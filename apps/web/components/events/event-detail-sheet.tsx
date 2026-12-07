@@ -43,6 +43,7 @@ import {
   useNow,
   useMembers,
 } from "@repo/hooks";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import { statusOf } from "@repo/api-sdk";
 import { useRealtimeTable } from "@/lib/realtime/use-realtime-table";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -82,10 +83,7 @@ import { FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { editTargetOf } from "@/components/events/edit-target";
 import { ATTENDANCE_READ_PERMISSIONS } from "@repo/validation";
-import {
-  EventMinutes,
-  useMeetingsModuleOn,
-} from "@/components/meetings/event-minutes";
+import { EventMinutes } from "@/components/meetings/event-minutes";
 
 type EventRecord = Record<string, unknown>;
 
@@ -148,7 +146,7 @@ export function EventDetailSheet({
   const { confirm, confirmDialog } = useConfirmDialog();
   // With meetings on, the minutes are their own document and this field is
   // the event's notes (`spec/behavior/meetings.md` § Where minutes live).
-  const meetingsOn = useMeetingsModuleOn();
+  const meetingsOn = useMeetingsOn();
   const rolesQuery = useRoles();
   const { toast } = useToast();
   // Edit and Delete are `events:update` and `events:delete` on the server, so

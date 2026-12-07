@@ -155,7 +155,9 @@ vi.mock("@/components/events/event-agenda", () => ({
 // The minutes entry has its own spec (`event-minutes.spec.tsx`).
 vi.mock("@/components/meetings/event-minutes", () => ({
   EventMinutes: () => null,
-  useMeetingsModuleOn: () => false,
+}));
+vi.mock("@repo/hooks/chapter-gates", () => ({
+  useMeetingsOn: () => false,
 }));
 
 vi.mock("@/components/events/attendance-panel", () => ({

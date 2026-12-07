@@ -1,10 +1,10 @@
 /**
- * What Edit details on a meeting's minutes sends to its event
- * (`components/minutes/minutes-details-sheet.tsx`, #5562): only what changed.
+ * What Edit details on a meeting's minutes sends to its event (#5562): only
+ * what changed. One rule for web's dialog and the phone's sheet.
  *
  * Times sent without `timing` make an event timed (`spec/behavior/events.md`
  * § Dates, tentative and on the calendar only, #6098), so a rename of an
- * all-day or time-TBD meeting sends its name alone, and the sheet draws no
+ * all-day or time-TBD meeting sends its name alone, and neither app draws
  * time fields for one: its days are changed in the event's own editor.
  * `MeetingDto` carries no timing fields, so `dated` comes from the event's
  * own read.

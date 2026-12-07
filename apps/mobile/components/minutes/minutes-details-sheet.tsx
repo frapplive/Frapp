@@ -22,9 +22,9 @@ import {
   eventIsDated,
   eventTimingFieldsOf,
   type MeetingType,
+  minutesEventPatch,
 } from "@repo/validation";
 import { WhenRow } from "@/components/events/when-times";
-import { minutesEventPatch } from "@/lib/minutes/minutes-event-edit";
 import { Segmented } from "@/components/segmented";
 import {
   SHEET_STACK_BEHAVIOR,
