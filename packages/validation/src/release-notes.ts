@@ -127,6 +127,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "Suggested tasks on minutes stay in the minutes' order after an officer edits them.",
+      "Chat cards and downloaded reports name a member without a display name instead of leaving a blank.",
     ],
     web: [
       "A thread reply's reminder, link or notification now opens its thread at that reply.",
@@ -134,6 +135,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     phone: [
       "In chat, a tap on a card puts the keyboard away, as a tap on a message does.",
       "A deleted message's push now leaves your notifications when you next open the app.",
+      "In an archived group chat, polls, sign-ups and forms no longer offer taps that can't go through.",
     ],
   },
   {

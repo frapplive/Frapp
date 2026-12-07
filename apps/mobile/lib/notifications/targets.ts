@@ -26,17 +26,29 @@
  * surfaces (`/chat-admin`, `/discord-import`) with no mobile route, so they
  * take the fallback above rather than a guess.
  *
- * ## Why the table is spelled with `pathname:`
+ * ## Where the paths and parameter names come from
  *
- * `lib/routes.spec.ts` is what actually checks route strings against the file
- * tree — typed routes do not bind in CI (its header explains why). It matches
- * double-quoted literals at five syntactic sites, and `pathname: "…"` is one of
- * them. Writing this table as `chat: "/chat-thread"` would compile, ship, and be
- * invisible to that guard, so a later rename would break every chat
- * notification with nothing failing. The shape is load-bearing; do not
+ * A screen the web addresses too (a channel, an event, a prospect, a task's
+ * review or its request for more time) takes its phone pathname and parameter
+ * name from `@repo/validation`'s `WEB_ADDRESSES`, the table a web link tapped
+ * on the phone is opened from (#6191), so a rename there moves both doors at
+ * once. Nothing checks the name a screen reads its parameter under: this
+ * file's spec spells each destination out, so a rename fails it, and whoever
+ * updates it must change the screen too. `lib/links/web-address-link.spec.ts`
+ * checks every one of the table's phone pathnames against the route files.
+ * A thread push (`threadTarget`) still spells `/chat-thread` and its
+ * parameters out, as the link reader's thread does.
+ *
+ * The rest have no web address with a phone screen behind it (`/points`,
+ * `/dues`, `/task-details`, …), so they stay literals here, written as
+ * `pathname: "…"`: `lib/routes.spec.ts` checks route strings against the
+ * file tree by matching double-quoted literals at five syntactic sites, and
+ * `pathname: "…"` is one of them. Writing `points: "/points"` would compile,
+ * ship, and be invisible to that guard, so the shape is load-bearing; do not
  * "simplify" it to bare values.
  */
 import type { Href } from "expo-router";
+import { WEB_ADDRESS_PARAMS, phoneAddressFor } from "@repo/validation";
 import { asRoute, openHref } from "../href";
 import { isRecord, str } from "../more/narrow";
 
@@ -55,18 +67,55 @@ export interface NotificationTarget {
 }
 
 /**
+ * The phone screen a web page's parameter opens, read from `WEB_ADDRESSES`
+ * through the same resolver a tapped web link goes through: its pathname, and
+ * the name that screen reads the parameter as. `alongside` names the other
+ * parameters the address carries with it, which pick the screen too.
+ *
+ * Throws when the table has no such screen, so the drift fails this module's
+ * spec at import rather than sending a member to a screen that can't load.
+ */
+function addressedScreen(
+  webPath: string,
+  webParam: string,
+  ...alongside: string[]
+): { pathname: string; as: string } {
+  // Each value is its own web name, so the phone name it lands under is the
+  // key holding it.
+  const screen = phoneAddressFor(
+    webPath,
+    new URLSearchParams([webParam, ...alongside].map((name) => [name, name])),
+  );
+  const as = screen
+    ? Object.keys(screen.params).find((key) => screen.params[key] === webParam)
+    : undefined;
+  if (!screen || !as) {
+    throw new Error(
+      `WEB_ADDRESSES opens no phone screen for ${webPath}?${webParam}=`,
+    );
+  }
+  return { pathname: screen.pathname, as };
+}
+
+const WEB = WEB_ADDRESS_PARAMS;
+
+/**
  * One row per screen the API emits.
  *
- * `param` is the key to read off the payload's `target`; `as` is what the
- * destination route expects, when the two differ. s07 reads an `id` param
- * (`spec/ui/mobile/screens.md`), while the payload spells it `eventId`.
+ * `param` is the key to read off the payload's `target`, in the server's
+ * vocabulary; `as` is what the destination route expects, when the two
+ * differ. s07 reads an `id` param (`spec/ui/mobile/screens.md`), while the
+ * payload spells it `eventId`.
  */
 const ROUTES: Record<
   string,
   NotificationTarget & { param?: string; as?: string }
 > = {
-  chat: { pathname: "/chat-thread", param: "channelId" },
-  events: { pathname: "/event-details", param: "eventId", as: "id" },
+  chat: { ...addressedScreen("/chat", WEB.chat.channel), param: "channelId" },
+  events: {
+    ...addressedScreen("/events", WEB.events.event),
+    param: "eventId",
+  },
   // The Tasks screen folded into Activity (#5948).
   tasks: { pathname: "/activity" },
   // "Points awarded" and "deducted" open the member's own points (#5950;
@@ -81,8 +130,21 @@ const ROUTES: Record<
   activity: { pathname: "/activity" },
   // A recruitment follow-up or stale alert (#5934): the prospect's screen.
   // A new interest-form submission (#5977): that prospect's screen.
-  rush: { pathname: "/rush-prospect", param: "candidateId" },
+  rush: {
+    ...addressedScreen("/rush", WEB.rush.prospect),
+    param: "candidateId",
+  },
 };
+
+/**
+ * The name a channel reads the message to open at (#4977), as a web link to
+ * one message in a channel hands it over.
+ */
+const CHAT_FOCUS = addressedScreen("/chat", WEB.chat.message, WEB.chat.channel);
+
+/** A task's review, and its request for more time, both in Activity. */
+const TASK_REVIEW = addressedScreen("/activity", WEB.activity.review);
+const TASK_EXTENSION = addressedScreen("/activity", WEB.activity.extension);
 
 /**
  * Where a "minutes posted" push opens (#4312). It is an `events` target that
@@ -107,11 +169,17 @@ const MINUTES: NotificationTarget = { pathname: "/minutes-details" };
  */
 function taskTarget(taskId: string, view: string | null): NotificationTarget {
   if (view === "review") {
-    return { pathname: "/activity", params: { review: taskId } };
+    return {
+      pathname: TASK_REVIEW.pathname,
+      params: { [TASK_REVIEW.as]: taskId },
+    };
   }
   // "Sam asks for more time" (#6096): the request, decided in Activity.
   if (view === "extension") {
-    return { pathname: "/activity", params: { extension: taskId } };
+    return {
+      pathname: TASK_EXTENSION.pathname,
+      params: { [TASK_EXTENSION.as]: taskId },
+    };
   }
   return { pathname: "/task-details", params: { id: taskId } };
 }
@@ -234,7 +302,10 @@ export function resolveNotificationTarget(
   const threadRootId = screen === "chat" ? str(target, "threadRootId") : null;
   if (!threadRootId) {
     return focusMessageId
-      ? { ...resolved, params: { ...resolved.params, focusMessageId } }
+      ? {
+          ...resolved,
+          params: { ...resolved.params, [CHAT_FOCUS.as]: focusMessageId },
+        }
       : resolved;
   }
   return threadTarget(value, threadRootId, focusMessageId);

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { phoneAddressFor } from "@repo/validation";
 import {
   chatChannelIdFrom,
   notificationHref,
@@ -40,6 +41,10 @@ describe("resolveNotificationTarget", () => {
     expect(resolveNotificationTarget(payload({ screen: "activity" }))).toEqual({
       pathname: "/activity",
     });
+    // A recruitment follow-up or interest-form submission (#5934, #5977).
+    expect(
+      resolveNotificationTarget(payload({ screen: "rush", candidateId: "p1" })),
+    ).toEqual({ pathname: "/rush-prospect", params: { candidateId: "p1" } });
   });
 
   it("opens the suggested tasks list for a new batch (#4313)", () => {
@@ -131,6 +136,36 @@ describe("resolveNotificationTarget", () => {
       payload({ screen: "events", eventId: "e9" }),
     );
     expect(target.params).toEqual({ id: "e9" });
+  });
+
+  it("opens the screen a web link to the same record opens (#6191)", () => {
+    // Both doors read one table (`WEB_ADDRESSES`), so they can't drift
+    // apart. A rename there fails the literal destinations in this file.
+    const pairs: [unknown, string, string][] = [
+      [payload({ screen: "chat", channelId: "r1" }), "/chat", "channel=r1"],
+      [
+        payload({ screen: "chat", channelId: "r1" }, { messageId: "m1" }),
+        "/chat",
+        "channel=r1&message=m1",
+      ],
+      [payload({ screen: "events", eventId: "r1" }), "/events", "event=r1"],
+      [payload({ screen: "rush", candidateId: "r1" }), "/rush", "prospect=r1"],
+      [
+        payload({ screen: "tasks", taskId: "r1", view: "review" }),
+        "/activity",
+        "review=r1",
+      ],
+      [
+        payload({ screen: "tasks", taskId: "r1", view: "extension" }),
+        "/activity",
+        "extension=r1",
+      ],
+    ];
+    for (const [data, webPath, query] of pairs) {
+      expect(resolveNotificationTarget(data), `${webPath}?${query}`).toEqual(
+        phoneAddressFor(webPath, query),
+      );
+    }
   });
 
   it("falls back to the notification list rather than guessing", () => {
