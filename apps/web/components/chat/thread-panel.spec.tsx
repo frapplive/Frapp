@@ -201,11 +201,14 @@ function renderPanel(
     beside: boolean;
     askRefusal: (text: string) => string | null;
     onSchedule: (content: string, at: Date) => Promise<void>;
+    blockState: BlockState;
+    maskedRefresh: Map<string, "refreshing" | "failed">;
   }> = {},
 ) {
   const onClose = vi.fn();
   const writes = makeWrites();
   const onUnblock = vi.fn();
+  const onReloadMasked = vi.fn();
   render(
     <ThreadPanel
       channelId="c1"
@@ -215,12 +218,12 @@ function renderPanel(
       nameFor={(id) => names[id] ?? null}
       typistLabelFor={(id) => names[id] ?? null}
       avatarFor={overrides.avatarFor ?? (() => null)}
-      blockState={readyBlocks}
+      blockState={overrides.blockState ?? readyBlocks}
       heldRoot={overrides.heldRoot ?? null}
       writes={writes}
       onUnblock={onUnblock}
-      onReloadMasked={vi.fn()}
-      maskedRefresh={new Map()}
+      onReloadMasked={onReloadMasked}
+      maskedRefresh={overrides.maskedRefresh ?? new Map()}
       canReply={overrides.canReply ?? true}
       canPost={overrides.canPost ?? true}
       onClose={onClose}
@@ -230,7 +233,7 @@ function renderPanel(
       onSchedule={overrides.onSchedule}
     />,
   );
-  return { onClose, writes, onUnblock };
+  return { onClose, writes, onUnblock, onReloadMasked };
 }
 
 describe("ThreadPanel (#3785)", () => {
@@ -632,6 +635,53 @@ describe("ThreadPanel (#3785)", () => {
     expect(
       screen.getByText("Message from a member you blocked"),
     ).toBeInTheDocument();
+  });
+
+  describe("a stale masked copy after an unblock (#4451)", () => {
+    const unblockedBlocks = {
+      status: "ready",
+      ids: new Set(),
+      unblocked: new Set(["blocked"]),
+      cleared: new Set(),
+    } as unknown as BlockState;
+
+    function masked(id: string): ChatMessage {
+      return normalizeRow({
+        id,
+        channel_id: "c1",
+        sender_id: "blocked",
+        kind: "text",
+        content: "",
+        created_at: "2026-11-10T12:00:00.000Z",
+        sender_blocked: true,
+      } as never);
+    }
+
+    it("offers Reload on a reply's tombstone when the re-read failed, and runs it for that member", async () => {
+      thread.messages = [masked("r2")];
+      const { onReloadMasked } = renderPanel({
+        blockState: unblockedBlocks,
+        maskedRefresh: new Map([["blocked", "failed"]]),
+      });
+
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Reload / }),
+      );
+      expect(onReloadMasked).toHaveBeenCalledWith("blocked");
+    });
+
+    it("offers Reload on the parent's tombstone too", async () => {
+      thread.root = masked("root");
+      const { onReloadMasked } = renderPanel({
+        blockState: unblockedBlocks,
+        maskedRefresh: new Map([["blocked", "failed"]]),
+      });
+
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Reload / }),
+      );
+      expect(onReloadMasked).toHaveBeenCalledWith("blocked");
+    });
   });
 
   it("keeps a half-typed reply on Escape, and closes on Escape otherwise", async () => {

@@ -85,6 +85,8 @@ import {
 import {
   CHAT_MESSAGE_QUERY_ROOT,
   chatMessagesKey,
+  chatThreadIds,
+  chatThreadRepliesIds,
   type ChannelCache,
   type RawChatMessage,
   type RawChatMessageAction,
@@ -2075,11 +2077,11 @@ class ChatRealtimeManager {
     });
     for (const [key, data] of threads) {
       if (!data) continue;
-      if (key.length === 5 && key[4] === "replies") {
+      if (chatThreadRepliesIds(key) !== null) {
         this.ctx.queryClient.setQueryData<ChannelCache>(key, (prev) =>
           prev ? updater(prev) : prev,
         );
-      } else if (key.length === 4) {
+      } else if (chatThreadIds(key) !== null) {
         this.ctx.queryClient.setQueryData<ThreadParentRead>(key, (prev) =>
           prev ? patchThreadParent(prev, updater) : prev,
         );

@@ -49,6 +49,8 @@ import {
   CHAT_MESSAGE_QUERY_ROOT,
   chatMessagesChannelId,
   chatMessagesKey,
+  chatThreadIds,
+  chatThreadKey,
   chatThreadRepliesIds,
   chatThreadRepliesKey,
   type ChannelCache,
@@ -882,6 +884,21 @@ function maskedSourceOf(
   return null;
 }
 
+/** The part of a thread's parent read (`ThreadMeta`) the re-read touches. */
+interface ThreadParentData {
+  root?: RawChatMessage;
+}
+
+/**
+ * A parent the server served masked for `senderId`: their own message, or a
+ * forward of theirs. A REST read, so its `sender_blocked` is a verdict.
+ */
+function parentMaskedFrom(root: RawChatMessage, senderId: string): boolean {
+  if (root.sender_id === senderId && root.sender_blocked === true) return true;
+  const copy = root.forwarded_from;
+  return copy?.sender_id === senderId && copy.sender_blocked === true;
+}
+
 /** Waits between attempts of one thread's re-read: two retries, then give up. */
 export const MASKED_REFRESH_RETRY_DELAYS_MS: readonly number[] = [1_000, 3_000];
 
@@ -908,7 +925,9 @@ function wait(ms: number): Promise<void> {
  * thread's own route. A reply never sits in its channel's timeline, so the
  * timeline's read can't bring it back, and the thread's gap read
  * (`backfillThreadReplies`) asks only for replies newer than the newest it
- * holds.
+ * holds. A message thread's parent, read beside it (`chatThreadKey`), is read
+ * again too when it is a masked copy, since a panel draws it from there while
+ * the timeline doesn't hold it.
  *
  * Only threads that hold a masked copy from this member are read. Reading
  * back to the oldest copy, not just the newest page, is what older history
@@ -955,11 +974,71 @@ export async function refreshMaskedCopies(
     .filter((source): source is MaskedSource => source !== null)
     .filter(holdsMaskedCopy);
 
-  if (sources.length === 0) {
+  // Every open thread's parent, read beside the thread (`chatThreadKey`): a
+  // panel draws it from there while the timeline doesn't hold it (opened from
+  // search, a bookmark, Activity, or older than the loaded pages), and the
+  // server masks it there as anywhere else.
+  const parents = queryClient
+    .getQueryCache()
+    .findAll({ queryKey: [CHAT_MESSAGE_QUERY_ROOT] })
+    .map((query) => chatThreadIds(query.queryKey))
+    .filter((ids): ids is { channelId: string; rootId: string } => !!ids)
+    .filter((ids) => holdsMaskedParent(ids));
+
+  function holdsMaskedParent(ids: { channelId: string; rootId: string }) {
+    const meta = queryClient.getQueryData<ThreadParentData>(
+      chatThreadKey(ids.channelId, ids.rootId),
+    );
+    return !!meta?.root && parentMaskedFrom(meta.root, userId);
+  }
+
+  if (sources.length === 0 && parents.length === 0) {
     maskedRefresh.set(userId, null);
     return true;
   }
   maskedRefresh.set(userId, "refreshing");
+
+  /**
+   * One thread's parent read again, swapped in only while the cache still
+   * holds the masked copy, keeping the parent's reactions read beside it.
+   */
+  async function readMaskedParent(ids: {
+    channelId: string;
+    rootId: string;
+  }): Promise<boolean> {
+    try {
+      const result = await client.GET("/v1/channels/{id}/threads/{rootId}", {
+        params: { path: { id: ids.channelId, rootId: ids.rootId } },
+      });
+      const fresh = (result.data as { root?: RawChatMessage } | undefined)
+        ?.root;
+      if (!result.response.ok || !fresh) return false;
+      queryClient.setQueryData<ThreadParentData>(
+        chatThreadKey(ids.channelId, ids.rootId),
+        (current) =>
+          current?.root && parentMaskedFrom(current.root, userId)
+            ? { ...current, root: fresh }
+            : current,
+      );
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** `run` tried up to `1 + retryDelaysMs.length` times, while `holds`. */
+  async function withRetries(
+    run: () => Promise<boolean>,
+    holds: () => boolean,
+  ): Promise<boolean> {
+    for (let attempt = 0; ; attempt += 1) {
+      if (await run()) return true;
+      const delay = retryDelaysMs[attempt];
+      if (delay === undefined) return false;
+      await wait(delay);
+      if (!holds()) return true;
+    }
+  }
 
   /**
    * One thread's read, newest page back to its oldest masked copy, folded in
@@ -1030,20 +1109,23 @@ export async function refreshMaskedCopies(
     }
   }
 
-  const results = await Promise.all(
-    sources.map(async (source) => {
+  const results = await Promise.all([
+    ...sources.map((source) => {
       const read: { before?: string; pages: number; reachedTime?: number } = {
         pages: 0,
       };
-      for (let attempt = 0; ; attempt += 1) {
-        if (await readMaskedRange(source, read)) return true;
-        const delay = retryDelaysMs[attempt];
-        if (delay === undefined) return false;
-        await wait(delay);
-        if (!holdsMaskedCopy(source)) return true;
-      }
+      return withRetries(
+        () => readMaskedRange(source, read),
+        () => holdsMaskedCopy(source),
+      );
     }),
-  );
+    ...parents.map((ids) =>
+      withRetries(
+        () => readMaskedParent(ids),
+        () => holdsMaskedParent(ids),
+      ),
+    ),
+  ]);
 
   const landed = results.every(Boolean);
   maskedRefresh.set(userId, landed ? null : "failed");

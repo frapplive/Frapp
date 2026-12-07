@@ -12,6 +12,7 @@ import {
 import { emptyCache, mergeServerRow } from "./cache";
 import {
   chatMessagesKey,
+  chatThreadIds,
   chatThreadKey,
   chatThreadRepliesIds,
   chatThreadRepliesKey,
@@ -299,10 +300,43 @@ describe("refreshMaskedCopies — thread replies (#4451)", () => {
     expect(maskedRefresh.snapshot().get(BLOCKED)).toBe("failed");
   });
 
-  it("leaves the thread's parent key alone", async () => {
+  it("re-reads a thread's masked parent and keeps its reactions", async () => {
+    const queryClient = new QueryClient();
+    const actions = [{ id: "a1" }];
+    queryClient.setQueryData(chatThreadKey("chan-1", ROOT), {
+      root: restRow("m1", BLOCKED, { sender_blocked: true, content: "" }),
+      follow_state: "following",
+      root_actions: actions,
+    });
+    api.GET.mockResolvedValue({
+      data: {
+        root: restRow("m1", BLOCKED, { content: "the parent" }),
+        follow_state: "following",
+      },
+      response: new Response(null, { status: 200 }),
+    });
+
+    await expect(
+      refreshMaskedCopies(queryClient, api as never, BLOCKED, []),
+    ).resolves.toBe(true);
+
+    expect(api.GET).toHaveBeenCalledWith(
+      "/v1/channels/{id}/threads/{rootId}",
+      { params: { path: { id: "chan-1", rootId: ROOT } } },
+    );
+    const meta = queryClient.getQueryData<{
+      root: RawChatMessage;
+      root_actions: unknown;
+    }>(chatThreadKey("chan-1", ROOT))!;
+    expect(meta.root.content).toBe("the parent");
+    expect(meta.root.sender_blocked).toBe(false);
+    expect(meta.root_actions).toBe(actions);
+  });
+
+  it("leaves a parent from someone else alone", async () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData(chatThreadKey("chan-1", ROOT), {
-      root: restRow("m1", BLOCKED, { sender_blocked: true }),
+      root: restRow("m1", FRIEND, { sender_blocked: false }),
     });
 
     await expect(
@@ -310,16 +344,37 @@ describe("refreshMaskedCopies — thread replies (#4451)", () => {
     ).resolves.toBe(true);
     expect(api.GET).not.toHaveBeenCalled();
   });
+
+  it("records a failed parent read so its tombstone offers Reload", async () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(chatThreadKey("chan-1", ROOT), {
+      root: restRow("m1", BLOCKED, { sender_blocked: true }),
+    });
+    api.GET.mockResolvedValue({
+      data: undefined,
+      response: new Response(null, { status: 503 }),
+    });
+
+    await expect(
+      refreshMaskedCopies(queryClient, api as never, BLOCKED, []),
+    ).resolves.toBe(false);
+    expect(maskedRefresh.snapshot().get(BLOCKED)).toBe("failed");
+  });
 });
 
-describe("chatThreadRepliesIds", () => {
-  it("reads only a thread replies key", () => {
+describe("chatThreadRepliesIds / chatThreadIds", () => {
+  it("reads only its own key", () => {
     expect(chatThreadRepliesIds(chatThreadRepliesKey("c", "r"))).toEqual({
       channelId: "c",
       rootId: "r",
     });
     expect(chatThreadRepliesIds(chatThreadKey("c", "r"))).toBeNull();
     expect(chatThreadRepliesIds(chatMessagesKey("c"))).toBeNull();
+    expect(chatThreadIds(chatThreadKey("c", "r"))).toEqual({
+      channelId: "c",
+      rootId: "r",
+    });
+    expect(chatThreadIds(chatThreadRepliesKey("c", "r"))).toBeNull();
     expect(
       chatThreadRepliesIds([...chatThreadRepliesKey("c", "r"), "x"]),
     ).toBeNull();

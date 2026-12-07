@@ -61,6 +61,23 @@ export function chatThreadRepliesKey(channelId: string, rootId: string) {
 }
 
 /**
+ * The channel and parent in a `chatThreadKey`, or `null` for any other key.
+ * The one test of that key's shape.
+ */
+export function chatThreadIds(
+  queryKey: readonly unknown[],
+): { channelId: string; rootId: string } | null {
+  const [root, channelId, thread, rootId] = queryKey;
+  return root === CHAT_MESSAGE_QUERY_ROOT &&
+    typeof channelId === "string" &&
+    thread === "thread" &&
+    typeof rootId === "string" &&
+    queryKey.length === 4
+    ? { channelId, rootId }
+    : null;
+}
+
+/**
  * The channel and parent in a `chatThreadRepliesKey`, or `null` for any other
  * key. The one test of that key's shape, as `chatMessagesChannelId` is for the
  * timeline's.
