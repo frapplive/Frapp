@@ -13,7 +13,7 @@ import {
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAgendaSuggestion } from '#domain/entities/event-agenda-suggestion.entity';
-import type { Meeting } from '#domain/entities/meeting.entity';
+import type { MeetingWithoutTranscript } from '#domain/entities/meeting.entity';
 import {
   CHAPTER_REPOSITORY,
   type IChapterRepository,
@@ -94,7 +94,7 @@ interface Context {
   /** `audienceKey(event)`: rows written for another audience aren't read. */
   audience: string;
   /** Same-audience posted minutes this member may read, newest first. */
-  earlier: Meeting[];
+  earlier: MeetingWithoutTranscript[];
   /** Each of those minutes' own meeting, by the minutes' id. */
   earlierEvents: Map<string, Event>;
   /** The member's time zone, for the days the model is told. */
@@ -719,7 +719,7 @@ export function examplesOf(
   return { added: pick('added'), dismissed: pick('dismissed') };
 }
 
-function sourceOf(row: Meeting): AgendaSourceMinutes {
+function sourceOf(row: MeetingWithoutTranscript): AgendaSourceMinutes {
   return {
     id: row.id,
     event_name: row.event_name,

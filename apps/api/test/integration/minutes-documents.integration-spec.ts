@@ -320,7 +320,7 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
     expect(await rowsOf(meetingId)).toHaveLength(1);
   });
 
-  it('reads posted minutes for a Documents list without their transcripts', async () => {
+  it('reads posted minutes for a Documents list, and earlier and latest minutes, without their transcripts', async () => {
     const eventId = await addEvent('Officer retreat', 8);
     const meetingId = await addMinutes(eventId, 'Officer retreat', 'posted');
     assertOk(
@@ -338,6 +338,25 @@ describeIntegration('Posted minutes filed as documents (#5949)', () => {
     ]);
     expect(summary).toMatchObject({ id: meetingId, has_transcript: true });
     expect('transcript' in summary).toBe(false);
+    // Earlier minutes, read on every open of an upcoming meeting (#5549).
+    const earlier = await meetings.findPostedBefore(
+      chapterId,
+      new Date(START + WEEK).toISOString(),
+      'chapter',
+      25,
+    );
+    const read = earlier.find((row) => row.id === meetingId);
+    expect(read).toMatchObject({ id: meetingId, status: 'posted' });
+    expect(read && 'transcript' in read).toBe(false);
+    // And the newest minutes Ask and the Activity card read on every open.
+    const recent = await meetings.findPostedSince(
+      chapterId,
+      new Date(START - WEEK).toISOString(),
+      25,
+    );
+    const latest = recent.find((row) => row.id === meetingId);
+    expect(latest).toMatchObject({ id: meetingId, status: 'posted' });
+    expect(latest && 'transcript' in latest).toBe(false);
   });
 
   it('refuses a row that is both a file and minutes, and a second row for one meeting', async () => {
