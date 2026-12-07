@@ -269,6 +269,9 @@ export * from "./point-history";
 export * from "./profile-copy";
 export * from "./profile-correction";
 export * from "./push-action-categories";
+// The rank rules (who reaches which role and tier), enforced by the API and
+// predicted by both apps from this one copy (#5881).
+export * from "./rank-reach";
 // Mentioning a record in chat with `+`: every kind's token and picks (#6843).
 export * from "./record-mention";
 // Event recurrence: the repeat-rule format the DTOs validate against, the
@@ -312,9 +315,6 @@ export * from "./repeat-draft";
 // Giving a member a role: the "hold what you give" rule and its refusal
 // codes, shared by the API and both apps (#5730).
 export * from "./role-assignment";
-// The rank rules (who reaches which role and tier), enforced by the API and
-// predicted by both apps from this one copy (#5881).
-export * from "./rank-reach";
 export * from "./role-colors";
 export * from "./role-hues";
 export * from "./role-rank";
