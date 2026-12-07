@@ -106,8 +106,8 @@ export interface OutboxRow {
   status: OutboxStatus;
   lastError?: string;
   /**
-   * A failed row the server refused for a reason a resend can't change
-   * (#5448), so a reload restores it with Discard and no Retry.
+   * A failed row the server refused because its module is off (#5448), so a
+   * reload restores it with Discard and no Retry.
    */
   final?: boolean;
 }
@@ -124,7 +124,7 @@ export interface OutboxStore {
   enqueue(row: NewOutboxRow): Promise<OutboxRow>;
   dequeue(clientId: string): Promise<void>;
   requeue(clientId: string): Promise<void>;
-  /** `final`: a resend can't succeed, so the row offers only Discard (#5448). */
+  /** `final`: refused because its module is off, so only Discard (#5448). */
   markFailed(
     clientId: string,
     error: string,

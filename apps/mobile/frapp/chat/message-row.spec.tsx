@@ -180,6 +180,39 @@ describe("a message on the phone, in the new look", () => {
     tree = undefined;
   });
 
+  it("says why and offers only Delete when its module is off (#5448)", () => {
+    const reason =
+      "Polls are turned off for your chapter right now. An officer can turn them back on.";
+    const flat = JSON.stringify(
+      draw(
+        message("Formal venue?", {
+          sender_id: "u2",
+          _status: "failed",
+          _error: reason,
+          _final: true,
+        }),
+      ).toJSON(),
+    );
+    expect(flat).toContain(reason);
+    expect(flat).not.toContain('"Retry"');
+    expect(flat).toContain('"Delete"');
+  });
+
+  it("offers Retry and Delete under Not sent on any other failure", () => {
+    const flat = JSON.stringify(
+      draw(
+        message("Formal venue?", {
+          sender_id: "u2",
+          _status: "failed",
+          _error: "Offline",
+        }),
+      ).toJSON(),
+    );
+    expect(flat).toContain('"Not sent"');
+    expect(flat).toContain('"Retry"');
+    expect(flat).toContain('"Delete"');
+  });
+
   it("draws bold, italic and both together in the face that carries them", () => {
     const drawn = draw(message("**loud** *slanted* ***both*** plain"));
     expect(styleOf(drawn, "loud").fontFamily).toBe(font.bold);

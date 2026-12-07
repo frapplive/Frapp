@@ -37,6 +37,7 @@ import {
 import { OUTBOX_ANALYTICS_EVENTS } from "./outbox-analytics";
 import {
   assertContentFreeProperties,
+  MODULE_OFF_COPY,
   moduleDisabledMessage,
   SERVER_BUSY_COPY,
 } from "@repo/validation";
@@ -1578,6 +1579,11 @@ describe("hydrateOutboxIntoCache — recorded notices (#1789)", () => {
       { lastError: POLLS_OFF_COPY },
       true,
     ],
+    [
+      "a dues card an older build saved with the module-off copy",
+      { kind: "dues", lastError: MODULE_OFF_COPY },
+      true,
+    ],
     ["an ordinary refusal", { lastError: "Try again in a moment." }, false],
   ])(
     "restores a failed row, %s, with Retry only when a resend can work (#5448)",
@@ -2365,7 +2371,7 @@ describe("classifyChatError", () => {
     ["its code", { code: "chapter.module.disabled", message: "Forbidden" }],
     ["the guard's sentence", { message: moduleDisabledMessage("dues") }],
   ])(
-    "reads a module-off 403 by %s as final: a resend can't succeed (#5448)",
+    "reads a module-off 403 by %s as final: Discard only (#5448)",
     (_label, body) => {
       expect(classifyChatError({ statusCode: 403, ...body })).toMatchObject({
         terminal: true,
@@ -2374,6 +2380,16 @@ describe("classifyChatError", () => {
       });
     },
   );
+
+  it("words a module-off 403 that lost its sentence as the module being off, not the member's role", () => {
+    expect(
+      classifyChatError({
+        statusCode: 403,
+        code: "chapter.module.disabled",
+        message: "Forbidden",
+      }).message,
+    ).toBe(MODULE_OFF_COPY);
+  });
 
   it("keeps a permission 403 and a module sentence on another status retryable", () => {
     expect(

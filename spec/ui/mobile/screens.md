@@ -329,7 +329,7 @@ Find a time opens `new-find-time-sheet.tsx` (`components/chat/use-composer-plus.
 A lost answer, or a card that didn't post, says so in an alert.
 
 **Polls are made here too** (#3701): Poll opens the New poll sheet (`components/chat/new-poll-sheet.tsx`, on the s19 chrome): a question, two to ten options with add, remove and move up or down, and More options for when voting closes (1 hour, 1 day by default as on web's `/poll`, 3 days or 1 week, and **Doesn't close** for a member who holds `polls:create`: [`polls.md`](../../behavior/polls.md), #3896) and an **Allow more than one choice** toggle (#3793).
-It posts the same `kind: "poll"` card web's `/poll` does (`buildPollMessage` in `@repo/chat-core/polls`, sent by chat-core's `postPoll`), through the outbox like any message, so it queues offline and a refusal is the card's own failed row with Retry and Discard.
+It posts the same `kind: "poll"` card web's `/poll` does (`buildPollMessage` in `@repo/chat-core/polls`, sent by chat-core's `postPoll`), through the outbox like any message, so it queues offline and a refusal is the card's own failed row with Retry and Discard, or Discard alone, with the reason, when Polls is off ([`message-delivery.md`](../resilience/message-delivery.md), #5448).
 Its creator, or a member who holds `channels:manage`, can close it early from the card, after a confirmation ([`polls.md`](../../behavior/polls.md), Closing a chat-card poll early, #3794, #4046).
 
 **The header names the conversation**: `#name` for a channel, the other member for a DM (`displayChannelName`, as on s04), with a chapter channel's description on a muted line under it (a DM has none).

@@ -253,7 +253,7 @@ export const MessageRow = memo(function MessageRow({
           ? message._error
           : MESSAGE_WORDS.notSent}
       </Text>
-      {/* A refusal a resend can't change keeps only Discard (#5448). */}
+      {/* Refused because its module is off: only Discard (#5448). */}
       {message._final ? null : (
         <Pressable
           accessibilityRole="button"

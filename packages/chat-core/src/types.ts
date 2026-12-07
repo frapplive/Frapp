@@ -446,8 +446,9 @@ export interface ChatMessage {
   _status: MessageStatus;
   _error?: string;
   /**
-   * On a `failed` row only: the server refused it for a reason a resend
-   * can't change, such as a `/poll` while the chapter has Polls off (#5448).
+   * On a `failed` row only: the server refused it because its module is off,
+   * such as a `/poll` while the chapter has Polls off (#5448), so a resend
+   * fails until an officer turns it back on.
    * Every failed-row renderer offers Discard and no Retry for it.
    */
   _final?: boolean;

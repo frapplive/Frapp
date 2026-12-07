@@ -262,7 +262,7 @@ function SentMessage({
                 ? message._error
                 : MESSAGE_WORDS.notSent}
             </span>
-            {/* A refusal a resend can't change keeps only Discard (#5448). */}
+            {/* Refused because its module is off: only Discard (#5448). */}
             {message._final ? null : (
               <Button
                 size="small"

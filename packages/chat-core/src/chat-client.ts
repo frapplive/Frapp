@@ -23,6 +23,8 @@ import {
   CHAT_MUTED_REFUSAL,
   CHAT_TIMED_OUT_CODE,
   CHAT_TIMED_OUT_REFUSAL,
+  MODULE_DISABLED_CODE,
+  MODULE_OFF_COPY,
   MY_CHAT_TIMEOUT_QUERY_ROOT,
   moduleRefusalFromServerMessage,
   type ChatMessageFlag,
@@ -289,12 +291,16 @@ export function classifyChatError(error: unknown): {
   /** A busy server's 429 (`isServerBusy`); `message` then says so. */
   busy: boolean;
   /**
-   * The server refused the message for a reason a resend can't change: the
-   * module its kind belongs to is turned off for the chapter (a `/poll` while
-   * Polls is off, #5448). The failed row offers Discard, not Retry.
+   * The server refused the message because the module its kind belongs to is
+   * turned off for the chapter (a `/poll` while Polls is off, #5448), so a
+   * resend fails until an officer turns it back on. The failed row offers
+   * Discard, not Retry.
    */
   final: boolean;
 } {
+  // `final` is honest only while the module stays off: once an officer turns
+  // it back on a resend would post. #5448 chose Discard over a Retry that
+  // fails every time until then; the member composes it again afterwards.
   if (!error) {
     return {
       terminal: false,
@@ -347,7 +353,14 @@ export function classifyChatError(error: unknown): {
   // API is full) is nobody's pace: it reads as busy on every chat write.
   const busy =
     status === 429 && isServerBusy({ statusCode: 429, message: reason });
-  const message = busy ? SERVER_BUSY_COPY : chatRefusalCopy(reason, status);
+  const final = status === 403 && isModuleGateRefusal(error, reason);
+  // A body that kept the gate's code but lost its sentence still reads as the
+  // module being off, never as the 403's "Your role can't do this".
+  const message = busy
+    ? SERVER_BUSY_COPY
+    : final && moduleRefusalFromServerMessage(reason) === null
+      ? MODULE_OFF_COPY
+      : chatRefusalCopy(reason, status);
   const terminal =
     typeof status === "number" && isDefinitiveClientError(status);
   return {
@@ -355,12 +368,9 @@ export function classifyChatError(error: unknown): {
     status,
     message,
     busy,
-    final: status === 403 && isModuleGateRefusal(error, reason),
+    final,
   };
 }
-
-/** The module gate's code (`module-gate.ts` in the API). */
-const MODULE_DISABLED_CODE = "chapter.module.disabled";
 
 /**
  * The module gate refused this (#5448): by its code, or, for a body that lost
@@ -375,15 +385,18 @@ function isModuleGateRefusal(error: unknown, reason: string | null): boolean {
 }
 
 /**
- * Whether a failed row restored from the outbox is one a resend can't fix.
+ * Whether a failed row restored from the outbox was refused by a module gate.
  * A row this build failed carries `final`; one an older build failed carries
- * only its sentence, the guard's own or the polls-off copy it became.
+ * only its sentence: the guard's own, or the copy it became (the polls-off
+ * row, or the shared module-off row for Dues and Find a time).
  */
 function isFinalOutboxRow(row: OutboxRow): boolean {
   if (row.final === true) return true;
   const error = row.lastError ?? null;
   return (
-    error === POLLS_OFF_COPY || moduleRefusalFromServerMessage(error) !== null
+    error === POLLS_OFF_COPY ||
+    error === MODULE_OFF_COPY ||
+    moduleRefusalFromServerMessage(error) !== null
   );
 }
 

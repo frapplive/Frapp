@@ -1610,7 +1610,7 @@ export function MessageItem({
       {isFailed ? (
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-caption text-destructive-text">
           <span>{message._error ?? "Send failed"}</span>
-          {/* A refusal a resend can't change keeps only Discard (#5448). */}
+          {/* Refused because its module is off: only Discard (#5448). */}
           {onRetry && !message._final ? (
             <button
               type="button"

@@ -38,7 +38,7 @@ export const RECORDED_NOTE =
 export type DeliveryChrome =
   | { status: "pending" }
   | { status: "confirmed" }
-  /** `retryable` false: a resend can't succeed, so only Discard (#5448). */
+  /** `retryable` false: refused because its module is off, so only Discard (#5448). */
   | { status: "failed"; error: string; retryable: boolean }
   | { status: "unconfirmed"; note: string }
   | { status: "recorded"; note: string };

@@ -31,12 +31,14 @@ Chat messages are the most latency-sensitive and loss-sensitive data in the app.
 | UNCONFIRMED | Neutral note + "outcome unknown" — **never red** | [Retry] only — **never Delete** |
 | RECORDED | Neutral note — write committed, chat card missing — **never red** | None — **never Retry, never Delete** |
 
-A `FAILED` row is **final** when the server refused it for a reason a resend
-can't change: the module its kind belongs to is turned off (a `/poll` while
-Polls is off, a dues card or a Find a time while Dues or Events is off). It
-shows the reason and offers Discard with no Retry, on web and mobile, and keeps
-that after a reload (`classifyChatError`'s `final`, the row's `_final` and the
-outbox row's `final` in `@repo/chat-core`, #5448).
+A `FAILED` row is **final** when the module gate refused it: the module its
+kind belongs to is turned off (a `/poll` while Polls is off, a dues card or a
+Find a time while Dues or Events is off). It shows the reason and offers
+Discard with no Retry, on web and mobile, and keeps that after a reload
+(`classifyChatError`'s `final`, the row's `_final` and the outbox row's
+`final` in `@repo/chat-core`, #5448). A resend would post once an officer
+turned the module back on, but until then every Retry fails the same way, so
+the member discards it and composes it again afterwards.
 
 `UNCONFIRMED` and `RECORDED` are the two rows in this table where the action
 column is a safety rule rather than a convenience.

@@ -12,7 +12,10 @@
 import { askPostRefusalCopy } from "./ask-post";
 import { ARCHIVED_CHANNEL_REFUSAL } from "./chat-archive";
 import { AUDIT_LOG_READ_ONLY_REFUSAL } from "./chat-audit-log";
-import { moduleRefusalFromServerMessage } from "./module-refusal";
+import {
+  MODULE_DISABLED_CODE,
+  moduleRefusalFromServerMessage,
+} from "./module-refusal";
 import {
   ROLE_ASSIGN_OUT_OF_REACH_CODE,
   ROLE_ASSIGN_PERMISSION_NOT_HELD_CODE,
@@ -39,7 +42,8 @@ export const SERVER_BUSY_COPY =
 
 export const OFFLINE_COPY =
   "Couldn't reach Frapp. Check your connection and try again.";
-const MODULE_OFF =
+/** A module gate's refusal, for any module without copy of its own. */
+export const MODULE_OFF_COPY =
   "That part of Frapp is turned off for your chapter right now. An officer can turn it back on.";
 const SUBSCRIPTION_LAPSED =
   "Your chapter's subscription isn't active, so this can't be saved. An officer can sort this out for the chapter.";
@@ -70,7 +74,7 @@ export function refusalCopy(refusal: {
   const { status, message } = refusal;
   if (!message) return null;
   if (status === 403 && moduleRefusalFromServerMessage(message)) {
-    return MODULE_OFF;
+    return MODULE_OFF_COPY;
   }
   if (status === 403 && subscriptionRefusalFromServerMessage(message)) {
     return SUBSCRIPTION_LAPSED;
@@ -80,7 +84,7 @@ export function refusalCopy(refusal: {
 
 export function copyForErrorCode(code: string | null): string | null {
   if (!code) return null;
-  if (code === "chapter.module.disabled") return MODULE_OFF;
+  if (code === MODULE_DISABLED_CODE) return MODULE_OFF_COPY;
   if (code.startsWith("chapter.subscription.")) return SUBSCRIPTION_LAPSED;
   if (code.startsWith("chapter.context.")) {
     return "Your chapter changed in another tab. Refresh and try again.";
