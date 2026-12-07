@@ -514,6 +514,19 @@ describe("createRefreshRefusalLogger (#4438)", () => {
     expect(inputs[0]!.screen).toBe("unknown");
   });
 
+  it("names session_not_found for auth-js's code-less missing-session error, so it counts at info", () => {
+    const { log, inputs } = watch();
+    const missing = Object.assign(new Error("Auth session missing!"), {
+      name: "AuthSessionMissingError",
+      status: 400,
+      code: undefined,
+    });
+    log(PREFIX, "#_callRefreshToken()", "error", missing);
+    log(PREFIX, "#_removeSession()");
+    expect(inputs[0]!.code).toBe("session_not_found");
+    expect(buildAuthFailureReport(inputs[0]!)!.level).toBe("info");
+  });
+
   it("ignores a refusal that kept the session (access token still valid)", () => {
     const { log, inputs } = watch();
     log(PREFIX, "#_callRefreshToken()", "error", authApiError("refresh_token_already_used", 400));

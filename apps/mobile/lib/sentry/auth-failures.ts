@@ -30,7 +30,7 @@ export function reportAuthFailure(input: AuthFailureInput): void {
 /**
  * The auth client's `debug` logger: reports a background token refresh Auth
  * refused, which signed the phone out (#4438), and drops every other debug
- * line. Set once in `lib/supabase.ts`. It names no screen: the refresh runs
- * on a timer and on return to the foreground, not from one.
+ * line. Set once in `lib/supabase.ts`. It names no screen: most refreshes run
+ * on a timer or on return to the foreground, not from one.
  */
 export const logAuthClientDebug = createRefreshRefusalLogger({ report });

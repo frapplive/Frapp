@@ -101,8 +101,8 @@ type AuthFailureFlow =
   /** A session the API stopped accepting, read back from Auth before signing out. */
   | "session_check"
   /**
-   * supabase-js's own background refresh, refused by Auth, which signed the
-   * device out (#4438). See {@link createRefreshRefusalLogger}.
+   * A token refresh Auth refused, which signed the device out (#4438). See
+   * {@link createRefreshRefusalLogger}.
    */
   | "token_refresh";
 
@@ -376,45 +376,62 @@ function fieldOf(value: unknown, field: string): unknown {
 
 /**
  * auth-js's debug tags that {@link createRefreshRefusalLogger} reads. They are
- * the SDK's own log lines, not an API, so each app's client spec runs the
- * installed auth-js against a refused refresh and fails if they move.
+ * the SDK's own log lines, not an API, so
+ * `apps/web/lib/supabase/refresh-refusal.spec.ts` runs the installed auth-js
+ * against a refused refresh and fails if they move. Both apps resolve the one
+ * hoisted auth-js, so that spec covers the phone's too.
  */
 const REFRESH_TAG = "#_callRefreshToken()";
 const REMOVE_SESSION_TAG = "#_removeSession()";
+/** GoTrue's code for a session it no longer has, which `AuthSessionMissingError` drops. */
+const SESSION_MISSING_CODE = "session_not_found";
 
 export interface RefreshRefusalLoggerOptions {
-  /** The app's bound reporter (`reportAuthFailure`). */
+  /** The app's bound reporter (`reportAuthFailure`, or the server's). */
   readonly report: AuthFailureReporter;
   /** The route the member is on when it happens, if the app can read one. */
   readonly screen?: () => string;
 }
 
 /**
- * The auth client's `debug` logger, which reports a background token refresh
- * that Auth refused and that signed the device out (#4438), as
- * `token_refresh`.
+ * The auth client's `debug` logger, which reports a token refresh that Auth
+ * refused and that signed the device out (#4438), as `token_refresh`. Most
+ * are supabase-js's own (the auto-refresh timer, the recovery on start or on
+ * return to the foreground, `getSession` on an expired session); a refresh
+ * the app asked for that ended the session the same way (`refreshSession`
+ * after a chapter change) is the same sign-out and counts too.
  *
- * supabase-js gives no other way to see one. Its auto-refresh catches
- * GoTrue's refusal (`refresh_token_not_found`, `refresh_token_already_used`,
- * `user_not_found` for an account deleted elsewhere), clears the session and
- * emits `SIGNED_OUT` with no error, which reads exactly like the member
- * signing out. The one place the error surfaces is the debug log: with
- * `debug` set to a function, auth-js calls it with `(prefix, tag, ...args)`
- * for every step, and a failed refresh logs `(prefix,
- * "#_callRefreshToken()", "error", error)`.
+ * supabase-js gives no other way to see one. It catches GoTrue's refusal
+ * (`refresh_token_not_found`, `refresh_token_already_used`, `user_not_found`
+ * for an account deleted elsewhere), clears the session and emits
+ * `SIGNED_OUT` with no error, which reads exactly like the member signing
+ * out. The one place the error surfaces is the debug log: with `debug` set to
+ * a function, auth-js calls it with `(prefix, tag, ...args)` for every step,
+ * and a failed refresh logs `(prefix, "#_callRefreshToken()", "error",
+ * error)`.
  *
  * Only a refusal that ended the session is reported: the refresh's error,
  * followed by `#_removeSession()` before that refresh logs its next line.
  * - A refusal while the access token is still valid keeps the session (auth-js
  *   logs "preserving session" and nothing is removed), so it is not reported;
  *   the next refresh after the token expires is.
- * - A dropped connection (`AuthRetryableFetchError`) never removes the session.
+ * - A dropped connection or a 5xx (`AuthRetryableFetchError`) never removes
+ *   the session.
  * - A sign-out with no refusal behind it, this tab's or another's (which
  *   reaches this one as a broadcast), has no refresh error waiting, so it is
  *   never reported.
+ * - `AuthSessionMissingError`, auth-js's form of GoTrue's
+ *   `session_not_found`, carries no code, so it is reported under that code.
  *
- * Every other debug line is ignored without being read; some carry the
- * session, and none of it is kept or sent. Never throws.
+ * Which call started a refresh can't be told from the log: auth-js's default
+ * path takes no lock, so its steps can overlap. So a mobile deep link whose
+ * expired token `setSession` failed to refresh, from a device with no session
+ * of its own, is reported here and as `auth_callback` (email links have been
+ * codes since #6134, so only a transition-era link can do it).
+ *
+ * Every other debug line is ignored
+ * without being read; some carry the session, and none of it is kept or
+ * sent. Never throws.
  */
 export function createRefreshRefusalLogger(
   options: RefreshRefusalLoggerOptions,
@@ -434,6 +451,10 @@ export function createRefreshRefusalLogger(
         flow: "token_refresh",
         screen: options.screen?.() ?? UNKNOWN_SCREEN,
         error: cause,
+        code:
+          fieldOf(cause, "name") === "AuthSessionMissingError"
+            ? SESSION_MISSING_CODE
+            : undefined,
       });
     } catch {
       // Reporting is a side channel; auth-js's own teardown carries on.
