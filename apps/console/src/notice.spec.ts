@@ -13,7 +13,6 @@ import { claimOnce, newOnce, ONCE_KEPT_MS, OutcomeUnknown, outcomeOf, Replayed, 
 import { PENDING_GIVEN_UP_MS } from "./tool-keys.js";
 import { addLesson } from "./playbook.js";
 import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
-import { markAnswer, postMessage } from "./hub.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
@@ -44,7 +43,7 @@ describe("the notice codes", () => {
     expect(done("/settings/accounts/setup?label=Burner+Account&step=4", "address_stored")).toBe("/settings/accounts/setup?label=Burner+Account&step=4&done=address_stored");
     expect(done("/inbox?done=answered&n=3", "released", { n: 4 })).toBe("/inbox?done=released&n=4");
     expect(again("/inbox?done=answered")).toBe("/inbox?done=answered&again=1");
-    expect(again("/hub/dev#m4")).toBe("/hub/dev#m4");
+    expect(again("/agents/a1#m4")).toBe("/agents/a1#m4");
   });
 
   it("draw nothing for a code the console does not know, and print nothing written in the address", async () => {
@@ -118,7 +117,7 @@ describe("a form's one-time value", () => {
 
   it("is settled by how the post was answered: kept, refused, or unknown", () => {
     expect(outcomeOf({ headersSent: true, status: 303, location: "/issues/1?done=commented&n=1" })).toEqual({ kept: "/issues/1?done=commented&n=1" });
-    expect(outcomeOf({ headersSent: true, status: 201, location: "/hub/dev#m4" })).toEqual({ kept: "/hub/dev#m4" });
+    expect(outcomeOf({ headersSent: true, status: 201, location: "/agents/a1#m4" })).toEqual({ kept: "/agents/a1#m4" });
     expect(outcomeOf({ headersSent: true, status: 422, location: null })).toBe("refused");
     expect(outcomeOf({ headersSent: true, status: 303, location: "https://claude.ai/back" })).toBe("refused");
     expect(outcomeOf({ headersSent: true, status: 201, location: null })).toBe("unknown");
@@ -177,14 +176,12 @@ async function desk() {
     fired.push(text);
     return Promise.resolve({ ok: true, sessionId: `session_${fired.length}`, sessionUrl: `https://claude.ai/code/session_${fired.length}` });
   };
-  // With the Hub on (hub-switch.ts `HUB_ENABLED` is false, #7172), so its two routes stay among the ones proven here.
+  // The Hub is off (hub-switch.ts `HUB_ENABLED`, #7172). This desk's own starts and queue run with it on, as they did before its page went.
   const starts = createStarts({ hub: true, db, fire, key: () => KEY, now: () => NOON });
   await starts.setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", URL_A, TOKEN_A);
-  // Its task is proven to call get_start, so an @Claude can be asked again in it.
+  // Its task is proven to call get_start, so a fix can be started in it.
   const tested = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: { githubId: OWNER.id, login: OWNER.login } });
   await starts.steps(tested.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
-  const asked = await postMessage(db, { githubId: OWNER.id, login: OWNER.login }, { channel: "dev", text: "@Claude asked while the prompt was old" }, NOON);
-  await markAnswer(db, asked.id, { problem: "Account A's task runs an older prompt." });
   createCards({ db, queue: createQueue({ hub: true, db, starts, now: () => NOON }), now: () => NOON });
   const card = { question: "Build the plan for #4?", options: [{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }], reason: "" };
   await starts.planPosted(4, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" }, card);
@@ -202,7 +199,7 @@ async function desk() {
   );
   const waiting = Number(line[0]?.id);
 
-  running = await start({ hub: true, db, now: () => NOON, copy: () => ({ webhookSecret: "secret", copy, app: github.app }), fire, startKey: () => KEY });
+  running = await start({ db, now: () => NOON, copy: () => ({ webhookSecret: "secret", copy, app: github.app }), fire, startKey: () => KEY });
   const browser = running.browser();
   await browser.signIn(OWNER);
   const csrf = await browser.csrf();
@@ -211,7 +208,7 @@ async function desk() {
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
-  return { db, github, browser, post, fired, gap: gap.id, lesson, connection, asked: asked.id, waiting, csrf };
+  return { db, github, browser, post, fired, gap: gap.id, lesson, connection, waiting, csrf };
 }
 
 /** The code a location carries, and whether the frame knows it. */
@@ -223,7 +220,7 @@ describe("every POST route a person presses", () => {
    * Each route, in an order that leaves the next one something to do, with the
    * code its redirect carries. Sign out is left out: it lands on the sign-in page.
    */
-  const ROUTES = (ids: { gap: number; lesson: number; connection: number; asked: number; waiting: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
+  const ROUTES = (ids: { gap: number; lesson: number; connection: number; waiting: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
     { name: "file an issue", path: "/issues/new", form: { title: "A new one", text: "", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" }, code: "filed" },
     { name: "comment", path: "/issues/1/comment", form: { text: "Seen." }, code: "commented" },
     { name: "set the priority", path: "/issues/1/priority", form: { priority: "P1" }, code: "priority_set" },
@@ -231,7 +228,6 @@ describe("every POST route a person presses", () => {
     { name: "close", path: "/issues/2/close", form: { reason: "completed" }, code: "closed" },
     { name: "reopen", path: "/issues/2/reopen", form: {}, code: "reopened" },
     { name: "file a new error", path: "/errors/4242/file", form: {}, code: "error_filed" },
-    { name: "ask @Claude again", path: `/hub/dev/${ids.asked}/ask`, form: {}, code: "asked_again" },
     { name: "save the stall settings", path: "/settings/stalls", form: { flag_hours: "6", release_hours: "24" }, code: "settings_saved" },
     { name: "save the start queue's At a time", path: "/settings/queue", form: { at_a_time: "4" }, code: "settings_saved" },
     { name: "cancel a start waiting in line", path: `/queue/${ids.waiting}/cancel`, form: { back: "/issues/4" }, code: "queue_cancelled" },
@@ -244,7 +240,6 @@ describe("every POST route a person presses", () => {
     { name: "mark a gap granted", path: `/inbox/gaps/${ids.gap}/granted`, form: {}, code: "granted" },
     { name: "mark an account at its limit", path: LIMIT_PATH, form: { label: "Account A", hours: "1" }, code: "limit_marked" },
     { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
-    { name: "write in the Hub", path: "/hub/dev", form: { text: "Hello" }, code: "message_sent" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
     { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
     { name: "park an epic on the Roadmap", path: "/roadmap/3/park", form: { back: "/roadmap?tab=quiet" }, code: "parked" },
@@ -345,10 +340,9 @@ describe("the same press received twice", () => {
     expect(textOf(await (await (await desk()).browser.get("/inbox?done=answered&again=1")).text())).toContain("Already answered");
   }, 30_000);
 
-  it("keeps one message in the Hub, one to an agent, and one lesson", async () => {
+  it("keeps one message to an agent, and one lesson", async () => {
     const { post, db } = await desk();
     for (const [path, form] of [
-      ["/hub/dev", { text: "Hello" }],
       [`/agents/${AGENT}/message`, { text: "Look at #1." }],
       ["/playbook/new", { whatHappened: "Once.", doNext: "Only once.", area: "", tool: "", issue: "" }],
     ] as const) {
@@ -358,25 +352,8 @@ describe("the same press received twice", () => {
       expect(second.status, path).toBe(303);
       expect(second.location, path).toContain("again=1");
     }
-    // The desk's own @Claude, and the one sent twice.
-    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 2 }]);
     expect((await db.query("select count(*)::int as n from console.agent_messages")).rows).toEqual([{ n: 1 }]);
     expect((await db.query("select count(*)::int as n from console.lessons")).rows).toEqual([{ n: 2 }]);
-  });
-
-  it("answers the Hub's composer with the first message's id, as JSON, and keeps one", async () => {
-    const { browser, db } = await desk();
-    const csrf = await browser.csrf();
-    const value = newOnce();
-    const send = () => browser.post("/hub/dev", { csrf, once: value, text: "From the composer" }, { Origin: running?.origin ?? "", Accept: "application/json" });
-    const first = await send();
-    expect(first.status).toBe(201);
-    const id = ((await first.json()) as { id: number }).id;
-    const second = await send();
-    expect(second.status).toBe(200);
-    expect(await second.json()).toEqual({ again: true, href: `/hub/dev#m${id}`, id });
-    // The desk's own @Claude, and the one sent twice.
-    expect((await db.query("select count(*)::int as n from console.hub_messages")).rows).toEqual([{ n: 2 }]);
   });
 
   it("ends in the same state for close, reopen, priority, backlog, the limit, the gap and the stall settings", async () => {

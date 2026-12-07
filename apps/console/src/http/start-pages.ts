@@ -34,7 +34,7 @@ import {
   type StartRow,
 } from "../starts.js";
 import { hrefOf } from "../work.js";
-import { waitingWords, type QueueRow } from "../queue.js";
+import { rowWords, type QueueRow } from "../queue.js";
 import { kindWord } from "../starts.js";
 import { agentRow } from "./agent-view-pages.js";
 import { accountAnchor, copyPrompt, flagStatus } from "./prompt-pages.js";
@@ -67,7 +67,7 @@ const KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan"
  * plainly "Started". Once its session checks in, its issue's page shows that
  * session's own row instead. A test start is done when it is started.
  */
-export function startState(start: StartRow, now: Date, sessionsKnown = false): { symbol: Symbol; word: string; said: boolean } {
+export function startState(start: Pick<StartRow, "outcome" | "reason" | "kind" | "at">, now: Date, sessionsKnown = false): { symbol: Symbol; word: string; said: boolean } {
   // A build that never checked in and was given back (#7087): Anthropic did start it, so "Not started" would be wrong.
   if (start.outcome === "failed" && start.reason === NEVER_PICKED_UP) return { symbol: "bad", word: "Never picked up", said: false };
   if (start.outcome === "failed") return { symbol: "bad", word: "Not started", said: false };
@@ -138,32 +138,23 @@ const promptSection = (title: string, frame: (code: string) => string) =>
   `${frame(`<code>${escapeHtml(TASK_PROMPT)}</code>`)}</section>`;
 
 /**
- * One start in the start queue (#7018): what it is, its place, who asked, and
- * Cancel for its asker or the owner. `back` is where Cancel comes back to.
+ * One start in the start queue (#7018), on its issue's page: what it is, its
+ * place, who asked, and Cancel for its asker or the owner. The whole line is
+ * the Queue page (web/pages/queue.tsx).
  */
-export function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back, withIssue }: { cancel: boolean; back: string; withIssue: boolean }): string {
+export function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back }: { cancel: boolean; back: string }): string {
   const what = kindWord(row.kind);
-  const title = `${what.charAt(0).toUpperCase()}${what.slice(1)}${withIssue && row.issue !== null ? ` on #${row.issue}` : ""}`;
-  const words =
-    row.state === "needs_yes"
-      ? "Needs your yes"
-      : row.state === "held"
-        ? "Held"
-        : row.state === "starting"
-          ? "Starting now"
-          : row.place !== null
-            ? waitingWords(row.place)
-            : "Waiting for a free slot.";
+  const title = `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+  const words = rowWords(row);
   const why = row.state === "waiting" && row.reason ? ` · ${row.reason}` : "";
   const after = row.after !== null ? ` · after #${row.after}` : "";
   const asker = row.byAgent ? `${row.by} (${row.byAgent})` : row.by;
-  const link = withIssue && row.issue !== null ? `<a href="${escapeHtml(hrefOf({ isPull: row.kind === "chore", number: row.issue }))}">${escapeHtml(title)}</a>` : escapeHtml(title);
   const press =
     cancel && row.state !== "starting"
       ? post(session, `/queue/${row.id}/cancel`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">Cancel</button>`, " data-once")
       : "";
   return (
-    `<div class="r t${press ? " ac" : ""}" id="queue-${row.id}">${status(row.state === "starting" ? "run" : "wt", words)}<div class="bx"><div class="tt el">${link}${withIssue && row.title ? ` <span class="fa">${escapeHtml(row.title)}</span>` : ""}</div>` +
+    `<div class="r t${press ? " ac" : ""}" id="queue-${row.id}">${status(row.state === "starting" ? "run" : "wt", words)}<div class="bx"><div class="tt el">${escapeHtml(title)}</div>` +
     `<div class="mt el">${escapeHtml(words)}${escapeHtml(after)}${escapeHtml(why)} · ${escapeHtml(asker)} · ${escapeHtml(agoInline(row.createdAt, now))}</div></div>${press}</div>`
   );
 }
@@ -181,8 +172,6 @@ interface AccountsData {
   usage?: ReadonlyMap<string, AccountUsage>;
   /** Who reads the page: a gap links to its Inbox row only for the person it waits on, whose Inbox draws it (#7076). */
   reader?: { githubId: number; owner: boolean };
-  /** The start queue (#7018): the rows in line, how many agents run now, and how many may. */
-  queue?: { line: readonly QueueRow[]; running: number; atATime: number };
 }
 
 /** Under an account's row: what its newest session said it can reach, and each open gap with where it is put right. */
@@ -267,14 +256,6 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     blocked +
     `<div class="g21"><div class="stack">` +
     section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: data.accounts.length, link: `<a href="/settings/gateway">MCP gateway</a>` }) +
-    (data.queue
-      ? section(
-          `In line · ${data.queue.running} of ${data.queue.atATime} running`,
-          data.queue.line.map((row) => queueRow(session, row, data.now, { cancel: Boolean(data.reader && (data.reader.owner || data.reader.githubId === row.byGithubId)), back: ACCOUNTS_PATH, withIssue: true })).join("") ||
-            emptyRow("Nothing is waiting. A start goes at once while fewer agents run than Settings allows."),
-          data.queue.line.length ? { count: data.queue.line.length, link: `<a href="/settings#queue">At a time</a>` } : { link: `<a href="/settings#queue">At a time</a>` },
-        )
-      : "") +
     section("Started", data.starts.map((start) => startRow(session, start, data.now)).join("") || emptyRow("Nothing has been started."), data.starts.length ? { count: data.starts.length } : {}) +
     `</div><div class="stack">${prompt}</div></div>`;
   return shell("/settings", session, "Starting agents", header, body, over);
@@ -544,7 +525,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
       : "";
   const queued = (data.queued ?? []).filter(({ row }) => row.state !== "needs_yes");
   const total = agents.length + loose.length + (plan ? 1 : 0) + queued.length;
-  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}`, withIssue: false })).join("") + plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
+  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}` })).join("") + plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
   // A guess from the issue's words, said as one, with each account linked to its row in Settings, where its connectors are listed.
   const linked = (line: WarningLine) =>
     warningParts(line, (account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`).join("; ");

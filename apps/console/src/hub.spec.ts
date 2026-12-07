@@ -3,21 +3,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { withoutTexts } from "./agent-mcp.js";
 import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
-import { answeringAccount, cannotAnswer, NO_ACCOUNT } from "./http/hub-http.js";
-import { storeItems } from "./github-copy.js";
-import { asksClaude, FOLLOW_MINUTES, followsAnswer, markAnswer, markRead, message, postMessage, readChannel, readThread, UNMARKED_HOURS, unreadForYou, waitingAnswer, type Thread } from "./hub.js";
-import { channelPage, foldAt, messagesHtml, words, type ChannelData } from "./http/hub-pages.js";
+import { message, postMessage, readChannel, readThread } from "./hub.js";
 import { issueAgents, silentLines } from "./http/start-pages.js";
-import type { Linked } from "./work.js";
-import { issue } from "./testing/fake-github.js";
 import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, reserveWith, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { createQueue } from "./queue.js";
-import { behindSettled } from "./drain.js";
-import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
+import { OWNER, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
-// The Hub is off in the running console (hub-switch.ts `HUB_ENABLED`, #7172). Everything here runs with it on (`hub: true`), so the dark code stays proven.
+// The Hub is off in the running console (hub-switch.ts `HUB_ENABLED`, #7172) and has no page (#7179). The starts and the queue here run with it on (`hub: true`), so the dark code stays proven.
 const ANSWER_RESERVE = reserveWith(true);
 
 /**
@@ -33,10 +27,7 @@ const TOKEN_A = "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const KEY = sealKey("a secret only the machine holds");
 
 const open: Db[] = [];
-let running: Running | undefined;
 afterEach(async () => {
-  await running?.stop();
-  running = undefined;
   await Promise.all(open.splice(0).map((db) => db.close()));
 });
 
@@ -131,10 +122,6 @@ describe("a channel", () => {
     expect((await db.query("select 1 from console.hub_messages")).rows).toEqual([]);
   });
 
-  it("hears @Claude as a word, in any case, and nothing else", () => {
-    for (const text of ["@Claude what changed?", "hey @claude, look", "(@CLAUDE)", "@Claude"]) expect(asksClaude(text)).toBe(true);
-    for (const text of ["claude what changed?", "mail me@claude.ai", "@Claudette", "@claude-bot", "@@claude"]) expect(asksClaude(text)).toBe(false);
-  });
 });
 
 describe("an answer start", () => {
@@ -216,46 +203,6 @@ describe("an answer start", () => {
   });
 });
 
-describe("the account an @Claude runs in", () => {
-  const at = new Date("2026-12-05T15:00:00Z");
-  const account = (label: string, more: Partial<Account> = {}): Account => ({
-    githubId: OWNER.id,
-    login: OWNER.login,
-    label,
-    ready: true,
-    setAt: at,
-    startedLastHour: 0,
-    room: STARTS_AN_HOUR,
-    planRoom: STARTS_AN_HOUR - 3,
-    lastStartAt: null,
-    working: [],
-    limitUntil: null,
-    promptSeenAt: at,
-    promptVersion: 1,
-    lastCheckInAt: null,
-    silentSince: null,
-    signedIn: true,
-    refusedFor: null,
-    ...more,
-  });
-
-  it("passes over the writer's account that is at its usage limit for one that is not", () => {
-    const limited = account("Account A", { limitUntil: new Date("2026-12-05T18:00:00Z") });
-    expect(answeringAccount([limited, account("Account B")], { githubId: OWNER.id }, at)?.label).toBe("Account B");
-    // Once the limit has lifted, the first is the first again.
-    expect(answeringAccount([limited, account("Account B")], { githubId: OWNER.id }, new Date("2026-12-05T19:00:00Z"))?.label).toBe("Account A");
-    // With nothing else, the limited one is still named, so the start says why it was refused.
-    expect(answeringAccount([limited], { githubId: OWNER.id }, at)?.label).toBe("Account A");
-  });
-
-  it("passes over an account not picking up starts, and says so when it is the only one (#7087)", () => {
-    const silent = account("Account A", { silentSince: new Date("2026-12-05T14:00:00Z") });
-    expect(answeringAccount([silent, account("Account B")], { githubId: OWNER.id }, at)?.label).toBe("Account B");
-    expect(cannotAnswer([silent, account("Account B")], { githubId: OWNER.id }, at)).toBeNull();
-    expect(cannotAnswer([silent], { githubId: OWNER.id }, at)?.words).toBe("@Claude can't answer you: Account A has not picked up a start since December 5 at 9:00 AM.");
-  });
-});
-
 describe("the saved prompt", () => {
   it("names no kind: every kind's steps come from get_start, with the prompt's version", () => {
     expect(TASK_PROMPT).toContain(`Call get_start with the payload's start number and "prompt_version": ${PROMPT_VERSION}. Follow the steps it answers.`);
@@ -306,402 +253,7 @@ describe("the call log", () => {
   });
 });
 
-describe("the #dev page", () => {
-
-  it("posts a message, starts an @Claude in the writer's own account, and shows the reply with how long it took", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    let clock = NOON;
-    const connectionId = await connection(db, OWNER, "Account A");
-    const fake = fakeFire();
-    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
-    const starts = createStarts({ hub: true, db, fire: fake.fire, key: () => KEY, now: () => clock });
-    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester");
-
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    expect((await browser.get("/hub")).headers.get("location")).toBe("/hub/dev");
-    const page = await (await browser.get("/hub/dev")).text();
-    expect(textOf(page)).toContain("No messages yet");
-    const csrf = csrfOf(page);
-
-    const plain = await browser.post("/hub/dev", { csrf, text: "Morning, all <b>bold</b>" });
-    expect(plain.status).toBe(303);
-    await behindSettled();
-    expect(fake.fired.length).toBe(1);
-
-    const asked = await browser.post("/hub/dev", { csrf, text: "@Claude what changed in the console this week?" });
-    expect(asked.status).toBe(303);
-    // The start is made after the post is answered (drain.ts `afterAnswer`).
-    await behindSettled();
-    expect(fake.fired.length).toBe(2);
-    const id = Number(/#m(\d+)$/.exec(asked.headers.get("location") ?? "")?.[1]);
-    let shown = await (await browser.get("/hub/dev")).text();
-    expect(shown).toContain("Morning, all &lt;b&gt;bold&lt;/b&gt;");
-    expect(textOf(shown)).toContain("Answering · Account A · 0:00");
-    expect(shown).toContain('<span class="mn">@Claude</span>');
-    // The Hub's row in the sidebar turns while the writer's own question waits on its answer (#7024).
-    expect(shown).toContain('aria-label="Claude is answering you"');
-
-    const made = await starts.forMessages([id]);
-    const startId = made.get(id)?.id as number;
-    await starts.steps(startId, { githubId: OWNER.id, label: "Account A" }, "answerer");
-    clock = new Date(NOON.getTime() + 83_000);
-    const reply = await toolNamed("post_reply")?.run(
-      {
-        db,
-        caller: { ...owner, connectionId, label: "Account A" },
-        asker: { ...owner, name: "Paul", agent: "Account A" },
-        session: { id: "answerer", clientName: "claude", clientVersion: null, protocol: null, workingOn: null, branch: null, sessionLink: null, state: null },
-        people: [],
-        now: clock,
-        publicUrl: running.origin,
-        acts: null,
-        writing: () => Promise.resolve({ can: true, why: "" }),
-        comments: () => Promise.resolve(null),
-        commented: () => {},
-        starts,
-        queue: null,
-        cards: null,
-      },
-      { message: id, text: "Two console pull requests merged. I read list_pulls." },
-    );
-    expect(reply?.result).toMatchObject({ replied: true });
-    shown = await (await browser.get("/hub/dev")).text();
-    expect(textOf(shown)).toContain("Two console pull requests merged.");
-    expect(textOf(shown)).toContain("answered in 83 s");
-    expect(textOf(shown)).not.toContain("Answering");
-    expect(shown).not.toContain('aria-label="Claude is answering you"');
-  });
-
-  it("never starts an @Claude in someone else's account, and Settings says whether a task runs the current prompt", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    await connection(db, OWNER, "Account A");
-    const fake = fakeFire();
-    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
-    const starts = createStarts({ hub: true, db, fire: fake.fire, key: () => KEY, now: () => NOON });
-    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-
-    const owners = running.browser();
-    await owners.signIn(OWNER);
-    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Saved prompt has not reported a version");
-    // A test from a prompt that reports no version proves it calls get_start, not that it is the current one.
-    const old = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await starts.steps(old.id, { githubId: OWNER.id, label: "Account A" }, "tester");
-    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Saved prompt has not reported a version");
-    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
-    expect(textOf(await (await owners.get("/settings/accounts")).text())).toContain("Runs the current prompt");
-    const firedBefore = fake.fired.length;
-
-    // The owner's account is ready and proven, and still a stranger's @Claude does not run in it.
-    const theirs = running.browser();
-    await theirs.signIn(STRANGER);
-    const csrf = csrfOf(await (await theirs.get("/hub/dev")).text());
-    expect((await theirs.post("/hub/dev", { csrf, text: "@Claude spend the owner's hour" })).status).toBe(303);
-    await behindSettled();
-    expect(fake.fired.length).toBe(firedBefore);
-    const page = await (await theirs.get("/hub/dev")).text();
-    expect(page).toContain(`title="${NO_ACCOUNT}"`);
-    expect(textOf(page)).toContain("Not answered");
-  });
-
-  it("says why when the writer has no account it can start, and keeps what was typed when a message is refused", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    const fake = fakeFire();
-    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
-    const browser = running.browser();
-    await browser.signIn(STRANGER);
-    const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
-    expect((await browser.post("/hub/dev", { csrf, text: "@claude are you there?" })).status).toBe(303);
-    await behindSettled();
-    expect(fake.fired).toEqual([]);
-    const page = await (await browser.get("/hub/dev")).text();
-    // Why is said once, by the composer, not as a red row under the message (#6948).
-    expect(textOf(page).split("can't answer you")).toHaveLength(2);
-    expect(textOf(page)).toContain("@Claude can't answer you yet: you have no Claude account the console can start. Set one up");
-    expect(page).not.toContain('class="s bad"');
-    // Nothing to ask again with: no account can answer.
-    expect(textOf(page)).not.toContain("Ask again");
-
-    const refused = await browser.post("/hub/dev", { csrf, text: `my key ${TOKEN_A}` });
-    expect(refused.status).toBe(422);
-    expect(textOf(await refused.text())).toContain("looks like it holds a token or a key");
-    expect((await browser.post("/hub/dev", { csrf: "guessed", text: "hi" })).status).toBe(403);
-    expect((await browser.get("/hub/general")).status).toBe(404);
-  });
-});
-
-describe("the Hub as a chat (#6948)", () => {
-  /** How the page's script posts: from the console's own page, asking for JSON. */
-  const JSON_POST = () => ({ Origin: running?.origin ?? "", Accept: "application/json" });
-  /** The owner signed in, with Account A ready and proven, and the start's fire endpoint answered by `fire`. */
-  async function proven(fire: Fire, clock: () => Date = () => NOON) {
-    const db = await testDatabase();
-    open.push(db);
-    await connection(db, OWNER, "Account A");
-    running = await start({ hub: true, db, now: clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
-    // The setup's own test start is answered at once, whatever the app's fire does.
-    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: clock });
-    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    const page = await (await browser.get("/hub/dev")).text();
-    return { db, starts, browser, csrf: csrfOf(page), page };
-  }
-
-  it("answers the script's send in JSON, and a refused one with what went wrong", async () => {
-    const { browser, csrf } = await proven(fakeFire().fire);
-    const sent = await browser.post("/hub/dev", { csrf, text: "From the script" }, JSON_POST());
-    expect(sent.status).toBe(201);
-    const body = (await sent.json()) as { id: number; href: string };
-    expect(body.href).toBe(`/hub/dev#m${body.id}`);
-    const refused = await browser.post("/hub/dev", { csrf, text: `my key ${TOKEN_A}` }, JSON_POST());
-    expect(refused.status).toBe(422);
-    expect(((await refused.json()) as { problem: string }).problem).toMatch(/token or a key/);
-    expect(await (await browser.get("/hub/dev")).text()).toContain("From the script");
-  });
-
-  it("answers a post without waiting on the start, and records what came of it after", async () => {
-    let letGo: (fired: Fired) => void = () => {};
-    const fired: string[] = [];
-    const slow: Fire = (url) => {
-      fired.push(url);
-      return new Promise<Fired>((resolve) => {
-        letGo = resolve;
-      });
-    };
-    const { browser, csrf } = await proven(slow);
-    const began = performance.now();
-    const asked = await browser.post("/hub/dev", { csrf, text: "@Claude is this fast now?" }, JSON_POST());
-    expect(asked.status).toBe(201);
-    expect(performance.now() - began).toBeLessThan(1_000);
-    // The start is still waiting on Anthropic when the post has been answered.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(fired).toHaveLength(1);
-    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Answering");
-    letGo({ ok: true, sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" });
-    await behindSettled();
-    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Answering · Account A");
-  });
-
-  it("groups one person's messages a few minutes apart under one name, and marks a new day with its written-out date", async () => {
-    const { db, browser } = await proven(fakeFire().fire);
-    const say = (text: string, at: string, who = owner) => postMessage(db, who, { channel: "dev", text }, new Date(at));
-    await say("first", "2026-12-04T15:00:00Z");
-    await say("second, a minute on", "2026-12-04T15:01:00Z");
-    await say("third, ten minutes on", "2026-12-04T15:11:00Z");
-    await say("someone else", "2026-12-04T15:12:00Z", other);
-    await say("the next day", "2026-12-05T15:00:00Z");
-    const page = await (await browser.get("/hub/dev")).text();
-    expect(page.match(/class="hg"/g)).toHaveLength(4);
-    expect(page.match(/class="ml"/g)).toHaveLength(5);
-    expect(page.match(/class="dd"/g)).toHaveLength(2);
-    expect(textOf(page)).toContain("Friday, December 4");
-    expect(textOf(page)).toContain("Saturday, December 5");
-    expect(textOf(page)).toMatch(/first 10:00 AM second, a minute on 10:01 AM/);
-    // The composer is the last thing in the pane, and the page carries none of the old form's sentence.
-    expect(page.indexOf('placeholder="Message #dev"')).toBeGreaterThan(page.lastIndexOf('class="ml"'));
-    expect(textOf(page)).not.toContain("starts an agent in your own Claude account");
-  });
-
-  it("draws @Claude and a known login as mentions, and a #number the copy knows as a small reference, all after escaping", async () => {
-    const { db, browser } = await proven(fakeFire().fire);
-    await storeItems(db, [issue(6948, { title: "Console Hub: the Hub is the chat" })], NOON);
-    await postMessage(db, owner, { channel: "dev", text: `see #6948 and #999999, @${STRANGER.login} and @nobody, <b>&#6948;</b> a@claude.ai` }, NOON);
-    const page = await (await browser.get("/hub/dev")).text();
-    expect(page).toContain('<a class="ref" href="/issues/6948" title="Backlog: Console Hub: the Hub is the chat" aria-label="#6948, Backlog: Console Hub: the Hub is the chat">');
-    expect(page).toContain('<span class="mono">#6948</span></a>');
-    expect(page).not.toContain('<span class="el">Console Hub: the Hub is the chat</span>');
-    expect(page).toContain("#999999");
-    expect(page).not.toContain('href="/issues/999999"');
-    expect(page).toContain(`<span class="mn">@${STRANGER.login}</span>`);
-    expect(page).not.toContain('<span class="mn">@nobody</span>');
-    expect(page).toContain("&lt;b&gt;&amp;#6948;&lt;/b&gt;");
-    expect(page).not.toContain('<span class="mn">@claude');
-  });
-
-  it("draws a #number written only in an answer's For you or Details as a reference, read with the rest (#7024)", async () => {
-    const { db, browser } = await proven(fakeFire().fire);
-    await storeItems(db, [issue(6948, { title: "Console Hub: the Hub is the chat" }), issue(7024, { title: "Answers read at a glance" })], NOON);
-    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what next?" }, NOON);
-    await postMessage(
-      db,
-      { login: OWNER.login, connectionId: 1, label: "Account A", sessionId: "answerer" },
-      { channel: "dev", text: "Short.", replyTo: asked.id, needsYou: ["Review #7024"], details: "- #6948" },
-      NOON,
-    );
-    const page = await (await browser.get("/hub/dev")).text();
-    expect(page).toContain('<a class="ref" href="/issues/7024"');
-    expect(page).toContain('<a class="ref-row" href="/issues/6948"');
-  });
-
-  it("offers Ask again to the writer once their account can answer, and starts it once", async () => {
-    const fake = fakeFire();
-    const { db, browser, csrf } = await proven(fake.fire);
-    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude asked while the prompt was old" }, NOON);
-    await markAnswer(db, kept.id, { problem: "Account A's task runs an older prompt." });
-    const page = await (await browser.get("/hub/dev")).text();
-    expect(textOf(page)).toContain("Not answered Ask again");
-    expect(page).not.toContain("can't answer you");
-    const before = fake.fired.length;
-    const again = await browser.post(`/hub/dev/${kept.id}/ask`, { csrf });
-    expect([again.status, again.headers.get("location")]).toEqual([303, `/hub/dev?done=asked_again#m${kept.id}`]);
-    await behindSettled();
-    expect(fake.fired.length).toBe(before + 1);
-    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Answering · Account A");
-    // On its way: not asked a second time.
-    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
-    // Someone else's message is not theirs to ask again.
-    const theirs = running?.browser();
-    await theirs?.signIn(STRANGER);
-    const theirCsrf = csrfOf((await (await theirs?.get("/hub/dev"))?.text()) ?? "");
-    const refused = await theirs?.post(`/hub/dev/${kept.id}/ask`, { csrf: theirCsrf });
-    expect(refused?.status).toBe(409);
-    // Refused for being someone else's, before anything about the stranger's own account is asked.
-    expect(textOf((await refused?.text()) ?? "")).toContain("Only the person who wrote it asks again.");
-    expect(fake.fired.length).toBe(before + 1);
-  });
-});
-
-describe("asking again (#6948 review)", () => {
-  async function owned(fire: Fire) {
-    const db = await testDatabase();
-    open.push(db);
-    const connectionId = await connection(db, OWNER, "Account A");
-    let clock = NOON;
-    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
-    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
-    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
-    return { db, starts, browser, csrf, connectionId, at: (when: Date) => (clock = when) };
-  }
-
-  it("refuses a second press while the first start is still being made", async () => {
-    let letGo: (fired: Fired) => void = () => {};
-    const slow: Fire = () => new Promise<Fired>((resolve) => (letGo = resolve));
-    const { db, browser, csrf } = await owned(slow);
-    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude once more" }, NOON);
-    await markAnswer(db, kept.id, { problem: "Account A's task runs an older prompt." });
-    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(303);
-    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
-    letGo({ ok: true, sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" });
-    await behindSettled();
-  });
-
-  it("is not offered, and is refused, once Claude has replied or while a start that got no answer still counts", async () => {
-    const fake = fakeFire(() => ({ ok: false, reason: "no_answer" }));
-    const { db, browser, csrf, at } = await owned(fake.fire);
-    const kept = await postMessage(db, owner, { channel: "dev", text: "@Claude did Anthropic answer?" }, NOON);
-    await browser.post("/hub/dev", { csrf, text: "warm" });
-    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(303);
-    await behindSettled();
-    let page = textOf(await (await browser.get("/hub/dev")).text());
-    expect(page).toContain("Not started: Anthropic did not answer");
-    expect(page).not.toContain("Ask again");
-    expect((await browser.post(`/hub/dev/${kept.id}/ask`, { csrf })).status).toBe(409);
-    // Past the ten minutes it is offered again.
-    at(new Date(NOON.getTime() + 11 * 60_000));
-    page = textOf(await (await browser.get("/hub/dev")).text());
-    expect(page).toContain("Ask again");
-    // Once an agent has replied, nothing is asked again.
-    await db.query("insert into console.hub_messages (channel, body, reply_to, github_login, connection_id, label, created_at) select 'dev', 'Here.', $1, $2, id, 'Account A', $3 from console.agent_connections limit 1", [kept.id, OWNER.login, new Date(NOON.getTime() + 11 * 60_000)]);
-    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Ask again");
-    const refused = await browser.post(`/hub/dev/${kept.id}/ask`, { csrf });
-    expect(textOf(await refused.text())).toContain("Claude has already answered it.");
-  });
-
-  it("offers it on an @Claude whose start was never recorded, once a start would long have been", async () => {
-    const { db, browser, at } = await owned(fakeFire().fire);
-    await postMessage(db, owner, { channel: "dev", text: "@Claude cut off by a deploy" }, NOON);
-    expect(textOf(await (await browser.get("/hub/dev")).text())).not.toContain("Not answered");
-    at(new Date(NOON.getTime() + 3 * 60_000));
-    expect(textOf(await (await browser.get("/hub/dev")).text())).toContain("Not answered Ask again");
-  });
-});
-
-describe("why @Claude cannot answer", () => {
-  const account = (over: Partial<Account> = {}): Account => ({
-    githubId: OWNER.id,
-    login: OWNER.login,
-    label: "Account A",
-    ready: true,
-    setAt: NOON,
-    startedLastHour: 0,
-    room: 5,
-    planRoom: 2,
-    lastStartAt: null,
-    working: [],
-    limitUntil: null,
-    promptSeenAt: NOON,
-    promptVersion: PROMPT_VERSION,
-    lastCheckInAt: null,
-    silentSince: null,
-    signedIn: true,
-    refusedFor: null,
-    ...over,
-  });
-  it("names each reason once, with where it is put right, and the day a limit lifts when it is not today", () => {
-    expect(cannotAnswer([account()], owner, NOON)).toBeNull();
-    expect(cannotAnswer([], owner, NOON)?.href).toBe("/settings/accounts");
-    expect(cannotAnswer([account({ promptSeenAt: null, promptVersion: null })], owner, NOON)?.words).toBe("@Claude can't answer you: Account A's task runs an older prompt, which has not reported a version.");
-    expect(cannotAnswer([account({ limitUntil: new Date("2026-12-05T23:00:00Z") })], owner, NOON)?.words).toBe("@Claude can't answer you until 6:00 PM: Account A is at its usage limit.");
-    expect(cannotAnswer([account({ limitUntil: new Date("2026-12-08T14:00:00Z") })], owner, NOON)?.words).toMatch(/until December 8(,| at) 9:00 AM: Account A is at its usage limit\./);
-    expect(cannotAnswer([account({ room: 0 })], owner, NOON)?.words).toBe("@Claude can't answer you this hour: Account A has made its most starts for the hour.");
-    expect(cannotAnswer([account({ promptSeenAt: null })], owner, NOON)?.href).toMatch(/^\/settings\/accounts#account-/);
-  });
-});
-
 describe("an answer that reads at a glance (#7024)", () => {
-  const known = (number: number, title: string, state: Linked["state"] = "backlog"): [number, Linked] => [number, { number, title, isPull: false, state }];
-  const said = { linked: new Map([known(6948, "The Hub is the chat"), known(7024, "Answers read at a glance", "in_progress")]), people: new Set<string>() };
-  const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-  const thread = (id: number, text: string, more: Partial<Thread> = {}): Thread => ({
-    id,
-    channel: "dev",
-    text,
-    replyTo: null,
-    githubId: OWNER.id,
-    login: OWNER.login,
-    label: null,
-    at: NOON,
-    answer: null,
-    needsYou: null,
-    details: null,
-    startId: null,
-    follows: null,
-    next: null,
-    replies: [],
-    ...more,
-  });
-  const page = (threads: Thread[], more: Partial<ChannelData> = {}) =>
-    messagesHtml({ channel: "dev", threads, answers: new Map(), linked: said.linked, people: said.people, cannot: null, now: NOON, ...more }, viewer as never);
-
-  it("draws a #number inside a sentence small, and one alone on its line, or a list line, as a row with its title", () => {
-    const inline = words("see #6948 before #7024.", said);
-    expect(inline.match(/class="ref"/g)).toHaveLength(2);
-    expect(inline).not.toContain("ref-row");
-    expect(inline).not.toContain("The Hub is the chat</span>");
-    expect(inline).toContain('aria-label="#7024, In progress: Answers read at a glance"');
-
-    const rows = words("Next:\n- #6948\n1. #7024.\n#999999", said);
-    expect(rows.match(/class="ref-row"/g)).toHaveLength(2);
-    expect(rows).toContain('<span class="mono">#6948</span><span class="el">The Hub is the chat</span></a>');
-    // A row is a block, so the line breaks around it are not drawn too; an unknown number stays text.
-    expect(rows).toMatch(/^Next:<a class="ref-row"/);
-    expect(rows.endsWith("</a>#999999")).toBe(true);
-  });
-
   it("refuses an answer over its limit with what to move, writes nothing, then takes it shortened with its parts", async () => {
     const { db, starts, run, proven } = await desk();
     await proven();
@@ -723,60 +275,6 @@ describe("an answer that reads at a glance (#7024)", () => {
     expect((read.message as { replies: unknown[] }).replies).toMatchObject([{ needs_you: ["Review #6948"], details: "- #6948\n- #7024\nI read list_pulls." }]);
   });
 
-  it("draws an answer's parts in order: the answer, For you, then Details folded shut, with its list lines as rows", () => {
-    const reply = thread(2, "Merge #6948 first.", { replyTo: 1, githubId: null, label: "Account A", needsYou: ["Review #7024"], details: "Order:\n- #6948\n- #7024\nI read list_pulls." });
-    const html = page([thread(1, "@Claude what next?", { replies: [reply] })]);
-    const [answer, needs, details] = ["Merge ", "For you", "<details class=\"hb-dt\">"].map((part) => html.indexOf(part));
-    expect(answer).toBeGreaterThan(0);
-    expect(needs).toBeGreaterThan(answer as number);
-    expect(details).toBeGreaterThan(needs as number);
-    expect(html).not.toContain("<details class=\"hb-dt\" open");
-    expect(html).toMatch(/<summary>Details<\/summary><p class="hb-tx">Order:<\/p><ul><li><a class="ref-row" href="\/issues\/6948"/);
-    expect(html).toContain("I read list_pulls.");
-  });
-
-  it("folds an old long reply, and a long message from a person, behind Show more", () => {
-    const refs = Array.from({ length: 40 }, (_, index) => `#${6900 + index}`).join(", ");
-    const old = `The next steps are these: ${refs}.\n\nThen the second part, which is long too. ${"More words here. ".repeat(40)}`;
-    expect(foldAt(old)).not.toBeNull();
-    expect(foldAt("A short answer.")).toBeNull();
-    // Over eight lines, short as they are: the first eight show, the rest fold.
-    const lines = Array.from({ length: 9 }, (_, index) => `line ${index + 1}`).join("\n");
-    expect(foldAt(Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join("\n"))).toBeNull();
-    expect(lines.slice(0, foldAt(lines) ?? 0)).toBe(Array.from({ length: 8 }, (_, index) => `line ${index + 1}`).join("\n"));
-    const html = page([thread(1, old, { replies: [thread(2, old, { replyTo: 1, githubId: null, label: "Account A" })] })]);
-    expect(html.match(/<details class="more"><summary>Show more<\/summary>/g)).toHaveLength(2);
-    // Cut at the paragraph break, so the first part ends where the first paragraph does.
-    expect(html).toMatch(/#6939\.<\/p><details class="more">/);
-  });
-
-  it("counts answered in from the answer's start, not from when the question was written", () => {
-    const asked = new Date(NOON.getTime() - 3 * 3_600_000);
-    const reply = thread(2, "Done.", { replyTo: 1, githubId: null, label: "Account A", at: NOON, startId: 9 });
-    const start = { id: 9, account: "Account A", accountLogin: OWNER.login, kind: "answer" as const, issue: null, message: 1, title: null, by: OWNER.login, byAgent: null, outcome: "started" as const, reason: null, sessionUrl: null, at: new Date(NOON.getTime() - 42_000) };
-    const html = page([thread(1, "@Claude hi", { at: asked, answer: { startId: 9, problem: null }, replies: [reply] })], { answers: new Map([[1, start]]) });
-    expect(textOf(html)).toContain("answered in 42 s");
-    // With no start to count from, or when the reply came from an older start than the newest (Ask again), it says nothing about how long.
-    expect(textOf(page([thread(1, "@Claude hi", { at: asked, replies: [reply] })]))).not.toContain("answered in");
-    expect(textOf(page([thread(1, "@Claude hi", { at: asked, replies: [{ ...reply, startId: 8 }] })], { answers: new Map([[1, start]]) }))).not.toContain("answered in");
-  });
-
-  it("says which of a person's own questions waits on its answer, until it is answered", async () => {
-    const { db, starts, run, proven } = await desk();
-    await proven();
-    const since = new Date(NOON.getTime() - 10 * 60_000);
-    expect(await waitingAnswer(db, OWNER.id, since)).toBeNull();
-    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude hi" }, NOON);
-    const made = await starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await markAnswer(db, asked.id, { startId: made.id });
-    expect(await waitingAnswer(db, OWNER.id, since)).toEqual(NOON);
-    expect(await waitingAnswer(db, STRANGER.id, since)).toBeNull();
-    expect(await waitingAnswer(db, OWNER.id, new Date(NOON.getTime() + 1))).toBeNull();
-    await run("get_start", "answerer", { start: made.id });
-    await run("post_reply", "answerer", { message: asked.id, text: "Hello." });
-    expect(await waitingAnswer(db, OWNER.id, since)).toBeNull();
-  });
-
   it("asks an answer for its three parts in the steps every answer start reads", () => {
     for (const word of ["post_reply", "three parts", "at most three sentences", "no more than three issues", "needs_you", "details", "400 characters"]) expect(START_STEPS.answer).toContain(word);
     expect(START_STEPS.answer).not.toContain("Keep it short");
@@ -789,86 +287,13 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     postMessage(db, { login: OWNER.login, connectionId, label: "Account A", sessionId: "answerer" }, { channel: "dev", text: "Here it is.", replyTo: question }, new Date(NOON.getTime() + after * 1000));
   const minutes = (count: number) => new Date(NOON.getTime() + count * 60_000);
 
-  it("takes a person's next message within ten minutes of Claude's answer to them, with nobody between, as a follow-up", async () => {
-    const { db, connectionId } = await desk();
-    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
-    expect(await followsAnswer(db, OWNER.id, "dev", minutes(0.5))).toBeNull();
-    await answered(db, connectionId, asked.id);
-    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toEqual({ follows: asked.id, until: minutes(1 + FOLLOW_MINUTES) });
-    // Eleven minutes after the answer (written at minute 1) the window has shut; another person never follows someone else's answer.
-    expect(await followsAnswer(db, OWNER.id, "dev", minutes(12))).toBeNull();
-    expect(await followsAnswer(db, STRANGER.id, "dev", minutes(5))).toBeNull();
-    // Once someone else writes, the conversation has moved on.
-    await postMessage(db, other, { channel: "dev", text: "Lunch?" }, minutes(3));
-    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toBeNull();
-  });
-
-  it("counts only what was written since the answer, and shows what a follow-up follows to the answering agent", async () => {
+  it("shows what a follow-up follows to the answering agent", async () => {
     const { db, connectionId, run } = await desk();
     const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
-    // Someone else wrote while Claude was still answering: before the reply, so the window still opens.
-    await postMessage(db, other, { channel: "dev", text: "Meanwhile" }, minutes(0.5));
     await answered(db, connectionId, asked.id);
-    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).toMatchObject({ follows: asked.id });
     const followUp = await postMessage(db, owner, { channel: "dev", text: "and then?", follows: asked.id }, minutes(5));
     const read = await run("read_channel", "answerer", { message: followUp.id });
     expect(read.message).toMatchObject({ follows: asked.id });
-  });
-
-  it("does not take a message as a follow-up while the writer's account cannot answer", async () => {
-    const { db, connectionId } = await desk();
-    // Account A's task has not proved it runs a prompt that calls get_start, so @Claude cannot answer.
-    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
-    await answered(db, connectionId, asked.id);
-    expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).not.toBeNull();
-    running = await start({ hub: true, db, now: () => minutes(5), allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    const page = await (await browser.get("/hub/dev")).text();
-    expect(page).not.toContain("data-follow-left");
-    const sent = (await (await browser.post("/hub/dev", { csrf: csrfOf(page), text: "thanks" }, { Origin: running.origin, Accept: "application/json" })).json()) as { id: number };
-    await behindSettled();
-    expect(await message(db, sent.id)).toMatchObject({ follows: null, answer: null });
-  });
-
-  it("starts an answer for a follow-up with no @Claude, records what it follows, and lets it be asked again", async () => {
-    let clock = NOON;
-    const db = await testDatabase();
-    open.push(db);
-    const connectionId = await connection(db, OWNER, "Account A");
-    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
-    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
-    await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-    const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
-    await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    const json = () => ({ Origin: running?.origin ?? "", Accept: "application/json" });
-
-    const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
-    const asked = (await (await browser.post("/hub/dev", { csrf, text: "@Claude what is next?" }, json())).json()) as { id: number };
-    await behindSettled();
-    await answered(db, connectionId, asked.id);
-    clock = minutes(5);
-    const before = await (await browser.get("/hub/dev")).text();
-    expect(before).toMatch(/data-follow-left="360"/);
-    expect(before).toContain('placeholder="Reply to Claude"');
-
-    const sent = (await (await browser.post("/hub/dev", { csrf, text: "and after that?" }, json())).json()) as { id: number };
-    await behindSettled();
-    const followUp = await message(db, sent.id);
-    expect(followUp).toMatchObject({ follows: asked.id });
-    expect(followUp?.answer?.startId).toEqual(expect.any(Number));
-    // The window shut with the follow-up, and the composer no longer marks one.
-    expect(await (await browser.get("/hub/dev")).text()).not.toContain("data-follow-left");
-    // Ask again knows it asked: it is refused only because its answer is on its way.
-    const again = await browser.post(`/hub/dev/${sent.id}/ask`, { csrf }, json());
-    expect(((await again.json()) as { problem: string }).problem).toBe("It is already asked, and its answer is on its way.");
-    // A plain message later is not a follow-up of anything.
-    clock = minutes(30);
-    const later = (await (await browser.post("/hub/dev", { csrf, text: "a note" }, json())).json()) as { id: number };
-    await behindSettled();
-    expect(await message(db, later.id)).toMatchObject({ follows: null, answer: null });
   });
 
   it("takes up to three next steps of the two kinds, refuses anything else with which, and keeps none of their words in the call log", async () => {
@@ -892,49 +317,6 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     expect(withoutTexts({ message: 1, next })).toEqual({ message: 1, next: [{ issue: 6948, why: NOT_RECORDED }, { ask: NOT_RECORDED }] });
   });
 
-  it("draws next steps as cards the console builds: Start a plan, Read the plan, Open alone, and Ask", () => {
-    const known = (number: number, title: string, state: Linked["state"] = "backlog"): [number, Linked] => [number, { number, title, isPull: false, state }];
-    const linked = new Map([known(6948, "The Hub is the chat"), known(7000, "Has a plan"), known(7001, "Closed one", "done")]);
-    const nextFor = new Map([
-      [6948, { refusal: null, plan: null }],
-      [7000, { refusal: null, plan: 55 }],
-      [7001, { refusal: "#7001 is closed.", plan: null }],
-    ]);
-    const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const answer = (next: Thread["next"]): Thread => ({
-      id: 1, channel: "dev", text: "@Claude next?", replyTo: null, githubId: OWNER.id, login: OWNER.login, label: null, at: NOON, answer: null, needsYou: null, details: null, startId: null, follows: null, next: null,
-      replies: [{ id: 2, channel: "dev", text: "Two things.", replyTo: 1, githubId: null, login: OWNER.login, label: "Account A", at: NOON, answer: null, needsYou: null, details: "More.", startId: null, follows: null, next }],
-    });
-    const html = messagesHtml(
-      { channel: "dev", threads: [answer([{ issue: 6948, why: "It lands the chat." }, { issue: 7000, why: "Its plan waits." }, { ask: "What blocks <it>?" }])], answers: new Map(), linked, people: new Set(), cannot: null, nextFor, now: NOON },
-      viewer as never,
-    );
-    const cards = html.split('<div class="nx">').slice(1);
-    expect(cards).toHaveLength(3);
-    // Between the answer and its Details.
-    expect(html.indexOf('class="hb-nx"')).toBeLessThan(html.indexOf('class="hb-dt"'));
-    expect(cards[0]).toMatch(/<form method="post" action="\/issues\/6948\/start" class="inl" data-once>.*name="kind" value="plan".*name="account" value="".*Start a plan<\/button>/);
-    expect(cards[0]).toContain('<a class="lk" href="/issues/6948">Open</a>');
-    expect(cards[1]).toContain('<a class="btn sm" href="/issues/7000#agents">Read the plan</a>');
-    expect(cards[1]).not.toContain("<form");
-    expect(cards[2]).toMatch(/action="\/hub\/dev".*name="text" value="@Claude What blocks &lt;it&gt;\?".*>Ask<\/button>/);
-    expect(cards[2]).toContain("What blocks &lt;it&gt;?");
-    // A closed issue, and one the copy does not know, offer only Open; no card offers a build.
-    const closed = messagesHtml({ channel: "dev", threads: [answer([{ issue: 7001, why: "Done." }, { issue: 9999, why: "Unknown." }])], answers: new Map(), linked, people: new Set(), cannot: null, nextFor, now: NOON }, viewer as never);
-    expect(closed).not.toContain("<form");
-    expect(closed.match(/>Open<\/a>/g)).toHaveLength(2);
-    expect(html + closed).not.toMatch(/value="build"/);
-  });
-
-  it("says Not answered under a follow-up whose start was never recorded, as under an @Claude", () => {
-    const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const followUp: Thread = { id: 3, channel: "dev", text: "and then?", replyTo: null, githubId: OWNER.id, login: OWNER.login, label: null, at: NOON, answer: null, needsYou: null, details: null, startId: null, follows: 1, next: null, replies: [] };
-    const html = messagesHtml({ channel: "dev", threads: [followUp], answers: new Map(), linked: new Map(), people: new Set(), cannot: null, now: minutes(5) }, viewer as never);
-    expect(textOf(html)).toContain("Not answered");
-    expect(html).toContain("/hub/dev/3/ask");
-    expect(textOf(messagesHtml({ channel: "dev", threads: [{ ...followUp, follows: null }], answers: new Map(), linked: new Map(), people: new Set(), cannot: null, now: minutes(5) }, viewer as never))).not.toContain("Not answered");
-  });
-
   it("greys out, on an issue's start menu, an account whose only room left is kept for answers", () => {
     const session = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
     const account = (planRoom: number): Account => ({ githubId: OWNER.id, login: OWNER.login, label: "Account A", ready: true, setAt: NOON, startedLastHour: STARTS_AN_HOUR - ANSWER_RESERVE, room: ANSWER_RESERVE, planRoom, lastStartAt: null, working: [], limitUntil: null, promptSeenAt: NOON, promptVersion: PROMPT_VERSION, lastCheckInAt: null, silentSince: null, signedIn: true, refusedFor: null });
@@ -948,46 +330,6 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     expect(textOf(greyed)).toContain("Plan it in Account A (not picking up)");
     expect(textOf(silentLines([silent, account(5)]))).toContain("Account A has not picked up a start since");
     expect(silentLines([account(5), { ...silent, ready: false }])).toBe("");
-  });
-
-  it("draws an answer's next steps on the channel page with the issue's title, and what each card may offer read from the copy", async () => {
-    let clock = NOON;
-    const db = await testDatabase();
-    open.push(db);
-    const connectionId = await connection(db, OWNER, "Account A");
-    await storeItems(db, [issue(6948, { title: "The Hub is the chat" }), issue(7000, { title: "Closed one", state: "closed" }), issue(7001, { title: "Has a plan" })], NOON);
-    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
-    await starts.planPosted(7001, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: null });
-    const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude next?" }, NOON);
-    await postMessage(
-      db,
-      { login: OWNER.login, connectionId, label: "Account A", sessionId: "s" },
-      { channel: "dev", text: "Three things.", replyTo: asked.id, next: [{ issue: 6948, why: "First." }, { issue: 7000, why: "Done." }, { issue: 7001, why: "Planned." }] },
-      NOON,
-    );
-    clock = minutes(1);
-    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER], fire: fakeFire().fire, startKey: () => KEY });
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    const cards = (await (await browser.get("/hub/dev")).text()).split('<div class="nx">').slice(1);
-    expect(cards).toHaveLength(3);
-    expect(cards[0]).toContain("The Hub is the chat");
-    expect(cards[0]).toContain('action="/issues/6948/start"');
-    expect(cards[1]).not.toContain("<form");
-    expect(cards[2]).toContain('href="/issues/7001#agents">Read the plan</a>');
-  });
-
-  it("draws the composer's follow-up mark only while the window is open", () => {
-    const viewer = { githubId: OWNER.id, login: OWNER.login, name: "Paul", owner: true, csrfToken: "t", expiresAt: NOON };
-    const data: ChannelData = { channel: "dev", threads: [], answers: new Map(), linked: new Map(), people: new Set(), cannot: null, now: NOON };
-    const open = channelPage(viewer as never, { ...data, followLeft: 240 });
-    expect(open).toContain('data-follow-left="240"');
-    expect(open).toMatch(/<span class="cmp-to" data-chat-to title="Claude will answer this">/);
-    for (const shut of [channelPage(viewer as never, data), channelPage(viewer as never, { ...data, followLeft: 0 })]) {
-      expect(shut).not.toContain("data-follow-left");
-      expect(shut).toMatch(/<span class="cmp-to" data-chat-to title="Claude will answer this" hidden>/);
-      expect(shut).toContain('placeholder="Message #dev"');
-    }
   });
 
   it("keeps the last starts of an account's hour for Hub answers", async () => {
@@ -1012,106 +354,5 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
   it("tells an answer to read what a follow-up follows, and to offer next steps it does not start", () => {
     for (const word of ["follows", "next", "up to three options", "You start nothing yourself"]) expect(START_STEPS.answer).toContain(word);
     expect(START_STEPS.answer).not.toContain("a plan is started from the issue's page");
-  });
-});
-
-describe("the Hub's number (#7076)", () => {
-  it("counts unread @mentions of the reader and replies under their own messages, and nothing else", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    const agent = { login: OWNER.login, connectionId: await connection(db, OWNER, "Account A"), label: "Account A", sessionId: null };
-    const mine = await postMessage(db, owner, { channel: "dev", text: "What merged today? @Claude" }, NOON);
-    // Claude's answer under my message counts, and so does someone's mention of me, in any case.
-    await postMessage(db, agent, { channel: "dev", text: "Two pull requests.", replyTo: mine.id }, NOON);
-    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login.toUpperCase()} can you look?` }, NOON);
-    // None of these: a mention of someone else, a longer name, an e-mail address, my own mention of myself, plain chat.
-    await postMessage(db, owner, { channel: "dev", text: `@${STRANGER.login}, over to you` }, NOON);
-    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login}x is someone else` }, NOON);
-    await postMessage(db, other, { channel: "dev", text: `mail ${OWNER.login}@${OWNER.login}.example` }, NOON);
-    const last = await postMessage(db, owner, { channel: "dev", text: `Note to @${OWNER.login}` }, NOON);
-    await postMessage(db, other, { channel: "dev", text: "Lunch?" }, NOON);
-    expect(await unreadForYou(db, owner, NOON)).toBe(2);
-    // The other person was mentioned once, and has no message of theirs answered.
-    expect(await unreadForYou(db, other, NOON)).toBe(1);
-
-    // Opening the channel clears all of it, and opening it again with nothing new moves nothing.
-    expect(last.id).toBeGreaterThan(mine.id);
-    expect(await markRead(db, owner.githubId, "dev", NOON)).toBe(true);
-    expect(await unreadForYou(db, owner, NOON)).toBe(0);
-    expect(await markRead(db, owner.githubId, "dev", NOON)).toBe(false);
-    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} one more` }, NOON);
-    expect(await unreadForYou(db, owner, NOON)).toBe(1);
-    // A third person named in an answer's For you or Details part is counted too.
-    const third = { githubId: 777, login: "octo-third" };
-    await postMessage(db, agent, { channel: "dev", text: "Done.", replyTo: mine.id, needsYou: ["@octo-third approves the deploy"], details: `Ask @${STRANGER.login} too.` }, NOON);
-    expect(await unreadForYou(db, third, NOON)).toBe(1);
-    expect(await unreadForYou(db, other, NOON)).toBe(2);
-  });
-
-  it("is cleared by opening the channel even for a reply under a thread too old to be drawn", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    const agent = { login: OWNER.login, connectionId: await connection(db, OWNER, "Account A"), label: "Account A", sessionId: null };
-    const old = await postMessage(db, owner, { channel: "dev", text: "An old question" }, NOON);
-    for (let index = 0; index < 51; index++) await postMessage(db, other, { channel: "dev", text: `Chat ${index}` }, NOON);
-    await postMessage(db, agent, { channel: "dev", text: "Answered at last.", replyTo: old.id }, NOON);
-    expect(await unreadForYou(db, owner, NOON)).toBe(1);
-    expect((await readChannel(db, "dev")).some((thread) => thread.id === old.id)).toBe(false);
-    await markRead(db, owner.githubId, "dev", NOON);
-    expect(await unreadForYou(db, owner, NOON)).toBe(0);
-  });
-
-  it("counts a day back for someone who has never opened the channel", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} old news` }, new Date(NOON.getTime() - (UNMARKED_HOURS + 1) * 3_600_000));
-    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} today` }, NOON);
-    expect(await unreadForYou(db, owner, NOON)).toBe(1);
-  });
-
-  it("is the sidebar's Hub number, and drops once the reader opens the channel", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 0 });
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} have a look` }, NOON);
-    await postMessage(db, other, { channel: "dev", text: "Just chatting" }, NOON);
-    expect(await (await browser.get("/issues")).text()).toContain('<span class="el">Hub</span><span class="ct" title="1">1</span>');
-    // The channel page itself draws the number already cleared, and so does every page after it.
-    const hub = await (await browser.get("/hub/dev")).text();
-    expect(hub).toContain('<span class="el">Hub</span></a>');
-    expect(await (await browser.get("/issues")).text()).toContain('<span class="el">Hub</span></a>');
-  });
-
-  it("is not cleared by a live refetch while the tab is out of view, and drops on the next page once the mark moves, with sidebars kept", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 60_000 });
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} have a look` }, NOON);
-    const counted = '<span class="el">Hub</span><span class="ct" title="1">1</span>';
-    expect(await (await browser.get("/issues")).text()).toContain(counted);
-    // The page's script fetched itself again while its tab was hidden: nothing is marked read.
-    await browser.get("/hub/dev", { "X-Console-Live": "1", "X-Console-Hidden": "1" });
-    expect(await unreadForYou(db, owner, NOON)).toBe(1);
-    // In view, the mark moves, and the reader's kept sidebar is dropped, so the next page draws the number cleared.
-    await browser.get("/hub/dev", { "X-Console-Live": "1" });
-    expect(await unreadForYou(db, owner, NOON)).toBe(0);
-    expect(await (await browser.get("/issues")).text()).toContain('<span class="el">Hub</span></a>');
-  });
-
-  it("is redrawn on every page: each page listens for talk and issues, and not for new errors", async () => {
-    const db = await testDatabase();
-    open.push(db);
-    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER] });
-    const browser = running.browser();
-    await browser.signIn(OWNER);
-    // The Hub's own page listens for its messages, an answer's start, and what a #1234 reference shows (changes.ts `BY_PAGE`).
-    expect(await (await browser.get("/hub/dev")).text()).toContain('data-live-areas="talk,agents,issues,pulls,cards,gaps,stalls"');
-    const areas = /data-live-areas="([^"]+)"/.exec(await (await browser.get("/settings")).text())?.[1]?.split(",") ?? [];
-    expect(areas).toEqual(expect.arrayContaining(["talk", "issues", "cards", "agents"]));
-    expect(areas).not.toContain("errors");
   });
 });

@@ -28,7 +28,7 @@ import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
+import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
 import { markLimit } from "./usage.js";
 
 export type { Placed, QueueAsk, QueueKind };
@@ -71,6 +71,23 @@ export interface QueueRow {
   createdAt: Date;
 }
 
+/** Where a row is moved to: above every row in line, under them all, or right above one of them. */
+export type MoveTo = { top: true } | { end: true } | { before: number };
+
+/** One start that holds a slot now (`RUNNING`). */
+export interface RunningStart {
+  id: number;
+  kind: AnyKind;
+  issue: number | null;
+  title: string | null;
+  account: string;
+  at: Date;
+  /** The row of the line it was started from; null for a start made before the queue. */
+  row: number | null;
+  /** The session it became (`SESSION_OF`), the one that called last; null until one has reached the console. */
+  session: string | null;
+}
+
 export interface Queue {
   /** Adds a start to the line and runs the line at once. Throws NotStarted when the start itself is refused, now or by the runner straight away. */
   add(ask: QueueAsk): Promise<Placed>;
@@ -80,6 +97,10 @@ export interface Queue {
   forIssue(issue: number): Promise<QueueRow[]>;
   /** How many agents are running now (`RUNNING`). */
   running(): Promise<number>;
+  /** The starts that hold those slots, oldest first: as many as `running` counts. */
+  runningStarts(): Promise<RunningStart[]>;
+  /** Moves a row that has not started to another place in the line, and runs the line. Only the owner reorders (#7018). False when it was not moved. */
+  move(id: number, to: MoveTo, who: { githubId: number; login: string; owner: boolean }): Promise<boolean>;
   /** Starts rows from the top while there are free slots. Answers once the pass, and any asked for meanwhile, are done. */
   runOnce(): Promise<void>;
   /** Asks for a pass soon, without waiting for it: a timer or a change calls it. */
@@ -90,6 +111,22 @@ export interface Queue {
 
 /** "Waiting for a free slot, number 2 in line.": the one sentence for a waiting row. */
 export const waitingWords = (place: number) => `Waiting for a free slot, number ${place} in line.`;
+
+/** What a row of the line says of itself, wherever it is drawn: the Queue page and an issue's page. */
+export const rowWords = (row: Pick<QueueRow, "state" | "place">) =>
+  row.state === "needs_yes"
+    ? "Needs your yes"
+    : row.state === "held"
+      ? "Held"
+      : row.state === "starting"
+        ? "Starting now"
+        : row.place !== null
+          ? waitingWords(row.place)
+          : "Waiting for a free slot.";
+
+/** The states of a row still in line, and of one that can still be moved or cancelled: not one being started. */
+const IN_LINE = "('needs_yes', 'waiting', 'held', 'starting')";
+const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
 
 /**
  * Which sessions a start became: the one it was bound to (an answer, an
@@ -212,11 +249,10 @@ export function createQueue({
   const outcomes = new Map<number, Started | NotStarted>();
   const wanted = new Set<number>();
 
+  /** `RUNNING`'s two cutoffs at this moment. */
+  const cutoffs = () => [new Date(now().getTime() - SILENT_SLOT_HOURS * 3_600_000), new Date(now().getTime() - RUNNING_DAYS * 86_400_000)];
   const runningCount = async () => {
-    const { rows } = await db.query<{ n: string | number }>(`select count(*) as n from console.agent_starts s where ${RUNNING}`, [
-      new Date(now().getTime() - SILENT_SLOT_HOURS * 3_600_000),
-      new Date(now().getTime() - RUNNING_DAYS * 86_400_000),
-    ]);
+    const { rows } = await db.query<{ n: string | number }>(`select count(*) as n from console.agent_starts s where ${RUNNING}`, cutoffs());
     return Number(rows[0]?.n ?? 0);
   };
   const logged = (event: string, row: number, error: unknown) => log(JSON.stringify({ event, row, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
@@ -388,6 +424,10 @@ export function createQueue({
     return pass;
   }
 
+  const nudge = () => {
+    void runOnce().catch((error: unknown) => log(JSON.stringify({ event: "queue_pass_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })));
+  };
+
   /** The start a row made, read back when another pass started it. */
   async function startedOf(startId: number): Promise<Started> {
     const { rows } = await db.query<{ id: string | number; account_label: string; account_github_id: string | number; account_login: string; kind: Started["kind"]; issue: number | null; session_url: string | null }>(
@@ -507,10 +547,49 @@ export function createQueue({
       return rows.map(toRow);
     },
     running: runningCount,
-    runOnce,
-    nudge() {
-      void runOnce().catch((error: unknown) => log(JSON.stringify({ event: "queue_pass_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })));
+    async runningStarts() {
+      const { rows } = await db.query<{ id: string | number; kind: AnyKind; issue: number | null; title: string | null; account_label: string; created_at: Date | string; queue_row: string | number | null; session: string | null }>(
+        "select s.id, s.kind, s.issue, i.title, s.account_label, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
+          `(select g.id from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.id limit 1) as session ` +
+          `from console.agent_starts s left join console.github_items i on i.number = s.issue where ${RUNNING} order by s.created_at, s.id`,
+        cutoffs(),
+      );
+      return rows.map((row) => ({ id: Number(row.id), kind: row.kind, issue: row.issue, title: row.title, account: row.account_label, at: new Date(row.created_at), row: num(row.queue_row), session: row.session }));
     },
+    async move(id, to, who) {
+      if (!who.owner) return false;
+      const moved = await db.transaction(async (tx) => {
+        // Under the line's lock, so a row added or moved meanwhile cannot take the place worked out here.
+        await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
+        const { rows: mine } = await tx.query<{ kind: QueueKind; issue: number | null }>(`select kind, issue from console.agent_queue where id = $1 and state in ${NOT_STARTED}`, [id]);
+        const row = mine[0];
+        if (!row) return null;
+        let position: number;
+        if ("before" in to) {
+          if (to.before === id) return null;
+          const { rows: there } = await tx.query<{ position: number | string }>(`select position from console.agent_queue where id = $1 and state in ${IN_LINE}`, [to.before]);
+          if (!there[0]) return null;
+          const under = Number(there[0].position);
+          // The row above the one it goes before, itself left out. Halfway between the two; with none above, one whole place up.
+          const { rows: above } = await tx.query<{ at: number | string | null }>(
+            `select max(position) as at from console.agent_queue where state in ${IN_LINE} and id <> $1 and (position, id) < ($2::double precision, $3::bigint)`,
+            [id, under, to.before],
+          );
+          const over = above[0]?.at;
+          position = over === null || over === undefined ? under - 1 : (Number(over) + under) / 2;
+        } else position = await edge(tx, "top" in to);
+        await tx.query("update console.agent_queue set position = $2, changed_at = $3 where id = $1", [id, position, now()]);
+        return row;
+      });
+      if (!moved) return false;
+      await audit(db, "queue_moved", who, { row: id, kind: moved.kind, issue: moved.issue, to: "before" in to ? "before" : "top" in to ? "top" : "end", before: "before" in to ? to.before : null });
+      changed();
+      // A row moved to the top takes a free slot at once.
+      nudge();
+      return true;
+    },
+    runOnce,
+    nudge,
     async cancel(id, who) {
       const { rows } = await db.query<{ id: string | number; issue: number | null; kind: QueueKind; plan_id: string | number | null; was: QueueState }>(
         "update console.agent_queue q set state = 'removed', reason = $3, changed_at = $4 from (select id, state as was from console.agent_queue where id = $1) w " +

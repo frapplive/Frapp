@@ -238,290 +238,6 @@ describe("a form that asks for a name first", () => {
   });
 });
 
-describe("the Hub's channel (#6948)", () => {
-  const channel = (log: string) =>
-    page(
-      `<div class="chat" data-chat><div class="chat-log" data-chat-log>${log}</div><div data-chat-why></div>` +
-        `<form method="post" action="/hub/dev" class="cmp" data-chat-composer data-people="octo-owner octo-other"><input type="hidden" name="csrf" value="t"><input type="hidden" name="once" value="the-page-drew-this-one">` +
-        `<div class="cmp-box"><textarea class="cmp-in" name="text"></textarea><button class="cmp-go" type="submit">Send</button></div><div class="cmp-menu" hidden></div></form></div>`,
-      "#dev",
-    );
-  const field = () => doc.querySelector("textarea") as HTMLTextAreaElement;
-  const key = (init: KeyboardEventInit) => field().dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
-  const type = (value: string) => {
-    field().value = value;
-    field().setSelectionRange(value.length, value.length);
-    field().dispatchEvent(new Event("input", { bubbles: true }));
-  };
-  /** What the console answers a post with, and every request the page made. */
-  let posted: { url: string; body: string }[] = [];
-  let reply: { status: number; json: unknown } = { status: 201, json: { id: 7, href: "/hub/dev#m7" } };
-  beforeEach(() => {
-    posted = [];
-    reply = { status: 201, json: { id: 7, href: "/hub/dev#m7" } };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string, options?: { method?: string; body?: URLSearchParams }) => {
-        if (options?.method === "POST") {
-          posted.push({ url, body: String(options.body) });
-          return { status: reply.status, ok: reply.status < 400, redirected: false, json: async () => reply.json };
-        }
-        if (url.startsWith("/find.json")) {
-          posted.push({ url, body: "" });
-          return { status: 200, ok: true, json: async () => ({ results: [{ number: 6948, title: "The Hub is the chat", symbol: "idle", word: "Backlog" }] }) };
-        }
-        return { status: answer.status, ok: answer.status < 400, redirected: false, text: async () => `<!doctype html><html><head><title>New</title></head><body>${answer.html}</body></html>` };
-      }),
-    );
-  });
-
-  it("sends on Enter, Ctrl+Enter and Cmd+Enter, breaks a line on Shift+Enter, and leaves a word being composed alone", async () => {
-    run(channel(""));
-    type("first line");
-    expect(key({ key: "Enter", shiftKey: true })).toBe(true);
-    expect(key({ key: "Enter", isComposing: true })).toBe(true);
-    expect(posted).toHaveLength(0);
-    expect(key({ key: "Enter" })).toBe(false);
-    await vi.advanceTimersByTimeAsync(0);
-    type("second");
-    key({ key: "Enter", ctrlKey: true });
-    type("third");
-    key({ key: "Enter", metaKey: true });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(posted.map((one) => new URLSearchParams(one.body).get("text"))).toEqual(["first line", "second", "third"]);
-    expect(posted.every((one) => one.url.endsWith("/hub/dev") && new URLSearchParams(one.body).get("csrf") === "t")).toBe(true);
-    // An empty box sends nothing.
-    key({ key: "Enter" });
-    expect(posted).toHaveLength(3);
-  });
-
-  it("draws a message at once, quiet until it is kept, and keeps a failed one with Retry and Delete", async () => {
-    run(channel(`<p class="hb-none">No messages yet.</p>`));
-    type("hello there");
-    key({ key: "Enter" });
-    const item = doc.querySelector("[data-local]") as HTMLElement;
-    expect(item.textContent).toContain("hello there");
-    expect(item.classList.contains("pend")).toBe(true);
-    expect(doc.querySelector(".hb-none")).toBeNull();
-    expect(field().value).toBe("");
-    await vi.advanceTimersByTimeAsync(0);
-    expect(item.classList.contains("pend")).toBe(false);
-    expect(item.dataset.id).toBe("7");
-
-    reply = { status: 422, json: { problem: "That looks like it holds a token or a key." } };
-    type("my key");
-    key({ key: "Enter" });
-    await vi.advanceTimersByTimeAsync(0);
-    const failed = [...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement;
-    expect(failed.classList.contains("fail")).toBe(true);
-    expect(failed.textContent).toContain("Not sent: That looks like it holds a token or a key.");
-    expect(field().value).toBe("my key");
-    reply = { status: 201, json: { id: 8 } };
-    (failed.querySelector("button") as HTMLButtonElement).click();
-    await vi.advanceTimersByTimeAsync(0);
-    expect(posted.map((one) => new URLSearchParams(one.body).get("text"))).toEqual(["hello there", "my key", "my key"]);
-    expect(field().value).toBe("");
-    expect(doc.querySelectorAll(".fail")).toHaveLength(0);
-    // Each message has its own one-time value, never the one the page drew, and Retry sends the failed message's again (#7027).
-    const values = posted.map((one) => new URLSearchParams(one.body).get("once"));
-    expect(values.every((value) => /^[A-Za-z0-9_-]{24}$/.test(value ?? ""))).toBe(true);
-    expect(values[0]).not.toBe(values[1]);
-    expect(values[2]).toBe(values[1]);
-  });
-
-  it("says at once that Claude is being asked under a message that asks it, with a clock that counts, and nothing under one that does not (#7024)", async () => {
-    run(channel(""));
-    type("just a note to the team");
-    key({ key: "Enter" });
-    const plain = doc.querySelector("[data-local]") as HTMLElement;
-    expect(plain.querySelector("[data-asking]")).toBeNull();
-    type("@Claude what is next?");
-    key({ key: "Enter" });
-    const asked = [...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement;
-    const line = asked.querySelector("[data-asking]") as HTMLElement;
-    expect(line.textContent).toBe("Asking Claude \u00b7 0:00");
-    expect(line.querySelector(".s.run")?.getAttribute("aria-label")).toBe("Asking Claude");
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(line.textContent).toBe("Asking Claude \u00b7 0:03");
-    // A failed send is not being asked: the line goes, and Retry and Delete stay.
-    reply = { status: 422, json: { problem: "No." } };
-    type("@claude again");
-    key({ key: "Enter" });
-    await vi.advanceTimersByTimeAsync(0);
-    const failed = [...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement;
-    expect(failed.querySelector("[data-asking]")).toBeNull();
-    expect(failed.textContent).toContain("Not sent: No.");
-    // An e-mail address is not an @Claude.
-    reply = { status: 201, json: { id: 9 } };
-    type("write to a@claude.ai");
-    key({ key: "Enter" });
-    expect(([...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement).querySelector("[data-asking]")).toBeNull();
-  });
-
-  it("keeps a Details or Show more the reader opened open when the log is swapped, and counts a server clock on this browser's own time (#7024)", async () => {
-    const reply = (ago: number) =>
-      `<div class="hb-rp" id="m2"><p class="hb-tx">Short.</p><details class="hb-dt"><summary>Details</summary><p>more</p></details></div>` +
-      `<div class="hb-st" id="m3"><span>Answering \u00b7 Account A \u00b7 <span class="clk" data-ago="${ago}">0:${String(ago).padStart(2, "0")}</span></span></div>`;
-    const source = run(channel(reply(5)));
-    source.emit("open", {}, 1);
-    await settle();
-    (doc.querySelector(".hb-dt") as HTMLDetailsElement).open = true;
-    answer.html = channel(reply(9) + `<div class="ml" id="m4">new</div>`);
-    source.emit("changed", { areas: ["talk"] });
-    await settle();
-    expect(doc.querySelector("[data-chat-log]")?.textContent).toContain("new");
-    expect((doc.querySelector(".hb-dt") as HTMLDetailsElement).open).toBe(true);
-    await vi.advanceTimersByTimeAsync(2_000);
-    // Counted from the 9 seconds the server said, whatever the browser's clock reads.
-    expect(doc.querySelector(".clk")?.textContent).toMatch(/^0:1[01]$/);
-  });
-
-  it("marks a follow-up in the composer while its window is open, and an @Claude while it is typed, and draws the asking line for either (#7024 part 2)", async () => {
-    /** The channel with the composer as the server draws it: the Claude mark, and the window's seconds left when there is one. */
-    const following = (left: number | null, log = "") =>
-      page(
-        `<div class="chat" data-chat><div class="chat-log" data-chat-log>${log}</div><div data-chat-why></div>` +
-          `<form method="post" action="/hub/dev" class="cmp" data-chat-composer data-people=""${left === null ? "" : ` data-follow-left="${left}"`}><input type="hidden" name="csrf" value="t">` +
-          `<span class="cmp-to" data-chat-to${left === null ? " hidden" : ""}>Claude</span>` +
-          `<div class="cmp-box"><textarea class="cmp-in" name="text" placeholder="${left === null ? "Message #dev" : "Reply to Claude"}" data-placeholder="Message #dev"></textarea><button class="cmp-go" type="submit">Send</button></div><div class="cmp-menu" hidden></div></form></div>`,
-        "#dev",
-      );
-    const mark = () => doc.querySelector("[data-chat-to]") as HTMLElement;
-    const source = run(following(600, `<div class="ml" id="m1">old</div>`));
-    expect(mark().hidden).toBe(false);
-    expect(field().placeholder).toBe("Reply to Claude");
-    // A swap that no longer says the window is open (someone else wrote) shuts it at once.
-    source.emit("open", {}, 1);
-    await settle();
-    answer.html = following(null, `<div class="ml" id="m1">old</div><div class="ml" id="m2">from someone else</div>`);
-    source.emit("changed", { areas: ["talk"] });
-    await settle();
-    expect(mark().hidden).toBe(true);
-    expect(field().placeholder).toBe("Message #dev");
-    // Typing @Claude shows the mark; taking it out hides it again.
-    type("@Claude are you there?");
-    expect(mark().hidden).toBe(false);
-    type("never mind");
-    expect(mark().hidden).toBe(true);
-    // Open again: a follow-up is sent with the asking line, and the window then shuts until Claude answers again.
-    answer.html = following(300, `<div class="ml" id="m1">old</div>`);
-    source.emit("changed", { areas: ["talk"] });
-    await settle();
-    expect(mark().hidden).toBe(false);
-    type("and after that?");
-    key({ key: "Enter" });
-    expect(([...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement).querySelector("[data-asking]")).not.toBeNull();
-    expect(mark().hidden).toBe(true);
-    expect(field().placeholder).toBe("Message #dev");
-    type("a plain note");
-    key({ key: "Enter" });
-    expect(([...doc.querySelectorAll("[data-local]")].at(-1) as HTMLElement).querySelector("[data-asking]")).toBeNull();
-  });
-
-  it("keeps a follow-up's window open when its send is refused, and lets no swap reopen it while one is being sent (#7024 part 2)", async () => {
-    const source = run(
-      channel("")
-        .replace("data-chat-composer", 'data-chat-composer data-follow-left="600"')
-        .replace('<div class="cmp-box">', '<span class="cmp-to" data-chat-to>Claude</span><div class="cmp-box">')
-        .replace('<textarea class="cmp-in" name="text">', '<textarea class="cmp-in" name="text" placeholder="Reply to Claude" data-placeholder="Message #dev">'),
-    );
-    const mark = () => doc.querySelector("[data-chat-to]") as HTMLElement;
-    reply = { status: 422, json: { problem: "No." } };
-    type("and then?");
-    key({ key: "Enter" });
-    expect(mark().hidden).toBe(true);
-    await vi.advanceTimersByTimeAsync(0);
-    // Refused: the server would still answer the next one, so the mark is back.
-    expect(mark().hidden).toBe(false);
-    // While a follow-up is on its way, a swap drawn before it was kept still says the window is open: it is not believed.
-    let letGo: (value: unknown) => void = () => {};
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string, options?: { method?: string }) => {
-        if (options?.method === "POST") {
-          await new Promise((resolve) => (letGo = resolve));
-          return { status: 201, ok: true, redirected: false, json: async () => ({ id: 11 }) };
-        }
-        return { status: 200, ok: true, redirected: false, text: async () => `<!doctype html><html><head><title>New</title></head><body>${answer.html}</body></html>` };
-      }),
-    );
-    field().value = "";
-    type("and after?");
-    key({ key: "Enter" });
-    source.emit("open", {}, 1);
-    await settle();
-    answer.html = channel(`<div class="ml" id="m5">from someone</div>`).replace("data-chat-composer", 'data-chat-composer data-follow-left="500"');
-    source.emit("changed", { areas: ["talk"] });
-    await settle();
-    expect(mark().hidden).toBe(true);
-    letGo(undefined);
-    await vi.advanceTimersByTimeAsync(0);
-    expect(mark().hidden).toBe(true);
-    expect(field().placeholder).toBe("Message #dev");
-  });
-
-  it("shuts a follow-up's window when its seconds run out (#7024 part 2)", async () => {
-    run(channel("").replace("data-chat-composer", 'data-chat-composer data-follow-left="2"').replace('<div class="cmp-box">', '<span class="cmp-to" data-chat-to>Claude</span><div class="cmp-box">'));
-    const mark = () => doc.querySelector("[data-chat-to]") as HTMLElement;
-    expect(mark().hidden).toBe(false);
-    await vi.advanceTimersByTimeAsync(3_000);
-    expect(mark().hidden).toBe(true);
-  });
-
-  it("swaps in new messages while something is typed, and keeps the draft and a message still being sent", async () => {
-    const source = run(channel(`<div class="ml" id="m1">old</div>`));
-    source.emit("open", {}, 1);
-    await settle();
-    let hold: (value: unknown) => void = () => {};
-    vi.mocked(fetch).mockImplementationOnce(() => new Promise((resolve) => (hold = resolve)) as never);
-    type("on its way");
-    key({ key: "Enter" });
-    type("half typed");
-    field().focus();
-    answer.html = channel(`<div class="ml" id="m1">old</div><div class="ml" id="m2">from someone else</div>`);
-    source.emit("changed", { areas: ["talk"] });
-    await settle();
-    const log = doc.querySelector("[data-chat-log]") as HTMLElement;
-    expect(log.textContent).toContain("from someone else");
-    expect(log.textContent).toContain("on its way");
-    expect(field().value).toBe("half typed");
-    hold({ status: 201, ok: true, redirected: false, json: async () => ({ id: 3 }) });
-  });
-
-  it("offers Claude and the people on @, and issues on # from the console's copy only after a pause", async () => {
-    run(channel(""));
-    type("hey @cl");
-    const menu = doc.querySelector(".cmp-menu") as HTMLElement;
-    expect(menu.hidden).toBe(false);
-    expect(menu.textContent).toContain("@Claude");
-    key({ key: "Tab" });
-    expect(field().value).toBe("hey @Claude ");
-    type("see #69");
-    await vi.advanceTimersByTimeAsync(100);
-    expect(posted).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(60);
-    expect(posted.map((one) => one.url)).toEqual(["/find.json?q=69&kind=all"]);
-    expect(menu.textContent).toContain("#6948");
-    key({ key: "Enter" });
-    expect(field().value).toBe("see #6948 ");
-    // Enter picked from the list; it sent nothing.
-    expect(posted.filter((one) => one.body)).toHaveLength(0);
-  });
-
-  it("sends a longer box on Ctrl+Enter or Cmd+Enter, where Enter breaks a line", () => {
-    const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
-    run(page(`<form method="post" action="/issues/6/comment"><textarea name="text" data-send-keys></textarea></form>`));
-    key({ key: "Enter" });
-    expect(submit).not.toHaveBeenCalled();
-    // Each run of the script in this file adds its listener to the one document, so only whether it was sent is counted.
-    key({ key: "Enter", ctrlKey: true });
-    expect(submit).toHaveBeenCalled();
-    submit.mockClear();
-    key({ key: "Enter", metaKey: true });
-    expect(submit).toHaveBeenCalled();
-  });
-});
-
 describe("every press shows it is working, and is sent once (#7022)", () => {
   /** How many sends got past the page: a listener on the form itself hears only a send nothing cancelled first. */
   let heard = 0;
@@ -668,6 +384,20 @@ describe("every press shows it is working, and is sent once (#7022)", () => {
     expect(heard).toBe(1);
   });
 
+  it("sends a longer box on Ctrl+Enter or Cmd+Enter, where Enter breaks a line", () => {
+    const submit = vi.spyOn(HTMLFormElement.prototype, "requestSubmit").mockImplementation(() => {});
+    run(page(`<form method="post" action="/issues/6/comment"><textarea name="text" data-send-keys></textarea></form>`));
+    const key = (init: KeyboardEventInit) => (doc.querySelector("textarea") as HTMLTextAreaElement).dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    key({ key: "Enter" });
+    expect(submit).not.toHaveBeenCalled();
+    // Each run of the script in this file adds its listener to the one document, so only whether it was sent is counted.
+    key({ key: "Enter", ctrlKey: true });
+    expect(submit).toHaveBeenCalled();
+    submit.mockClear();
+    key({ key: "Enter", metaKey: true });
+    expect(submit).toHaveBeenCalled();
+  });
+
   it("sends once, marked, in a browser without requestSubmit", () => {
     const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
     run(page(`<form method="post" action="/issues/6/comment"><textarea name="text" data-send-keys></textarea><button type="submit">Comment</button></form>`));
@@ -681,21 +411,11 @@ describe("every press shows it is working, and is sent once (#7022)", () => {
     expect(doc.querySelector("button")?.classList.contains("bsy")).toBe(true);
   });
 
-  it("leaves a copy button, a menu and the Hub's composer alone", () => {
-    run(
-      page(
-        `<button class="ib cp" type="button" data-copy="x">Copy</button><details class="menu"><summary class="ib">More</summary></details>` +
-          `<form method="post" action="/hub/dev" data-chat-composer><button class="cmp-go" type="submit">Send</button></form>`,
-      ),
-    );
+  it("leaves a copy button and a menu alone", () => {
+    run(page(`<button class="ib cp" type="button" data-copy="x">Copy</button><details class="menu"><summary class="ib">More</summary></details>`));
     click(doc.querySelector("button.cp") as Element);
     click(doc.querySelector("summary") as Element);
-    // The composer sends by itself, so its own handler cancels the page's send.
-    const composer = doc.querySelector("form") as HTMLFormElement;
-    composer.addEventListener("submit", (event) => event.preventDefault());
-    composer.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
     expect(doc.querySelector(".bsy")).toBeNull();
-    expect(composer.dataset.sent).toBeUndefined();
   });
 
   it("gives everything back on a page come back to with Back", async () => {

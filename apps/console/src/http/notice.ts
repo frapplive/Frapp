@@ -57,7 +57,6 @@ export const NOTICES = {
   parked: { done: "Parked #N", again: "#N is already parked" },
   granted: { done: "Marked granted", again: "Already marked granted" },
   message_sent: { done: "Message sent", again: "Message already sent" },
-  asked_again: { done: "Asked @Claude again", again: "Already asked again" },
   lesson_added: { done: "Lesson added", again: "Lesson already added" },
   lesson_saved: { done: "Lesson saved", again: "Lesson already saved" },
   lesson_retired: { done: "Lesson retired", again: "Lesson already retired" },

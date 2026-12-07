@@ -65,7 +65,7 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   send_message: ["talk", "agents"],
   post_note: ["talk", "agents"],
   read_inbox: ["talk", "agents"],
-  // A reply in the Hub is talk, which the Hub's page listens to.
+  // A reply to a Hub message is talk.
   post_reply: ["talk", "agents"],
   // A test's get_start, or any start's that reports the prompt's version, marks which prompt its account runs, which Settings shows.
   get_start: ["agents"],
@@ -95,8 +95,6 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 
 /** What each place's pages show. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
-  // The Hub is its channel (#6948): messages and replies are talk, an answer's start is an agent's, and a #1234 reference shows its issue's or pull request's state.
-  "/hub": ["talk", "agents", "issues", "pulls"],
   // "pulls" since the owner's ready pull requests are its rows (#7076): one whose checks just went green appears at once.
   "/inbox": ["cards", "gaps", "stalls", "plans", "agents", "issues", "pulls"],
   // A pull request going green or merging changes what an agent's row says (agent-state.ts).

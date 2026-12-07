@@ -1,16 +1,17 @@
 /**
- * The Hub's channels (#6866): people write in a channel, and an `@Claude`
- * in a message starts an agent in a Claude account that answers under it
- * (starts.ts, kind `answer`). Replies are one level deep; in step 1 only an
- * answering agent writes one, and a person's reply box comes with step 2.
+ * The Hub's channels (#6866): the messages people wrote in a channel, and
+ * the replies agents wrote under them. A message that asked `@Claude` had an
+ * agent started in a Claude account to answer under it (starts.ts, kind
+ * `answer`). Replies are one level deep.
  *
- * Step 1 is one channel, `dev`. These
- * rows hold what was written, so `readText` refuses a text shaped like a
- * token or a key before it is stored. Nothing here reads GitHub or the
- * members' data.
+ * There is one channel, `dev`. These rows hold what was written, so
+ * `readText` refuses a text shaped like a token or a key before it is
+ * stored. Nothing here reads GitHub or the members' data.
  *
- * The Hub is off for now (#7172): `HUB_ENABLED` in hub-switch.ts. What is
- * stored here, and everything that reads and writes it, is kept as it was.
+ * The Hub is off (#7172, `HUB_ENABLED` in hub-switch.ts) and its page is
+ * gone (#7179), so no person writes here now. The tables stay, and so does
+ * what the agents' tools (tools-hub.ts) and the start queue (queue.ts) read
+ * and write.
  */
 
 import { readText } from "./agent-talk.js";
@@ -19,15 +20,6 @@ import { NotValid } from "./github-act.js";
 
 /** How many top-level messages a channel shows, newest last. */
 export const CHANNEL_MESSAGES = 50;
-/** A channel's name, as the address and the table hold it. */
-export const CHANNEL_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
-
-/**
- * True when a message asks Claude: `@Claude` as a word, in any case. Not
- * inside an e-mail address or a longer name (`@Claudette`).
- */
-export const ASKS_CLAUDE = /(?:^|[^\w@.])@claude(?![\w-])/i;
-export const asksClaude = (text: string) => ASKS_CLAUDE.test(text);
 
 /** Who wrote a message: a person on a page, or an agent for its person. */
 export type Author = { githubId: number; login: string } | { login: string; connectionId: number; label: string; sessionId: string | null };
@@ -47,7 +39,7 @@ export interface HubMessage {
   answer: { startId: number | null; problem: string | null } | null;
   /** For an agent's answer (#7024): what the asker has to decide or do, at most three lines; null when it named none, and on a person's message. */
   needsYou: string[] | null;
-  /** For an agent's answer: the rest of it, drawn folded under the answer; null when there is none. */
+  /** For an agent's answer: the rest of it; null when there is none. */
   details: string | null;
   /** For an agent's answer: the answer start it was written for; null on a person's message. */
   startId: number | null;
@@ -60,7 +52,7 @@ export interface HubMessage {
 /**
  * One thing to do next under an answer: an issue, with one line on why it is
  * next, or a question worth asking next. Only these numbers and words come
- * from the agent: the console draws every button and address (hub-pages.ts).
+ * from the agent, never a button or an address.
  */
 export type NextStep = { issue: number; why: string } | { ask: string };
 
@@ -125,12 +117,6 @@ export const DETAILS_MOST = 4_000;
 export const NEXT_MOST = 3;
 export const NEXT_WHY = 120;
 export const NEXT_ASK = 160;
-/**
- * How long after Claude answered a person their next message is a follow-up,
- * answered without `@Claude`: long enough to read an answer and type a reply,
- * short enough that a new topic an hour later is not answered by surprise.
- */
-export const FOLLOW_MINUTES = 10;
 
 /** What an agent sent as next steps, as it is kept: each one an issue and why, or a question alone; anything else is refused with which. */
 export function readNext(sent: readonly { issue?: number | undefined; why?: string | undefined; ask?: string | undefined }[]): NextStep[] {
@@ -151,8 +137,8 @@ export function readNext(sent: readonly { issue?: number | undefined; why?: stri
   });
 }
 
-/** The Hub's channels. Step 1 has one; the channel list, and a channel per epic, come later. */
-export const CHANNELS: readonly string[] = ["dev"];
+/** The Hub's channels: one. */
+const CHANNELS: readonly string[] = ["dev"];
 
 export const channelExists = (name: string) => CHANNELS.includes(name);
 
@@ -248,95 +234,4 @@ export async function readThread(db: Db, id: number): Promise<Thread | null> {
   if (!top) return null;
   const { rows } = await db.query<MessageRecord>(`select ${COLUMNS} from console.hub_messages where reply_to = $1 order by id`, [top.id]);
   return { ...top, replies: rows.map(toMessage) };
-}
-
-/**
- * When the newest answer start for one of this person's own `@Claude`
- * messages was made, while it can still be on its way: started or being
- * asked, made since `since` (the caller passes LIVE_MINUTES ago, as the
- * channel's own Answering line does), with no agent's reply under it yet. The sidebar's Hub row turns while there is one. Null
- * when nothing of theirs waits on an answer.
- */
-export async function waitingAnswer(db: Db, githubId: number, since: Date): Promise<Date | null> {
-  const { rows } = await db.query<{ at: Date | string | null }>(
-    // Read from the starts, by agent_starts_message_idx: only the few answer starts of the last minutes, each joined to its message by its key.
-    "select max(s.created_at) as at from console.agent_starts s join console.hub_messages m on m.id = s.message and m.answer_start_id = s.id " +
-      "where s.kind = 'answer' and s.message is not null and s.created_at >= $2 and s.outcome in ('asked', 'started') and m.github_id = $1 and m.reply_to is null " +
-      "and not exists (select 1 from console.hub_messages r where r.reply_to = m.id and r.label is not null)",
-    [githubId, since],
-  );
-  return rows[0]?.at ? new Date(rows[0].at) : null;
-}
-
-/**
- * Whether a person's next message in a channel follows Claude's answer to
- * them, and so is answered without `@Claude` (part 2 of #7024, as Paul
- * picked: "@Claude, plus follow-ups"): their own newest top-level message
- * there has a reply from Claude written in the last FOLLOW_MINUTES, and no
- * one else has written a top-level message since that reply. Answers the
- * message it follows and when the window shuts, or null.
- */
-export async function followsAnswer(db: Db, githubId: number, channel: string, now: Date): Promise<{ follows: number; until: Date } | null> {
-  const { rows } = await db.query<{ id: string | number; answered: Date | string }>(
-    "select m.id, r.created_at as answered from (select id from console.hub_messages where channel = $2 and reply_to is null and github_id = $1 order by id desc limit 1) m " +
-      "join lateral (select created_at from console.hub_messages where reply_to = m.id and label is not null order by id desc limit 1) r on true " +
-      "where r.created_at >= $3 and not exists (select 1 from console.hub_messages o where o.channel = $2 and o.reply_to is null and o.id > m.id and o.created_at >= r.created_at)",
-    [githubId, channel, new Date(now.getTime() - FOLLOW_MINUTES * 60_000)],
-  );
-  const row = rows[0];
-  return row ? { follows: Number(row.id), until: new Date(new Date(row.answered).getTime() + FOLLOW_MINUTES * 60_000) } : null;
-}
-
-/**
- * How far back a person's first count reaches when they have never opened a
- * channel (no `hub_reads` row yet): a day, so the badge starts at what is
- * new rather than every mention since the Hub began.
- */
-export const UNMARKED_HOURS = 24;
-/** The oldest message the Hub's number ever counts, read or not: it bounds the read to recent rows (`hub_messages_created_idx`). */
-export const UNREAD_DAYS = 30;
-
-/**
- * Records that `githubId` has opened `channel`: the mark moves to the
- * channel's newest message, a reply under an older thread included, so
- * nothing they could not be shown keeps the number up. The channel page
- * calls it as it is drawn, and on a live refetch while its tab is in view.
- * It only moves forward. True when the mark moved.
- */
-export async function markRead(db: Db, githubId: number, channel: string, now = new Date()): Promise<boolean> {
-  const { rows } = await db.query(
-    "insert into console.hub_reads (github_id, channel, read_id, read_at) " +
-      "select $1, $2, max(id), $3 from console.hub_messages where channel = $2 having max(id) is not null " +
-      "on conflict (github_id, channel) do update set read_id = excluded.read_id, read_at = excluded.read_at where console.hub_reads.read_id < excluded.read_id returning read_id",
-    [githubId, channel, now],
-  );
-  return rows.length > 0;
-}
-
-/** A login as a piece of a regular expression: GitHub logins are letters, digits and hyphens, and anything else is escaped all the same. */
-const loginPattern = (login: string) => login.replace(/[^A-Za-z0-9]/g, (character) => `\\${character}`);
-
-/**
- * The Hub's sidebar number for one person (#7076): the messages, in any
- * channel, written after their read mark there (`markRead`) and in the last
- * UNREAD_DAYS, that are meant for them. A message is meant for them when it
- * mentions `@login` as a word (in any case, not inside an e-mail address or a
- * longer name, as `ASKS_CLAUDE` reads `@Claude`), in its text or an answer's
- * For you and Details parts, or is a reply under one of their own top-level
- * messages. An agent's answer counts; their own messages never do. Any
- * other unread message gets no number.
- */
-export async function unreadForYou(db: Db, person: { githubId: number; login: string }, now = new Date()): Promise<number> {
-  const mention = `(^|[^[:alnum:]_@.])@${loginPattern(person.login)}($|[^[:alnum:]_-])`;
-  const { rows } = await db.query<{ n: string | number }>(
-    "select count(*) as n from console.hub_messages m " +
-      "left join console.hub_reads r on r.github_id = $1 and r.channel = m.channel " +
-      "where m.created_at >= $4 and ((r.read_id is null and m.created_at >= $3) or m.id > r.read_id) " +
-      // Their own messages, as a person; an agent acting for them writes with no github_id, and its answer is for them.
-      "and m.github_id is distinct from $1 " +
-      "and (m.body ~* $2 or coalesce(array_to_string(m.needs_you, ' '), '') ~* $2 or coalesce(m.details, '') ~* $2 " +
-      "or (m.reply_to is not null and exists (select 1 from console.hub_messages t where t.id = m.reply_to and t.github_id = $1)))",
-    [person.githubId, mention, new Date(now.getTime() - UNMARKED_HOURS * 3_600_000), new Date(now.getTime() - UNREAD_DAYS * 86_400_000)],
-  );
-  return Number(rows[0]?.n ?? 0);
 }
