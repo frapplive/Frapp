@@ -27,13 +27,6 @@ import { fuzzyMatchWords, normalizeWords } from "./fuzzy-match";
  * hid Shawn's oldest imported files).
  */
 
-/**
- * PostgREST's `max_rows` (`supabase/config.toml`): an unpaginated list read
- * returns at most this many rows. Web's backwork list meets the same cap
- * (`BACKWORK_LIST_CAP` is this constant).
- */
-export const POSTGREST_MAX_ROWS = 1000;
-
 /** The delete confirm, both apps: title, body and confirm label. */
 export function deleteDocumentTitle(title: string): string {
   return `Delete ${title}?`;

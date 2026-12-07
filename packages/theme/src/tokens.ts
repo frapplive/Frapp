@@ -76,6 +76,11 @@ export const color = {
   fillHover: "rgba(255, 255, 255, 0.05)",
   /** A pressed or open control, and a neutral tile behind a symbol. */
   fillActive: "rgba(255, 255, 255, 0.1)",
+  /**
+   * The small round on a face's corner that names a notice's kind (R10Bell's
+   * `.kb2`): solid, so the face under it never shows through.
+   */
+  faceBadge: "#34323b",
 
   text: "#f5f5f5",
   /** Meta lines, section titles, quiet labels. */
@@ -337,7 +342,11 @@ export const size = {
    * caption buttons and macOS's traffic lights (`apps/desktop`).
    */
   titleStrip: 30,
-  /** A count on a sidebar row, and the smaller one on a channel. */
+  /**
+   * A count on a sidebar row, and the smaller one on a channel; also the
+   * round a notification's kind wears on a face's corner, its 2px ring
+   * inside (R10Bell's `.kb2`, #6672).
+   */
   count: 22,
   countSmall: 20,
   /**

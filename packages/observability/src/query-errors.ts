@@ -28,6 +28,8 @@ import { httpStatusClass } from "./sentry-http";
  *   words and nobody needs to fix;
  * - a cancelled query, an error named `AbortError`, or `expo/fetch`'s
  *   already-aborted rejection (see {@link EXPO_FETCH_FAILED_PREFIX});
+ * - a mutation's 429 when the mutation's `meta` says its caller waits and
+ *   sends it again ({@link RETRIES_RATE_LIMIT_META});
  * - a failure with no HTTP status while the app reads offline. A response, any
  *   response, means the device reached the API, so a status is reported
  *   whatever the online reading says.
@@ -61,9 +63,11 @@ import { httpStatusClass } from "./sentry-http";
  * named `ClientContractError` rather than `ApiError`, so its Sentry title says
  * what it is.
  *
- * **Grouping.** `react-query`, the kind, the key root, then the status class
- * (`4xx`, `5xx`), then the API's `code` when there is one: one Sentry issue
- * per feature and kind of failure. A dead fetch (`network`) is grouped by kind
+ * **Grouping.** `react-query`, the kind, the key root, then the status
+ * (`404`, `429`, `503`), then the API's `code` when there is one: one Sentry
+ * issue per feature and kind of failure. The status, not its class: a 404 and
+ * a 429 under one root are different problems, and grouped by class one hid
+ * the other (#5939). A dead fetch (`network`) is grouped by kind
  * alone, with the root as a tag: one dropped connection fails every query in
  * flight at once, and per root it opened an issue for each (#3746). Its rate
  * limit stays per root, so those reads are events in one issue. A client-contract failure ends
@@ -90,7 +94,7 @@ export const DEFAULT_REPORT_INTERVAL_MS = 10 * 60_000;
 /**
  * How many rate keys one reporter remembers. A rate key is the fingerprint,
  * except for an `exception`, whose key is its root, error type and message.
- * Key roots and status classes are few, but an exception's message is part of
+ * Key roots and statuses are few, but an exception's message is part of
  * its key, so this bounds a session that throws many different ones.
  */
 export const MAX_REMEMBERED_RATE_KEYS = 500;
@@ -197,9 +201,22 @@ interface ReportedQuery {
   readonly queryHash?: string;
 }
 
+/**
+ * The `meta` flag a mutation sets when its caller waits out a 429 and sends it
+ * again (#5939): the folder import's `patiently`, in `@repo/hooks`'s two
+ * document batch writes. A 429 of such a mutation is not reported: the
+ * reporter can't tell an attempt that will be retried from the last one, so
+ * the caller reports the 429 it gives up on itself (web's
+ * `reportRateLimitGaveUp`).
+ */
+export const RETRIES_RATE_LIMIT_META = "retriesRateLimit";
+
 /** The part of TanStack's `Mutation` read here. */
 interface ReportedMutation {
-  readonly options: { readonly mutationKey?: readonly unknown[] | undefined };
+  readonly options: {
+    readonly mutationKey?: readonly unknown[] | undefined;
+    readonly meta?: Readonly<Record<string, unknown>> | undefined;
+  };
 }
 
 /** Handlers shaped for `QueryCacheConfig.onError` and `MutationCacheConfig.onError`. */
@@ -233,10 +250,14 @@ export function createQueryErrorReporter(
     kind: QueryErrorKind,
     key: readonly unknown[] | undefined,
     queryHash?: string,
+    retriesRateLimit = false,
   ): void => {
     try {
       const failure = classify(error, options);
       if (!failure) return;
+      if (retriesRateLimit && failure.kind === "http" && failure.status === 429) {
+        return;
+      }
       const root = keyRoot(key);
       const built = buildReport(failure, error, kind, root, queryHash);
       if (!allow(built.rateKey)) return;
@@ -252,7 +273,13 @@ export function createQueryErrorReporter(
       report(error, "query", query.queryKey, query.queryHash);
     },
     onMutationError: (error, _variables, _onMutateResult, mutation) => {
-      report(error, "mutation", mutation.options.mutationKey);
+      report(
+        error,
+        "mutation",
+        mutation.options.mutationKey,
+        undefined,
+        mutation.options.meta?.[RETRIES_RATE_LIMIT_META] === true,
+      );
     },
   };
 }
@@ -313,11 +340,13 @@ function buildReport(
     tags.status_class = statusClass;
     if (code) tags.error_code = code;
     if (clientContract) tags.api_error_class = "client-contract";
+    // By status, not class (#5939): six harmless 404s and one real 429 under
+    // one root shared an issue, and the 429 hid behind the 404s.
     const fingerprint = [
       "react-query",
       kind,
       root,
-      statusClass,
+      String(failure.status),
       ...(code ? [code] : []),
       ...(clientContract ? ["client-contract"] : []),
     ];

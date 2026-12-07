@@ -58,7 +58,7 @@ describe('SupabaseNotificationRepository — tenant scope', () => {
 
   it('findByUser returns only the caller chapter rows for a dual-chapter member', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B),
+      repo.findByUser(USER_SHARED, CHAPTER_B, { limit: 50 }),
     );
 
     expect(rows.map((n) => n.id)).toEqual([NOTIF_B]);
@@ -723,7 +723,10 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
 
   it('leaves out the blocked member chat rows and the senderless chat rows, and keeps the rest', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B, { withholdChatFrom: [BLOCKED] }),
+      repo.findByUser(USER_SHARED, CHAPTER_B, {
+        limit: 50,
+        withholdChatFrom: [BLOCKED],
+      }),
     );
 
     expect(rows.map((n) => n.id)).toEqual([
@@ -753,7 +756,10 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
       (_, i) => `0e000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
     );
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B, { withholdChatFrom: many }),
+      repo.findByUser(USER_SHARED, CHAPTER_B, {
+        limit: 50,
+        withholdChatFrom: many,
+      }),
     );
 
     expect(rows.map((n) => n.id)).toEqual(['b-task', 'b-untargeted']);
@@ -761,9 +767,60 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
 
   it('withholds nothing when the caller has blocked nobody', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B, { withholdChatFrom: [] }),
+      repo.findByUser(USER_SHARED, CHAPTER_B, {
+        limit: 50,
+        withholdChatFrom: [],
+      }),
     );
 
     expect(rows).toHaveLength(6);
+  });
+});
+
+describe('SupabaseNotificationRepository.findByUser — always bounded (#4410)', () => {
+  /** 250 rows each side, all written by one statement, so one `created_at`. */
+  const tied = () =>
+    Array.from({ length: 250 }, (_, index) => {
+      const n = String(index).padStart(12, '0');
+      return [inA, inB].map((scope, side) =>
+        scope({
+          id: `0${side === 0 ? 'a' : 'b'}000000-0000-4000-9200-${n}`,
+          user_id: USER_SHARED,
+          title: 'Event posted',
+          body: 'Chapter meeting',
+          data: {},
+          read_at: null,
+          created_at: '2026-03-01T00:00:00.000Z',
+        }),
+      );
+    }).flat();
+
+  let harness: TenantHarness;
+  let repo: SupabaseNotificationRepository;
+
+  beforeEach(() => {
+    harness = createTenantHarness({
+      tables: { notifications: tied() },
+      maxRows: 1000,
+    });
+    repo = new SupabaseNotificationRepository(harness.client);
+  });
+
+  it('clamps a limit past the list maximum', async () => {
+    const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findByUser(USER_SHARED, CHAPTER_B, { limit: 5000 }),
+    );
+
+    expect(rows).toHaveLength(200);
+  });
+
+  it('cuts a created_at tie by id, newest id first', async () => {
+    const rows = await repo.findByUser(USER_SHARED, CHAPTER_B, { limit: 3 });
+
+    expect(rows.map((n) => n.id)).toEqual([
+      '0b000000-0000-4000-9200-000000000249',
+      '0b000000-0000-4000-9200-000000000248',
+      '0b000000-0000-4000-9200-000000000247',
+    ]);
   });
 });

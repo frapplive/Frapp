@@ -27,6 +27,13 @@ export const TASK_PROOF_KIND_HINTS: Record<TaskProofKind, string> = {
 
 export const TASK_PHOTOS_MAX = 6;
 
+/**
+ * How long a task photo's signed link works (#4646), from the task reads and
+ * the per-photo route alike. The clients' photo-link cache keeps a link well
+ * inside this, so it is the one number both sides read.
+ */
+export const TASK_PHOTO_LINK_SECONDS = 60 * 60;
+
 /** An officer's reason for sending a completion back: one line. */
 export const TASK_SEND_BACK_REASON_MAX = 200;
 /** The assignee's reply when they mark a sent-back task done again. */

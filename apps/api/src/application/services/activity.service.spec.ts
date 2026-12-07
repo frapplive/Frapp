@@ -118,7 +118,7 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
     waitingExtensions: jest.fn().mockResolvedValue([]),
   };
   const serviceEntryService = {
-    findByChapterFiltered: jest.fn().mockResolvedValue([]),
+    pendingWithMemberNames: jest.fn().mockResolvedValue([]),
   };
   // `activity_event_reads` (#6061) is one call; this fake answers it from
   // fixtures named for the reads it replaced, so a test serves the invited or
@@ -382,6 +382,7 @@ function build(permissions: string[] = [SystemPermissions.MEMBERS_VIEW]) {
   return {
     service,
     minutesService,
+    userRepo,
     channelAccess,
     readRepo,
     memberReads,
@@ -484,6 +485,8 @@ interface TaskFixtures {
   all: TaskView[];
   /** What the caller assigned, a task for everyone once (#5492). */
   items: AssignedTaskItem[];
+  /** The names read with the lists (#6061 step 2); absent, none were. */
+  names?: Map<string, string>;
 }
 
 /**
@@ -537,6 +540,9 @@ function activityListsFrom(fixtures: TaskFixtures) {
             (item) => item.kind === 'group' || item.task.assignee_id !== userId,
           ).length
         : 0,
+      // A database before #6061 step 2's migration: the service reads the
+      // names itself, as `names`-specific specs below override.
+      names: fixtures.names ?? null,
     });
   };
 }
@@ -1443,6 +1449,71 @@ describe('ActivityService', () => {
       expect(view.needs_you_count).toBe(old.needs_you_count + 1);
     });
 
+    it('names its rows from the task read, reading only the people it leaves out (#6061 step 2)', async () => {
+      const { service, taskService, userRepo } = build([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.TASKS_MANAGE,
+      ]);
+      serveFixtures(taskService, {
+        own: [task({ id: 'own-open', assignee_id: ME, created_by: OTHER })],
+        names: new Map([
+          [ME, 'Me, as read'],
+          [OTHER, 'Other, as read'],
+        ]),
+      });
+      const view = await service.getActivity(CHAPTER, ME, null);
+      expect(view.needs_you.tasks).toEqual([
+        expect.objectContaining({
+          id: 'own-open',
+          assignee_name: 'Me, as read',
+          created_by_name: 'Other, as read',
+        }),
+      ]);
+      // Everyone on the rows came with them: no second read.
+      expect(userRepo.findDisplayIdentitiesByIds).not.toHaveBeenCalled();
+
+      // A request for more time is read on its own, so its task can name
+      // someone the lists don't: only that person is read.
+      taskService.waitingExtensions.mockResolvedValue([
+        {
+          request: {
+            id: 'req-1',
+            requester_id: 'user-third',
+            reason: 'Shift ran late',
+            from_due_date: '2026-11-26',
+            from_due_at: null,
+            to_due_date: '2026-11-28',
+            to_due_at: null,
+            needs_officer: 'over_a_day',
+            ai_verdict: null,
+            ai_note: null,
+            created_at: '2026-11-26T00:00:00.000Z',
+          },
+          task: task({
+            id: 'asked-on',
+            assignee_id: 'user-third',
+            created_by: ME,
+          }),
+        },
+      ]);
+      userRepo.findDisplayIdentitiesByIds.mockResolvedValue([
+        { id: 'user-third', display_name: 'Third Member', avatar_url: null },
+      ]);
+      const asked = await service.getActivity(CHAPTER, ME, null, {
+        extensions: true,
+      });
+      expect(userRepo.findDisplayIdentitiesByIds).toHaveBeenCalledTimes(1);
+      expect(userRepo.findDisplayIdentitiesByIds).toHaveBeenCalledWith([
+        'user-third',
+      ]);
+      expect(asked.needs_you.task_extensions[0].task).toEqual(
+        expect.objectContaining({
+          assignee_name: 'Third Member',
+          created_by_name: 'Me, as read',
+        }),
+      );
+    });
+
     it("carries a task for everyone's group on its rows (#5492)", async () => {
       const { service, taskService } = build([
         SystemPermissions.MEMBERS_VIEW,
@@ -1769,6 +1840,9 @@ describe('ActivityService', () => {
       description: 'Food bank',
       status: 'PENDING',
       created_at: createdAt,
+      // Read with the entry, in the same request (#6061 step 2).
+      // A name only this read gives, so a second read of names would show.
+      member_name: userId === OTHER ? 'Other, with the entry' : 'Me Member',
     });
 
     it('is not read for a member who cannot approve', async () => {
@@ -1776,16 +1850,16 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
+      expect(serviceEntryService.pendingWithMemberNames).not.toHaveBeenCalled();
       expect(view.needs_you.hours_approvals).toEqual([]);
     });
 
     it('gives an approver the pending entries, oldest first, without their own', async () => {
-      const { service, serviceEntryService } = build([
+      const { service, serviceEntryService, userRepo } = build([
         SystemPermissions.MEMBERS_VIEW,
         SystemPermissions.SERVICE_APPROVE,
       ]);
-      serviceEntryService.findByChapterFiltered.mockResolvedValue([
+      serviceEntryService.pendingWithMemberNames.mockResolvedValue([
         entry('newer', OTHER, iso(-HOUR)),
         entry('mine', ME, iso(-3 * HOUR)),
         entry('older', OTHER, iso(-5 * HOUR)),
@@ -1793,14 +1867,18 @@ describe('ActivityService', () => {
 
       const view = await service.getActivity(CHAPTER, ME, null);
 
-      expect(serviceEntryService.findByChapterFiltered).toHaveBeenCalledWith(
+      expect(serviceEntryService.pendingWithMemberNames).toHaveBeenCalledWith(
         CHAPTER,
-        { status: 'PENDING' },
       );
       expect(view.needs_you.hours_approvals).toEqual([
-        expect.objectContaining({ id: 'older', member_name: 'Other Member' }),
+        expect.objectContaining({
+          id: 'older',
+          member_name: 'Other, with the entry',
+        }),
         expect.objectContaining({ id: 'newer' }),
       ]);
+      // Named with the entries, in the same read (#6061 step 2).
+      expect(userRepo.findDisplayIdentitiesByIds).not.toHaveBeenCalled();
       expect(view.needs_you_count).toBe(2);
     });
 
@@ -1811,7 +1889,7 @@ describe('ActivityService', () => {
 
       await service.getActivity(CHAPTER, ME, { hours: false });
 
-      expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
+      expect(serviceEntryService.pendingWithMemberNames).not.toHaveBeenCalled();
     });
   });
 
@@ -2421,7 +2499,7 @@ describe('ActivityService', () => {
           }),
         ],
       );
-      built.serviceEntryService.findByChapterFiltered.mockResolvedValue([
+      built.serviceEntryService.pendingWithMemberNames.mockResolvedValue([
         {
           id: 'entry-1',
           chapter_id: CHAPTER,
@@ -4394,7 +4472,7 @@ describe('ActivityService', () => {
           }),
         ],
       );
-      built.serviceEntryService.findByChapterFiltered.mockResolvedValue([
+      built.serviceEntryService.pendingWithMemberNames.mockResolvedValue([
         entry('entry-1'),
         entry('entry-2'),
       ]);
@@ -4456,7 +4534,7 @@ describe('ActivityService', () => {
       const entries = Array.from({ length: 30 }, (_, i) =>
         entry(`entry-${String(i).padStart(2, '0')}`),
       );
-      serviceEntryService.findByChapterFiltered.mockResolvedValue(entries);
+      serviceEntryService.pendingWithMemberNames.mockResolvedValue(entries);
       serveCards(
         messageRepo,
         Array.from({ length: 30 }, (_, i) =>
@@ -4491,7 +4569,7 @@ describe('ActivityService', () => {
 
       expect(eventService.activityReads).not.toHaveBeenCalled();
       expect(taskService.activityLists).not.toHaveBeenCalled();
-      expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
+      expect(serviceEntryService.pendingWithMemberNames).not.toHaveBeenCalled();
       expect(sources).toEqual(
         expect.objectContaining({
           coming_up: [],
@@ -4508,7 +4586,7 @@ describe('ActivityService', () => {
         SystemPermissions.MEMBERS_VIEW,
         SystemPermissions.TASKS_MANAGE,
       ]);
-      serviceEntryService.findByChapterFiltered.mockResolvedValue([
+      serviceEntryService.pendingWithMemberNames.mockResolvedValue([
         entry('entry-1'),
       ]);
 
@@ -4516,13 +4594,13 @@ describe('ActivityService', () => {
         now: NOW,
       });
 
-      expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
+      expect(serviceEntryService.pendingWithMemberNames).not.toHaveBeenCalled();
       expect(sources.hours_approvals).toEqual([]);
     });
 
     it('uses the permissions it is handed', async () => {
       const { service, rbacService, serviceEntryService } = build();
-      serviceEntryService.findByChapterFiltered.mockResolvedValue([
+      serviceEntryService.pendingWithMemberNames.mockResolvedValue([
         entry('entry-1'),
       ]);
 
@@ -4606,7 +4684,7 @@ describe('ActivityService', () => {
 
     it('serves a list that fails as empty and keeps the rest', async () => {
       const { service, serviceEntryService } = buildOfficer();
-      serviceEntryService.findByChapterFiltered.mockRejectedValue(
+      serviceEntryService.pendingWithMemberNames.mockRejectedValue(
         new Error('db down'),
       );
 

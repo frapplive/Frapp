@@ -33,10 +33,12 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
+import { appShell, waitingStarts, type WebAssets } from "./app-shell.js";
+import { findKind, movedRoute, SHELL_READ, type FindData, type ShellData } from "../../web/routes.js";
 import { metricsPage } from "./metrics-pages.js";
 import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
 
@@ -46,7 +48,6 @@ import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
   EMPTY_FORM,
-  findPage,
   issuesPage,
   itemPage,
   newIssuePage,
@@ -131,6 +132,8 @@ export interface AppOptions {
   sidebarKeptMs?: number;
   /** How often the database round trip is sampled for Health, between the samples Health and the machine's probe take; 0 for none. */
   roundTripEveryMs?: number;
+  /** The React pages' bundle (app-shell.ts), read from the build at boot. Without it a moved route says the build has no pages. */
+  web?: WebAssets | null;
   /** Whether the console has a Hub (hub-switch.ts `HUB_ENABLED`, the default, which the running console uses). A spec of the Hub's own pages passes true. */
   hub?: boolean;
 }
@@ -156,8 +159,8 @@ const SECURITY_HEADERS: Record<string, string> = {
 /** Park on a quiet epic's Roadmap row (#7068). */
 const PARK_PATH = /^\/roadmap\/(\d{1,9})\/park$/;
 
-/** The addresses `work()` answers: Issues, Roadmap, Pull requests, one issue or pull request, and Find. */
-const WORK_PATH = /^\/(?:issues|roadmap|pulls|find|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+/** The addresses `work()` answers: Issues, Roadmap, Pull requests, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
+const WORK_PATH = /^\/(?:issues|roadmap|pulls|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
 
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
@@ -224,8 +227,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   merge: "/inbox#merge",
   agents: "/inbox#agents",
   gaps: "/inbox#gaps",
-  // A stalled claim is a chip on its Issues row, and its own page releases it.
-  stalled: "/issues",
+  // Every stalled claim is a row on the Stuck page, with Release (#7173).
+  stalled: STALLS_PATH,
   accounts: "/inbox#accounts",
   errors: "/health",
   incidents: "/health",
@@ -296,6 +299,9 @@ export function createApp(options: AppOptions) {
   const startedAt = now();
   const font = options.font ?? null;
   const hub = options.hub ?? HUB_ENABLED;
+  const web = options.web ?? null;
+  // Named by their content's hash, so a browser keeps them for good; only the signed-in are sent them, like every page.
+  const webFiles = new Map(web ? [[web.script.path, { body: web.script.body, type: "text/javascript; charset=utf-8" }], [web.style.path, { body: web.style.body, type: "text/css; charset=utf-8" }]] : []);
 
   let healthAt = 0;
   let healthy = false;
@@ -634,8 +640,8 @@ export function createApp(options: AppOptions) {
     if (found === "none") {
       if (door.signedOut(request, response, url)) return;
       if (path === "/" && reading) return send(response, 200, signInPage());
-      // The script's own question gets an answer it can tell from a page.
-      if (path === "/find.json") return send(response, 401, JSON.stringify({ results: [] }), {}, "application/json");
+      // A script's own question gets an answer it can tell from a page (web/api.ts sends the browser to sign in; the old Find reads `results`).
+      if (path.endsWith(".json") && reading) return send(response, 401, JSON.stringify({ results: [] }), {}, "application/json");
       // Nothing about which pages exist is told to someone who is not signed in.
       if (reading) return redirect(response, "/");
       return send(response, 401, signInPage("Sign in to continue."));
@@ -648,6 +654,15 @@ export function createApp(options: AppOptions) {
     // An address from before the sidebar was laid out again (#6861) lands where its page is now, with its query.
     const moved = reading ? movedFrom(path) : null;
     if (moved) return send(response, 301, "", { Location: moved + url.search });
+    // The React pages (#7174): their bundle, the shell page a moved route answers with, and the sidebar's read.
+    // None of them draws the server's sidebar, so none reads it here.
+    const webFile = reading ? webFiles.get(path) : undefined;
+    if (webFile) return send(response, 200, webFile.body, { "Cache-Control": "private, max-age=31536000, immutable" }, webFile.type);
+    if (reading && movedRoute(path)) {
+      if (!web) return send(response, 503, messagePage("Unavailable", "This build of the console has no pages bundle. Build it with: npm run build -w frapp-console"));
+      return send(response, 200, appShell(found.session.csrfToken, web));
+    }
+    if (reading && path === SHELL_READ.url) return send(response, 200, JSON.stringify(await shellData(found.session)), {}, "application/json");
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
     // While the console has no Hub (#7172), its address and every path under it only redirect (below).
@@ -979,6 +994,21 @@ export function createApp(options: AppOptions) {
     return read;
   };
 
+  /** `GET /shell.json`: what the React sidebar shows (web/shell/sidebar.tsx), from the same kept read as the server pages' sidebar. */
+  async function shellData(session: Session): Promise<ShellData> {
+    const [read, waiting] = await Promise.all([sidebar(session), waitingStarts(db)]);
+    return {
+      login: session.login,
+      inbox: read.inbox,
+      // Starts waiting for a slot: not a build still waiting for its yes, and not a held row.
+      queue: waiting,
+      pulls: read.pulls,
+      incident: read.incident ?? false,
+      agents: read.agents.map(({ id, label, on, words, symbol, needsPerson }) => ({ id, label, on, words, symbol, needsPerson })),
+      moreAgents: read.moreAgents,
+    };
+  }
+
   const live = options.live ?? createLive({ log });
   // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
   const queue = createQueue({ db, starts, now, log, hub, changed: () => announce(live, ["agents", "plans"]) });
@@ -1259,13 +1289,12 @@ export function createApp(options: AppOptions) {
       const fixes = await fixViews(db, board.open.map(fixPullOf), moment);
       return send(response, 200, pullsPage(session, board, moment, fixes));
     }
-    if (path === "/find" || path === "/find.json") {
+    if (path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
-      const asked = url.searchParams.get("kind");
-      const kind: FindKind = asked === "issues" || asked === "pulls" ? asked : "all";
+      // The kinds are the table's (web/routes.ts), so the page's chips and this read cannot disagree.
+      const kind: FindKind = findKind(url.searchParams.get("kind"));
       const found = await find(db, text, kind);
-      if (path === "/find") return send(response, 200, findPage(session, text, found, moment));
-      const results = found.map((result) => ({
+      const results: FindData["results"] = found.map((result) => ({
         number: result.number,
         title: result.title,
         pull: result.isPull,

@@ -1,0 +1,30 @@
+/** The console's line icons, each one path on a 24 by 24 grid (the server pages' drawings, src/http/pages.ts, with a row of lines for Queue and sliders for Settings). */
+const ICONS = {
+  mark: "M6 8l4 4-4 4M13 16h5",
+  find: "M17.5 11a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0zM16 16l4.5 4.5",
+  inbox: "M4 13l2.5-8h11l2.5 8v5a1 1 0 01-1 1H5a1 1 0 01-1-1zM4 13h4.5l1 2h5l1-2H20",
+  queue: "M4 6h16M4 12h16M4 18h10",
+  roadmap: "M4 6h9M8 12h12M4 18h7",
+  pulls: "M6 8a2 2 0 100-4 2 2 0 000 4zM6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4zM6 8v8M18 16V9a2 2 0 00-2-2h-3M15 4l-3 3 3 3",
+  metrics: "M4 20h16M7 16v-4M12 16V6M17 16v-7",
+  health: "M3 12h4l2.5-6 4 12 2.5-6h5",
+  settings: "M4 7h10M18 7h2M4 17h2M10 17h10M16 9a2 2 0 100-4 2 2 0 000 4zM8 19a2 2 0 100-4 2 2 0 000 4z",
+  gateway: "M9 3v5M15 3v5M6 8h12v3a6 6 0 01-12 0zM12 17v4",
+  playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
+  signout: "M10 4H6a1 1 0 00-1 1v14a1 1 0 001 1h4M15 8l4 4-4 4M19 12H10",
+  more: "M5 12h.01M12 12h.01M19 12h.01",
+  out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
+} as const;
+
+export type IconName = keyof typeof ICONS;
+
+/** An icon. With a `label` it is an image a screen reader names; without one it is decoration beside words that already say it. */
+export function Icon({ name, label, className }: { name: IconName; label?: string; className?: string }) {
+  const said = label ? ({ role: "img", "aria-label": label } as const) : ({ "aria-hidden": true } as const);
+  return (
+    <svg viewBox="0 0 24 24" className={className} {...said}>
+      {label ? <title>{label}</title> : null}
+      <path d={ICONS[name]} />
+    </svg>
+  );
+}

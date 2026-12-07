@@ -55,7 +55,8 @@ import {
   TitleField,
   valueButtonClass,
 } from "./task-panel";
-import { useWhoDirectory, WhoPicker } from "./who-picker";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
+import { WhoPicker } from "./who-picker";
 
 /** What a gated control spreads (`SubscriptionGate.controlProps`). */
 type GateControlProps = ReturnType<SubscriptionGate["controlProps"]>;

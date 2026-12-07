@@ -28,6 +28,7 @@
   --color-fill-field: rgba(255, 255, 255, 0.04);
   --color-fill-hover: rgba(255, 255, 255, 0.05);
   --color-fill-active: rgba(255, 255, 255, 0.1);
+  --color-face-badge: #34323b;
   --color-text: #f5f5f5;
   --color-text-muted: rgba(255, 255, 255, 0.66);
   --color-text-faint: rgba(255, 255, 255, 0.52);

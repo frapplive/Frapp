@@ -15206,7 +15206,7 @@
             }
           },
           "409": {
-            "description": "The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs)"
+            "description": "The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs and nobody has claimed it; once claimed, the claimed task is answered as any existing task is)"
           },
           "default": {
             "description": "Error",
@@ -40438,6 +40438,17 @@
           "created_at": {
             "type": "string",
             "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "nullable": true,
+            "description": "On `GET /v1/tasks` and `GET /v1/tasks/:id` only (#4646): a link to the photo that works until `url_expires_at`, signed with the rest of the read in one batch. Null when it could not be signed; then, or once it has expired, read it through `GET /v1/tasks/:id/photos/:photoId/url`."
+          },
+          "url_expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When `url` stops working; null with it."
           }
         },
         "required": [
@@ -42847,7 +42858,7 @@
           },
           "task": {
             "nullable": true,
-            "description": "The task, for a caller with `tasks:manage`; null for everyone else.",
+            "description": "The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed.",
             "type": "object",
             "allOf": [
               {

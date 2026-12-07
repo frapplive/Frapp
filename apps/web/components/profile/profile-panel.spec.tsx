@@ -291,6 +291,18 @@ describe("ProfilePanel — offline, then loading, then error, then the screen", 
     expect(screen.getByDisplayValue("Set elsewhere")).toBeInTheDocument();
   });
 
+  it("lets a stray space follow a value another device saved (#3392)", async () => {
+    mocks.userQuery.data = { ...mocks.userQuery.data, bio: "Rush chair." };
+    const { rerender } = render(<ProfilePanel />);
+    await userEvent.type(screen.getByLabelText("Bio"), " ");
+
+    mocks.userQuery.data = { ...mocks.userQuery.data, bio: "Social chair." };
+    rerender(<ProfilePanel />);
+
+    // The newer bio shows, so Save can't write "Rush chair." back over it.
+    expect(screen.getByLabelText("Bio")).toHaveValue("Social chair.");
+  });
+
   it("still fails closed when the fetch failed and nothing is cached", () => {
     mocks.userQuery.data = undefined;
     mocks.userQuery.isError = true;
@@ -584,6 +596,22 @@ describe("ProfilePanel — profile details (2026-11-06 form fixes)", () => {
     expect(mocks.updateUser.mutateAsync.mock.calls[0]![0]).toEqual({
       major: "Economics",
     });
+  });
+
+  it("refuses a cleared name on the field and sends nothing (#3392)", async () => {
+    render(<ProfilePanel />);
+    const name = screen.getByLabelText("Name");
+    await userEvent.clear(name);
+    await userEvent.type(name, "  ");
+    await userEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+    expect(name).toHaveAttribute("aria-invalid", "true");
+    expect(name).toHaveAccessibleDescription("Enter a name.");
+    expect(mocks.updateUser.mutateAsync).not.toHaveBeenCalled();
+
+    // Typing clears the refusal.
+    await userEvent.type(name, "Ann");
+    expect(name).not.toHaveAttribute("aria-invalid");
   });
 
   it("stops the name at the length the API takes", () => {

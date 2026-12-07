@@ -153,7 +153,8 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // The join stopped to ask whether the person is already in the chapter
   // under another account (#5775); the card shows "Already a member?".
   "invite.possible_existing_member",
-  // An officer named a role so it reads as @everyone (#4191) or @here.
+  // An officer named a role or tier so it reads as @everyone (#4191) or
+  // @here, or is or opens on @Frapp (#4858).
   "role.everyone_name",
   // A tier reorder that would lift New members or Alumni above Everyone
   // (#4548). The Roles page lets an officer drag tiers freely.

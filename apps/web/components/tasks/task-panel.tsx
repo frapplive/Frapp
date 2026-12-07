@@ -96,7 +96,8 @@ import {
   useUploadTaskPhotos,
   type CompletionProof,
 } from "./task-photo";
-import { WhoPicker, useWhoDirectory } from "./who-picker";
+import { WhoPicker } from "./who-picker";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { peopleToAdd } from "@repo/hooks/task-who-picker";
 import { copyAudience, type RowPerson } from "./task-row";
 import { movesDayTo } from "./task-edit-form";

@@ -184,6 +184,19 @@ describe("roleIssues (#2818)", () => {
     ]);
   });
 
+  it("asks for another name than one opening on @Frapp (#4858)", () => {
+    expect(
+      roleIssues(
+        [{ roleId: "r6", roleName: "frapp" }],
+        { r6: { action: "new", name: "Frapp" } },
+        frappRoles,
+        50,
+      ).map((issue) => issue.message),
+    ).toEqual([
+      '"Frapp" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it. Give the new role for frapp another name.',
+    ]);
+  });
+
   it("asks for a name no Frapp role has, within the limit", () => {
     expect(
       roleIssues(

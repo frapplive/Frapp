@@ -98,6 +98,7 @@ describe('ServiceEntryService', () => {
       findById: jest.fn(),
       findByIds: jest.fn(),
       findByChapterFiltered: jest.fn(),
+      findPendingWithMemberNames: jest.fn(),
       leaderboard: jest.fn(),
       create: jest.fn(),
       findByProofPath: jest.fn().mockResolvedValue(null),

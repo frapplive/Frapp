@@ -1183,6 +1183,23 @@ describe("delivery status (#1910)", () => {
     expect(flat).toContain(DESTRUCTIVE);
   });
 
+  it("offers only Discard, with the reason, on a row refused for good (#5448)", () => {
+    const flat = JSON.stringify(
+      renderItem(
+        message({
+          sender_id: VIEWER,
+          _status: "failed",
+          _error: "Polls are turned off for your chapter right now.",
+          _final: true,
+        }),
+      ).toJSON(),
+    );
+
+    expect(flat).toContain("Polls are turned off for your chapter right now.");
+    expect(flat).not.toContain("Retry sending this message");
+    expect(flat).toContain("Discard this message");
+  });
+
   it("draws no delivery line on a confirmed message", () => {
     const flat = JSON.stringify(
       renderItem(message({ sender_id: VIEWER, _status: "confirmed" })).toJSON(),

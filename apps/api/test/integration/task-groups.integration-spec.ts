@@ -10,11 +10,11 @@
 // `items_total` count past the cap (#6253); that one-person tasks leave out every copy; that copy states cover a
 // group the caller made but holds no copy of, in their few columns only; that
 // a caller without `tasks:manage` gets their own tasks only; that `own` holds
-// what was done since the week began; and that rows come back as PostgREST
-// serves them.
+// what was done since the week began; that `names` names everyone on the lists
+// (#6061 step 2); and that rows come back as PostgREST serves them.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack
-// with `20261129185300` applied; skips cleanly without a stack).
+// with `20261207105748` applied; skips cleanly without a stack).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseTaskRepository } from '../../src/infrastructure/supabase/repositories/supabase-task.repository';
@@ -95,6 +95,7 @@ describeIntegration(
               id,
               supabase_auth_id: randomUUID(),
               email: `${id}@example.test`,
+              display_name: `Member ${userIds.indexOf(id)}`,
             })
           ).error,
         );
@@ -336,6 +337,34 @@ describeIntegration(
       expect(reads.shared).toEqual([]);
     });
 
+    it('names everyone on its lists, once each, and no one else (#6061 step 2)', async () => {
+      const officer = await read(officerId, true);
+      const named = (reads: typeof officer) =>
+        new Set(
+          [
+            ...reads.own,
+            ...reads.waiting,
+            ...reads.made,
+            ...reads.singles,
+          ].flatMap((task) => [task.assignee_id, task.created_by]),
+        );
+
+      expect(officer.names).toHaveLength(named(officer).size);
+      expect(new Set(officer.names?.map((user) => user.id))).toEqual(
+        named(officer),
+      );
+      expect(officer.names).toContainEqual({
+        id: userIds[2],
+        display_name: 'Member 2',
+      });
+
+      // A member's lists name only them and whoever gave them their tasks.
+      const member = await read(userIds[1], false);
+      expect(new Set(member.names?.map((user) => user.id))).toEqual(
+        new Set([userIds[1], officerId]),
+      );
+    });
+
     it('returns each row and group as PostgREST serves it, every column alike', async () => {
       const reads = await read(officerId, true);
       const waiting = reads.waiting[0];
@@ -364,6 +393,7 @@ describeIntegration(
         row_groups: [],
         copy_states: [],
         shared: [],
+        names: [],
       });
     });
 

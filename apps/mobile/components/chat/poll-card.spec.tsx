@@ -155,6 +155,19 @@ describe("PollCard delivery status (#1910)", () => {
     expect(flat).toContain("Retry sending this message");
     expect(flat).toContain("Discard this message");
   });
+
+  it("offers only Discard, with the reason, on a poll refused because Polls is off (#5448)", () => {
+    const reason =
+      "Polls are turned off for your chapter right now. An officer can turn them back on.";
+    const flat = JSON.stringify(
+      renderPoll(
+        poll({ _status: "failed", _error: reason, _final: true }),
+      ).toJSON(),
+    );
+    expect(flat).toContain(reason);
+    expect(flat).not.toContain("Retry sending this message");
+    expect(flat).toContain("Discard this message");
+  });
 });
 
 describe("PollCard module gate (#3012)", () => {

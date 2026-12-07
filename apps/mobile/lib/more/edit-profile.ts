@@ -9,6 +9,7 @@ import {
   type BirthdayDraftProblem,
   GRADUATION_YEAR_MESSAGE,
   isPhoneNumber,
+  keepsTypedValue,
   parseBirthdayVisibility,
   MAJOR_MAX_LENGTH,
   parseGraduationYear,
@@ -252,9 +253,8 @@ export function applyEdit(
  *
  * "No change" is `profilePatch`'s: trimmed. So a stray trailing space doesn't
  * pin the old value for a later save to write back over the newer one. The
- * web form's `seededFrom` merge
- * (`apps/web/components/profile/profile-panel.tsx`) is the same rule, except
- * that it compares untrimmed (#3392).
+ * rule is `keepsTypedValue` in `@repo/validation`, which web `/profile` runs
+ * too (#3392).
  */
 export function rebaseEdits(
   edits: ProfileEdits | null,
@@ -267,12 +267,7 @@ export function rebaseEdits(
     ProfileDraftField,
     string,
   ][]) {
-    // A field whose own profile value didn't move keeps what was typed, spaces
-    // and all: only a moved field re-bases, or a trailing space the member is
-    // about to type past would vanish under their cursor.
-    const moved = previous[field] !== next[field];
-    const changes = value.trim() !== previous[field].trim();
-    if ((changes || !moved) && value !== next[field]) {
+    if (keepsTypedValue(value, previous[field], next[field])) {
       kept[field] = value;
     }
   }

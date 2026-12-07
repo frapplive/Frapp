@@ -31,7 +31,8 @@ import {
  * `test/integration/chat-message-channel-embed.integration-spec.ts` runs the
  * chat_messages/chat_channels queries against a local stack; the members/users
  * pairs have no live-stack spec (checked by hand against local PostgREST,
- * #6121).
+ * #6121), nor has service_entries/users (checked by hand the same way,
+ * #6061).
  */
 interface AmbiguousPair {
   parent: string;
@@ -64,6 +65,14 @@ const AMBIGUOUS_PAIRS: readonly AmbiguousPair[] = [
     parent: 'members',
     embed: 'users',
     allowed: ['members_user_id_fkey'],
+  },
+  // A service entry reaches `users` twice: its member (`user_id`) and its
+  // reviewer (`reviewed_by`). A bare embed is PGRST201; the reviewer's hint
+  // names no one on a pending entry (#6061 step 2).
+  {
+    parent: 'service_entries',
+    embed: 'users',
+    allowed: ['service_entries_user_id_fkey'],
   },
   // From a user both are real: their memberships, or the timeouts they set.
   {

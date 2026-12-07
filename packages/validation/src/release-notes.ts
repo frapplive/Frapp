@@ -128,6 +128,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     changes: [
       "Suggested tasks on minutes stay in the minutes' order after an officer edits them.",
       "Chat cards and downloaded reports name a member without a display name instead of leaving a blank.",
+      "Minutes: an action item posted up for grabs gets its checkbox, ticked once whoever claims it finishes.",
+      "A poll that can't post because Polls is off now says why and offers Discard instead of Retry.",
+      "Task photos on a busy board all load now, instead of some staying blank.",
     ],
     web: [
       "A thread reply's reminder, link or notification now opens its thread at that reply.",
@@ -136,6 +139,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "In chat, a tap on a card puts the keyboard away, as a tap on a message does.",
       "A deleted message's push now leaves your notifications when you next open the app.",
       "In an archived group chat, polls, sign-ups and forms no longer offer taps that can't go through.",
+      "A chat message you send while the last one is still sending now goes at once, instead of nothing.",
     ],
   },
   {

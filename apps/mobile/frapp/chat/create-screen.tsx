@@ -30,8 +30,7 @@ import {
   checkPollDraft,
   closesAtFor,
   emptyPollDraft,
-  pollCloseChoicesFor,
-  pollClosesAmong,
+  POLL_CLOSE_CHOICES,
   pollDraftUnmet,
   removePollOption,
   setPollOption,
@@ -41,12 +40,10 @@ import {
 import { buildPollMessage } from "@repo/chat-core/polls";
 import {
   useMemberDisplayNames,
-  useMyPermissions,
   withChatRecordRefresh,
 } from "@repo/hooks";
 import { useCreateDraft, type CreateKind } from "@repo/hooks/create-drafts";
 import {
-  can,
   CREATE_CARD_WORDS,
   EVENT_NAME_MAX_LENGTH,
   POLL_OPTION_MAX_LENGTH,
@@ -225,8 +222,6 @@ function FormTitle({
 function PollScreen({ channelId }: { channelId: string }) {
   const router = useRouter();
   const { ctx, viewerId } = useChatActionContext();
-  const permissions = useMyPermissions().data?.permissions as
-    readonly string[] | undefined;
   const kept = useCreateDraft<PollDraft>(
     { viewerId, channelId, onDone: () => router.back() },
     "poll",
@@ -234,10 +229,7 @@ function PollScreen({ channelId }: { channelId: string }) {
   );
   const { draft } = kept;
   const guard = useUnsavedGuard({ changed: kept.changed });
-  // "Doesn't close" is offered by `polls:create`, today's rule on both
-  // clients (`pollCloseChoicesFor`), as web's form reads it.
-  const choices = pollCloseChoicesFor(can("polls:create", permissions));
-  const closes = pollClosesAmong(choices, draft.closes);
+  const closes = draft.closes;
   const checked = checkPollDraft(draft);
   const hold = plusCreateHold(usePlusCreateContext(), "poll");
   const unmet = hold.refused ?? pollDraftUnmet(draft, checked);
@@ -343,7 +335,7 @@ function PollScreen({ channelId }: { channelId: string }) {
             size="chip"
             label={CREATE_CARD_WORDS.closes}
             value={closes}
-            options={choices.map((choice) => ({
+            options={POLL_CLOSE_CHOICES.map((choice) => ({
               value: choice.id,
               label: choice.label,
             }))}

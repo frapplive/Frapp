@@ -1,0 +1,160 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import { APP_ROOT_ID, LIVE_AREAS, ROUTES, SHELL_READ } from "../web/routes.js";
+import { AREAS } from "./changes.js";
+import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
+import { SIDEBAR_AREAS } from "./http/pages.js";
+import { OWNER, start, WEB, type Running } from "./testing/harness.js";
+
+let running: Running | undefined;
+let scratch: string[] = [];
+afterEach(async () => {
+  await running?.stop();
+  running = undefined;
+  for (const directory of scratch) rmSync(directory, { recursive: true, force: true });
+  scratch = [];
+});
+
+async function signedIn(overrides: Parameters<typeof start>[0] = {}) {
+  running = await start(overrides);
+  const browser = running.browser();
+  await browser.signIn(OWNER);
+  return { running, browser };
+}
+
+describe("a route that has moved to React", () => {
+  it("answers the shell page: the bundle by its hashed names, the session's token, and nothing written into it", async () => {
+    const { running, browser } = await signedIn();
+    const response = await browser.get("/find?q=sign-in");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    const html = await response.text();
+    expect(html).toContain(`<link rel="stylesheet" href="${WEB.style.path}">`);
+    expect(html).toContain(`<body><div id="${APP_ROOT_ID}"></div><noscript>`);
+    // A browser that runs no script is told why the page is empty.
+    expect(html).toContain("This page of the console needs JavaScript.");
+    // The same start of the head as a server page: how it is read, and the mark.
+    expect(html).toContain(PAGE_HEAD);
+    expect(await (await browser.get("/roadmap")).text()).toContain(PAGE_HEAD);
+    // One script, from the console's own address, and no style or script of the page's own: the content security policy allows neither.
+    expect([...html.matchAll(/<script[^>]*>[^<]*/g)].map((match) => match[0])).toEqual([`<script type="module" src="${WEB.script.path}">`]);
+    expect(html).not.toMatch(/\sstyle=|<style/);
+    const { rows } = await running.db.query<{ csrf_token: string }>("select csrf_token from console.sessions");
+    expect(html).toContain(`<meta name="console-csrf" content="${rows[0]?.csrf_token}">`);
+    // What was asked is not written into the page: the browser reads it from the address.
+    expect(html).not.toContain("sign-in");
+  });
+
+  it("is told nothing while signed out, like every page", async () => {
+    running = await start();
+    const browser = running.browser();
+    for (const path of ["/find", "/find?q=x", WEB.script.path, WEB.style.path]) {
+      const response = await browser.get(path);
+      expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/"]);
+    }
+  });
+
+  it("serves the bundle to the signed-in, to be kept for good", async () => {
+    const { browser } = await signedIn();
+    const script = await browser.get(WEB.script.path);
+    expect([script.status, script.headers.get("content-type"), script.headers.get("cache-control")]).toEqual([200, "text/javascript; charset=utf-8", "private, max-age=31536000, immutable"]);
+    expect(await script.text()).toBe(WEB.script.body.toString());
+    const style = await browser.get(WEB.style.path);
+    expect([style.status, style.headers.get("content-type")]).toEqual([200, "text/css; charset=utf-8"]);
+    expect((await browser.get("/assets/app-OTHERHASH.js")).status).toBe(404);
+  });
+
+  it("says so when the build has no bundle, where the old page would have been", async () => {
+    const { browser } = await signedIn({ web: null });
+    const response = await browser.get("/find");
+    expect(response.status).toBe(503);
+    expect(await response.text()).toContain("This build of the console has no pages bundle.");
+  });
+
+  it("leaves a route not moved yet to the server's own page", async () => {
+    const { browser } = await signedIn();
+    for (const path of ["/roadmap", "/inbox", "/settings"]) {
+      const html = await (await browser.get(path)).text();
+      expect([path, html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([path, true, false]);
+    }
+    // The old pages' Find dialog still lands on Find.
+    expect(await (await browser.get("/roadmap")).text()).toContain('<form class="cmdin" method="get" action="/find" role="search">');
+  });
+});
+
+describe("the sidebar's read", () => {
+  it("answers who is signed in, the counts and the running agents", async () => {
+    const { running, browser } = await signedIn();
+    const response = await browser.get(SHELL_READ.url);
+    expect([response.status, response.headers.get("content-type")]).toEqual([200, "application/json"]);
+    expect(await response.json()).toEqual({ login: OWNER.login, inbox: 0, queue: 0, pulls: 0, incident: false, agents: [], moreAgents: 0 });
+
+    // Starts waiting for a slot are the Queue's count: not a build waiting for its yes, and not a row already started.
+    for (const [position, state] of ["waiting", "waiting", "needs_yes", "held", "started"].entries()) {
+      await running.db.query(
+        "insert into console.agent_queue (kind, issue, state, position, by_github_id, by_login, created_at, changed_at) values ('plan', $1, $2, $3, $4, $5, now(), now())",
+        [100 + position, state, position + 1, OWNER.id, OWNER.login],
+      );
+    }
+    expect(await (await browser.get(SHELL_READ.url)).json()).toMatchObject({ queue: 2 });
+  });
+
+  it("tells a signed-out script it is signed out, with an answer it can tell from a page", async () => {
+    running = await start();
+    for (const path of [SHELL_READ.url, "/find.json?q=x", "/issues/related.json?title=x"]) {
+      const response = await fetch(running.origin + path, { redirect: "manual" });
+      expect([path, response.status, response.headers.get("content-type")]).toEqual([path, 401, "application/json"]);
+    }
+  });
+
+  it("listens only to areas the console announces", () => {
+    // The React sidebar hears what the server pages' sidebar hears, and plans for the queue's count. A pull request's
+    // checks are left out of both on purpose (pages.ts `SIDEBAR_AREAS`): the count catches up on the minute's read.
+    expect(SHELL_READ.areas).toEqual([...SIDEBAR_AREAS, "plans"]);
+    for (const area of [...LIVE_AREAS, ...SHELL_READ.areas, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).areas)]) expect(AREAS).toContain(area);
+  });
+});
+
+describe("a write from a React page", () => {
+  it("passes the same checks as a server page's form: the origin, the session's token, a one-time value", async () => {
+    const { running, browser } = await signedIn();
+    const csrf = /<meta name="console-csrf" content="([^"]+)">/.exec(await (await browser.get("/find")).text())?.[1] ?? "";
+    const once = "b25lLXRpbWUtdmFsdWUtMDAx";
+    expect((await browser.post("/auth/logout", { csrf, once }, { Origin: "https://elsewhere.example" })).status).toBe(403);
+    expect((await browser.post("/auth/logout", { csrf: "not-the-token", once })).status).toBe(403);
+    const out = await browser.post("/auth/logout", { csrf, once });
+    expect([out.status, out.headers.get("location")]).toEqual([303, "/"]);
+    expect((await running.db.query("select 1 from console.sessions")).rows).toEqual([]);
+    expect((await browser.get("/find")).headers.get("location")).toBe("/");
+  });
+});
+
+describe("reading the bundle at boot", () => {
+  const build = (manifest: unknown) => {
+    const directory = mkdtempSync(join(tmpdir(), "console-assets-"));
+    scratch.push(directory);
+    if (manifest !== undefined) writeFileSync(join(directory, "manifest.json"), JSON.stringify(manifest));
+    writeFileSync(join(directory, "app-AB12CD34.js"), "// script");
+    writeFileSync(join(directory, "app-EF56GH78.css"), "/* styles */");
+    return directory;
+  };
+
+  it("takes the two files the manifest names", () => {
+    const assets = readWebAssets(build({ script: "app-AB12CD34.js", style: "app-EF56GH78.css" }));
+    expect(assets?.script).toEqual({ path: "/assets/app-AB12CD34.js", body: Buffer.from("// script") });
+    expect(assets?.style.path).toBe("/assets/app-EF56GH78.css");
+  });
+
+  it("is null without a manifest, and refuses one that names anything but the bundle's files", () => {
+    expect(readWebAssets(build(undefined))).toBeNull();
+    for (const script of ["../server.mjs", "/etc/passwd.js", ".hidden.js", "app-AB12CD34.css", "sub/app.js"]) {
+      expect(() => readWebAssets(build({ script, style: "app-EF56GH78.css" }))).toThrow("does not name a script and a stylesheet");
+    }
+    expect(() => readWebAssets(build({ script: "app-AB12CD34.js" }))).toThrow("does not name a script and a stylesheet");
+  });
+});

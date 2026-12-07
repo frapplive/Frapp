@@ -21,6 +21,7 @@ import {
   TaskStatus,
   type TaskPhoto,
   type TaskPhotoKind,
+  type TaskView,
 } from '#domain/entities/task.entity';
 import type { Member } from '#domain/entities/member.entity';
 import type { User } from '#domain/entities/user.entity';
@@ -90,13 +91,14 @@ describe('TaskService', () => {
   >;
   let mockExtensionRepo: Record<string, jest.Mock>;
   let mockOpenTaskRepo: jest.Mocked<
-    Pick<IOpenTaskRepository, 'findClaimedFrom'>
+    Pick<IOpenTaskRepository, 'findClaimedFrom' | 'findByIds'>
   >;
   let mockStorage: jest.Mocked<
     Pick<
       IStorageProvider,
       | 'getSignedUploadUrl'
       | 'getSignedDownloadUrl'
+      | 'getSignedDownloadUrls'
       | 'listFiles'
       | 'deleteFiles'
       | 'downloadFile'
@@ -211,6 +213,7 @@ describe('TaskService', () => {
     };
     mockOpenTaskRepo = {
       findClaimedFrom: jest.fn().mockResolvedValue(new Map()),
+      findByIds: jest.fn().mockResolvedValue([]),
     };
 
     mockMemberRepo = {
@@ -245,6 +248,13 @@ describe('TaskService', () => {
     mockStorage = {
       getSignedUploadUrl: jest.fn().mockResolvedValue('https://upload'),
       getSignedDownloadUrl: jest.fn().mockResolvedValue('https://view'),
+      getSignedDownloadUrls: jest.fn((_bucket: string, paths: string[]) =>
+        Promise.resolve(
+          Object.fromEntries(
+            paths.map((path) => [path, `https://view/${path}`]),
+          ),
+        ),
+      ),
       listFiles: jest.fn().mockResolvedValue([]),
       deleteFiles: jest.fn().mockResolvedValue(undefined),
       downloadFile: jest.fn().mockResolvedValue(null),
@@ -549,8 +559,20 @@ describe('TaskService', () => {
       };
       mockTaskRepo.findByChapter.mockResolvedValue([followed]);
       mockTaskRepo.findPhotos.mockResolvedValue([
-        { id: 'p-ref', task_id: 'followed', kind: 'reference', position: 0 },
-        { id: 'p-proof', task_id: 'followed', kind: 'proof', position: 0 },
+        {
+          id: 'p-ref',
+          task_id: 'followed',
+          kind: 'reference',
+          position: 0,
+          storage_path: 'chapters/ch-1/tasks/user-1/ref.jpg',
+        },
+        {
+          id: 'p-proof',
+          task_id: 'followed',
+          kind: 'proof',
+          position: 0,
+          storage_path: 'chapters/ch-1/tasks/user-1/proof.jpg',
+        },
       ] as never);
       const follows = await service.followEntriesOf('ch-1', 'exec-2');
       const [view] = await service.list('ch-1', 'exec-2', false, {}, follows);
@@ -1359,6 +1381,54 @@ describe('TaskService', () => {
       });
     });
 
+    it('follows a task up for grabs on the minutes: its claimed task, or an unticked box of its own while open (followPostings, #5508)', async () => {
+      const posting = (over: Record<string, unknown>) => ({
+        id: 'posting',
+        status: 'open',
+        claimed_task_id: null,
+        due_date: '2999-01-01',
+        due_at: null,
+        ...over,
+      });
+      mockOpenTaskRepo.findByIds.mockResolvedValue([
+        posting({ id: 'open' }),
+        posting({ id: 'open-late', due_date: '2020-01-01' }),
+        posting({ id: 'claimed', status: 'claimed', claimed_task_id: 't-1' }),
+        posting({ id: 'deleted', status: 'claimed', claimed_task_id: null }),
+      ] as never);
+
+      const follows = await service.followPostings('ch-1', [
+        'open',
+        'open-late',
+        'claimed',
+        'deleted',
+        'a-task-id',
+      ]);
+
+      expect(follows.get('open')).toEqual({
+        open: {
+          done: false,
+          overdue: false,
+          group: null,
+          who: { audience: null, audience_name: null, assignee_ids: [] },
+        },
+      });
+      // Its own due is the posting's, not the minutes' to tell.
+      expect(follows.get('open-late')).toMatchObject({
+        open: { overdue: false },
+      });
+      expect(follows.get('claimed')).toEqual({ taskId: 't-1' });
+      expect(follows.get('deleted')).toBeNull();
+      // An id that names no posting (a task's) is left out.
+      expect(follows.has('a-task-id')).toBe(false);
+
+      mockOpenTaskRepo.findByIds.mockClear();
+      await expect(service.followPostings('ch-1', [])).resolves.toEqual(
+        new Map(),
+      );
+      expect(mockOpenTaskRepo.findByIds).not.toHaveBeenCalled();
+    });
+
     it('marks a task overdue past its due until it is done, a group until every copy is (doneMarks, #6245)', async () => {
       const past = { due_date: '2020-01-01', due_at: null };
       mockTaskRepo.findByIds.mockResolvedValue([
@@ -1735,6 +1805,33 @@ describe('TaskService', () => {
       });
 
       expect(lists.itemsTotal).toBeNull();
+    });
+
+    it('hands on the names read with the lists, a missing name as empty (#6061 step 2)', async () => {
+      serve({});
+      const lists = () =>
+        service.activityLists('ch-1', 'admin-1', true, {
+          weekStart: WEEK_START,
+          limit: 25,
+          now: NOW,
+        });
+
+      // A database before the migration sends none: the caller reads them.
+      expect((await lists()).names).toBeNull();
+
+      mockTaskRepo.readActivityTasks.mockResolvedValue({
+        ...(await mockTaskRepo.readActivityTasks.mock.results[0].value),
+        names: [
+          { id: 'admin-1', display_name: 'Ada Admin' },
+          { id: 'member-1', display_name: null },
+        ],
+      });
+      expect((await lists()).names).toEqual(
+        new Map([
+          ['admin-1', 'Ada Admin'],
+          ['member-1', ''],
+        ]),
+      );
     });
 
     it('reads every list in one request, scoped to the caller', async () => {
@@ -5839,6 +5936,81 @@ describe('TaskService', () => {
       ]);
     });
 
+    describe('withPhotoLinks (#4646)', () => {
+      const view = (id: string, photos: TaskPhoto[]) =>
+        ({ ...inProgress(), id, photos }) as TaskView;
+
+      it('signs every photo of a read in one inline call, with its expiry', async () => {
+        const before = Date.now();
+        const [first, second] = await service.withPhotoLinks('ch-1', [
+          view('task-1', [photo('ph-1', 'reference', REF)]),
+          view('task-2', [photo('ph-2', 'proof', PROOF)]),
+        ]);
+
+        expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledTimes(1);
+        expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledWith(
+          'tasks',
+          [REF, PROOF],
+          3600,
+        );
+        expect(first.photos?.[0].url).toBe(`https://view/${REF}`);
+        expect(second.photos?.[0].url).toBe(`https://view/${PROOF}`);
+        const expires = Date.parse(second.photos![0].url_expires_at!);
+        expect(expires).toBeGreaterThanOrEqual(before + 3600 * 1000);
+        expect(expires).toBeLessThanOrEqual(Date.now() + 3600 * 1000);
+        expect(mockStorage.getSignedDownloadUrl).not.toHaveBeenCalled();
+      });
+
+      it('signs nothing outside the chapter, and leaves it without a link', async () => {
+        const OTHER = 'chapters/ch-2/tasks/p/x.jpg';
+        const [linked] = await service.withPhotoLinks('ch-1', [
+          view('task-1', [
+            photo('ph-1', 'reference', REF),
+            photo('ph-2', 'reference', OTHER, 1),
+          ]),
+        ]);
+        expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledWith(
+          'tasks',
+          [REF],
+          3600,
+        );
+        expect(linked.photos?.[1]).toMatchObject({
+          id: 'ph-2',
+          url: null,
+          url_expires_at: null,
+        });
+      });
+
+      it('keeps the read when signing fails, with no links', async () => {
+        mockStorage.getSignedDownloadUrls.mockRejectedValueOnce(
+          new Error('storage down'),
+        );
+        const [linked] = await service.withPhotoLinks('ch-1', [
+          view('task-1', [photo('ph-1', 'reference', REF)]),
+        ]);
+        expect(linked.photos?.[0]).toMatchObject({
+          id: 'ph-1',
+          url: null,
+          url_expires_at: null,
+        });
+      });
+
+      it('calls storage not at all for views with no photos', async () => {
+        await service.withPhotoLinks('ch-1', [view('task-1', [])]);
+        expect(mockStorage.getSignedDownloadUrls).not.toHaveBeenCalled();
+      });
+
+      it('leaves the service’s own reads unsigned (the calendar feed, Ask)', async () => {
+        mockTaskRepo.findById.mockResolvedValue(inProgress());
+        mockTaskRepo.findPhotos.mockResolvedValue([
+          photo('ph-1', 'reference', REF),
+        ]);
+        const read = await service.findById('task-1', 'ch-1');
+        expect(read.photos?.[0].url).toBeUndefined();
+        expect(mockStorage.getSignedDownloadUrls).not.toHaveBeenCalled();
+      });
+    });
+
     describe('getPhotoDownloadUrl', () => {
       it('signs one of the task’s photos by id', async () => {
         mockTaskRepo.findPhotos.mockResolvedValue([
@@ -5854,6 +6026,7 @@ describe('TaskService', () => {
         expect(mockStorage.getSignedDownloadUrl).toHaveBeenCalledWith(
           'tasks',
           PROOF,
+          3600,
         );
       });
 
@@ -5875,6 +6048,7 @@ describe('TaskService', () => {
         expect(mockStorage.getSignedDownloadUrl).toHaveBeenCalledWith(
           'tasks',
           OLD,
+          3600,
         );
       });
 

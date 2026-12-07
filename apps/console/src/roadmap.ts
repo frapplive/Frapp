@@ -76,7 +76,10 @@ export interface EpicSummary {
   agents: string[];
   /** Open pull requests that close an issue under it. */
   pulls: number;
-  /** Pull requests stopped from landing (a conflict, a failed check, changes asked for), and claims flagged as stalled. */
+  /**
+   * Claims under it flagged as stalled (stalls.ts `stalledNow`), and nothing else (#7173): the rows `/inbox/stalls?epic=N`
+   * lists. A pull request stopped from landing is the Next row's Fix, not this.
+   */
   stuck: number;
   /** How many things moved under it in the last `ACTIVE_DAYS`. */
   moved: number;
@@ -102,9 +105,8 @@ export interface RoadmapTiles {
   agents: string[];
   /** Pull requests ready to land under an active epic. */
   ready: number[];
+  /** Every claim flagged as stalled, under whichever epic or none: `stalledNow`'s size, so it equals the rows of `/inbox/stalls` (#7173). */
   stuck: number;
-  /** Where the stuck tile's Fix goes: the first pull request that needs fixing, when there is one. */
-  firstStuckPull: number | null;
 }
 
 export interface Roadmap {
@@ -267,7 +269,7 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
     return [...found.values()];
   };
 
-  const summarise = (epic: TreeRecord): { summary: EpicSummary; events: Date[]; ready: number[]; firstBroken: number | null } => {
+  const summarise = (epic: TreeRecord): { summary: EpicSummary; events: Date[]; ready: number[] } => {
     const rowsUnder = under(epic.number);
     const counts: EpicCounts = { done: 0, review: 0, building: 0, ready: 0, total: 0 };
     const finished = new Map(days.map((day) => [day, 0]));
@@ -318,7 +320,6 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
     const open = [...pulls.values()].filter((pull) => pull.open);
     const ready = open.filter((pull) => pull.ready).map((pull) => pull.number).sort((a, b) => a - b);
     const broken = open.filter((pull) => pull.broken !== null).sort((a, b) => a.number - b.number);
-    stuck += broken.length;
     for (const pull of pulls.values()) times.push(...pull.times);
 
     const byPriority = <T extends { priority: string; n: number }>(a: T, b: T) => a.priority.localeCompare(b.priority) || a.n - b.n;
@@ -354,7 +355,6 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
       },
       events,
       ready,
-      firstBroken: fix?.number ?? null,
     };
   };
 
@@ -398,8 +398,7 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
       movingDays,
       agents: active.flatMap((one) => one.summary.agents),
       ready: [...new Set(active.flatMap((one) => one.ready))].sort((a, b) => a - b),
-      stuck: active.reduce((sum, one) => sum + one.summary.stuck, 0),
-      firstStuckPull: active.map((one) => one.firstBroken).find((pull) => pull !== null) ?? null,
+      stuck: stalls.length,
     },
   };
 }

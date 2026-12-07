@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient } from '../database.types';
-import { fetchCountedPages, type PagedQueryResult } from '../supabase.utils';
+import {
+  fetchCountedPages,
+  toOneEmbed,
+  type PagedQueryResult,
+} from '../supabase.utils';
 import { SupabaseQueryError } from '../supabase-query-error';
 import type {
   ISearchRepository,
@@ -214,7 +218,7 @@ export class SupabaseSearchRepository implements ISearchRepository {
     if (!data?.length) return [];
 
     return data.flatMap((row) => {
-      const user = Array.isArray(row.users) ? row.users[0] : row.users;
+      const user = toOneEmbed(row.users);
       if (!user) return [];
       return [
         {

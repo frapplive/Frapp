@@ -1,4 +1,4 @@
-import { reservedMentionName } from "@repo/validation";
+import { reservedRoleNameReason } from "@repo/validation";
 import type { StagedChannel, StagedRole } from "./upload-step";
 
 /**
@@ -253,7 +253,7 @@ export function roleIssues(
     if (choice?.action !== "new") continue;
     const name = choice.name.trim();
     const clash = existing.get(name.toLowerCase());
-    const reserved = reservedMentionName(name);
+    const reserved = reservedRoleNameReason(name);
     if (!name) {
       issues.push({
         roleId: role.roleId,
@@ -266,10 +266,11 @@ export function roleIssues(
       });
     } else if (reserved !== null) {
       // `@everyone` names the chapter's Everyone role, and no other (#4191);
-      // `@here` is the members online, never a role (2026-11-12).
+      // `@here` is the members online, never a role (2026-11-12); `@Frapp`
+      // and anything after it asks the assistant (#4858).
       issues.push({
         roleId: role.roleId,
-        message: `"${name}" is what @${reserved} reads as. Give the new role for ${role.roleName} another name.`,
+        message: `${reserved} Give the new role for ${role.roleName} another name.`,
       });
     } else if (clash) {
       issues.push({
