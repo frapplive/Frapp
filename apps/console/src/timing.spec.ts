@@ -78,7 +78,7 @@ async function console_(
       remaining: 4000,
       resetAt: null,
     }),
-  more: { sidebarKeptMs?: number; live?: Live; github?: Github; hub?: boolean } = {},
+  more: { sidebarKeptMs?: number; live?: Live; github?: Github } = {},
 ) {
   const db = await testDatabase();
   open.push(db);
@@ -109,7 +109,6 @@ async function console_(
     ...(more.sidebarKeptMs ? { sidebarKeptMs: more.sidebarKeptMs } : {}),
     ...(more.live ? { live: more.live } : {}),
     ...(more.github ? { github: more.github } : {}),
-    ...(more.hub ? { hub: true } : {}),
   });
   const browser = running.browser();
   await browser.signIn(account);
@@ -144,22 +143,23 @@ const PAGES = [
  * A page that grows past its number fails here: look at what it reads before raising it.
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
-  // Two fewer each while the Hub is off (#7172, measured): the sidebar no longer reads the Hub's number (hub.ts
-  // `unreadForYou`) or whether the reader's own @Claude waits on its answer (hub.ts `waitingAnswer`). Both come back
-  // with the Hub (hub-switch.ts `HUB_ENABLED`), and so does its own page, which was 32.
+  // One more on every page for the sidebar's Queue count (#7179, sidebar.ts `waitingStarts`): one count on the line's
+  // index, read beside the sidebar's others. Measured: each page below went up by exactly one; the Inbox had room for it.
+  // Two fewer each since the Hub went off (#7172, measured): the sidebar no longer reads the Hub's number or whether
+  // the reader's own @Claude waits on its answer. Both reads went with the Hub's page (#7179).
   "/inbox": 29,
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
-  "/issues": 31,
+  "/issues": 32,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
-  "/issues/1": 44,
-  "/pulls": 25,
-  "/agents": 32,
+  "/issues/1": 45,
+  "/pulls": 26,
+  "/agents": 33,
   // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
   // One more for Health's chips and Uptime card (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
   // One more for the provider keys connected on Health (#7072, connections.ts `status`): one query on that table, read beside the others.
   // One more for the "Speed data" line (#7111, speed.ts `speedReads`).
-  "/health": 34,
+  "/health": 35,
 };
 
 describe("the meter", () => {
@@ -382,7 +382,7 @@ describe("queries per page", () => {
       (
         await metered(async (meter) => {
           await readSidebar(
-            { db: meteredDb(db), cards, hub: false },
+            { db: meteredDb(db), cards },
             personFor({ allowlist: [OWNER, STRANGER] } as never, {
               githubId: account.id,
               login: account.login,
@@ -421,25 +421,6 @@ describe("queries per page", () => {
       );
     for (const path of PAGES)
       expect(counts[path], path).toBeLessThanOrEqual(QUERIES_MOST[path]);
-  });
-});
-
-describe("queries on the Hub's own page, with the Hub on", () => {
-  // The Hub is off for now (#7172), so its page is measured with it on: what it had when it went dark, kept from growing unseen.
-  // 32 was: the channel as it replaced the old landing (#6948); one for whether the reader's next message would follow
-  // Claude's answer (#7024 part 2, hub.ts `followsAnswer`); the sidebar's Hub number (#7076, hub.ts `unreadForYou`) and
-  // the page's own read mark (hub.ts `markRead`); the start queue's line (#7018); and the sidebar's answering mark
-  // (#7024, hub.ts `waitingAnswer`).
-  it("stays at or under 32, and every other page at most two over its Hub-off number: the sidebar's two reads", async () => {
-    const { browser } = await console_(OWNER, undefined, { hub: true });
-    const queries = async (path: string) => {
-      await browser.get(path);
-      const response = await browser.get(path);
-      expect([path, response.status]).toEqual([path, 200]);
-      return timingOf(response).queries;
-    };
-    expect(await queries("/hub/dev")).toBeLessThanOrEqual(32);
-    for (const path of PAGES) expect(await queries(path), path).toBeLessThanOrEqual(QUERIES_MOST[path] + 2);
   });
 });
 

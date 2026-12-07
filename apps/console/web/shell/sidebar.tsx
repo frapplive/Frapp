@@ -8,16 +8,15 @@ import { Icon, type IconName } from "../kit/icon.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { SHELL_READ, type ShellData } from "../routes.js";
+import { QUEUE_PATH, SHELL_READ, type ShellData } from "../routes.js";
 
 /**
  * The sidebar's places, top to bottom (#7174 Layout). Each count is drawn
- * only above zero. There is no Queue page until step 5 of #7174, so its row
- * goes to where the start queue is drawn today; step 5 changes that line.
+ * only above zero.
  */
 const PLACES: readonly { title: string; to: string; icon: IconName; count?: (shell: ShellData) => number }[] = [
   { title: "Inbox", to: "/inbox", icon: "inbox", count: (shell) => shell.inbox },
-  { title: "Queue", to: "/settings/accounts", icon: "queue", count: (shell) => shell.queue },
+  { title: "Queue", to: QUEUE_PATH, icon: "queue", count: (shell) => shell.queue },
   { title: "Roadmap", to: "/roadmap", icon: "roadmap" },
   { title: "Pull requests", to: "/pulls", icon: "pulls", count: (shell) => shell.pulls },
   { title: "Metrics", to: "/metrics", icon: "metrics" },
@@ -79,7 +78,7 @@ export function Sidebar() {
       <div className="nv">
         <div className="sbp">
           {PLACES.map((place) => (
-            <Link key={place.title} to={place.to} className="rw">
+            <Link key={place.title} to={place.to} className="rw" current={pathname === place.to}>
               <Icon name={place.icon} />
               <span className="el">{place.title}</span>
               {place.title === "Health" && shell?.incident ? <span className="sbd bad" role="img" aria-label="Open incident" title="Open incident" /> : null}
