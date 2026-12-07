@@ -17,6 +17,10 @@ import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
 import { checkInLinkUrl, moduleDisabledMessage } from "@repo/validation";
 import { FrappClientProvider } from "@repo/hooks";
 import {
+  peekPendingCheckIn,
+  rememberPendingCheckIn,
+} from "@/lib/events/pending-check-in";
+import {
   ALREADY_CHECKED_IN_COPY,
   ALREADY_CHECKED_IN_TITLE,
   CHECK_IN_CODE_REFUSED_MESSAGE,
@@ -794,6 +798,13 @@ describe("Check-in opened from the app, with no token", () => {
     );
     expect(refetch).toHaveBeenCalled();
     expect(state.otherChapter.retry).toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it("takes delivery of a check-in kept across sign-in when it opens", () => {
+    rememberPendingCheckIn({ eventId: "evt-1", token: "tok-1" });
+    const tree = render();
+    expect(peekPendingCheckIn()).toBeNull();
     act(() => tree.unmount());
   });
 

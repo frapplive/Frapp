@@ -98,12 +98,16 @@ describe("a check-in link opened while signed out (#4767)", () => {
 
   it("keeps nothing for another screen, or a check-in link with no code", () => {
     vi.mocked(usePathname).mockReturnValue("/event-details");
-    vi.mocked(useGlobalSearchParams).mockReturnValue({ event: "event-1" });
+    vi.mocked(useGlobalSearchParams).mockReturnValue({
+      event: "event-1",
+      t: "tok-1",
+    });
     let tree = render(<AppLayout />);
     expect(peekPendingCheckIn()).toBeNull();
     act(() => tree.unmount());
 
     vi.mocked(usePathname).mockReturnValue("/check-in");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ event: "event-1" });
     tree = render(<AppLayout />);
     expect(peekPendingCheckIn()).toBeNull();
     act(() => tree.unmount());
