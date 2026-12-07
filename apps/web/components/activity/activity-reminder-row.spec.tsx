@@ -93,11 +93,11 @@ describe("ActivityReminderRow (#4957)", () => {
     ).toHaveAttribute("href", "/chat?channel=c1&message=m9");
   });
 
-  it("opens a thread reply at its thread's first message", () => {
+  it("opens a thread reply in its thread, at the reply (#4975)", () => {
     render(<Page row={rowFor({ thread_root_id: "root-1" })} />);
     expect(
       screen.getByRole("link", { name: /Bring the banner Friday/ }),
-    ).toHaveAttribute("href", "/chat?channel=c1&message=root-1");
+    ).toHaveAttribute("href", "/chat?channel=c1&thread=root-1&message=m9");
   });
 
   it("doesn't open a message the member can no longer read", () => {

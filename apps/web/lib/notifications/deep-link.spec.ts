@@ -75,7 +75,7 @@ describe("deepLinkFor: opening at a message (#4957, #4977)", () => {
     ).toBe("/chat?channel=c1&message=m1");
   });
 
-  it("opens a reminder on a thread reply at the thread's first message", () => {
+  it("opens a reminder on a thread reply in its thread, at the reply (#4975)", () => {
     expect(
       deepLinkFor(
         chat(
@@ -83,7 +83,7 @@ describe("deepLinkFor: opening at a message (#4957, #4977)", () => {
           { reminder: true, chat_message_id: "reply-1" },
         ),
       ),
-    ).toBe("/chat?channel=c1&message=root-1");
+    ).toBe("/chat?channel=c1&thread=root-1&message=reply-1");
   });
 
   it("opens any chat row tied to a message on that message (#4977)", () => {
@@ -92,10 +92,10 @@ describe("deepLinkFor: opening at a message (#4957, #4977)", () => {
     );
   });
 
-  it("opens a thread reply's row at the thread's first message (#4977)", () => {
+  it("opens a thread reply's row in its thread, at the reply (#4977, #4975)", () => {
     expect(
       deepLinkFor(chat({ threadRootId: "root-1" }, { chat_message_id: "r1" })),
-    ).toBe("/chat?channel=c1&message=root-1");
+    ).toBe("/chat?channel=c1&thread=root-1&message=r1");
   });
 
   it("opens a bundle, which quotes no one message, on its channel, a thread's included", () => {

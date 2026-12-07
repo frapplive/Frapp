@@ -717,9 +717,9 @@ reminders beside what they saved. Since #5779 they are rows in To do on the day 
   withheld (`message_available: false`) so they can clear it, and a blocked author's message reads
   as the timeline's tombstone. A channel an officer left out of Activity still lists reminders: the
   member asked for each one.
-- **What a row does.** Opening it opens chat at the message. For a thread reply the phone opens
-  the thread; web, whose chat links can't open a thread yet, lands on the thread's first message in
-  the channel, as a Links row does. Snooze moves it to a preset time
+- **What a row does.** Opening it opens chat at the message. For a thread reply both clients
+  open the thread scrolled to the reply (web since #4975, `?thread=&message=`), as a Links row
+  does. Snooze moves it to a preset time
   (`PUT /v1/reminders/messages/:messageId`) and Done clears it (`DELETE`); a row whose channel the
   member lost offers only Done. A row carries no unread dot: the member set it themselves, and a due one is marked by
   its badge.
@@ -845,8 +845,8 @@ So a channel set to Leave out of Activity also shows no Links in its menu.
   is not waiting on them.
 - **The list.** Newest first, at most 25, each row carrying the link, its host, its name when
   one was read, the message it
-  was posted in (for "Open in chat"; a thread reply also carries its thread root, since the
-  channel's timeline doesn't show replies), the channel and the poster. An imported author with no
+  was posted in (for "Open in chat"; a thread reply also carries its thread root, so the link
+  opens that thread at the reply, since the channel's timeline doesn't show replies), the channel and the poster. An imported author with no
   Frapp account has no poster id and an empty name. The rows are chosen from the 200 newest
   showing links in the caller's channels, so a member would need 175 of their own, blocked or
   settled links inside 30 days to lose a row to it.
