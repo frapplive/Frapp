@@ -70,7 +70,10 @@ Five consequences worth remembering when editing these queries:
   service entries among them). It does not suit a read whose rows are summed
   or must each appear once: a member's points ledger and the overdue-invoice
   list page by id with `fetchAllById` instead, which reads every row present
-  throughout exactly once (#4410). Activity's task lists come from one database function
+  throughout exactly once (#4410). So does the chapter roster
+  (`SupabaseMemberRepository.findByChapter`, `findChapterMemberIdentities`),
+  which callers fan out over; it passes `{ count: 'exact' }` on its first page,
+  so a roster that fits one page ends there with no empty request. Activity's task lists come from one database function
   (`activity_task_reads`) since #6061.
 - **Paged reads need a total order.** Every one sorts on the table's `id`,
   which is used for ordering and need not be projected. Offset paging over a

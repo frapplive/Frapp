@@ -27,11 +27,15 @@ export interface INotificationRepository {
    * chat row that records no sender at all (written before #2715), in the query
    * itself so `limit` still counts rows the member is served. Rows of any other
    * kind are untouched.
+   *
+   * `limit` is required: a member's history only grows, and an unbounded read
+   * would be cut silently at PostgREST's 1,000-row cap (#4410). The
+   * repository clamps it to `clampListLimit`'s bounds.
    */
   findByUser(
     userId: string,
     chapterId: string,
-    options?: { limit?: number; withholdChatFrom?: readonly string[] },
+    options: { limit: number; withholdChatFrom?: readonly string[] },
   ): Promise<Notification[]>;
   findById(id: string, chapterId: string): Promise<Notification | null>;
   markRead(
