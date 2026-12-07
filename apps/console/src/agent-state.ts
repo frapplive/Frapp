@@ -217,13 +217,16 @@ function sentenceOf(facts: StateFacts, now: Date): StateSentence {
   return sentence("Has not checked in", "idle", "plain", null, false, quiet);
 }
 
+/** The Claude session id a link carries, as a pattern TypeScript and Postgres both read: `sessionKey` here, and `substring(… from '…')` in SQL. */
+export const SESSION_ID = "session_[A-Za-z0-9]+";
+
 /**
  * What ties a session's own link to the start that made it: the
  * `session_…` id both carry. A session reports its link at check-in and
  * Anthropic answers a start with one, and the two can differ around the id
  * (a host, a path). A link with no such id is compared whole.
  */
-export const sessionKey = (link: string) => /session_[A-Za-z0-9]+/.exec(link)?.[0] ?? link;
+export const sessionKey = (link: string) => new RegExp(SESSION_ID).exec(link)?.[0] ?? link;
 
 /**
  * Whether a start made this session: by the link Anthropic answered with,

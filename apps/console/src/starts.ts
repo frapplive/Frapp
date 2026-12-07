@@ -1141,8 +1141,9 @@ export function createStarts({
         }
         // A plan, a build and a fix record the session that took them too (#7196): it is how the start queue knows which session a
         // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its
-        // steps again takes the start over. No other reader of bound_session looks at these kinds.
-        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore") && session && row.bound_session !== session) {
+        // steps again takes the start over. The session that asked for the start is not the one it made, so reading its steps
+        // records nothing. No other reader of bound_session looks at these kinds.
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore") && session && session !== row.by_session && row.bound_session !== session) {
           await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.

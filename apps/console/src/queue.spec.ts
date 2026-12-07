@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
+import { checkIn } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
@@ -481,6 +482,46 @@ describe("the start queue", () => {
       expect((await holding()).map(([start]) => start)).toEqual([first + 1]);
     });
 
+    it("frees the slot when the reconnected session checks in limit_hit and names no issue, as the saved prompt has it do", async () => {
+      const { db, queue, plan, fired, session, took, holding, now } = await desk({ ids: "cse" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      await took(first, "mcp-a");
+      await session("mcp-a", { on: 1, state: "working", link: LINK });
+      await session("mcp-b", { on: 1, state: "working" });
+      await checkIn(db, "mcp-b", { issue: null, branch: null, sessionLink: null, state: "limit_hit" }, now());
+      expect((await db.query<{ working_on: number | null }>("select working_on from console.agent_sessions where id = 'mcp-b'")).rows).toEqual([{ working_on: 1 }]);
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+      expect((await holding()).map(([start]) => start)).toEqual([first + 1]);
+    });
+
+    it("does not tie by account and issue a session whose link names another Claude session than the one that called get_start: a person's own chat on the issue", async () => {
+      const { db, queue, plan, fired, session, took, holding, tick } = await desk({ ids: "cse" });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      await took(first, "mcp-a");
+      await session("mcp-a", { on: 1, state: "working", link: LINK });
+      // A chat in the same account checks in on #1, later, and says done: the start's own session still decides.
+      tick(5);
+      await session("chat", { on: 1, state: "done", link: "https://claude.ai/code/session_01OTHER" });
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      expect(await holding()).toEqual([[first, "get_start"]]);
+    });
+
+    it("does not let the session that asked for a start become its session by reading its steps", async () => {
+      const { db, plan, took, holding } = await desk({ ids: "cse" });
+      const start = startedId(await plan(1));
+      // An agent's session asked for it (start_agent), and then reads get_start to see what the plan agent was told.
+      await db.query("update console.agent_starts set by_session = 'asker' where id = $1", [start]);
+      await took(start, "asker");
+      expect((await db.query<{ bound_session: string | null }>("select bound_session from console.agent_starts where id = $1", [start])).rows).toEqual([{ bound_session: null }]);
+      expect(await holding()).toEqual([[start, null]]);
+    });
+
     it.each(["blocked", "limit_hit", "done"])("frees a build's slot when its session checks in %s", async (state) => {
       const { db, queue, plan, starts, fired, session, took } = await desk({ ids: "cse" });
       await setAtATime(db, { ...owner, owner: true }, 1, NOON);
@@ -518,13 +559,22 @@ describe("the start queue", () => {
         [first, null],
         [second, "account_and_issue"],
       ]);
+      // A start Anthropic turned away made no session: it does not end the window of the one before it.
+      await db.query(
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, reason, created_at) values ($1, $2, 'Account A', 'plan', 1, $1, $2, 'failed', 'http_429', $3)",
+        [OWNER.id, OWNER.login, new Date(NOON.getTime() + 12.5 * 60_000)],
+      );
+      expect(await holding()).toEqual([
+        [first, null],
+        [second, "account_and_issue"],
+      ]);
       // It says done: only the later start's slot frees, and the count is the list's length.
       await session("later", { on: 1, state: "done" });
       await queue.runOnce();
       expect(fired).toHaveLength(3);
       expect(await holding()).toEqual([
         [first, null],
-        [second + 1, null],
+        [second + 2, null],
       ]);
       expect(await queue.running()).toBe((await queue.runningStarts()).length);
       expect(await queue.running()).toBe(2);

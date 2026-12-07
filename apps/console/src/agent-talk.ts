@@ -20,7 +20,7 @@ import { NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { stallSettings } from "./settings.js";
 import type { AnyKind } from "./starts.js";
-import { pullOf, sessionKey, stateSentence, type StateSentence } from "./agent-state.js";
+import { pullOf, SESSION_ID, sessionKey, stateSentence, type StateSentence } from "./agent-state.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 
 export const NOTE_KINDS = ["progress", "question", "finding", "handoff"] as const;
@@ -423,7 +423,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
       : Promise.resolve({ rows: [] }),
     links.length
       ? db.query<{ id: string | number; kind: AnyKind; session_url: string }>(
-          "select id, kind, session_url from console.agent_starts where session_url = any($1::text[]) or substring(session_url from 'session_[A-Za-z0-9]+') = any($1::text[]) order by id desc",
+          `select id, kind, session_url from console.agent_starts where session_url = any($1::text[]) or substring(session_url from '${SESSION_ID}') = any($1::text[]) order by id desc`,
           [links],
         )
       : Promise.resolve({ rows: [] }),

@@ -19,6 +19,7 @@
  * makes one short session.
  */
 
+import { SESSION_ID } from "./agent-state.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
@@ -94,10 +95,12 @@ export interface Queue {
 export const waitingWords = (place: number) => `Waiting for a free slot, number ${place} in line.`;
 
 /**
- * Which sessions a start became (#7196). Three ties, any one is enough,
- * because the one the queue first relied on never held in production:
- * Anthropic answers a start with a `cse_…` id, and a session checks in with a
- * `…/code/session_…` link, so the start's id is never found in the link.
+ * Which sessions a start became (#7196). Three ties, any one is enough.
+ * Before, a plan, a build and a fix had the link alone (only an answer and an
+ * investigation were recorded at get_start), and it did not hold in
+ * production: the console's own answer for start 340 carried a `cse_…` page,
+ * while a session checks in with a `…/code/session_…` link, so the start's id
+ * is never found in the link and the start kept its slot for two hours.
  *
  * - `get_start`: the session that called get_start for it (starts.ts `steps`
  *   records it for every kind).
@@ -105,19 +108,27 @@ export const waitingWords = (place: number) => `Waiting for a free slot, number 
  *   by the `session_…` id both carry (agent-state.ts `sessionKey`).
  * - `account_and_issue`: a session of the start's account, checked in on the
  *   start's issue, that began after the start was made and before the next
- *   start on that issue in that account. It is the tie for a session whose
- *   MCP session changed after get_start and that checks in without its link.
- *   An answer has no issue, so it is never tied this way.
+ *   start Anthropic took on that issue in that account. It is the tie for a
+ *   session whose MCP session changed after get_start and that checks in
+ *   without its link. A session whose link names another Claude session than
+ *   the start's page, or than the session that called get_start, is somebody
+ *   else's (a person's own chat on the issue), and is not tied. An answer has
+ *   no issue, so it is never tied this way.
  */
 const BOUND = "g.id = s.bound_session";
-const KEY = (text: string) => `substring(${text} from 'session_[A-Za-z0-9]+')`;
+const KEY = (text: string) => `substring(${text} from '${SESSION_ID}')`;
+/** Both name a Claude session, and not the same one. */
+const OTHER_SESSION = (one: string, other: string) => `(${KEY(one)} is not null and ${KEY(other)} is not null and ${KEY(one)} <> ${KEY(other)})`;
 const LINKED =
   "(g.session_link is not null and ((s.session_id is not null and strpos(g.session_link, s.session_id) > 0) " +
   `or ${KEY("g.session_link")} = ${KEY("s.session_url")} or ${KEY("g.session_link")} = ${KEY("s.session_id")}))`;
 const SAME_ACCOUNT_AND_ISSUE =
   "(s.issue is not null and s.kind <> 'answer' and g.working_on = s.issue and g.started_at >= s.created_at " +
   "and exists (select 1 from console.agent_connections c where c.id = g.connection_id and c.github_id = s.account_github_id and c.label = s.account_label) " +
-  "and not exists (select 1 from console.agent_starts n where n.id > s.id and n.issue = s.issue and n.kind <> 'test' " +
+  `and not ${OTHER_SESSION("g.session_link", "coalesce(s.session_url, s.session_id)")} ` +
+  `and not exists (select 1 from console.agent_sessions b where b.id = s.bound_session and ${OTHER_SESSION("g.session_link", "b.session_link")}) ` +
+  // A later start Anthropic turned away made no session, so it ends nothing; one given back for never checking in did make one.
+  "and not exists (select 1 from console.agent_starts n where n.id > s.id and n.issue = s.issue and n.kind <> 'test' and (n.outcome = 'started' or n.given_back_at is not null) " +
   "and n.account_github_id = s.account_github_id and n.account_label = s.account_label and n.created_at <= g.started_at))";
 const SESSION_OF = `(${BOUND} or ${LINKED} or ${SAME_ACCOUNT_AND_ISSUE})`;
 /** Which tie holds for a session, the surest first. */

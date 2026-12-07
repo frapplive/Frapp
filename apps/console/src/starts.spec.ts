@@ -700,6 +700,11 @@ describe("the tools for starting agents", () => {
     const planned = await run("start_agent", "hub", { issue: 1, kind: "plan" });
     expect(planned).toMatchObject({ kind: "plan", issue: 1, account: "Account A", person: OWNER.login, session_url: "https://claude.ai/code/session_01" });
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, plan: null, account: "Account A", started_by: OWNER.login });
+    // queue_list names the start that holds a slot, and why (#7196): nobody has to read the database to see what is counted.
+    expect(await run("queue_list", "hub")).toMatchObject({
+      running: 1,
+      running_starts: [{ start: planned.start, kind: "plan", issue: 1, account: "Account A", started: NOON.toISOString(), why: expect.stringMatching(/^No session of it has reached the console yet\. It holds its slot until \d\d:\d\dZ\.$/) }],
+    });
 
     // The agent that was started posts its plan: a comment on the issue, under a heading, and a row that waits.
     const posted = await run("post_plan", "planner", { issue: 1, plan: "  Change the one line.\n\nProve it with the test.  " });
