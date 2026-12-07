@@ -177,10 +177,10 @@ function AccentSheetForm({
           setDraft(hex);
         }}
         onCommit={(hex) => void save(hex)}
-        // Keyed by the chapter's name, which is its organization's name when
-        // it was created from the directory. A chapter renamed since gets the
-        // presets only (#3372).
-        orgColors={orgColorsFor(chapter.name)}
+        // Keyed by the directory's name for the chapter's organization, which
+        // a rename leaves alone (#3372). A chapter not created from the
+        // directory falls back to its own name.
+        orgColors={orgColorsFor(chapter.org_name ?? chapter.name)}
         disabled={updateChapter.isPending}
         inputComponent={BottomSheetTextInput}
         focusColor={accent}

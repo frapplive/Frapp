@@ -29862,6 +29862,11 @@
             "type": "string",
             "nullable": true,
             "description": "Signed URL for the chapter logo, or null when none is set or signing failed. Computed, not a column."
+          },
+          "org_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The chapter's organization as the national directory names it (`chapter_directory.org_name`), or null for a chapter not created from the directory or when the lookup failed. Keys the organization's colors in the accent pickers, which the chapter's own name stops doing once it is renamed (#3372). Computed, not a column."
           }
         },
         "required": [
@@ -29875,7 +29880,8 @@
           "donation_url",
           "created_at",
           "updated_at",
-          "logo_url"
+          "logo_url",
+          "org_name"
         ]
       },
       "UpdateChapterDto": {

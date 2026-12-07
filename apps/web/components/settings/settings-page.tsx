@@ -311,7 +311,6 @@ function SettingsPageContent() {
     });
   }, [requestedModuleKey]);
 
-
   const accentDraft = useAccentDraft(chapterQuery.data);
   const rolloverForm = useRolloverForm();
 
@@ -873,7 +872,10 @@ function SettingsPageContent() {
                     draft={accentDraft}
                     canEditProfile={canEditProfile}
                     updateChapter={updateChapter}
-                    orgName={chapter?.name}
+                    // The directory's name for the chapter's organization,
+                    // which a rename leaves alone (#3372); the chapter's own
+                    // name for one not created from the directory.
+                    orgName={chapter?.org_name ?? chapter?.name}
                   />
                 }
               />,
