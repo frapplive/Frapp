@@ -41,8 +41,13 @@ permissions:
 jobs:
   ci-wake:
     # Push runs to main have their own consumers
-    # (deploy-staging.yml); only PR runs need a wake.
-    if: github.event.workflow_run.event == 'pull_request'
+    # (deploy-staging.yml); only PR runs and merge queue runs need a wake. A
+    # failed merge queue run drops the PR from the queue with no PR-activity
+    # event at all, so ci-wake.mjs comments on the PR its queue branch names
+    # (#5013).
+    if: >-
+      github.event.workflow_run.event == 'pull_request' ||
+      github.event.workflow_run.event == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

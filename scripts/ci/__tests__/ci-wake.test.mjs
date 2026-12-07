@@ -3,11 +3,14 @@ import assert from "node:assert/strict";
 
 import {
   MAX_RUN_ATTEMPTS,
+  buildQueueWakeComment,
   buildWakeComment,
+  classifyQueueRun,
   classifyRun,
   fetchTimedOutJobs,
   findOpenPrNumber,
   jobFailedInRealStep,
+  prNumberFromQueueBranch,
   processCompletedRun,
   requeueRun,
   upsertWakeComment,
@@ -924,4 +927,178 @@ test("a runner-setup failure beside a hung job is woken, not requeued", async ()
   assert.equal(result.verdict, "timed-out");
   assert.equal(result.commented, true);
   assert.ok(!calls.some((c) => c.url.includes("/rerun")));
+});
+
+// ── Merge queue runs (#5013) ────────────────────────────────────────────────
+// Modeled on #6076's first queue failure, run 45657689426 (2026-11-25): only
+// web-tests failed, on a test a PR merged ahead of it had added.
+
+function makeQueueRun(overrides = {}) {
+  return makeRun({
+    id: 45657689426,
+    event: "merge_group",
+    head_branch:
+      "gh-readonly-queue/main/pr-6076-3c5685475e2f0bd143103d6a6655f3b4693508cc",
+    head_sha: "24c23da8e7371c055253951174cbd4411ed084a8",
+    head_repository: { owner: { login: "frapplive" } },
+    pull_requests: [],
+    html_url: "https://github.com/frapplive/Frapp/actions/runs/45657689426",
+    ...overrides,
+  });
+}
+
+const queueWebTestsJob = {
+  id: 139359017374,
+  name: "web-tests",
+  conclusion: "failure",
+  html_url:
+    "https://github.com/frapplive/Frapp/actions/runs/45657689426/job/139359017374",
+  steps: [
+    { name: "Set up job", number: 1, conclusion: "success" },
+    { name: "Checkout", number: 2, conclusion: "success" },
+    { name: "Run web tests", number: 7, conclusion: "failure" },
+  ],
+};
+
+test("the PR number comes from the queue branch, and only from one", () => {
+  assert.equal(
+    prNumberFromQueueBranch(
+      "gh-readonly-queue/main/pr-6076-3c5685475e2f0bd143103d6a6655f3b4693508cc",
+    ),
+    6076,
+  );
+  assert.equal(prNumberFromQueueBranch("claude/pr-6076-abc"), null);
+  assert.equal(prNumberFromQueueBranch(undefined), null);
+});
+
+test("a queue code failure always wakes, never requeues", () => {
+  const result = classifyQueueRun({
+    run: makeQueueRun(),
+    jobs: [queueWebTestsJob],
+  });
+  assert.equal(result.verdict, "queue-code-failure");
+  assert.equal(result.shouldComment, true);
+  assert.equal(result.shouldRerun, false);
+});
+
+test("a queue infra failure wakes and says to re-add, never requeues", () => {
+  const result = classifyQueueRun({
+    run: makeQueueRun(),
+    jobs: [outageSecretScanJob, outageCancelledJob],
+  });
+  assert.equal(result.verdict, "queue-infra-failure");
+  assert.equal(result.shouldComment, true);
+  assert.equal(result.shouldRerun, false);
+  assert.match(result.reason, /Re-add it/);
+});
+
+test("a queue failure with the jobs API down still wakes", () => {
+  const result = classifyQueueRun({ run: makeQueueRun(), jobs: null });
+  assert.equal(result.verdict, "queue-failure");
+  assert.equal(result.shouldComment, true);
+});
+
+test("a queue run that hit a timeout wakes; a plain cancel stays silent", () => {
+  const timedOut = classifyQueueRun({
+    run: makeQueueRun({ conclusion: "cancelled" }),
+    jobs: [timedOutJob],
+    timedOut: [{ name: "backup-staging-storage", limit: "1h0m0s" }],
+  });
+  assert.equal(timedOut.verdict, "queue-timed-out");
+  assert.equal(timedOut.shouldComment, true);
+
+  const regrouped = classifyQueueRun({
+    run: makeQueueRun({ conclusion: "cancelled" }),
+    jobs: [startedThenCancelledJob],
+    timedOut: [],
+  });
+  assert.equal(regrouped.shouldComment, false);
+});
+
+test("a green queue run stays silent", () => {
+  const result = classifyQueueRun({
+    run: makeQueueRun({ conclusion: "success" }),
+  });
+  assert.equal(result.shouldComment, false);
+});
+
+test("the queue wake names each failed job and step, under the workflow's marker", () => {
+  const body = buildQueueWakeComment({
+    run: makeQueueRun(),
+    verdict: "queue-code-failure",
+    reason: "why",
+    jobs: [queueWebTestsJob, outageCancelledJob],
+  });
+  assert.ok(body.startsWith(wakeMarkerFor("CI")));
+  assert.match(body, /merge queue/);
+  assert.match(body, /`web-tests` at `Run web tests`: https:\/\/github.com\/.+\/job\/139359017374/);
+  assert.ok(!body.includes(outageCancelledJob.name), "only failed jobs are listed");
+});
+
+test("#6076 flow: a failed queue run posts a wake on the PR it names", async () => {
+  const { fetchImpl, calls } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [queueWebTestsJob] },
+    },
+    { method: "GET", path: "/pulls/6076", body: { state: "open" } },
+    { method: "GET", path: "/issues/6076/comments", body: [] },
+    { method: "POST", path: "/issues/6076/comments", status: 201, body: {} },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun(),
+    fetchImpl,
+    logger: quiet,
+  });
+  assert.equal(result.verdict, "queue-code-failure");
+  assert.equal(result.commented, true);
+  assert.equal(result.prNumber, 6076);
+  assert.ok(
+    !calls.some((c) => c.url.includes("/rerun")),
+    "a queue run is never re-run",
+  );
+  assert.ok(
+    !calls.some((c) => c.url.includes("/actions/workflows/")),
+    "no freshness lookup for a queue branch",
+  );
+  const post = calls.find(
+    (c) => c.method === "POST" && c.url.includes("/issues/6076/comments"),
+  );
+  assert.match(JSON.parse(post.body).body, /web-tests/);
+});
+
+test("a failed queue run on a PR that is no longer open posts nothing", async () => {
+  const { fetchImpl, calls } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [queueWebTestsJob] },
+    },
+    { method: "GET", path: "/pulls/6076", body: { state: "closed" } },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun(),
+    fetchImpl,
+    logger: quiet,
+  });
+  assert.equal(result.commented, false);
+  assert.ok(!calls.some((c) => c.method === "POST" || c.method === "DELETE"));
+});
+
+test("a green queue run makes no API call at all", async () => {
+  const { fetchImpl, calls } = makeFetchMock([]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun({ conclusion: "success" }),
+    fetchImpl,
+    logger: quiet,
+  });
+  assert.equal(result.commented, false);
+  assert.equal(calls.length, 0);
 });
