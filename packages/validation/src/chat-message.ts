@@ -31,6 +31,28 @@ export const SYSTEM_SENDER_ID = "00000000-0000-0000-0000-000000000000";
 export const MAX_GROUP_DM_MEMBERS = 10;
 
 /**
+ * The name a group DM carries while its members have given it none:
+ * `group-dm-<timestamp>`, a storage key that is never shown. The API writes
+ * it when a group is made without a name and when a member clears the name
+ * (`PUT /v1/channels/:id/name` with null, #6449), and every reader names the
+ * conversation for its people instead: both apps through
+ * `directChannelDisplayName` in `@repo/hooks`, and the push title. One
+ * generator and one matcher, so the writer and its readers can't drift.
+ */
+export function unnamedGroupDmName(now: number = Date.now()): string {
+  return `group-dm-${now}`;
+}
+
+/**
+ * Whether a group DM's stored name is the server's own "no name"
+ * ({@link unnamedGroupDmName}). A member can't choose a name that reads this
+ * way, since no screen would ever show it; the API refuses one.
+ */
+export function isUnnamedGroupDmName(name: string): boolean {
+  return /^group-dm-\d+$/.test(name);
+}
+
+/**
  * The author name for a message the server posts as the system actor
  * (`SYSTEM_SENDER_ID`): the chapter welcome post and poll-expiry notices.
  *

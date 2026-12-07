@@ -14,8 +14,10 @@ import {
   isAskAnswerPostedBy,
   isDirectChannel,
   isModuleEnabled,
+  isUnnamedGroupDmName,
   mentionPicksIn,
   readMentionPicks,
+  unnamedGroupDmName,
   withoutObjectReplacement,
   type ChatMessageFlag,
   type MentionPick,
@@ -114,16 +116,6 @@ const LEGACY_ACCESS_FIELDS_MESSAGE =
 
 // A DM or group DM belongs to its members (#3633), so `PATCH /v1/channels/:id`
 // refuses every field of one.
-/**
- * The name a group conversation carries while its members have given it
- * none: internal, never shown. The push worker (`UNNAMED_GROUP_DM`) and both
- * apps (`isUnnamedGroupDm` in `@repo/hooks`) match `group-dm-<digits>` and
- * name the conversation for its people instead.
- */
-function unnamedGroupDmName(): string {
-  return `group-dm-${Date.now()}`;
-}
-
 const DIRECT_CHANNEL_SETTINGS_MESSAGE =
   'A DM or group DM has no channel settings to change';
 
@@ -931,18 +923,27 @@ export class ChatService {
    * (each side reads the other's), and a chapter channel is renamed by an
    * officer through `PATCH /v1/channels/{id}`.
    *
+   * An archived group (everyone else left) is refused: it is frozen to every
+   * write (`canAccessChannel`, #348), and the read that authorizes this does
+   * not check that, so it is checked here.
+   *
    * "No name" is stored as the server's own `group-dm-<timestamp>`
-   * ({@link unnamedGroupDmName}), the value a group made without a name has
-   * always had, which every reader (both apps' `isUnnamedGroupDm`, the push
-   * worker's title) already treats as unnamed. So clearing writes a fresh
-   * one rather than a null the column does not allow.
+   * (`unnamedGroupDmName` in `@repo/validation`), the value a group made
+   * without a name has always had, which every reader (`isUnnamedGroupDmName`
+   * there: both apps' `directChannelDisplayName`, the push title) treats as
+   * unnamed. So clearing writes a fresh one rather than a null the column
+   * does not allow, and a name a member types that reads that way is refused,
+   * since no screen would ever show it.
+   *
+   * Answers what {@link getChannel} answers, so a client can put it straight
+   * where it keeps the channel.
    */
   async nameGroupConversation(
     channelId: string,
     chapterId: string,
     userId: string,
     name: string | null,
-  ): Promise<ChatChannel> {
+  ): Promise<ChatChannelView> {
     const channel = await this.assertChannelAccess(
       channelId,
       chapterId,
@@ -951,13 +952,26 @@ export class ChatService {
     if (channel.type !== 'GROUP_DM') {
       throw new BadRequestException('Only a group conversation can be named');
     }
+    if (channel.archived_at) {
+      throw new BadRequestException(
+        "This conversation has ended, so its name can't change",
+      );
+    }
+    if (name !== null && isUnnamedGroupDmName(name)) {
+      throw new BadRequestException("That name can't be used. Try another.");
+    }
     const updated = await this.channelRepo.update(channelId, chapterId, {
       name: name ?? unnamedGroupDmName(),
     });
     // The push worker titles a group's pushes with its name from the cached
     // row, so a rename must not wait out the cache.
     this.channelCache.invalidate(channelId);
-    return updated;
+    const [view] = await this.channelAccess.withPostCapability(
+      chapterId,
+      userId,
+      [updated],
+    );
+    return view;
   }
 
   /**

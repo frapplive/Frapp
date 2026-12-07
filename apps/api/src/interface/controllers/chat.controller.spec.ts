@@ -41,6 +41,7 @@ describe('ChatController', () => {
       | 'sendMessage'
       | 'forwardMessage'
       | 'createGroupDm'
+      | 'nameGroupConversation'
     >
   >;
   let attachments: jest.Mocked<
@@ -82,6 +83,7 @@ describe('ChatController', () => {
       sendMessage: jest.fn(),
       forwardMessage: jest.fn(),
       createGroupDm: jest.fn(),
+      nameGroupConversation: jest.fn(),
     };
 
     mentions = {
@@ -144,6 +146,40 @@ describe('ChatController', () => {
         'ch-1',
         ['user-1', 'user-2', 'user-1'],
         'Rush leads',
+      );
+    });
+  });
+
+  describe('nameGroupConversation (#6449)', () => {
+    it('passes the channel, the active chapter, the caller and the name, in that order', async () => {
+      const named = { id: 'chan-1', name: 'Rush leads' } as never;
+      service.nameGroupConversation.mockResolvedValue(named);
+
+      await expect(
+        controller.nameGroupConversation('chan-1', 'ch-1', 'user-1', {
+          name: 'Rush leads',
+        }),
+      ).resolves.toBe(named);
+      expect(service.nameGroupConversation).toHaveBeenCalledWith(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        'Rush leads',
+      );
+    });
+
+    it('passes null through to clear the name', async () => {
+      service.nameGroupConversation.mockResolvedValue({} as never);
+
+      await controller.nameGroupConversation('chan-1', 'ch-1', 'user-1', {
+        name: null,
+      });
+
+      expect(service.nameGroupConversation).toHaveBeenCalledWith(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        null,
       );
     });
   });

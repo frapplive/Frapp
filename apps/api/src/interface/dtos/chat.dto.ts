@@ -21,6 +21,7 @@ import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { IsBooleanQueryString } from '../decorators/is-boolean-query-string.decorator';
 import type { BooleanStringQueryValue } from '../utils/query-boolean';
 import { MaxJsonLength } from '../decorators/max-json-length.decorator';
+import { Trim } from '../decorators/trim.decorator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -427,9 +428,7 @@ export class NameGroupConversationDto {
     description:
       'The name, 1 to 100 characters after trimming, or null to go back to a conversation named for its people.',
   })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Trim()
   @ValidateIf((dto: NameGroupConversationDto) => dto.name !== null)
   @IsString()
   @IsNotEmpty()
