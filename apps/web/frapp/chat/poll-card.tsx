@@ -22,9 +22,23 @@ import { CardLine, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { useChapterModules } from "./chapter-modules";
 import type { RowKit } from "./row-kit";
 
+/**
+ * Each option is a padded row pulled out by a margin as wide as its padding
+ * (`-mx-2 px-2`), so its text lines up with the question while a hover or
+ * press has room to show. It stretches with the group rather than taking
+ * `w-full`, which would stop 8px short. The rows touch, and the group's
+ * margin gives back the padding, so nothing on the card moves.
+ */
 const OPTION_CLASS =
-  "fr:flex fr:w-full fr:flex-col fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:font-sans fr:text-label fr:text-text";
-const OPTION_OPEN_CLASS = "fr:cursor-pointer";
+  "fr:-mx-2 fr:flex fr:flex-col fr:self-stretch fr:gap-1 fr:rounded-chip fr:border-0 fr:bg-transparent fr:px-2 fr:py-1 fr:text-left fr:font-sans fr:text-label fr:text-text";
+/**
+ * An option you can vote for answers the pointer with a faint fill, and a
+ * stronger one while pressed, so it reads as pressable before the first
+ * vote (Paul, 2026-12-07). Both fills are see-through, so the bar's track
+ * still shows through them. The phone's `PollCard` draws the same press.
+ */
+const OPTION_OPEN_CLASS =
+  "fr:cursor-pointer fr:hover:bg-fill-hover fr:active:bg-fill-active";
 const OPTION_SHUT_CLASS = "fr:cursor-default";
 /** Your pick fills solid, the rest at half strength (R6Cards). */
 const FILL_MINE_CLASS = "fr:bg-text";
@@ -81,7 +95,7 @@ export function PollCard({
       <div
         role="group"
         aria-labelledby={questionId}
-        className="fr:my-2.5 fr:flex fr:flex-col fr:gap-2"
+        className="fr:my-1.5 fr:flex fr:flex-col"
       >
         {payload.options.map((option) => {
           const count = tally.byOption[option.id] ?? 0;
