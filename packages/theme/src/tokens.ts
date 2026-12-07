@@ -445,7 +445,6 @@ export const size = {
    * it sits past the face's corner, and the mark or symbol inside it.
    */
   faceBadge: 18,
-  /** Web draws this ring as its `border-2`; the phone reads the token. */
   faceBadgeRing: 2,
   faceBadgeOffset: 5,
   faceBadgeSymbol: 10,

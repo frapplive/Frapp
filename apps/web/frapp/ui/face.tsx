@@ -134,7 +134,7 @@ export function Face({
       <span
         aria-hidden="true"
         data-face-badge=""
-        className="fr:absolute fr:-right-face-badge-offset fr:-bottom-face-badge-offset fr:box-content fr:grid fr:size-face-badge fr:place-items-center fr:rounded-full fr:border-2 fr:border-float fr:bg-face-badge fr:text-caption fr:font-bold fr:text-text fr:[&>svg]:size-face-badge-symbol"
+        className="fr:absolute fr:-right-face-badge-offset fr:-bottom-face-badge-offset fr:box-content fr:grid fr:size-face-badge fr:place-items-center fr:rounded-full fr:border-(length:--spacing-face-badge-ring) fr:border-float fr:bg-face-badge fr:text-caption fr:font-bold fr:text-text fr:[&>svg]:size-face-badge-symbol"
       >
         {badge}
       </span>

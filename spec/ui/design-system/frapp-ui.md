@@ -182,7 +182,10 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 
 Who or what a row is about.
 A circle is a person; a rounded square is a thing or a place; a notice (a notification no person is behind) is a thing drawn round, as R10Bell's and R10Phones' `.fk` tiles are (#6672).
-A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): an 18px round at the lower right, set 5px past the face's corner, in `faceBadge` with a 2px ring in the colour of the surface under it (`float` in web's bell panel, `pane` in a phone group), holding a typed mark (`@`, `#`, `+`) or a 10px symbol (Messages' for a direct message, Chat's for the rest, a megaphone for an announcement). Which kind wears what is `NOTIFICATION_BADGE` and `NOTIFICATION_TILE_GLYPH` in `@repo/hooks/notification-rows`, read by both apps. The badge sits outside the face's clip and is decorative: the row says the kind in words. The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
+A notification's row puts its kind on the person's face as a `badge` (R10Bell's `.kb2`): a small round at the lower right, outside the face's clip, ringed in the colour of the surface under it (`float` in web's bell panel, `pane` in a phone group); its sizes and fill are the `faceBadge` tokens.
+Which kind wears which mark or symbol is `notificationBadgeLook` and `notificationNoticeGlyph` in `@repo/hooks/notification-rows`, read by both apps.
+The badge is decorative: the row says the kind in words.
+The boards draw every tile neutral, so the legacy hues in `NOTIFICATION_TILE_HUE` are not drawn.
 It draws a photo, else the person's initials on their own tint, else a thing's symbol.
 With neither a name nor a picture it draws the bare shape, never a made-up identity (P2.4).
 A person who is not around is away (#6680): `away` takes the shared word (`awayWordFor`: Idle, Do Not Disturb, Invisible or Offline; Online and presence not yet loaded are not away).

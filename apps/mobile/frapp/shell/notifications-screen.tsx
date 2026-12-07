@@ -8,18 +8,19 @@ import {
 } from "@repo/hooks";
 import {
   groupNotificationsBySource,
-  isTileKind,
-  NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
   NOTIFICATION_PLACE,
-  NOTIFICATION_TILE_GLYPH,
+  notificationBadgeLook,
   notificationLook,
+  notificationNoticeGlyph,
   notificationTitle,
   notificationWhen,
   splitNotificationsByDay,
   type NotificationEntry,
   type NotificationFilter,
+  type NotificationBadgeGlyph,
   type NotificationKind,
+  type NotificationNoticeGlyph,
 } from "@repo/hooks/notification-rows";
 import { NOTIFICATIONS_WORDS, SHELL_WORDS } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
@@ -45,14 +46,12 @@ type NotificationRow = {
 };
 
 /**
- * The phone's symbol for each glyph the shared table names
- * (`NOTIFICATION_TILE_GLYPH`): the table says which glyph a kind wears, and
- * this says how the new tree draws it, so a new kind is added once (#6672).
+ * The phone's symbol for each glyph a notice can wear
+ * (`notificationNoticeGlyph` in `@repo/hooks`): the shared rule says which
+ * glyph a kind wears, and this says how the new tree draws it, the same
+ * meanings as web's `NOTICE_SYMBOLS`, so a new glyph is added once (#6672).
  */
-const TILE_SYMBOLS: Record<
-  (typeof NOTIFICATION_TILE_GLYPH)[keyof typeof NOTIFICATION_TILE_GLYPH],
-  SymbolName
-> = {
+const NOTICE_SYMBOLS: Record<NotificationNoticeGlyph, SymbolName> = {
   tasks: "task",
   events: "event",
   billing: "billing",
@@ -61,34 +60,23 @@ const TILE_SYMBOLS: Record<
   reports: "reports",
   folder: "folder",
   activity: "activity",
+  announcement: "announcement",
+  notifications: "notifications",
 };
 
-/**
- * The symbol of a notice no person is behind: its tile's, an announcement's
- * megaphone, or the bell for a message no member sent. Web's `noticeSymbol`.
- */
-function noticeSymbol(kind: NotificationKind): SymbolName {
-  if (isTileKind(kind)) return TILE_SYMBOLS[NOTIFICATION_TILE_GLYPH[kind]];
-  return kind === "announcement" ? "announcement" : "notifications";
-}
+/** The phone's symbol for each badge glyph (`notificationBadgeLook`). */
+const BADGE_SYMBOLS: Record<NotificationBadgeGlyph, SymbolName> = {
+  direct: "messages",
+  chat: "chat",
+  announcement: "announcement",
+};
 
-/**
- * What a person's face wears on its corner for a kind (`NOTIFICATION_BADGE`):
- * a typed mark, Messages' symbol for a direct message, Chat's for the rest,
- * the megaphone for an announcement. A tile kind wears none. Web's
- * `kindBadge`.
- */
+/** What a person's face wears on its corner for a kind, or nothing. */
 function kindBadge(kind: NotificationKind) {
-  if (isTileKind(kind)) return undefined;
-  const badge = NOTIFICATION_BADGE[kind];
+  const badge = notificationBadgeLook(kind);
+  if (!badge) return undefined;
   if ("mark" in badge) return badge.mark;
-  const name: SymbolName =
-    "announcement" in badge
-      ? "announcement"
-      : badge.glyph === "direct"
-        ? "messages"
-        : "chat";
-  return <Symbol name={name} size="badge" />;
+  return <Symbol name={BADGE_SYMBOLS[badge.glyph]} size="badge" />;
 }
 
 /**
@@ -106,13 +94,13 @@ function kindBadge(kind: NotificationKind) {
  * (`notificationPath`: the chapter turned Calendar off, say).
  *
  * A person's face wears the kind's badge on its corner, and a notice no
- * person is behind is a round tile with its kind's symbol (#6672).
+ * person is behind is a round, neutral tile with its kind's symbol (#6672;
+ * the boards draw no tile hue, so `NOTIFICATION_TILE_HUE` is not drawn).
  *
  * Not built, and named in the PR: a row that carries its own action
  * (the board's Approve and Decline), which needs the backend brief (B0);
- * the tile's own colour (the boards draw every tile neutral); and the bold
- * name inside a title, which web draws and the phone's `Row` has no slot
- * for.
+ * and the bold name inside a title, which web draws and the phone's `Row`
+ * has no slot for.
  */
 export function NotificationsScreen() {
   const open = useShellNav();
@@ -187,7 +175,7 @@ export function NotificationsScreen() {
                         name={null}
                         shape="notice"
                         size="medium"
-                        symbol={noticeSymbol(look.kind)}
+                        symbol={NOTICE_SYMBOLS[notificationNoticeGlyph(look.kind)]}
                       />
                     )}
                   </View>
