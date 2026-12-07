@@ -60,7 +60,8 @@ function propertiesOf(utility: string): string[] {
   if (name.startsWith("font-")) {
     return [WEIGHTS.has(name.slice(5)) ? "font-weight" : "font-family"];
   }
-  if (/^border(-[trblxy])?(-\d+)?$/.test(name)) return [`border-width${/^border-[trblxy]/.exec(name)?.[0] ?? ""}`];
+  // `border-(length:--token)` is a width read from a token, not a colour.
+  if (/^border(-[trblxy])?(-\d+|-[([]length:.*)?$/.test(name)) return [`border-width${/^border-[trblxy]/.exec(name)?.[0] ?? ""}`];
   if (/^border-(solid|dashed|dotted|none)$/.test(name)) return ["border-style"];
   if (name.startsWith("border-")) return ["border-color"];
   if (name.startsWith("size-")) return ["width", "height"];

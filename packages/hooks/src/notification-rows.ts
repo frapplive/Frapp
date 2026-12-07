@@ -130,6 +130,46 @@ export const NOTIFICATION_BADGE: Record<
 };
 
 /**
+ * The glyph a person row's badge draws when it is not a typed mark: Direct
+ * messages' for a DM, Chat's for the rest, the megaphone for an
+ * announcement. Each UI tree keeps a `Record` from these names to its own
+ * symbols, so a new badge glyph fails both type checks until it is drawn.
+ */
+export type NotificationBadgeGlyph = "direct" | "chat" | "announcement";
+
+/**
+ * What a kind wears on a person's face (#6672): a typed mark, a badge glyph,
+ * or nothing for a tile kind.
+ */
+export function notificationBadgeLook(
+  kind: NotificationKind,
+): { mark: string } | { glyph: NotificationBadgeGlyph } | null {
+  if (isTileKind(kind)) return null;
+  const badge = NOTIFICATION_BADGE[kind];
+  if ("mark" in badge) return { mark: badge.mark };
+  if ("announcement" in badge) return { glyph: "announcement" };
+  return { glyph: badge.glyph };
+}
+
+/** The glyph of a notice no person is behind: the tile's, or a fallback. */
+export type NotificationNoticeGlyph =
+  | (typeof NOTIFICATION_TILE_GLYPH)[NotificationTileKind]
+  | "announcement"
+  | "notifications";
+
+/**
+ * The glyph a notice no person is behind draws (#6672): its tile's, the
+ * megaphone for an announcement no member sent, or the bell for any other
+ * message no member sent.
+ */
+export function notificationNoticeGlyph(
+  kind: NotificationKind,
+): NotificationNoticeGlyph {
+  if (isTileKind(kind)) return NOTIFICATION_TILE_GLYPH[kind];
+  return kind === "announcement" ? "announcement" : "notifications";
+}
+
+/**
  * What the badge or tile says to a screen reader, which can't see it: read
  * before the title, so "Mentioned you: Ryan Castellano in #general".
  */

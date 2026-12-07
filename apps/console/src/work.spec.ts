@@ -455,9 +455,10 @@ describe("the roadmap", () => {
     // An agent that said it is done is not on the epic.
     expect(map.active.find((epic) => epic.number === 130)?.agents).toEqual(["Account B"]);
     expect(next[150]).toEqual({ kind: "none" });
-    // Stuck is a pull request to fix; the tiles count across the active epics.
-    expect(map.active.find((epic) => epic.number === 110)?.stuck).toBe(1);
-    expect(map.tiles).toMatchObject({ ready: [102], stuck: 2, firstStuckPull: 113 });
+    // A pull request to fix is its card's Next, not Stuck: Stuck is stalled claims alone (#7173, stalls.spec.ts).
+    expect(map.active.find((epic) => epic.number === 110)?.stuck).toBe(0);
+    expect(map.tiles).toMatchObject({ ready: [102], stuck: 0 });
+    expect(map.tiles).not.toHaveProperty("firstStuckPull");
   });
 
   it("draws at most 12 cards and 20 quiet rows unless all are asked for, and holds 500 issues under one epic", async () => {
@@ -729,7 +730,8 @@ describe("the Work pages", () => {
     expect(text).toContain("Active 5 Quiet 1 Finished 1");
     expect(html).toContain('<a href="/roadmap" class="on" aria-current="page">Active');
     // Every tile is drawn, a 0 as well as the rest; the old chart is gone.
-    expect(text).toContain("5 Epics moving 0 Agents on them 3 Ready to land Queue all 1 Stuck Fix");
+    expect(text).toContain("5 Epics moving 0 Agents on them 3 Ready to land Queue all 0 Stuck");
+    expect(text).not.toContain("Stuck See");
     expect(html).not.toMatch(/class="(?:trk|tlh|wks|bar)\b/);
     expect(text).toContain("The console #10 1/2");
     expect(html).toContain('aria-label="1 of 2 done, 1 ready"');
@@ -741,8 +743,8 @@ describe("the Work pages", () => {
     expect(text).toContain("#42: Conflicts with main");
     // Several ready: the button says it opens them where they are listed.
     expect(html).toContain('<a class="btn sm" href="/pulls">See 2 ready</a>');
-    // Stuck is drawn only where there is some.
-    expect(html.match(/class="chip bad"/g)).toHaveLength(1);
+    // Stuck is drawn only where a claim is stalled: the pull request that cannot land is its card's Fix, with no chip (#7173).
+    expect(html).not.toContain('class="chip bad"');
 
     const quiet = await page("/roadmap?tab=quiet");
     expect(quiet.text).toContain("Asleep #50");

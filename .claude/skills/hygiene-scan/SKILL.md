@@ -155,7 +155,9 @@ lychee installed first ([`AGENTS.md` § Lint, test, build, type-check](../../../
   starting `claude/hygiene-scan-` (the `head` filter is an exact `owner:branch`, not a prefix).
 - **Issues.** Search `fp=hygiene/` (open and closed) so you never re-file, and each candidate's key
   terms to find the Curator `suggestion` already tracking it; fixing that with `Fixes #N` is the best
-  outcome a run can have. Confirm a hit carries the marker text before skipping on it.
+  outcome a run can have. Confirm a hit carries the marker text before skipping on it. A suggestion
+  that carries `parked` holds the pull request that fixes it: `ci-scripts-tests` stays red until the
+  owner removes the label (#7035), so say so in the run's report and never remove it yourself.
 - **Recent merges.** `git log --oneline -30 origin/main`. A pattern a reviewer approved yesterday
   isn't yours to reverse; file the disagreement.
 

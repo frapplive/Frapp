@@ -261,6 +261,17 @@ function isDeadEmailLink(error: unknown): boolean {
 }
 
 /**
+ * GoTrue's code for a Google or Apple return whose OAuth state went stale: a
+ * second tab, the back button, or a sign-in left open too long
+ * (FRAPP-WEB-K, #5939). Nothing about it is an email link.
+ */
+export const STALE_OAUTH_RETURN_CODE = "bad_oauth_state";
+
+/** What web and the phone say for {@link STALE_OAUTH_RETURN_CODE}. */
+export const STALE_OAUTH_RETURN_COPY =
+  "Your Google or Apple sign-in expired. Try again.";
+
+/**
  * An OAuth start, an OAuth return, or an email link that didn't become a
  * session. Each surface passes the sentences that name its own controls
  * (mobile's email form sits behind "Continue with email"). The provider's or
@@ -280,6 +291,9 @@ export function describeOAuthError(
   if (isIdentityCollisionError(error)) return copy.identityCollision;
   if (isProviderUnavailableError(error)) return copy.providerUnavailable;
   if (isDeadEmailLink(error)) return copy.deadLink;
+  if (authCodeOf(error) === STALE_OAUTH_RETURN_CODE) {
+    return STALE_OAUTH_RETURN_COPY;
+  }
   return authFallbackCopy(error, copy.fallback);
 }
 

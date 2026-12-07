@@ -21,6 +21,7 @@ import {
   isIdentityCollisionError,
   isSessionOver,
   OAUTH_MEMBERSHIP_HINT,
+  STALE_OAUTH_RETURN_COPY,
 } from "./auth-error-copy";
 import { MemberFacingError } from "./error-copy";
 
@@ -230,6 +231,17 @@ describe("describeOAuthError", () => {
         copy,
       ),
     ).toBe("Dead link.");
+  });
+
+  it("says a stale Google or Apple return expired, never a link (#5939)", () => {
+    // How the phone hands a provider return's `error_code` over.
+    expect(
+      describeOAuthError(
+        { message: "OAuth state parameter is invalid", code: "bad_oauth_state" },
+        copy,
+      ),
+    ).toBe(STALE_OAUTH_RETURN_COPY);
+    expect(STALE_OAUTH_RETURN_COPY).not.toMatch(/link|email/i);
   });
 
   it("shows the client's own member-facing sentence", () => {

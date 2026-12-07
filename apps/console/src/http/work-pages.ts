@@ -765,9 +765,15 @@ function confirmRow(item: Item, acts: ItemActs): string {
 /**
  * "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
  * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
+ * The Stuck page (#7173) passes its own address as `back`, so the press lands there again.
  */
-const releaseButton = (number: number, session: Session) =>
-  post(session, `${STALLS_PATH}/${number}/release`, `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`, " data-once");
+export const releaseButton = (number: number, session: Pick<Session, "csrfToken">, back?: string) =>
+  post(
+    session,
+    `${STALLS_PATH}/${number}/release`,
+    `${back ? `<input type="hidden" name="back" value="${escapeHtml(back)}">` : ""}<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`,
+    " data-once",
+  );
 
 /**
  * The issue's stall, under its state: flagged and since when, or released and when. A flagged one carries "Release it"

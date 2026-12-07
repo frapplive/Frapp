@@ -20,16 +20,12 @@ import {
   sidebarUnreadCounts,
   useChannelUnreadCounts,
   useChannels,
-  useCurrentChapter,
-  useMyPermissions,
 } from "@repo/hooks";
 import {
   CHANNEL_LIST_WORDS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   isDirectChannel,
-  isTenantKind,
-  shellPlaces,
   type ShellPlace,
 } from "@repo/validation";
 import { Button } from "../ui/button";
@@ -46,6 +42,7 @@ import { ChapterButton } from "./chapter-button";
 import { ConnectionMark } from "./connection-mark";
 import { Count } from "./count";
 import { RestartToUpdate } from "./restart-to-update";
+import { useShellAccess } from "./use-shell-access";
 import { PAGE_PATHS, PLACE_PATHS, type ShellRowId } from "./pages";
 
 /** A place's symbol and address. Its name is `SHELL_PLACE_NAMES`. */
@@ -140,18 +137,8 @@ export function Sidebar({
   /** The bell, with its panel. */
   bell: ReactNode;
 }) {
-  const chapter = useCurrentChapter().data as
-    { enabled_modules?: Record<string, boolean>; kind?: unknown } | undefined;
-  const permissions = useMyPermissions().data?.permissions as
-    string[] | undefined;
   const messagesCount = useMessagesCount();
-  const places = new Set(
-    shellPlaces({
-      permissions,
-      enabledModules: chapter?.enabled_modules,
-      kind: isTenantKind(chapter?.kind) ? chapter.kind : undefined,
-    }),
-  );
+  const { places } = useShellAccess();
   const rows = ROW_PLACES.filter((place) => places.has(place));
   const more = MORE_PLACES.filter((place) => places.has(place));
   const rail = form === "rail";

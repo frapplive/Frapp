@@ -35,3 +35,41 @@ describe("Face, away", () => {
     expect(face.style.backgroundColor).not.toBe("");
   });
 });
+
+/** A notification's kind on a face's corner, and a notice's round tile (#6672). */
+describe("Face, badge and notice", () => {
+  it("draws the badge outside the face's clip, hidden from a screen reader", () => {
+    const { container } = render(
+      <Face name="Maya Kim" tint={faceTint[1]} badge="@" />,
+    );
+    const face = screen.getByRole("img", { name: "Maya Kim" });
+    const badge = container.querySelector<HTMLElement>("[data-face-badge]")!;
+    expect(badge).toHaveTextContent("@");
+    expect(badge.getAttribute("aria-hidden")).toBe("true");
+    expect(face.contains(badge)).toBe(false);
+    expect(face.parentElement).toBe(badge.parentElement);
+  });
+
+  it("draws no badge and no wrapper without one", () => {
+    const { container } = render(<Face name="Maya Kim" />);
+    expect(container.querySelector("[data-face-badge]")).toBeNull();
+    expect(container.firstElementChild).toBe(
+      screen.getByRole("img", { name: "Maya Kim" }),
+    );
+  });
+
+  it("draws a notice round, a thing square", () => {
+    render(
+      <>
+        <Face name="Notice" shape="notice" />
+        <Face name="File" shape="thing" />
+      </>,
+    );
+    expect(screen.getByRole("img", { name: "Notice" }).className).toContain(
+      "fr:rounded-full",
+    );
+    expect(screen.getByRole("img", { name: "File" }).className).toContain(
+      "fr:rounded-tile",
+    );
+  });
+});

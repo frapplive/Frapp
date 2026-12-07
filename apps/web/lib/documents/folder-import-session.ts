@@ -81,6 +81,13 @@ export type ImportDeps = {
   confirm: (documents: ConfirmRequest[]) => Promise<ConfirmResult[]>;
   /** Throws when the chapter or account the import began in has changed. */
   assertChapter: () => void | Promise<void>;
+  /**
+   * Called with the 429 the import stops waiting out (#5939). The mint and
+   * confirm mutations mark their 429s as retried, so the query-error reporter
+   * leaves every one out; this is how the one nobody retries still reaches
+   * Sentry.
+   */
+  onRateLimitGaveUp?: (error: unknown) => void;
   /** Called whenever the import has nothing left uploading (to refresh the library). */
   onSettled?: () => void;
   sleep?: (ms: number) => Promise<void>;
@@ -179,8 +186,12 @@ export class FolderImport {
           try {
             return await run(items);
           } catch (error) {
+            if (statusOf(error) !== 429) throw error;
             const wait = RATE_LIMIT_WAITS_MS[attempt];
-            if (statusOf(error) !== 429 || wait === undefined) throw error;
+            if (wait === undefined) {
+              deps.onRateLimitGaveUp?.(error);
+              throw error;
+            }
             await sleep(wait);
           }
         }
