@@ -3,13 +3,33 @@ import { SUPABASE_CLIENT } from '../supabase.provider';
 import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import { IServiceEntryRepository } from '#domain/repositories/service-entry.repository.interface';
 import {
+  PendingServiceEntry,
   ServiceEntry,
   ServiceEntryFilters,
   ServiceLeaderboardRow,
 } from '#domain/entities/service-entry.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchCountedPages } from '../supabase.utils';
+import { fetchCountedPages, type PagedQueryResult } from '../supabase.utils';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
+
+/**
+ * A pending entry with the `member:users!service_entries_user_id_fkey(...)`
+ * embed, written out because the types shim cannot infer an embed's shape
+ * (`supabase-member.repository.ts` has the same note). The embed is narrowed
+ * by {@link memberName}, never trusted.
+ */
+type PendingEntryRow = ServiceEntry & {
+  member?:
+    | { display_name?: string | null }
+    | { display_name?: string | null }[]
+    | null;
+};
+
+/** The embedded member's display name, or empty when there is none. */
+function memberName(member: PendingEntryRow['member']): string {
+  const user = Array.isArray(member) ? member[0] : member;
+  return typeof user?.display_name === 'string' ? user.display_name : '';
+}
 
 @Injectable()
 export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
@@ -75,6 +95,35 @@ export class SupabaseServiceEntryRepository implements IServiceEntryRepository {
       { pageSize: 1000 },
     );
     return rows;
+  }
+
+  async findPendingWithMemberNames(
+    chapterId: string,
+  ): Promise<PendingServiceEntry[]> {
+    // The member by `user_id`'s own key: `reviewed_by` points at `users`
+    // too, so a bare `users(...)` embed is ambiguous (PGRST201). Paged and
+    // ordered as `findByChapterFiltered` is.
+    const { rows } = await fetchCountedPages<PendingEntryRow>(
+      (from, to, withCount) =>
+        this.supabase
+          .from('service_entries')
+          .select(
+            '*, member:users!service_entries_user_id_fkey(display_name)',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('chapter_id', chapterId)
+          .eq('status', 'PENDING')
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(from, to) as unknown as PromiseLike<
+          PagedQueryResult<PendingEntryRow> & { count?: number | null }
+        >,
+      { pageSize: 1000 },
+    );
+    return rows.map(({ member, ...entry }) => ({
+      ...entry,
+      member_name: memberName(member),
+    }));
   }
 
   /**

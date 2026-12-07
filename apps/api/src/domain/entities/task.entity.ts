@@ -196,6 +196,12 @@ export interface ActivityTaskReads {
   copy_states: TaskGroupCopyState[];
   /** For each of `made_groups`, its unconfirmed copy with the lowest id, whole. */
   shared: Task[];
+  /**
+   * The display name of every assignee and creator of `own`, `waiting`,
+   * `made` and `singles` (#6061 step 2); an id with no user row is absent.
+   * Absent from a database before that migration.
+   */
+  names?: { id: string; display_name: string | null }[];
 }
 
 /** What a task read says about its group (#4295 step 3). */

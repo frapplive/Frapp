@@ -17,6 +17,7 @@ import {
 import { SERVICE_ENTRY_REPOSITORY } from '#domain/repositories/service-entry.repository.interface';
 import type { IServiceEntryRepository } from '#domain/repositories/service-entry.repository.interface';
 import type {
+  PendingServiceEntry,
   ServiceEntry,
   ServiceEntryFilters,
   ServiceLeaderboardRow,
@@ -278,6 +279,16 @@ export class ServiceEntryService {
   ): Promise<ServiceEntry[]> {
     this.assertValidDateRange(filters.startDate, filters.endDate);
     return this.serviceEntryRepo.findByChapterFiltered(chapterId, filters);
+  }
+
+  /**
+   * The chapter's pending entries with their members' names, newest first,
+   * in one read (Activity's approvals, #6061 step 2).
+   */
+  async pendingWithMemberNames(
+    chapterId: string,
+  ): Promise<PendingServiceEntry[]> {
+    return this.serviceEntryRepo.findPendingWithMemberNames(chapterId);
   }
 
   /**
