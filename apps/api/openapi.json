@@ -3172,6 +3172,56 @@
         ]
       }
     },
+    "/v1/channels/{id}/name": {
+      "put": {
+        "description": "Any current member of the group may. `name: null` goes back to a conversation named for its people. 400 on a 1-on-1 DM or a chapter channel (an officer renames a channel with `PATCH /v1/channels/{id}`), 403 for a member who is not in the group, 404 for a channel outside your chapter.",
+        "operationId": "ChatController_nameGroupConversation_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameGroupConversationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Name a group DM, or clear its name",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/members": {
       "get": {
         "operationId": "ChatController_listChannelMembers_v1",
@@ -31810,6 +31860,20 @@
         },
         "required": [
           "member_ids"
+        ]
+      },
+      "NameGroupConversationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 100,
+            "description": "The name, 1 to 100 characters after trimming, or null to go back to a conversation named for its people."
+          }
+        },
+        "required": [
+          "name"
         ]
       },
       "ChannelMemberDto": {

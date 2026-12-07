@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { extractInviteTokenFromQuery } from "@repo/validation";
+import { createRefreshRefusalLogger } from "@repo/observability";
 import { assignResolvedRedirect } from "./lib/auth/redirect";
+import { reportServerAuthFailure } from "./lib/sentry/auth-failures";
 
 export const AUTH_ROUTES = ["/sign-in", "/sign-up"];
 export const PROTECTED_ROUTE_PREFIXES = [
@@ -143,6 +145,16 @@ function createSupabaseProxyClient(
   responseHolder: ResponseHolder,
 ) {
   return createServerClient(env.url, env.anonKey, {
+    auth: {
+      // The proxy's `getSession()` is usually the first to refresh an expired
+      // session on web, so a refresh Auth refuses here, which clears the
+      // cookies, is reported here too (#4438). One logger per request: its
+      // state is that request's refresh.
+      debug: createRefreshRefusalLogger({
+        report: reportServerAuthFailure,
+        screen: () => request.nextUrl.pathname,
+      }),
+    },
     cookies: {
       getAll() {
         return request.cookies.getAll();

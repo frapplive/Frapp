@@ -3,6 +3,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsNotEmpty,
   IsObject,
   IsOptional,
   IsString,
@@ -20,6 +21,7 @@ import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 import { IsBooleanQueryString } from '../decorators/is-boolean-query-string.decorator';
 import type { BooleanStringQueryValue } from '../utils/query-boolean';
 import { MaxJsonLength } from '../decorators/max-json-length.decorator';
+import { Trim } from '../decorators/trim.decorator';
 import { Transform, Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
@@ -411,6 +413,28 @@ export class CreateGroupDmDto {
   @IsString()
   @MaxLength(100)
   name?: string;
+}
+
+/** `PUT /v1/channels/:id/name`: a group conversation's name, or null for none. */
+export class NameGroupConversationDto {
+  /**
+   * Trimmed before it is checked, so a name of only spaces is refused as
+   * empty. `null` clears the name; leaving the field out is a 400, so a
+   * malformed body never clears one by accident.
+   */
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    maxLength: 100,
+    description:
+      'The name, 1 to 100 characters after trimming, or null to go back to a conversation named for its people.',
+  })
+  @Trim()
+  @ValidateIf((dto: NameGroupConversationDto) => dto.name !== null)
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(100)
+  name: string | null;
 }
 
 export class CreateCategoryDto {

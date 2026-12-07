@@ -11,13 +11,20 @@ import {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { PointTransaction } from '#domain/entities/point-transaction.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
-import { fetchAllById } from '../supabase.utils';
+import { fetchAllById, fetchCountedPages } from '../supabase.utils';
 
 /** Newest first, `id` breaking a `created_at` tie (one award's rows share `now()`). */
 function newestFirst(a: PointTransaction, b: PointTransaction): number {
   const byTime = Date.parse(b.created_at) - Date.parse(a.created_at);
   if (byTime !== 0) return byTime;
   return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
+
+/** `get_points_leaderboard`'s own order: total descending, then `user_id`. */
+function byRank(a: PointsLeaderboardRow, b: PointsLeaderboardRow): number {
+  const byTotal = Number(b.total) - Number(a.total);
+  if (byTotal !== 0) return byTotal;
+  return a.user_id < b.user_id ? -1 : a.user_id > b.user_id ? 1 : 0;
 }
 
 @Injectable()
@@ -92,17 +99,45 @@ export class SupabasePointTransactionRepository implements IPointTransactionRepo
     return rows.sort(newestFirst);
   }
 
+  /**
+   * Paged: PostgREST caps an RPC's result set at `max_rows` exactly as it caps
+   * a table read, with a 200 and no error, so a chapter with more scoring
+   * members than the cap lost its lowest scorers from the board, and they read
+   * as "no standing yet" (#1695).
+   *
+   * Counted, so a board that fits one page is still one statement: an
+   * uncounted read would end on a second, empty request, and a member's first
+   * award landing between the two would repeat the lowest scorer. Paged on
+   * `user_id`, the key the function groups by, not on its `total desc`: an
+   * award moves a total, so a page boundary drawn on totals could skip a member
+   * who climbed past it and read another twice. On `user_id` only a member's
+   * first or last row in the window can shift a boundary, and the Map keeps a
+   * repeated member once. The rank order is then the function's own, `total`
+   * descending with `user_id` breaking a tie, applied here. Same terms as
+   * `SupabaseReportRepository.findMemberBalances`.
+   */
   async leaderboard(
     chapterId: string,
     window: PointsLeaderboardWindow,
   ): Promise<PointsLeaderboardRow[]> {
-    const { data, error } = await this.supabase.rpc('get_points_leaderboard', {
-      p_chapter_id: chapterId,
-      p_since: window.since ?? null,
-      p_until: window.until ?? null,
-    });
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    const { rows } = await fetchCountedPages<PointsLeaderboardRow>(
+      (from, to, withCount) =>
+        this.supabase
+          .rpc(
+            'get_points_leaderboard',
+            {
+              p_chapter_id: chapterId,
+              p_since: window.since ?? null,
+              p_until: window.until ?? null,
+            },
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .order('user_id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    const byMember = new Map(rows.map((row) => [row.user_id, row]));
+    return [...byMember.values()].sort(byRank);
   }
 
   async findByChapterFiltered(

@@ -5,6 +5,8 @@ const createBrowserClient = vi.hoisted(() =>
 );
 vi.mock("@supabase/ssr", () => ({ createBrowserClient }));
 
+import { logAuthClientDebug } from "@/lib/sentry/auth-failures";
+
 import { createSupabaseBrowserClient } from "./client";
 
 describe("createSupabaseBrowserClient", () => {
@@ -37,5 +39,11 @@ describe("createSupabaseBrowserClient", () => {
       vi.useRealTimers();
       vi.unstubAllGlobals();
     }
+  });
+
+  it("reports a refused background refresh through auth-js's debug log (#4438)", () => {
+    createSupabaseBrowserClient();
+    const options = createBrowserClient.mock.calls.at(-1)![2] as { auth: { debug: unknown } };
+    expect(options.auth.debug).toBe(logAuthClientDebug);
   });
 });

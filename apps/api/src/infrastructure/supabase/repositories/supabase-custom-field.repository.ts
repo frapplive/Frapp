@@ -77,9 +77,7 @@ export class SupabaseCustomFieldRepository implements ICustomFieldRepository {
       .eq('id', id)
       .eq('chapter_id', chapterId)
       .maybeSingle();
-    // A failed read is reported as a miss and not logged (#2459); see the
-    // interface. Kept as-is so this move changed no behavior.
-    if (error) return null;
+    if (error) throw new SupabaseQueryError(error);
     return data;
   }
 
@@ -134,10 +132,11 @@ export class SupabaseCustomFieldRepository implements ICustomFieldRepository {
       .eq('id', id)
       .eq('chapter_id', chapterId)
       .select()
-      .single();
-    // `.single()` reports no matching row as an error too, so this one branch
-    // covers both the miss and a failed write (#2459); see the interface.
-    if (error) return null;
+      // `.maybeSingle()`, not `.single()`: a row deleted between the caller's
+      // read and this write matches nothing, which must stay a miss (`null`)
+      // rather than a PGRST116 error (#2459).
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
     return data;
   }
 
