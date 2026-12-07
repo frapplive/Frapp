@@ -3,7 +3,11 @@
 // sign-up client pages. A client-marked module imported from server code
 // arrives as a client reference, not as callable functions.
 
-import { EMAIL_LINKS_OFF_COPY } from "@repo/hooks/auth-error-copy";
+import {
+  EMAIL_LINKS_OFF_COPY,
+  STALE_OAUTH_RETURN_CODE,
+  STALE_OAUTH_RETURN_COPY,
+} from "@repo/hooks/auth-error-copy";
 
 const DEFAULT_DASHBOARD_PATH = "/chat";
 const AUTH_ROUTE_PREFIXES = ["/sign-in", "/sign-up"];
@@ -211,10 +215,22 @@ export function isEmailLinkIntent(intent: string | null): boolean {
 export const EMAIL_CONFIRMED_AUTH_ERROR = "email_confirmed";
 
 /**
+ * The toast title over {@link describeAuthError}'s line on `/sign-in`. Every
+ * `authError` is a link that didn't become a session, except a stale Google
+ * or Apple return (#5939), which no link was part of.
+ */
+export function describeAuthErrorTitle(code: string): string {
+  return code === STALE_OAUTH_RETURN_CODE
+    ? "Sign-in didn't finish"
+    : "That link didn't sign you in";
+}
+
+/**
  * Member-facing wording for the `authError` `/auth/callback` hands to
  * `/sign-in`. `otp_expired`, `access_denied`, `otp_disabled` and the three
  * identity-collision codes are GoTrue's `error_code` values; `exchange_failed`,
  * `verify_failed`, `missing_code` and `email_confirmed` are this app's own.
+ * `bad_oauth_state` is GoTrue's for a stale Google or Apple return.
  */
 export function describeAuthError(code: string): string {
   switch (code) {
@@ -230,6 +246,8 @@ export function describeAuthError(code: string): string {
       return "The link could not be used. Email yourself a code below, or sign in with your password.";
     case "missing_code":
       return "The link was incomplete. Email yourself a code below, or sign in with your password.";
+    case STALE_OAUTH_RETURN_CODE:
+      return STALE_OAUTH_RETURN_COPY;
     case EMAIL_CONFIRMED_AUTH_ERROR:
       // Under the toast title "Email confirmed". Says the link didn't sign
       // this browser in, because the same lands for an address confirmed long
