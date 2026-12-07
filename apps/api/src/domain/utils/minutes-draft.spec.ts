@@ -813,6 +813,79 @@ describe('verifyMinutesDraft', () => {
       expect(content.action_items?.[0]?.owner_user_id).toBeNull();
     });
 
+    it('allows two letters off only when both words are seven letters or longer', () => {
+      expect(
+        verifyOwner('Priya Natarajan', 'Natrijan will email the six').content
+          .action_items?.[0]?.owner_user_id,
+      ).toBe('u-priya');
+      expect(
+        verifyOwner('Stephen Clark', 'Steven will book the bus', [
+          ...roster,
+          m('u-stephen', 'Stephen Clark'),
+        ]).content.action_items?.[0]?.owner_user_id,
+      ).toBeNull();
+    });
+
+    it('never fuzzes a name shorter than five letters, whatever the heard word', () => {
+      const { content } = verifyOwner(
+        'Mark Reyes',
+        'Marks will book the venue by Friday',
+        [...roster, m('u-mark', 'Mark Reyes')],
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+    });
+
+    it.each([
+      ['Grant Lee', 'Grand opening setup by Friday'],
+      ['Jordan Carter', 'Cater the formal by Friday'],
+      ['Frida Lopez', 'Friday: book the bus'],
+      ['Marty Lee', 'Party planning will start by Friday'],
+    ])('never takes an ordinary word for %s (%s)', (owner, quote) => {
+      const extra = m('u-extra', owner);
+      const { content } = verifyOwner(owner, quote, [
+        ...roster.filter((member) => member.name !== 'Jordan Pike'),
+        extra,
+      ]);
+      expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+    });
+
+    it('never takes someone else\u2019s full name for a member', () => {
+      expect(
+        verifyOwner('Marcus Bell', 'Markus Holloway will book the venue')
+          .content.action_items?.[0]?.owner_user_id,
+      ).toBeNull();
+      const line = 'tell Markus Holloway the bus is booked';
+      const { content } = verifyMinutesDraft(
+        output({
+          action_items: [
+            {
+              ...item('Tell Marcus Bell the bus is booked.', null, line),
+              tell: { to: 'Marcus Bell', message: 'The bus is booked.' },
+            },
+          ],
+        }),
+        request({ notes: line, roster }),
+      );
+      expect(content.action_items?.[0]?.tell?.to_user_id).toBeNull();
+    });
+
+    it('names nobody when a second member is misheard too', () => {
+      const { content } = verifyOwner(
+        'Alton Smith',
+        'Alton and Marcos will book the venue by Friday',
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+    });
+
+    it('keeps an owner named outright beside an ordinary word near a member', () => {
+      const { content } = verifyOwner(
+        'Priya Natarajan',
+        'Grand opening: Priya will book the venue',
+        [...roster, m('u-grant', 'Grant Lee')],
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBe('u-priya');
+    });
+
     it('sends a message to the member a misheard name plainly is', () => {
       const line = 'tell Olton the bus is booked';
       const { content } = verifyMinutesDraft(
