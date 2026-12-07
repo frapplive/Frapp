@@ -1770,7 +1770,7 @@ export interface Database {
         Returns: ChatFormResponse;
       };
       /**
-       * `20261206223750` (#6061). Which every-minute jobs have anything due,
+       * `20261207034842` (#6061). Which every-minute jobs have anything due,
        * by name (`ScheduledWorkKey`). Read-only; service role only.
        */
       scheduled_work_due: {
