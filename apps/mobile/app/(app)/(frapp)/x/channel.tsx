@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useEffect } from "react";
 import { useLocalSearchParams, useNavigation } from "expo-router";
 import {
   CHANNEL_VIEW_WORDS,
@@ -6,6 +6,7 @@ import {
   CHAT_LINK_MESSAGE_PARAM,
 } from "@repo/validation";
 import { ChannelScreen } from "@/frapp/chat/channel-screen";
+import { LANDING_PARAM } from "@/frapp/shell/places";
 import { EmptyLine } from "@/frapp/ui/states";
 import { firstParam } from "@/lib/route-params";
 
@@ -25,7 +26,15 @@ export default function NewFrappChannel() {
   const params = useLocalSearchParams<{
     [CHAT_LINK_CHANNEL_PARAM]?: string | string[];
     [CHAT_LINK_MESSAGE_PARAM]?: string | string[];
+    [LANDING_PARAM]?: string | string[];
   }>();
+  // `landing` opens the launch jump with no slide (`frapp/shell/stack.ts`).
+  // Dropped once it has, so going back slides as from any other channel
+  // (#7153), as today's thread does.
+  const landing = params[LANDING_PARAM] !== undefined;
+  useEffect(() => {
+    if (landing) navigation.setParams({ [LANDING_PARAM]: undefined });
+  }, [landing, navigation]);
   const channelId = firstParam(params[CHAT_LINK_CHANNEL_PARAM]);
   const messageId = firstParam(params[CHAT_LINK_MESSAGE_PARAM]) ?? null;
   const consumeMessage = useCallback(

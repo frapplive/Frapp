@@ -147,11 +147,11 @@ describe("the phone's channel list", () => {
     tree = undefined;
   });
 
-  const draw = async () => {
+  const draw = async (holding = false) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ChannelList onOpen={onOpen} />
+          <ChannelList onOpen={onOpen} holding={holding} />
         </FrappUi>,
       );
     });
@@ -183,6 +183,16 @@ describe("the phone's channel list", () => {
     ]);
     await press("rides");
     expect(onOpen).toHaveBeenCalledWith("b");
+  });
+
+  it("holds its skeleton while launch may still open the last channel (#7153)", async () => {
+    await draw(true);
+    expect(labels()).not.toContain("general");
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === CHANNEL_LIST_WORDS.loading,
+      ).length,
+    ).toBeGreaterThan(0);
   });
 
   it("draws an emoji in a channel's name as its Noto image, and names the row with the characters", async () => {

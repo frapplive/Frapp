@@ -57,6 +57,7 @@ import {
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
+import { useKeepLastChannel } from "@/lib/chat/last-channel";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -158,6 +159,9 @@ export function ChannelScreen({
   const router = useRouter();
   const { channel, channels } = useScreenChannel(channelId);
   const viewerId = useViewerUserId();
+  // The channel the next launch opens, in either Frapp (#7153): on focus, as
+  // today's thread keeps it (`lib/chat/last-channel.ts`).
+  useKeepLastChannel(viewerId, channelId);
   const { byId } = useMemberDisplayNames();
   const direct = channel !== null && isDirectChannel(channel);
   // A direct conversation goes by the name Messages shows it by.
@@ -439,13 +443,10 @@ function Conversation({
   // like a cancel the request didn't hear, and its answer lands on its own
   // strip.
   const [out, setOut] = useState(0);
-  const whileOut = useCallback(
-    <T,>(work: Promise<T>) => {
-      setOut((count) => count + 1);
-      return work.finally(() => setOut((count) => count - 1));
-    },
-    [],
-  );
+  const whileOut = useCallback(<T,>(work: Promise<T>) => {
+    setOut((count) => count + 1);
+    return work.finally(() => setOut((count) => count - 1));
+  }, []);
   const { send: forwardSend } = forward;
   const sendForward = useCallback(
     (messageId: string, note: string, mentionPicks: MentionPick[]) =>

@@ -43,7 +43,9 @@ import {
 } from "@repo/hooks";
 import {
   CHAPTER_BILLING_BETA_OFF,
+  CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
+  CHAPTER_UNIVERSITY_MAX_LENGTH,
   EVERYONE_ROLE_NAME,
   acceptAttribute,
   resolveChapterMark,
@@ -527,6 +529,9 @@ function FindStep({
       <Command shouldFilter={false} className="rounded-lg border border-border">
         <CommandInput
           value={rawQuery}
+          // "Not in our directory?" seeds the name from this query, so it
+          // stops where the name does (#5399).
+          maxLength={CHAPTER_NAME_MAX_LENGTH}
           onValueChange={onQueryChange}
           placeholder="e.g. Sigma Phi Epsilon, ΣΦΕ, or UCLA"
           aria-label="Search the chapter directory"
@@ -741,6 +746,7 @@ function IdentityStep({
               onChange(withOrgName(identity, e.target.value, !isManual))
             }
             placeholder="Sigma Phi Epsilon"
+            maxLength={CHAPTER_NAME_MAX_LENGTH}
             required
           />
         </div>
@@ -751,6 +757,7 @@ function IdentityStep({
             value={identity.university}
             onChange={(e) => set("university", e.target.value)}
             placeholder="University of California, Los Angeles"
+            maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
             required
           />
         </div>
