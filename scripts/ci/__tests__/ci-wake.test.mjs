@@ -5,12 +5,12 @@ import {
   MAX_RUN_ATTEMPTS,
   buildQueueWakeComment,
   buildWakeComment,
+  QUEUE_RECHECK_MS,
   classifyQueueRun,
   classifyRun,
   fetchTimedOutJobs,
   findOpenPrNumber,
   jobFailedInRealStep,
-  prNumberFromQueueBranch,
   processCompletedRun,
   requeueRun,
   upsertWakeComment,
@@ -947,6 +947,10 @@ function makeQueueRun(overrides = {}) {
   });
 }
 
+function queueState(state, isInMergeQueue) {
+  return { data: { repository: { pullRequest: { state, isInMergeQueue } } } };
+}
+
 const queueWebTestsJob = {
   id: 139359017374,
   name: "web-tests",
@@ -959,17 +963,6 @@ const queueWebTestsJob = {
     { name: "Run web tests", number: 7, conclusion: "failure" },
   ],
 };
-
-test("the PR number comes from the queue branch, and only from one", () => {
-  assert.equal(
-    prNumberFromQueueBranch(
-      "gh-readonly-queue/main/pr-6076-3c5685475e2f0bd143103d6a6655f3b4693508cc",
-    ),
-    6076,
-  );
-  assert.equal(prNumberFromQueueBranch("claude/pr-6076-abc"), null);
-  assert.equal(prNumberFromQueueBranch(undefined), null);
-});
 
 test("a queue code failure always wakes, never requeues", () => {
   const result = classifyQueueRun({
@@ -1042,7 +1035,7 @@ test("#6076 flow: a failed queue run posts a wake on the PR it names", async () 
       path: "/actions/runs/45657689426/jobs",
       body: { jobs: [queueWebTestsJob] },
     },
-    { method: "GET", path: "/pulls/6076", body: { state: "open" } },
+    { method: "POST", path: "/graphql", body: queueState("OPEN", false) },
     { method: "GET", path: "/issues/6076/comments", body: [] },
     { method: "POST", path: "/issues/6076/comments", status: 201, body: {} },
   ]);
@@ -1070,14 +1063,14 @@ test("#6076 flow: a failed queue run posts a wake on the PR it names", async () 
   assert.match(JSON.parse(post.body).body, /web-tests/);
 });
 
-test("a failed queue run on a PR that is no longer open posts nothing", async () => {
+test("a failed queue run on a PR that merged anyway posts nothing", async () => {
   const { fetchImpl, calls } = makeFetchMock([
     {
       method: "GET",
       path: "/actions/runs/45657689426/jobs",
       body: { jobs: [queueWebTestsJob] },
     },
-    { method: "GET", path: "/pulls/6076", body: { state: "closed" } },
+    { method: "POST", path: "/graphql", body: queueState("MERGED", false) },
   ]);
   const result = await processCompletedRun({
     token: "t",
@@ -1087,11 +1080,21 @@ test("a failed queue run on a PR that is no longer open posts nothing", async ()
     logger: quiet,
   });
   assert.equal(result.commented, false);
-  assert.ok(!calls.some((c) => c.method === "POST" || c.method === "DELETE"));
+  assert.ok(
+    !calls.some((c) => c.url.includes("/issues/")),
+    "no comment read, post or delete",
+  );
 });
 
-test("a green queue run makes no API call at all", async () => {
-  const { fetchImpl, calls } = makeFetchMock([]);
+test("a green queue run clears the stale wake and posts nothing", async () => {
+  const { fetchImpl, calls } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/issues/6076/comments",
+      body: [{ id: 41, body: `${wakeMarkerFor("CI")}\nold queue wake` }],
+    },
+    { method: "DELETE", path: "/issues/comments/41", status: 204, body: {} },
+  ]);
   const result = await processCompletedRun({
     token: "t",
     repo: "frapplive/Frapp",
@@ -1100,5 +1103,147 @@ test("a green queue run makes no API call at all", async () => {
     logger: quiet,
   });
   assert.equal(result.commented, false);
-  assert.equal(calls.length, 0);
+  assert.equal(result.cleared, 1);
+  assert.ok(!calls.some((c) => c.url.includes("/jobs")), "no jobs read on success");
+  assert.ok(!calls.some((c) => c.method === "POST"));
+});
+
+test("a PR still queued after the recheck gets no wake (a stale group, or a job outside the required set)", async () => {
+  const sleeps = [];
+  const { fetchImpl, calls } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [queueWebTestsJob] },
+    },
+    { method: "POST", path: "/graphql", body: queueState("OPEN", true) },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun(),
+    fetchImpl,
+    logger: quiet,
+    sleep: async (ms) => sleeps.push(ms),
+  });
+  assert.equal(result.commented, false);
+  assert.deepEqual(sleeps, [QUEUE_RECHECK_MS]);
+  assert.equal(calls.filter((c) => c.url.includes("/graphql")).length, 2);
+  assert.ok(!calls.some((c) => c.url.includes("/issues/")));
+});
+
+test("a PR dequeued by the time of the recheck gets its wake", async () => {
+  const { fetchImpl } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [queueWebTestsJob] },
+    },
+    {
+      method: "POST",
+      path: "/graphql",
+      body: (calls) =>
+        calls.filter((c) => c.url.includes("/graphql")).length === 1
+          ? queueState("OPEN", true)
+          : queueState("OPEN", false),
+    },
+    { method: "GET", path: "/issues/6076/comments", body: [] },
+    { method: "POST", path: "/issues/6076/comments", status: 201, body: {} },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun(),
+    fetchImpl,
+    logger: quiet,
+    sleep: async () => {},
+  });
+  assert.equal(result.commented, true);
+});
+
+test("an unreadable queue state still posts the wake", async () => {
+  const { fetchImpl } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [queueWebTestsJob] },
+    },
+    { method: "POST", path: "/graphql", status: 502, body: {} },
+    { method: "GET", path: "/issues/6076/comments", body: [] },
+    { method: "POST", path: "/issues/6076/comments", status: 201, body: {} },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun(),
+    fetchImpl,
+    logger: quiet,
+    sleep: async () => {},
+  });
+  assert.equal(result.commented, true);
+});
+
+test("a queue job that ran to its timeout is found from its annotations and wakes", async () => {
+  const { fetchImpl, calls } = makeFetchMock([
+    {
+      method: "GET",
+      path: "/actions/runs/45657689426/jobs",
+      body: { jobs: [timedOutJob] },
+    },
+    {
+      method: "GET",
+      path: `/check-runs/${timedOutJob.id}/annotations`,
+      body: timeoutAnnotations,
+    },
+    { method: "POST", path: "/graphql", body: queueState("OPEN", false) },
+    { method: "GET", path: "/issues/6076/comments", body: [] },
+    { method: "POST", path: "/issues/6076/comments", status: 201, body: {} },
+  ]);
+  const result = await processCompletedRun({
+    token: "t",
+    repo: "frapplive/Frapp",
+    run: makeQueueRun({ conclusion: "cancelled" }),
+    fetchImpl,
+    logger: quiet,
+    sleep: async () => {},
+  });
+  assert.equal(result.verdict, "queue-timed-out");
+  assert.equal(result.commented, true);
+  const post = calls.find(
+    (c) => c.method === "POST" && c.url.includes("/issues/6076/comments"),
+  );
+  assert.match(JSON.parse(post.body).body, /backup-staging-storage/);
+});
+
+test("a cancelled queue run with unknown jobs or annotations wakes rather than guessing", () => {
+  const noJobs = classifyQueueRun({
+    run: makeQueueRun({ conclusion: "cancelled" }),
+    jobs: null,
+  });
+  assert.equal(noJobs.shouldComment, true);
+  const noAnnotations = classifyQueueRun({
+    run: makeQueueRun({ conclusion: "cancelled" }),
+    jobs: [startedThenCancelledJob],
+    timedOut: null,
+  });
+  assert.equal(noAnnotations.shouldComment, true);
+});
+
+test("run-level startup_failure, timed_out and stale queue runs wake as infra", () => {
+  for (const conclusion of ["startup_failure", "timed_out", "stale"]) {
+    const result = classifyQueueRun({ run: makeQueueRun({ conclusion }) });
+    assert.equal(result.verdict, "queue-infra-failure", conclusion);
+    assert.equal(result.shouldComment, true, conclusion);
+    assert.equal(result.shouldRerun, false, conclusion);
+  }
+});
+
+test("a drift-gate queue failure wakes under its own workflow's marker", () => {
+  const body = buildQueueWakeComment({
+    run: makeQueueRun({ name: "Migration drift gate" }),
+    verdict: "queue-code-failure",
+    reason: "why",
+    jobs: [],
+  });
+  assert.ok(body.startsWith(wakeMarkerFor("Migration drift gate")));
 });

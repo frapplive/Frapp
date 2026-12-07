@@ -22,7 +22,10 @@ name: CI wake
 
 on:
   workflow_run:
-    workflows: [CI, "Docs checks", Links]
+    # "Migration drift gate" is here for its merge queue runs only: its
+    # `migration-order` job is a required check that runs in the queue. Its PR
+    # runs stay out (the job's `if:` below), as they always have.
+    workflows: [CI, "Docs checks", Links, "Migration drift gate"]
     types: [completed]
 
 permissions:
@@ -46,7 +49,8 @@ jobs:
     # event at all, so ci-wake.mjs comments on the PR its queue branch names
     # (#5013).
     if: >-
-      github.event.workflow_run.event == 'pull_request' ||
+      (github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.name != 'Migration drift gate') ||
       github.event.workflow_run.event == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 5
