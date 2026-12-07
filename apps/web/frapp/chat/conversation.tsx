@@ -894,7 +894,6 @@ export function Conversation({
         kind={side.kind}
         channelId={channelId}
         viewerId={viewerId}
-        canCloseEarly={can("polls:create", permissions)}
         posts={{
           poll: (poll) => chat.sendPoll(channelId, poll),
           event: (input) => chat.postEvent(channelId, input),

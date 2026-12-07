@@ -270,7 +270,7 @@ describe("New poll on the phone", () => {
     expect(() => field(CREATE_CARD_WORDS.option(3))).toThrow();
   });
 
-  it("offers Doesn't close only to a member who could close it", async () => {
+  it("offers every poster Doesn't close, since they can close it (#4385)", async () => {
     // The picker's choices, as its sheet lists them.
     const choices = () =>
       (
@@ -283,9 +283,10 @@ describe("New poll on the phone", () => {
     await draw();
     expect(choices()).toContain("Doesn't close");
     act(() => tree?.unmount());
+    // Not tied to polls:create: a creator closes their own poll (#4046).
     state.permissions = [];
     await draw();
-    expect(choices()).not.toContain("Doesn't close");
+    expect(choices()).toContain("Doesn't close");
     expect(choices()).toContain("1 week");
   });
 

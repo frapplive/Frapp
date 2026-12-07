@@ -112,7 +112,7 @@ export interface ThreadMessageRowProps {
     actionType: string,
     payload: Record<string, unknown>,
   ) => void;
-  /** A poll card's Close poll, on the viewer's own open poll (#3794). */
+  /** A poll card's Close poll (#3794): its creator's, or anyone's for a `channels:manage` holder (#4046). */
   onClosePoll: (messageId: string) => void;
   /**
    * A sign-up card's Close sign-ups (#3926) or a form card's Close form

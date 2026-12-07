@@ -322,7 +322,7 @@ export interface MessageItemProps {
   onDelete?: (messageId: string) => void;
   /** The sender's Remove preview on a message showing a link card (#4806). */
   onRemoveLinkPreview?: (message: ChatMessage) => void;
-  /** A poll card's Close poll, on the viewer's own open poll (#3794). */
+  /** A poll card's Close poll (#3794): its creator's, or anyone's for a `channels:manage` holder (#4046). */
   onClosePoll?: (messageId: string) => void;
   /**
    * A sign-up card's Close sign-ups or a form card's Close form (#3926), its

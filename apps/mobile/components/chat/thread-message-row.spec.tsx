@@ -24,7 +24,8 @@ import type {
 } from "@repo/chat-core/blocks";
 
 // The viewer's permissions. None by default; the Close poll wiring test
-// below grants `polls:create`, which the card's Close poll requires (#3794).
+// below grants them so the Polls module reads as on. Close poll itself needs
+// only that the viewer created the poll, or holds `channels:manage` (#4046).
 const rowPermissions = vi.hoisted(() => ({ current: [] as string[] }));
 
 const attachmentHook = vi.hoisted(() => ({

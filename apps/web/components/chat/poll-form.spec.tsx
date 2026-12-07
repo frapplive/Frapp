@@ -13,7 +13,6 @@ describe("PollForm (#3865, #3983)", () => {
     const onDone = vi.fn();
     render(
       <PollForm
-        canCloseEarly
         onDone={onDone}
         onDiscard={vi.fn()}
         initialDraft={emptyPollDraft()}
@@ -23,14 +22,20 @@ describe("PollForm (#3865, #3983)", () => {
     );
     const post = screen.getByRole("button", { name: "Post poll" });
     expect(post).toBeDisabled();
-    await user.type(screen.getByPlaceholderText("Ask a question"), "Who drives?");
+    await user.type(
+      screen.getByPlaceholderText("Ask a question"),
+      "Who drives?",
+    );
     await user.type(screen.getByLabelText("Option 1"), "Sam");
     await user.type(screen.getByLabelText("Option 2"), "Alex");
     await user.click(post);
 
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     const [poll] = onPost.mock.calls[0] as unknown as [
-      { content: string; payload: { options: { label: string }[]; closes_at: string } },
+      {
+        content: string;
+        payload: { options: { label: string }[]; closes_at: string };
+      },
     ];
     expect(poll.content).toBe("Who drives?");
     expect(poll.payload.options.map((option) => option.label)).toEqual([
@@ -46,7 +51,6 @@ describe("PollForm (#3865, #3983)", () => {
     const onDone = vi.fn();
     render(
       <PollForm
-        canCloseEarly
         onDone={onDone}
         onDiscard={vi.fn()}
         initialDraft={pollDraftFromArgs('"Standing lunch?" Subs Pizza')}
@@ -78,7 +82,6 @@ describe("PollForm (#3865, #3983)", () => {
         onDiscard={vi.fn()}
         initialDraft={draft()}
         onPost={onPost}
-        canCloseEarly
       />,
     );
     const toggle = screen.getByRole("switch", {
@@ -95,7 +98,6 @@ describe("PollForm (#3865, #3983)", () => {
         onDiscard={vi.fn()}
         initialDraft={draft()}
         onPost={onPost}
-        canCloseEarly
       />,
     );
     await user.click(
@@ -111,29 +113,9 @@ describe("PollForm (#3865, #3983)", () => {
     expect(payloads[1]!.choice_mode).toBe("multi");
   });
 
-  it("withholds Doesn't close from a member who couldn't close the poll", async () => {
-    render(
-      <PollForm
-        onDone={vi.fn()}
-        onDiscard={vi.fn()}
-        initialDraft={emptyPollDraft()}
-        onPost={vi.fn()}
-        canCloseEarly={false}
-      />,
-    );
-    await userEvent.click(
-      screen.getByRole("combobox", { name: "Voting closes in" }),
-    );
-    const choices = screen
-      .getAllByRole("option")
-      .map((option) => option.textContent);
-    expect(choices).toEqual(["1 hour", "1 day", "3 days", "1 week"]);
-  });
-
   it("opens on what was typed after /poll", () => {
     render(
       <PollForm
-        canCloseEarly
         onDone={vi.fn()}
         onDiscard={vi.fn()}
         initialDraft={pollDraftFromArgs('"Who drives?" Sam')}
@@ -150,7 +132,6 @@ describe("PollForm (#3865, #3983)", () => {
     const user = userEvent.setup();
     render(
       <PollForm
-        canCloseEarly
         onDone={vi.fn()}
         onDiscard={vi.fn()}
         initialDraft={pollDraftFromArgs('"Q" Yes yes')}
@@ -169,11 +150,13 @@ describe("PollForm (#3865, #3983)", () => {
     const onDone = vi.fn();
     render(
       <PollForm
-        canCloseEarly
         onDone={onDone}
         onDiscard={vi.fn()}
         initialDraft={pollDraftFromArgs('"Q" A B')}
-        onPost={async () => ({ ok: false as const, error: "Couldn't post that poll. Try again." })}
+        onPost={async () => ({
+          ok: false as const,
+          error: "Couldn't post that poll. Try again.",
+        })}
       />,
     );
     await user.click(screen.getByRole("button", { name: "Post poll" }));
