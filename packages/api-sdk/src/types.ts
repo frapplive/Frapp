@@ -10000,7 +10000,7 @@ export interface components {
             pinned_at: string | null;
             /**
              * Format: uuid
-             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and when the viewer blocked the member who pinned it: the pin stays, the name is withheld.
+             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id.
              */
             pinned_by?: string | null;
             /**
@@ -10139,7 +10139,7 @@ export interface components {
             pinned_at: string | null;
             /**
              * Format: uuid
-             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and when the viewer blocked the member who pinned it: the pin stays, the name is withheld.
+             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id.
              */
             pinned_by?: string | null;
             /**
