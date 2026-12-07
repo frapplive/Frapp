@@ -1,8 +1,8 @@
-import {
-  STAGING_NATIVE_APP,
-  STAGING_TESTFLIGHT_URL,
-  STORE_LISTING_URLS,
-} from '@repo/validation';
+import { STAGING_NATIVE_APP, STORE_LISTING_URLS } from '@repo/validation';
+
+// Frapp Staging's links are staging settings, never code (2026-12-07).
+const STAGING_TESTFLIGHT_URL = 'https://testflight.apple.com/join/example';
+const STAGING_LINKS = { MOBILE_UPDATE_URL_IOS: STAGING_TESTFLIGHT_URL };
 import {
   resolveClientPolicy,
   validateClientPolicyEnv,
@@ -56,24 +56,25 @@ describe('resolveClientPolicy', () => {
 
   // FRAPP-MOBILE-1N / 1P (2026-12-01): staging had no link set, so an old
   // Frapp Staging iPhone would have been sent to the store app's listing.
-  it('sends Frapp Staging to its own TestFlight link, with nothing set', () => {
+  it("sends Frapp Staging to staging's own TestFlight link", () => {
     expect(
-      resolveClientPolicy('ios/0.14.0+23', {}, STAGING_NATIVE_APP),
+      resolveClientPolicy('ios/0.14.0+23', STAGING_LINKS, STAGING_NATIVE_APP),
     ).toEqual({ updateRequired: false, updateUrl: STAGING_TESTFLIGHT_URL });
     expect(
       resolveClientPolicy(
         'ios/0.14.0+23',
-        { MOBILE_MIN_VERSION_IOS: '0.15.0+27' },
+        { ...STAGING_LINKS, MOBILE_MIN_VERSION_IOS: '0.15.0+27' },
         STAGING_NATIVE_APP,
       ),
     ).toEqual({ updateRequired: true, updateUrl: STAGING_TESTFLIGHT_URL });
   });
 
   it('never sends Frapp Staging to the store listing where it has no link', () => {
-    expect(
-      resolveClientPolicy('android/0.15.0+14', {}, STAGING_NATIVE_APP)
-        .updateUrl,
-    ).toBeNull();
+    for (const header of ['ios/0.14.0+23', 'android/0.15.0+14']) {
+      expect(
+        resolveClientPolicy(header, {}, STAGING_NATIVE_APP).updateUrl,
+      ).toBeNull();
+    }
   });
 
   it("lets a configured link override the app's own", () => {
@@ -118,16 +119,25 @@ describe('resolveClientPolicy with a staging floor (#6487)', () => {
 
   it('tells a build below the floor to update, and sends it to the link', () => {
     expect(
-      resolveClientPolicy('ios/0.14.0+23', {}, STAGING_NATIVE_APP, floor),
+      resolveClientPolicy(
+        'ios/0.14.0+23',
+        STAGING_LINKS,
+        STAGING_NATIVE_APP,
+        floor,
+      ),
     ).toEqual({ updateRequired: true, updateUrl: STAGING_TESTFLIGHT_URL });
     expect(
-      resolveClientPolicy('ios/0.15.0+27', {}, STAGING_NATIVE_APP, floor)
-        .updateRequired,
+      resolveClientPolicy(
+        'ios/0.15.0+27',
+        STAGING_LINKS,
+        STAGING_NATIVE_APP,
+        floor,
+      ).updateRequired,
     ).toBe(false);
   });
 
   it('takes the higher of the floor and the hand-set minimum', () => {
-    const env = { MOBILE_MIN_VERSION_IOS: '0.16.0' };
+    const env = { ...STAGING_LINKS, MOBILE_MIN_VERSION_IOS: '0.16.0' };
     expect(
       resolveClientPolicy('ios/0.15.0+30', env, STAGING_NATIVE_APP, floor)
         .updateRequired,
@@ -135,15 +145,15 @@ describe('resolveClientPolicy with a staging floor (#6487)', () => {
     expect(
       resolveClientPolicy(
         'ios/0.14.0+23',
-        { MOBILE_MIN_VERSION_IOS: '0.1.0' },
+        { ...STAGING_LINKS, MOBILE_MIN_VERSION_IOS: '0.1.0' },
         STAGING_NATIVE_APP,
         floor,
       ).updateRequired,
     ).toBe(true);
   });
 
-  // Frapp Staging has no Android link yet: blocking would leave the member on
-  // a screen with no button, so the floor waits for one.
+  // Without a link set, blocking would leave the member on a screen with no
+  // button, so the floor waits for one.
   it('applies no floor where there is no link to send the member to', () => {
     expect(
       resolveClientPolicy('android/0.14.0+23', {}, STAGING_NATIVE_APP, floor),

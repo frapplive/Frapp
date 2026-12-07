@@ -32,13 +32,13 @@ export const MINIMUM_VERSION_ENV: Readonly<Record<ClientPlatform, string>> = {
 };
 
 /**
- * Overrides for where the blocking update screen sends the member. Optional:
- * each app's own links (`installUrls` in `@repo/validation`'s `native-app.ts`:
- * the store listings for Frapp, the TestFlight link for Frapp Staging) are the
- * default, so neither environment depends on remembering to fill these in
- * (until 2026-12-01 staging fell back to the store app's listing, #6487). The
- * binary cannot learn a new link any other way, which is why it is never
- * baked into it.
+ * Where the blocking update screen sends the member. In production an
+ * override: the store app's own links (`installUrls` in `@repo/validation`'s
+ * `native-app.ts`, the store listings) are the default. Staging sets both,
+ * because Frapp Staging's TestFlight and Play tester links stay out of this
+ * public repository (2026-12-07); unset there, the update screen has no button
+ * and the automatic floor blocks nobody. The binary cannot learn a new link
+ * any other way, which is why it is never baked into it.
  */
 const UPDATE_URL_ENV: Readonly<Record<ClientPlatform, string>> = {
   ios: 'MOBILE_UPDATE_URL_IOS',
