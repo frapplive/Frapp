@@ -12,7 +12,8 @@ import {
 import type { ChatLinkPreview } from '#domain/entities/chat.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 
-const CANDIDATE_COLUMNS = 'message_id, chapter_id, channel_id, url, attempts';
+const CANDIDATE_COLUMNS =
+  'message_id, chapter_id, channel_id, url, attempts, video_url';
 
 /**
  * `chat_link_previews` and the card on `chat_messages` (#4806). The table has
@@ -61,6 +62,18 @@ export class SupabaseChatLinkPreviewRepository implements IChatLinkPreviewReposi
       .select('message_id');
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;
+  }
+
+  async noteVideo(row: LinkPreviewCandidate, videoUrl: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('chat_link_previews')
+      .update({ video_url: videoUrl })
+      .eq('chapter_id', row.chapter_id)
+      .eq('message_id', row.message_id)
+      .eq('attempts', row.attempts)
+      .eq('url', row.url)
+      .eq('state', 'pending');
+    if (error) throw new SupabaseQueryError(error);
   }
 
   async finish(

@@ -173,7 +173,11 @@ export class LinkPreviewSweepService {
     for (const row of fairShare(pending, LINK_PREVIEW_BATCH)) {
       if (!(await this.previews.claim(row))) continue;
       const claimed = { ...row, attempts: row.attempts + 1 };
-      const embed = videoEmbedFromUrl(row.url);
+      // A short link's video is the one an earlier read of it reached
+      // (#7098); the allowlist gates the stored address again.
+      const embed =
+        videoEmbedFromUrl(row.url) ??
+        (row.video_url ? videoEmbedFromUrl(row.video_url) : null);
       // Its last try was claimed and never finished (the write failed, or
       // the process died mid-read): it is the plain link (or the bare video
       // card) now, not a fourth read.
@@ -185,7 +189,11 @@ export class LinkPreviewSweepService {
       const result = await this.fetcher.fetchPreview(row.url);
       // A short link (`vm.tiktok.com/…`) is a video only once a redirect
       // takes it to one (#6474); the allowlist is the same gate either way.
-      const video = embed ?? firstVideo(result.addresses);
+      // The address is noted on the row first, so a try whose write then
+      // fails still ends as the video (#7098).
+      const reached = embed ? null : firstVideo(result.addresses);
+      if (reached) await this.noteVideo(claimed, reached.address);
+      const video = embed ?? reached?.video ?? null;
       if (result.outcome === 'failed') {
         tally.failed += 1;
         reasons.add(result.reason);
@@ -274,8 +282,8 @@ export class LinkPreviewSweepService {
       finish = await this.previews.finish(row, card, imagePath);
     } catch (error) {
       // The row stays claimed with a try spent, so it is read again after
-      // the wait; one whose last try this was is ended as the plain link by
-      // the tick after the wait.
+      // the wait; one whose last try this was is ended by the tick after the
+      // wait as the plain link, or as the video its read reached (#7098).
       reportCaughtFailure(this.logger, {
         level: 'warning',
         site: 'link-preview-sweep-write',
@@ -291,6 +299,26 @@ export class LinkPreviewSweepService {
     ].filter((path): path is string => !!path);
     if (orphans.length > 0) await this.deleteImages(orphans);
     return finish.stored && card !== null;
+  }
+
+  /**
+   * Notes the video a read reached on its row. A failed note costs only the
+   * card in the rare case the row's last try then never finishes.
+   */
+  private async noteVideo(
+    row: LinkPreviewCandidate,
+    videoUrl: string,
+  ): Promise<void> {
+    try {
+      await this.previews.noteVideo(row, videoUrl);
+    } catch (error) {
+      logThrowable(
+        this.logger,
+        'warn',
+        'link preview video note failed',
+        error,
+      );
+    }
   }
 
   /** Copies the first of these images that reads into storage. */
@@ -384,10 +412,12 @@ export class LinkPreviewSweepService {
 }
 
 /** The first of these addresses that is a video, or null (#6474). */
-function firstVideo(addresses: readonly string[]): VideoEmbed | null {
+function firstVideo(
+  addresses: readonly string[],
+): { address: string; video: VideoEmbed } | null {
   for (const address of addresses) {
     const video = videoEmbedFromUrl(address);
-    if (video) return video;
+    if (video) return { address, video };
   }
   return null;
 }
