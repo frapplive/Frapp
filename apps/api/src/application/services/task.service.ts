@@ -213,6 +213,12 @@ export interface TaskDoneMark {
   };
 }
 
+/**
+ * A task up for grabs on posted minutes (`followPostings`, #5508): the task
+ * its claim made, or, while nobody has claimed it, a mark of its own.
+ */
+export type PostingFollow = { taskId: string } | { open: TaskDoneMark };
+
 /** A copy's state with its display status, as a group row reads it (#5492). */
 export type TaskGroupCopyView = TaskGroupCopyState & {
   stored_status: TaskStatus;
@@ -724,6 +730,43 @@ export class TaskService {
       }
     }
     return copyOf;
+  }
+
+  /**
+   * What each of these tasks up for grabs stands for on posted minutes, by
+   * posting id (#5508): an action item accepted as up for grabs keeps the
+   * posting's id, not a task's. A claimed posting follows the task its claim
+   * made; one still open (or given back) is a box not yet ticked, overdue
+   * once past its due; one whose claimed task was deleted is `null`, an item
+   * with nothing to follow. Ids that name no posting (a task's) are left out.
+   */
+  async followPostings(
+    chapterId: string,
+    ids: string[],
+  ): Promise<Map<string, PostingFollow | null>> {
+    const follows = new Map<string, PostingFollow | null>();
+    if (ids.length === 0) return follows;
+    const now = new Date();
+    for (const posting of await this.openTaskRepo.findByIds(chapterId, ids)) {
+      if (posting.status === 'open') {
+        follows.set(posting.id, {
+          open: {
+            done: false,
+            overdue: isPastDue(posting, now),
+            group: null,
+            // Nobody has it yet: the item's line keeps whoever the minutes
+            // named.
+            who: { audience: null, audience_name: null, assignee_ids: [] },
+          },
+        });
+      } else {
+        follows.set(
+          posting.id,
+          posting.claimed_task_id ? { taskId: posting.claimed_task_id } : null,
+        );
+      }
+    }
+    return follows;
   }
 
   /**

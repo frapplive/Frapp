@@ -68,6 +68,13 @@ function build(switchOn = true) {
     ),
     delete: jest.fn(async () => undefined),
     copyOfGroups: jest.fn(async () => new Map<string, string>()),
+    followPostings: jest.fn(
+      async () =>
+        new Map<
+          string,
+          { taskId: string } | { open: Record<string, unknown> } | null
+        >(),
+    ),
     activeAmong: jest.fn(async (_chapterId: string, ids: string[]) =>
       ids.filter((id) => id !== ALUM),
     ),
@@ -382,6 +389,122 @@ describe("actionItemTasks: the minutes' checkboxes", () => {
     await expect(
       service.actionItemTasks(CHAPTER, MEETING, OFFICER),
     ).resolves.toEqual([]);
+  });
+
+  describe('an item accepted as a task up for grabs (#5508)', () => {
+    const OPEN_MARK = {
+      done: false,
+      overdue: false,
+      group: null,
+      who: { audience: null, audience_name: null, assignee_ids: [] },
+    };
+
+    it('shows a box not yet ticked while nobody has claimed it', async () => {
+      const { service, repo, tasks } = build();
+      repo.listKeyedForSource.mockResolvedValue([
+        accepted('Book the bus', 'posting-1'),
+      ]);
+      tasks.followPostings.mockResolvedValue(
+        new Map([['posting-1', { open: OPEN_MARK }]]),
+      );
+      await expect(
+        service.actionItemTasks(CHAPTER, MEETING, OFFICER, { withTask: true }),
+      ).resolves.toEqual([
+        {
+          index: 0,
+          done: false,
+          group: null,
+          who: OPEN_MARK.who,
+          status: 'todo',
+          // No task yet for an officer to open.
+          task: null,
+        },
+      ]);
+      expect(tasks.followPostings).toHaveBeenCalledWith(CHAPTER, ['posting-1']);
+      expect(tasks.doneMarks).not.toHaveBeenCalled();
+    });
+
+    it('says overdue once an unclaimed one is past its due', async () => {
+      const { service, repo, tasks } = build();
+      repo.listKeyedForSource.mockResolvedValue([
+        accepted('Book the bus', 'posting-1'),
+      ]);
+      tasks.followPostings.mockResolvedValue(
+        new Map([['posting-1', { open: { ...OPEN_MARK, overdue: true } }]]),
+      );
+      await expect(
+        service.actionItemTasks(CHAPTER, MEETING, OFFICER),
+      ).resolves.toEqual([
+        expect.objectContaining({ index: 0, done: false, status: 'overdue' }),
+      ]);
+    });
+
+    it('follows the task a claim made, and ticks when it is done', async () => {
+      const { service, repo, tasks } = build();
+      repo.listKeyedForSource.mockResolvedValue([
+        accepted('Book the bus', 'posting-1'),
+      ]);
+      tasks.followPostings.mockResolvedValue(
+        new Map([['posting-1', { taskId: 't-claimed' }]]),
+      );
+      tasks.doneMarks.mockResolvedValue(
+        new Map([
+          [
+            't-claimed',
+            { done: true, overdue: false, group: null, who: WHO_SOLO },
+          ],
+        ]),
+      );
+      await expect(
+        service.actionItemTasks(CHAPTER, MEETING, OFFICER, { withTask: true }),
+      ).resolves.toEqual([
+        {
+          index: 0,
+          done: true,
+          group: null,
+          who: WHO_SOLO,
+          status: 'done',
+          task: { id: 't-claimed', who: WHO_SOLO },
+        },
+      ]);
+      expect(tasks.doneMarks).toHaveBeenCalledWith(CHAPTER, ['t-claimed']);
+    });
+
+    it('leaves the item out once its claimed task was deleted', async () => {
+      const { service, repo, tasks } = build();
+      repo.listKeyedForSource.mockResolvedValue([
+        accepted('Book the bus', 'posting-1'),
+      ]);
+      tasks.followPostings.mockResolvedValue(new Map([['posting-1', null]]));
+      await expect(
+        service.actionItemTasks(CHAPTER, MEETING, OFFICER),
+      ).resolves.toEqual([]);
+      expect(tasks.doneMarks).not.toHaveBeenCalled();
+    });
+
+    it('still refuses Create task while it is unclaimed', async () => {
+      const { service, repo, tasks, itemTasks } = build();
+      repo.listKeyedForSource.mockResolvedValue([
+        accepted('Book the bus', 'posting-1'),
+      ]);
+      tasks.followPostings.mockResolvedValue(
+        new Map([['posting-1', { open: OPEN_MARK }]]),
+      );
+      await expect(
+        service.makeTask(
+          CHAPTER,
+          OFFICER,
+          MEETING,
+          0,
+          { text: 'Book the bus', assignee_ids: [JAKE] },
+          null,
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'meeting.action_item.already_task' },
+      });
+      expect(tasks.create).not.toHaveBeenCalled();
+      expect(itemTasks.claim).not.toHaveBeenCalled();
+    });
   });
 
   it('says nothing for a draft', async () => {
