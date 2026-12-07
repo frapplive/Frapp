@@ -757,6 +757,79 @@ describe('verifyMinutesDraft', () => {
     expect(content.action_items?.[0].owner_user_id).toBeNull();
   });
 
+  describe('a name the transcript misheard (#5490)', () => {
+    const roster = [...ROSTER, m('u-alton', 'Alton Smith')];
+    const verifyOwner = (
+      owner: string | null,
+      quote: string,
+      members = roster,
+    ) =>
+      verifyMinutesDraft(
+        output({ action_items: [item('Book the venue.', owner, quote)] }),
+        request({ notes: quote, roster: members }),
+      );
+
+    it('keeps the member the model matched through a near-spelling', () => {
+      const { content, ownersCleared } = verifyOwner(
+        'Alton Smith',
+        'Olton will book the venue by Friday',
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBe('u-alton');
+      expect(ownersCleared).toBe(0);
+    });
+
+    it('still drops an owner the misheard name is not close to', () => {
+      const { content, ownersCleared } = verifyOwner(
+        'Priya Natarajan',
+        'Olton will book the venue by Friday',
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+      expect(ownersCleared).toBe(1);
+    });
+
+    it('leaves the officer to pick when the misheard name is close to two members', () => {
+      const { content } = verifyOwner(
+        'Alton Smith',
+        'Olton will book the venue by Friday',
+        [...roster, m('u-holton', 'Holton Reed')],
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+    });
+
+    it('never takes an ordinary word as a short name misheard', () => {
+      const { content } = verifyOwner(
+        'Mike Dunn',
+        'Make sure the venue is booked by Friday',
+        [...roster, m('u-mike', 'Mike Dunn')],
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+    });
+
+    it('names nobody when the line also names another member', () => {
+      const { content } = verifyOwner(
+        'Alton Smith',
+        'Olton and Priya will book the venue by Friday',
+      );
+      expect(content.action_items?.[0]?.owner_user_id).toBeNull();
+    });
+
+    it('sends a message to the member a misheard name plainly is', () => {
+      const line = 'tell Olton the bus is booked';
+      const { content } = verifyMinutesDraft(
+        output({
+          action_items: [
+            {
+              ...item('Tell Alton Smith the bus is booked.', null, line),
+              tell: { to: 'Alton Smith', message: 'The bus is booked.' },
+            },
+          ],
+        }),
+        request({ notes: line, roster }),
+      );
+      expect(content.action_items?.[0]?.tell?.to_user_id).toBe('u-alton');
+    });
+  });
+
   it('leaves the owner blank for a name that is not on the roster', () => {
     const { content } = verifyMinutesDraft(
       output({

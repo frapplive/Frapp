@@ -1,4 +1,5 @@
 import {
+  boundedEditDistance,
   MEETING_DRAFT_GAPS_MAX,
   MEETING_DRAFT_GAP_MAX_LENGTH,
   MEETING_DRAFT_PROMPT_VERSION,
@@ -1154,7 +1155,9 @@ function voteInQuote(
  * named", "two members with the same first name are the officer's pick").
  *
  * A line names a member by their full name, first name, last name or
- * initials, or by an office they hold ("treasurer", "VP").
+ * initials, or by an office they hold ("treasurer", "VP"), or by a misheard
+ * spelling of their first or last name that is close to no other member's
+ * (`quoteNamesMember`).
  */
 function ownerNamedIn(
   owner: string | null,
@@ -1169,15 +1172,7 @@ function ownerNamedIn(
   // Two members with the same full name: the officer picks.
   if (matches.length !== 1) return null;
   const member = matches[0];
-
-  const named = handlesOf(member).some(
-    (handle) =>
-      mentionsMember(quote, handle, member) &&
-      roster.filter((other) =>
-        handlesOf(other).some((theirs) => sameHandle(theirs, handle)),
-      ).length === 1,
-  );
-  if (!named) return null;
+  if (!quoteNamesMember(quote, member, roster)) return null;
   // "Jake and Marcus to book the venue": a line that names a second member
   // names no one owner, so the officer picks.
   const alsoNamed = roster.some(
@@ -1190,6 +1185,73 @@ function ownerNamedIn(
       ),
   );
   return alsoNamed ? null : member.userId;
+}
+
+/**
+ * Whether the quoted line names this member by something no other member
+ * answers to: one of their handles (`handlesOf`), or else a misheard spelling
+ * of their first or last name (`mishearsOnly`). The model is told to write a
+ * misheard name as the roster spells it while copying the quote word for
+ * word (2026-11-18), so "Olton to book the venue" is Alton Smith's line
+ * (#5490). A name the model made up still has no basis in the quote.
+ */
+function quoteNamesMember(
+  quote: string,
+  member: MinutesRosterMember,
+  roster: readonly MinutesRosterMember[],
+): boolean {
+  const named = handlesOf(member).some(
+    (handle) =>
+      mentionsMember(quote, handle, member) &&
+      roster.filter((other) =>
+        handlesOf(other).some((theirs) => sameHandle(theirs, handle)),
+      ).length === 1,
+  );
+  return named || mishearsOnly(quote, member, roster);
+}
+
+/**
+ * Whether a capitalized word in the quote is a near-spelling of this member's
+ * first or last name and of no other member's, and is not itself any
+ * member's handle. Near is one edit (a neighbour swap counts as one) for a
+ * name of five or six letters and two from seven, as web's list search
+ * forgives a typo (`@repo/hooks` `fuzzy-match.ts`). Shorter names never
+ * fuzz: a four-letter name is one letter from too many ordinary words
+ * ("Mike", "Make").
+ */
+function mishearsOnly(
+  quote: string,
+  member: MinutesRosterMember,
+  roster: readonly MinutesRosterMember[],
+): boolean {
+  const exact = new Set(
+    roster.flatMap((other) =>
+      handlesOf(other).map((handle) => handle.text.toLowerCase()),
+    ),
+  );
+  const heard = (quote.match(/(?<![\p{L}\p{N}])\p{Lu}[\p{L}'’-]*/gu) ?? [])
+    .map((word) => word.replace(/['’]s$/u, '').toLowerCase())
+    .filter((word) => word.length >= MISHEARD_MIN_LENGTH && !exact.has(word));
+  return heard.some((word) => {
+    const near = roster.filter((other) =>
+      nameWordsOf(other).some((name) => {
+        const shorter = Math.min(name.length, word.length);
+        if (shorter < MISHEARD_MIN_LENGTH) return false;
+        const edits = shorter >= 7 ? 2 : 1;
+        return boundedEditDistance(word, name, edits) <= edits;
+      }),
+    );
+    return near.length === 1 && near[0].userId === member.userId;
+  });
+}
+
+/** Five letters: "Olton" for Alton, never "Make" for Mike (#5490). */
+const MISHEARD_MIN_LENGTH = 5;
+
+/** A member's first and last name, lowercased: what a transcript mishears. */
+function nameWordsOf(member: MinutesRosterMember): string[] {
+  const words = member.name.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  return words.length > 1 ? [words[0], words[words.length - 1]] : words;
 }
 
 interface Handle {
@@ -1208,8 +1270,9 @@ interface Handle {
  *
  * It is for the one member the line names, held to the owner's rules
  * (`ownerNamedIn`): exactly one roster member has that full name, and the
- * quote from the sources names them by a handle no other member shares, so
- * a name the model wrote itself never picks a recipient. Otherwise it is
+ * quote from the sources names them by a handle, or a misheard spelling, no
+ * other member shares (`quoteNamesMember`), so a name the model wrote itself
+ * never picks a recipient. Otherwise it is
  * for nobody yet, and the officer picks.
  */
 function tellOf(
@@ -1238,15 +1301,7 @@ function tellOf(
     ? roster.filter((member) => member.name.trim().toLowerCase() === wanted)
     : [];
   const member = matches.length === 1 ? matches[0] : null;
-  const named =
-    !!member &&
-    handlesOf(member).some(
-      (handle) =>
-        mentionsMember(drafted.quote, handle, member) &&
-        roster.filter((other) =>
-          handlesOf(other).some((theirs) => sameHandle(theirs, handle)),
-        ).length === 1,
-    );
+  const named = !!member && quoteNamesMember(drafted.quote, member, roster);
   return {
     message,
     to_user_id: named ? member.userId : null,
