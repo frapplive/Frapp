@@ -610,7 +610,6 @@ Changed in #3977 by shawnatomklein-eng, 2026-11-10: the Truncated description sa
 | Permission denied (neither `backwork:upload` nor `backwork:admin`) | — | `Your role can't see the backwork library. Ask your chapter president for access.` (one line, #4225) |
 | Offline (permission check) | `Can't confirm your access` | `Reconnect to check whether you can browse backwork.` |
 | Can't upload (bulk upload) | — | `Your role can't upload backwork. Ask an officer who manages roles.` (one line) |
-| Truncated (the list hit the server's 1,000-row cap, #3525) | — | `Showing the newest 1,000 files. Search and filters look only at these for now.` |
 | Error | `Couldn't load backwork` | the load-failure line (§ copy rules) |
 | Offline | `Backwork unavailable offline` | `Reconnect to browse the coursework archive and download a resource.` |
 

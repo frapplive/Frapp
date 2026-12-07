@@ -1,11 +1,13 @@
 import { SupabaseBackworkDepartmentRepository } from './supabase-backwork-department.repository';
 import {
+  CHAPTER_A,
   CHAPTER_B,
   createTenantHarness,
   inA,
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `backwork_departments` (backs `use-backwork`).
@@ -97,5 +99,27 @@ describe('SupabaseBackworkDepartmentRepository — tenant scope', () => {
     expect(
       harness.rows('backwork_departments').some((d) => d.id === DEPT_A),
     ).toBe(true);
+  });
+});
+
+describe('SupabaseBackworkDepartmentRepository — findByChapter across pages', () => {
+  it('reads every department past the server cap, in order', async () => {
+    // Pairs share a `code`, so only the `id` tiebreak keeps the pages apart.
+    const harness = createTenantHarness({
+      tables: {
+        backwork_departments: pagedRows(
+          (n) => ({ code: `k${String(Math.floor(n / 2)).padStart(4, '0')}` }),
+          'ascending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseBackworkDepartmentRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapter(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('ascending'));
   });
 });
