@@ -278,6 +278,7 @@ export * from "./photo-viewer";
 export * from "./point-category";
 export * from "./point-history";
 export * from "./profile-copy";
+export * from "./profile-draft";
 export * from "./profile-correction";
 export * from "./push-action-categories";
 // Mentioning a record in chat with `+`: every kind's token and picks (#6843).

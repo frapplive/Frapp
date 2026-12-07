@@ -21,7 +21,9 @@ import {
   type BirthdayVisibility,
   can,
   DISPLAY_NAME_MAX_LENGTH,
+  BLANK_NAME_REFUSAL,
   isDisplayNameLocked,
+  keepsTypedValue,
   NAME_LOCK_COPY,
   PROFILE_ALUMNI_SECTION,
   PROFILE_FIELD_COPY,
@@ -126,6 +128,7 @@ export function ProfilePanel() {
   const [profileDraft, setProfileDraft] = useState<CurrentUser>({});
   // Set on a submit the phone refused, cleared when the member edits it
   // (validate on submit, not per keystroke: components.md § Text input).
+  const [nameError, setNameError] = useState(false);
   const [phoneError, setPhoneError] = useState(false);
   const [yearError, setYearError] = useState(false);
   // Set on a submit with half a birthday, or a day its month lacks (#4959).
@@ -152,9 +155,11 @@ export function ProfilePanel() {
       // Keep what the member has typed and not saved. A photo change refetches
       // this payload mid-edit (#732), as does a window-focus refetch, and a
       // wholesale re-seed would drop their unsaved name or bio without a word.
+      // A stray space alone follows a value another device saved, so Save
+      // can't write the old one back over it (`keepsTypedValue`, #3392).
       const merged: CurrentUser = { ...next };
       for (const key of Object.keys(draft) as (keyof CurrentUser)[]) {
-        if (draft[key] !== previous[key]) {
+        if (keepsTypedValue(draft[key], previous[key], next[key])) {
           (merged as Record<string, unknown>)[key] = draft[key];
         }
       }
@@ -221,6 +226,10 @@ export function ProfilePanel() {
     // A locked name is shown, never sent (#5801).
     if (nameLocked) delete body.display_name;
     const problem = profileSaveProblem(body, profileDraft);
+    if (problem?.field === "displayName") {
+      setNameError(true);
+      return;
+    }
     if (problem?.field === "phone") {
       setPhoneError(true);
       return;
@@ -400,16 +409,37 @@ export function ProfilePanel() {
                     : (profile.display_name ?? "")
                 }
                 readOnly={nameLocked}
-                aria-describedby={nameLocked ? "display-name-hint" : undefined}
+                aria-invalid={nameError || undefined}
+                aria-describedby={
+                  nameLocked
+                    ? "display-name-hint"
+                    : nameError
+                      ? "display-name-error"
+                      : undefined
+                }
                 className={nameLocked ? "text-muted-foreground" : undefined}
-                onChange={(event) =>
+                onChange={(event) => {
+                  setNameError(false);
                   setProfileDraft((prev) => ({
                     ...prev,
                     display_name: event.target.value,
-                  }))
-                }
+                  }));
+                }}
                 placeholder={PROFILE_FIELD_COPY.displayName.placeholder}
               />
+              {/*
+                A cleared name is refused here, on Save, in the API's own words
+                (#3392), as the phone's Edit sheet refuses it before sending.
+              */}
+              {nameError && !nameLocked ? (
+                <p
+                  id="display-name-error"
+                  role="alert"
+                  className="text-caption text-destructive-text"
+                >
+                  {BLANK_NAME_REFUSAL}
+                </p>
+              ) : null}
               {nameLocked ? (
                 <p
                   id="display-name-hint"

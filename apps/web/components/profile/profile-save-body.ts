@@ -98,13 +98,14 @@ export function profileSaveBody(
 
 /** Why a Save can't be sent yet, on the field the member must fix. */
 export type ProfileSaveProblem =
+  | { field: "displayName" }
   | { field: "phone" }
   | { field: "graduationYear" }
   | { field: "birthday"; problem: BirthdayDraftProblem };
 
 /**
  * The checks a Save runs before it sends `body` (from `profileSaveBody`):
- * a phone the API would refuse (`isPhoneNumber`), a graduation year outside
+ * a cleared name, a phone the API would refuse (`isPhoneNumber`), a graduation year outside
  * `GRADUATION_YEAR_MIN`–`GRADUATION_YEAR_MAX` (the API's own range, checked
  * here rather than by the input's `min`/`max`, which a `noValidate` form
  * skips), or half a birthday or a day its month lacks (#4959). Shared by `/profile` and `/welcome`'s About
@@ -114,6 +115,10 @@ export function profileSaveProblem(
   body: ProfileSaveBody,
   draft: ProfileFields,
 ): ProfileSaveProblem | null {
+  // A cleared name: the API refuses it ("Enter a name."), so the form says so
+  // on the field instead of in a failed save's toast (#3392). Only a changed
+  // name is in `body`, so a name that was never set doesn't block a save.
+  if (body.display_name === "") return { field: "displayName" };
   if (body.phone && !isPhoneNumber(body.phone)) return { field: "phone" };
   const year = body.graduation_year;
   if (
