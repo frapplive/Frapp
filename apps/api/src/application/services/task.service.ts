@@ -42,6 +42,7 @@ import {
   TASK_RESUBMIT_NEEDS_CHANGE_CODE,
   TASK_REPEAT_NEEDS_DUE_DATE,
   TASK_RESUBMIT_NEEDS_CHANGE_MESSAGE,
+  TASK_PHOTO_LINK_SECONDS,
   TASK_SEND_BACK_REASON_MAX,
   TASK_SUBTASKS_MAX,
   taskNeedsSignOff,
@@ -111,9 +112,6 @@ import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
 
 /** Task photos' private bucket (#4565). */
 const TASKS_BUCKET = 'tasks';
-
-/** How long a task photo's link works: the hour, read or per photo. */
-const TASK_PHOTO_LINK_SECONDS = 3600;
 
 /**
  * Folder holding one chapter's task photos, trailing slash included. Lowercased
@@ -1166,32 +1164,51 @@ export class TaskService {
       list.push(photo);
       byTask.set(photo.task_id, list);
     }
-    const links = await this.signPhotos(chapterId, photos);
     const order = (photo: TaskPhoto) => (photo.kind === 'reference' ? 0 : 1);
     return tasks.map((task) => ({
       ...task,
-      photos: (byTask.get(task.id) ?? [])
-        .sort((a, b) => order(a) - order(b) || a.position - b.position)
-        .map((photo) => {
-          const url = links?.urls[photo.storage_path] ?? null;
-          return {
-            ...photo,
-            url,
-            url_expires_at: url ? links!.expiresAt : null,
-          };
-        }),
+      photos: (byTask.get(task.id) ?? []).sort(
+        (a, b) => order(a) - order(b) || a.position - b.position,
+      ),
     }));
   }
 
   /**
-   * Short-lived links for a read's photos (#4646), in one signing call, so a
-   * board with many photos loads with no request per photo: each per-photo
-   * read counts against the read throttle, and past it the thumbnails drew
-   * nothing. Signed like {@link getPhotoDownloadUrl} (inline, the hour), and
-   * only inside the chapter's prefix. A failure costs the links, never the
-   * read: the client falls back to the per-photo route. A follower's read
-   * drops the proof photos afterwards (`asReadBy`), links with them.
+   * The member-facing reads' photos with short-lived links (#4646), signed
+   * in one call per read, so a board with many photos loads with no request
+   * per photo: each per-photo read counts against the read throttle, and past
+   * it the thumbnails drew nothing. Signed like {@link getPhotoDownloadUrl}
+   * (inline, {@link TASK_PHOTO_LINK_SECONDS}), and only inside the chapter's
+   * prefix. Called by the task list and one-task routes on the views as the
+   * reader sees them (`asReadBy`), so a follower's read signs no proof photo;
+   * the service's other readers (the calendar feed, Ask, nudges) never sign.
+   * A failure costs the links, never the read: the client falls back to the
+   * per-photo route.
    */
+  async withPhotoLinks<T extends TaskView>(
+    chapterId: string,
+    views: T[],
+  ): Promise<T[]> {
+    const photos = views.flatMap((view) => view.photos ?? []);
+    const links = await this.signPhotos(chapterId, photos);
+    return views.map((view) =>
+      view.photos
+        ? {
+            ...view,
+            photos: view.photos.map((photo) => {
+              const url = links?.urls[photo.storage_path] ?? null;
+              return {
+                ...photo,
+                url,
+                url_expires_at: url ? links!.expiresAt : null,
+              };
+            }),
+          }
+        : view,
+    );
+  }
+
+  /** One signing call for these photos' links, or null for none or a failure. */
   private async signPhotos(
     chapterId: string,
     photos: TaskPhoto[],

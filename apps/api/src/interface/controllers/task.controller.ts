@@ -131,7 +131,7 @@ export class TaskController {
     const follows = isAdmin
       ? []
       : await this.taskService.followEntriesOf(chapterId, userId);
-    return this.taskService.list(
+    const tasks = await this.taskService.list(
       chapterId,
       userId,
       isAdmin,
@@ -143,6 +143,9 @@ export class TaskController {
       },
       follows,
     );
+    // The page's photos, signed in one call (#4646), so a board draws its
+    // thumbnails without a request per photo.
+    return this.taskService.withPhotoLinks(chapterId, tasks);
   }
 
   @Get('extension-requests/blocked')
@@ -196,7 +199,9 @@ export class TaskController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.readableTask(chapterId, userId, id);
+    const task = await this.readableTask(chapterId, userId, id);
+    const [linked] = await this.taskService.withPhotoLinks(chapterId, [task]);
+    return linked;
   }
 
   /**
@@ -266,13 +271,9 @@ export class TaskController {
     const task = await this.readableTask(chapterId, userId, id);
     // A follower's read carries only the reference photos (#5473): a proof
     // photo's id is one it can't link to.
-    const photo = task.photos?.find((row) => row.id === photoId);
-    if (!photo) {
+    if (!task.photos?.some((photo) => photo.id === photoId)) {
       throw new NotFoundException('This task has no such photo');
     }
-    // The read signed its photos already (#4646); sign this one alone only
-    // when that batch couldn't.
-    if (photo.url) return { url: photo.url };
     return this.taskService.getPhotoDownloadUrl(task.id, chapterId, photoId);
   }
 

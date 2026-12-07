@@ -357,10 +357,12 @@ export interface TaskPhoto {
   created_by: string | null;
   created_at: string;
   /**
-   * On a task read only (#4646): a short-lived link to the photo, signed with
-   * the rest of the read in one batch, so a board draws its thumbnails without
-   * a request per photo. Null when it couldn't be signed; read it through the
-   * per-photo route then, or once `url_expires_at` has passed.
+   * On the task list and one-task reads only (#4646; `GET /v1/tasks`,
+   * `GET /v1/tasks/:id`): a short-lived link to the photo, signed with the
+   * rest of the read in one batch, so a board draws its thumbnails without a
+   * request per photo. Absent from every other response and from the
+   * service's own reads; null when it couldn't be signed. Read the photo
+   * through the per-photo route then, or once `url_expires_at` has passed.
    */
   url?: string | null;
   /** When `url` stops working; null with it. */

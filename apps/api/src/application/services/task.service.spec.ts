@@ -21,6 +21,7 @@ import {
   TaskStatus,
   type TaskPhoto,
   type TaskPhotoKind,
+  type TaskView,
 } from '#domain/entities/task.entity';
 import type { Member } from '#domain/entities/member.entity';
 import type { User } from '#domain/entities/user.entity';
@@ -5080,13 +5081,7 @@ describe('TaskService', () => {
         ).toBeLessThan(
           mockTaskRepo.updateIfMatches.mock.invocationCallOrder[0],
         );
-        expect(result.photos).toEqual([
-          {
-            ...proofRow,
-            url: `https://view/${PROOF}`,
-            url_expires_at: expect.any(String),
-          },
-        ]);
+        expect(result.photos).toEqual([proofRow]);
       });
 
       it('deletes the proof rows again when the task update throws', async () => {
@@ -5865,30 +5860,26 @@ describe('TaskService', () => {
       ]);
     });
 
-    describe('links on reads (#4646)', () => {
-      beforeEach(() => {
-        mockTaskRepo.findById.mockResolvedValue(inProgress());
-      });
+    describe('withPhotoLinks (#4646)', () => {
+      const view = (id: string, photos: TaskPhoto[]) =>
+        ({ ...inProgress(), id, photos }) as TaskView;
 
       it('signs every photo of a read in one inline call, with its expiry', async () => {
-        mockTaskRepo.findPhotos.mockResolvedValue([
-          photo('ph-2', 'proof', PROOF),
-          photo('ph-1', 'reference', REF),
-        ]);
         const before = Date.now();
-        const view = await service.findById('task-1', 'ch-1');
+        const [first, second] = await service.withPhotoLinks('ch-1', [
+          view('task-1', [photo('ph-1', 'reference', REF)]),
+          view('task-2', [photo('ph-2', 'proof', PROOF)]),
+        ]);
 
         expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledTimes(1);
         expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledWith(
           'tasks',
-          [PROOF, REF],
+          [REF, PROOF],
           3600,
         );
-        expect(view.photos?.map((row) => [row.id, row.url])).toEqual([
-          ['ph-1', `https://view/${REF}`],
-          ['ph-2', `https://view/${PROOF}`],
-        ]);
-        const expires = Date.parse(view.photos![0].url_expires_at!);
+        expect(first.photos?.[0].url).toBe(`https://view/${REF}`);
+        expect(second.photos?.[0].url).toBe(`https://view/${PROOF}`);
+        const expires = Date.parse(second.photos![0].url_expires_at!);
         expect(expires).toBeGreaterThanOrEqual(before + 3600 * 1000);
         expect(expires).toBeLessThanOrEqual(Date.now() + 3600 * 1000);
         expect(mockStorage.getSignedDownloadUrl).not.toHaveBeenCalled();
@@ -5896,17 +5887,18 @@ describe('TaskService', () => {
 
       it('signs nothing outside the chapter, and leaves it without a link', async () => {
         const OTHER = 'chapters/ch-2/tasks/p/x.jpg';
-        mockTaskRepo.findPhotos.mockResolvedValue([
-          photo('ph-1', 'reference', REF),
-          photo('ph-2', 'reference', OTHER, 1),
+        const [linked] = await service.withPhotoLinks('ch-1', [
+          view('task-1', [
+            photo('ph-1', 'reference', REF),
+            photo('ph-2', 'reference', OTHER, 1),
+          ]),
         ]);
-        const view = await service.findById('task-1', 'ch-1');
         expect(mockStorage.getSignedDownloadUrls).toHaveBeenCalledWith(
           'tasks',
           [REF],
           3600,
         );
-        expect(view.photos?.[1]).toMatchObject({
+        expect(linked.photos?.[1]).toMatchObject({
           id: 'ph-2',
           url: null,
           url_expires_at: null,
@@ -5914,23 +5906,31 @@ describe('TaskService', () => {
       });
 
       it('keeps the read when signing fails, with no links', async () => {
-        mockTaskRepo.findPhotos.mockResolvedValue([
-          photo('ph-1', 'reference', REF),
-        ]);
         mockStorage.getSignedDownloadUrls.mockRejectedValueOnce(
           new Error('storage down'),
         );
-        const view = await service.findById('task-1', 'ch-1');
-        expect(view.photos?.[0]).toMatchObject({
+        const [linked] = await service.withPhotoLinks('ch-1', [
+          view('task-1', [photo('ph-1', 'reference', REF)]),
+        ]);
+        expect(linked.photos?.[0]).toMatchObject({
           id: 'ph-1',
           url: null,
           url_expires_at: null,
         });
       });
 
-      it('calls storage not at all for a read with no photos', async () => {
-        mockTaskRepo.findPhotos.mockResolvedValue([]);
-        await service.findById('task-1', 'ch-1');
+      it('calls storage not at all for views with no photos', async () => {
+        await service.withPhotoLinks('ch-1', [view('task-1', [])]);
+        expect(mockStorage.getSignedDownloadUrls).not.toHaveBeenCalled();
+      });
+
+      it('leaves the service’s own reads unsigned (the calendar feed, Ask)', async () => {
+        mockTaskRepo.findById.mockResolvedValue(inProgress());
+        mockTaskRepo.findPhotos.mockResolvedValue([
+          photo('ph-1', 'reference', REF),
+        ]);
+        const read = await service.findById('task-1', 'ch-1');
+        expect(read.photos?.[0].url).toBeUndefined();
         expect(mockStorage.getSignedDownloadUrls).not.toHaveBeenCalled();
       });
     });

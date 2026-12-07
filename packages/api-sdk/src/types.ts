@@ -12946,7 +12946,7 @@ export interface components {
             created_by: string | null;
             /** Format: date-time */
             created_at: string;
-            /** @description On task reads and status writes (#4646): a link to the photo that works until `url_expires_at`, signed with the rest of the read in one batch. Null when it could not be signed; then, or once it has expired, read it through `GET /v1/tasks/:id/photos/:photoId/url`. */
+            /** @description On `GET /v1/tasks` and `GET /v1/tasks/:id` only (#4646): a link to the photo that works until `url_expires_at`, signed with the rest of the read in one batch. Null when it could not be signed; then, or once it has expired, read it through `GET /v1/tasks/:id/photos/:photoId/url`. */
             url?: string | null;
             /**
              * Format: date-time
