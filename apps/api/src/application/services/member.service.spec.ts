@@ -61,7 +61,7 @@ describe('MemberService', () => {
   let mockCustomFieldService: {
     findVisibleValuesForMember: jest.Mock;
     findFieldIdsByVisibility: jest.Mock;
-    findValuesByFieldIds: jest.Mock;
+    findValuesMatching: jest.Mock;
   };
   let mockRbacService: {
     getEffectivePermissions: jest.Mock;
@@ -132,7 +132,7 @@ describe('MemberService', () => {
     mockCustomFieldService = {
       findVisibleValuesForMember: jest.fn().mockResolvedValue([]),
       findFieldIdsByVisibility: jest.fn().mockResolvedValue([]),
-      findValuesByFieldIds: jest.fn().mockResolvedValue([]),
+      findValuesMatching: jest.fn().mockResolvedValue([]),
     };
     mockRbacService = {
       getEffectivePermissions: jest.fn().mockResolvedValue([]),
@@ -2831,7 +2831,7 @@ describe('MemberService', () => {
       mockCustomFieldService.findFieldIdsByVisibility.mockResolvedValue([
         { id: 'field-1', visibility: 'chapter' },
       ]);
-      mockCustomFieldService.findValuesByFieldIds.mockResolvedValue([
+      mockCustomFieldService.findValuesMatching.mockResolvedValue([
         {
           member_id: 'member-1',
           field_id: 'field-1',
@@ -2848,6 +2848,11 @@ describe('MemberService', () => {
       expect(
         mockCustomFieldService.findFieldIdsByVisibility,
       ).toHaveBeenCalledWith('chapter-1', new Set(['chapter', 'self']));
+      // The match runs in SQL over the visible fields only (#3262).
+      expect(mockCustomFieldService.findValuesMatching).toHaveBeenCalledWith(
+        ['field-1'],
+        'mechanical',
+      );
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe('member-1');
     });
@@ -2921,7 +2926,7 @@ describe('MemberService', () => {
       ]);
       // Both the viewer's own row and another member's row hold a matching
       // value on the self-tier field — only the viewer's own row may match.
-      mockCustomFieldService.findValuesByFieldIds.mockResolvedValue([
+      mockCustomFieldService.findValuesMatching.mockResolvedValue([
         {
           member_id: 'member-1',
           field_id: 'field-self',

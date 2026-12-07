@@ -56,7 +56,7 @@ function makeRepo(
     update: jest.fn().mockResolvedValue(null),
     delete: jest.fn().mockResolvedValue(undefined),
     findValuesForMember: jest.fn().mockResolvedValue([]),
-    findValuesByFieldIds: jest.fn().mockResolvedValue([]),
+    findValuesMatching: jest.fn().mockResolvedValue([]),
     upsertValues: jest.fn().mockResolvedValue(undefined),
   };
 }

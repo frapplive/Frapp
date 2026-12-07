@@ -15,6 +15,10 @@ import type {
   CustomFieldVisibility,
 } from '#domain/entities/chapter-custom-field.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { escapeLikePattern, fetchAllPages } from '../supabase.utils';
+
+/** Rows asked for per page of a directory value search. */
+const VALUE_MATCH_PAGE_SIZE = 1000;
 
 @Injectable()
 export class SupabaseCustomFieldRepository implements ICustomFieldRepository {
@@ -158,16 +162,26 @@ export class SupabaseCustomFieldRepository implements ICustomFieldRepository {
     return data ?? [];
   }
 
-  async findValuesByFieldIds(
+  async findValuesMatching(
     fieldIds: string[],
+    search: string,
   ): Promise<{ member_id: string; field_id: string; value: string | null }[]> {
-    if (!fieldIds.length) return [];
-    const { data, error } = await this.supabase
-      .from('member_custom_field_values')
-      .select('member_id, field_id, value')
-      .in('field_id', fieldIds);
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    if (!fieldIds.length || !search) return [];
+    const pattern = `%${escapeLikePattern(search)}%`;
+    // Matched in SQL so only matching rows travel, and paged in a total order
+    // (#3262): a short search over a big chapter can still match more rows
+    // than one response may carry, and an unpaged read drops the tail.
+    return fetchAllPages(
+      (from, to) =>
+        this.supabase
+          .from('member_custom_field_values')
+          .select('member_id, field_id, value')
+          .in('field_id', fieldIds)
+          .ilike('value', pattern)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: VALUE_MATCH_PAGE_SIZE },
+    );
   }
 
   async upsertValues(
