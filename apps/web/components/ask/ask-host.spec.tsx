@@ -18,7 +18,7 @@ const who = vi.hoisted(() => ({
   settingsEnabled: [] as boolean[],
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
+vi.mock("@repo/hooks", () => ({
   // The conversation and the channel's side of it have their own specs
   // (`use-ask.spec.tsx`, `ask-in-channel.spec.tsx`). Here it only has to be
   // the one conversation, over everything that reads it, and this chapter's.
@@ -33,19 +33,32 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       {children}
     </div>
   ),
-  askAccessFrom: (await importOriginal<typeof import("@repo/hooks")>())
-    .askAccessFrom,
   useActiveChapterId: () => who.chapterId,
+  useAskStatus: () => ({ data: null, refetch: vi.fn() }),
+}));
+// Who has Ask is the shared `useAiSurfaces`, imported by its own path; it
+// reads these from inside the package, so they are stood in there.
+vi.mock("@repo/hooks/use-ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai")>()),
   useAiConsent: () => ({ data: null }),
   aiAvailableFrom: () => who.available,
   useAiChapterSettings: (options: { enabled: boolean }) => {
     who.settingsEnabled.push(options.enabled);
-    return { data: who.ask === undefined ? undefined : { ask: who.ask } };
+    return {
+      data: who.ask === undefined ? undefined : { ask: who.ask },
+      isPending: who.ask === undefined,
+    };
   },
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useMyPermissions: () => ({
     data: who.permissions ? { permissions: who.permissions } : undefined,
+    isPending: who.permissions === undefined,
   }),
-  useAskStatus: () => ({ data: null, refetch: vi.fn() }),
+}));
+vi.mock("@/lib/hooks/use-tenant-kind", () => ({
+  useIsCouncil: () => false,
 }));
 vi.mock("@/lib/stores/role-preview-store", () => ({
   useIsRolePreviewActive: () => who.previewing,

@@ -1,14 +1,12 @@
-import {
-  askSourceTarget,
-  isBetaOffModule,
-  type AskSource,
-} from "@repo/validation";
+import { askSourceOpenTarget, type AskSource } from "@repo/validation";
 import type { NotificationTarget } from "@/lib/notifications/targets";
 
 /**
  * Where an Ask source opens on the phone (`spec/behavior/ai.md` § Frapp Intelligence; #451),
- * or `null` when this build has no screen for it. A source with no screen is
- * still listed, as plain text: kinds and targets are open strings on the wire
+ * or `null` when this build has no screen for it. Which sources open at all
+ * is `askSourceOpenTarget` in `@repo/validation`, shared with web; this is
+ * only the phone's screens for them. A source with no screen is still
+ * listed, as plain text: kinds and targets are open strings on the wire
  * (`ask.ts`), so a newer server can cite something this build can't open.
  *
  * - A document opens in the in-app browser from where the member is
@@ -41,7 +39,7 @@ const PAGES: Record<string, NotificationTarget> = {
 };
 
 export function askSourceOpening(source: AskSource): AskSourceOpening | null {
-  const target = askSourceTarget(source);
+  const target = askSourceOpenTarget(source);
   if (!target) return null;
   switch (target.type) {
     case "document":
@@ -63,7 +61,6 @@ export function askSourceOpening(source: AskSource): AskSourceOpening | null {
         },
       };
     case "page": {
-      if (target.page === "dues" && isBetaOffModule("dues")) return null;
       const page = PAGES[target.page];
       return page ? { kind: "route", target: page } : null;
     }

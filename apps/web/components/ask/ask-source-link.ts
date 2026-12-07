@@ -1,5 +1,5 @@
 import {
-  askSourceTarget,
+  askSourceOpenTarget,
   type AskSource,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
@@ -12,7 +12,11 @@ import {
 /** `/documents?document=<id>` opens that file in the viewer (`documents-page.tsx`). */
 const DOCUMENT_LINK_PARAM = WEB_ADDRESS_PARAMS.documents.document;
 
-/** The dashboard route each live-data source opens. Dues has no web page in the beta. */
+/**
+ * The dashboard route each live-data source opens. Dues has no web page: it
+ * is off for the beta (`askSourceOpenTarget` says so for both apps), and web
+ * has no Dues page to open even once it is back.
+ */
 const PAGE_ROUTES: Record<string, string | null> = {
   members: "/members",
   events: "/events",
@@ -28,11 +32,13 @@ const PAGE_ROUTES: Record<string, string | null> = {
 /**
  * Where a source opens on web, or null when this build has no page for it:
  * the document in the viewer, the meeting's minutes, the message in its
- * channel, or the page the live data came from. A source with no link is
- * still shown, as plain text (`ask.ts`: kinds and targets are open strings).
+ * channel, or the page the live data came from. Which sources open at all
+ * is `askSourceOpenTarget` in `@repo/validation`, shared with the phone; this
+ * is only web's routes for them. A source with no link is still shown, as
+ * plain text (`ask.ts`: kinds and targets are open strings).
  */
 export function askSourceHref(source: AskSource): string | null {
-  const target = askSourceTarget(source);
+  const target = askSourceOpenTarget(source);
   if (!target) return null;
   switch (target.type) {
     case "document":
@@ -50,23 +56,4 @@ export function askSourceHref(source: AskSource): string | null {
     case "backwork":
       return null;
   }
-}
-
-/**
- * The backwork file a source is, or null (#5209). A tap downloads it through
- * a link fetched at that moment (`use-ask-backwork-download.ts`), so it is a
- * button, not a link.
- */
-export function askSourceBackworkId(source: AskSource): string | null {
-  const target = askSourceTarget(source);
-  return target?.type === "backwork" ? target.backwork_id : null;
-}
-
-/**
- * Whether the source is a chat message. Following one moves the thread under
- * the Ask card instead of opening a page beside it, so the card has to get
- * out of the way (`ask-card.tsx`).
- */
-export function askSourceIsMessage(source: AskSource): boolean {
-  return askSourceTarget(source)?.type === "message";
 }

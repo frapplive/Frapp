@@ -13,6 +13,56 @@ export type AskStarterStore = {
 };
 
 /**
+ * The key each device keeps the record under, per member: `<prefix><userId>`.
+ * Web's and the phone's were written before they shared this, so they stay
+ * as they were and a member who has seen the starter is not shown it again.
+ */
+export const ASK_STARTER_KEY_PREFIX = {
+  web: "frapp.web.ask-starter-seen:",
+  phone: "frapp.mobile.ask-starter-seen:",
+} as const;
+
+/** `localStorage` on web, AsyncStorage on the phone. */
+export type AskStarterStorage = {
+  getItem: (key: string) => string | null | Promise<string | null>;
+  setItem: (key: string, value: string) => void | Promise<void>;
+};
+
+/**
+ * A device's store for the starter record (#4904; Paul, 2026-11-17): per
+ * member, so a second account on the same device gets its own first open.
+ * `storage` is reached inside the `try`, since with site data blocked even
+ * reading `window.localStorage` throws. A value that isn't a record reads
+ * as none.
+ */
+export function askStarterStore({
+  storage,
+  keyPrefix,
+}: {
+  storage: () => AskStarterStorage;
+  keyPrefix: string;
+}): AskStarterStore {
+  return {
+    read: async (userId) => {
+      try {
+        const raw = await storage().getItem(keyPrefix + userId);
+        return raw === "ask" || raw === "act" ? raw : null;
+      } catch {
+        return undefined;
+      }
+    },
+    write: async (userId, seen) => {
+      try {
+        await storage().setItem(keyPrefix + userId, seen);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
+/**
  * What Ask's opening draws this open: `deciding` while the device's record
  * is read (draw nothing, so the greeting never flashes before the starter),
  * then `starter` or `greeting`.
