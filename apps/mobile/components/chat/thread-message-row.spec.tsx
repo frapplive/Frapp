@@ -23,9 +23,8 @@ import type {
   ThreadRow,
 } from "@repo/chat-core/blocks";
 
-// The viewer's permissions. None by default; the Close poll wiring test
-// below grants them so the Polls module reads as on. Close poll itself needs
-// only that the viewer created the poll, or holds `channels:manage` (#4046).
+// The viewer's permissions. None by default: the Close poll wiring test below
+// needs none, since a poll's creator closes it without any (#4046).
 const rowPermissions = vi.hoisted(() => ({ current: [] as string[] }));
 
 const attachmentHook = vi.hoisted(() => ({
@@ -1439,7 +1438,8 @@ describe("ThreadMessageRow Close poll wiring (#3794)", () => {
   });
 
   it("hands the thread's onClosePoll to the viewer's own poll card", () => {
-    rowPermissions.current = ["members:view", "polls:create"];
+    // No permissions: the creator's own card offers Close poll (#4046).
+    rowPermissions.current = [];
     const onClosePoll = vi.fn();
     const tree = renderRow(
       {
