@@ -77,7 +77,7 @@ export interface QueueRow {
 export type MoveTo = { top: true } | { end: true } | { before: number };
 
 /** One start that holds a slot now (`RUNNING`). */
-export interface RunningStart {
+interface RunningStart {
   id: number;
   kind: AnyKind;
   issue: number | null;
