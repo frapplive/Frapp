@@ -1325,9 +1325,14 @@ describe('ChapterDocumentService', () => {
     it('should throw NotFoundException when document not found', async () => {
       mockDocumentRepo.findById.mockResolvedValue(null);
 
-      await expect(service.delete('doc-x', 'ch-1', 'user-1')).rejects.toThrow(
-        NotFoundException,
-      );
+      // The path every change to a file takes (delete, pin, star, rename,
+      // move): removed since its row was drawn, it answers the coded 404.
+      await expect(
+        service.delete('doc-x', 'ch-1', 'user-1'),
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'document.not_found' },
+      });
       expect(mockDocumentRepo.delete).not.toHaveBeenCalled();
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
@@ -1832,12 +1837,19 @@ describe('ChapterDocumentService', () => {
       );
       await expect(
         service.setFolderStarred('user-1', 'ch-1', 'folder-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { message: 'Folder not found' },
+      });
 
+      // A file's 404 carries its code here too; a folder's has none (#7165).
       mockDocumentRepo.findById.mockResolvedValue(baseDocument);
       await expect(
         service.setDocumentStarred('user-1', 'ch-1', 'doc-1', true),
-      ).rejects.toThrow(NotFoundException);
+      ).rejects.toMatchObject({
+        status: 404,
+        response: { code: 'document.not_found' },
+      });
     });
 
     it('lets any other insert failure through', async () => {
