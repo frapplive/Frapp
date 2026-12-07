@@ -223,6 +223,7 @@ export * from "./module-enablement";
 export * from "./module-refusal";
 export * from "./module-settings-copy";
 export * from "./name-lock";
+export * from "./name-parts";
 // The native app's identifiers, store listings and invite hand-off (#4002),
 // shared so web's invite hand-off (`AppHandoff`), the API's update-screen
 // default and the app-link files name one app. See ./native-app.
@@ -278,7 +279,6 @@ export * from "./photo-viewer";
 export * from "./point-category";
 export * from "./point-history";
 export * from "./profile-copy";
-export * from "./name-parts";
 export * from "./profile-correction";
 export * from "./profile-draft";
 export * from "./push-action-categories";
