@@ -18,7 +18,9 @@ import { tokenizeQuotedArgs } from "./integrations/parsers";
 /**
  * When voting stops, as the form offers it. `never` is a poll with no
  * deadline (#3896): it stays open until it is closed from the card (Close
- * poll, #3794), by its creator or a `channels:manage` holder (#4046).
+ * poll, #3794), by its creator or a `channels:manage` holder (#4046). Every
+ * poster is offered every choice: whoever posts a poll can close it, so
+ * "Doesn't close" needs no permission of its own (#4385).
  */
 export type PollCloseChoice = "1h" | "1d" | "3d" | "1w" | "never";
 
@@ -34,19 +36,6 @@ export const POLL_CLOSE_CHOICES: readonly {
   { id: "1w", label: "1 week", minutes: 60 * 24 * 7 },
   { id: "never", label: "Doesn't close", minutes: null },
 ];
-
-/**
- * The choices a form offers this member. **Doesn't close** is offered only to
- * a member who holds `polls:create`; pass `false` while the permission isn't
- * known. The gate dates from when Close poll needed that permission. Since
- * #4046 any creator may close their own poll (`canClosePoll` in `./polls`), so
- * it no longer has a reason, and removing it is #4385.
- */
-export function pollCloseChoicesFor(canCloseEarly: boolean) {
-  return canCloseEarly
-    ? POLL_CLOSE_CHOICES
-    : POLL_CLOSE_CHOICES.filter((choice) => choice.minutes !== null);
-}
 
 /**
  * What More options is set to, for mobile's collapsed row: "Closes in 1 day"
@@ -155,20 +144,6 @@ export function checkPollDraft(draft: PollDraft): PollDraftCheck {
     };
   }
   return { ok: true, question, options };
-}
-
-/**
- * When a kept draft's poll closes, among the choices this member is offered:
- * a draft kept with "Doesn't close" by a role that has since lost it falls
- * back to the default. The new look's Poll form on both apps (#6450, #7037).
- */
-export function pollClosesAmong(
-  choices: readonly { id: PollCloseChoice }[],
-  closes: PollCloseChoice,
-): PollCloseChoice {
-  return choices.some((choice) => choice.id === closes)
-    ? closes
-    : DEFAULT_POLL_CLOSE;
 }
 
 /**

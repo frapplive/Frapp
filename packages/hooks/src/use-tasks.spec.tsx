@@ -9,11 +9,13 @@ import {
   taskKeys,
   useConfirmTask,
   subtaskProgress,
+  taskPhotoReadLink,
   useDeleteSubtask,
   useRejectTask,
   useRemoveFromTaskGroup,
   useAddToTaskGroup,
   useSetSubtaskDone,
+  useTaskPhotoUrl,
   useTasks,
   useUpdateTask,
   useUpdateTaskStatus,
@@ -912,5 +914,131 @@ describe("useRemoveFromTaskGroup (#5492)", () => {
     });
     expect(POST).toHaveBeenCalledTimes(1);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: taskKeys.all });
+  });
+});
+
+describe("task photo links (#4646)", () => {
+  const NOW = Date.parse("2026-12-07T12:00:00.000Z");
+  const MIN = 60_000;
+  const inMinutes = (minutes: number, from = NOW) =>
+    new Date(from + minutes * MIN).toISOString();
+  const KEY = ["task-photo-url", CHAPTER, TASK, "p1"];
+
+  it("dates a read's link by the earlier of now and the API's signing time", () => {
+    // Signed 10 minutes ago by the API's clock.
+    expect(
+      taskPhotoReadLink(
+        { url: "https://read", url_expires_at: inMinutes(50) },
+        NOW,
+      ),
+    ).toEqual({ url: "https://read", signedAt: NOW - 10 * MIN });
+    // A device clock running slow sees the expiry past an hour away: dated now.
+    expect(
+      taskPhotoReadLink(
+        { url: "https://read", url_expires_at: inMinutes(90) },
+        NOW,
+      ),
+    ).toEqual({ url: "https://read", signedAt: NOW });
+  });
+
+  it("takes no read link that is already past its stale time, or none at all", () => {
+    expect(
+      taskPhotoReadLink(
+        { url: "https://read", url_expires_at: inMinutes(14) },
+        NOW,
+      ),
+    ).toBeNull();
+    expect(
+      taskPhotoReadLink({ url: null, url_expires_at: null }, NOW),
+    ).toBeNull();
+    expect(
+      taskPhotoReadLink({ url: "https://read", url_expires_at: "soon" }, NOW),
+    ).toBeNull();
+    expect(taskPhotoReadLink(null, NOW)).toBeNull();
+  });
+
+  it("draws a fresh link from the read without asking for one, dated by its signing", async () => {
+    const queryClient = createTestQueryClient();
+    const GET = vi.fn();
+    const expires = Date.now() + 25 * MIN;
+    const { result } = renderHook(
+      () =>
+        useTaskPhotoUrl(TASK, {
+          id: "p1",
+          url: "https://read",
+          url_expires_at: new Date(expires).toISOString(),
+        }),
+      { wrapper: createWrapper({ GET }, queryClient) },
+    );
+    expect(result.current.data).toBe("https://read");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(GET).not.toHaveBeenCalled();
+    // Dated 35 minutes back, so it goes stale 10 minutes from now, well
+    // before it expires, not 45 minutes from now.
+    expect(queryClient.getQueryState(KEY)?.dataUpdatedAt).toBe(
+      expires - 60 * MIN,
+    );
+  });
+
+  it("replaces a stale cached link with the read's fresh one, asking for none", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(KEY, "https://old", {
+      updatedAt: Date.now() - 46 * MIN,
+    });
+    const GET = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useTaskPhotoUrl(TASK, {
+          id: "p1",
+          url: "https://read",
+          url_expires_at: new Date(Date.now() + 59 * MIN).toISOString(),
+        }),
+      { wrapper: createWrapper({ GET }, queryClient) },
+    );
+    expect(result.current.data).toBe("https://read");
+    await waitFor(() =>
+      expect(queryClient.getQueryData(KEY)).toBe("https://read"),
+    );
+    expect(GET).not.toHaveBeenCalled();
+  });
+
+  it("keeps a fresh cached link over a newer read's, so the image src holds", async () => {
+    const queryClient = createTestQueryClient();
+    queryClient.setQueryData(KEY, "https://first", {
+      updatedAt: Date.now() - 5 * MIN,
+    });
+    const GET = vi.fn();
+    const { result } = renderHook(
+      () =>
+        useTaskPhotoUrl(TASK, {
+          id: "p1",
+          url: "https://second",
+          url_expires_at: new Date(Date.now() + 60 * MIN).toISOString(),
+        }),
+      { wrapper: createWrapper({ GET }, queryClient) },
+    );
+    expect(result.current.data).toBe("https://first");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(GET).not.toHaveBeenCalled();
+  });
+
+  it("asks the per-photo route when the read carried no link", async () => {
+    const queryClient = createTestQueryClient();
+    const GET = vi.fn().mockResolvedValue({
+      data: { url: "https://one" },
+      error: null,
+    });
+    const { result } = renderHook(
+      () =>
+        useTaskPhotoUrl(TASK, { id: "p1", url: null, url_expires_at: null }),
+      { wrapper: createWrapper({ GET }, queryClient) },
+    );
+    await waitFor(() => expect(result.current.data).toBe("https://one"));
+    expect(GET).toHaveBeenCalledWith(
+      "/v1/tasks/{id}/photos/{photoId}/url",
+      expect.objectContaining({
+        params: { path: { id: TASK, photoId: "p1" } },
+      }),
+    );
   });
 });

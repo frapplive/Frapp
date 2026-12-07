@@ -421,15 +421,21 @@ export function createDexieOutboxStore(scope: ChatScope | null): ChatOutbox {
         ...row,
         status: "queued",
         lastError: undefined,
+        final: undefined,
       }));
     },
 
-    async markFailed(clientId: string, error: string): Promise<void> {
+    async markFailed(
+      clientId: string,
+      error: string,
+      options?: { final?: boolean },
+    ): Promise<void> {
       await patch(clientId, (row) => ({
         ...row,
         status: "failed",
         attempts: row.attempts + 1,
         lastError: error,
+        final: options?.final === true ? true : undefined,
       }));
     },
 

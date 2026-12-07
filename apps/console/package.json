@@ -8,21 +8,29 @@
     "build": "node scripts/build.mjs",
     "draw:mark": "node scripts/draw-mark.mjs",
     "lint": "eslint . --max-warnings 0",
-    "check-types": "tsc --noEmit",
+    "check-types": "tsc --noEmit && tsc --noEmit -p web",
     "test": "vitest run",
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
-    "pg": "^8.23.1"
+    "@tanstack/react-query": "^5.108.4",
+    "pg": "^8.23.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "react-router": "7.18.7"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@repo/eslint-config": "*",
     "@repo/typescript-config": "*",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.15.5",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
     "esbuild": "0.28.2",
+    "jsdom": "^31.0.1",
     "sharp": "0.35.6",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "^4.1.10"

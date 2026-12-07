@@ -102,8 +102,8 @@ export function useActionItemTaskMenu({
     () => minutesActionMakeable(items, posted ? marks : undefined),
     [items, posted, marks],
   );
-  // Items the server said are a task already with no mark to show for it
-  // (accepted up for grabs and not yet claimed, #5508): not offered again.
+  // Items the server said are a task already with no mark on this page
+  // (accepted, up for grabs too, after the marks were read): not offered again.
   const [taken, setTaken] = useState<ReadonlySet<number>>(() => new Set());
   const [formFor, setFormFor] = useState<
     | { kind: "suggestion"; suggestion: Waiting }

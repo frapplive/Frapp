@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FREQUENT_EMOJI_STORAGE_KEY } from "@repo/chat-core/emoji-frequent";
 import { QUICK_REACTIONS } from "@repo/chat-core/emoji-recent";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { CHAT_PICKER_WORDS } from "@repo/validation";
+import { CHAT_PICKER_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { resetEmojiChoicesForTests } from "./emoji-choices";
 import { MessageRow, type RowKit } from "./message-row";
 import { emojiSources, notoPath } from "@/tests/emoji";
@@ -258,6 +258,39 @@ describe("a reaction chip", () => {
     );
     expect(
       screen.getByRole("button", { name: `1 reacted with ${THUMBS}` }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a message that didn't send", () => {
+  it("offers Retry and Delete, under Not sent", () => {
+    draw(message({ sender_id: VIEWER, _status: "failed", _error: "Offline" }));
+    expect(screen.getByText(MESSAGE_WORDS.notSent)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: MESSAGE_WORDS.retry }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: MESSAGE_WORDS.discard }),
+    ).toBeInTheDocument();
+  });
+
+  it("says why and offers only Delete when its module is off (#5448)", () => {
+    const reason =
+      "Polls are turned off for your chapter right now. An officer can turn them back on.";
+    draw(
+      message({
+        sender_id: VIEWER,
+        _status: "failed",
+        _error: reason,
+        _final: true,
+      }),
+    );
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: MESSAGE_WORDS.retry }),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: MESSAGE_WORDS.discard }),
     ).toBeInTheDocument();
   });
 });

@@ -56,7 +56,6 @@ import type {
 import type { Event } from '#domain/entities/event.entity';
 import type { EventAttendance } from '#domain/entities/event-attendance.entity';
 import type { Member } from '#domain/entities/member.entity';
-import type { ServiceEntry } from '#domain/entities/service-entry.entity';
 import { TaskStatus } from '#domain/entities/task.entity';
 import type { TaskGroupSummary, TaskView } from '#domain/entities/task.entity';
 import type {
@@ -2413,15 +2412,18 @@ export class ActivityService {
     const singles = madeItems.flatMap((item) =>
       item.kind === 'task' ? [item.task] : [],
     );
-    const names = await this.namesOf(
-      [
-        ...mine,
-        ...confirmations,
-        ...assigned,
-        ...singles,
-        ...extensions.map((row) => row.task),
-      ].flatMap((task) => [task.assignee_id, task.created_by]),
-    );
+    const people = (tasks: TaskView[]) =>
+      tasks.flatMap((task) => [task.assignee_id, task.created_by]);
+    const requested = people(extensions.map((row) => row.task));
+    // The lists come with their people's names (#6061 step 2), so only a
+    // request for more time, read on its own, can name someone else. A
+    // database that doesn't return them yet costs the read it always did.
+    const names = lists.names
+      ? await this.withNames(lists.names, requested)
+      : await this.namesOf([
+          ...people([...mine, ...confirmations, ...assigned, ...singles]),
+          ...requested,
+        ]);
     const toRow = (task: TaskView) => activityTaskRow(task, names);
     return {
       mine: mine.map(toRow),
@@ -2469,19 +2471,17 @@ export class ActivityService {
     chapterId: string,
     userId: string,
   ): Promise<ActivityHoursEntry[]> {
-    const pending = await this.serviceEntryService.findByChapterFiltered(
-      chapterId,
-      { status: 'PENDING' },
-    );
+    // With each member's name, in the same request (#6061 step 2).
+    const pending =
+      await this.serviceEntryService.pendingWithMemberNames(chapterId);
     // An approver's own entry is not theirs to approve (`ServiceEntryService.approve`).
     const theirs = pending
-      .filter((entry: ServiceEntry) => entry.user_id !== userId)
+      .filter((entry) => entry.user_id !== userId)
       .sort(byAscending((entry) => entry.created_at));
-    const names = await this.namesOf(theirs.map((entry) => entry.user_id));
     return theirs.map((entry) => ({
       id: entry.id,
       user_id: entry.user_id,
-      member_name: names.get(entry.user_id) ?? '',
+      member_name: entry.member_name,
       date: entry.date,
       duration_minutes: entry.duration_minutes,
       description: entry.description,
@@ -3160,6 +3160,19 @@ export class ActivityService {
       event.check_in_opens_minutes,
     );
     return { opensAt: opensAt.getTime(), closesAt: closesAt.getTime() };
+  }
+
+  /**
+   * `known`, plus the names of those of `userIds` it doesn't hold, read only
+   * when there are any.
+   */
+  private async withNames(
+    known: Map<string, string>,
+    userIds: string[],
+  ): Promise<Map<string, string>> {
+    const missing = userIds.filter((id) => !known.has(id));
+    if (missing.length === 0) return known;
+    return new Map([...known, ...(await this.namesOf(missing))]);
   }
 
   /** Display names by user id. An id with no user row is simply absent. */

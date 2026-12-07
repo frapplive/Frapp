@@ -15,7 +15,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useAddToTaskGroup: () => ({ mutateAsync: spies.mutateAsync }),
 }));
 
-vi.mock("@/lib/tasks/use-who-directory", async () => {
+vi.mock("@repo/hooks/use-who-directory", async () => {
   const { buildWhoDirectory: build } =
     await import("@repo/hooks/task-who-picker");
   const directory = build({

@@ -322,7 +322,7 @@ export interface MessageItemProps {
   onDelete?: (messageId: string) => void;
   /** The sender's Remove preview on a message showing a link card (#4806). */
   onRemoveLinkPreview?: (message: ChatMessage) => void;
-  /** A poll card's Close poll, on the viewer's own open poll (#3794). */
+  /** A poll card's Close poll (#3794): its creator's, or anyone's for a `channels:manage` holder (#4046). */
   onClosePoll?: (messageId: string) => void;
   /**
    * A sign-up card's Close sign-ups or a form card's Close form (#3926), its
@@ -1610,7 +1610,8 @@ export function MessageItem({
       {isFailed ? (
         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-caption text-destructive-text">
           <span>{message._error ?? "Send failed"}</span>
-          {onRetry ? (
+          {/* Refused because its module is off: only Discard (#5448). */}
+          {onRetry && !message._final ? (
             <button
               type="button"
               className={cn(CHIP.base, CHIP.neutral, CHIP_HIT_AREA)}

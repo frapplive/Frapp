@@ -18,7 +18,6 @@ import {
   SECTIONS,
   STATE_LABELS,
   STATE_WORD,
-  type Found,
   type IssueBoard,
   type IssueChoices,
   type IssueFilter,
@@ -766,9 +765,15 @@ function confirmRow(item: Item, acts: ItemActs): string {
 /**
  * "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
  * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
+ * The Stuck page (#7173) passes its own address as `back`, so the press lands there again.
  */
-const releaseButton = (number: number, session: Session) =>
-  post(session, `${STALLS_PATH}/${number}/release`, `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`, " data-once");
+export const releaseButton = (number: number, session: Pick<Session, "csrfToken">, back?: string) =>
+  post(
+    session,
+    `${STALLS_PATH}/${number}/release`,
+    `${back ? `<input type="hidden" name="back" value="${escapeHtml(back)}">` : ""}<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`,
+    " data-once",
+  );
 
 /**
  * The issue's stall, under its state: flagged and since when, or released and when. A flagged one carries "Release it"
@@ -819,22 +824,4 @@ export function itemPage(
     (item.isPull ? kindMark("pulls", "Pull request", item.number) : item.children.length ? kindMark("roadmap", "Epic", item.number) : kindMark("issues", "Issue", item.number)) +
     `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="fx"></span>${more}`;
   return shell(item.isPull ? "/pulls" : "/issues", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
-}
-
-// ── Find, without the script ─────────────────────────────────────────────────
-
-export function findPage(session: Session, text: string, found: readonly Found[], now: Date): string {
-  const rows = found
-    .map(
-      (result) =>
-        `<a class="r" href="${hrefOf(result)}">${stateSymbol(result)}<div class="bx"><div class="tt el">${escapeHtml(result.title)}</div>` +
-        `<div class="mt el"><span class="mono">#${result.number}</span> · ${wordOf(result)} · ${result.isPull ? "Pull request" : "Issue"}</div></div>` +
-        `<span class="fa sm">${escapeHtml(ago(result.changedAt, now))}</span></a>`,
-    )
-    .join("");
-  const form =
-    `<form class="fld big" method="get" action="/find" role="search">${icon("find")}` +
-    `<input name="q" type="search" value="${escapeHtml(text)}" placeholder="Find an issue or a pull request" aria-label="Find" autocomplete="off"></form>`;
-  const results = text.trim() ? section("Found", rows || emptyRow("Nothing matches."), { count: found.length }) : "";
-  return shell("/find", session, "Find", heading("Find"), form + results);
 }

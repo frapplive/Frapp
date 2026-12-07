@@ -131,14 +131,14 @@ export function useUploadTaskPhotos() {
 /** One stored photo's image, or nothing while its link loads. */
 function StoredPhoto({
   taskId,
-  photoId,
+  photo,
   className,
 }: {
   taskId: string;
-  photoId: string;
+  photo: LiveTaskPhoto;
   className?: string;
 }) {
-  const url = useTaskPhotoUrl(taskId, photoId);
+  const url = useTaskPhotoUrl(taskId, photo);
   if (!url.data) {
     return <span className={cn("block bg-muted/40", className)} aria-hidden />;
   }
@@ -157,12 +157,12 @@ function StoredPhoto({
  */
 function TaskPhotoDownload({
   taskId,
-  photoId,
+  photo,
 }: {
   taskId: string;
-  photoId: string;
+  photo: LiveTaskPhoto;
 }) {
-  const url = useTaskPhotoUrl(taskId, photoId);
+  const url = useTaskPhotoUrl(taskId, photo);
   const [busy, setBusy] = useState(false);
   if (!url.data) return null;
   const link = url.data;
@@ -241,11 +241,7 @@ function TaskPhotoViewer({
       }}
       actions={
         photo ? (
-          <TaskPhotoDownload
-            key={photo.id}
-            taskId={taskId}
-            photoId={photo.id}
-          />
+          <TaskPhotoDownload key={photo.id} taskId={taskId} photo={photo} />
         ) : null
       }
     >
@@ -253,7 +249,7 @@ function TaskPhotoViewer({
         <StoredPhoto
           key={photo.id}
           taskId={taskId}
-          photoId={photo.id}
+          photo={photo}
           className="max-h-full max-w-full object-contain"
         />
       ) : null}
@@ -291,7 +287,7 @@ export function TaskPhotoStrip({
           >
             <StoredPhoto
               taskId={taskId}
-              photoId={photo.id}
+              photo={photo}
               className="h-14 w-14 rounded-[10px] border border-border object-cover"
             />
           </button>
@@ -338,7 +334,7 @@ export function TaskProofGallery({
         >
           <StoredPhoto
             taskId={taskId}
-            photoId={photo.id}
+            photo={photo}
             className={cn(
               "w-full object-cover",
               single ? "aspect-[4/3] max-h-80" : "aspect-square",
@@ -524,7 +520,7 @@ export function TaskPhotoPicker({
             <div key={photo.id} className={tile}>
               <StoredPhoto
                 taskId={taskId}
-                photoId={photo.id}
+                photo={photo}
                 className="h-full w-full object-cover"
               />
               {remove(`Remove photo ${i + 1}`, () =>

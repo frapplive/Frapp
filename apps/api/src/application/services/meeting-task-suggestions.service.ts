@@ -45,7 +45,14 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { MeetingService } from './meeting.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { RbacService } from './rbac.service';
-import { TaskService, type TaskDoneMark } from './task.service';
+import {
+  TaskService,
+  type PostingFollow,
+  type TaskDoneMark,
+} from './task.service';
+
+/** What an action item's box follows: its task, or an unclaimed posting's mark. */
+type ItemTarget = PostingFollow;
 
 /**
  * How long a claim on an item may stand empty before another officer takes
@@ -155,7 +162,9 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
 
   /**
    * The tasks the action items of these minutes became: one entry per item
-   * an officer created as a task that still exists, with whether it is done.
+   * an officer created as a task that still exists, with whether it is done,
+   * and one per item posted up for grabs that nobody has claimed yet, a box
+   * not ticked with no task to open (#5508).
    * An item matches its suggestion by the same fingerprint that keeps it
    * from being suggested twice, so an item whose case, punctuation or
    * spacing is tidied after posting keeps its task; one reworded is a new
@@ -256,7 +265,8 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
    * - **Already a task** (accepted through Suggested tasks, or made here
    *   before): nothing is made, and its mark is returned. One accepted as a
    *   task up for grabs, which has no task until it is claimed, or one being
-   *   accepted right now, is refused as already a task.
+   *   accepted right now, is refused as already a task. One whose task (or
+   *   posting) was deleted since is free again (#5508).
    * - **A suggestion waiting for it:** that suggestion is accepted with these
    *   people and words, as the row would, so it can't make a second task.
    * - **Otherwise** the item is claimed, the task made, and the claim filled
@@ -304,15 +314,13 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
 
     const [rows, links] = await this.linksOf(chapterId, meeting.id);
     const existing = await this.markFor(chapterId, key, rows, links);
-    if (existing) return { ...existing, index };
+    if (existing?.task) return { ...existing, index };
     const forItem = rows.filter((row) => row.dedupe_key === key);
-    // Accepted without a task to follow (one up for grabs, still open), or
-    // being accepted this moment: it is a task already, or about to be.
-    if (
-      forItem.some(
-        (row) => row.status === 'accepted' || row.status === 'accepting',
-      )
-    ) {
+    // Up for grabs and not yet claimed (a mark with no task), or being
+    // accepted this moment: it is a task already, or about to be. One
+    // accepted whose task or posting was deleted since has nothing to
+    // follow, and is made a task again, as a deleted task frees an item.
+    if (existing || forItem.some((row) => row.status === 'accepting')) {
       throw new ConflictException({
         code: 'meeting.action_item.already_task',
         message: 'This action item is already a task.',
@@ -584,10 +592,13 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     rows: AiSuggestion[],
     links: MeetingActionItemTaskLink[],
   ): Promise<Omit<ActionItemTask, 'index'> | null> {
-    const taskId = (await this.taskIdsByKey(chapterId, rows, links)).get(key);
-    if (!taskId) return null;
-    const mark = (await this.tasks.doneMarks(chapterId, [taskId])).get(taskId);
-    return mark ? this.toMark(taskId, mark) : null;
+    const target = (await this.targetsByKey(chapterId, rows, links)).get(key);
+    if (!target) return null;
+    if ('open' in target) return this.openMark(target.open);
+    const mark = (await this.tasks.doneMarks(chapterId, [target.taskId])).get(
+      target.taskId,
+    );
+    return mark ? this.toMark(target.taskId, mark) : null;
   }
 
   private toMark(
@@ -600,6 +611,17 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
       who: mark.who,
       status: statusOf(mark),
       task: { id: taskId, who: mark.who },
+    };
+  }
+
+  /** A task up for grabs nobody has claimed: no task yet to open (#5508). */
+  private openMark(mark: TaskDoneMark): Omit<ActionItemTask, 'index'> {
+    return {
+      done: mark.done,
+      group: mark.group,
+      who: mark.who,
+      status: statusOf(mark),
+      task: null,
     };
   }
 
@@ -622,32 +644,46 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
    * Each item key's task, from both links: a suggestion accepted for it, and
    * a task made from the minutes (#6062). An item has only one, so either
    * will do. A link whose copy was deleted follows another copy of its group.
+   * A suggestion accepted as a task up for grabs names the posting, not a
+   * task (#5508): it follows the task a claim made, and is a box of its own,
+   * not yet ticked, while nobody has claimed it.
    */
-  private async taskIdsByKey(
+  private async targetsByKey(
     chapterId: string,
     rows: AiSuggestion[],
     links: MeetingActionItemTaskLink[],
-  ): Promise<Map<string, string>> {
-    const taskOf = new Map<string, string>();
-    for (const row of rows) {
-      if (row.status === 'accepted' && row.result_id && row.dedupe_key) {
-        taskOf.set(row.dedupe_key, row.result_id);
-      }
-    }
+  ): Promise<Map<string, ItemTarget>> {
+    const targetOf = new Map<string, ItemTarget>();
+    const accepted = rows.flatMap((row) =>
+      row.status === 'accepted' && row.result_id && row.dedupe_key
+        ? [{ key: row.dedupe_key, id: row.result_id }]
+        : [],
+    );
     const orphaned = links.flatMap((link) =>
       !link.task_id && link.task_group_id ? [link.task_group_id] : [],
     );
-    const copyOf =
+    const [postings, copyOf] = await Promise.all([
+      this.tasks.followPostings(
+        chapterId,
+        accepted.map((row) => row.id),
+      ),
       orphaned.length > 0
-        ? await this.tasks.copyOfGroups(chapterId, orphaned)
-        : new Map<string, string>();
+        ? this.tasks.copyOfGroups(chapterId, orphaned)
+        : new Map<string, string>(),
+    ]);
+    for (const { key, id } of accepted) {
+      const follow = postings.get(id);
+      // A posting whose claimed task was deleted: nothing to follow.
+      if (follow === null) continue;
+      targetOf.set(key, follow ?? { taskId: id });
+    }
     for (const link of links) {
       const taskId =
         link.task_id ??
         (link.task_group_id ? copyOf.get(link.task_group_id) : undefined);
-      if (taskId) taskOf.set(link.item_key, taskId);
+      if (taskId) targetOf.set(link.item_key, { taskId });
     }
-    return taskOf;
+    return targetOf;
   }
 
   /** `actionItemTasks` for minutes already read under the viewer's rule. */
@@ -658,7 +694,7 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     if (meeting.status !== 'posted') return [];
     const items = readMeetingContent(meeting.content).action_items;
     if (items.length === 0) return [];
-    const taskOf = await this.taskIdsByKey(
+    const targetOf = await this.targetsByKey(
       chapterId,
       ...(await this.linksOf(chapterId, meeting.id)),
     );
@@ -667,20 +703,24 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
     const seen = new Set<string>();
     const wanted = items.flatMap((item, index) => {
       const key = actionItemKey(item.text.trim());
-      const taskId = taskOf.get(key);
-      if (!taskId || seen.has(key)) return [];
+      const target = targetOf.get(key);
+      if (!target || seen.has(key)) return [];
       seen.add(key);
-      return [{ index, taskId }];
+      return [{ index, target }];
     });
     if (wanted.length === 0) return [];
-    const marks = await this.tasks.doneMarks(
-      chapterId,
-      wanted.map((entry) => entry.taskId),
+    const taskIds = wanted.flatMap(({ target }) =>
+      'taskId' in target ? [target.taskId] : [],
     );
+    const marks =
+      taskIds.length > 0
+        ? await this.tasks.doneMarks(chapterId, taskIds)
+        : new Map<string, TaskDoneMark>();
     // A task deleted since leaves its item with nothing to follow.
-    return wanted.flatMap(({ index, taskId }) => {
-      const mark = marks.get(taskId);
-      return mark ? [{ index, ...this.toMark(taskId, mark) }] : [];
+    return wanted.flatMap(({ index, target }) => {
+      if ('open' in target) return [{ index, ...this.openMark(target.open) }];
+      const mark = marks.get(target.taskId);
+      return mark ? [{ index, ...this.toMark(target.taskId, mark) }] : [];
     });
   }
 

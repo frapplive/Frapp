@@ -1655,14 +1655,16 @@ function DeliveryLine({
       return (
         <View style={styles.failedRow}>
           <Text style={styles.metaFailed}>{chrome.error}</Text>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Retry sending this message"
-            hitSlop={8}
-            onPress={() => onRetry(clientMessageId)}
-          >
-            <AccentText style={styles.retryText}>Retry</AccentText>
-          </Pressable>
+          {chrome.retryable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Retry sending this message"
+              hitSlop={8}
+              onPress={() => onRetry(clientMessageId)}
+            >
+              <AccentText style={styles.retryText}>Retry</AccentText>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Discard this message"

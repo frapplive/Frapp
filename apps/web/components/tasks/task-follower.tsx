@@ -1,11 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
 import { Eye } from "lucide-react";
-import { useGroups, useRoles } from "@repo/hooks";
 import {
   FOLLOWER_HEADINGS,
-  followerChoices,
   listedFollowers,
   type FollowerChoice,
 } from "@repo/hooks/task-follower-choices";
@@ -20,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useWhoDirectory } from "@/components/tasks/who-picker";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { cn } from "@/lib/utils";
 
 export type { FollowerChoice };
@@ -39,19 +36,7 @@ export function useFollowerChoices(
   options: { enabled?: boolean } = {},
 ): FollowerChoice[] {
   // Read only where From can be changed: a read-only task panel needs none.
-  const enabled = options.enabled ?? true;
-  const { directory } = useWhoDirectory({ enabled });
-  // The same reads the directory was built from, so these are cache hits.
-  const roles = useRoles({ enabled });
-  const groups = useGroups({ enabled });
-  return useMemo(
-    () =>
-      followerChoices(directory, {
-        roles: roles.data,
-        groups: groups.data ?? null,
-      }),
-    [directory, roles.data, groups.data],
-  );
+  return useWhoDirectory({ enabled: options.enabled ?? true }).followers;
 }
 
 /**

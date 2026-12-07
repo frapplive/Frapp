@@ -38,6 +38,9 @@ describe('TaskController', () => {
       rejectCompletion: jest.fn(),
       delete: jest.fn(),
       getPhotoDownloadUrl: jest.fn(),
+      withPhotoLinks: jest.fn((_chapterId: string, views: unknown[]) =>
+        Promise.resolve(views),
+      ),
       shareToChat: jest.fn().mockResolvedValue(undefined),
       // Who may read a task (#5473): its assignee, an officer, or a member
       // of the group following it, here `role:followers`.
@@ -97,6 +100,13 @@ describe('TaskController', () => {
       taskService.list.mockResolvedValue(mockTasks);
 
       const result = await controller.list(chapterId, userId, {});
+
+      // The page's photos, signed in one call (#4646).
+      expect(taskService.withPhotoLinks).toHaveBeenCalledTimes(1);
+      expect(taskService.withPhotoLinks).toHaveBeenCalledWith(
+        chapterId,
+        mockTasks,
+      );
 
       expect(rbacService.memberHasAnyPermission).toHaveBeenCalledWith(
         chapterId,
@@ -269,6 +279,10 @@ describe('TaskController', () => {
 
       expect(read.proof_link).toBeNull();
       expect(read.photos?.map((photo) => photo.id)).toEqual(['ref']);
+      // Signed after the proof came off (#4646): no proof photo's link.
+      expect(taskService.withPhotoLinks).toHaveBeenCalledWith('chapter-1', [
+        expect.objectContaining({ photos: [{ id: 'ref', kind: 'reference' }] }),
+      ]);
       await expect(
         controller.getOne('chapter-1', 'user-2', 'task-1'),
       ).rejects.toThrow(ForbiddenException);
@@ -301,6 +315,15 @@ describe('TaskController', () => {
         'chapter-1',
         PHOTO_ID,
       );
+    });
+
+    it('signs no photo set to hand back one link (#4646)', async () => {
+      taskService.findById.mockResolvedValue(task);
+      rbacService.memberHasAnyPermission.mockResolvedValue(false);
+      taskService.getPhotoDownloadUrl.mockResolvedValue({ url: 'https://v' });
+
+      await controller.getPhotoUrl('chapter-1', 'user-1', 'task-1', PHOTO_ID);
+      expect(taskService.withPhotoLinks).not.toHaveBeenCalled();
     });
 
     it('refuses a member who is neither the assignee nor an officer', async () => {

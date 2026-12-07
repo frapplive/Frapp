@@ -2,6 +2,9 @@ const MODULE_DISABLED_PREFIX = 'The "';
 const MODULE_DISABLED_SUFFIX =
   '" module is disabled for this chapter. Re-enable it in Settings → Modules to make changes.';
 
+/** The code the module gate refuses with (`module-gate.ts` in the API). */
+export const MODULE_DISABLED_CODE = "chapter.module.disabled";
+
 /**
  * The message `ChapterGuard.enforceModule` refuses a write with when `key` is
  * off. The guard throws exactly this string, so it lives here rather than in

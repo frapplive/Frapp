@@ -7,7 +7,7 @@ import type { TaskWho } from "@repo/validation";
 
 const spies = vi.hoisted(() => ({ presented: 0 }));
 
-vi.mock("@/lib/tasks/use-who-directory", async () => {
+vi.mock("@repo/hooks/use-who-directory", async () => {
   const { buildWhoDirectory: build } =
     await import("@repo/hooks/task-who-picker");
   const directory = build({

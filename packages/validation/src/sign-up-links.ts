@@ -3,7 +3,9 @@
  * `spec/behavior/activity.md` § Links).
  *
  * Two copies of the list exist. `activity_action_links` in the database
- * (`20261111030000_activity_links.sql`) decides what is gathered, and this
+ * (`20261111030000_activity_links.sql`, last redefined in
+ * `20261207111310_activity_links_dot_segments.sql`: widen from the newest
+ * definition) decides what is gathered, and this
  * matcher is the TypeScript one: the page's kind label (`activityLinkKind` in
  * `@repo/hooks`) and the API's title read allowlist (`fetchableUrl` in
  * `apps/api`) both call it. SQL can't share code, so
@@ -11,9 +13,10 @@
  * package's spec runs them through the matcher, and the PGlite
  * `activity-links` tier runs them through the database function. That holds
  * the copies together only on the URLs listed, so a widening changes both
- * copies and adds a fixture. One known difference: a caller passes
- * `URL.pathname`, whose dot segments are resolved, where the database reads
- * the path as written (#4928).
+ * copies and adds a fixture. A caller passes `URL.pathname`, which the URL
+ * parser has rewritten (dot segments resolved, `\` read as `/`), so the
+ * database refuses a `docs.google.com` path holding either (#4928): such a URL
+ * may be named here and never gathered, which only leaves it off Activity.
  */
 
 export type SignUpLinkKind =
