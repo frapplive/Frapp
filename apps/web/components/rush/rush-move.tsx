@@ -84,9 +84,9 @@ export function ClosedReasonDialog({
   const stage = asksStage ? picked : (stages[0]?.key ?? "");
   const stageLabel = stages.find((s) => s.key === stage)?.label;
   const missing = !stage
-    ? "Pick a stage first"
+    ? RUSH_MOVE_WORDS.pickStageFirst
     : !reason
-      ? "Pick a reason first"
+      ? RUSH_MOVE_WORDS.pickReasonFirst
       : null;
 
   return (
@@ -113,10 +113,10 @@ export function ClosedReasonDialog({
           </DialogHeader>
           {asksStage ? (
             <div className="grid gap-1.5">
-              <Label htmlFor={stageId}>Stage</Label>
+              <Label htmlFor={stageId}>{RUSH_MOVE_WORDS.stage}</Label>
               <Select value={picked} onValueChange={setPicked}>
-                <SelectTrigger id={stageId} aria-label="Stage">
-                  <SelectValue placeholder="Pick a stage" />
+                <SelectTrigger id={stageId} aria-label={RUSH_MOVE_WORDS.stage}>
+                  <SelectValue placeholder={RUSH_MOVE_WORDS.pickStage} />
                 </SelectTrigger>
                 <SelectContent>
                   {stages.map((option) => (
@@ -129,15 +129,15 @@ export function ClosedReasonDialog({
             </div>
           ) : null}
           <div className="grid gap-1.5">
-            <Label htmlFor={reasonId}>Reason</Label>
+            <Label htmlFor={reasonId}>{RUSH_MOVE_WORDS.reason}</Label>
             <Select
               value={reason}
               onValueChange={(next) =>
                 setReason(next as RushManualClosedReason)
               }
             >
-              <SelectTrigger id={reasonId} aria-label="Reason">
-                <SelectValue placeholder="Pick a reason" />
+              <SelectTrigger id={reasonId} aria-label={RUSH_MOVE_WORDS.reason}>
+                <SelectValue placeholder={RUSH_MOVE_WORDS.pickReason} />
               </SelectTrigger>
               <SelectContent>
                 {RUSH_MANUAL_CLOSED_REASONS.map((option) => (

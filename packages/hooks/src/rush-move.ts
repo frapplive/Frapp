@@ -54,7 +54,7 @@ export function useRushMoveRequest<S extends RushStageView>({
    * they already are does nothing.
    */
   function request(candidate: RushPipelineCandidate, stages: readonly S[]) {
-    const choices = stages.filter((stage) => stage.key !== candidate.stage);
+    const choices = rushMoveTargets(candidate, stages);
     const first = choices[0];
     if (!first) return;
     if (first.category === "closed") {
@@ -86,7 +86,7 @@ export function rushMoveTargets<S extends RushStageView>(
   return movable.filter((stage) => stage.key !== candidate.stage);
 }
 
-/** The closed-reason question's words, on web and the phone. */
+/** The closed-reason question's words, on both web boards (the phone's come with 3G8). */
 export const RUSH_MOVE_WORDS = {
   moveTo: "Move to",
   stage: "Stage",

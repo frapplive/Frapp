@@ -326,8 +326,9 @@ export function rushCardLine(
 }
 
 /**
- * Recruitment's page words in the new look (R14Board, R15Empty, #7360), for
- * web's page and the phone's screens to say the same thing.
+ * Recruitment's page words in the new look (R14Board, R15Empty, #7360):
+ * web's page now, and the phone's screens when 3G7 builds them, so both say
+ * the same thing.
  */
 export const RUSH_BOARD_WORDS = {
   board: "Board",

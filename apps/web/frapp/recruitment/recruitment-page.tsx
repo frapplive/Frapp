@@ -16,6 +16,7 @@ import {
   type RushStage,
 } from "@repo/hooks";
 import { useListLayout } from "@repo/hooks/list-layout";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { PLACEHOLDER_LINE } from "@repo/validation";
@@ -72,8 +73,10 @@ export function RecruitmentPage() {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
   const mover = useRushMoveRequest<RushStage>({
-    onError: (candidate) =>
-      toast({ line: RUSH_MOVE_WORDS.failed(candidate.display_name) }),
+    onError: (candidate, error) =>
+      toast({
+        line: `${RUSH_MOVE_WORDS.failed(candidate.display_name)}. ${errorCopy(error)}`,
+      }),
   });
   const today = localIsoDate(new Date());
 
@@ -174,7 +177,9 @@ export function RecruitmentPage() {
         {body ??
           (data ? (
             <>
-              {typed && shown.length === 0 ? (
+              {/* Closed prospects aren't on the board, so a search that
+                  finds only them finds nobody here. */}
+              {typed && rushOpenProspectCount(data.stages, shown) === 0 ? (
                 <EmptyLine>{RUSH_BOARD_WORDS.noMatch}</EmptyLine>
               ) : (
                 <Board

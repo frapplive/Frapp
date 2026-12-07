@@ -307,9 +307,26 @@ describe("Recruitment's board (R14Board)", () => {
       name: "Why is Owen Tran closed?",
     });
     expect(state.move).toHaveBeenCalledTimes(1);
-    expect(
-      within(dialog).getByRole("button", { name: "Close prospect" }),
-    ).toHaveAttribute("aria-disabled", "true");
+    const commit = within(dialog).getByRole("button", {
+      name: "Close prospect",
+    });
+    expect(commit).toHaveAttribute("aria-disabled", "true");
+    await user.click(within(dialog).getByRole("button", { name: /Reason/ }));
+    await user.click(screen.getByRole("option", { name: "No response" }));
+    await user.click(commit);
+    expect(state.move).toHaveBeenLastCalledWith(
+      { candidateId: "a", stage: "closed", closedReason: "no_response" },
+      expect.anything(),
+    );
+  });
+
+  it("lets nobody drag while the chapter's paid writes are held", () => {
+    state.hold = "Your chapter's plan has lapsed.";
+    render(<RecruitmentPage />);
+    expect(screen.getAllByRole("listitem")[0]).toHaveAttribute(
+      "draggable",
+      "false",
+    );
   });
 
   it("doesn't let a card drag without rush:add", () => {
@@ -317,6 +334,10 @@ describe("Recruitment's board (R14Board)", () => {
     render(<RecruitmentPage />);
     const card = screen.getAllByRole("listitem")[0]!;
     expect(card).toHaveAttribute("draggable", "false");
+    // Nothing to do from a card, so it has no menu at all.
+    expect(
+      screen.queryByRole("button", { name: /^More for/ }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "New prospect" }),
     ).not.toBeInTheDocument();
