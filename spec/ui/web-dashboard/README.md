@@ -1371,8 +1371,8 @@ A route kept only to send old links on (`/tasks`, `/points`, `/billing`, `/chat-
 ### The phone
 
 `web-addresses.ts` maps each web address to its phone screen and the phone's parameter names.
-The phone reads it in two places since [#6050](https://github.com/frapplive/Frapp/issues/6050): a link tapped inside a message, and the `+native-intent` handler for a link another app hands over ([`../mobile/navigation.md` § Deep links](../mobile/navigation.md#deep-links) owns how).
-Two readers are still to come: the phone's notification targets ([#6191](https://github.com/frapplive/Frapp/issues/6191)) and Copy link on the phone's records ([#6186](https://github.com/frapplive/Frapp/issues/6186)).
+The phone reads it in three places: a link tapped inside a message and the `+native-intent` handler for a link another app hands over (both since [#6050](https://github.com/frapplive/Frapp/issues/6050)), and a tapped push for a channel, an event, a prospect, or a task's review or request for more time ([#6191](https://github.com/frapplive/Frapp/issues/6191)); [`../mobile/navigation.md` § Deep links](../mobile/navigation.md#deep-links) owns how.
+One reader is still to come: Copy link on the phone's records ([#6186](https://github.com/frapplive/Frapp/issues/6186)).
 The app doesn't claim these paths yet; when it does is Paul's call ([#6185](https://github.com/frapplive/Frapp/issues/6185)). Web-only pages are never claimed.
 
 ## Gating & routing semantics
