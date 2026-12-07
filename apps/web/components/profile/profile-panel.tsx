@@ -67,6 +67,8 @@ type CurrentUser = {
   id?: string;
   email?: string | null;
   display_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
   bio?: string | null;
   avatar_url?: string | null;
   graduation_year?: number | null;
@@ -224,7 +226,11 @@ export function ProfilePanel() {
     const saved = (userQuery.data ?? {}) as CurrentUser;
     const body = profileSaveBody(saved, profileDraft);
     // A locked name is shown, never sent (#5801).
-    if (nameLocked) delete body.display_name;
+    if (nameLocked) {
+      delete body.display_name;
+      delete body.first_name;
+      delete body.last_name;
+    }
     const problem = profileSaveProblem(body, profileDraft);
     if (problem?.field === "displayName") {
       setNameError(true);
@@ -391,45 +397,66 @@ export function ProfilePanel() {
         >
           <form className="space-y-4" onSubmit={handleProfileSubmit}>
             <div className="grid gap-2">
-              <Label htmlFor="display-name">
-                {PROFILE_FIELD_COPY.displayName.label}
-              </Label>
               {/*
-                Locked by the chapter (#5801): the stored name, read-only, with
-                the fact that officers set it. The save sends only changed
-                fields, so a locked name is never sent.
+                First and last name (2026-12-07): two fields, saved together,
+                and the name the chapter sees is the two joined. Locked by the
+                chapter (#5801): the stored parts, read-only, with the fact
+                that officers set them. The save sends only changed fields, so
+                a locked name is never sent.
               */}
-              <Input
-                id="display-name"
-                maxLength={DISPLAY_NAME_MAX_LENGTH}
-                value={
-                  nameLocked
-                    ? ((userQuery.data as CurrentUser | undefined)
-                        ?.display_name ?? "")
-                    : (profile.display_name ?? "")
-                }
-                readOnly={nameLocked}
-                aria-invalid={(nameError && !nameLocked) || undefined}
-                aria-describedby={
-                  nameLocked
-                    ? "display-name-hint"
-                    : nameError
-                      ? "display-name-error"
-                      : undefined
-                }
-                className={nameLocked ? "text-muted-foreground" : undefined}
-                onChange={(event) => {
-                  setNameError(false);
-                  setProfileDraft((prev) => ({
-                    ...prev,
-                    display_name: event.target.value,
-                  }));
-                }}
-                placeholder={PROFILE_FIELD_COPY.displayName.placeholder}
-              />
+              <div className="grid gap-3 sm:grid-cols-2">
+                {(["first_name", "last_name"] as const).map((field) => {
+                  const id =
+                    field === "first_name" ? "first-name" : "last-name";
+                  const copy =
+                    field === "first_name"
+                      ? PROFILE_FIELD_COPY.firstName
+                      : PROFILE_FIELD_COPY.lastName;
+                  const stored = (userQuery.data as CurrentUser | undefined)?.[
+                    field
+                  ];
+                  const invalid =
+                    field === "first_name" && nameError && !nameLocked;
+                  return (
+                    <div key={field} className="grid gap-2">
+                      <Label htmlFor={id}>{copy.label}</Label>
+                      <Input
+                        id={id}
+                        maxLength={DISPLAY_NAME_MAX_LENGTH}
+                        autoComplete={
+                          field === "first_name" ? "given-name" : "family-name"
+                        }
+                        value={
+                          nameLocked ? (stored ?? "") : (profile[field] ?? "")
+                        }
+                        readOnly={nameLocked}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={
+                          nameLocked
+                            ? "display-name-hint"
+                            : invalid
+                              ? "display-name-error"
+                              : undefined
+                        }
+                        className={
+                          nameLocked ? "text-muted-foreground" : undefined
+                        }
+                        onChange={(event) => {
+                          setNameError(false);
+                          setProfileDraft((prev) => ({
+                            ...prev,
+                            [field]: event.target.value,
+                          }));
+                        }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
               {/*
-                A cleared name is refused here, on Save, in the API's own words
-                (#3392); the phone's Edit sheet also refuses it before sending.
+                A cleared first name is refused here, on Save, in the API's own
+                words (#3392); the phone's Edit sheet also refuses it before
+                sending.
               */}
               {nameError && !nameLocked ? (
                 <p

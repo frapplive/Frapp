@@ -31,6 +31,33 @@ describe("profileSaveBody", () => {
     });
   });
 
+  it("sends first and last name together when either changes (2026-12-07)", () => {
+    const named = { ...SAVED, first_name: "Ann", last_name: "Lee" };
+    expect(profileSaveBody(named, { ...named, last_name: " Li " })).toEqual({
+      first_name: "Ann",
+      last_name: "Li",
+    });
+    expect(profileSaveBody(named, { ...named, last_name: "" })).toEqual({
+      first_name: "Ann",
+      last_name: null,
+    });
+    expect(profileSaveBody(named, { ...named, first_name: " Ann " })).toEqual(
+      {},
+    );
+    // A form that doesn't edit the name never sends it.
+    expect(profileSaveBody(named, { major: "Economics" })).not.toHaveProperty(
+      "first_name",
+    );
+  });
+
+  it("refuses a cleared first name on the name field (2026-12-07)", () => {
+    const named = { ...SAVED, first_name: "Ann", last_name: "Lee" };
+    const draft = { ...named, first_name: "  " };
+    expect(profileSaveProblem(profileSaveBody(named, draft), draft)).toEqual({
+      field: "displayName",
+    });
+  });
+
   it("sends nothing when nothing changed", () => {
     expect(profileSaveBody(SAVED, { ...SAVED })).toEqual({});
   });

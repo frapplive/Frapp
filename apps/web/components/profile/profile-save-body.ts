@@ -16,6 +16,8 @@ export type ProfileSaveBody = components["schemas"]["UpdateUserDto"];
 /** The profile fields `/profile` edits, as stored and as typed. */
 export type ProfileFields = {
   display_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
   phone?: string | null;
   major?: string | null;
   pronouns?: string | null;
@@ -69,6 +71,21 @@ export function profileSaveBody(
     if (next !== (saved[field] ?? "").trim()) body[field] = next;
   }
 
+  // First and last name (2026-12-07) go together whenever either changed, so
+  // the API writes the name as the member split it; it joins them into
+  // `display_name` itself. Only a form that edits them sends them.
+  if ("first_name" in draft || "last_name" in draft) {
+    const first = (draft.first_name ?? "").trim();
+    const last = (draft.last_name ?? "").trim();
+    if (
+      first !== (saved.first_name ?? "").trim() ||
+      last !== (saved.last_name ?? "").trim()
+    ) {
+      body.first_name = first;
+      body.last_name = last || null;
+    }
+  }
+
   // Blank clears it; the API trims and stores null. The field shows the number
   // formatted and the API stores it normalized (#5798), so the two compare
   // normalized: `(518) 555-0142` against a stored `+15185550142` is no change.
@@ -118,7 +135,9 @@ export function profileSaveProblem(
   // A cleared name: the API refuses it ("Enter a name."), so the form says so
   // on the field instead of in a failed save's toast (#3392). Only a changed
   // name is in `body`, so a name that was never set doesn't block a save.
-  if (body.display_name === "") return { field: "displayName" };
+  if (body.display_name === "" || body.first_name === "") {
+    return { field: "displayName" };
+  }
   if (body.phone && !isPhoneNumber(body.phone)) return { field: "phone" };
   const year = body.graduation_year;
   if (

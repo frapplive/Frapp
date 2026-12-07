@@ -9,10 +9,13 @@ import {
 } from '@nestjs/common';
 import {
   ACCOUNT_DELETED_MESSAGE,
+  BLANK_NAME_REFUSAL,
+  DISPLAY_NAME_MAX_LENGTH,
   fileExtension,
   isLaterReleaseNoteVersion,
   isValidBirthday,
   NAME_LOCK_COPY,
+  tooLongRefusal,
 } from '@repo/validation';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
 import type { IUserRepository } from '#domain/repositories/user.repository.interface';
@@ -72,6 +75,7 @@ export class UserService {
    */
   async update(id: string, data: Partial<User>): Promise<User> {
     const current = await this.requireLiveUser(id);
+    data = namePartsPatch(current, data);
     const patch = birthdayPatch(current, data);
     const renamed =
       data.display_name !== undefined &&
@@ -345,6 +349,38 @@ export class UserService {
  *   year is given), the same rule as the `users_birthday_valid` check, so the
  *   member reads why instead of a database error.
  */
+/**
+ * A profile save that sends `first_name` or `last_name` (2026-12-07) also
+ * writes `display_name`, the two joined with a space, so the name every
+ * surface shows and the parts never disagree. The part not sent is kept from
+ * the stored row. Both parts are written, so the database's split trigger
+ * (`users_keep_name_parts`) leaves them as the member chose them, a two-word
+ * last name included. A name only re-split (the same words) is no rename.
+ */
+function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
+  if (data.first_name === undefined && data.last_name === undefined) {
+    return data;
+  }
+  const first = (data.first_name ?? current.first_name ?? '').trim();
+  const last =
+    data.last_name !== undefined
+      ? (data.last_name ?? '').trim()
+      : (current.last_name ?? '').trim();
+  if (!first) throw new BadRequestException(BLANK_NAME_REFUSAL);
+  const joined = last ? `${first} ${last}` : first;
+  if ([...joined].length > DISPLAY_NAME_MAX_LENGTH) {
+    throw new BadRequestException(
+      tooLongRefusal('your name', DISPLAY_NAME_MAX_LENGTH),
+    );
+  }
+  return {
+    ...data,
+    first_name: first,
+    last_name: last || null,
+    display_name: joined,
+  };
+}
+
 function birthdayPatch(current: User, data: Partial<User>): Partial<User> {
   const hasMonth = data.birthday_month !== undefined;
   const hasDay = data.birthday_day !== undefined;

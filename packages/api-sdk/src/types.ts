@@ -8952,6 +8952,10 @@ export interface components {
         UpdateUserDto: {
             /** @description The member's name as their chapters see it. Trimmed; it may not be blank. */
             display_name?: string;
+            /** @description First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename. */
+            first_name?: string;
+            /** @description Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does. */
+            last_name?: string | null;
             /** @description An empty string clears it. */
             bio?: string;
             graduation_year?: number | null;
@@ -11055,6 +11059,10 @@ export interface components {
             updated_at: string;
             display_name: string;
             avatar_url: string | null;
+            /** @description First name (2026-12-07): everything but the last word of `display_name` unless the member set it. */
+            first_name: string | null;
+            /** @description Last name (2026-12-07): the last word of `display_name` unless the member set it; null for a one-word name. */
+            last_name: string | null;
             bio: string | null;
             graduation_year: number | null;
             major: string | null;

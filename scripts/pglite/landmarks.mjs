@@ -108,7 +108,9 @@ export const LANDMARKS = [
             order by indexname`,
     ok: (rows) => {
       if (rows.length !== 3) return false;
-      const byName = Object.fromEntries(rows.map((r) => [r.indexname, r.indexdef]));
+      const byName = Object.fromEntries(
+        rows.map((r) => [r.indexname, r.indexdef]),
+      );
       const channel = byName.idx_chat_notif_prefs_channel_unique ?? "";
       const kind = byName.idx_chat_notif_prefs_kind_unique ?? "";
       // The chapter arm (#3840) has both scope columns NULL, so its target
@@ -187,7 +189,8 @@ export const LANDMARKS = [
             (select count(*) from pg_constraint
               where conrelid = 'public.chat_message_attachments'::regclass
                 and contype = 'u')::int as uniques`,
-    ok: (rows) => rows.length === 1 && rows[0].cols === 5 && rows[0].uniques >= 1,
+    ok: (rows) =>
+      rows.length === 1 && rows[0].cols === 5 && rows[0].uniques >= 1,
   },
   {
     // Default deny, like chat_channels. The table is not a Realtime carrier and
@@ -295,7 +298,9 @@ export const LANDMARKS = [
            where n.nspname = 'public' and p.proname = 'get_channel_unread_counts'`,
     ok: (rows) =>
       rows.length === 1 &&
-      /not\s+exists\s*\(\s*select\s+1\s+from\s+chat_member_blocks/i.test(rows[0].prosrc ?? "") &&
+      /not\s+exists\s*\(\s*select\s+1\s+from\s+chat_member_blocks/i.test(
+        rows[0].prosrc ?? "",
+      ) &&
       /blocker_user_id\s*=\s*p_user_id/i.test(rows[0].prosrc ?? "") &&
       /blocked_user_id\s*=\s*m\.sender_id/i.test(rows[0].prosrc ?? ""),
   },
@@ -356,8 +361,7 @@ export const LANDMARKS = [
     name: "seeded system actor display_name is Frapp System (#2578)",
     sql: `select display_name from public.users
            where id = '00000000-0000-0000-0000-000000000000'`,
-    ok: (rows) =>
-      rows.length === 1 && rows[0].display_name === "Frapp System",
+    ok: (rows) => rows.length === 1 && rows[0].display_name === "Frapp System",
   },
   {
     // 20261107043000_chapter_directory_search.sql replaced the tsvector with a
@@ -460,7 +464,9 @@ export const LANDMARKS = [
           const missing = want
             .split(",")
             .filter((c) => !got.split(",").includes(c));
-          const extra = got.split(",").filter((c) => !want.split(",").includes(c));
+          const extra = got
+            .split(",")
+            .filter((c) => !want.split(",").includes(c));
           console.error(
             `      ${row.table_name}: select list drift` +
               (missing.length ? ` -- MISSING ${missing.join(", ")}` : "") +
@@ -509,6 +515,22 @@ export const LANDMARKS = [
       rows.length === 1 &&
       String(rows[0].cap).includes("40") &&
       rows[0].scrubbed === true,
+  },
+  {
+    // 2026-12-07: first and last name sit beside display_name, split from it
+    // (last word is the last name) unless the member set them.
+    name: "users.first_name/last_name split from display_name (fraternal order)",
+    sql: `select
+            (select row(first_name, last_name)::text from split_display_name('  Martin   Van  Buren ')) as three,
+            (select row(first_name, last_name)::text from split_display_name('Cher')) as one,
+            (select row(first_name, last_name)::text from split_display_name('   ')) as blank,
+            (select count(*) from pg_trigger where tgname = 'users_keep_name_parts') as trig`,
+    ok: (rows) =>
+      rows.length === 1 &&
+      rows[0].three === '("Martin Van",Buren)' &&
+      rows[0].one === "(Cher,)" &&
+      rows[0].blank === "(,)" &&
+      Number(rows[0].trig) === 1,
   },
   {
     // Capability landmark, not a schema landmark: nothing creates the extension

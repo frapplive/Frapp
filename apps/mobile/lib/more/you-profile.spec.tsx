@@ -215,12 +215,12 @@ describe("Profile tap to edit (#3711)", () => {
   const openAt = (tree: ReactTestRenderer) =>
     tree.root.findByType(EditProfileSheet).props.openAt;
 
-  it("opens the sheet from the name, at Name", () => {
+  it("opens the sheet from the name, at First name", () => {
     const { tree, present } = renderWithSheet();
     const [name] = nameButton(tree);
     act(() => name!.props.onPress());
     expect(present).toHaveBeenCalledTimes(1);
-    expect(openAt(tree)).toBe("displayName");
+    expect(openAt(tree)).toBe("firstName");
     tree.unmount();
   });
 

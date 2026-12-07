@@ -17,6 +17,8 @@ import { BIRTHDAY_COPY, PHONE_INVALID_MESSAGE } from "@repo/validation";
 
 const PROFILE: ViewerProfile = {
   displayName: "Alex Rivera",
+  firstName: "Alex",
+  lastName: "Rivera",
   initials: "AR",
   email: "alex@example.test",
   phone: null,
@@ -42,7 +44,8 @@ const edited = (changes: Partial<ProfileDraft>) => ({
 describe("draftFromProfile (#3387)", () => {
   it("opens on the profile as it stands, with blanks for unset fields", () => {
     expect(ORIGINAL).toEqual({
-      displayName: "Alex Rivera",
+      firstName: "Alex",
+      lastName: "Rivera",
       pronouns: "",
       phone: "",
       major: "Computer Science",
@@ -59,7 +62,8 @@ describe("draftFromProfile (#3387)", () => {
 
   it("opens on blanks before the profile has loaded", () => {
     expect(draftFromProfile(null)).toEqual({
-      displayName: "",
+      firstName: "",
+      lastName: "",
       pronouns: "",
       phone: "",
       major: "",
@@ -103,11 +107,24 @@ describe("profilePatch (#3387)", () => {
     });
   });
 
-  it("refuses a blank name, spaces included", () => {
-    expect(profilePatch(ORIGINAL, edited({ displayName: "   " }))).toEqual({
+  it("refuses a blank first name, spaces included", () => {
+    expect(profilePatch(ORIGINAL, edited({ firstName: "   " }))).toEqual({
       ok: false,
-      field: "displayName",
+      field: "firstName",
       message: NAME_REQUIRED_MESSAGE,
+    });
+  });
+
+  it("sends first and last name together when either changes (2026-12-07)", () => {
+    expect(
+      profilePatch(ORIGINAL, edited({ lastName: " Rivera-Cruz " })),
+    ).toEqual({
+      ok: true,
+      patch: { first_name: "Alex", last_name: "Rivera-Cruz" },
+    });
+    expect(profilePatch(ORIGINAL, edited({ lastName: "" }))).toEqual({
+      ok: true,
+      patch: { first_name: "Alex", last_name: null },
     });
   });
 
@@ -212,7 +229,8 @@ describe("profilePatch birthday (#4959)", () => {
 
 describe("applyEdit and rebaseEdits (#3387)", () => {
   const ORIGINAL = {
-    displayName: "Alex Rivera",
+    firstName: "Alex",
+    lastName: "Rivera",
     pronouns: "",
     phone: "",
     major: "",
@@ -310,7 +328,11 @@ describe("profilePatch phone (#3711)", () => {
 
 describe("aboutYouPatch (#5284)", () => {
   it("sends only what changed, never the name, even a blank one", () => {
-    const original = draftFromProfile({ ...PROFILE, displayName: "" });
+    const original = draftFromProfile({
+      ...PROFILE,
+      firstName: "",
+      lastName: "",
+    });
     const result = aboutYouPatch(original, { ...original, major: "Physics" });
     expect(result).toEqual({ ok: true, patch: { major: "Physics" } });
   });

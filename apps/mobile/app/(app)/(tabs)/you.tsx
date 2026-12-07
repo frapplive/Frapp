@@ -472,7 +472,7 @@ function useYouProfile() {
   const profileLoaded = !userQuery.isPending && !profileFailed;
   const editSheetRef = useRef<BottomSheetModal>(null);
   // The field the sheet opens at: the one the member tapped (#5280).
-  const [editAt, setEditAt] = useState<EditProfileField>("displayName");
+  const [editAt, setEditAt] = useState<EditProfileField>("firstName");
   const openEditor = (field: EditProfileField) => {
     setEditAt(field);
     editSheetRef.current?.present();

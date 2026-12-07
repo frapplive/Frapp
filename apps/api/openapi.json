@@ -29359,6 +29359,17 @@
             "description": "The member's name as their chapters see it. Trimmed; it may not be blank.",
             "maxLength": 100
           },
+          "first_name": {
+            "type": "string",
+            "description": "First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename.",
+            "maxLength": 100
+          },
+          "last_name": {
+            "type": "string",
+            "description": "Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does.",
+            "nullable": true,
+            "maxLength": 100
+          },
           "bio": {
             "type": "string",
             "description": "An empty string clears it.",
@@ -35103,6 +35114,16 @@
             "type": "string",
             "nullable": true
           },
+          "first_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "First name (2026-12-07): everything but the last word of `display_name` unless the member set it."
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last name (2026-12-07): the last word of `display_name` unless the member set it; null for a one-word name."
+          },
           "bio": {
             "type": "string",
             "nullable": true
@@ -35214,6 +35235,8 @@
           "updated_at",
           "display_name",
           "avatar_url",
+          "first_name",
+          "last_name",
           "bio",
           "graduation_year",
           "major",

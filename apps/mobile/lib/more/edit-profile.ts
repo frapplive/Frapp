@@ -26,7 +26,9 @@ import type { ViewerProfile } from "@/lib/more/profile";
  * included: a half-typed "20" is a draft, not a number.
  */
 export type ProfileDraft = {
-  displayName: string;
+  /** First and last name (2026-12-07); the API joins them into the shown name. */
+  firstName: string;
+  lastName: string;
   /** Free text (#6780), or one of `PRONOUN_SUGGESTIONS` tapped in. */
   pronouns: string;
   phone: string;
@@ -63,7 +65,8 @@ const MAJOR_TOO_LONG_MESSAGE = `Keep your major under ${MAJOR_MAX_LENGTH} charac
 /** What the sheet opens on: the profile as it stands, blanks for unset. */
 export function draftFromProfile(profile: ViewerProfile | null): ProfileDraft {
   return {
-    displayName: profile?.displayName ?? "",
+    firstName: profile?.firstName ?? "",
+    lastName: profile?.lastName ?? "",
     pronouns: profile?.pronouns ?? "",
     // Shown formatted, as the field formats what is typed (#5798).
     phone: formatPhone(profile?.phone),
@@ -114,7 +117,7 @@ function typedNumber(value: string): number | null {
  * another device changed after this sheet opened. Values are trimmed, and a
  * field compares as unchanged when only its surrounding spaces differ.
  *
- * - The name can't be cleared. The column is `NOT NULL DEFAULT ''` and the API
+ * - The first name can't be cleared. The column is `NOT NULL DEFAULT ''` and the API
  *   takes an empty string, but every surface that names a member (the
  *   directory, chat, the roster) would fall back to an id-shaped label.
  * - A blank graduation year clears it (`null`); anything else must be a whole
@@ -131,11 +134,20 @@ export function profilePatch(
 ): ProfilePatchResult {
   const patch: ProfilePatch = {};
 
-  const name = draft.displayName.trim();
-  if (name.length === 0) {
-    return { ok: false, field: "displayName", message: NAME_REQUIRED_MESSAGE };
+  // First and last name go together whenever either changed (2026-12-07),
+  // so the API saves the name as the member split it.
+  const first = draft.firstName.trim();
+  const last = draft.lastName.trim();
+  if (first.length === 0) {
+    return { ok: false, field: "firstName", message: NAME_REQUIRED_MESSAGE };
   }
-  if (name !== original.displayName.trim()) patch.display_name = name;
+  if (
+    first !== original.firstName.trim() ||
+    last !== original.lastName.trim()
+  ) {
+    patch.first_name = first;
+    patch.last_name = last || null;
+  }
 
   // Compared and sent normalized (#5798): the API stores E.164 either way.
   const phone = normalizePhone(draft.phone);
@@ -291,7 +303,13 @@ export function aboutYouPatch(
   original: ProfileDraft,
   draft: ProfileDraft,
 ): ProfilePatchResult {
-  const held = { displayName: "-", bio: "", city: "", company: "" };
+  const held = {
+    firstName: "-",
+    lastName: "",
+    bio: "",
+    city: "",
+    company: "",
+  };
   return profilePatch({ ...original, ...held }, { ...draft, ...held });
 }
 
