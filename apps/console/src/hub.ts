@@ -19,7 +19,7 @@ import type { Db } from "./db.js";
 import { NotValid } from "./github-act.js";
 
 /** How many top-level messages a channel shows, newest last. */
-export const CHANNEL_MESSAGES = 50;
+const CHANNEL_MESSAGES = 50;
 
 /** Who wrote a message: a person on a page, or an agent for its person. */
 export type Author = { githubId: number; login: string } | { login: string; connectionId: number; label: string; sessionId: string | null };

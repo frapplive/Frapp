@@ -41,7 +41,6 @@ export const NOTICES = {
   to_backlog: { done: "Moved #N to the Backlog", again: "#N is already in the Backlog" },
   closed: { done: "Closed #N", again: "#N is already closed" },
   reopened: { done: "Reopened #N", again: "#N is already open" },
-  started: { done: "Started {start}", again: "Already started {start}" },
   fix_started: { done: "{start}", again: "Already {start}" },
   investigate_started: { done: "{start}", again: "Already {start}" },
   queued: { done: "Waiting in line for a free slot on #N", again: "Already waiting in line on #N" },
@@ -118,7 +117,8 @@ export function again(location: string): string {
   return url.pathname + url.search + (hashAt === -1 ? "" : location.slice(hashAt));
 }
 
-const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a build agent", test: "a test agent", answer: "an answer", investigate: "investigating" };
+/** A plan or a build lands on its row of the Queue with no line (#7179), so only an investigation is named here; a fix says its own job. */
+const KIND_WORD: Record<string, string> = { investigate: "investigating" };
 
 const numberOf = (value: string | null) => (value !== null && /^\d{1,12}$/.test(value) ? Number(value) : null);
 

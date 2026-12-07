@@ -1,0 +1,238 @@
+import { act, createEvent, fireEvent, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { QueueData, ShellData } from "../routes.js";
+import { answer, drawApp, liveStream } from "../testing/render.js";
+import { reordered } from "./queue.js";
+
+const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 3, pulls: 0, incident: false, agents: [], moreAgents: 0 };
+
+const waiting = (id: number, issue: number, over: Partial<QueueData["line"][number]> = {}): QueueData["line"][number] => ({
+  id,
+  kind: "Plan",
+  issue,
+  title: `Issue ${issue}`,
+  account: "Console chooses",
+  by: "octo-owner",
+  words: `Waiting for a free slot, number ${id - 10} in line.`,
+  symbol: "wt",
+  mayMove: true,
+  mayRemove: true,
+  href: `/issues/${issue}`,
+  ...over,
+});
+
+const QUEUE: QueueData = {
+  atATime: 5,
+  owner: true,
+  running: [
+    { start: 1, row: 7, kind: "Build", issue: 7179, title: "The Queue page", issueHref: "/issues/7179", account: "Frapp Devs Admin", words: "Working", symbol: "run", agentHref: "/agents/abc" },
+    { start: 2, row: 8, kind: "Plan", issue: 7180, title: "Agents page", issueHref: "/issues/7180", account: "Paul Personal", words: "Starting", symbol: "run", agentHref: null },
+  ],
+  line: [waiting(11, 6), waiting(12, 7), waiting(13, 8)],
+};
+
+/** The page at `/queue`, with a console that keeps the line: a move or a removal changes what the next read answers. */
+async function opened(data: QueueData = QUEUE, at = "/queue", refuse?: { status: number; problem: string }) {
+  const reads: Record<string, unknown> = { "/shell.json": SHELL, "/queue.json": data };
+  const asked = answer(reads, 200, (path, form) => {
+    if (refuse) return { status: refuse.status, body: { problem: refuse.problem } };
+    const now = reads["/queue.json"] as QueueData;
+    const moving = /^\/queue\/(\d+)\/move$/.exec(path);
+    const removing = /^\/queue\/(\d+)\/cancel$/.exec(path);
+    if (moving) {
+      const to = form.get("to");
+      const place = to === "before" ? ({ to, before: Number(form.get("before")) } as const) : to === "end" ? ({ to } as const) : ({ to: "top" } as const);
+      reads["/queue.json"] = { ...now, line: reordered(now.line, Number(moving[1]), place) };
+    }
+    if (removing) reads["/queue.json"] = { ...now, line: now.line.filter((row) => row.id !== Number(removing[1])) };
+    return { status: 200, body: { ok: true } };
+  });
+  const stream = liveStream();
+  const drawn = drawApp(at);
+  await screen.findByRole("heading", { name: "Queue" });
+  await screen.findByRole("region", { name: "Running" });
+  return { asked, stream, reads, ...drawn };
+}
+
+const order = () => [...document.querySelectorAll(".qr")].map((row) => Number(row.getAttribute("data-row")));
+const posts = (asked: readonly string[]) => asked.filter((one) => one.startsWith("POST ")).map((one) => one.replace(/&?csrf=.*$/, "").trim());
+const rowOf = (id: number) => document.querySelector(`.qr[data-row="${id}"]`) as HTMLElement;
+/** What a browser hands a drag's listeners; jsdom has none of its own. */
+const dataTransfer = { effectAllowed: "", setData: () => {} };
+/** A drag held over a row with the pointer at `clientY`, which jsdom's own drag event does not carry. */
+const dragOver = (row: HTMLElement, clientY: number) => {
+  const event = createEvent.dragOver(row);
+  Object.defineProperty(event, "clientY", { value: clientY });
+  fireEvent(row, event);
+};
+
+describe("the Queue page", () => {
+  it("draws a tile for each slot: the running starts, then the free ones", async () => {
+    await opened();
+    const tiles = [...document.querySelectorAll(".tile")];
+    expect(tiles).toHaveLength(5);
+    expect(tiles.map((tile) => tile.textContent)).toEqual([
+      "#7179 The Queue pageBuild · Frapp Devs Admin · Working",
+      "#7180 Agents pagePlan · Paul Personal · Starting",
+      "Free slot",
+      "Free slot",
+      "Free slot",
+    ]);
+    expect(document.title).toBe("Queue · Frapp Console");
+    // The sidebar's Queue row says this is where the page is.
+    expect(document.querySelector(".sbp a[aria-current]")?.textContent).toContain("Queue");
+  });
+
+  it("opens the agent's page from a tile once it has one, and is not a link before that", async () => {
+    await opened();
+    const [first, second] = [...document.querySelectorAll(".tile")];
+    expect(first?.querySelector("a")?.getAttribute("href")).toBe("/agents/abc");
+    expect(second?.querySelector("a")).toBeNull();
+  });
+
+  it("draws every tile running when more run than the setting now allows", async () => {
+    await opened({ ...QUEUE, atATime: 1 });
+    expect(document.querySelectorAll(".tile")).toHaveLength(2);
+    expect(screen.queryByText("Free slot")).toBeNull();
+  });
+
+  it("lists the line in order, each row naming its issue, kind and account, and linking to its issue", async () => {
+    await opened({ ...QUEUE, line: [waiting(11, 6), waiting(12, 7, { kind: "Build", account: "Frapp Devs Admin", words: "Needs your yes", href: "/inbox#card-4" })] });
+    expect(order()).toEqual([11, 12]);
+    expect(rowOf(11).textContent).toContain("#6 Issue 6Plan · Console chooses · Waiting for a free slot, number 1 in line. · Asked by octo-owner");
+    expect(rowOf(11).querySelector(".tt a")?.getAttribute("href")).toBe("/issues/6");
+    // A build waiting for its yes goes to its card.
+    expect(rowOf(12).querySelector(".tt a")?.getAttribute("href")).toBe("/inbox#card-4");
+    expect(screen.getByRole("link", { name: "Settings: At a time" }).getAttribute("href")).toBe("/settings#queue");
+  });
+
+  it("moves a row to the top with its button, which the first row does not have", async () => {
+    const { asked } = await opened();
+    expect(screen.queryByRole("button", { name: "Move to top: #6 Issue 6" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Move to top: #8 Issue 8" }));
+    await waitFor(() => expect(order()).toEqual([13, 11, 12]));
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/13/move to=top"]));
+    // The read after the write agrees, so the row stays where it was put.
+    await waitFor(() => expect(asked.filter((one) => one === "/queue.json")).toHaveLength(2));
+    expect(order()).toEqual([13, 11, 12]);
+  });
+
+  it("moves a row one place with the arrow keys on its grip, and sends nothing at either end", async () => {
+    const { asked } = await opened();
+    const grip = (id: number) => rowOf(id).querySelector(".grip") as HTMLElement;
+    fireEvent.keyDown(grip(11), { key: "ArrowUp" });
+    fireEvent.keyDown(grip(13), { key: "ArrowDown" });
+    fireEvent.keyDown(grip(11), { key: "ArrowDown" });
+    await waitFor(() => expect(order()).toEqual([12, 11, 13]));
+    fireEvent.keyDown(grip(11), { key: "ArrowDown" });
+    await waitFor(() => expect(order()).toEqual([12, 13, 11]));
+    fireEvent.keyDown(grip(11), { key: "ArrowUp" });
+    await waitFor(() => expect(order()).toEqual([12, 11, 13]));
+    expect(posts(asked)).toEqual(["POST /queue/11/move to=before&before=13", "POST /queue/11/move to=end", "POST /queue/11/move to=before&before=13"]);
+  });
+
+  it("moves a dragged row above the row it is dropped on, or under it from that row's lower half", async () => {
+    const { asked } = await opened();
+    // jsdom lays nothing out: every row's box is at 0 with no height, so a pointer at 0 is its upper half and one below is its lower.
+    fireEvent.dragStart(rowOf(13), { dataTransfer });
+    dragOver(rowOf(11), 0);
+    expect(rowOf(11).className).toContain("above");
+    expect(rowOf(13).className).toContain("lift");
+    fireEvent.drop(rowOf(11));
+    await waitFor(() => expect(order()).toEqual([13, 11, 12]));
+
+    fireEvent.dragStart(rowOf(13), { dataTransfer });
+    dragOver(rowOf(11), 4);
+    expect(rowOf(11).className).toContain("under");
+    fireEvent.drop(rowOf(11));
+    await waitFor(() => expect(order()).toEqual([11, 13, 12]));
+
+    // Under the last row is the end of the line.
+    fireEvent.dragStart(rowOf(11), { dataTransfer });
+    dragOver(rowOf(12), 4);
+    fireEvent.drop(rowOf(12));
+    await waitFor(() => expect(order()).toEqual([13, 12, 11]));
+    expect(posts(asked)).toEqual(["POST /queue/13/move to=before&before=11", "POST /queue/13/move to=before&before=12", "POST /queue/11/move to=end"]);
+
+    // Dropped where it already is, or on itself: nothing is sent.
+    fireEvent.dragStart(rowOf(13), { dataTransfer });
+    dragOver(rowOf(12), 0);
+    fireEvent.drop(rowOf(12));
+    fireEvent.dragStart(rowOf(13), { dataTransfer });
+    dragOver(rowOf(13), 4);
+    fireEvent.drop(rowOf(13));
+    fireEvent.dragEnd(rowOf(13));
+    expect(rowOf(13).className).not.toContain("lift");
+    expect(posts(asked)).toHaveLength(3);
+  });
+
+  it("puts the line back and says why when a move is refused", async () => {
+    await opened(QUEUE, "/queue", { status: 403, problem: "Only the owner reorders the line." });
+    fireEvent.click(screen.getByRole("button", { name: "Move to top: #8 Issue 8" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not moved. Only the owner reorders the line.");
+    expect(order()).toEqual([11, 12, 13]);
+  });
+
+  it("removes a row", async () => {
+    const { asked } = await opened();
+    fireEvent.click(screen.getByRole("button", { name: "Remove: #7 Issue 7" }));
+    await waitFor(() => expect(order()).toEqual([11, 13]));
+    expect(posts(asked)).toEqual(["POST /queue/12/cancel"]);
+  });
+
+  it("keeps a row whose removal the console refuses, and says why", async () => {
+    await opened(QUEUE, "/queue", { status: 409, problem: "That start is no longer waiting in line." });
+    fireEvent.click(screen.getByRole("button", { name: "Remove: #7 Issue 7" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not removed. That start is no longer waiting in line.");
+    expect(order()).toEqual([11, 12, 13]);
+  });
+
+  it("shows anyone but the owner the line with no grip and no Move to top, and Remove only on their own rows", async () => {
+    await opened({ ...QUEUE, owner: false, line: [waiting(11, 6, { mayMove: false, mayRemove: false }), waiting(12, 7, { mayMove: false })] });
+    expect(document.querySelectorAll(".grip")).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /Move to top/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Remove/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Remove: #7 Issue 7"]);
+    expect(rowOf(11).getAttribute("draggable")).toBe("false");
+    // A drag that starts anyway moves nothing.
+    fireEvent.dragStart(rowOf(11), { dataTransfer });
+    expect(rowOf(11).className).not.toContain("lift");
+  });
+
+  it("marks the row or the tile a start landed on", async () => {
+    await opened(QUEUE, "/queue?row=12");
+    expect(rowOf(12).className).toContain("hit");
+    expect(rowOf(11).className).not.toContain("hit");
+    expect(document.querySelectorAll(".tile.hit")).toHaveLength(0);
+  });
+
+  it("marks the tile when the start went at once", async () => {
+    await opened(QUEUE, "/queue?row=8");
+    expect([...document.querySelectorAll(".tile.hit")].map((tile) => tile.getAttribute("data-row"))).toEqual(["8"]);
+  });
+
+  it("draws no Waiting section while nothing waits", async () => {
+    await opened({ ...QUEUE, line: [] });
+    expect(screen.queryByRole("region", { name: "Waiting" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Running" })).toBeTruthy();
+  });
+
+  it("reads the line again when a plan or an agent changes, with no reload", async () => {
+    const { asked, stream, reads } = await opened();
+    reads["/queue.json"] = { ...QUEUE, line: [waiting(13, 8)] };
+    act(() => stream.send("changed", { areas: ["plans"] }));
+    await waitFor(() => expect(order()).toEqual([13]));
+    expect(asked.filter((one) => one === "/queue.json")).toHaveLength(2);
+    // What the Queue does not show changes nothing here.
+    act(() => stream.send("changed", { areas: ["playbook"] }));
+    expect(asked.filter((one) => one === "/queue.json")).toHaveLength(2);
+  });
+
+  it("says so when the console does not answer", async () => {
+    answer({ "/shell.json": SHELL });
+    liveStream();
+    drawApp("/queue");
+    expect((await screen.findByRole("alert")).textContent).toBe("The console did not answer. Open the page again.");
+    expect(screen.queryByRole("region", { name: "Running" })).toBeNull();
+  });
+});

@@ -10,12 +10,14 @@ interface ButtonProps {
   quiet?: boolean;
   type?: "button" | "submit";
   disabled?: boolean;
+  /** Its name for a screen reader when the same words are on many rows: the words, then which row. */
+  label?: string;
 }
 
 /** A button that does something on this page. Its label names what. */
-export function Button({ children, onPress, quiet = false, type = "button", disabled = false }: ButtonProps) {
+export function Button({ children, onPress, quiet = false, type = "button", disabled = false, label }: ButtonProps) {
   return (
-    <button type={type} className={`btn${quiet ? " gh" : ""}`} onClick={onPress} disabled={disabled}>
+    <button type={type} className={`btn${quiet ? " gh" : ""}`} onClick={onPress} disabled={disabled} aria-label={label}>
       {children}
     </button>
   );

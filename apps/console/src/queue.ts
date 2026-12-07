@@ -110,7 +110,7 @@ export interface Queue {
 }
 
 /** "Waiting for a free slot, number 2 in line.": the one sentence for a waiting row. */
-export const waitingWords = (place: number) => `Waiting for a free slot, number ${place} in line.`;
+const waitingWords = (place: number) => `Waiting for a free slot, number ${place} in line.`;
 
 /** What a row of the line says of itself, wherever it is drawn: the Queue page and an issue's page. */
 export const rowWords = (row: Pick<QueueRow, "state" | "place">) =>

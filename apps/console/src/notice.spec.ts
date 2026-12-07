@@ -60,15 +60,17 @@ describe("the notice codes", () => {
     const db = await testDatabase();
     open.push(db);
     await db.query(
-      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Burner Account', 'plan', 6948, $1, $2, 'started')",
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Burner Account', 'investigate', 6948, $1, $2, 'started')",
       [OWNER.id, OWNER.login],
     );
-    expect(await noticeOf(db, new URLSearchParams("done=started&start=1"))).toEqual({
+    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=1"))).toEqual({
       kind: "ok",
-      words: "Started a plan agent on #6948 in Burner Account",
+      words: "Investigating #6948 in Burner Account",
       link: { href: "/issues/6948", text: "#6948" },
     });
-    expect(await noticeOf(db, new URLSearchParams("done=started&start=99"))).toEqual({ kind: "ok", words: "Started an agent" });
+    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=99"))).toEqual({ kind: "ok", words: "An agent" });
+    // A plan or a build lands on its row of the Queue (#7179): its old code draws no line.
+    expect(await noticeOf(db, new URLSearchParams("done=started&start=1"))).toBeNull();
   });
 
   it("draw one line with its symbol, its words escaped and the thing as a link, and a close mark", () => {
@@ -235,7 +237,6 @@ describe("every POST route a person presses", () => {
     { name: "fix a pull request's conflicts", path: "/pulls/5/fix", form: { back: "/pulls" }, code: "fix_started" },
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },
     { name: "start a test agent", path: "/settings/accounts/test", form: { label: "Account A" }, code: "test_started" },
-    { name: "start an agent on an issue", path: "/issues/2/start", form: { kind: "plan", account: `${OWNER.id}:Account A` }, code: "started" },
     { name: "answer a card", path: "/inbox/1/answer", form: { option: "2" }, code: "answered" },
     { name: "mark a gap granted", path: `/inbox/gaps/${ids.gap}/granted`, form: {}, code: "granted" },
     { name: "mark an account at its limit", path: LIMIT_PATH, form: { label: "Account A", hours: "1" }, code: "limit_marked" },
@@ -288,17 +289,17 @@ describe("every POST route a person presses", () => {
 });
 
 describe("a start pressed on the Roadmap (#7068)", () => {
-  it("comes back to the Roadmap view it was pressed on, through the confirm when an agent is live", async () => {
+  it("lands on its row of the Queue (#7179), through the confirm when an agent is live", async () => {
     const { post } = await desk();
     const started = await post("/issues/3/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap?tab=quiet" });
     expect(started.status).toBe(303);
-    expect(started.location).toMatch(/^\/roadmap\?tab=quiet&done=started&start=\d+$/);
+    expect(started.location).toMatch(/^\/queue\?row=\d+$/);
     // An agent is live on #1: the issue's page asks first, and the start it sends again still carries where to come back to.
     const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap" });
     expect(asked.status).toBe(409);
     expect(asked.html).toContain('name="back" value="/roadmap"');
     const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap", again: "1" });
-    expect(confirmed.location).toMatch(/^\/roadmap\?done=started&start=\d+$/);
+    expect(confirmed.location).toMatch(/^\/queue\?row=\d+$/);
   });
 });
 
