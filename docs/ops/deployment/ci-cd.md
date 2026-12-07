@@ -262,7 +262,7 @@ The 67 failures are counted from the Actions API; the `MODULE_NOT_FOUND` cause w
 runtime logs on two sampled dates in that window (`colorjs.io` on 08-18, `zod` on 08-21) rather than
 on all 67.
 
-Two consequences worth carrying:
+Three consequences worth carrying:
 
 - **The Dockerfile now copies each workspace package's `node_modules/`**, and `prod-deps` `mkdir -p`s
   every tree the runner copies. The guard has to run in both directions: a dependency that hoists to
@@ -274,6 +274,9 @@ Two consequences worth carrying:
   no secret is needed, because `/health` answers `200` without a working database ([Health Check](api-process.md#health-check)). Read the
   count off that array rather than from here: a total typed into prose has no mechanism to keep it
   true, and this sentence has already been wrong once for that reason.
+- **A refused cache write doesn't fail the job.** The build exports its layers to the GitHub
+  Actions cache with `ignore-error=true`, so a write GitHub refuses after a good build is a warning
+  (#6823: one dropped #6819 from the merge queue). A failed build still fails the step.
 
 **What this gate can't see:** the deploy job's own build of the merged commit, and whether that revision starts on Cloud Run with the real secrets. `deploy-staging.yml` builds and deploys after the merge and checks the new revision before it takes traffic ([Deploy verification](#deploy-verification)), and alerts when it fails. It can't gate a merge, because it runs after one; building the same Dockerfile here is what can. (Until #5228 that build was Render's.)
 
