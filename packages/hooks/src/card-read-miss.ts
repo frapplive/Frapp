@@ -20,8 +20,9 @@ const CHAPTER_CONTEXT_MISMATCH = "chapter.context.mismatch";
  *
  * The one 403 that is not an answer is `chapter.context.mismatch`: the
  * request's chapter and the session's disagree, which clears once the client
- * catches up with a chapter switch. It throws, and keeps the query's
- * retry and its error line.
+ * catches up with a chapter switch. It throws and keeps its error line; the
+ * default query retry doesn't repeat a 403 on web or mobile
+ * (`spec/ui/resilience/api-retry.md` § Reads).
  */
 export function isCardReadMiss(error: unknown): boolean {
   const status = statusOf(error);

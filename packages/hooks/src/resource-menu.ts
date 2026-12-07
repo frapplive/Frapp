@@ -1,0 +1,238 @@
+import {
+  canSetDocumentAccess,
+  driveLink,
+  isDriveFolderCopy,
+  isMinutesDocument,
+  mayMoveDocument,
+  mayRenameDocument,
+  mayUploadNewVersion,
+} from "./document-library";
+
+/**
+ * The one menu on a file or a folder in Resources (cutover 3C, #6453; board
+ * R4Menus, with R4Levels for who may do what): web's right click and More
+ * button open it, and so does a long press on the phone, whose rows carry
+ * no More button (Paul's picks, 2026-11-28). "Only what they may do is
+ * listed. Nothing is greyed out."
+ *
+ * One rule decides the rows, in the board's order, from three things: what
+ * the item is, where it came from (Google Drive owns the name and place of
+ * what it synced), and the member's level in its folder
+ * (`chapter-docs.md` § Folder levels). The API decides again on every
+ * action; this only keeps a row off the menu that it would refuse.
+ *
+ * Not on a folder's menu, though R4Menus draws it on one made in Frapp:
+ * Move. Folders don't nest on the server and no route moves one
+ * (§ Folder levels, "Not built here"; #7308).
+ */
+
+export type ResourceMenuAction =
+  | "open"
+  | "open-in-drive"
+  | "download"
+  | "copy-link"
+  | "details"
+  | "new-version"
+  | "new-folder"
+  | "upload-here"
+  | "rename"
+  | "move"
+  | "pin"
+  | "unpin"
+  | "access"
+  | "delete";
+
+export type ResourceMenuRow = {
+  action: ResourceMenuAction;
+  label: string;
+  /** Delete: drawn as the menu's dangerous row, and asks first. */
+  destructive?: true;
+};
+
+/** A member's level in a folder, as `my_level` says it. */
+export type FolderLevel = "view" | "edit" | "manage";
+
+/** What the member holds chapter-wide, from their permissions. */
+export type ResourceViewer = {
+  userId: string | null;
+  /** `chapter_docs:manage` (the President's `*` included). */
+  manages: boolean;
+  /** `chapter_docs:upload`. */
+  uploads: boolean;
+};
+
+/** The fields of a `GET /v1/documents` row the menu reads. */
+export type ResourceMenuDocument = {
+  uploaded_by?: string | null;
+  folder?: string | null;
+  pinned_at?: string | null;
+  meeting_id?: string | null;
+  drive_file_id?: string | null;
+  drive_link_status?: string | null;
+  drive_url?: string | null;
+};
+
+/** The fields of a `GET /v1/documents/folders` row the menu reads. */
+export type ResourceMenuFolder = {
+  name: string;
+  pinned_at?: string | null;
+  drive_folder_id?: string | null;
+  my_level: FolderLevel;
+  my_can_add: boolean;
+};
+
+const LABELS: Record<ResourceMenuAction, string> = {
+  open: "Open",
+  "open-in-drive": "Open in Google Drive",
+  download: "Download",
+  "copy-link": "Copy link",
+  details: "Details",
+  "new-version": "Upload a new version",
+  "new-folder": "New folder",
+  "upload-here": "Upload here",
+  rename: "Rename",
+  move: "Move",
+  pin: "Pin for the chapter",
+  unpin: "Unpin for the chapter",
+  // On a file. A folder's says "Who can see and edit" (below).
+  access: "Who can see",
+  delete: "Delete",
+};
+
+/** A folder's lists set more than who sees it (R4Menus, R4Access). */
+export const FOLDER_ACCESS_LABEL = "Who can see and edit";
+
+function row(
+  action: ResourceMenuAction,
+  label = LABELS[action],
+): ResourceMenuRow {
+  return action === "delete"
+    ? { action, label, destructive: true }
+    : { action, label };
+}
+
+/**
+ * A member's level on a file: its folder's (§ Folder levels, "A file's
+ * level is its folder's"). The top level has no folder to hold a level in,
+ * so a file there is managed by `chapter_docs:manage` alone, and so is one
+ * whose folder this member can't see (their own upload, left in a folder
+ * whose list later dropped them): `folder` is null for both.
+ */
+export function fileLevel(
+  folder: Pick<ResourceMenuFolder, "my_level"> | null | undefined,
+  viewer: Pick<ResourceViewer, "manages">,
+): FolderLevel {
+  if (viewer.manages) return "manage";
+  return folder?.my_level ?? "view";
+}
+
+/**
+ * A file's menu. `folder` is the row of the folder the file is in, null at
+ * the top level or when the member can't see it; `folders` is every folder
+ * the member has, null until they load (no Move until then,
+ * `mayMoveDocument`).
+ *
+ * Minutes are no file: they open as minutes and are changed, shared and
+ * deleted from there, so their row offers Open and Copy link, and, to
+ * whoever may, Move (the API refiles a minutes row like any other) and the
+ * pin.
+ */
+export function fileMenu(
+  doc: ResourceMenuDocument,
+  {
+    folder,
+    folders,
+    viewer,
+  }: {
+    folder: ResourceMenuFolder | null;
+    folders: readonly { name: string; my_can_add?: boolean }[] | null;
+    viewer: ResourceViewer;
+  },
+): ResourceMenuRow[] {
+  const level = fileLevel(folder, viewer);
+  // Can edit covers anyone's file in the folder, as `chapter_docs:manage`
+  // did chapter-wide: the shared rules take either as `manages`.
+  const edits = level !== "view";
+  const minutes = isMinutesDocument({ meeting_id: doc.meeting_id });
+  const rows: ResourceMenuRow[] = [row("open")];
+
+  if (!minutes) {
+    if (driveLink(doc)) rows.push(row("open-in-drive"));
+    rows.push(row("download"));
+  }
+  rows.push(row("copy-link"));
+  if (!minutes) rows.push(row("details"));
+
+  if (
+    mayUploadNewVersion(doc, viewer.userId, {
+      uploads: viewer.uploads,
+      manages: edits,
+    })
+  ) {
+    rows.push(row("new-version"));
+  }
+  if (mayRenameDocument(doc, viewer.userId, { manages: edits })) {
+    rows.push(row("rename"));
+  }
+  // Someone moving a file only by their level in its folder also needs to
+  // be able to add a file where it lands (`checkedMove` in the API): the
+  // top level and a new folder take Upload documents, another folder takes
+  // Can edit there. Its uploader and `chapter_docs:manage` need neither.
+  const own = !!viewer.userId && doc.uploaded_by === viewer.userId;
+  const somewhereToPut =
+    viewer.manages ||
+    own ||
+    viewer.uploads ||
+    (folders ?? []).some(
+      (other) => other.name !== doc.folder && other.my_can_add === true,
+    );
+  if (
+    somewhereToPut &&
+    mayMoveDocument(doc, viewer.userId, { manages: edits, folders })
+  ) {
+    rows.push(row("move"));
+  }
+  if (level === "manage") rows.push(row(doc.pinned_at ? "unpin" : "pin"));
+  if (
+    canSetDocumentAccess(doc, viewer.userId, {
+      manages: level === "manage",
+      uploads: viewer.uploads,
+    })
+  ) {
+    rows.push(row("access"));
+  }
+  // Delete takes Can edit and is never the uploader's own; a copy from the
+  // connected Drive folder is deleted in Drive. A file added by its Drive
+  // link is deleted here, which unlinks it (§ Google Drive file by link).
+  if (edits && !minutes && !isDriveFolderCopy(doc)) rows.push(row("delete"));
+  return rows;
+}
+
+/**
+ * A folder's menu. `folder` is null for the "…" row
+ * (`@repo/hooks/resources-browse`), which is no folder and only opens.
+ *
+ * A folder from Google Drive keeps Drive's name and place and takes no
+ * folder made inside it (the API answers 409 to each), so it offers no
+ * Rename, Delete or New folder at any level.
+ */
+export function folderMenu(
+  folder: ResourceMenuFolder | null,
+): ResourceMenuRow[] {
+  const rows: ResourceMenuRow[] = [row("open")];
+  if (folder === null) return rows;
+  const drive = !!folder.drive_folder_id;
+  const manages = folder.my_level === "manage";
+
+  if (drive) rows.push(row("open-in-drive"));
+  rows.push(row("copy-link"));
+  if (folder.my_can_add && !drive) rows.push(row("new-folder"));
+  if (folder.my_can_add) rows.push(row("upload-here"));
+  if (manages && !drive) rows.push(row("rename"));
+  if (manages) {
+    rows.push(row(folder.pinned_at ? "unpin" : "pin"));
+    rows.push(row("access", FOLDER_ACCESS_LABEL));
+  }
+  if (manages && !drive) rows.push(row("delete"));
+  return rows;
+}

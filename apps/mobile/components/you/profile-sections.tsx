@@ -124,7 +124,7 @@ export function ProfileHead({
         <Pressable
           accessibilityRole="button"
           accessibilityHint="Edits your profile"
-          onPress={() => onEdit("displayName")}
+          onPress={() => onEdit("firstName")}
           hitSlop={8}
           style={({ pressed }) => (pressed ? styles.pressed : null)}
         >

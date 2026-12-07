@@ -886,6 +886,29 @@ export function mayRenameDocument(
 }
 
 /**
+ * Whether `userId` may set who can see this file (#3642 piece 1): whoever
+ * uploaded it, or a member who manages documents (Can manage in its folder
+ * since #6605, `chapter-docs.md` § Folder levels). A Drive copy has no
+ * uploader in that sense. The uploader also needs Upload documents, which
+ * the field's choices are read with, so the control isn't offered to
+ * someone whose list can't load. Never minutes, which are seen by who
+ * their meeting invites, set on the event (#5949).
+ */
+export function canSetDocumentAccess(
+  doc: {
+    uploaded_by?: string | null;
+    drive_file_id?: string | null;
+    meeting_id?: string | null;
+  },
+  userId: string | null,
+  { manages, uploads }: { manages: boolean; uploads: boolean },
+): boolean {
+  if (isMinutesDocument({ meeting_id: doc.meeting_id })) return false;
+  if (manages) return true;
+  return uploads && !!userId && doc.uploaded_by === userId && !isDriveCopy(doc);
+}
+
+/**
  * Where a Drive file is renamed (#5563), said in its menu in place of
  * Rename, the way a Drive folder's ⋯ says it (`drive-folder-panel.tsx`).
  * The item opens the file in Drive.

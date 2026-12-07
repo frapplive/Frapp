@@ -62,10 +62,10 @@ describe("STORE_LISTING_URLS", () => {
 });
 
 describe("installUrls (#6487)", () => {
-  it("installs the store app from its listings, and Frapp Staging from TestFlight", () => {
+  it("installs the store app from its listings, and keeps Frapp Staging's links out of code", () => {
     expect(PRODUCTION_NATIVE_APP.installUrls).toEqual(STORE_LISTING_URLS);
     expect(STAGING_NATIVE_APP.installUrls).toEqual({
-      ios: "https://testflight.apple.com/join/9GW4bxcS",
+      ios: null,
       android: null,
     });
   });

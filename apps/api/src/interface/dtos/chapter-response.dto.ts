@@ -126,14 +126,24 @@ export class CurrentChapterResponseDto {
       'Signed URL for the chapter logo, or null when none is set or signing failed. Computed, not a column.',
   })
   logo_url: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The chapter's organization as the national directory names it (`chapter_directory.org_name`), or null for a chapter not created from the directory or when the lookup failed. Keys the organization's colors in the accent pickers, which the chapter's own name stops doing once it is renamed (#3372). Computed, not a column.",
+  })
+  org_name: string | null;
 }
 
 /**
- * The member-safe chapter projection without the signed `logo_url`, as each
+ * The member-safe chapter projection without the computed `logo_url` and
+ * `org_name`, as each
  * `GET /v1/chapters` entry embeds it.
  */
 export class ChapterMemberViewDto extends OmitType(CurrentChapterResponseDto, [
   'logo_url',
+  'org_name',
 ] as const) {}
 
 /**
@@ -337,7 +347,10 @@ export type ChapterResponseDtoMissingFields = AssertNever<
  * @driftguard
  */
 export type ChapterResponseDtoExtraFields = AssertNever<
-  Exclude<keyof CurrentChapterResponseDto, ChapterMemberViewField | 'logo_url'>
+  Exclude<
+    keyof CurrentChapterResponseDto,
+    ChapterMemberViewField | 'logo_url' | 'org_name'
+  >
 >;
 
 /**

@@ -4,7 +4,7 @@ import type { Socket } from "node:net";
 /** How long a stopping process gives the calls in flight. Under systemd's TimeoutStopSec (20 s, console.service). */
 export const DRAIN_MS = 8_000;
 
-/** Work a request started and did not wait for (an @Claude's start, hub-http.ts), which a stopping process lets finish. */
+/** Work a request started and did not wait for, which a stopping process lets finish. */
 const behind = new Set<Promise<unknown>>();
 
 /**

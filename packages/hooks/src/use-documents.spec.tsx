@@ -4,6 +4,8 @@ import { QueryClient } from "@tanstack/react-query";
 import {
   useConfirmDocumentUpload,
   useCreateDocumentFolder,
+  useMoveDocuments,
+  useSetFolderLevels,
   useDeleteDocumentFolder,
   useRequestDocumentUploadUrl,
   useRequestDocumentVersionUploadUrl,
@@ -19,6 +21,7 @@ import {
   withStar,
   documentAccessChoices,
 } from "./use-documents";
+import { documentRow, folderRow } from "./resources-fixtures";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const createWrapper = (queryClient: QueryClient, mockClient: unknown) =>
@@ -571,6 +574,130 @@ describe("document folder mutations", () => {
 
     await waitFor(() =>
       expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true),
+    );
+  });
+
+  it("makes a folder inside another with inside_folder_id (#6605)", async () => {
+    const made = folderRow("Rush / Flyers");
+    const mockPost = vi.fn().mockResolvedValue({ data: made, error: null });
+    const { result } = renderHook(() => useCreateDocumentFolder(), {
+      wrapper: chapterWrapper({ POST: mockPost }),
+    });
+
+    await expect(
+      result.current.mutateAsync({
+        name: "Flyers",
+        inside_folder_id: "f-rush",
+      }),
+    ).resolves.toBe(made);
+
+    expect(mockPost).toHaveBeenCalledWith("/v1/documents/folders", {
+      body: { name: "Flyers", inside_folder_id: "f-rush" },
+    });
+  });
+
+  it("moves files through POST /v1/documents/move and re-reads the chapter's lists", async () => {
+    const moved = [documentRow("Flyer", { folder: "Rush" })];
+    const listKey = ["documents", "chap-1", "list", undefined, undefined];
+    queryClient.setQueryData(listKey, [documentRow("Flyer")]);
+    const mockPost = vi.fn().mockResolvedValue({ data: moved, error: null });
+    const { result } = renderHook(() => useMoveDocuments(), {
+      wrapper: chapterWrapper({ POST: mockPost }),
+    });
+
+    await expect(
+      result.current.mutateAsync({
+        document_ids: ["d-1", "d-2"],
+        folder: "Rush",
+      }),
+    ).resolves.toBe(moved);
+    // `null` is the top level, sent as is.
+    await result.current.mutateAsync({ document_ids: ["d-1"], folder: null });
+
+    expect(mockPost).toHaveBeenNthCalledWith(1, "/v1/documents/move", {
+      body: { document_ids: ["d-1", "d-2"], folder: "Rush" },
+    });
+    expect(mockPost).toHaveBeenNthCalledWith(2, "/v1/documents/move", {
+      body: { document_ids: ["d-1"], folder: null },
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryState(listKey)?.isInvalidated).toBe(true),
+    );
+  });
+
+  it("rejects with the API's refusal when one file may not move", async () => {
+    const refusal = { statusCode: 409, message: "Move it in Google Drive" };
+    const mockPost = vi.fn().mockResolvedValue({ data: null, error: refusal });
+    const { result } = renderHook(() => useMoveDocuments(), {
+      wrapper: chapterWrapper({ POST: mockPost }),
+    });
+
+    await expect(
+      result.current.mutateAsync({ document_ids: ["d-1"], folder: "Rush" }),
+    ).rejects.toBe(refusal);
+  });
+
+  it("saves a folder's three lists through PUT /v1/documents/folders/{id}/access (#6605)", async () => {
+    const saved = {
+      folder: folderRow("Rush", {
+        who_can_see: ["tier:officers"],
+        can_edit: ["role:rush-chair"],
+        can_manage: ["tier:officers"],
+        my_level: "manage" as const,
+      }),
+      folders_inside_changed: 6,
+      folders_inside_kept: 2,
+    };
+    const folderKey = ["documents", "chap-1", "folders"];
+    queryClient.setQueryData(folderKey, []);
+    const mockPut = vi.fn().mockResolvedValue({ data: saved, error: null });
+    const { result } = renderHook(() => useSetFolderLevels(), {
+      wrapper: chapterWrapper({ PUT: mockPut }),
+    });
+
+    await expect(
+      result.current.mutateAsync({
+        id: "f-rush",
+        who_can_see: ["tier:officers"],
+        can_edit: ["role:rush-chair"],
+        can_manage: ["tier:officers"],
+        include_folders_inside: true,
+      }),
+    ).resolves.toBe(saved);
+
+    expect(mockPut).toHaveBeenCalledWith("/v1/documents/folders/{id}/access", {
+      params: { path: { id: "f-rush" } },
+      body: {
+        who_can_see: ["tier:officers"],
+        can_edit: ["role:rush-chair"],
+        can_manage: ["tier:officers"],
+        include_folders_inside: true,
+      },
+    });
+    await waitFor(() =>
+      expect(queryClient.getQueryState(folderKey)?.isInvalidated).toBe(true),
+    );
+  });
+
+  it("re-reads the folders after a refused save, whose lists had changed", async () => {
+    const refusal = { statusCode: 409, message: "These lists changed" };
+    const folderKey = ["documents", "chap-1", "folders"];
+    queryClient.setQueryData(folderKey, []);
+    const mockPut = vi.fn().mockResolvedValue({ data: null, error: refusal });
+    const { result } = renderHook(() => useSetFolderLevels(), {
+      wrapper: chapterWrapper({ PUT: mockPut }),
+    });
+
+    await expect(
+      result.current.mutateAsync({
+        id: "f-rush",
+        who_can_see: null,
+        can_edit: [],
+        can_manage: [],
+      }),
+    ).rejects.toBe(refusal);
+    await waitFor(() =>
+      expect(queryClient.getQueryState(folderKey)?.isInvalidated).toBe(true),
     );
   });
 });

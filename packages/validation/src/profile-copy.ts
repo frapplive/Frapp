@@ -12,6 +12,10 @@ import { GRADUATION_YEAR_MIN } from "./field-limits";
  */
 export const PROFILE_FIELD_COPY = {
   displayName: { label: "Name", placeholder: "First and last name" },
+  // The name as two fields (2026-12-07): fraternal order sorts by last name,
+  // and the name every surface shows is the two joined.
+  firstName: { label: "First name" },
+  lastName: { label: "Last name" },
   major: {
     label: "Major",
     placeholder: "e.g. Mechanical Engineering",

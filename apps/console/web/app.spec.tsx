@@ -39,7 +39,7 @@ describe("the sidebar", () => {
     const places = [...document.querySelectorAll(".sbp a")].map((row) => [row.querySelector(".el")?.textContent, row.getAttribute("href")]);
     expect(places).toEqual([
       ["Inbox", "/inbox"],
-      ["Queue", "/settings/accounts"],
+      ["Queue", "/queue"],
       ["Roadmap", "/roadmap"],
       ["Pull requests", "/pulls"],
       ["Metrics", "/metrics"],

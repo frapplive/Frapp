@@ -85,7 +85,7 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "tool_keys",
   // Ten minutes of one-time values for forms (once.ts): nothing to bring back.
   "form_once",
-  // How far each person has read the Hub (hub.ts `markRead`): without it a restored console counts a day back, and opening a channel sets it again.
+  // How far each person had read the Hub, written by its page until that went (#7179): nothing reads it now.
   "hub_reads",
   // Up to 31 days of uptime checks, about 140,000 rows (uptime.ts): a restored console starts its strips again.
   "uptime_checks",

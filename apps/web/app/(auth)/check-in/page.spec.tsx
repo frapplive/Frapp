@@ -53,11 +53,7 @@ vi.mock("@/components/auth/signed-in-as", () => ({
 }));
 
 import CheckInPage from "./page";
-import {
-  PRODUCTION_NATIVE_APP,
-  STAGING_NATIVE_APP,
-  STAGING_TESTFLIGHT_URL,
-} from "@repo/validation";
+import { PRODUCTION_NATIVE_APP, STAGING_NATIVE_APP } from "@repo/validation";
 
 type Geo = Pick<Geolocation, "getCurrentPosition">;
 
@@ -152,12 +148,11 @@ describe("web check-in link page", () => {
     expect(open.getAttribute("href")).toBe(
       "frapp-staging://check-in?event=ev-1&t=tok-abc",
     );
-    // Its own TestFlight link (#6487), never the store app's listing.
+    // With no link set for staging, no Get link: never the store app's
+    // listing (#6487).
     expect(
-      screen
-        .getByRole("link", { name: "Get Frapp Staging" })
-        .getAttribute("href"),
-    ).toBe(STAGING_TESTFLIGHT_URL);
+      screen.queryByRole("link", { name: "Get Frapp Staging" }),
+    ).toBeNull();
   });
 
   it("offers Frapp Staging's install link once one is set (2026-11-19)", async () => {

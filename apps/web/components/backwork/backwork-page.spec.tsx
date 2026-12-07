@@ -2178,9 +2178,10 @@ describe("BackworkPage zip download", () => {
 
   it("won't zip more than 50 files", async () => {
     resourcesQuery.data = library(51);
-    const user = userEvent.setup();
     render(<BackworkPage />);
-    await user.type(screen.getByLabelText("Search backwork"), "homework");
+    // One change, not a keystroke each: typing re-rendered 51 rows per letter
+    // and crossed the 5 s timeout under load (#5253).
+    fireEvent.change(screen.getByLabelText("Search backwork"), { target: { value: "homework" } });
 
     const button = await screen.findByRole("button", {
       name: "Narrow the list to 50 files or fewer to download a zip",

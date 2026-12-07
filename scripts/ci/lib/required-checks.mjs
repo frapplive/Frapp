@@ -29,13 +29,15 @@ export const CI_CHECKS = [
   // (Deno fmt, lint, check and test over `supabase/functions/`).
   "lint-and-typecheck",
   // `docker build -f apps/api/Dockerfile .` — the API image compile path.
+  // Skipped on a PR whose every file is outside what it reads (`changes.api`, #7326).
   "api-docker-build",
   // API Jest suites: `test`, `test:e2e` and `test:ai-evals`, all three run
   // whenever the job does (`.github/workflows/ci.yml`). Not unit tests alone.
   // Skipped on a PR whose every file is outside what it reads (`changes.api`).
   "api-tests",
   // openapi.json + api-sdk freshness, and oasdiff compatibility with every
-  // shipped mobile build in apps/mobile/store/shipped-builds.json.
+  // shipped mobile build in apps/mobile/store/shipped-builds.json. Skipped on a
+  // PR outside `changes.api`, whose `api_reads` lists that registry (#7326).
   "api-contract-check",
   // Migration filename + promotion/rollback doc validation.
   "migration-safety",
@@ -76,6 +78,7 @@ export const CI_CHECKS = [
   // supabase/seed/chapter_directory.csv: canonical #RRGGBB colors, real
   // archetypes, no duplicate natural keys (#840). Blocking because the accent
   // engine turns a malformed hex into a plausible wrong color, not an error.
+  // Skipped on a PR outside the `pglite` filter, which lists the seed (#7326).
   // ROLLOUT: same caveat as secret-scan.
   "chapter-directory-seed",
   // apps/web + packages/hooks and chat-core, the only suite covering

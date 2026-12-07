@@ -1729,9 +1729,7 @@ describe("DocumentsPage delete confirmation", () => {
 
     await user.click(deleteButton());
 
-    const dialog = await screen
-      .findByRole("alertdialog")
-      .catch(() => screen.getByRole("dialog"));
+    const dialog = await screen.findByRole("dialog");
     expect(
       within(dialog).getByRole("button", { name: /delete document/i }),
     ).toBeInTheDocument();
@@ -1748,9 +1746,7 @@ describe("DocumentsPage delete confirmation", () => {
     render(<DocumentsPage />);
 
     await user.click(deleteButton());
-    const dialog = await screen
-      .findByRole("alertdialog")
-      .catch(() => screen.getByRole("dialog"));
+    const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: /cancel/i }));
 
     await waitFor(() =>
@@ -2375,9 +2371,7 @@ describe("DocumentsPage folder management (#791)", () => {
       screen.getByRole("button", { name: /delete folder governance/i }),
     );
 
-    const dialog = await screen
-      .findByRole("alertdialog")
-      .catch(() => screen.getByRole("dialog"));
+    const dialog = await screen.findByRole("dialog");
     expect(nativeConfirm).not.toHaveBeenCalled();
     // The server moves them to root — saying "cannot be undone" here would be
     // a false claim about the member's files.
@@ -2405,9 +2399,7 @@ describe("DocumentsPage folder management (#791)", () => {
     await user.click(
       screen.getByRole("button", { name: /delete folder governance/i }),
     );
-    const dialog = await screen
-      .findByRole("alertdialog")
-      .catch(() => screen.getByRole("dialog"));
+    const dialog = await screen.findByRole("dialog");
     await user.click(
       within(dialog).getByRole("button", { name: /delete folder/i }),
     );

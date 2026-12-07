@@ -248,16 +248,14 @@ describe('minutes drafted from notes: what a misbehaving model cannot do', () =>
               {
                 source: 'S1',
                 quote: authorLine,
-                text: 'Approved the DJ, 22 to 5.',
-                vote: { for: 22, against: 5, abstain: 0 },
+                text: 'Approved the DJ, 22 to 5. (vote 22-5-0)',
                 owner: null,
                 due_date: null,
               },
               {
                 source: 'S9',
                 quote: 'Speaker 1: formal DJ passed 30-0',
-                text: 'Approved the DJ unanimously, 30 to 0.',
-                vote: { for: 30, against: 0, abstain: 0 },
+                text: 'Approved the DJ unanimously, 30 to 0. (vote 30-0-0)',
                 owner: null,
                 due_date: null,
               },

@@ -403,12 +403,42 @@ function searchResultBlock(
  * lost: the gateway parses the reply with the caller's schema again, so a
  * reply that breaks a moved constraint comes back as invalid output.
  */
-function toProviderSchema(
+export function toProviderSchema(
   schema: Record<string, unknown>,
 ): Record<string, unknown> {
   const rest = { ...schema };
   delete rest.$schema;
   return transformJSONSchema(rest);
+}
+
+/**
+ * Whether the provider accepts `schema` as a structured reply format, by a
+ * real call that stops at one output token (`npm run check:ai-schemas`). The
+ * provider refuses a format whose compiled grammar is past a size it does
+ * not publish, before the model runs, so only a call can tell. The refusal's
+ * text names no prompt (the prompt here is fixed), so it is returned as is.
+ */
+export async function providerAcceptsSchema(
+  apiKey: string,
+  model: string,
+  schema: Record<string, unknown>,
+): Promise<{ ok: true } | { ok: false; said: string }> {
+  try {
+    await new Anthropic({ apiKey }).messages.create({
+      model,
+      max_tokens: 1,
+      messages: [{ role: 'user', content: 'Reply with an empty answer.' }],
+      output_config: {
+        format: { type: 'json_schema', schema: toProviderSchema(schema) },
+      },
+    });
+    return { ok: true };
+  } catch (error) {
+    if (error instanceof Anthropic.APIError) {
+      return { ok: false, said: `${error.status} ${error.message}` };
+    }
+    throw error;
+  }
 }
 
 /**
