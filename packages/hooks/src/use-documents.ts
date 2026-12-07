@@ -509,6 +509,10 @@ export function useRequestDocumentUploadUrls() {
   const client = useFrappClient();
   return useMutation({
     mutationKey: ["documents", "request-document-upload-urls"],
+    // Its one caller, the folder import, waits out a 429 and sends again, so
+    // the reporter leaves each attempt's 429 out of Sentry (#5939;
+    // `RETRIES_RATE_LIMIT_META` in `@repo/observability`).
+    meta: { retriesRateLimit: true },
     mutationFn: async (
       body: components["schemas"]["RequestDocumentUploadUrlsDto"],
     ) => {
@@ -531,6 +535,10 @@ export function useConfirmDocumentUploads() {
   const client = useFrappClient();
   return useMutation({
     mutationKey: ["documents", "confirm-document-uploads"],
+    // Its one caller, the folder import, waits out a 429 and sends again, so
+    // the reporter leaves each attempt's 429 out of Sentry (#5939;
+    // `RETRIES_RATE_LIMIT_META` in `@repo/observability`).
+    meta: { retriesRateLimit: true },
     mutationFn: async (
       body: components["schemas"]["ConfirmDocumentUploadsDto"],
     ) => {

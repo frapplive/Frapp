@@ -5,6 +5,7 @@ import {
   assignResolvedRedirect,
   buildAuthCallbackUrl,
   describeAuthError,
+  describeAuthErrorTitle,
   resolveRedirectPath,
 } from "./redirect";
 
@@ -150,6 +151,7 @@ describe("describeAuthError", () => {
       "exchange_failed",
       "verify_failed",
       "missing_code",
+      "bad_oauth_state",
       "identity_already_exists",
       "user_already_exists",
       "email_exists",
@@ -159,6 +161,16 @@ describe("describeAuthError", () => {
       );
     }
     expect(describeAuthError("something_else")).toMatch(/Email yourself a code/);
+  });
+
+  it("words a stale Google or Apple return as a sign-in, not a link (#5939)", () => {
+    expect(describeAuthErrorTitle("bad_oauth_state")).toBe("Sign-in didn't finish");
+    expect(describeAuthError("bad_oauth_state")).toBe(
+      "Your Google or Apple sign-in expired. Try again.",
+    );
+    expect(describeAuthErrorTitle("otp_expired")).toBe(
+      "That link didn't sign you in",
+    );
   });
 
   it("uses the same identity-collision copy as OAuth kickoff", () => {
