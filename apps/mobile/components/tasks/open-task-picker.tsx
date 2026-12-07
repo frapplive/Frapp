@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { TASK_AUDIENCE_COPY } from "@repo/validation";
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
-import { useWhoDirectory } from "@/lib/tasks/use-who-directory";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 
 /**
  * Assign to someone, for a task up for grabs: the Assign to picker limited

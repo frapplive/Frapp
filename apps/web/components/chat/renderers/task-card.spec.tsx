@@ -31,6 +31,8 @@ const { mockOffline } = vi.hoisted(() => ({
   mockOffline: { value: false },
 }));
 
+// The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
+vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
 vi.mock("@/lib/providers/network-provider", async () => {
   const { networkMock } = await import("@/tests/network");
   return networkMock(mockOffline);
