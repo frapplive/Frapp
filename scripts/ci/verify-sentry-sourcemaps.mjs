@@ -19,7 +19,7 @@
 // This asks the one place that knows: after the deploy, does Sentry hold an
 // artifact bundle for each project this run built, associated with the
 // deployed commit as its release? Every upload in this repo names that
-// release: the API passes `--release` = `RENDER_GIT_COMMIT`, and web and
+// release: the API passes `--release` = `DEPLOYED_GIT_COMMIT`, and web and
 // landing pass `release.name` = `VERCEL_GIT_COMMIT_SHA`, both the deployed SHA.
 //
 // ── Whose bundle counts ─────────────────────────────────────────────────────

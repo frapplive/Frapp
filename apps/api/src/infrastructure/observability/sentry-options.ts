@@ -142,7 +142,7 @@ export function buildSentryOptions(dsn: string): NodeOptions {
     dsn,
     environment: process.env.NODE_ENV ?? 'development',
     /**
-     * Spec: API `release` is the git SHA (`RENDER_GIT_COMMIT`). Unset locally
+     * Spec: API `release` is the git SHA (`DEPLOYED_GIT_COMMIT`). Unset locally
      * and in CI so we do not invent a SHA. Source-map upload uses the same
      * helper as `--release` so classic matching agrees with the envelope.
      */
