@@ -190,23 +190,45 @@ export class SupabaseBackworkResourceRepository implements IBackworkResourceRepo
     return data ?? [];
   }
 
-  async updateDraftFields(
+  async editDraftFields(
+    ids: string[],
+    chapterId: string,
+    uploaderId: string,
+    change: { set: BackworkDraftFields; clear: string[] },
+  ): Promise<BackworkResource[]> {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase.rpc(
+      'backwork_edit_draft_fields',
+      {
+        p_chapter_id: chapterId,
+        p_uploader_id: uploaderId,
+        p_ids: ids,
+        p_set: change.set,
+        p_clear: change.clear,
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async applyAiFill(
     id: string,
     chapterId: string,
     uploaderId: string,
-    fields: BackworkDraftFields,
+    fill: {
+      fields: BackworkDraftFields;
+      outcome: NonNullable<BackworkDraftFields['ai_fill']>;
+    },
   ): Promise<BackworkResource | null> {
-    const { data, error } = await this.supabase
-      .from('backwork_resources')
-      .update({ draft_fields: fields })
-      .eq('id', id)
-      .eq('chapter_id', chapterId)
-      .eq('uploader_id', uploaderId)
-      .not('draft_fields', 'is', null)
-      .select()
-      .maybeSingle();
+    const { data, error } = await this.supabase.rpc('backwork_apply_ai_fill', {
+      p_chapter_id: chapterId,
+      p_uploader_id: uploaderId,
+      p_id: id,
+      p_fields: fill.fields,
+      p_outcome: fill.outcome,
+    });
     if (error) throw new SupabaseQueryError(error);
-    return data;
+    return data?.[0] ?? null;
   }
 
   async claimAiFill(

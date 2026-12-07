@@ -361,13 +361,42 @@ describe('SupabaseBackworkResourceRepository — drafts', () => {
   });
 
   it("never edits, publishes or deletes someone else's draft", async () => {
-    await expect(
-      harness.expectTenantScoped(CHAPTER_B, () =>
-        repo.updateDraftFields(THEIRS_B, CHAPTER_B, USER_SHARED, {
-          title: 'Hijacked',
-        }),
-      ),
-    ).resolves.toBeNull();
+    // The edit and fill merges run in SQL (#5237, exercised in
+    // `scripts/pglite`); here, that each names the chapter and uploader.
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.editDraftFields([THEIRS_B], CHAPTER_B, USER_SHARED, {
+        set: { title: 'Hijacked' },
+        clear: [],
+      }),
+    );
+    await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.applyAiFill(THEIRS_B, CHAPTER_B, USER_SHARED, {
+        fields: { title: 'Hijacked' },
+        outcome: 'filled',
+      }),
+    );
+    expect(harness.rpcCalls).toEqual([
+      {
+        fn: 'backwork_edit_draft_fields',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_uploader_id: USER_SHARED,
+          p_ids: [THEIRS_B],
+          p_set: { title: 'Hijacked' },
+          p_clear: [],
+        },
+      },
+      {
+        fn: 'backwork_apply_ai_fill',
+        args: {
+          p_chapter_id: CHAPTER_B,
+          p_uploader_id: USER_SHARED,
+          p_id: THEIRS_B,
+          p_fields: { title: 'Hijacked' },
+          p_outcome: 'filled',
+        },
+      },
+    ]);
     await expect(
       harness.expectTenantScoped(CHAPTER_B, () =>
         repo.publishDraft(THEIRS_B, CHAPTER_B, USER_SHARED, published),

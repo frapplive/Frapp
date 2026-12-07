@@ -73,12 +73,33 @@ export interface IBackworkResourceRepository {
     chapterId: string,
     uploaderId: string,
   ): Promise<BackworkResource[]>;
-  /** Replaces a draft's fields. Null when it is no longer the uploader's draft. */
-  updateDraftFields(
+  /**
+   * Sets the keys in `set` and removes the keys in `clear` on each of the
+   * uploader's drafts among `ids`, and takes every key it touched off
+   * `ai_filled`. Merged in one SQL statement per call (#5237), so a fill or
+   * another edit that lands meanwhile is kept, not overwritten. Returns the
+   * drafts it changed; an id that isn't the uploader's draft is left out.
+   */
+  editDraftFields(
+    ids: string[],
+    chapterId: string,
+    uploaderId: string,
+    change: { set: BackworkDraftFields; clear: string[] },
+  ): Promise<BackworkResource[]>;
+  /**
+   * Puts an AI fill on one of the uploader's drafts, merged in SQL (#5237):
+   * each of `fields` lands only where the draft still has no value, those
+   * keys join `ai_filled`, and `ai_fill` is set to `outcome`. Null when it
+   * is no longer the uploader's draft.
+   */
+  applyAiFill(
     id: string,
     chapterId: string,
     uploaderId: string,
-    fields: BackworkDraftFields,
+    fill: {
+      fields: BackworkDraftFields;
+      outcome: NonNullable<BackworkDraftFields['ai_fill']>;
+    },
   ): Promise<BackworkResource | null>;
   /**
    * Marks one of the uploader's drafts as being AI-filled, only when no other

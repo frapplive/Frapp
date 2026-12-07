@@ -180,8 +180,12 @@ function clean(value: string | null): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-/** Whether a draft field holds something: not absent, blank or empty. */
-export function hasValue(value: unknown): boolean {
+/**
+ * Whether a draft field holds something: not absent, blank or empty. The
+ * fill's write repeats this test in SQL (`backwork_apply_ai_fill`, #5237);
+ * change both together.
+ */
+function hasValue(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value === 'string') return value.trim() !== '';
   if (Array.isArray(value)) return value.length > 0;

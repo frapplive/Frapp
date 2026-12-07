@@ -50,7 +50,6 @@ import {
 import { isUniqueViolation } from '#domain/constants/postgres-error-codes';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { storedFilename } from '#domain/constants/storage';
-import { hasValue } from '#domain/utils/backwork-fill';
 import {
   assertUploadedPathUnder,
   assertUploadRequestAllowed,
@@ -393,39 +392,17 @@ export class BackworkService {
     ids: string[],
     fields: BackworkFieldsInput,
   ): Promise<BackworkResource[]> {
-    const drafts = await this.resourceRepo.findDraftsByIds(
-      ids,
-      chapterId,
-      uploaderId,
-    );
     const set = draftFieldsFrom(fields);
     const cleared = DRAFT_FIELD_KEYS.filter(
       (key) => key in fields && fields[key] !== undefined && !(key in set),
     );
-    const updated: BackworkResource[] = [];
-    for (const draft of drafts) {
-      const next: Record<string, unknown> = {
-        ...(draft.draft_fields ?? {}),
-        ...set,
-      };
-      for (const key of cleared) delete next[key];
-      // A value the uploader set or cleared is theirs now, not the AI's.
-      const aiFilled = draft.draft_fields?.ai_filled;
-      if (aiFilled) {
-        const touched = new Set<string>([...Object.keys(set), ...cleared]);
-        const left = aiFilled.filter((key) => !touched.has(key));
-        if (left.length > 0) next.ai_filled = left;
-        else delete next.ai_filled;
-      }
-      const row = await this.resourceRepo.updateDraftFields(
-        draft.id,
-        chapterId,
-        uploaderId,
-        next,
-      );
-      if (row) updated.push(row);
-    }
-    return updated;
+    // Merged in SQL (#5237): an AI fill or another tab's edit that lands
+    // while this one runs is kept. A value the uploader set or cleared is
+    // theirs now, not the AI's, so it leaves `ai_filled` there too.
+    return this.resourceRepo.editDraftFields(ids, chapterId, uploaderId, {
+      set,
+      clear: cleared,
+    });
   }
 
   /** One of the caller's drafts, or null when it isn't theirs or is gone. */
@@ -520,9 +497,10 @@ export class BackworkService {
   }
 
   /**
-   * Puts an AI fill on one of the caller's drafts. The draft is read again
-   * here, so a field the uploader set while the model ran is kept: only
-   * fields still empty take the fill's value. Null when the draft is gone.
+   * Puts an AI fill on one of the caller's drafts. The merge runs in SQL
+   * against the draft as it stands at the write (#5237), so a field the
+   * uploader set while the model ran is kept: only fields still empty take
+   * the fill's value. Null when the draft is gone.
    */
   async applyAiFill(
     id: string,
@@ -533,23 +511,7 @@ export class BackworkService {
       outcome: NonNullable<BackworkDraftFields['ai_fill']>;
     },
   ): Promise<BackworkResource | null> {
-    const [draft] = await this.resourceRepo.findDraftsByIds(
-      [id],
-      chapterId,
-      uploaderId,
-    );
-    if (!draft) return null;
-    const current = draft.draft_fields ?? {};
-    const next: Record<string, unknown> = { ...current };
-    const filled = new Set(current.ai_filled ?? []);
-    for (const [key, value] of Object.entries(fill.fields)) {
-      if (hasValue((current as Record<string, unknown>)[key])) continue;
-      next[key] = value;
-      filled.add(key);
-    }
-    if (filled.size > 0) next.ai_filled = [...filled];
-    next.ai_fill = fill.outcome;
-    return this.resourceRepo.updateDraftFields(id, chapterId, uploaderId, next);
+    return this.resourceRepo.applyAiFill(id, chapterId, uploaderId, fill);
   }
 
   /**
@@ -589,11 +551,12 @@ export class BackworkService {
     const rest: BackworkDraftFields = { ...draft.draft_fields };
     delete rest.pages_unchecked;
     if (!replacement) {
-      const row = await this.resourceRepo.updateDraftFields(
-        id,
+      // Clears the one key in SQL (#5237), so an edit landing meanwhile stays.
+      const [row] = await this.resourceRepo.editDraftFields(
+        [id],
         chapterId,
         uploaderId,
-        rest,
+        { set: {}, clear: ['pages_unchecked'] },
       );
       if (!row) throw new NotFoundException('Draft not found');
       return row;
