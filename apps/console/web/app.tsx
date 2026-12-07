@@ -1,0 +1,42 @@
+import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
+import type { ComponentType } from "react";
+import { RouterProvider, type DataRouter, type RouteObject } from "react-router";
+
+import { FindPage } from "./pages/find.js";
+import { queryOf } from "./query.js";
+import { ROUTES, type MovedRoute } from "./routes.js";
+import { Shell } from "./shell/shell.js";
+
+/** The page each moved route draws. A route added to the table (routes.ts) does not compile until it has one here. */
+const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage };
+
+/**
+ * The app's routes: the shell around every moved page. A page's loader waits
+ * for its read, so the page a person is on stays on screen until the next
+ * one has its data (the top bar says it is on its way), and a read loaded
+ * ahead on hover makes the click immediate. A read that fails still shows
+ * the page, which says so itself.
+ */
+export function routesFor(client: QueryClient): RouteObject[] {
+  return [
+    {
+      Component: Shell,
+      children: ROUTES.map((route) => ({
+        path: route.path,
+        Component: PAGES[route.id],
+        loader: async ({ request }: { request: Request }) => {
+          await client.ensureQueryData(queryOf(route.read(new URL(request.url).searchParams))).catch(() => null);
+          return null;
+        },
+      })),
+    },
+  ];
+}
+
+export function App({ client, router }: { client: QueryClient; router: DataRouter }) {
+  return (
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+}

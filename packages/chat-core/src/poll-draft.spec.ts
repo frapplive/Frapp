@@ -5,9 +5,7 @@ import {
   checkPollDraft,
   closesAtFor,
   POLL_CLOSE_CHOICES,
-  pollCloseChoicesFor,
   pollCloseSummary,
-  pollClosesAmong,
   pollDraftUnmet,
   DEFAULT_POLL_CLOSE,
   DUPLICATE_OPTION_PROBLEM,
@@ -138,19 +136,13 @@ describe("closesAtFor (#3701)", () => {
     expect(DEFAULT_POLL_CLOSE).toBe("1d");
   });
 
-  it("offers Doesn't close only to a member who could close the poll", () => {
-    expect(pollCloseChoicesFor(true).map((c) => c.id)).toEqual([
+  it("offers every poster Doesn't close, since a creator can close their own poll (#4385)", () => {
+    expect(POLL_CLOSE_CHOICES.map((c) => c.id)).toEqual([
       "1h",
       "1d",
       "3d",
       "1w",
       "never",
-    ]);
-    expect(pollCloseChoicesFor(false).map((c) => c.id)).toEqual([
-      "1h",
-      "1d",
-      "3d",
-      "1w",
     ]);
   });
 
@@ -220,14 +212,6 @@ describe("pollDraftFromArgs (#3865)", () => {
 });
 
 describe("the new look's Poll form rules (#6450, #7037)", () => {
-  it("falls back to the default for a kept Doesn't close the role lost", () => {
-    expect(pollClosesAmong(pollCloseChoicesFor(true), "never")).toBe("never");
-    expect(pollClosesAmong(pollCloseChoicesFor(false), "never")).toBe(
-      DEFAULT_POLL_CLOSE,
-    );
-    expect(pollClosesAmong(pollCloseChoicesFor(false), "1w")).toBe("1w");
-  });
-
   it("says what Create poll waits for: the question, then two options", () => {
     const blank = draft("", ["", ""]);
     expect(pollDraftUnmet(blank, checkPollDraft(blank))).toBe(

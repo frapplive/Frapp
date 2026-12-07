@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   groupNotificationsBySource,
+  notificationBadgeLook,
+  notificationNoticeGlyph,
   isTileKind,
   NOTIFICATION_BADGE,
   NOTIFICATION_KIND_LABEL,
@@ -446,5 +448,26 @@ describe("splitNotificationsByDay (#6447)", () => {
     expect(today.map((each) => each.key)).toEqual(["a", "b"]);
     // A time that can't be read is never claimed for today.
     expect(earlier.map((each) => each.key)).toEqual(["c", "d"]);
+  });
+});
+
+/** What a row's badge and notice tile draw, for both apps (#6672). */
+describe("notificationBadgeLook and notificationNoticeGlyph", () => {
+  it("gives a person kind its mark or glyph, and a tile kind no badge", () => {
+    expect(notificationBadgeLook("mention")).toEqual({ mark: "@" });
+    expect(notificationBadgeLook("join")).toEqual({ mark: "+" });
+    expect(notificationBadgeLook("dm")).toEqual({ glyph: "direct" });
+    expect(notificationBadgeLook("group")).toEqual({ glyph: "chat" });
+    expect(notificationBadgeLook("announcement")).toEqual({
+      glyph: "announcement",
+    });
+    expect(notificationBadgeLook("billing")).toBeNull();
+  });
+
+  it("gives a notice its tile's glyph, else the megaphone or the bell", () => {
+    expect(notificationNoticeGlyph("billing")).toBe("billing");
+    expect(notificationNoticeGlyph("import")).toBe("folder");
+    expect(notificationNoticeGlyph("announcement")).toBe("announcement");
+    expect(notificationNoticeGlyph("chat")).toBe("notifications");
   });
 });

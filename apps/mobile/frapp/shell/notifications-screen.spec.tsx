@@ -251,6 +251,77 @@ describe("the phone's notifications", () => {
     expect(screenText(tree!)).toContain("Payment received");
   });
 
+  it("puts the kind's badge on a person's face, and draws a notice as a round tile (#6672)", async () => {
+    await draw([
+      row("a", {
+        title: "Jordan Ellis mentioned you",
+        data: {
+          target: { screen: "chat", channelId: "c1" },
+          senderId: "u2",
+          mentioned: true,
+        },
+      }),
+      row("b", {
+        title: "Payment received",
+        data: { target: { screen: "billing" } },
+      }),
+    ]);
+    const badges = tree!.root.findAll(
+      (node) => node.props.testID === "face-badge",
+    );
+    expect(badges).toHaveLength(1);
+    expect(screenText({ root: badges[0] } as ReactTestRenderer)).toBe("@");
+    const card = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Feather" &&
+        node.props.name === "credit-card",
+    );
+    let tile = card.parent;
+    while (tile && tile.props.accessibilityRole !== "image") tile = tile.parent;
+    const flat = [tile!.props.style].flat(Infinity).filter(Boolean);
+    const radius = Object.assign({}, ...flat).borderRadius;
+    expect(radius).toBeGreaterThan(100);
+  });
+
+  it("draws each badge glyph and the announcement tile the shared rule names (#6672)", async () => {
+    const chat = (chatKind: string, senderId?: string) => ({
+      target: { screen: "chat", channelId: `c-${chatKind}-${senderId}` },
+      chatKind,
+      ...(senderId ? { senderId } : {}),
+    });
+    await draw([
+      row("a", { title: "Jordan DM", data: chat("dm", "u2") }),
+      row("b", { title: "Jordan group", data: chat("group", "u2") }),
+      row("c", { title: "Jordan news", data: chat("announcement", "u2") }),
+      row("d", { title: "System news", data: chat("announcement") }),
+    ]);
+    const badgeGlyph = (title: string) => {
+      const found = rowOf(title)!.findAll(
+        (node) => node.props.testID === "face-badge",
+      );
+      expect(found).toHaveLength(1);
+      const feather = found[0]!.findAll(
+        (node) => (node.type as unknown) === "Feather",
+      );
+      return feather[0]?.props.name ?? "drawn";
+    };
+    expect(badgeGlyph("Jordan DM")).toBe("send");
+    expect(badgeGlyph("Jordan group")).toBe("message-circle");
+    // The megaphone is drawn, not Feather's.
+    expect(badgeGlyph("Jordan news")).toBe("drawn");
+    const tile = rowOf("System news")!;
+    expect(tile.findAll((node) => node.props.testID === "face-badge")).toEqual(
+      [],
+    );
+    expect(
+      tile.findAll(
+        (node) =>
+          (node.type as unknown) === "Feather" &&
+          node.props.name === "bell",
+      ),
+    ).toEqual([]);
+  });
+
   it("marks everything read at once", async () => {
     await draw([row("a"), row("b", { data: { target: { screen: "tasks" } } })]);
     await press(NOTIFICATIONS_WORDS.markAllRead);

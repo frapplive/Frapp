@@ -51,6 +51,8 @@ const state = vi.hoisted(() => ({
   },
 }));
 
+// The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
+vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
 vi.mock("@/components/ai/report-ai", () => ({
   ReportAiDialog: () => null,
 }));

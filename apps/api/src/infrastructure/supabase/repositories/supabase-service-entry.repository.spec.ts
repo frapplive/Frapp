@@ -391,3 +391,66 @@ describe('SupabaseServiceEntryRepository — leaderboard across pages', () => {
     expect(harness.rpcCalls).toHaveLength(1);
   });
 });
+
+describe('SupabaseServiceEntryRepository — findPendingWithMemberNames (#6061 step 2)', () => {
+  /** An entry in chapter A, and its twin in chapter B. */
+  const entry = (n: string, columns: Record<string, unknown>) => {
+    const row = {
+      user_id: USER_SHARED,
+      date: '2026-05-01',
+      duration_minutes: 60,
+      description: 'Food bank',
+      proof_path: null,
+      status: 'PENDING',
+      reviewed_by: null,
+      review_comment: null,
+      points_awarded: 0,
+      created_at: '2026-01-01T00:00:00.000Z',
+      ...columns,
+    };
+    return [
+      inA({ id: `0a000000-0000-4000-8000-0000000000${n}`, ...row }),
+      inB({ id: `0b000000-0000-4000-8000-0000000000${n}`, ...row }),
+    ];
+  };
+
+  it("reads the chapter's pending entries with each member's name, newest first", async () => {
+    // The fake serves the embed as stored; PostgREST may hand a to-one
+    // embed back as an object or, from an older server, a one-row array.
+    const harness = createTenantHarness({
+      tables: {
+        service_entries: [
+          ...entry('a1', {
+            created_at: '2026-01-01T00:00:00.000Z',
+            member: { display_name: 'Ada' },
+          }),
+          ...entry('a2', {
+            created_at: '2026-01-03T00:00:00.000Z',
+            member: [{ display_name: 'Bea' }],
+          }),
+          ...entry('a3', {
+            created_at: '2026-01-02T00:00:00.000Z',
+            member: null,
+          }),
+          ...entry('a4', {
+            status: 'APPROVED',
+            member: { display_name: 'Approved' },
+          }),
+        ],
+      },
+    });
+    const repo = new SupabaseServiceEntryRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findPendingWithMemberNames(CHAPTER_A),
+    );
+
+    expect(rows.map((row) => [row.id, row.member_name])).toEqual([
+      ['0a000000-0000-4000-8000-0000000000a2', 'Bea'],
+      ['0a000000-0000-4000-8000-0000000000a3', ''],
+      ['0a000000-0000-4000-8000-0000000000a1', 'Ada'],
+    ]);
+    // The embed is folded into `member_name`, not passed on.
+    for (const row of rows) expect(row).not.toHaveProperty('member');
+  });
+});

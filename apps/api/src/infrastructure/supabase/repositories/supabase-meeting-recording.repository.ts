@@ -14,6 +14,7 @@ import type {
   MeetingRecording,
   MeetingRecordingRowStatus,
 } from '#domain/entities/meeting.entity';
+import { chunkByEncodedLength } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
 
 @Injectable()
@@ -141,15 +142,20 @@ export class SupabaseMeetingRecordingRepository implements IMeetingRecordingRepo
   }
 
   async pathsStillNamed(paths: readonly string[]): Promise<string[]> {
-    if (paths.length === 0) return [];
-    const { data, error } = await this.supabase
-      .from('meeting_recordings')
-      .select('storage_path')
-      .in('storage_path', [...paths]);
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).flatMap((row) =>
-      row.storage_path ? [row.storage_path] : [],
-    );
+    // Batched by encoded length: a path is three ids long, so a chapter's
+    // worth in one `in` list outgrows the request line (#2825, #5418).
+    const named: string[] = [];
+    for (const batch of chunkByEncodedLength([...paths])) {
+      const { data, error } = await this.supabase
+        .from('meeting_recordings')
+        .select('storage_path')
+        .in('storage_path', batch);
+      if (error) throw new SupabaseQueryError(error);
+      for (const row of data ?? []) {
+        if (row.storage_path) named.push(row.storage_path);
+      }
+    }
+    return named;
   }
 
   async deleteCreatedBefore(cutoff: string): Promise<number> {

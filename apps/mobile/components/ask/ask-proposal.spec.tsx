@@ -85,7 +85,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 // Who a task card is for reads the chapter as the task form does; here, the
 // roster above.
-vi.mock("@/lib/tasks/use-who-directory", async () => {
+vi.mock("@repo/hooks/use-who-directory", async () => {
   const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
   const directory = buildWhoDirectory({
     roster: [

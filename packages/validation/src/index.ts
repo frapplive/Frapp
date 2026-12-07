@@ -156,6 +156,8 @@ export {
   mentionRoleHint,
   needsBaseRole,
   reservedMentionName,
+  reservedRoleName,
+  reservedRoleNameReason,
   rolesAfterSave,
   withHereMention,
 } from "./everyone-role";

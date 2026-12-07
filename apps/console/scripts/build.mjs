@@ -6,6 +6,9 @@
 //   dist/server.mjs     the whole server and its one dependency (pg), bundled
 //   dist/migrations/    the console's SQL migrations, applied at boot
 //   dist/config.json    who may sign in and which projects this build talks to
+//   dist/assets/        the interface font, and the React pages' bundle: one
+//                       script and one stylesheet named by their content's hash,
+//                       and `manifest.json`, which tells the server those names
 //
 // Nothing here is a secret. The ids come from `.github/environments.json`
 // (the `console` block, read through `consoleIds()` so they are checked once)
@@ -18,7 +21,7 @@
 // Usage: npm run build -w frapp-console
 
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { consoleIds } from "../../../scripts/ci/lib/environments.mjs";
@@ -46,6 +49,15 @@ export function buildConfig({ ids, allowlist, release }) {
     allowlist: allowlist.accounts.map(({ id, login, name }) => ({ id, login, ...(name ? { name } : {}) })),
     release,
   };
+}
+
+/** The manifest the server reads at boot (src/http/app-shell.ts): the bundle's two files, from what esbuild says it wrote. */
+export function webManifest(outputs) {
+  const names = Object.keys(outputs).map((file) => basename(file));
+  const script = names.find((name) => /^app-[A-Z0-9]+\.js$/.test(name));
+  const style = names.find((name) => /^app-[A-Z0-9]+\.css$/.test(name));
+  if (!script || !style) throw new Error(`The pages' bundle should be one script and one stylesheet (got ${names.join(", ") || "nothing"}).`);
+  return { script, style };
 }
 
 async function main() {
@@ -83,6 +95,26 @@ async function main() {
   mkdirSync(join(dist, "assets"), { recursive: true });
   cpSync(join(fonts, "FigtreeVF.woff2"), join(dist, "assets", "figtree.woff2"));
   cpSync(join(fonts, "OFL-Figtree.txt"), join(dist, "assets", "OFL-Figtree.txt"));
+  // The React pages (web/): one script and its stylesheet for the browser. Their names carry their content's hash, so
+  // a browser keeps them for good and a new build is a new address.
+  const web = await build({
+    entryPoints: { app: join(root, "web/main.tsx") },
+    outdir: join(dist, "assets"),
+    entryNames: "[name]-[hash]",
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    target: "es2022",
+    minify: true,
+    jsx: "automatic",
+    define: { "process.env.NODE_ENV": '"production"' },
+    // The font is served by the console at this address, not bundled.
+    external: ["/assets/*"],
+    metafile: true,
+    legalComments: "none",
+    logLevel: "warning",
+  });
+  writeFileSync(join(dist, "assets", "manifest.json"), `${JSON.stringify(webManifest(web.metafile.outputs), null, 2)}\n`);
   writeFileSync(join(dist, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
   console.log(`Built the console at ${release} into ${dist}`);
 }

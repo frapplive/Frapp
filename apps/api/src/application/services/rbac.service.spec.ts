@@ -604,6 +604,26 @@ describe('RbacService', () => {
       });
     });
 
+    it('refuses a role a name that is @Frapp or opens on it (#4858)', async () => {
+      mockRoleRepo.findByChapterAndName.mockResolvedValue(null);
+      await expect(
+        service.create('ch-1', ACTOR, { name: 'Frapp Team', permissions: [] }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'role.everyone_name',
+          message:
+            '"Frapp Team" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it. Pick another name.',
+        }),
+      });
+      mockRoleRepo.findById.mockResolvedValue(roleFixture());
+      await expect(
+        service.update('role-1', 'ch-1', ACTOR, { name: 'FRAPP' }),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'role.everyone_name' }),
+      });
+      expect(mockRoleRepo.update).not.toHaveBeenCalled();
+    });
+
     it('keeps Everyone named and outside the tiers', async () => {
       mockRoleRepo.findById.mockResolvedValue(everyone);
       await expect(

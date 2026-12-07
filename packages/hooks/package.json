@@ -18,6 +18,7 @@
     "@repo/chapter-theme": "*",
     "@repo/color": "*",
     "@repo/formatting": "*",
+    "@repo/observability": "*",
     "@repo/org-archetypes": "*",
     "@repo/validation": "*",
     "@tanstack/react-query": "^5.108.4",

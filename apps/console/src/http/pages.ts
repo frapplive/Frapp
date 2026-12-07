@@ -6,7 +6,7 @@ import { BACKUP_LATE_HOURS } from "../backup.js";
 import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
-import { MARK_PNG_SIZE } from "../mark-raster.js";
+import { PAGE_HEAD } from "./app-shell.js";
 import { meter } from "./charts.js";
 import { markOf } from "./marks.js";
 import type { InvestigateView } from "../investigate-view.js";
@@ -125,10 +125,10 @@ const MENU = [
 
 /**
  * Where a page belongs: one of the places, the Inbox, the
- * Agents page or one agent's, Find, or a page from the user's menu. It decides what the sidebar
+ * Agents page or one agent's, or a page from the user's menu. It decides what the sidebar
  * marks as current and what the page listens to (changes.ts).
  */
-export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | "/find" | (typeof MENU)[number]["path"];
+export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | (typeof MENU)[number]["path"];
 
 /** One running agent, as the sidebar lists it. */
 export interface SidebarAgent {
@@ -210,11 +210,8 @@ export const status = (kind: Symbol, word: string, until: Date | null = null) =>
 
 function document(title: string, body: string, { script = false, door = false, head = "" }: { script?: boolean; door?: boolean; head?: string } = {}): string {
   return (
-    `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
-    `<meta name="viewport" content="width=device-width, initial-scale=1">` +
-    `<meta name="robots" content="noindex">` +
-    `<title>${escapeHtml(title)}</title><link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
-    `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">` +
+    `<!doctype html><html lang="en"><head>${PAGE_HEAD}` +
+    `<title>${escapeHtml(title)}</title>` +
     `<link rel="stylesheet" href="/assets/console.css">` +
     (script ? `<script src="/assets/console.js" defer></script>` : "") +
     head +
@@ -257,8 +254,8 @@ export const menu = (label: string, button: string, items: string, { up = false,
   `<div class="pop${wide ? " wide" : ""}">${items}</div></details>`;
 
 /**
- * Find, as it sits in every page: closed until the script opens it. The
- * same question can be asked without the script, at `/find`.
+ * Find, as it sits in every server page: closed until the script opens it.
+ * Its form lands on `/find`, which is a React page (web/pages/find.tsx).
  */
 const FIND_DIALOG =
   `<dialog class="dlg find" id="find" aria-label="Find">` +
@@ -278,9 +275,34 @@ const FIND_DIALOG =
 const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
-/** The Inbox's address, and where "Release it" on a stalled claim posts (card-http.ts). Here, below every page module, so none imports another for them. */
+/**
+ * The Inbox's address, and the Stuck page's (#7173): every stalled claim, where the Roadmap's Stuck tile and chips lead,
+ * and under it where "Release it" posts (card-http.ts). Here, below every page module, so none imports another for them.
+ */
 export const CARDS_PATH = "/inbox";
 export const STALLS_PATH = `${CARDS_PATH}/stalls`;
+
+/** The Stuck page's address: every stalled claim, or those under one epic. */
+export const stallsHref = (epic?: number | null) => (epic ? `${STALLS_PATH}?epic=${epic}` : STALLS_PATH);
+
+/** An epic's number as the Stuck page's address carries it. */
+const STALLS_EPIC = /^[1-9]\d{0,8}$/;
+
+/** The epic a Stuck page address names in `?epic=`; undefined for anything else, which is every stalled claim. */
+export const stallsEpicIn = (query: URLSearchParams) => {
+  const value = query.get("epic") ?? "";
+  return STALLS_EPIC.test(value) ? Number(value) : undefined;
+};
+
+/**
+ * Where a release pressed on the Stuck page may send the person back to: that page exactly as `stallsHref` writes it,
+ * and nothing else, so a form cannot send anyone elsewhere.
+ */
+export const isStallsBack = (value: string) => {
+  if (value === STALLS_PATH) return true;
+  const lead = `${STALLS_PATH}?epic=`;
+  return value.startsWith(lead) && STALLS_EPIC.test(value.slice(lead.length));
+};
 
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:

@@ -84,7 +84,11 @@ const AUDIO_LINK_SECONDS = 2 * 60 * 60;
 /** The most names sent as spelling hints. */
 const VOCABULARY_LIMIT = 200;
 
-/** Rows and folders one sweep reads. */
+/**
+ * The recordings one sweep settles. The orphan pass has no cap: it walks
+ * every folder, because a folder it skipped would keep its audio past the
+ * thirty days the Privacy Policy promises (#5418).
+ */
 const SWEEP_BATCH = 200;
 
 /** What the upload step needs to send the file straight to storage. */
@@ -568,24 +572,31 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
       }
     }
 
+    // Every folder, however many: the listings page to the end, and a folder
+    // exists only while audio lives in it, so the walk is as long as the
+    // audio still stored. The database is asked once per chapter; the
+    // repository batches the paths to fit the request line.
     const chapters = await this.storage.listFolders(MEETING_AUDIO_BUCKET, '');
-    for (const chapter of chapters.slice(0, SWEEP_BATCH)) {
+    for (const chapter of chapters) {
       const meetings = await this.storage.listFolders(
         MEETING_AUDIO_BUCKET,
         chapter,
       );
-      for (const meeting of meetings.slice(0, SWEEP_BATCH)) {
-        const paths = await this.storage.listFiles(
-          MEETING_AUDIO_BUCKET,
-          `${chapter}/${meeting}`,
+      const paths: string[] = [];
+      for (const meeting of meetings) {
+        paths.push(
+          ...(await this.storage.listFiles(
+            MEETING_AUDIO_BUCKET,
+            `${chapter}/${meeting}`,
+          )),
         );
-        if (paths.length === 0) continue;
-        const named = new Set(await this.recordings.pathsStillNamed(paths));
-        const orphans = paths.filter((path) => !named.has(path));
-        if (orphans.length === 0) continue;
-        await this.storage.deleteFiles(MEETING_AUDIO_BUCKET, orphans);
-        deleted += orphans.length;
       }
+      if (paths.length === 0) continue;
+      const named = new Set(await this.recordings.pathsStillNamed(paths));
+      const orphans = paths.filter((path) => !named.has(path));
+      if (orphans.length === 0) continue;
+      await this.storage.deleteFiles(MEETING_AUDIO_BUCKET, orphans);
+      deleted += orphans.length;
     }
     return deleted;
   }

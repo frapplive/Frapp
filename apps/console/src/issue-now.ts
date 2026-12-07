@@ -186,7 +186,7 @@ export function releaseWords(stall: Pick<Stall, "releaseAt">, now: Date): string
 }
 
 /** "25 hours", "3 days": how long a stalled claim has had no activity. */
-function quietFor(since: Date, now: Date): string {
+export function quietFor(since: Date, now: Date): string {
   const hours = Math.max(0, Math.floor((now.getTime() - since.getTime()) / 3_600_000));
   if (hours < 48) return `${hours} ${hours === 1 ? "hour" : "hours"}`;
   return `${Math.floor(hours / 24)} days`;

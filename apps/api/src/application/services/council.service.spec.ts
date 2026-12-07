@@ -194,6 +194,22 @@ describe('CouncilService.create', () => {
     }
   });
 
+  it('refuses a custom title that is or opens on @Frapp, and says why (#4858)', async () => {
+    const { service } = setup();
+    const error = await service
+      .create(
+        USER,
+        input({ title_key: 'custom', custom_title: 'Frapp Liaison' }),
+      )
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'council.title_taken',
+      message:
+        '"Frapp Liaison" starts with @Frapp, which is kept for asking Frapp, so nobody could mention it. Pick another title.',
+    });
+  });
+
   it('refuses a title key the pack does not offer', async () => {
     const { service } = setup();
     await expect(

@@ -152,7 +152,7 @@ vi.mock("@/components/minutes/mark-attendance-sheet", async () => {
   const { forwardRef } = await import("react");
   return { MarkAttendanceSheet: forwardRef(() => null) };
 });
-vi.mock("@/lib/tasks/use-who-directory", () => ({
+vi.mock("@repo/hooks/use-who-directory", () => ({
   useWhoDirectory: () => ({
     directory: {},
     people: "ready",

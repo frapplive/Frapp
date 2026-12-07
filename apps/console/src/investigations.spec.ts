@@ -375,6 +375,8 @@ describe("the tools, and the exception for an incident", () => {
     // No line telling it to write "Fixes" or to move the incident, which an agent may not do.
     expect(INCIDENT_BUILD_STEPS).not.toMatch(/says "Fixes #"/);
     expect(INCIDENT_BUILD_STEPS).not.toContain('set_state with');
+    // It looks for the owner's hold before it queues; CI cannot see a held incident through "Refs #" (#7035).
+    expect(INCIDENT_BUILD_STEPS).toContain("Before queueing, check that neither your pull request nor the incident carries `parked`; if one does, stop and check in as blocked");
   });
 });
 

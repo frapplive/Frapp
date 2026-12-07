@@ -165,8 +165,10 @@ export interface ComposerStagingInput {
    */
   send: (content: string, options?: SendOptions) => Promise<boolean>;
   /**
-   * Whether `send` would refuse a message now because an earlier one is still
-   * in flight (`UseChatChannelResult.sendInFlight`), read on the tap.
+   * Whether `send` would refuse this tap because it carries the message
+   * already on its way: one is in flight and the composer hasn't changed since
+   * it left (`UseChatChannelResult.sendInFlight`), read on the tap. A message
+   * written after it is not refused (#3464).
    */
   sendInFlight: () => boolean;
   /** `mentionPicks`: the members picked into the edit (#3835). */
@@ -178,8 +180,8 @@ export interface ComposerStagingInput {
   /**
    * Runs on the tap, synchronously, once `submit` has decided a message goes
    * out and just before it hands that message to `send`: not for an edit, a
-   * tap while an earlier send is still in flight (a second tap inside one
-   * render included), or a draft with nothing in it. So the thread can follow
+   * second tap carrying a message already on its way (one inside the same
+   * render), or a draft with nothing in it. So the thread can follow
    * a send at once, rather than a network round-trip later and possibly in
    * another channel.
    */
@@ -546,10 +548,11 @@ export function useComposerStaging({
     // lets `onSending` run on the tap only for a message that goes out. The
     // composer already greys Send out on an empty draft; this is the belt.
     if (!channelId || (!draft.trim() && !hasAttachments)) return;
-    // An earlier send still out (a slow POST): `send` refuses this one at its
-    // re-entry guard, so jumping would move the reader for nothing. That guard
-    // is claimed as `send` is called, so a second tap inside the same render
-    // stops here too, and the jump runs once per message that goes out.
+    // A second tap carrying the message already on its way (one inside the
+    // same render): `send` refuses it at its re-entry guard, so jumping would
+    // move the reader for nothing. That guard is recorded as `send` is called,
+    // so the jump runs once per message that goes out. A message written while
+    // an earlier send is still out is not this case and goes (#3464).
     if (sendInFlight()) return;
     if (staged) {
       replyInFlightRef.current = staged;

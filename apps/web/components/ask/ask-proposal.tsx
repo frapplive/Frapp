@@ -90,7 +90,8 @@ import {
   DueDateField,
   dueEntryPassed,
 } from "@/components/tasks/due-date-field";
-import { WhoPicker, useWhoDirectory } from "@/components/tasks/who-picker";
+import { WhoPicker } from "@/components/tasks/who-picker";
+import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import {
   FollowerSelect,
   useFollowerChoices,

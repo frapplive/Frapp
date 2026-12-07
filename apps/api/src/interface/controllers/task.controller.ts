@@ -131,7 +131,7 @@ export class TaskController {
     const follows = isAdmin
       ? []
       : await this.taskService.followEntriesOf(chapterId, userId);
-    return this.taskService.list(
+    const tasks = await this.taskService.list(
       chapterId,
       userId,
       isAdmin,
@@ -143,6 +143,9 @@ export class TaskController {
       },
       follows,
     );
+    // The page's photos, signed in one call (#4646), so a board draws its
+    // thumbnails without a request per photo.
+    return this.taskService.withPhotoLinks(chapterId, tasks);
   }
 
   @Get('extension-requests/blocked')
@@ -196,7 +199,9 @@ export class TaskController {
     @CurrentUser('id') userId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.readableTask(chapterId, userId, id);
+    const task = await this.readableTask(chapterId, userId, id);
+    const [linked] = await this.taskService.withPhotoLinks(chapterId, [task]);
+    return linked;
   }
 
   /**

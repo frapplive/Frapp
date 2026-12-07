@@ -174,8 +174,9 @@ export const TIERS_FOLD_FROM = 12;
 
 /**
  * The directory from the chapter's reads. `members` (`GET /v1/members`)
- * carries alumni and role holders; without it (still loading, or refused)
- * the roster stands in for the people, and roles count nobody. The Everyone
+ * carries alumni and role holders; without it the roster stands in for the
+ * people (`useWhoDirectory` passes it once the members read has failed), and
+ * roles count nobody. The Everyone
  * role is the chapter row, so it is left out of the roles; the Alumni role is
  * too, since alumni never get a task. A role or group keeps only its active
  * members, and a group nobody active is in is left out (the API's rule; the

@@ -25,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   similarTask: null as unknown as typeof import("@repo/validation").similarTask,
 }));
 
+// The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
+vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
 vi.mock("@repo/hooks", async () => ({
   actionItemTaskIsFor: (
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks")

@@ -118,6 +118,7 @@ describe("a refused send", () => {
       status: 403,
       message: CHAT_TIMED_OUT_REFUSAL,
       busy: false,
+      final: false,
     });
   });
 

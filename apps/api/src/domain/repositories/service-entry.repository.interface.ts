@@ -1,4 +1,5 @@
 import {
+  PendingServiceEntry,
   ServiceEntry,
   ServiceEntryFilters,
   ServiceLeaderboardRow,
@@ -25,6 +26,12 @@ export interface IServiceEntryRepository {
     chapterId: string,
     filters: ServiceEntryFilters,
   ): Promise<ServiceEntry[]>;
+  /**
+   * The chapter's PENDING entries, newest first, each with its member's
+   * display name, in one read per page rather than a second read of the
+   * names (Activity's approvals, #6061 step 2).
+   */
+  findPendingWithMemberNames(chapterId: string): Promise<PendingServiceEntry[]>;
   /**
    * Chapter-wide leaderboard over APPROVED entries, aggregated by the
    * `get_service_leaderboard` RPC. Ordered by total approved minutes
