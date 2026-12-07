@@ -100,6 +100,7 @@
  */
 
 import { isPseudonymHex } from './correlation';
+import { isPostgrestPath, postgrestQueryShape } from './postgrest-shape';
 
 // ── Injected pseudonymization ────────────────────────────────────────────────
 
@@ -735,12 +736,28 @@ export function createSentryScrubber(pseudonyms: SentryPseudonymizer): {
    * Dropping the query removes the tokens that routinely ride in it; dropping
    * the authority via {@link stripAuthority} removes `userinfo`, which
    * `redactFreeText` never had a rule for (#1388).
+   *
+   * One exception keeps part of the query: a PostgREST path
+   * (`/rest/v1/<table>`) keeps its query's **keys** and none of its values,
+   * so a trace can tell the API's database reads apart (#5661). What may
+   * survive is decided by {@link postgrestQueryShape}, the same rule the API
+   * names its fetch spans with.
    */
   function pathOnly(url: unknown): string | undefined {
     if (typeof url !== 'string' || !url) return undefined;
     const cut = url.search(/[?#]/);
     const trimmed = cut === -1 ? url : url.slice(0, cut);
-    return redactFreeText(stripAuthority(trimmed));
+    const path = stripAuthority(trimmed);
+    const swept = redactFreeText(path);
+    if (cut === -1 || !isPostgrestPath(path)) return swept;
+    // Appended after the sweep, which cuts any `?…` it sees. A key the sweep
+    // would still rewrite (a key-shaped or id-shaped column name) is dropped,
+    // so the sweep's rules hold over the keys too.
+    const keys = postgrestQueryShape(url.slice(cut))
+      .slice(1)
+      .split('&')
+      .filter((key) => key && redactFreeText(key) === key);
+    return keys.length > 0 ? `${swept}?${keys.join('&')}` : swept;
   }
 
   /**

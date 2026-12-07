@@ -1817,3 +1817,76 @@ describe("scrubSentryEnvelope (#2736)", () => {
     expect(() => browser.scrubSentryEnvelope([null, null])).not.toThrow();
   });
 });
+
+/**
+ * A PostgREST span keeps its query's keys and never a value (#5661), so a
+ * trace can tell the API's database reads apart without the database.
+ */
+describe("PostgREST query shape (#5661)", () => {
+  const SUPABASE = "https://abcdefghijklmnop.supabase.co";
+  const QUERY = `select=id%2Cbody&kind=eq.text&chat_channels.chapter_id=eq.${USER_UUID}&body=ilike.*${encodeURIComponent(MEMBER_EMAIL)}*&order=created_at.desc&limit=50`;
+
+  function spanDescription(description: string): string | undefined {
+    const scrubbed = salted.scrubSentryTransaction({
+      transaction: "GET /v1/activity",
+      spans: [{ span_id: "s1", description, data: {} }],
+    }) as { spans?: Array<{ description?: string }> } | null;
+    return scrubbed?.spans?.[0]?.description;
+  }
+
+  it("keeps the keys of a table read and drops every value", () => {
+    expect(spanDescription(`GET ${SUPABASE}/rest/v1/chat_messages?${QUERY}`)).toBe(
+      "GET /rest/v1/chat_messages?select&kind&chat_channels.chapter_id&body&order&limit",
+    );
+  });
+
+  it("leaves a key-only shape exactly as the API named it", () => {
+    const shape = "GET /rest/v1/chat_messages?select&kind&order&limit";
+    expect(spanDescription(shape)).toBe(shape);
+  });
+
+  it("keeps an rpc call's keys", () => {
+    expect(spanDescription(`POST /rest/v1/rpc/self_assign_role?p_role=eq.x`)).toBe(
+      "POST /rest/v1/rpc/self_assign_role?p_role",
+    );
+  });
+
+  it("drops a key that is not a column path, and repeated keys once", () => {
+    expect(
+      spanDescription(
+        `GET /rest/v1/events?data->>name=eq.${MEMBER_EMAIL}&starts_at=gte.1&starts_at=lt.2&${encodeURIComponent(MEMBER_EMAIL)}=1&=x&%E0%A4%A=1`,
+      ),
+    ).toBe("GET /rest/v1/events?starts_at");
+  });
+
+  it("keeps no query on any other path", () => {
+    expect(spanDescription(`GET /v1/members?email=${MEMBER_EMAIL}`)).toBe(
+      "GET /v1/members",
+    );
+    expect(spanDescription(`GET /rest/v1/chat_messages/extra?kind=eq.x`)).toBe(
+      "GET /rest/v1/chat_messages/extra",
+    );
+    expect(spanDescription(`GET /auth/v1/user?email=${MEMBER_EMAIL}`)).toBe(
+      "GET /auth/v1/user",
+    );
+  });
+
+  it("lets no value through anywhere in the event", () => {
+    const scrubbed = salted.scrubSentryTransaction({
+      transaction: `GET ${SUPABASE}/rest/v1/chat_messages?${QUERY}`,
+      request: { url: `${SUPABASE}/rest/v1/chat_messages?${QUERY}` },
+      spans: [
+        {
+          span_id: "s1",
+          description: `GET ${SUPABASE}/rest/v1/chat_messages?${QUERY}#frag`,
+          data: {},
+        },
+      ],
+    });
+    const json = serialize(scrubbed);
+    for (const value of [USER_UUID, MEMBER_EMAIL, encodeURIComponent(MEMBER_EMAIL), "eq.text", "created_at.desc", "50", "abcdefghijklmnop", "frag"]) {
+      expect(json).not.toContain(value);
+    }
+    expect(json).toContain("/rest/v1/chat_messages?select&kind");
+  });
+});
