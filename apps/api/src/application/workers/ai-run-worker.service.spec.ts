@@ -10,6 +10,8 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import type { RbacService } from '../services/rbac.service';
 import type { AiRunRef } from '#domain/entities/ai-run.entity';
 import { AI_RUN_LEASE_MS, aiRunFailureMessage } from '#domain/utils/ai-runs';
+import { LanguageModelError } from '#domain/adapters/language-model.interface';
+import * as caught from '../../infrastructure/observability/report-caught-failure';
 
 /**
  * The AI run worker (#4310) against an in-memory queue that keeps the
@@ -317,6 +319,92 @@ describe('AiRunWorkerService', () => {
     expect(runs.row(queued.id)).toEqual(
       expect.objectContaining({ status: 'succeeded', attempt_count: 2 }),
     );
+  });
+
+  it('ends a run at once when the provider says the request is wrong, and reports it as an error (2026-12-07)', async () => {
+    const report = jest
+      .spyOn(caught, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    // The minutes draft's reply format grew past the provider's limit: a
+    // 400 on every try, which a retry only repeats.
+    registry.register(
+      handler({
+        run: jest.fn().mockRejectedValue(
+          new LanguageModelError('invalid_request', 'anthropic', {
+            status: 400,
+          }),
+        ),
+      }),
+    );
+    const queued = await enqueue();
+
+    const w = worker();
+    await w.drain(T0);
+    await w.idle();
+
+    expect(runs.row(queued.id)).toEqual(
+      expect.objectContaining({
+        status: 'failed',
+        attempt_count: 1,
+        failure_reason: 'handler_failed',
+      }),
+    );
+    const sites = report.mock.calls.map(([, failure]) => failure);
+    // Its kind and status ride along as codes, so it is not filed with
+    // every other AI error of the last month.
+    expect(sites).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        site: 'ai-run-handler-threw',
+        error: expect.objectContaining({
+          name: 'LanguageModelError',
+          code: 'invalid_request.400',
+        }),
+      }),
+    );
+    report.mockRestore();
+  });
+
+  it('reports a run whose every try failed on its own, by kind', async () => {
+    const report = jest
+      .spyOn(caught, 'reportCaughtFailure')
+      .mockImplementation(() => undefined);
+    registry.register(
+      handler({
+        run: jest.fn().mockRejectedValue(new Error('socket hang up')),
+      }),
+    );
+    const queued = await runs.enqueue({
+      chapterId: CHAPTER,
+      kind: 'minutes_draft',
+      dedupeKey: `meeting:${MEETING}`,
+      requestedBy: OFFICER,
+      actingUserId: OFFICER,
+      input: { meeting_id: MEETING },
+      maxAttempts: 1,
+    });
+
+    const w = worker();
+    await w.drain(T0);
+    await w.idle();
+
+    expect(runs.row(queued.id)).toEqual(
+      expect.objectContaining({
+        status: 'failed',
+        failure_reason: 'attempts_exhausted',
+      }),
+    );
+    expect(report.mock.calls.map(([, failure]) => failure)).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        site: 'ai-run-failed',
+        tags: { kind: 'minutes_draft', reason: 'attempts_exhausted' },
+        error: expect.objectContaining({
+          code: 'minutes_draft.attempts_exhausted',
+        }),
+      }),
+    );
+    report.mockRestore();
   });
 
   it('stops a try that runs past its time limit and frees the slot', async () => {

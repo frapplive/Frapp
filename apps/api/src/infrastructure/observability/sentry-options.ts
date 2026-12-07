@@ -1,5 +1,6 @@
 import {
   parseTracesSampleRate,
+  postgrestSpanTarget,
   sentryDataCollection,
 } from '@repo/observability';
 import * as Sentry from '@sentry/nestjs';
@@ -54,6 +55,22 @@ export const SENTRY_NODE_FETCH_INTEGRATION_OPTIONS = {
    * segment. KLIPY's key is one (`/api/v1/<key>/gifs/...`, #4631).
    */
   ignoreOutgoingRequests: (url: string) => SECRET_PATH_HOSTS.has(hostOf(url)),
+  /**
+   * Name a Supabase REST call by its query's keys, never its values (#5661):
+   * `GET /rest/v1/chat_messages?select&kind&is_deleted&order&limit` rather
+   * than six identical `GET /rest/v1/chat_messages` spans. The SDK names the
+   * span from the path alone, because `dataCollection.urlQueryParams` is off,
+   * so the keys are read here from the request line and reduced by the same
+   * rule the scrubber keeps them by (`postgrestSpanTarget`). Any other host
+   * and path keeps the SDK's name.
+   */
+  requestHook: (
+    span: { updateName: (name: string) => unknown },
+    request: { method: string; path: string },
+  ) => {
+    const target = postgrestSpanTarget(request.path);
+    if (target) span.updateName(`${request.method.toUpperCase()} ${target}`);
+  },
 };
 
 /**
@@ -142,7 +159,7 @@ export function buildSentryOptions(dsn: string): NodeOptions {
     dsn,
     environment: process.env.NODE_ENV ?? 'development',
     /**
-     * Spec: API `release` is the git SHA (`RENDER_GIT_COMMIT`). Unset locally
+     * Spec: API `release` is the git SHA (`DEPLOYED_GIT_COMMIT`). Unset locally
      * and in CI so we do not invent a SHA. Source-map upload uses the same
      * helper as `--release` so classic matching agrees with the envelope.
      */

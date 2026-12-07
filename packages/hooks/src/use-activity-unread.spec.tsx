@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import {
-  activityChannelLinks,
+  channelLinkRows,
   activityGroups,
   activityReviewRows,
   activityToDos,
@@ -13,6 +13,19 @@ import {
   useActivityUnread,
 } from "./use-activity-unread";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
+
+/**
+ * A channel's Links rows from the links Activity's read served for it, each
+ * with no Done or Hide, as the channel's own read would serve them.
+ */
+const channelLinks = (data: Activity, channelId: string, now?: Date) =>
+  channelLinkRows(
+    data.links
+      .filter((link) => link.channel_id === channelId)
+      .map((link) => ({ ...link, unread: false, state: null })),
+    now,
+    data,
+  );
 
 const KEY = activityKeys.chapter("chapter-1");
 
@@ -118,7 +131,7 @@ const pageRows = (data: Activity) => {
     ...activityReviewRows(data, now),
     ...activityToDos(data, now).map((todo) => todo.dated),
     ...activityGroups(data, now).flatMap((group) => group.rows),
-    ...activityChannelLinks(data, "c1", now),
+    ...channelLinks(data, "c1", now),
   ];
 };
 

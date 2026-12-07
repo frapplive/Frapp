@@ -12,6 +12,9 @@ import { initialsFor, isRecord, num, str } from "./narrow";
 
 export interface ViewerProfile {
   displayName: string | null;
+  /** First and last name (2026-12-07), split from the name unless set. */
+  firstName: string | null;
+  lastName: string | null;
   initials: string;
   email: string | null;
   /** The member's own phone (#3711), as stored (E.164 since #5798, older ones as typed), or `null`; shown through `formatPhone`. */
@@ -45,6 +48,8 @@ export function selectViewerProfile(data: unknown): ViewerProfile | null {
   const displayName = str(data, "display_name");
   return {
     displayName,
+    firstName: str(data, "first_name"),
+    lastName: str(data, "last_name"),
     initials: initialsFor(displayName),
     email: str(data, "email"),
     phone: str(data, "phone"),

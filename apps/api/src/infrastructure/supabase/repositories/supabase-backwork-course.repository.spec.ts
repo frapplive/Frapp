@@ -1,11 +1,13 @@
 import { SupabaseBackworkCourseRepository } from './supabase-backwork-course.repository';
 import {
+  CHAPTER_A,
   CHAPTER_B,
   createTenantHarness,
   inA,
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `backwork_courses` (backs `useBackworkCourses`).
@@ -121,5 +123,29 @@ describe('SupabaseBackworkCourseRepository — tenant scope', () => {
         },
       },
     ]);
+  });
+});
+
+describe('SupabaseBackworkCourseRepository — findByChapter across pages', () => {
+  it('reads every course past the server cap, in order', async () => {
+    // Pairs share a `course_key`, so only the `id` tiebreak keeps the pages apart.
+    const harness = createTenantHarness({
+      tables: {
+        backwork_courses: pagedRows(
+          (n) => ({
+            course_key: `k${String(Math.floor(n / 2)).padStart(4, '0')}`,
+          }),
+          'ascending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseBackworkCourseRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByChapter(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('ascending'));
   });
 });

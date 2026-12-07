@@ -13,8 +13,9 @@
 // this was Render's `live`, which meant only that the new instance passed
 // `GET /health`.)
 //
-// `/health/ready` carries `commit` (`RENDER_GIT_COMMIT`, which the Cloud Run
-// deploy sets on every revision under the name the API has always read, see
+// `/health/ready` carries `commit` (`DEPLOYED_GIT_COMMIT`, which the Cloud Run
+// deploy sets on every revision, together with its pre-#5378 name for images
+// built before the rename; see
 // `apps/api/src/infrastructure/observability/deployed-commit.ts`), so one loop
 // asks both questions at once: is this response from the commit we deployed,
 // and is it ready? It succeeds only on a 2xx whose `commit` equals DEPLOY_SHA.
@@ -27,7 +28,7 @@
 // message names the last thing seen, so the log says which it was.
 //
 // A response with no `commit` at all never turns into a pass: every deployed
-// revision sets RENDER_GIT_COMMIT, so its absence means the URL is not the
+// revision sets DEPLOYED_GIT_COMMIT, so its absence means the URL is not the
 // service this job deployed.
 //
 // Env inputs:

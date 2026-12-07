@@ -146,7 +146,7 @@ export function createStartRoutes(host: StartHost) {
           pulls: found.pulls,
           live,
           // On an incident the finding is the plan that matters, and only while its card is open (`investigate` below).
-          plan: plan && !incident ? { id: plan.id, card: plan.card } : null,
+          plan: plan && !incident ? { id: plan.id, card: plan.card, standing: plan.standing } : null,
           stall,
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
@@ -338,7 +338,10 @@ export function createStartRoutes(host: StartHost) {
         }
         // Through the start queue (#7018): it starts now when a slot is free, else waits in line, and the line says so.
         const placed = await queue.add({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
-        redirect(response, placed.state === "started" ? done(back ?? `/issues/${found.number}`, "started", { start: placed.started.id }) : done(back ?? `/issues/${found.number}`, "queued", { n: found.number }));
+        const to = back ?? `/issues/${found.number}`;
+        // A build asked for again on the plan whose build is already in line is not refused (#7187): the line says where it stands.
+        if (placed.state === "waiting" && placed.already) redirect(response, doneAgain(done(to, "in_line", { row: placed.row })));
+        else redirect(response, placed.state === "started" ? done(to, "started", { start: placed.started.id }) : done(to, "queued", { n: found.number }));
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
         if (back) await host.showRoadmap(response, session, error.failed ? 502 : 409, back, error.message);

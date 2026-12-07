@@ -244,7 +244,7 @@ export async function runCommandCapturing({ command, args, env, cwd, logger = co
 /**
  * The named git SHA a CI deploy is shipping (`DEPLOY_SHA`).
  *
- * Same bounds as the API's `readDeployedCommit` (`RENDER_GIT_COMMIT`): 7–40
+ * Same bounds as the API's `readDeployedCommit` (`DEPLOYED_GIT_COMMIT`): 7–40
  * hex. Refuse anything else so a typo cannot become a Sentry `release`.
  */
 const GIT_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;

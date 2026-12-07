@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addsTiers,
   normalizeTieredRoles,
+  reachesOutside,
+  reachesTier,
   shownPermissionCount,
   tieredRoleAbilities,
   tieredRoleHues,
@@ -70,5 +72,34 @@ describe("tieredRoleHues and tieredRoleAbilities (#6744)", () => {
     const [alpha, , , gamma] = roles;
     expect(tieredRoleAbilities(alpha!, roles)).toBe("Manages tasks");
     expect(tieredRoleAbilities(gamma!, roles)).toBe("No extra permissions");
+  });
+});
+
+describe("reachesTier and reachesOutside (#5881)", () => {
+  const reach = (rank: number, wildcard = false): Reach => ({
+    wildcard,
+    known: true,
+    rank,
+    held: new Set(),
+  });
+  const tier = (position: number) => ({
+    id: `t${position}`,
+    name: "",
+    position,
+    permissions: [],
+    mentionable: true,
+  });
+
+  it("reaches only tiers ranked strictly below the caller's own", () => {
+    expect(reachesTier(reach(2), tier(3))).toBe(true);
+    expect(reachesTier(reach(2), tier(2))).toBe(false);
+    expect(reachesTier(reach(2), tier(1))).toBe(false);
+    expect(reachesTier(reach(0, true), tier(1))).toBe(true);
+  });
+
+  it("puts a role outside the tiers only for a caller who sits in one", () => {
+    expect(reachesOutside(reach(3))).toBe(true);
+    expect(reachesOutside(reach(Number.POSITIVE_INFINITY))).toBe(false);
+    expect(reachesOutside(reach(Number.POSITIVE_INFINITY, true))).toBe(true);
   });
 });

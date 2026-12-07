@@ -38,6 +38,22 @@ export class MemberProfileDto {
   @ApiProperty({ type: String, nullable: true })
   avatar_url: string | null;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'First name (2026-12-07): everything but the last word of `display_name` unless the member set it.',
+  })
+  first_name: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Last name (2026-12-07): the last word of `display_name` unless the member set it; null for a one-word name.',
+  })
+  last_name: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   bio: string | null;
 

@@ -10,7 +10,7 @@ import {
   ACTIVITY_GLYPH_NAV,
   activityArchiveGroups,
   activityBadgeIsAsk,
-  activityChannelLinks,
+  channelLinkRows,
   activityGroups,
   activityShowAllLabel,
   activityLinkKind,
@@ -24,6 +24,7 @@ import {
   activityMinutesMeeting,
   findActivityTaskRow,
   type Activity,
+  type ChannelLink,
   type ActivityArchive,
   type ActivityRow,
 } from "./activity-rows";
@@ -33,6 +34,19 @@ import {
   activityRunningCount,
 } from "./activity-agenda";
 import { taskAwaitsReview, type TaskReviewer } from "./task-review";
+
+/**
+ * A channel's Links rows from the links Activity's read served for it, each
+ * with no Done or Hide, as the channel's own read would serve them.
+ */
+const channelLinks = (data: Activity, channelId: string, now?: Date) =>
+  channelLinkRows(
+    data.links
+      .filter((link) => link.channel_id === channelId)
+      .map((link) => ({ ...link, unread: false, state: null })),
+    now,
+    data,
+  );
 
 /**
  * The shared deadline cases (#5242): `CLOSES_AT_CASES` from `@repo/formatting`
@@ -132,6 +146,18 @@ const link = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
+/** A link as a channel's own read serves it, with the member's state (#5809). */
+const channelLink = (
+  overrides: Record<string, unknown> = {},
+  state: ChannelLink["state"] = null,
+) =>
+  ({
+    ...link(overrides),
+    unread: false,
+    snoozed_until: null,
+    state,
+  }) as ChannelLink;
+
 const card = (overrides: Record<string, unknown> = {}) => ({
   kind: "signup",
   message_id: "card-1",
@@ -179,7 +205,7 @@ const todoRows = (data: Activity, now?: Date): ActivityRow[] =>
 /**
  * Every row the page draws from a read: the To review card's queue, the
  * member's own to-dos (reminders included), then Running. Links are a
- * channel's own (`activityChannelLinks`), not Activity's.
+ * channel's own (`channelLinkRows`), not Activity's.
  */
 const allRows = (data: Activity, now?: Date): ActivityRow[] => [
   ...activityReviewRows(data, now),
@@ -604,7 +630,7 @@ describe("activityGroups", () => {
         }),
       ],
     });
-    const rows = activityChannelLinks(data, "channel-1");
+    const rows = channelLinks(data, "channel-1");
 
     expect(rows.map((row) => row.title)).toEqual(["Google Form", "Calendly"]);
     expect(rows[0]!.detail).toMatch(/^Olive · #rush · /);
@@ -624,13 +650,40 @@ describe("activityGroups", () => {
         }),
       ],
     });
-    const rows = activityChannelLinks(data, "channel-1");
+    const rows = channelLinks(data, "channel-1");
 
     expect(rows[0]!.title).toBe("5K volunteer shifts");
     expect(rows[0]!.detail).toMatch(/^Google Form · Olive · #rush · /);
     // A blank name is no name: the row keeps its kind, and the detail doesn't repeat it.
     expect(rows[1]!.title).toBe("Google Sheet");
     expect(rows[1]!.detail).toMatch(/^Olive · #rush · /);
+  });
+
+  it("marks the member's Done and Hidden links, and takes the dot from Activity's read (#5809)", () => {
+    const data = activity({ links: [link({ id: "open", unread: true })] });
+    const rows = channelLinkRows(
+      [
+        channelLink({ id: "open" }, null),
+        channelLink({ id: "done" }, "done"),
+        channelLink({ id: "hidden" }, "hidden"),
+      ],
+      undefined,
+      data,
+    );
+
+    expect(
+      rows.map((row) => [row.key, row.detail.split(" · ")[0], row.unread]),
+    ).toEqual([
+      ["link:open", "Olive", true],
+      ["link:done", "Done", false],
+      ["link:hidden", "Hidden", false],
+    ]);
+    // Without Activity's read in hand, no row is dotted.
+    expect(
+      channelLinkRows([channelLink({ id: "open", unread: true })]).map(
+        (row) => row.unread,
+      ),
+    ).toEqual([false]);
   });
 
   it("lists only the links posted in the channel asked for (#5779)", () => {
@@ -646,13 +699,14 @@ describe("activityGroups", () => {
       ],
     });
 
-    expect(
-      activityChannelLinks(data, "channel-1").map((row) => row.key),
-    ).toEqual(["link:rush-1", "link:rush-2"]);
-    expect(
-      activityChannelLinks(data, "channel-2").map((row) => row.key),
-    ).toEqual(["link:general-1"]);
-    expect(activityChannelLinks(data, "channel-3")).toEqual([]);
+    expect(channelLinks(data, "channel-1").map((row) => row.key)).toEqual([
+      "link:rush-1",
+      "link:rush-2",
+    ]);
+    expect(channelLinks(data, "channel-2").map((row) => row.key)).toEqual([
+      "link:general-1",
+    ]);
+    expect(channelLinks(data, "channel-3")).toEqual([]);
   });
 
   it("keeps links off Activity's own lists, and a failed links read off Running (#5779)", () => {
@@ -671,7 +725,7 @@ describe("activityGroups", () => {
     expect(allRows(data).map((row) => row.kind)).not.toContain("link");
     expect(activityGroups(data)[0]!.unavailable).toEqual([]);
     // The channel still has the links the read served.
-    expect(activityChannelLinks(data, "channel-1").map(say)).toEqual([
+    expect(channelLinks(data, "channel-1").map(say)).toEqual([
       "link:Google Form:-",
     ]);
   });
@@ -1115,9 +1169,10 @@ describe("faces and closing soon (#4402, item 4)", () => {
     );
     expect(
       Object.fromEntries(
-        [...rows(data), ...activityChannelLinks(data, "channel-1", NOW)].map(
-          (row) => [row.key, row.faceId],
-        ),
+        [...rows(data), ...channelLinks(data, "channel-1", NOW)].map((row) => [
+          row.key,
+          row.faceId,
+        ]),
       ),
     ).toEqual({
       "needs:task:from-olive": "officer",

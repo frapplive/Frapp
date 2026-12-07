@@ -10,7 +10,20 @@ const state = vi.hoisted(() => ({
   remove: vi.fn(),
   fill: vi.fn(),
   toast: vi.fn(),
+  // The API's batch size, shrunk where a case needs several chunks: rendering
+  // 60 rows to cross the real 50 took 2.5 s and timed out under load (#5253).
+  batch: 50,
 }));
+
+vi.mock("@repo/validation", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/validation")>();
+  return {
+    ...actual,
+    get MAX_BACKWORK_DRAFT_BATCH() {
+      return state.batch;
+    },
+  };
+});
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -63,6 +76,7 @@ describe("Backwork drafts review (#5208)", () => {
     state.fill.mockReset().mockResolvedValue({ status: "nothing_found", draft: null });
     state.toast.mockReset();
     state.draftsError = false;
+    state.batch = 50;
   });
 
   it("shows nothing when there are no drafts", () => {
@@ -172,21 +186,23 @@ describe("Backwork drafts review (#5208)", () => {
   });
 
   it("counts only the chunks that never answered as failed", async () => {
-    state.drafts = Array.from({ length: 60 }, (_, n) => draft(`d${n}`, { title: `Exam ${n}` }));
+    state.batch = 2;
+    state.drafts = Array.from({ length: 5 }, (_, n) => draft(`d${n}`, { title: `Exam ${n}` }));
     state.publish
-      .mockResolvedValueOnce({ published: Array.from({ length: 50 }, (_, n) => ({ id: `d${n}` })), failed: [] })
+      .mockResolvedValueOnce({ published: [{ id: "d0" }, { id: "d1" }], failed: [] })
       .mockRejectedValueOnce(new Error("offline"));
     render(<DraftsReview />);
-    fireEvent.click(screen.getByRole("button", { name: "Publish all 60" }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish all 5" }));
 
     await waitFor(() =>
       expect(state.toast).toHaveBeenCalledWith(
         expect.objectContaining({
-          title: "Published 50 files to Backwork",
-          description: "10 stayed drafts. The reason is on each row.",
+          title: "Published 2 files to Backwork",
+          description: "3 stayed drafts. The reason is on each row.",
         }),
       ),
     );
+    expect(state.publish.mock.calls[0]).toEqual([["d0", "d1"]]);
   });
 
   it("says so when the drafts can't load, instead of showing nothing", () => {

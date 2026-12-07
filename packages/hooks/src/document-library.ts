@@ -27,13 +27,6 @@ import { fuzzyMatchWords, normalizeWords } from "./fuzzy-match";
  * hid Shawn's oldest imported files).
  */
 
-/**
- * PostgREST's `max_rows` (`supabase/config.toml`): an unpaginated list read
- * returns at most this many rows. Web's backwork list meets the same cap
- * (`BACKWORK_LIST_CAP` is this constant).
- */
-export const POSTGREST_MAX_ROWS = 1000;
-
 /** The delete confirm, both apps: title, body and confirm label. */
 export function deleteDocumentTitle(title: string): string {
   return `Delete ${title}?`;
@@ -890,6 +883,29 @@ export function mayRenameDocument(
   if (isMinutesDocument({ meeting_id: doc.meeting_id })) return false;
   if (isDriveCopy(doc)) return false;
   return mayRefileDocument(doc, userId, access);
+}
+
+/**
+ * Whether `userId` may set who can see this file (#3642 piece 1): whoever
+ * uploaded it, or a member who manages documents (Can manage in its folder
+ * since #6605, `chapter-docs.md` § Folder levels). A Drive copy has no
+ * uploader in that sense. The uploader also needs Upload documents, which
+ * the field's choices are read with, so the control isn't offered to
+ * someone whose list can't load. Never minutes, which are seen by who
+ * their meeting invites, set on the event (#5949).
+ */
+export function canSetDocumentAccess(
+  doc: {
+    uploaded_by?: string | null;
+    drive_file_id?: string | null;
+    meeting_id?: string | null;
+  },
+  userId: string | null,
+  { manages, uploads }: { manages: boolean; uploads: boolean },
+): boolean {
+  if (isMinutesDocument({ meeting_id: doc.meeting_id })) return false;
+  if (manages) return true;
+  return uploads && !!userId && doc.uploaded_by === userId && !isDriveCopy(doc);
 }
 
 /**

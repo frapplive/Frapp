@@ -19,6 +19,7 @@ import type { Item } from "./work.js";
 import { FIX_LABEL } from "./fix-jobs.js";
 import { startFix } from "./fixes.js";
 import { investigatesIt, startInvestigation } from "./investigations.js";
+import { standingWords } from "./plan-standing.js";
 import type { Placed, Queue } from "./queue.js";
 import { atATime } from "./settings.js";
 
@@ -53,10 +54,13 @@ const placedFields = (placed: Placed, caller: { githubId: number }) =>
         person: placed.started.accountLogin,
         ...(placed.started.sessionUrl && placed.started.accountGithubId === caller.githubId ? { session_url: placed.started.sessionUrl } : {}),
       }
-    : { waiting: true, queue_row: placed.row, place: placed.place, ...(placed.reason ? { why: placed.reason } : {}) };
+    : { waiting: true, ...(placed.already ? { already: true } : {}), queue_row: placed.row, place: placed.place, ...(placed.reason ? { why: placed.reason } : {}) };
 
 /** What a waiting start's `next` says. */
 const WAITING_NEXT = "It waits in the start queue and starts on its own when a slot frees; queue_list shows its place. Send nothing again.";
+/** The same for a build that was in line before this call (#7187): the yes had been given, so nothing new was queued. */
+const ALREADY_NEXT = "This plan's build was already in the start queue, so nothing new was added and nothing about its row was changed (not its account, and not what it waits after): it starts on its own when a slot frees. Send nothing again.";
+const waitingNext = (placed: Placed) => (placed.state === "waiting" && placed.already ? ALREADY_NEXT : WAITING_NEXT);
 
 const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
   name: account.label,
@@ -99,7 +103,7 @@ function cardNote(card: Card, state: Plan["state"]): string {
   if (startedTheBuild(card)) return "This answer is the yes that started the build: the option picked is part of it.";
   const { picked, text } = answerOf(card);
   if (!picked && !text) return "The yes was given from the issue's page or by start_agent, with no option picked.";
-  if (state !== "built") return "This answer started nothing. The plan still waits for a yes.";
+  if (state !== "built") return "This answer started nothing, and the plan no longer waits for a yes. It can still be built from its issue's page or with start_agent.";
   return text
     ? "These words were typed before the yes, which was given later from the issue's page or by start_agent. They held the plan then: read them as what the person wanted changed, and build the plan with that in mind."
     : "This option held the plan. The yes was given later, from the issue's page or by start_agent: the option is not part of it.";
@@ -113,7 +117,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       `The Claude accounts connected to the console: whether an agent can be started in each, which issues its agents have said they are working on, and how many more starts it takes this hour (the most is ${STARTS_AN_HOUR}${ANSWER_RESERVE > 0 ? `, of which the last ${ANSWER_RESERVE} are kept for Hub answers, so plan_room_this_hour is what a plan or build may use` : "; plan_room_this_hour is what a plan or build may use"}). ` +
       "Each also has the work the console saw in it today and in the last 7 days (starts, sessions, tool calls, hours at work) and when it last hit its usage limit: to pick an account yourself, take one that is not at its limit and has done the least lately. " +
       "Each says whether its task runs the current saved prompt (prompt_current), the version its newest start reported (prompt_version, null when none has) and the current one; an old prompt still plans and builds, but its person should paste the new one. " +
-      "Also the plans waiting for a yes, each with its number for get_plan and start_agent.",
+      'Also the plans not yet built (plans_waiting), each with its number for get_plan and start_agent, whether it still waits for a person\'s yes (waits_for_a_yes) and where it stands: "Plan N waits for a yes", "Build queued, place N", "Build held in the queue", "Build starting", or "Closed, no build" when its card was answered with something that builds nothing. Only one that waits for a yes is waiting on a person.',
     writes: false,
     input: {},
     async run(context) {
@@ -121,7 +125,16 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       const [accounts, plans, usage] = await Promise.all([desk.accounts(), desk.plansWaiting(), accountUsage(context.db, context.now)]);
       return {
         accounts: accounts.map((account) => accountOf(account, usageOf(usage, account, context.now), context.now)),
-        plans_waiting: plans.map((plan) => ({ plan: plan.id, issue: plan.issue, title: plan.title, by: plan.byLabel, posted: plan.postedAt.toISOString() })),
+        // Not yet built is not the same as waiting for a yes (#7187): each says where it stands, by the rule the pages read.
+        plans_waiting: plans.map((plan) => ({
+          plan: plan.id,
+          issue: plan.issue,
+          title: plan.title,
+          by: plan.byLabel,
+          posted: plan.postedAt.toISOString(),
+          waits_for_a_yes: plan.standing.kind === "waits",
+          stands: standingWords(plan.id, plan.standing).words,
+        })),
       };
     },
   }),
@@ -186,7 +199,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         kind: args.kind,
         issue: args.issue,
         ...(warnings.length ? { warnings } : {}),
-        next: !started ? WAITING_NEXT : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
+        next: !started ? waitingNext(placed) : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
     },
   }),
@@ -197,6 +210,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
       'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
+      "A build added here is that plan's yes: its card in the Inbox closes as answered by the person you act for, and a build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
       "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can cancel a waiting row with Cancel on Starting agents or the issue's page; reordering and holding are not built yet. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
@@ -224,7 +238,9 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
       });
-      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.after ? { after: args.after } : {}), next: placed.state === "waiting" ? WAITING_NEXT : "Started now: a slot was free." };
+      // A build that was already in line keeps the row it had: this call's "after" was not applied to it, so it is not said back.
+      const already = placed.state === "waiting" && placed.already === true;
+      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.after && !already ? { after: args.after } : {}), next: placed.state === "waiting" ? waitingNext(placed) : "Started now: a slot was free." };
     },
   }),
   tool({
@@ -341,7 +357,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           label: { type: "string", description: "The words on the button, 40 characters at most.", max: 200 },
           effect: { type: "string", description: "One sentence on what happens if this is picked.", max: 1000 },
           recommended: { type: "boolean", description: "True for the one option you recommend.", optional: true },
-          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan; at least one option must be. False, or left out, starts nothing and the plan stays waiting. The card shows a person which options start the build.", optional: true },
+          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan; at least one option must be. False, or left out, starts nothing: the plan then reads \"Closed, no build\" and waits on nobody, though it can still be built from its issue's page. The card shows a person which options start the build.", optional: true },
         },
       },
       recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend. Needed with options.", max: 1000, optional: true },

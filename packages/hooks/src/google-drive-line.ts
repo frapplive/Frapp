@@ -17,7 +17,7 @@ export function driveFolderLine(
   if (connection.status === "no_access") {
     return "Frapp can't see it in Google Drive";
   }
-  const files = count(connection.synced_count, "file");
+  const files = countOf(connection.synced_count, "file");
   if (connection.syncing) return `Syncing · ${files} so far`;
   const parts = [
     formatActedLabel("Synced", connection.last_synced_at, now) ??
@@ -28,7 +28,7 @@ export function driveFolderLine(
     parts.push(`${connection.skipped_count.toLocaleString("en-US")} left out`);
   }
   if (connection.folders_left_out > 0) {
-    parts.push(`${count(connection.folders_left_out, "folder")} not read`);
+    parts.push(`${countOf(connection.folders_left_out, "folder")} not read`);
   }
   return parts.join(" · ");
 }
@@ -83,6 +83,7 @@ export function driveFolderUrl(driveFolderId: string): string {
   return `https://drive.google.com/drive/folders/${encodeURIComponent(driveFolderId)}`;
 }
 
-function count(value: number, noun: string): string {
+/** "1 file", "2,169 files": a count with its noun, as every Resources line says one. */
+export function countOf(value: number, noun: string): string {
   return `${value.toLocaleString("en-US")} ${noun}${value === 1 ? "" : "s"}`;
 }
