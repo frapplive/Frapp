@@ -275,6 +275,10 @@ describe("createQueryErrorReporter", () => {
       "Load failed",
       "NetworkError when attempting to fetch resource.",
       "Network request failed",
+      // React Native's own timeout, and `@repo/api-sdk`'s `RequestTimeoutError`
+      // (pinned in its `client.spec.ts`). It is also how a phone's drop while a
+      // body downloads arrives: in expo 57.0.13 the body read never rejects, so
+      // the SDK's limit ends it (#4457).
       "Network request timed out",
       // Sentry's fetch instrumentation appends the host to the browser three.
       "Failed to fetch (api.frapp.live)",
@@ -345,31 +349,6 @@ describe("createQueryErrorReporter", () => {
       // The rate limit is per root: the same root again inside the window is held.
       h.query(new ExpoFetchError("UnexpectedException: cancelled"), ["user", CHAPTER_ID]);
       expect(h.reports).toHaveLength(roots.length);
-    });
-
-    // A drop after the headers, while the body downloads, never rejects the
-    // body read in expo 57.0.13: the native `text()` waits for a body that
-    // will not complete. `@repo/api-sdk`'s `fetchWithTimeout` races that read,
-    // so the query fails with its `RequestTimeoutError`, a `TypeError`
-    // subclass that keeps the name (#4457).
-    class RequestTimeoutError extends TypeError {
-      constructor() {
-        super("Network request timed out");
-      }
-    }
-
-    it("files a drop while the body downloads as the SDK's timeout, one network issue (#4457)", () => {
-      const h = harness();
-      for (const root of ["user", "tasks", "points"]) {
-        h.query(new RequestTimeoutError(), [root, CHAPTER_ID]);
-      }
-      expect(h.reports).toHaveLength(3);
-      expect(new Set(h.reports.map((r) => r.fingerprint.join(" ")))).toEqual(
-        new Set(["react-query query network"]),
-      );
-      expect(h.reports.every((r) => r.tags.query_failure === "network")).toBe(
-        true,
-      );
     });
 
     it("keeps an Error named otherwise with that prefix an exception", () => {

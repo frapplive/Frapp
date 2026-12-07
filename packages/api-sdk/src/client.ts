@@ -5,7 +5,10 @@ import {
   CLIENT_VERSION_HEADER,
   TIME_ZONE_HEADER,
 } from "@repo/validation";
-import { createFirstScreenBatchMiddleware } from "./first-screen-batch";
+import {
+  createFirstScreenBatchMiddleware,
+  FIRST_SCREEN_BATCH_TIMEOUT_MS,
+} from "./first-screen-batch";
 import { mintRequestId, REQUEST_ID_HEADER } from "./request-id";
 
 // Re-exported: callers have always imported these from the client.
@@ -357,7 +360,11 @@ export const createFrappClient = (config: FrappClientConfig) => {
   client.use(authMiddleware);
   // After the auth middleware: a batch is keyed on the headers it sets.
   if (config.batchFirstScreenReads) {
-    client.use(createFirstScreenBatchMiddleware());
+    client.use(
+      createFirstScreenBatchMiddleware({
+        send: fetchWithTimeout(() => FIRST_SCREEN_BATCH_TIMEOUT_MS),
+      }),
+    );
   }
   // Last, so the request it records is the one `fetch` is handed.
   client.use({

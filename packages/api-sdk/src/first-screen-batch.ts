@@ -306,12 +306,16 @@ function batchFor(
  *
  * Runs after the auth middleware, which sets those headers.
  */
-export function createFirstScreenBatchMiddleware(options?: {
+export function createFirstScreenBatchMiddleware(options: {
   windowMs?: number;
-  /** Defaults to the global `fetch` at call time, so a test can replace it. */
-  fetch?: typeof fetch;
+  /**
+   * Sends the bootstrap: `client.ts`'s `fetchWithTimeout` at
+   * {@link FIRST_SCREEN_BATCH_TIMEOUT_MS}, the one place a request and its
+   * body are bounded, so this file keeps no second copy of that race.
+   */
+  send: (request: Request) => Promise<Response>;
 }): Middleware {
-  const windowMs = options?.windowMs ?? FIRST_SCREEN_BATCH_WINDOW_MS;
+  const windowMs = options.windowMs ?? FIRST_SCREEN_BATCH_WINDOW_MS;
 
   /**
    * Splits a batch into its layers (shell, then the page) and sends each at
@@ -376,43 +380,20 @@ export function createFirstScreenBatchMiddleware(options?: {
       url.search = `?include=${[...asked, ...companions].join(",")}`;
       const headers = new Headers(batch.request.headers);
       headers.set(REQUEST_ID_HEADER, mintRequestId());
-      const doFetch = options?.fetch ?? globalThis.fetch;
-      // A controller and a timer, not `AbortSignal.timeout`, which React
-      // Native's runtime may not have. The timer also rejects by itself, and
-      // the body read races it, as `fetchWithTimeout` in `client.ts` does:
-      // on the phone (`expo/fetch`, checked at expo 57.0.13) the abort never
-      // settles a `json()` that is waiting on a body whose connection dropped
-      // after the headers, so without the race the first screen's reads
-      // would wait for good instead of going to their routes (#4457).
-      const controller = new AbortController();
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const timedOut = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => {
-          controller.abort();
-          reject(new Error("first-screen bootstrap timed out"));
-        }, FIRST_SCREEN_BATCH_TIMEOUT_MS);
-      });
-      let response: Response;
-      try {
-        response = await Promise.race([
-          doFetch(url.toString(), {
-            method: "GET",
-            headers,
-            signal: controller.signal,
-          }),
-          timedOut,
-        ]);
-        if (response.ok) {
-          const parsed: unknown = await Promise.race([
-            response.json(),
-            timedOut,
-          ]);
-          if (parsed && typeof parsed === "object") {
-            body = parsed as Record<string, unknown>;
-          }
+      // `send` bounds the whole answer, body included, and fails once
+      // FIRST_SCREEN_BATCH_TIMEOUT_MS runs out. The body bound matters on the
+      // phone: `expo/fetch`'s `json()` never settles when the connection drops
+      // after the headers, and an abort doesn't settle it either, so an
+      // unbounded read left the first screen's reads waiting for good instead
+      // of going to their routes (#4457).
+      const response = await options.send(
+        new Request(url.toString(), { method: "GET", headers }),
+      );
+      if (response.ok) {
+        const parsed: unknown = await response.json();
+        if (parsed && typeof parsed === "object") {
+          body = parsed as Record<string, unknown>;
         }
-      } finally {
-        clearTimeout(timer);
       }
     } catch {
       body = null;
