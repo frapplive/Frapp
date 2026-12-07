@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { useViewerUserId } from "@repo/hooks";
+import { useViewerUserId } from "./use-user";
 
 /**
  * List or Grid, for a screen that offers both (#4175): the last one this

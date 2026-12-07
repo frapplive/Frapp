@@ -251,7 +251,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isError: currentUserFailed.current,
     refetch: currentUserRefetch,
   }),
-  // The List / Grid pick is kept under the viewer's id (`lib/list-layout.ts`).
+  // The List / Grid pick is kept under the viewer's id (`@repo/hooks/list-layout`).
   useViewerUserId: () => "viewer-1",
   useCreateTask: () => ({ mutateAsync: createTaskMutate, isPending: false }),
   useUpdateTaskStatus: () => ({
@@ -296,6 +296,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
   }),
   useDeleteOpenTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+// `@repo/hooks/list-layout` reads the viewer's id inside the package, past
+// the barrel mock above.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "viewer-1",
 }));
 
 vi.mock("next/navigation", async () => ({
@@ -361,7 +367,7 @@ vi.mock("@/lib/hooks/use-toast", () => ({
 }));
 
 const { TasksBoard } = await import("./tasks-board");
-const { resetListLayoutForTests } = await import("@/lib/list-layout");
+const { resetListLayoutForTests } = await import("@repo/hooks/list-layout");
 
 const chapter = chapterSubscription(mockCurrentChapter);
 

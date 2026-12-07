@@ -4,7 +4,7 @@ import { useTenantScope } from "@/lib/tenancy/scope";
 /**
  * Which folders in the rail's tree this person has opened or closed (#5337),
  * kept in this browser under their id and the chapter's, as List / Grid keeps
- * its pick (`lib/list-layout.ts`): one member's tidy rail isn't anyone
+ * its pick (`@repo/hooks/list-layout`): one member's tidy rail isn't anyone
  * else's, a laptop keeps its own, and a folder name in one chapter says
  * nothing about another's.
  *

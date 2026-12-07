@@ -1,0 +1,356 @@
+import {
+  cleanup,
+  createEvent,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localIsoDate } from "@repo/formatting";
+import { RecruitmentPage } from "./recruitment-page";
+
+/**
+ * Recruitment's page in the new look, step 3G1 (#7360): the header, the
+ * Board (R14Board) from the pipeline read, its search, a drag that moves a
+ * stage, a move to Closed that asks why, and the lines a member without the
+ * module, the role or any prospects sees.
+ */
+
+const state = vi.hoisted(() => ({
+  permissions: [] as string[] | undefined,
+  modules: "ready" as "ready" | "loading" | "error" | "offline",
+  rushOn: true,
+  pipeline: undefined as unknown,
+  hold: null as string | null,
+  move: vi.fn(),
+  layout: "grid" as "grid" | "list",
+  vocabulary: undefined as Record<string, string> | undefined,
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCurrentChapter: () => ({
+    data: state.vocabulary ? { vocabulary: state.vocabulary } : {},
+  }),
+  useMyPermissions: () => ({
+    data: state.permissions ? { permissions: state.permissions } : undefined,
+    isError: false,
+    refetch: vi.fn(),
+  }),
+  useRushPipeline: () => ({
+    data: state.pipeline,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useViewerUserId: () => "me",
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) => id,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+// The move and the add are read inside `@repo/hooks`, past a barrel mock.
+vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-rush-pipeline")
+  >()),
+  useMoveRushStage: () => ({ mutate: state.move }),
+  useAddRushProspect: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/list-layout", () => ({
+  useListLayout: () => [state.layout, vi.fn()],
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  useChapterModules: () => ({
+    status: state.modules,
+    isEnabled: (key: string) => key === "rush" && state.rushOn,
+    retry: vi.fn(),
+  }),
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+
+const EXEC = [
+  "members:view",
+  "rush:view",
+  "rush:add",
+  "rush:notes",
+  "rush:vote",
+  "rush:view_results",
+];
+
+function stage(key: string, label: string, position: number, category = "working") {
+  return {
+    id: `s-${key}`,
+    chapter_id: "c1",
+    key,
+    label,
+    category,
+    position,
+    hidden: false,
+    created_at: "2026-11-01T12:00:00Z",
+    updated_at: "2026-11-01T12:00:00Z",
+  };
+}
+
+const STAGES = [
+  stage("new", "New", 0),
+  stage("contacted", "Contacted", 1),
+  stage("met", "Met", 2),
+  stage("engaged", "Engaged", 3),
+  stage("bid_ready", "Bid ready", 4),
+  stage("closed", "Closed", 5, "closed"),
+];
+
+/** Built from today on this machine, so the day holds in any time zone. */
+const TODAY = localIsoDate(new Date());
+function daysAgo(days: number): string {
+  const day = new Date();
+  day.setDate(day.getDate() - days);
+  return localIsoDate(day);
+}
+
+function prospect(id: string, overrides: Record<string, unknown> = {}) {
+  return {
+    id,
+    display_name: `Prospect ${id}`,
+    user_id: null,
+    stage: "new",
+    closed_reason: null,
+    bid_status: "none",
+    created_by: "u1",
+    created_by_name: "Finn Gallagher",
+    origin: "manual",
+    created_at: new Date().toISOString(),
+    tag_ids: [],
+    rating_average: null,
+    rating_count: 0,
+    viewer_rating: null,
+    vote_count: 0,
+    viewer_has_voted: false,
+    owner_id: null,
+    owner_name: null,
+    last_contact_on: null,
+    last_contact_by: null,
+    last_contact_by_name: null,
+    follow_up_on: null,
+    follow_up_note: null,
+    follow_up_user_id: null,
+    follow_up_user_name: null,
+    bid_state: "none",
+    bid_extended_at: null,
+    bid_extended_by_name: null,
+    bid_expires_at: null,
+    bid_acceptance_recorded_at: null,
+    bid_acceptance_recorded_by_name: null,
+    bid_confirm_emailed: false,
+    bid_answered_at: null,
+    bid_answered_by_name: null,
+    bid_answered_via: null,
+    bid_rescind_reason: null,
+    bid_invite_sent: null,
+    ...overrides,
+  };
+}
+
+/** 64 open across five stages (20, 14, 11, 9, 10), and 3 closed. */
+function bigPipeline() {
+  const sizes: [string, number][] = [
+    ["new", 20],
+    ["contacted", 14],
+    ["met", 11],
+    ["engaged", 9],
+    ["bid_ready", 10],
+  ];
+  const candidates = sizes.flatMap(([key, count]) =>
+    Array.from({ length: count }, (_, i) =>
+      prospect(`${key}-${i}`, { stage: key, last_contact_on: TODAY }),
+    ),
+  );
+  for (let i = 0; i < 3; i += 1) {
+    candidates.push(
+      prospect(`closed-${i}`, { stage: "closed", closed_reason: "withdrew" }),
+    );
+  }
+  return { stages: STAGES, tags: [], candidates, stale_days: 7 };
+}
+
+function column(label: string) {
+  return screen.getByRole("region", { name: new RegExp(`^${label}`) });
+}
+
+beforeEach(() => {
+  state.permissions = EXEC;
+  state.modules = "ready";
+  state.rushOn = true;
+  state.pipeline = bigPipeline();
+  state.hold = null;
+  state.move = vi.fn();
+  state.layout = "grid";
+  state.vocabulary = undefined;
+});
+afterEach(cleanup);
+
+describe("Recruitment's board (R14Board)", () => {
+  it("draws a column per working stage with its count, and the header's open and closed", () => {
+    render(<RecruitmentPage />);
+    // The IFC default word, without a chapter vocabulary.
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Rush");
+    expect(screen.getByText("64 open · 3 closed")).toBeInTheDocument();
+    const counts = ["New", "Contacted", "Met", "Engaged", "Bid ready"].map(
+      (label) => within(column(label)).getAllByRole("listitem").length,
+    );
+    expect(counts).toEqual([20, 14, 11, 9, 10]);
+    // Closed is behind the count, not a column.
+    expect(
+      screen.queryByRole("region", { name: /^Closed/ }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Board" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("names the page in the chapter's own word", () => {
+    state.vocabulary = { recruitment: "Intake" };
+    render(<RecruitmentPage />);
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe(
+      "Intake",
+    );
+  });
+
+  it("gives a card one symbol, due before quiet before waiting, and stars only with results", () => {
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("due", {
+          display_name: "Owen Tran",
+          follow_up_on: TODAY,
+          bid_state: "extended",
+          bid_acceptance_recorded_at: new Date().toISOString(),
+          rating_average: 4.25,
+          rating_count: 4,
+        }),
+        prospect("quiet", {
+          display_name: "Marcus Lin",
+          created_at: `${daysAgo(30)}T12:00:00`,
+        }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    const owen = screen.getByText("Owen Tran").closest("li")!;
+    const symbols = within(owen).getAllByRole("button", {
+      name: /Follow-up|Waiting|Needs/,
+    });
+    expect(symbols).toHaveLength(1);
+    expect(symbols[0]).toHaveAccessibleName("Follow-up today");
+    expect(within(owen).getByLabelText("Rated 4.3 of 5")).toBeInTheDocument();
+    const marcus = screen.getByText("Marcus Lin").closest("li")!;
+    expect(
+      within(marcus).getByRole("button", { name: "Needs follow-up" }),
+    ).toBeInTheDocument();
+    cleanup();
+
+    state.permissions = EXEC.filter((key) => key !== "rush:view_results");
+    render(<RecruitmentPage />);
+    expect(screen.queryByLabelText(/^Rated/)).not.toBeInTheDocument();
+  });
+
+  it("narrows the board by name as it is typed", async () => {
+    const user = userEvent.setup();
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("a", { display_name: "Owen Tran" }),
+        prospect("b", { display_name: "Marcus Lin", stage: "met" }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    await user.type(screen.getByRole("searchbox"), "mar");
+    expect(screen.getByText("Marcus Lin")).toBeInTheDocument();
+    expect(screen.queryByText("Owen Tran")).not.toBeInTheDocument();
+    await user.type(screen.getByRole("searchbox"), "z");
+    expect(screen.getByText("No prospects match.")).toBeInTheDocument();
+  });
+
+  it("moves a card dropped on another column, and asks why before closing one", async () => {
+    const user = userEvent.setup();
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [prospect("a", { display_name: "Owen Tran" })],
+    };
+    render(<RecruitmentPage />);
+    const card = screen.getByText("Owen Tran").closest("li")!;
+    const transfer = { setData: vi.fn(), effectAllowed: "" };
+    fireEvent.dragStart(card, { dataTransfer: transfer });
+    const target = column("Met");
+    const over = createEvent.dragOver(target);
+    fireEvent(target, over);
+    expect(over.defaultPrevented).toBe(true);
+    fireEvent.drop(target);
+    expect(state.move).toHaveBeenCalledWith(
+      { candidateId: "a", stage: "met", closedReason: undefined },
+      expect.anything(),
+    );
+
+    // Closing goes through the card's menu, which asks why first.
+    await user.click(
+      screen.getByRole("button", { name: /More for Owen Tran/ }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Move to Closed" }));
+    const dialog = screen.getByRole("dialog", {
+      name: "Why is Owen Tran closed?",
+    });
+    expect(state.move).toHaveBeenCalledTimes(1);
+    expect(
+      within(dialog).getByRole("button", { name: "Close prospect" }),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("doesn't let a card drag without rush:add", () => {
+    state.permissions = ["members:view", "rush:view"];
+    render(<RecruitmentPage />);
+    const card = screen.getAllByRole("listitem")[0]!;
+    expect(card).toHaveAttribute("draggable", "false");
+    expect(
+      screen.queryByRole("button", { name: "New prospect" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps every stage's column with a zero, and says so in New, before the first prospect", () => {
+    state.pipeline = { ...bigPipeline(), candidates: [] };
+    render(<RecruitmentPage />);
+    expect(within(column("New")).getByText("No prospects yet.")).toBeInTheDocument();
+    expect(
+      within(column("New")).getByRole("button", { name: "Add a prospect" }),
+    ).toBeInTheDocument();
+    expect(within(column("Bid ready")).getByText("0")).toBeInTheDocument();
+    expect(screen.getByText("0 open")).toBeInTheDocument();
+  });
+
+  it("says why there's nothing for a role without rush:view, and with the module off", () => {
+    state.permissions = ["members:view"];
+    render(<RecruitmentPage />);
+    expect(
+      screen.getByText("Your role can't see the rush list."),
+    ).toBeInTheDocument();
+    cleanup();
+    state.permissions = EXEC;
+    state.rushOn = false;
+    render(<RecruitmentPage />);
+    expect(
+      screen.getByText("Rush is off for this chapter."),
+    ).toBeInTheDocument();
+  });
+
+  it("holds List, Summary and Sign-ups for their steps", () => {
+    state.layout = "list";
+    render(<RecruitmentPage />);
+    expect(screen.getByText("Not built yet.")).toBeInTheDocument();
+  });
+});
