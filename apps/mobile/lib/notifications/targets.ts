@@ -69,7 +69,8 @@ export interface NotificationTarget {
 /**
  * The phone screen a web page's parameter opens, read from `WEB_ADDRESSES`
  * through the same resolver a tapped web link goes through: its pathname, and
- * the name that screen reads the parameter as.
+ * the name that screen reads the parameter as. `alongside` names the other
+ * parameters the address carries with it, which pick the screen too.
  *
  * Throws when the table has no such screen, so the drift fails this module's
  * spec at import rather than sending a member to a screen that can't load.
@@ -77,12 +78,17 @@ export interface NotificationTarget {
 function addressedScreen(
   webPath: string,
   webParam: string,
+  ...alongside: string[]
 ): { pathname: string; as: string } {
+  // Each value is its own web name, so the phone name it lands under is the
+  // key holding it.
   const screen = phoneAddressFor(
     webPath,
-    new URLSearchParams({ [webParam]: "x" }),
+    new URLSearchParams([webParam, ...alongside].map((name) => [name, name])),
   );
-  const as = screen ? Object.keys(screen.params)[0] : undefined;
+  const as = screen
+    ? Object.keys(screen.params).find((key) => screen.params[key] === webParam)
+    : undefined;
   if (!screen || !as) {
     throw new Error(
       `WEB_ADDRESSES opens no phone screen for ${webPath}?${webParam}=`,
@@ -129,6 +135,12 @@ const ROUTES: Record<
     param: "candidateId",
   },
 };
+
+/**
+ * The name a channel reads the message to open at (#4977), as a web link to
+ * one message in a channel hands it over.
+ */
+const CHAT_FOCUS = addressedScreen("/chat", WEB.chat.message, WEB.chat.channel);
 
 /** A task's review, and its request for more time, both in Activity. */
 const TASK_REVIEW = addressedScreen("/activity", WEB.activity.review);
@@ -281,7 +293,10 @@ export function resolveNotificationTarget(
   const threadRootId = screen === "chat" ? str(target, "threadRootId") : null;
   if (!threadRootId) {
     return focusMessageId
-      ? { ...resolved, params: { ...resolved.params, focusMessageId } }
+      ? {
+          ...resolved,
+          params: { ...resolved.params, [CHAT_FOCUS.as]: focusMessageId },
+        }
       : resolved;
   }
   return threadTarget(value, threadRootId, focusMessageId);

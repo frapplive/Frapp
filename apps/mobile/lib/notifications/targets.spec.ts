@@ -139,27 +139,31 @@ describe("resolveNotificationTarget", () => {
 
   it("opens the screen a web link to the same record opens (#6191)", () => {
     // Both doors read one table (`WEB_ADDRESSES`), so they can't drift
-    // apart. A rename there fails the literal destinations above instead.
-    const pairs: [Record<string, string>, string, string][] = [
-      [{ screen: "chat", channelId: "r1" }, "/chat", "channel=r1"],
-      [{ screen: "events", eventId: "r1" }, "/events", "event=r1"],
-      [{ screen: "rush", candidateId: "r1" }, "/rush", "prospect=r1"],
+    // apart. A rename there fails the literal destinations in this file.
+    const pairs: [unknown, string, string][] = [
+      [payload({ screen: "chat", channelId: "r1" }), "/chat", "channel=r1"],
       [
-        { screen: "tasks", taskId: "r1", view: "review" },
+        payload({ screen: "chat", channelId: "r1" }, { messageId: "m1" }),
+        "/chat",
+        "channel=r1&message=m1",
+      ],
+      [payload({ screen: "events", eventId: "r1" }), "/events", "event=r1"],
+      [payload({ screen: "rush", candidateId: "r1" }), "/rush", "prospect=r1"],
+      [
+        payload({ screen: "tasks", taskId: "r1", view: "review" }),
         "/activity",
         "review=r1",
       ],
       [
-        { screen: "tasks", taskId: "r1", view: "extension" },
+        payload({ screen: "tasks", taskId: "r1", view: "extension" }),
         "/activity",
         "extension=r1",
       ],
     ];
-    for (const [target, webPath, query] of pairs) {
-      expect(
-        resolveNotificationTarget(payload(target)),
-        `${webPath}?${query}`,
-      ).toEqual(phoneAddressFor(webPath, query));
+    for (const [data, webPath, query] of pairs) {
+      expect(resolveNotificationTarget(data), `${webPath}?${query}`).toEqual(
+        phoneAddressFor(webPath, query),
+      );
     }
   });
 
