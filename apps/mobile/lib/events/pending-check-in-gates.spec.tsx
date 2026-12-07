@@ -19,6 +19,7 @@ import {
 const gate = vi.hoisted(() => ({
   app: "sign-in" as string,
   auth: "tabs" as string,
+  status: "unauthenticated" as string,
 }));
 vi.mock("@/lib/onboarding/use-auth-gate", () => ({
   useAuthGateDestination: () => gate.auth,
@@ -28,7 +29,7 @@ vi.mock("@/lib/auth-gate", () => ({
 }));
 vi.mock("@/lib/auth-session", () => ({
   useAuthSession: () => ({
-    status: "signed-out",
+    status: gate.status,
     chapterId: null,
     isChapterResolving: false,
   }),
@@ -70,6 +71,7 @@ function redirectTarget(tree: ReactTestRenderer): unknown {
 beforeEach(() => {
   gate.app = "sign-in";
   gate.auth = "tabs";
+  gate.status = "unauthenticated";
   vi.mocked(usePathname).mockReturnValue("/");
   vi.mocked(useGlobalSearchParams).mockReturnValue({});
 });
@@ -104,6 +106,37 @@ describe("a check-in link opened while signed out (#4767)", () => {
     vi.mocked(usePathname).mockReturnValue("/check-in");
     tree = render(<AppLayout />);
     expect(peekPendingCheckIn()).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("is dropped when a signed-in member is signed out on the check-in", () => {
+    vi.mocked(usePathname).mockReturnValue("/check-in");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({
+      event: "event-1",
+      t: "tok-1",
+    });
+    gate.app = "tabs";
+    gate.status = "authenticated";
+    const tree = render(<AppLayout />);
+    gate.app = "sign-in";
+    gate.status = "unauthenticated";
+    act(() => tree.update(<AppLayout />));
+    expect(redirectTarget(tree)).toBe("/(auth)/sign-in");
+    expect(peekPendingCheckIn()).toBeNull();
+    act(() => tree.unmount());
+  });
+
+  it("keeps the time it was first kept across the gate's renders", () => {
+    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" }, 0);
+    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" }, 10_000);
+    expect(peekPendingCheckIn(15 * 60 * 1000 + 1)).toBeNull();
+  });
+
+  it("isn't opened from welcome, whose own finish goes home", () => {
+    rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
+    vi.mocked(usePathname).mockReturnValue("/welcome");
+    const tree = render(<AuthLayout />);
+    expect(redirectTarget(tree)).toBe("/");
     act(() => tree.unmount());
   });
 

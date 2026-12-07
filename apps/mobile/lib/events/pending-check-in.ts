@@ -23,6 +23,11 @@ export function rememberPendingCheckIn(
   target: CheckInLinkTarget,
   now = Date.now(),
 ): void {
+  // The gate renders more than once on its way to sign-in: the same link
+  // keeps the time it was first kept, so the window can't keep sliding.
+  if (pending?.eventId === target.eventId && pending.token === target.token) {
+    return;
+  }
   pending = { ...target, at: now };
 }
 

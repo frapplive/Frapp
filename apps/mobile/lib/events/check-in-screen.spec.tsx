@@ -782,15 +782,26 @@ describe("Check-in opened from the app, with no token", () => {
     act(() => tree.unmount());
   });
 
-  it("says the event isn't in any chapter, with no retry that can't help", () => {
-    state.useEvent = notFound;
+  it("says no chapter shows the event, and keeps a retry for a role given later", () => {
+    const refetch = vi.fn();
+    state.useEvent = () => ({ ...notFound(), refetch });
     const tree = render();
     expect(screenText(tree)).toContain("Event not found");
-    expect(
-      tree.root.findAll(
-        (node) => node.props.accessibilityLabel === "Try again",
-      ),
-    ).toHaveLength(0);
+    act(() =>
+      tree.root
+        .find((node) => node.props.accessibilityLabel === "Try again")
+        .props.onPress(),
+    );
+    expect(refetch).toHaveBeenCalled();
+    expect(state.otherChapter.retry).toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  it("searches the other chapters on a 403 too, as a council answers", () => {
+    state.useEvent = () => ({ ...notFound(), error: { status: 403 } });
+    state.otherChapter.chapter = { id: "chapter-b", name: "Beta Chapter" };
+    const tree = render();
+    expect(screenText(tree)).toContain("This code is for Beta Chapter");
     act(() => tree.unmount());
   });
 

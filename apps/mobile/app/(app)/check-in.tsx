@@ -300,8 +300,12 @@ export default function CheckInScreen() {
    * member's other chapters has it and offer to switch, as Slack does for a
    * link into another workspace; the event then loads in the chapter it is in.
    */
+  // A 403 too: a council as the active tenant refuses an event read
+  // outright (`chapter.context.invalid`), and its member's chapter may have it.
   const eventMissing =
-    !eventLoaded && eventQuery.isError && statusOf(eventQuery.error) === 404;
+    !eventLoaded &&
+    eventQuery.isError &&
+    [403, 404].includes(statusOf(eventQuery.error) ?? 0);
   const otherChapter = useEventInOtherChapter(eventId, eventMissing);
   const selectChapter = useSelectChapter();
   const [switching, setSwitching] = useState(false);
@@ -775,11 +779,17 @@ export default function CheckInScreen() {
               isRetrying={switching}
             />
           ) : eventMissing && !otherChapter.failed ? (
-            // No chapter of the member's has it: deleted, or not theirs. A
-            // retry would get the same answer, so none is offered.
+            // No chapter of the member's shows it: deleted, not theirs, or
+            // an event for a role they don't hold yet (the API 404s those
+            // too), which an officer can change, so the retry stays.
             <ErrorState
               title="Event not found"
-              body="This check-in code isn't for an event in any of your chapters."
+              body="This check-in code isn't for an event you can see in your chapters."
+              onRetry={() => {
+                void eventQuery.refetch();
+                otherChapter.retry();
+              }}
+              isRetrying={eventQuery.isFetching || otherChapter.retrying}
             />
           ) : (
             <ErrorState

@@ -34,7 +34,7 @@ describe("findEventChapter (#4767)", () => {
 
     expect(
       GET.mock.calls.map(([, init]) => init.headers["x-chapter-id"]),
-    ).toEqual(["chapter-a", "chapter-b"]);
+    ).toEqual(["chapter-a", "chapter-b", "chapter-c"]);
     expect(GET.mock.calls[0]?.[1].params.path.id).toBe("event-1");
   });
 
@@ -44,6 +44,20 @@ describe("findEventChapter (#4767)", () => {
     await expect(
       findEventChapter(client, "event-1", [A, B]),
     ).resolves.toBeNull();
+  });
+
+  it("takes the first chapter in order when two answer", async () => {
+    const { client } = clientAnswering({ "chapter-b": 200, "chapter-c": 200 });
+
+    await expect(findEventChapter(client, "event-1", [A, B, C])).resolves.toBe(
+      B,
+    );
+  });
+
+  it("finds the chapter even when another failed", async () => {
+    const { client } = clientAnswering({ "chapter-a": 503, "chapter-b": 200 });
+
+    await expect(findEventChapter(client, "event-1", [A, B])).resolves.toBe(B);
   });
 
   it("throws any other failure, so the screen can offer a retry", async () => {

@@ -105,8 +105,11 @@ export default function AuthLayout() {
   }
 
   // A check-in link that sent a signed-out member to sign-in (#4767): open it
-  // now instead of home. The check-in screen clears it when it opens.
-  const pendingCheckIn = peekPendingCheckIn();
+  // now instead of home. The check-in screen clears it when it opens. Only
+  // straight from sign-in: welcome and the chapter wizard end with their own
+  // navigation home, which would replace the check-in a moment after it
+  // opened, so a member who had either ahead scans again.
+  const pendingCheckIn = pathname === "/sign-in" ? peekPendingCheckIn() : null;
   if (pendingCheckIn) {
     return (
       <Redirect
