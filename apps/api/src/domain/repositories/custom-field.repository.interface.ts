@@ -83,8 +83,9 @@ export interface ICustomFieldRepository {
    * under the same contract as {@link findValuesForMember}. `search` is a
    * literal: `%` and `_` match only themselves (a `*` may still over-match, so
    * the caller re-checks the rows). Every match is returned however many there
-   * are, read across pages. An empty id list or search returns `[]` without
-   * querying.
+   * are, read across pages. An empty id list or search, or a search longer
+   * than any value may be (`CUSTOM_FIELD_TEXT_MAX_LENGTH`), returns `[]`
+   * without querying.
    */
   findValuesMatching(
     fieldIds: string[],

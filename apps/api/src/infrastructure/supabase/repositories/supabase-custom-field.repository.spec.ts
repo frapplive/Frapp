@@ -290,9 +290,12 @@ describe('SupabaseCustomFieldRepository — tenant scope', () => {
     expect(harness.ops).toHaveLength(0);
   });
 
-  it('findValuesMatching does not query for an empty id list or search', async () => {
+  it('findValuesMatching does not query for an empty id list, an empty search, or one longer than any value', async () => {
     await expect(repo.findValuesMatching([], 'phys')).resolves.toEqual([]);
     await expect(repo.findValuesMatching([FIELD_B], '')).resolves.toEqual([]);
+    await expect(
+      repo.findValuesMatching([FIELD_B], 'a'.repeat(501)),
+    ).resolves.toEqual([]);
     expect(harness.ops).toHaveLength(0);
   });
 
