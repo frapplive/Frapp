@@ -155,7 +155,8 @@ export function useCreateEvent() {
       client_message_id?: string;
     }) => {
       // An answer that was lost is not a refusal: the origin may or may not
-      // have written the row, and the route has no dedupe, so it rejects as
+      // have written the row, and nothing here resends its key for the
+      // route's dedupe (#3984) to catch, so it rejects as
       // unconfirmed rather than "failed", which invites a duplicate (#1717).
       // Three shapes: the client giving up on the answer (#3433), a gateway's
       // own 502/503/504 whatever body it carries, and any other non-2xx that
@@ -184,8 +185,8 @@ export function useCreateEvent() {
       if (error) throw error;
       return data;
     },
-    // Not even web's default retry of a lost answer: the route has no dedupe,
-    // so a repeat of a create that landed is a second event (#1717). The
+    // Not even web's default retry of a lost answer: no key rides along for
+    // the route's dedupe (#3984), so a repeat of a create that landed is a second event (#1717). The
     // member is told to check the calendar instead.
     retry: false,
     onSuccess: () => {

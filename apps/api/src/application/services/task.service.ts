@@ -1593,14 +1593,6 @@ export class TaskService {
   }
 
   async create(input: CreateTaskInput): Promise<CreateTaskResult> {
-    // A create sent again with its idempotency key, because its answer never
-    // arrived, is answered with the task it made and writes nothing (#3984).
-    // Two creates with one key that both miss this read meet the unique index
-    // at the insert below. A task for everyone refuses a key, so it is never
-    // found here.
-    const keyed = await this.keyedTask(input);
-    if (keyed) return this.answerKeyedCreate(input, keyed);
-
     const people = [...new Set(input.assignee_ids ?? [])];
     const answers = [
       !!input.assignee_id,
@@ -1662,6 +1654,15 @@ export class TaskService {
         attachments,
       );
     }
+    // A create sent again with its idempotency key, because its answer never
+    // arrived, is answered with the task it made and writes nothing (#3984).
+    // Looked up after the request's shape is checked and a task for everyone
+    // has refused its key above, so a malformed request is still a 400. Two
+    // creates with one key that both miss this read meet the unique index at
+    // the insert below.
+    const keyed = await this.keyedTask(input);
+    if (keyed) return this.answerKeyedCreate(keyed);
+
     const assigneeId = input.assignee_id ?? people[0];
     if (!assigneeId) {
       throw new BadRequestException('A task needs an assignee');
@@ -1746,7 +1747,7 @@ export class TaskService {
       if (!(error instanceof CreateKeyTakenError)) throw error;
       const raced = await this.keyedTask(input);
       if (!raced) throw error;
-      return this.answerKeyedCreate(input, raced);
+      return this.answerKeyedCreate(raced);
     }
 
     // Reference photos go in after their task, like the checklist below. A
@@ -2530,10 +2531,6 @@ export class TaskService {
   }
 
   /**
-   * Returns whether the card posted, or `undefined` when no card was due
-   * (no chat context) — the three-way distinction `card_posted` publishes.
-   */
-  /**
    * The task this request's idempotency key already made, or null; a 409
    * when the key is on a task someone else made (`replayFor`, #3984).
    */
@@ -2551,31 +2548,25 @@ export class TaskService {
   }
 
   /**
-   * Answer a create its key already made, as the first answer read: the task
-   * with its photos and follower's name. Nobody is told again, and the chat
-   * card is asked for again: `sendMessage` dedupes on `client_message_id`, so a
-   * card that posted is found rather than posted twice, and one that failed
-   * gets its second try.
+   * Answer a create its key already made with that task, its photos and its
+   * follower's name. Nobody is told again and no chat card is posted again:
+   * the stored task may have changed since, and the repeat may name another
+   * channel than the first, so `card_posted` is absent, as on a points replay
+   * with no stored origin (spec/behavior/chat/integrations.md § Slash command
+   * dispatch).
    */
-  private async answerKeyedCreate(
-    input: CreateTaskInput,
-    task: Task,
-  ): Promise<CreateTaskResult> {
-    const [photos, cardPosted, followedByName] = await Promise.all([
+  private async answerKeyedCreate(task: Task): Promise<CreateTaskResult> {
+    const [photos, followedByName] = await Promise.all([
       this.taskRepo.findPhotos(task.chapter_id, [task.id]),
-      this.tryPostTaskCard(input, task),
       this.followerNameOf(task.chapter_id, task, 'task-create-follower-name'),
     ]);
-    return cardPosted === undefined
-      ? { ...task, photos, followed_by_name: followedByName }
-      : {
-          ...task,
-          photos,
-          followed_by_name: followedByName,
-          card_posted: cardPosted,
-        };
+    return { ...task, photos, followed_by_name: followedByName };
   }
 
+  /**
+   * Returns whether the card posted, or `undefined` when no card was due
+   * (no chat context) — the three-way distinction `card_posted` publishes.
+   */
   private async tryPostTaskCard(
     input: CreateTaskInput,
     task: Task,

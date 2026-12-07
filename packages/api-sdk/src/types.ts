@@ -11726,7 +11726,7 @@ export interface components {
             event_type_id?: string | null;
             /** @description When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.) */
             channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made (the chat card is asked for again) and writes nothing new; on a event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one. */
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one. */
             client_message_id?: string;
         };
         CreateEventResponseDto: {
@@ -12739,7 +12739,7 @@ export interface components {
             proof_path?: string;
             /** @description When set with `client_message_id`, posts a read-only hours card to this chat channel after the entry is created (the `/hours log` slash command). Omit for dashboard creates. The one-liner cannot attach proof (the Service hours form in the chat composer can) — when `wf_hours_receipt` is on, this route still 400s without `proof_path`. */
             channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the entry, it answers with the entry already made (the chat card is asked for again) and writes nothing new; on a entry another member made it answers `409`. A retry after a lost answer must reuse it; a new entry needs a new one. A resend with `proof_path` and no key is still matched on the path (see `proof_path`). */
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the entry, it answers with the entry already made and writes nothing new, posting no chat card again (`card_posted` absent); on an entry another member made it answers `409`. A retry after a lost answer must reuse it; a new entry needs a new one. A resend with `proof_path` and no key is still matched on the path (see `proof_path`). */
             client_message_id?: string;
         };
         CreateServiceEntryResponseDto: {
@@ -12956,7 +12956,7 @@ export interface components {
             recurrence_rule?: string;
             /** @description When set with `client_message_id`, posts an interactive task card to this chat channel after the task is created (the `/task` slash command). Omit for dashboard creates. */
             channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the task, it answers with the task already made (the chat card is asked for again) and writes nothing new; on a task another member made it answers `409`. A retry after a lost answer must reuse it; a new task needs a new one. A task for everyone refuses it. */
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the task, it answers with the task already made and writes nothing new, posting no chat card again (`card_posted` absent); on a task another member made it answers `409`. A retry after a lost answer must reuse it; a new task needs a new one. A task for everyone refuses it. */
             client_message_id?: string;
         };
         TaskPhotoDto: {

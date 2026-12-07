@@ -159,7 +159,10 @@ A lost answer, or a write whose card didn't post, closes the sheet and says so i
     A repeating task keeps the key on its first copy and an event series on its head; their other copies carry none.
     The key matches only a row the same member made (`created_by`, or a service entry's `user_id`); on anyone else's it answers `409`, as points does for a mismatched adjustment.
     The member's own row answers whatever the repeat's other fields say: a resend carries what was saved.
-    A repeat tells nobody again (no assignment, approver or event push, no created-listener) and asks for the chat card again, which `idx_chat_messages_dedupe` makes a no-op when the first one posted and a second try when it didn't, reporting `card_posted` as a first attempt does.
+    The key is looked up after the request's own checks, so a request that couldn't carry a key (a task for everyone, an event that leaves anyone out) is still refused.
+    A repeat tells nobody again (no assignment, approver or event push, no created-listener) and posts no chat card again, so `card_posted` is **absent** from its answer, as on a points replay with no stored origin.
+    Unlike points, these rows keep no origin channel, and a card is a snapshot: re-posting the stored row could drop a card into a channel the first request never named, or broadcast an event that has limited its audience since (#1463).
+    A client replaying a key therefore reads an absent `card_posted` as "the row exists, the card's fate unknown", never as a failure.
     Two creates with one key that race past the lookup meet the index, and the loser answers with the winner's row.
     The clients haven't caught up: `/task`, `/event` and `/hours` still mint a fresh id per dispatch, so nothing replays a key on them yet, and the lost-answer rules above stand until they do (the rest of #3984).
     Note that `/points` _does_ reuse its id on an explicit retry (#1733), so its dedupe path is live in the product and must not be treated as dead code.

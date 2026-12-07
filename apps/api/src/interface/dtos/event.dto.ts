@@ -489,7 +489,7 @@ export class CreateEventDto {
 
   @ApiPropertyOptional({
     description:
-      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made (the chat card is asked for again) and writes nothing new; on a event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one.',
+      'Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one.',
   })
   @IsOptional()
   @IsUUID()

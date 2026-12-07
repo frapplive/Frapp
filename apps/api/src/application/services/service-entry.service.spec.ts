@@ -229,13 +229,32 @@ describe('ServiceEntryService', () => {
       );
     });
 
-    it('answers a repeat with the entry it made, writing and telling nobody', async () => {
+    it('answers a repeat with the entry it made, writing, telling and posting nothing', async () => {
       const made = { ...baseEntry, client_message_id: KEY };
       mockServiceEntryRepo.findByClientMessageId.mockResolvedValue(made);
 
-      await expect(keyedCreate()).resolves.toEqual(made);
+      await expect(
+        service.create({
+          chapter_id: 'ch-1',
+          user_id: 'user-1',
+          date: '2026-02-26',
+          duration_minutes: 60,
+          description: 'Community cleanup',
+          client_message_id: KEY,
+          channel_id: 'channel-1',
+        }),
+      ).resolves.toEqual(made);
       expect(mockServiceEntryRepo.create).not.toHaveBeenCalled();
       expect(mockNotificationService.notifyMembers).not.toHaveBeenCalled();
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+    });
+
+    it('answers a repeat even after the chapter started requiring a receipt', async () => {
+      const made = { ...baseEntry, client_message_id: KEY };
+      mockServiceEntryRepo.findByClientMessageId.mockResolvedValue(made);
+      mockChapterWorkflows.getWorkflow.mockResolvedValue(receiptWorkflow(true));
+
+      await expect(keyedCreate()).resolves.toEqual(made);
     });
 
     it("refuses a key on another member's entry with a 409", async () => {

@@ -2681,16 +2681,34 @@ describe('TaskService', () => {
       );
     });
 
-    it('answers a repeat with the task it made, writing and telling nobody', async () => {
+    it('answers a repeat with the task it made, writing, telling and posting nothing', async () => {
       const made = { ...baseTask, client_message_id: KEY };
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
       mockTaskRepo.findByClientMessageId.mockResolvedValue(made);
 
-      const result = await service.create(keyedInput);
+      const result = await service.create({
+        ...keyedInput,
+        channel_id: 'channel-1',
+      });
 
+      // No `card_posted`: the repeat may name another channel than the first.
       expect(result).toEqual({ ...made, photos: [], followed_by_name: null });
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
       expect(mockTaskRepo.create).not.toHaveBeenCalled();
       expect(mockTaskRepo.createSeries).not.toHaveBeenCalled();
       expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a malformed request whose key is already used', async () => {
+      mockTaskRepo.findByClientMessageId.mockResolvedValue({
+        ...baseTask,
+        client_message_id: KEY,
+      });
+
+      await expect(
+        service.create({ ...keyedInput, audience: 'everyone' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTaskRepo.findByClientMessageId).not.toHaveBeenCalled();
     });
 
     it('refuses a key on a task someone else made with a 409', async () => {

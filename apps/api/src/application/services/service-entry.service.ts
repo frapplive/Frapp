@@ -391,9 +391,11 @@ export class ServiceEntryService {
     // arrived, is answered with the entry it made and writes nothing (#3984).
     // Checked before the receipt policy, so an entry that saved is never
     // refused afterwards for a policy turned on since. Two creates with one key
-    // that both miss this read meet the unique index below.
+    // that both miss this read meet the unique index below. No hours card is
+    // posted again: the repeat may name another channel than the first, so
+    // `card_posted` is absent, as on a points replay with no stored origin.
     const keyed = await this.keyedEntry(input);
-    if (keyed) return this.withHoursCard(input, keyed);
+    if (keyed) return keyed;
 
     // Whitespace-only proof must not satisfy the receipt policy below (or be
     // stored as a "proof" the review queue can't render).
@@ -479,7 +481,7 @@ export class ServiceEntryService {
       if (!(error instanceof CreateKeyTakenError)) throw error;
       const raced = await this.keyedEntry(input);
       if (!raced) throw error;
-      return this.withHoursCard(input, raced);
+      return raced;
     }
     if (proofPath) this.assertOwnProofHolder(entry, input);
 
@@ -511,7 +513,10 @@ export class ServiceEntryService {
     // `sendMessage` dedupes on `client_message_id`, so a card that posted the
     // first time is found rather than posted twice, and one that failed gets
     // its second try.
-    return this.withHoursCard(input, entry);
+    const cardPosted = await this.tryPostHoursCard(input, entry);
+    return cardPosted === undefined
+      ? entry
+      : { ...entry, card_posted: cardPosted };
   }
 
   /**
@@ -531,17 +536,6 @@ export class ServiceEntryService {
       input.user_id,
       'service entry',
     );
-  }
-
-  /** The entry, with the chat card's outcome when one was due. */
-  private async withHoursCard(
-    input: CreateServiceEntryInput,
-    entry: ServiceEntry,
-  ): Promise<CreateServiceEntryResult> {
-    const cardPosted = await this.tryPostHoursCard(input, entry);
-    return cardPosted === undefined
-      ? entry
-      : { ...entry, card_posted: cardPosted };
   }
 
   /**

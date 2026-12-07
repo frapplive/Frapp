@@ -19,6 +19,7 @@ describe('EventService', () => {
   let mockRbacService: EventServiceFixture['mockRbacService'];
   let mockEventTypeRepo: EventServiceFixture['mockEventTypeRepo'];
   let mockScreenRepo: EventServiceFixture['mockScreenRepo'];
+  let mockChatService: EventServiceFixture['mockChatService'];
 
   beforeEach(async () => {
     ({
@@ -28,6 +29,7 @@ describe('EventService', () => {
       mockRbacService,
       mockEventTypeRepo,
       mockScreenRepo,
+      mockChatService,
     } = await createEventServiceFixture());
   });
 
@@ -545,7 +547,7 @@ describe('EventService', () => {
 
   describe('create with an idempotency key (#3984)', () => {
     const KEY = '22222222-2222-4222-8222-222222222222';
-    const keyedCreate = () =>
+    const keyedCreate = (extra: Record<string, unknown> = {}) =>
       service.create({
         chapter_id: 'ch-1',
         name: 'Chapter Meeting',
@@ -553,6 +555,8 @@ describe('EventService', () => {
         end_time: baseEvent.end_time,
         created_by: 'user-officer',
         client_message_id: KEY,
+        channel_id: 'channel-1',
+        ...extra,
       });
 
     beforeEach(() => {
@@ -585,9 +589,25 @@ describe('EventService', () => {
         heard.push(event.id);
       });
 
+      // No card again: the stored event may limit its audience by now, and
+      // the repeat may name another channel (#1463), so `card_posted` is absent.
       await expect(keyedCreate()).resolves.toEqual(made);
       expect(mockEventRepo.create).not.toHaveBeenCalled();
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
       expect(heard).toEqual([]);
+    });
+
+    it('still refuses a card-carrying create that leaves anyone out, before the lookup', async () => {
+      mockEventRepo.findByClientMessageId.mockResolvedValue({
+        ...baseEvent,
+        created_by: 'user-officer',
+        client_message_id: KEY,
+      });
+
+      await expect(
+        keyedCreate({ required_role_ids: ['role-exec'] }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockEventRepo.findByClientMessageId).not.toHaveBeenCalled();
     });
 
     it('refuses a key on an event someone else made with a 409', async () => {

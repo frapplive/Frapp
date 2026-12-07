@@ -449,13 +449,6 @@ export class EventService {
     rawInput: CreateEventInput,
     requestZone?: string | null,
   ): Promise<CreateEventResult> {
-    // A create sent again with its idempotency key, because its answer never
-    // arrived, is answered with the event it made and writes nothing (#3984).
-    // Two creates with one key that both miss this read meet the unique index
-    // at the insert below.
-    const keyed = await this.keyedEvent(rawInput);
-    if (keyed) return this.answerKeyedCreate(rawInput, keyed);
-
     // A dated event's bounds are the request zone's midnights (#6098).
     const when = resolveCreateTiming(rawInput, requestZone);
     const start = new Date(when.start_time);
@@ -542,6 +535,14 @@ export class EventService {
       );
     }
 
+    // A create sent again with its idempotency key, because its answer never
+    // arrived, is answered with the event it made and writes nothing (#3984).
+    // Looked up after the request's own checks above, so a request that may
+    // not carry a key is still refused. Two creates with one key that both
+    // miss this read meet the unique index at the insert below.
+    const keyed = await this.keyedEvent(input);
+    if (keyed) return keyed;
+
     // Before the write, so a stray id is a 400 rather than the composite
     // foreign key's 500.
     await this.eventTypes.assertBelongs(input.event_type_id, input.chapter_id);
@@ -599,7 +600,7 @@ export class EventService {
       if (!(error instanceof CreateKeyTakenError)) throw error;
       const raced = await this.keyedEvent(input);
       if (!raced) throw error;
-      return this.answerKeyedCreate(input, raced);
+      return raced;
     }
 
     if (parent.recurrence_rule) {
@@ -679,6 +680,11 @@ export class EventService {
   /**
    * The event this request's idempotency key already made, or null; a 409
    * when the key is on an event someone else made (`replayFor`, #3984).
+   * The answer to a repeat is that event alone: nobody is told again, no
+   * listener runs, and no chat card is posted again, since the stored event
+   * may limit its audience by now and the repeat may name another channel
+   * (the #1463 gate the first create's checks enforced). `card_posted` is
+   * absent, as on a points replay with no stored origin.
    */
   private async keyedEvent(input: CreateEventInput): Promise<Event | null> {
     if (!input.client_message_id) return null;
@@ -691,22 +697,6 @@ export class EventService {
       input.created_by,
       'event',
     );
-  }
-
-  /**
-   * Answer a create its key already made with that event. Nobody is told
-   * again and no listener runs again; the chat card is asked for again, which
-   * `sendMessage` dedupes on `client_message_id`, so a card that posted is
-   * found and one that failed gets its second try.
-   */
-  private async answerKeyedCreate(
-    input: CreateEventInput,
-    event: Event,
-  ): Promise<CreateEventResult> {
-    const cardPosted = await this.announcements.tryPostEventCard(input, event);
-    return cardPosted === undefined
-      ? event
-      : { ...event, card_posted: cardPosted };
   }
 
   /**

@@ -945,7 +945,8 @@ export interface TaskInput {
  * the composer's + menu's Task form (#3865). A `loading` placeholder until
  * the server's card reconciles it by Realtime echo; dropped on a refusal;
  * kept as the durable `recorded` row when the task committed without its
- * card. No server-side dedupe, so no retry path.
+ * card. A fresh key per dispatch, so the route's dedupe (#3984) can't catch a
+ * repeat: no retry path until a retry reuses the key.
  */
 export async function postTask(
   ctx: ChatActionContext,
@@ -1189,7 +1190,8 @@ export async function postEvent(
         client_message_id: card.clientMessageId,
       },
     });
-    // `/event` has no server-side dedupe, so a gateway 502/504 read as
+    // `/event` sends a fresh key per dispatch, so the route's dedupe (#3984)
+    // can't catch a repeat, and a gateway 502/504 read as
     // success would strand a placeholder that invites a duplicating retry,
     // and read as a refusal it invites the same retry from a form that kept
     // its draft. Like `/task`, a lost answer reads as unconfirmed (#7090).
@@ -1288,8 +1290,9 @@ export function trackEventCard(
  * optimistic `loading` placeholder, call `POST /v1/service-entries` (which
  * creates the entry and posts the card with the same `client_message_id`), and
  * let Realtime reconcile the placeholder in place. On failure we drop the
- * placeholder and surface the server's message. No server-side dedupe — a
- * replay would duplicate the entry, so there is no retry path.
+ * placeholder and surface the server's message. A fresh key per dispatch, so
+ * the route's dedupe (#3984) can't catch a replay, which would duplicate the
+ * entry: there is no retry path.
  *
  * The one-liner cannot attach proof (the + menu's form can). When the
  * chapter's `wf_hours_receipt` workflow is on, the API 400s with its existing
@@ -1352,7 +1355,8 @@ export async function postHours(
         client_message_id: clientMessageId,
       },
     });
-    // `/hours` has no server-side dedupe, so a gateway 502/504 read as
+    // `/hours` sends a fresh key per dispatch, so the route's dedupe (#3984)
+    // can't catch a repeat, and a gateway 502/504 read as
     // success would strand a placeholder that invites a duplicating retry.
     const data = result.data as CardPostedResponse | undefined;
     const { status, ok } = responseStatus(result);
