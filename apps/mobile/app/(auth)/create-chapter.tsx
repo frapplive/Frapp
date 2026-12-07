@@ -34,7 +34,9 @@ import {
 } from "@repo/org-archetypes";
 import { SignetTokens } from "@repo/theme/signet";
 import {
+  CHAPTER_NAME_MAX_LENGTH,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
+  CHAPTER_UNIVERSITY_MAX_LENGTH,
   FRAPP_AI_COPY,
   resolveChapterMark,
 } from "@repo/validation";
@@ -994,6 +996,9 @@ function FindStep({
         onChangeText={onQueryChange}
         placeholder="Organization or school"
         autoCapitalize="none"
+        // "Not in our directory?" seeds the name from this query, so it stops
+        // where the name does (#5399).
+        maxLength={CHAPTER_NAME_MAX_LENGTH}
         autoCorrect={false}
         autoFocus
         returnKeyType="search"
@@ -1136,6 +1141,7 @@ function ConfirmStep({
         }
         placeholder="Sigma Phi Epsilon"
         autoCapitalize="words"
+        maxLength={CHAPTER_NAME_MAX_LENGTH}
         styles={styles}
         {...chain("name")}
       />
@@ -1145,6 +1151,7 @@ function ConfirmStep({
         onChangeText={(value) => set("university", value)}
         placeholder="University of California, Los Angeles"
         autoCapitalize="words"
+        maxLength={CHAPTER_UNIVERSITY_MAX_LENGTH}
         styles={styles}
         {...chain("university")}
       />
