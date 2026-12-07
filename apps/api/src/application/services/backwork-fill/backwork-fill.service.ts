@@ -85,6 +85,17 @@ export type BackworkFillResult =
     };
 
 /**
+ * A draft an earlier fill already answered (`draft_fields.ai_fill` set),
+ * answered as it stands with that outcome and nothing newly filled, or null.
+ * Its file can't have changed since: the page check, the one thing that swaps
+ * a draft's file, runs before any fill and clears `ai_fill` (#5400).
+ */
+function answeredAlready(draft: BackworkResource): BackworkFillResult | null {
+  const answered = draft.draft_fields?.ai_fill;
+  return answered ? { status: answered, filled: [], draft } : null;
+}
+
+/**
  * The upload-time backwork fill (#5233, `spec/behavior/backwork.md` § AI
  * fill). Separate from the conversation members have with Frapp Intelligence
  * (Paul, 2026-11-16): it reads one draft's
@@ -95,17 +106,16 @@ export type BackworkFillResult =
  * 1. Consent: the chapter's Questions and requests switch and the uploader's own Yes,
  *    checked before the file is read, so a member who said No costs nothing.
  * 2. The draft: the caller's own only. One uploaded as-is is refused, since
- *    its stored file is the original. One an earlier fill already answered
- *    (`draft_fields.ai_fill` set: `filled`, `nothing_found` or `unreadable`)
- *    is answered as it stands, with that outcome and nothing newly filled,
- *    since its file can't have changed: only the check that comes before any
- *    fill swaps a draft's file (`BackworkService.checkDraft`), and the swap
- *    clears `ai_fill` so the new file is read (#5400). There is no "fill
- *    again": the same file would get the same answer, so an empty field left
- *    after a fill is the uploader's to type, and an unreadable draft is filled
- *    by hand or deleted and uploaded as a smaller or text-based copy. One with
- *    every field already set is marked `nothing_found` without reading its
- *    file.
+ *    its stored file is the original. A draft is answered once: one an
+ *    earlier fill already answered (`draft_fields.ai_fill` set: `filled`,
+ *    `nothing_found` or `unreadable`) gets that outcome again, with nothing
+ *    newly filled and nothing read, checked again once this request holds
+ *    the claim (#5400). Its file can't have changed: only the check that
+ *    comes before any fill swaps a draft's file (`BackworkService.checkDraft`).
+ *    There is no "fill again", so a field left or made empty after a fill is
+ *    the uploader's to type, and an unreadable draft is filled by hand or
+ *    deleted and uploaded as a smaller or text-based copy. One with every
+ *    field already set is marked `nothing_found` without reading its file.
  * 3. The redacted file's text layer, which holds only the words outside its
  *    redaction boxes, read by one fill at a time per draft (a second request
  *    while one runs is refused, 409). A file over the extractor's size cap is
@@ -155,11 +165,8 @@ export class BackworkFillService {
     if (!draft) throw new NotFoundException('Draft not found');
     if (!draft.is_redacted) return { status: 'not_redacted' };
     if (draft.draft_fields?.pages_unchecked) return { status: 'not_checked' };
-    // Already answered: its file is the one that fill read, since the page
-    // check, the one thing that swaps a draft's file, clears `ai_fill`. A
-    // second read would pay for the same answer (#5400).
-    const answered = draft.draft_fields?.ai_fill;
-    if (answered) return { status: answered, filled: [], draft };
+    const answered = answeredAlready(draft);
+    if (answered) return answered;
     if (!backworkDraftHasEmptyFields(draft.draft_fields ?? {})) {
       return this.record(chapterId, userId, draftId, 'nothing_found', {}, []);
     }
@@ -177,8 +184,19 @@ export class BackworkFillService {
       );
     }
     try {
+      // Read again under the claim: a fill that answered this draft after the
+      // read above, and released its claim before this one was taken, would
+      // otherwise be paid for twice.
+      const current = await this.backwork.findOwnDraft(
+        draftId,
+        chapterId,
+        userId,
+      );
+      if (!current) throw new NotFoundException('Draft not found');
+      const answeredMeanwhile = answeredAlready(current);
+      if (answeredMeanwhile) return answeredMeanwhile;
       return await this.readAndFill(
-        draft,
+        current,
         { ...input, signal: boundedFillSignal(input.signal) },
         currentYear,
       );

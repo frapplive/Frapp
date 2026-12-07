@@ -294,13 +294,42 @@ describe('BackworkFillService', () => {
     },
   );
 
-  it('reads a draft again once the page check cleared its earlier outcome', async () => {
-    // The swap removes `ai_fill` (`replaceDraftFile`), so the new file is read.
+  it('reads a draft with no earlier outcome and an empty field', async () => {
     const { run, gateway } = setup({
       stored: { title: 'CHEM 1010 Exam 2', department_code: 'CHEM' },
     });
     await expect(run()).resolves.toMatchObject({ status: 'filled' });
     expect(gateway.generateObject).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers from the draft when another fill answered it between the first read and the claim (#5400)', async () => {
+    const { run, gateway, backwork, extractor, release } = setup();
+    backwork.findOwnDraft
+      .mockResolvedValueOnce(draft({}))
+      .mockResolvedValueOnce(
+        draft({ ai_fill: 'filled', ai_filled: ['title'] }),
+      );
+    await expect(run()).resolves.toEqual({
+      status: 'filled',
+      filled: [],
+      draft: expect.objectContaining({ id: DRAFT }),
+    });
+    expect(backwork.claimAiFill).toHaveBeenCalledTimes(1);
+    expect(backwork.redactedDraftFile).not.toHaveBeenCalled();
+    expect(extractor.extract).not.toHaveBeenCalled();
+    expect(gateway.generateObject).not.toHaveBeenCalled();
+    expect(backwork.applyAiFill).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers 404 when the draft is gone by the time the claim is held', async () => {
+    const { run, gateway, backwork, release } = setup();
+    backwork.findOwnDraft
+      .mockResolvedValueOnce(draft({}))
+      .mockResolvedValueOnce(null);
+    await expect(run()).rejects.toBeInstanceOf(NotFoundException);
+    expect(gateway.generateObject).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a second fill of a draft while one is running', async () => {
