@@ -40,17 +40,16 @@ describe("initMobilePostHog", () => {
     expect(isPostHogReady()).toBe(false);
   });
 
-  it("sends nothing from a Firebase Test Lab device: no client, no transport (#6384)", () => {
-    const register = vi.spyOn(PostHog.prototype, "register");
-    try {
-      vi.stubEnv("EXPO_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
-      vi.mocked(lab.isFirebaseTestLab).mockReturnValue(true);
-      initMobilePostHog();
-      expect(isPostHogReady()).toBe(false);
-      expect(register).not.toHaveBeenCalled();
-    } finally {
-      register.mockRestore();
-    }
+  it("builds no client on a Firebase Test Lab device, so nothing is sent (#6384)", () => {
+    // The setup mock counts constructions: the SDK sends lifecycle events
+    // and fetches flags from its constructor, so the guard must sit above it.
+    const built = PostHog as unknown as { constructed: number };
+    const before = built.constructed;
+    vi.stubEnv("EXPO_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
+    vi.mocked(lab.isFirebaseTestLab).mockReturnValue(true);
+    initMobilePostHog();
+    expect(built.constructed).toBe(before);
+    expect(isPostHogReady()).toBe(false);
   });
 
   it("initializes exactly once when a key is present", () => {
