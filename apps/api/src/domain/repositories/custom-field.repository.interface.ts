@@ -79,11 +79,17 @@ export interface ICustomFieldRepository {
     fieldIds: string[],
   ): Promise<{ field_id: string; value: string | null }[]>;
   /**
-   * Every member's values for `fieldIds`, under the same contract as
-   * {@link findValuesForMember}. An empty list returns `[]` without querying.
+   * Every member's value for `fieldIds` that contains `search`, ignoring case,
+   * under the same contract as {@link findValuesForMember}. `search` is a
+   * literal: `%` and `_` match only themselves (a `*` may still over-match, so
+   * the caller re-checks the rows). Every match is returned however many there
+   * are, read across pages. An empty id list or search, or a search longer
+   * than any value may be (`CUSTOM_FIELD_TEXT_MAX_LENGTH`), returns `[]`
+   * without querying.
    */
-  findValuesByFieldIds(
+  findValuesMatching(
     fieldIds: string[],
+    search: string,
   ): Promise<{ member_id: string; field_id: string; value: string | null }[]>;
   /**
    * Write one member's values (#581) in one statement, one row per

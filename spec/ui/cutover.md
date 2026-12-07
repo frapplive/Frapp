@@ -120,7 +120,10 @@ the same as a read.
   the Profile tab's "..." menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
   if the switch is read within the launch window (10 seconds from app start, the same window as the
   jump to the last channel); a notification or a link still opens the screen it names. The new Frapp
-  opens over today's tabs, so back from the new Frapp's tabs lands on them.
+  opens over today's tabs, so back from the new Frapp's tabs lands on them. The jump to the last
+  channel moves with the launch: the new Frapp's Chat tab opens it, landing with no slide, and both
+  Frapps keep the same per-device last channel, so one opened in either is the one launch opens
+  ([#7153](https://github.com/frapplive/Frapp/issues/7153); `apps/mobile/frapp/chat/launch-channel.ts`).
 - **The API is the truth.** Web keeps a `frapp_new` cookie only so the server can pick the tree before
   the page loads; the new tree's gate draws nothing until the API says the switch is on, and if it is
   off, the account isn't allowed or the first read fails, clears the cookie and reloads the same
@@ -502,7 +505,7 @@ thread summary opens the thread, the channel's title opens its details, with its
 them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
-#7037: Poll so far) over the conversation, New message (`/x/new-message`, #6989) from the pencil
+#7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, and #6720 adds Appearance
 (`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
@@ -523,8 +526,10 @@ names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 a
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
 whole sentence a press opens; and the recording, on today's rule (`recordingBarView`), for as long
-as the phone records a meeting. Both stay over an open sheet, menu or dialog, and the connection
-pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's two pills step aside under `/x`. A press on the recording
+as the phone records a meeting. Restart to update joins them once an over-the-air update has
+downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), its symbol in
+the chapter's colour like the desktop sidebar's. All stay over an open sheet, menu or dialog, and the connection
+pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's pills step aside under `/x`. A press on the recording
 opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3: the one
 screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words

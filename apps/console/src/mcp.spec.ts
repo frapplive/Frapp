@@ -515,11 +515,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "fix_conflicts", "investigate", "post_plan", "get_plan", "report_gap", "list_starts", "list_cards", "answer_card", "list_errors"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "report_gap", "list_starts", "list_cards", "answer_card", "list_errors"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "fix_conflicts", "investigate", "post_plan", "report_gap", "answer_card"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report_gap", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -550,8 +550,12 @@ describe("the tools", () => {
     await call(client, "check_in", { issue: 7, state: "blocked" });
     type Answer = { who: string; merges: boolean; total: number; waiting: { kind: string; total: number; rows: Record<string, unknown>[] }[] };
     const mine = (await call(client, "waiting_on")).value as Answer;
-    expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 4]);
-    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["prompt", 0], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    // Account A is signed in but has no start address yet, so it waits on its person too (#6879).
+    expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 5]);
+    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["accounts", 1], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    expect(mine.waiting[4]?.rows).toEqual([
+      { account: "Account A", flag: "no_address", says: "Set up starting", fix: { label: "Set up", url: `${(running as Running).origin}/settings/accounts/setup?label=Account+A` } },
+    ]);
     expect(mine.waiting[0]?.rows[0]).toMatchObject({ number: 5, console_url: `${(running as Running).origin}/pulls/5` });
     expect(mine.waiting[1]?.rows[0]).toMatchObject({ connection: "Account A", state: "blocked", working_on: 7 });
     // By name or by login, and one kind alone.
@@ -567,9 +571,26 @@ describe("the tools", () => {
       "insert into console.agent_start_addresses (github_id, github_login, label, url, token_sealed) select github_id, github_login, label, 'https://api.anthropic.com/v1/claude_code/routines/trig_abcdef/fire', '\\x00' from console.agent_connections limit 1",
     );
     const label = (await db.query<{ label: string }>("select label from console.agent_connections limit 1")).rows[0]?.label;
-    const stale = (await call(client, "waiting_on", { kind: "prompt" })).value as Answer;
+    const stale = (await call(client, "waiting_on", { kind: "accounts" })).value as Answer;
+    // The name the kind had before #6879 still reads it.
+    expect((await call(client, "waiting_on", { kind: "prompt" })).value).toEqual(stale);
     expect(stale.waiting).toEqual([
-      { kind: "prompt", name: "Out-of-date prompt", total: 1, rows: [{ account: label, prompt_current: false, prompt_version: null, current_prompt_version: PROMPT_VERSION, says: "Saved prompt has not reported a version" }] },
+      {
+        kind: "accounts",
+        name: "Accounts",
+        total: 1,
+        rows: [
+          {
+            account: label,
+            flag: "prompt",
+            says: "Saved prompt is out of date: has not reported a version",
+            fix: { label: "Claude tasks", url: "https://claude.ai/code/routines" },
+            prompt_current: false,
+            prompt_version: null,
+            current_prompt_version: PROMPT_VERSION,
+          },
+        ],
+      },
     ]);
   });
 

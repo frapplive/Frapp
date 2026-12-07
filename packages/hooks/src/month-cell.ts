@@ -1,6 +1,5 @@
-import type { CalendarItem } from "@repo/hooks/calendar-tasks";
 import type { EventAttendanceFields } from "@repo/validation";
-import type { EventRow } from "./select";
+import type { CalendarItem } from "./calendar-tasks";
 
 /**
  * What one day of the phone's month grid writes in its cell (#4987): the
@@ -12,7 +11,17 @@ import type { EventRow } from "./select";
  * tapping each day. A cell is about a seventh of a phone's width, so a title
  * is cut to what fits; the selected day's list under the grid still has the
  * whole row.
+ *
+ * Shared (#7000) so the new tree's phone month (3A4) reads the same rule the
+ * legacy month does; typed by the fields it reads, not by either app's row.
  */
+
+/** What a cell reads of one event. */
+export interface MonthCellEvent {
+  id: string;
+  name: string;
+  attendance: EventAttendanceFields;
+}
 
 /** How many titled lines a cell holds above the line under them. */
 const TITLED_LINES = 2;
@@ -45,7 +54,7 @@ export interface MonthCellSummary {
  * rows, which are sorted, by day without reordering them.
  */
 export function monthCellSummary(
-  events: readonly EventRow[],
+  events: readonly MonthCellEvent[],
   items: readonly CalendarItem[],
   requiredOf: (event: EventAttendanceFields) => boolean,
 ): MonthCellSummary {

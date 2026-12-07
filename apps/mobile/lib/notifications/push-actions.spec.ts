@@ -37,25 +37,12 @@ describe("excuseDecisionFrom (#4686)", () => {
       eventId: "evt-1",
       userId: "user-sam",
       decision: "APPROVED",
-      chapterId: "chap-1",
     });
     expect(excuseDecisionFrom(response(EXCUSE_DECLINE_ACTION))).toEqual({
       eventId: "evt-1",
       userId: "user-sam",
       decision: "DECLINED",
-      chapterId: "chap-1",
     });
-  });
-
-  it("reads no chapter from a push sent before the field", () => {
-    expect(
-      excuseDecisionFrom(
-        response(EXCUSE_APPROVE_ACTION, {
-          target: { screen: "events", eventId: "evt-1" },
-          excuseUserId: "user-sam",
-        }),
-      )?.chapterId,
-    ).toBeNull();
   });
 
   it("is null for a plain tap, which only opens the event", () => {

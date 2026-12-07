@@ -765,7 +765,15 @@ export function EventDetailSheet({
                   <EventMeetingLists
                     key={`lists-${eventId}`}
                     eventId={eventId}
-                    lists={{ agenda, attachments, agendaRevision }}
+                    lists={{
+                      agenda,
+                      attachments,
+                      agendaRevision,
+                      // The row the lists were read from: until the event's
+                      // own read lands, a save keeps what this build can't
+                      // read from it (#5186).
+                      stored: resolvedEvent,
+                    }}
                     meetingsOn={meetingsOn === true}
                     // Not while the event is gone or never loaded: every
                     // write would 404, as Edit and Delete already know.

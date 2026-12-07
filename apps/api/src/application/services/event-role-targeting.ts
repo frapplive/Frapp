@@ -310,3 +310,37 @@ export async function filterVisibleEvents<E extends EventAttendanceFields>(
   };
   return events.filter((event) => isEventVisibleWith(event, viewer));
 }
+
+/**
+ * Whether a member standing as `role` takes `event`'s attendance (#6449,
+ * `spec/behavior/events.md` § Take attendance). An officer takes any event's.
+ * A creator without `events:update` takes theirs only while it carries no
+ * points, because Here and Late earn the event's points (Paul, 2026-12-02) and
+ * attaching points is the officers' call (#3709), unless nobody in the chapter
+ * holds `events:update` at all: an event is never left with nobody able to
+ * take it (Paul, 2026-12-02). The chapter's holders are read only for a
+ * creator on a points event.
+ *
+ * The one statement of the rule: `AttendanceMarkService` refuses by it, and
+ * the event read's `can_take_attendance` says it, so the button and the
+ * route can't disagree.
+ */
+export async function organizerTakesAttendance(
+  event: { point_value: number },
+  role: EventOrganizerRole,
+  chapterId: string,
+  rbac: {
+    findUserIdsWithPermissions(
+      chapterId: string,
+      permissions: string[],
+    ): Promise<string[]>;
+  },
+): Promise<boolean> {
+  if (role === 'officer') return true;
+  if (role !== 'creator') return false;
+  if (event.point_value === 0) return true;
+  const holders = await rbac.findUserIdsWithPermissions(chapterId, [
+    SystemPermissions.EVENTS_UPDATE,
+  ]);
+  return holders.length === 0;
+}

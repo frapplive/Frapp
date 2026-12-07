@@ -105,6 +105,8 @@ export * from "./document-folders";
 export * from "./document-links";
 // The `@` and `+` picks a chat draft keeps with its words (#6844).
 export * from "./draft-picks";
+// Typo distance shared by web search and the minutes owner check (#5490).
+export * from "./edit-distance";
 export * from "./error-copy";
 // An event's agenda and attachments (#4934): their limits and shapes, which
 // the API enforces and both editors read.
@@ -137,10 +139,13 @@ export {
   ACTIVE_ROLE_SYSTEM_KEY,
   BASE_ROLE_SYSTEM_KEYS,
   baseRoleIds,
+  EVERYONE_KEEPS_PERMISSION,
+  EVERYONE_KEPT_PERMISSIONS,
   EVERYONE_MEMBER_LIST_HEADING,
   EVERYONE_MENTION_NAME,
   EVERYONE_ROLE_NAME,
   EVERYONE_ROLE_SYSTEM_KEY,
+  everyoneKeepsPermission,
   HERE_MENTION_NAME,
   type HereMentionSource,
   isActiveRole,
@@ -309,6 +314,8 @@ export {
 // The Repeat control's state, read and written the same way by the web
 // editor and the phone's New event sheet (#4488).
 export * from "./repeat-draft";
+// Restart to update: a downloaded update waiting, on desktop and phone (#7103).
+export * from "./restart-to-update";
 // Giving a member a role: the "hold what you give" rule and its refusal
 // codes, shared by the API and both apps (#5730).
 export * from "./role-assignment";

@@ -395,6 +395,7 @@ export class NotificationService {
       await this.sendPushAndPrune(
         pushTokens,
         notification.id,
+        chapterId,
         payload,
         effectivePriority,
         category,
@@ -664,6 +665,7 @@ export class NotificationService {
         await this.sendPushAndPrune(
           userTokens,
           notification.id,
+          chapterId,
           payloadByUser.get(notification.user_id) ?? payload,
           priorityByUser.get(notification.user_id) ?? 'NORMAL',
           category,
@@ -683,8 +685,10 @@ export class NotificationService {
 
   /**
    * Expo send plus invalid-token prune. Shared by `notifyUser` and the
-   * chapter-wide path so the payload shape (including `notificationId`) cannot
-   * drift. Callers own the "push is best-effort" boundary: `notifyUser`
+   * chapter-wide path so the payload shape (including `notificationId` and
+   * the row's `chapterId`) cannot drift. Every push carries its row's chapter
+   * because push tokens are per user, not per chapter: a tap from a chapter
+   * that isn't the phone's active one switches to it first (#3805). Callers own the "push is best-effort" boundary: `notifyUser`
    * catches, `notifyChapter` counts rejections.
    *
    * Pruning stays in the application layer — the provider only classifies
@@ -696,6 +700,7 @@ export class NotificationService {
   private async sendPushAndPrune(
     tokens: PushToken[],
     notificationId: string,
+    chapterId: string,
     payload: NotifyPayload,
     priority: NotifyPayload['priority'],
     category: string,
@@ -714,6 +719,7 @@ export class NotificationService {
         data: {
           ...payload.data,
           notificationId,
+          chapterId,
           ...(payload.chatMessageId
             ? { messageId: payload.chatMessageId }
             : {}),

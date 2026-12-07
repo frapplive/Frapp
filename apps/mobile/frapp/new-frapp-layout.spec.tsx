@@ -17,7 +17,12 @@ const router = vi.hoisted(() => ({
 
 vi.mock("expo-router", () => ({
   Redirect: "Redirect",
-  Stack: "Stack",
+  // A host element, so the specs read its props; its one child screen is
+  // the channel's (`frapp/shell/stack.ts`).
+  Stack: Object.assign(
+    ({ children }: { children?: unknown }) => children ?? null,
+    { Screen: "Stack.Screen" },
+  ),
   useRouter: () => router,
 }));
 vi.mock("@repo/hooks", () => ({ useNewFrappPreview: () => read.value }));
@@ -29,6 +34,8 @@ vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
 
+import { Stack } from "expo-router";
+import { channelScreenOptions } from "@/frapp/shell/stack";
 import NewFrappLayout, {
   unstable_settings,
 } from "@/app/(app)/(frapp)/x/_layout";
@@ -78,7 +85,7 @@ describe("the new Frapp's route guard on the phone", () => {
     // is inside the gate, so no screen mounts until it opens.
     const shell = drawn.root.findByType("FrappShell" as never);
     const gate = shell.findByType("AppGate" as never);
-    expect(gate.findAllByType("Stack" as never)).toHaveLength(1);
+    expect(gate.findAllByType(Stack as never)).toHaveLength(1);
     // What's new opens by itself only once the gate is open, so it decides
     // nothing while the gate is still deciding (#6697).
     expect(gate.findAllByType("WhatsNewHost" as never)).toHaveLength(1);
@@ -91,11 +98,15 @@ describe("the new Frapp's route guard on the phone", () => {
 
   it("puts every new route in one stack that goes back by the platform's gesture", () => {
     read.value = { isPending: false, data: { allowed: true, on: true } };
-    const stack = draw().root.findByType("Stack" as never);
+    const stack = draw().root.findByType(Stack as never);
     expect(stack.props.screenOptions).toMatchObject({
       headerShown: false,
       gestureEnabled: true,
     });
+    // A channel's own options: the launch jump lands with no slide (#7153).
+    const channel = stack.findByType("Stack.Screen" as never);
+    expect(channel.props.name).toBe("channel");
+    expect(channel.props.options).toBe(channelScreenOptions);
   });
 
   it.each([

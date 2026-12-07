@@ -1,4 +1,7 @@
+import { Logger } from '@nestjs/common';
 import {
+  LINK_PREVIEW_GONE_BATCH,
+  LINK_PREVIEW_MAX_PASSES,
   LinkPreviewSweepService,
   fairShare,
 } from './link-preview-sweep.service';
@@ -14,12 +17,14 @@ const row = (
   message_id = 'm1',
   attempts = 0,
   url = 'https://example.com/a',
+  video_url: string | null = null,
 ): LinkPreviewCandidate => ({
   message_id,
   chapter_id: 'chapter-a',
   channel_id: 'channel-a',
   url,
   attempts,
+  video_url,
 });
 
 const PAGE: LinkPreviewResult = {
@@ -37,6 +42,7 @@ function build() {
   const previews = {
     findPending: jest.fn().mockResolvedValue([]),
     claim: jest.fn().mockResolvedValue(true),
+    noteVideo: jest.fn().mockResolvedValue(undefined),
     finish: jest
       .fn()
       .mockResolvedValue({ stored: true, replacedImagePath: null }),
@@ -78,6 +84,7 @@ describe('LinkPreviewSweepService (#4806)', () => {
       read: 1,
       carded: 1,
       failed: 0,
+      more: false,
     });
     expect(fetcher.fetchPreview).toHaveBeenCalledWith('https://example.com/a');
     expect(fetcher.fetchImage).toHaveBeenCalledWith(
@@ -472,6 +479,93 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
     );
   });
 
+  it('notes the video a short link reached on its claimed row (#7098)', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 2, SHORT)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      ...PAGE,
+      addresses: [SHORT, LANDED],
+    });
+
+    await service.sweep(NOW);
+    expect(previews.noteVideo).toHaveBeenCalledWith(
+      row('m1', 3, SHORT),
+      LANDED,
+    );
+    expect(previews.noteVideo.mock.invocationCallOrder[0]).toBeLessThan(
+      previews.finish.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('notes nothing for a link that is a video by its own address, or reaches none', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([
+      row('m1', 0, LANDED),
+      row('m2', 0, SHORT),
+    ]);
+    fetcher.fetchPreview.mockResolvedValue({ ...PAGE, addresses: [SHORT] });
+
+    await service.sweep(NOW);
+    expect(previews.noteVideo).not.toHaveBeenCalled();
+  });
+
+  it('ends a short link whose last try’s write failed as its video on the next tick, without a read (#7098)', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 3, SHORT, LANDED)]);
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ read: 0 });
+    expect(fetcher.fetchPreview).not.toHaveBeenCalled();
+    expect(previews.finish).toHaveBeenCalledWith(
+      row('m1', 4, SHORT, LANDED),
+      {
+        url: SHORT,
+        title: null,
+        site_name: 'TikTok',
+        description: null,
+        has_image: false,
+        embed: TIKTOK,
+      },
+      null,
+    );
+  });
+
+  it('cards the video an earlier try reached when the last read breaks before the redirect', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row('m1', 2, SHORT, LANDED)]);
+    fetcher.fetchPreview.mockResolvedValue({
+      outcome: 'failed',
+      reason: 'timeout',
+      addresses: [SHORT],
+    });
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({ embed: TIKTOK });
+  });
+
+  it('never cards a stored address the allowlist refuses', async () => {
+    const { service, previews } = build();
+    previews.findPending.mockResolvedValue([
+      row('m1', 3, SHORT, 'https://www.tiktok.com/explore'),
+    ]);
+
+    await service.sweep(NOW);
+    expect(previews.finish.mock.calls[0][1]).toBeNull();
+  });
+
+  it('still stores the card when the video note fails', async () => {
+    const { service, previews, fetcher } = build();
+    jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    previews.findPending.mockResolvedValue([row('m1', 0, SHORT)]);
+    previews.noteVideo.mockRejectedValue(new Error('db down'));
+    fetcher.fetchPreview.mockResolvedValue({
+      ...PAGE,
+      addresses: [SHORT, LANDED],
+    });
+
+    await expect(service.sweep(NOW)).resolves.toMatchObject({ carded: 1 });
+    expect(previews.finish.mock.calls[0][1]).toMatchObject({ embed: TIKTOK });
+  });
+
   it('copies YouTube’s thumbnail for a link that redirects to a video whose image won’t read', async () => {
     const { service, previews, fetcher } = build();
     const SHORTENED = 'https://bit.ly/3abcDEF';
@@ -497,5 +591,146 @@ describe('LinkPreviewSweepService TikTok short links (#6474)', () => {
       has_image: true,
       embed: { provider: 'youtube', id: 'dQw4w9WgXcQ' },
     });
+  });
+});
+
+describe('LinkPreviewSweepService wake (#6061 step 5)', () => {
+  /** Lets the wake's fire-and-forget sweep run to the end. */
+  const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  it('reads a sent link at once, without the reap', async () => {
+    const { service, previews, fetcher } = build();
+    previews.findPending.mockResolvedValue([row()]);
+    service.wake('look https://example.com/a');
+    await settle();
+    expect(previews.findPending).toHaveBeenCalledTimes(1);
+    expect(fetcher.fetchPreview).toHaveBeenCalledWith('https://example.com/a');
+    expect(previews.findGone).not.toHaveBeenCalled();
+  });
+
+  it('costs no read for a message with no link', async () => {
+    const { service, previews } = build();
+    service.wake('see you at chapter');
+    service.wake(null);
+    await settle();
+    expect(previews.findPending).not.toHaveBeenCalled();
+  });
+
+  it('sweeps once more when a wake lands mid-sweep, so the new row is not left to the tick', async () => {
+    const { service, previews } = build();
+    let release!: () => void;
+    previews.findPending.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve([]);
+        }),
+    );
+    const tick = service.handleLinkPreviewSweep();
+    await settle();
+    service.wake('https://example.com/b');
+    service.wake('https://example.com/c');
+    release();
+    await tick;
+    // The tick's read, then one more for both wakes; the reap runs once.
+    expect(previews.findPending).toHaveBeenCalledTimes(2);
+    expect(previews.findGone).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a failed wake and never throws', async () => {
+    const { service, previews } = build();
+    const warn = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    previews.findPending.mockRejectedValue(new Error('db down'));
+    expect(() => service.wake('https://example.com/a')).not.toThrow();
+    await settle();
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('link preview wake failed'),
+    );
+    warn.mockRestore();
+    // The next tick still runs: the failed wake left nothing held.
+    previews.findPending.mockResolvedValue([]);
+    await service.handleLinkPreviewSweep();
+    expect(previews.findGone).toHaveBeenCalledTimes(1);
+  });
+
+  it('hands a tick that lands mid-wake its reap, so busy stretches still reap', async () => {
+    const { service, previews } = build();
+    let release!: () => void;
+    previews.findPending.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve([]);
+        }),
+    );
+    service.wake('https://example.com/a');
+    await settle();
+    await service.handleLinkPreviewSweep();
+    expect(previews.findGone).not.toHaveBeenCalled();
+    release();
+    await settle();
+    expect(previews.findGone).toHaveBeenCalledTimes(1);
+  });
+
+  it('sweeps once more when a wake lands mid-reap', async () => {
+    const { service, previews } = build();
+    let release!: () => void;
+    previews.findGone.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve([]);
+        }),
+    );
+    const tick = service.handleLinkPreviewSweep();
+    await settle();
+    expect(previews.findPending).toHaveBeenCalledTimes(1);
+    service.wake('https://example.com/b');
+    release();
+    await tick;
+    expect(previews.findPending).toHaveBeenCalledTimes(2);
+  });
+
+  it('goes again while a pass leaves links waiting, up to the pass cap', async () => {
+    const { service, previews, fetcher } = build();
+    const burst = (n: number, from: number) =>
+      Array.from({ length: n }, (_, i) =>
+        row(`m${from + i}`, 0, `https://example.com/${from + i}`),
+      );
+    previews.findPending
+      .mockResolvedValueOnce(burst(7, 0))
+      .mockResolvedValueOnce(burst(2, 5));
+    service.wake('https://example.com/0');
+    await settle();
+    expect(previews.findPending).toHaveBeenCalledTimes(2);
+    expect(fetcher.fetchPreview).toHaveBeenCalledTimes(7);
+
+    previews.findPending.mockReset();
+    previews.findPending.mockResolvedValue(burst(6, 0));
+    service.wake('https://example.com/0');
+    await settle();
+    expect(previews.findPending).toHaveBeenCalledTimes(LINK_PREVIEW_MAX_PASSES);
+  });
+
+  it('reaps another batch while one comes back full and wholly reaped', async () => {
+    const { service, previews, storage } = build();
+    const full = Array.from({ length: LINK_PREVIEW_GONE_BATCH }, (_, i) => ({
+      message_id: `g${i}`,
+      chapter_id: 'chapter-a',
+      image_path: null,
+    }));
+    previews.findGone
+      .mockResolvedValueOnce(full)
+      .mockResolvedValueOnce(full.slice(0, 3));
+    await expect(service.reapGone()).resolves.toBe(LINK_PREVIEW_GONE_BATCH + 3);
+    expect(previews.findGone).toHaveBeenCalledTimes(2);
+
+    // A full batch with a kept row stops, rather than reading it again.
+    previews.findGone.mockReset();
+    previews.findGone.mockResolvedValue(
+      full.map((r, i) => (i === 0 ? { ...r, image_path: 'p' } : r)),
+    );
+    storage.deleteFiles.mockRejectedValue(new Error('storage down'));
+    await service.reapGone();
+    expect(previews.findGone).toHaveBeenCalledTimes(1);
   });
 });

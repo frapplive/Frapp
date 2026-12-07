@@ -3,6 +3,7 @@ import type {
   AlbumUploadFile,
   AlbumUploadTicket,
 } from "@repo/hooks";
+import { trackUpload } from "@/lib/uploads-in-flight";
 import { ALBUM_ADD_MAX, PHOTOS_COPY } from "@repo/validation";
 import {
   pickImages,
@@ -114,7 +115,7 @@ export type AddPhotosResult =
  * whose PUT fails is handed back in `failed` instead, and the rest still go
  * in.
  */
-export async function sendAlbumPhotos(
+async function sendAlbumPhotosUntracked(
   {
     albumId,
     images,
@@ -184,4 +185,14 @@ export async function sendAlbumPhotos(
   return failed.length === 0
     ? { status: "added", count }
     : { status: "partial", count, failed, reason: reason! };
+}
+
+/**
+ * The resizes, the uploads and the add, as one. Counted as an upload until it settles, so Restart to update
+ * waits for it (`lib/uploads-in-flight.ts`, #7103).
+ */
+export function sendAlbumPhotos(
+  ...args: Parameters<typeof sendAlbumPhotosUntracked>
+): ReturnType<typeof sendAlbumPhotosUntracked> {
+  return trackUpload(() => sendAlbumPhotosUntracked(...args));
 }

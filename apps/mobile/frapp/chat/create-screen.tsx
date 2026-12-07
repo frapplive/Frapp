@@ -1,8 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as Sentry from "@sentry/react-native";
-import { postPoll, SIGNED_OUT_POST_COPY } from "@repo/chat-core/dispatch";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  checkTaskDraft,
+  emptyTaskDraft,
+  postFromForm,
+  type CreateFormSinks,
+  type TaskDraft,
+} from "@repo/chat-core/create-form";
+import {
+  postEvent,
+  postPoll,
+  postTask,
+  SIGNED_OUT_POST_COPY,
+} from "@repo/chat-core/dispatch";
+import {
+  checkEventQuickDraft,
+  eventEndFollowing,
+  eventQuickDraftFrom,
+  type EventQuickDraft,
+} from "@repo/chat-core/event-quick-draft";
 import { plusCreateHold } from "@repo/chat-core/plus-menu";
 import {
   addPollOption,
@@ -20,22 +39,30 @@ import {
   type PollDraft,
 } from "@repo/chat-core/poll-draft";
 import { buildPollMessage } from "@repo/chat-core/polls";
-import { useMyPermissions } from "@repo/hooks";
+import {
+  useMemberDisplayNames,
+  useMyPermissions,
+  withChatRecordRefresh,
+} from "@repo/hooks";
 import { useCreateDraft, type CreateKind } from "@repo/hooks/create-drafts";
 import {
   can,
   CREATE_CARD_WORDS,
+  EVENT_NAME_MAX_LENGTH,
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
+  TASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
 import { useChatActionContext } from "@/lib/chat/use-chat-runtime";
 import { channelPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { IconButton } from "../ui/button";
+import { DateField, TimeField } from "../ui/date-field";
+import { Face } from "../ui/face";
 import { TextField } from "../ui/field";
 import { Header } from "../ui/header";
-import { Picker } from "../ui/picker";
+import { Picker, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -43,13 +70,14 @@ import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
+import { usePaidWriteHold } from "./chapter-modules";
 import { usePlusCreateContext } from "./composer-attach";
 
 /**
  * The plus's forms on the phone (#7037, step 4g2; the phone's half of web's
- * `CreatePane`, R6Composer): Poll so far, Event and Task in 4g3. Each is
- * pushed over its conversation, which stays mounted under it: a form with
- * several sections to fill in is a pushed screen, not a sheet
+ * `CreatePane`, R6Composer): Poll, then Event and Task (#7090, step 4g3).
+ * Each is pushed over its conversation, which stays mounted under it: a
+ * form with several sections to fill in is a pushed screen, not a sheet
  * (`frapp-ui.md` § Sheet). Its frame and its words are web's: "Draft
  * restored" when it opens on a kept one, the borderless title, what went
  * wrong on the last press, then one group of property rows in web's order.
@@ -67,7 +95,8 @@ import { usePlusCreateContext } from "./composer-attach";
  * go back to) opens the conversation instead, where its plus offers it. A
  * form reached any other way is held by the plus's own rules
  * (`plusCreateHold`): a role that can't make polls, or a chapter with Polls
- * off, can't post one from here either.
+ * off, can't post one from here either. An event and a task are paid writes
+ * as well (#841, `usePaidWriteHold`), as on web.
  */
 export function CreateScreen({
   kind,
@@ -81,14 +110,120 @@ export function CreateScreen({
   useEffect(() => {
     if (!opened) router.replace(channelPath(channelId));
   }, [opened, router, channelId]);
-  // Event and Task arrive in 4g3; the plus offers only Poll until then.
-  if (!opened || kind !== "poll") return null;
-  return <PollScreen channelId={channelId} />;
+  if (!opened) return null;
+  if (kind === "poll") return <PollScreen channelId={channelId} />;
+  if (kind === "event") return <EventScreen channelId={channelId} />;
+  return <TaskScreen channelId={channelId} />;
+}
+
+/**
+ * The frame every form shares, as web's `CreateFrame`: the header's title
+ * and its X (which asks before it throws work away), the commit in the
+ * action bar, "Draft restored", the borderless title, what went wrong on
+ * the last press, then one group of property rows.
+ */
+function CreateFrame({
+  heading,
+  actionLabel,
+  unmet,
+  pending,
+  onAction,
+  onClose,
+  guard,
+  restored,
+  onDiscard,
+  failure,
+  title,
+  children,
+}: {
+  heading: string;
+  /** The commit's words: "Create poll". */
+  actionLabel: string;
+  /** Why it can't be pressed yet, or `null`. */
+  unmet: string | null;
+  pending: boolean;
+  onAction: () => void;
+  /** The X, once nothing is lost or the member said so. */
+  onClose: () => void;
+  guard: ReturnType<typeof useUnsavedGuard>;
+  restored: boolean;
+  onDiscard: () => void;
+  failure: string | null;
+  title: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Screen
+      header={
+        <Header
+          lead="close"
+          title={heading}
+          onLead={() => guard.attempt(onClose)}
+        />
+      }
+      bar={
+        <ActionBar
+          main={{ label: actionLabel, onPress: onAction, unmet, pending }}
+        />
+      }
+    >
+      <View style={styles.form}>
+        <View style={styles.inset}>
+          {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
+          {title}
+          {failure ? (
+            <Text accessibilityRole="alert" style={styles.failure}>
+              {failure}
+            </Text>
+          ) : null}
+        </View>
+        <Group>{children}</Group>
+      </View>
+      {guard.dialog}
+    </Screen>
+  );
+}
+
+/**
+ * The borderless title a form opens on, with the cursor in it. A poll's
+ * question wraps over lines; an event's or a task's name is one line, as
+ * web's is, so Return closes the keyboard rather than writing a line break
+ * into the name.
+ */
+function FormTitle({
+  value,
+  onChange,
+  label,
+  maxLength,
+  multiline = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  label: string;
+  maxLength: number;
+  multiline?: boolean;
+}) {
+  const accent = useAccent();
+  return (
+    <TextInput
+      value={value}
+      onChangeText={onChange}
+      maxLength={maxLength}
+      accessibilityLabel={label}
+      placeholder={label}
+      placeholderTextColor={color.textFaint}
+      selectionColor={accent.text}
+      keyboardAppearance="dark"
+      autoFocus
+      multiline={multiline}
+      returnKeyType={multiline ? "default" : "done"}
+      style={styles.title}
+    />
+  );
 }
 
 function PollScreen({ channelId }: { channelId: string }) {
   const router = useRouter();
-  const accent = useAccent();
   const { ctx, viewerId } = useChatActionContext();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
@@ -141,123 +276,341 @@ function PollScreen({ channelId }: { channelId: string }) {
   };
 
   return (
-    <Screen
-      header={
-        <Header
-          lead="close"
-          title={CREATE_CARD_WORDS.pollTitle}
-          onLead={() =>
-            guard.attempt(() => {
-              kept.drop();
-              router.back();
-            })
-          }
-        />
-      }
-      bar={
-        <ActionBar
-          main={{
-            label: CREATE_CARD_WORDS.createPoll,
-            onPress: submit,
-            unmet,
-            pending: kept.posting || hold.loading,
-          }}
+    <CreateFrame
+      heading={CREATE_CARD_WORDS.pollTitle}
+      actionLabel={CREATE_CARD_WORDS.createPoll}
+      unmet={unmet}
+      pending={kept.posting || hold.loading}
+      onAction={submit}
+      onClose={() => {
+        kept.drop();
+        router.back();
+      }}
+      guard={guard}
+      restored={kept.restored}
+      onDiscard={kept.discard}
+      failure={kept.failure}
+      title={
+        <FormTitle
+          value={draft.question}
+          onChange={(question) => kept.update({ ...draft, question })}
+          label={CREATE_CARD_WORDS.question}
+          maxLength={POLL_QUESTION_MAX_LENGTH}
+          multiline
         />
       }
     >
-      <View style={styles.form}>
-        <View style={styles.inset}>
-          {kept.restored ? <DraftRestored onDiscard={kept.discard} /> : null}
-          <TextInput
-            value={draft.question}
-            onChangeText={(question) => kept.update({ ...draft, question })}
-            maxLength={POLL_QUESTION_MAX_LENGTH}
-            accessibilityLabel={CREATE_CARD_WORDS.question}
-            placeholder={CREATE_CARD_WORDS.question}
-            placeholderTextColor={color.textFaint}
-            selectionColor={accent.text}
-            keyboardAppearance="dark"
-            autoFocus
-            multiline
-            style={styles.title}
-          />
-          {kept.failure ? (
-            <Text accessibilityRole="alert" style={styles.failure}>
-              {kept.failure}
-            </Text>
-          ) : null}
-        </View>
-        <Group>
-          <View style={styles.stacked}>
-            <Text style={styles.label}>{CREATE_CARD_WORDS.options}</Text>
-            {draft.options.map((option, index) => (
-              <View key={option.key} style={styles.option}>
-                <View style={styles.fill}>
-                  <TextField
-                    size="base"
-                    value={option.text}
-                    maxLength={POLL_OPTION_MAX_LENGTH}
-                    accessibilityLabel={CREATE_CARD_WORDS.option(index + 1)}
-                    placeholder={CREATE_CARD_WORDS.option(index + 1)}
-                    onChangeText={(words) =>
-                      kept.update(setPollOption(draft, option.key, words))
-                    }
-                  />
-                </View>
-                {canRemovePollOption(draft) ? (
-                  <IconButton
-                    symbol="close"
-                    size="base"
-                    label={CREATE_CARD_WORDS.removeOption(index + 1)}
-                    onPress={() =>
-                      kept.update(removePollOption(draft, option.key))
-                    }
-                  />
-                ) : null}
-              </View>
-            ))}
-            {canAddPollOption(draft) ? (
-              <View style={styles.add}>
-                <LinkButton
-                  label={CREATE_CARD_WORDS.addOption}
-                  onPress={() => kept.update(addPollOption(draft))}
-                />
-              </View>
-            ) : null}
-          </View>
-          <Row
-            size="base"
-            title={CREATE_CARD_WORDS.closes}
-            trailing={
-              <Picker<PollCloseChoice>
-                size="chip"
-                label={CREATE_CARD_WORDS.closes}
-                value={closes}
-                options={choices.map((choice) => ({
-                  value: choice.id,
-                  label: choice.label,
-                }))}
-                onChange={(next) => kept.update({ ...draft, closes: next })}
-              />
-            }
-          />
-          <Row
-            size="base"
-            title={CREATE_CARD_WORDS.multiple}
-            trailing={
-              <Switch
-                label={CREATE_CARD_WORDS.multiple}
-                checked={draft.multiple}
-                onCheckedChange={(multiple) =>
-                  kept.update({ ...draft, multiple })
+      <View style={styles.stacked}>
+        <Text style={styles.label}>{CREATE_CARD_WORDS.options}</Text>
+        {draft.options.map((option, index) => (
+          <View key={option.key} style={styles.option}>
+            <View style={styles.fill}>
+              <TextField
+                size="base"
+                value={option.text}
+                maxLength={POLL_OPTION_MAX_LENGTH}
+                accessibilityLabel={CREATE_CARD_WORDS.option(index + 1)}
+                placeholder={CREATE_CARD_WORDS.option(index + 1)}
+                onChangeText={(words) =>
+                  kept.update(setPollOption(draft, option.key, words))
                 }
               />
+            </View>
+            {canRemovePollOption(draft) ? (
+              <IconButton
+                symbol="close"
+                size="base"
+                label={CREATE_CARD_WORDS.removeOption(index + 1)}
+                onPress={() => kept.update(removePollOption(draft, option.key))}
+              />
+            ) : null}
+          </View>
+        ))}
+        {canAddPollOption(draft) ? (
+          <View style={styles.add}>
+            <LinkButton
+              label={CREATE_CARD_WORDS.addOption}
+              onPress={() => kept.update(addPollOption(draft))}
+            />
+          </View>
+        ) : null}
+      </View>
+      <Row
+        size="base"
+        title={CREATE_CARD_WORDS.closes}
+        trailing={
+          <Picker<PollCloseChoice>
+            size="chip"
+            label={CREATE_CARD_WORDS.closes}
+            value={closes}
+            options={choices.map((choice) => ({
+              value: choice.id,
+              label: choice.label,
+            }))}
+            onChange={(next) => kept.update({ ...draft, closes: next })}
+          />
+        }
+      />
+      <Row
+        size="base"
+        title={CREATE_CARD_WORDS.multiple}
+        trailing={
+          <Switch
+            label={CREATE_CARD_WORDS.multiple}
+            checked={draft.multiple}
+            onCheckedChange={(multiple) => kept.update({ ...draft, multiple })}
+          />
+        }
+      />
+    </CreateFrame>
+  );
+}
+
+/**
+ * Where a form's post reports a throw and says what stays until closed:
+ * Sentry, and a lasting toast. `postFromForm` (chat-core, shared with web's
+ * forms) reads the answer.
+ */
+function formSinks(form: "event" | "task"): CreateFormSinks {
+  return {
+    report: (error) =>
+      Sentry.captureException(error, { tags: { plus_menu_form: form } }),
+    lasting: (line) => toast({ line, lasting: true }),
+  };
+}
+
+/**
+ * A form's commit is held by the plus's rules (role, module, connection:
+ * "Reconnect first"), then by the chapter's subscription, since an event
+ * and a task are paid writes (#841), then by what the form still needs.
+ */
+function useFormHold(kind: "event" | "task", needs: string | null) {
+  const plus = plusCreateHold(usePlusCreateContext(), kind);
+  const paid = usePaidWriteHold();
+  return {
+    unmet: plus.refused ?? paid.hold ?? needs,
+    loading: plus.loading || paid.loading,
+  };
+}
+
+function EventScreen({ channelId }: { channelId: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { ctx, viewerId } = useChatActionContext();
+  const kept = useCreateDraft<EventQuickDraft>(
+    { viewerId, channelId, onDone: () => router.back() },
+    "event",
+    () => eventQuickDraftFrom(),
+  );
+  const { draft } = kept;
+  const guard = useUnsavedGuard({ changed: kept.changed });
+  const checked = checkEventQuickDraft(draft);
+  const hold = useFormHold("event", checked.ok ? null : checked.problem);
+
+  const submit = () => {
+    if (!checked.ok || hold.unmet || hold.loading) return;
+    void kept.send(async () => {
+      // Through the channel under this screen, so no second subscription
+      // opens (`useChatActionContext`).
+      if (!ctx) return SIGNED_OUT_POST_COPY;
+      // The phone's calendar has no Realtime listener, so the write
+      // refreshes its lists itself, a lost answer too (the event may exist).
+      return postFromForm(
+        () =>
+          withChatRecordRefresh(queryClient, "event", () =>
+            postEvent(ctx, channelId, checked.input),
+          ),
+        CREATE_CARD_WORDS.eventUnconfirmed,
+        formSinks("event"),
+      );
+    });
+  };
+
+  return (
+    <CreateFrame
+      heading={CREATE_CARD_WORDS.eventTitle}
+      actionLabel={CREATE_CARD_WORDS.createEvent}
+      unmet={hold.unmet}
+      pending={kept.posting || hold.loading}
+      onAction={submit}
+      onClose={() => {
+        kept.drop();
+        router.back();
+      }}
+      guard={guard}
+      restored={kept.restored}
+      onDiscard={kept.discard}
+      failure={kept.failure}
+      title={
+        <FormTitle
+          value={draft.name}
+          onChange={(name) => kept.update({ ...draft, name })}
+          label={CREATE_CARD_WORDS.eventName}
+          maxLength={EVENT_NAME_MAX_LENGTH}
+        />
+      }
+    >
+      <Row
+        size="base"
+        title={CREATE_CARD_WORDS.day}
+        trailing={
+          <DateField
+            size="chip"
+            label={CREATE_CARD_WORDS.day}
+            value={draft.date || null}
+            onChange={(date) => kept.update({ ...draft, date })}
+          />
+        }
+      />
+      <Row
+        size="base"
+        title={CREATE_CARD_WORDS.starts}
+        trailing={
+          <TimeField
+            size="chip"
+            label={CREATE_CARD_WORDS.starts}
+            value={draft.startTime || null}
+            onChange={(startTime) =>
+              kept.update({
+                ...draft,
+                startTime,
+                endTime: eventEndFollowing(draft, startTime),
+              })
             }
           />
-        </Group>
-      </View>
-      {guard.dialog}
-    </Screen>
+        }
+      />
+      <Row
+        size="base"
+        title={CREATE_CARD_WORDS.ends}
+        trailing={
+          <TimeField
+            size="chip"
+            label={CREATE_CARD_WORDS.ends}
+            value={draft.endTime || null}
+            anchor={draft.startTime || undefined}
+            onChange={(endTime) => kept.update({ ...draft, endTime })}
+          />
+        }
+      />
+    </CreateFrame>
+  );
+}
+
+function TaskScreen({ channelId }: { channelId: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { ctx, viewerId } = useChatActionContext();
+  const kept = useCreateDraft<TaskDraft>(
+    { viewerId, channelId, onDone: () => router.back() },
+    "task",
+    emptyTaskDraft,
+  );
+  const { draft } = kept;
+  const guard = useUnsavedGuard({ changed: kept.changed });
+  // The hook answers a fresh object each render; its fields are stable.
+  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const people = useMemo(
+    (): PickerOption<string>[] =>
+      Object.entries(byId)
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(({ id, name }) => ({
+          value: id,
+          label: id === viewerId ? CREATE_CARD_WORDS.you(name) : name,
+          lead: (
+            <Face
+              name={name}
+              src={avatarFor(id)}
+              tint={avatarTintFor(id)}
+              size="small"
+            />
+          ),
+        })),
+    [byId, avatarFor, avatarTintFor, viewerId],
+  );
+  const checked = checkTaskDraft(draft);
+  const hold = useFormHold("task", checked.ok ? null : checked.problem);
+
+  const submit = () => {
+    if (!checked.ok || hold.unmet || hold.loading) return;
+    void kept.send(async () => {
+      if (!ctx) return SIGNED_OUT_POST_COPY;
+      // `postTask` writes the chat's cache, not the task board's; a lost
+      // answer refreshes it too, since the task may exist. As web posts it.
+      return postFromForm(
+        () =>
+          withChatRecordRefresh(queryClient, "task", () =>
+            postTask(ctx, channelId, checked.input),
+          ),
+        CREATE_CARD_WORDS.taskUnconfirmed,
+        formSinks("task"),
+      );
+    });
+  };
+
+  return (
+    <CreateFrame
+      heading={CREATE_CARD_WORDS.taskTitle}
+      actionLabel={CREATE_CARD_WORDS.createTask}
+      unmet={hold.unmet}
+      pending={kept.posting || hold.loading}
+      onAction={submit}
+      onClose={() => {
+        kept.drop();
+        router.back();
+      }}
+      guard={guard}
+      restored={kept.restored}
+      onDiscard={kept.discard}
+      failure={kept.failure}
+      title={
+        <FormTitle
+          value={draft.title}
+          onChange={(words) => kept.update({ ...draft, title: words })}
+          label={CREATE_CARD_WORDS.taskName}
+          maxLength={TASK_TITLE_MAX_LENGTH}
+        />
+      }
+    >
+      <Row
+        size="base"
+        title={CREATE_CARD_WORDS.assignee}
+        trailing={
+          <Picker<string>
+            size="chip"
+            label={CREATE_CARD_WORDS.assignee}
+            placeholder={CREATE_CARD_WORDS.pickAssignee}
+            value={draft.assigneeId}
+            options={people}
+            onChange={(assigneeId) => kept.update({ ...draft, assigneeId })}
+          />
+        }
+      />
+      <Row
+        size="base"
+        title={CREATE_CARD_WORDS.due}
+        trailing={
+          <View style={styles.trailing}>
+            <DateField
+              size="chip"
+              label={CREATE_CARD_WORDS.due}
+              placeholder={CREATE_CARD_WORDS.addDue}
+              value={draft.due}
+              onChange={(due) => kept.update({ ...draft, due })}
+            />
+            {draft.due ? (
+              <IconButton
+                symbol="close"
+                size="base"
+                label={CREATE_CARD_WORDS.clearDue}
+                onPress={() => kept.update({ ...draft, due: null })}
+              />
+            ) : null}
+          </View>
+        }
+      />
+    </CreateFrame>
   );
 }
 
@@ -281,4 +634,6 @@ const styles = StyleSheet.create({
   option: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
   fill: { flex: 1 },
   add: { alignSelf: "flex-start", paddingTop: space[1] },
+  // A value with its own clear, side by side at the row's end.
+  trailing: { flexDirection: "row", alignItems: "center", gap: space[1.5] },
 });

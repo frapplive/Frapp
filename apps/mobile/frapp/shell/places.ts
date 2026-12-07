@@ -1,3 +1,4 @@
+import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
@@ -115,14 +116,24 @@ export const SHELL_PATHS = {
  * today's thread (`app/(app)/chat.tsx`) until a later step of #6851 points
  * it here.
  */
-export function channelPath(channelId: string, messageId?: string): string {
+export function channelPath(
+  channelId: string,
+  messageId?: string,
+  options?: { landing?: boolean },
+): string {
   const path = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
   // A message to go to as it opens (#6993): a link's, or a search hit's in
   // another conversation.
-  return messageId
+  const withMessage = messageId
     ? `${path}&${CHAT_LINK_MESSAGE_PARAM}=${encodeURIComponent(messageId)}`
     : path;
+  // The launch jump to the last channel lands with no slide (#7153), as
+  // chat home's does (`spec/ui/mobile/navigation.md` § Launch).
+  return options?.landing ? `${withMessage}&${LANDING_PARAM}=1` : withMessage;
 }
+
+/** The route param that opens a channel with no slide (`channelPath`). */
+export const LANDING_PARAM = "landing";
 
 /** The address's name for a thread's first message, beside `channel`. */
 export const CHAT_THREAD_PARAM = "thread";
@@ -154,10 +165,18 @@ export function channelPinnedPath(channelId: string): string {
 /** The address's name for which plus form opens, beside `channel`. */
 export const CREATE_KIND_PARAM = "kind";
 
+/** Whether an address's `kind` names one of the plus's forms. */
+export function isCreateKind(
+  kind: string | null | undefined,
+): kind is CreateKind {
+  return (PLUS_MENU_CREATE_ROWS as readonly string[]).includes(kind ?? "");
+}
+
 /**
- * The path of one plus form, `/x/channel-create?channel=<id>&kind=poll`
- * (#7037): a form with several sections to fill in is a pushed screen, not
- * a sheet (`frapp-ui.md` § Sheet).
+ * The path of one plus form,
+ * `/x/channel-create?channel=<id>&kind=poll|event|task` (#7037, #7090): a
+ * form with several sections to fill in is a pushed screen, not a sheet
+ * (`frapp-ui.md` § Sheet).
  */
 export function createPath(channelId: string, kind: CreateKind): string {
   return `${SHELL_PATHS.channelCreate}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CREATE_KIND_PARAM}=${encodeURIComponent(kind)}`;

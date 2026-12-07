@@ -312,3 +312,63 @@ describe('SupabaseFinancialInvoiceRepository — findByChapter across pages', ()
     expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });
+
+describe('SupabaseFinancialInvoiceRepository — member and overdue reads across pages', () => {
+  it("reads a member's whole billing history past the server cap, newest first", async () => {
+    const harness = createTenantHarness({
+      tables: {
+        financial_invoices: [
+          ...pagedRows(
+            (n) => ({
+              user_id: USER_SHARED,
+              created_at: pagedAt(n),
+            }),
+            'descending',
+          ),
+          // Another member's invoice in the same chapter stays out.
+          ...[inA, inB].map((inChapter, i) =>
+            inChapter({
+              id: `0${'ab'[i]}000000-0000-4000-8000-000000000041`,
+              user_id: '0d000000-0000-4000-8000-000000000041',
+              created_at: pagedAt(0),
+            }),
+          ),
+        ],
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseFinancialInvoiceRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByUser(USER_SHARED, CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
+  });
+
+  it('reads every overdue invoice past the server cap, earliest due first', async () => {
+    // A dues run gives every member the same due date, so pairs tie on it
+    // and only the `id` tie-break orders them.
+    const harness = createTenantHarness({
+      tables: {
+        financial_invoices: pagedRows(
+          (n) => ({
+            user_id: USER_SHARED,
+            status: 'OPEN',
+            due_date: `2026-01-0${1 + Math.floor(n / 2)}`,
+            created_at: pagedAt(n),
+          }),
+          'ascending',
+        ),
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabaseFinancialInvoiceRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findOverdue(CHAPTER_A),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('ascending'));
+  });
+});

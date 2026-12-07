@@ -2,7 +2,8 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The plus's New poll on the phone (#7037, step 4g2): web's `CreatePane`
+ * The plus's New poll, New event and New task on the phone (#7037 and
+ * #7090, steps 4g2 and 4g3): web's `CreatePane`
  * (`apps/web/frapp/chat/create-pane.spec.tsx`) as a pushed screen, in
  * web's words, with its commit in the floating action bar.
  */
@@ -14,6 +15,11 @@ const state = vi.hoisted(() => ({
   modules: "ready" as "ready" | "loading" | "offline" | "error",
   pollsOn: true,
   captured: [] as unknown[],
+  offline: false,
+  paidHold: null as string | null,
+  postEvent: vi.fn(),
+  postTask: vi.fn(),
+  refreshed: [] as string[],
 }));
 
 vi.mock("react-native", async () => {
@@ -34,10 +40,25 @@ vi.mock("@repo/hooks", () => ({
     pollsEnabled: state.pollsOn,
     retry: vi.fn(),
   }),
-  paidWriteHold: () => ({ hold: null, loading: false }),
+  paidWriteHold: () => ({ hold: state.paidHold, loading: false }),
+  useMemberDisplayNames: () => ({
+    // Not in name order, so a list that skipped its sort would show it.
+    byId: { u2: "Sam Ortiz", u1: "Alex Rivera" },
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  withChatRecordRefresh: async (
+    _client: unknown,
+    kind: string,
+    write: () => Promise<unknown>,
+  ) => {
+    state.refreshed.push(kind);
+    return write();
+  },
 }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@/lib/connection/use-connection", () => ({
-  useConnection: () => ({ isOffline: false }),
+  useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@sentry/react-native", () => ({
   captureException: (error: unknown) => state.captured.push(error),
@@ -47,6 +68,8 @@ vi.mock("@repo/chat-core/dispatch", async () => ({
     "@repo/chat-core/dispatch",
   )),
   postPoll: state.post,
+  postEvent: state.postEvent,
+  postTask: state.postTask,
 }));
 vi.mock("@/lib/chat/use-chat-runtime", () => ({
   useChatActionContext: () => ({ ctx: state.ctx, viewerId: "u1" }),
@@ -84,6 +107,8 @@ describe("New poll on the phone", () => {
     state.modules = "ready";
     state.pollsOn = true;
     state.captured = [];
+    state.offline = false;
+    state.paidHold = null;
     // Opened from its conversation, which is under it.
     vi.mocked(useRouter().canGoBack).mockReturnValue(true);
   });
@@ -147,6 +172,7 @@ describe("New poll on the phone", () => {
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(field(CREATE_CARD_WORDS.question).props.autoFocus).toBe(true);
+    expect(field(CREATE_CARD_WORDS.question).props.multiline).toBe(true);
     expect(field(CREATE_CARD_WORDS.option(1))).toBeDefined();
     expect(field(CREATE_CARD_WORDS.option(2))).toBeDefined();
   });
@@ -362,5 +388,278 @@ describe("New poll on the phone", () => {
     expect(create_().props.accessibilityHint).toBe(
       "Polls are turned off in this chapter's Settings.",
     );
+  });
+});
+
+/** What the forms below share: a pushed screen, its commit and its rows. */
+function harness(kind: "event" | "task") {
+  const box: { tree?: ReactTestRenderer } = {};
+  const root = () => box.tree!.root;
+  const draw = async () => {
+    await act(async () => {
+      box.tree = create(
+        <FrappUi>
+          <CreateScreen kind={kind} channelId="c1" />
+        </FrappUi>,
+      );
+    });
+  };
+  const button = (label: string) => {
+    const node = root()
+      .findAll((each) => (each.type as unknown) === "Pressable")
+      .find((each) => each.props.accessibilityLabel === label);
+    if (!node) throw new Error(`No button "${label}"`);
+    return node;
+  };
+  const press = async (label: string) => {
+    const node = button(label);
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+  const type = async (label: string, words: string) => {
+    const node = root()
+      .findAll((each) => (each.type as unknown) === "TextInput")
+      .find((each) => each.props.accessibilityLabel === label);
+    if (!node) throw new Error(`No field "${label}"`);
+    await act(async () => node.props.onChangeText(words));
+  };
+  /** A picker or field by its name, as its sheet would answer it. */
+  const control = (label: string) =>
+    root().find(
+      (node) =>
+        node.props.label === label && typeof node.props.onChange === "function",
+    );
+  return { box, draw, button, press, type, control };
+}
+
+describe("New event on the phone", () => {
+  const ui = harness("event");
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forgetCreateDrafts();
+    state.permissions = ["events:create", "members:view"];
+    state.ctx = { userId: "u1" };
+    state.postEvent.mockImplementation(async () => ({ ok: true }));
+    state.toasts = [];
+    state.modules = "ready";
+    state.captured = [];
+    state.offline = false;
+    state.paidHold = null;
+    state.refreshed = [];
+    vi.mocked(useRouter().canGoBack).mockReturnValue(true);
+  });
+  afterEach(() => {
+    act(() => ui.box.tree?.unmount());
+    ui.box.tree = undefined;
+  });
+  const create_ = () => ui.button(CREATE_CARD_WORDS.createEvent);
+
+  it("opens on web's title and rows, in web's order", async () => {
+    await ui.draw();
+    const text = screenText(ui.box.tree!);
+    expect(text).toContain(CREATE_CARD_WORDS.eventTitle);
+    const order = [
+      CREATE_CARD_WORDS.day,
+      CREATE_CARD_WORDS.starts,
+      CREATE_CARD_WORDS.ends,
+    ].map((words) => text.indexOf(words));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("starts at the next hour for an hour, and posts what /event makes", async () => {
+    await ui.draw();
+    expect(create_().props.accessibilityHint).toBeTruthy();
+    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    expect(create_().props.accessibilityHint).toBeUndefined();
+    await ui.press(CREATE_CARD_WORDS.createEvent);
+    expect(state.postEvent).toHaveBeenCalledTimes(1);
+    const [ctx, channelId, input] = state.postEvent.mock.calls[0]!;
+    expect(ctx).toBe(state.ctx);
+    expect(channelId).toBe("c1");
+    expect(input.name).toBe("Chapter dinner");
+    const length =
+      new Date(input.end_time).getTime() - new Date(input.start_time).getTime();
+    expect(length).toBe(3_600_000);
+    // The phone's calendar has no Realtime listener: the write refreshes it.
+    expect(state.refreshed).toEqual(["event"]);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
+  });
+
+  it("takes its name on one line, as web's does, where a poll's question wraps", async () => {
+    await ui.draw();
+    const name = ui.box
+      .tree!.root.findAll((each) => (each.type as unknown) === "TextInput")
+      .find(
+        (each) => each.props.accessibilityLabel === CREATE_CARD_WORDS.eventName,
+      )!;
+    expect(name.props.multiline).toBe(false);
+    expect(name.props.returnKeyType).toBe("done");
+  });
+
+  it("moves the end along when the start moves, keeping its length", async () => {
+    await ui.draw();
+    await act(async () =>
+      ui.control(CREATE_CARD_WORDS.starts).props.onChange("18:00"),
+    );
+    expect(ui.control(CREATE_CARD_WORDS.ends).props.value).toBe("19:00");
+  });
+
+  it("closes and says so when the event was made but its answer was lost", async () => {
+    const lost = new Error("cache bookkeeping");
+    state.postEvent.mockImplementation(async () => {
+      throw lost;
+    });
+    await ui.draw();
+    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    await ui.press(CREATE_CARD_WORDS.createEvent);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+    // It stays until closed: missed, the event gets made twice.
+    expect(state.toasts).toEqual([
+      { line: CREATE_CARD_WORDS.eventUnconfirmed, lasting: true },
+    ]);
+    expect(state.captured).toEqual([lost]);
+  });
+
+  it("says why an event wasn't made and keeps it", async () => {
+    state.postEvent.mockImplementation(async () => ({
+      ok: false,
+      error: "Events are turned off",
+    }));
+    await ui.draw();
+    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    await ui.press(CREATE_CARD_WORDS.createEvent);
+    expect(screenText(ui.box.tree!)).toContain("Events are turned off");
+    expect(useRouter().back).not.toHaveBeenCalled();
+    expect(keptCreateDraft("u1", "c1", "event")).toBeDefined();
+  });
+
+  it("is held with the reason while the chapter's subscription doesn't allow it", async () => {
+    state.paidHold = "Your chapter's plan has ended.";
+    await ui.draw();
+    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    expect(create_().props.accessibilityHint).toBe(
+      "Your chapter's plan has ended.",
+    );
+    await ui.press(CREATE_CARD_WORDS.createEvent);
+    expect(state.postEvent).not.toHaveBeenCalled();
+  });
+
+  it("waits offline: Reconnect first", async () => {
+    state.offline = true;
+    await ui.draw();
+    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    expect(create_().props.accessibilityHint).toBe("Reconnect first");
+    await ui.press(CREATE_CARD_WORDS.createEvent);
+    expect(state.postEvent).not.toHaveBeenCalled();
+  });
+
+  it("holds its commit for a role that can't make events", async () => {
+    state.permissions = ["polls:create"];
+    await ui.draw();
+    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    expect(create_().props.accessibilityHint).toBe(
+      "Your role can't create events.",
+    );
+  });
+});
+
+describe("New task on the phone", () => {
+  const ui = harness("task");
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forgetCreateDrafts();
+    state.permissions = ["tasks:manage", "members:view"];
+    state.ctx = { userId: "u1" };
+    state.postTask.mockImplementation(async () => ({ ok: true }));
+    state.toasts = [];
+    state.modules = "ready";
+    state.captured = [];
+    state.offline = false;
+    state.paidHold = null;
+    state.refreshed = [];
+    vi.mocked(useRouter().canGoBack).mockReturnValue(true);
+  });
+  afterEach(() => {
+    act(() => ui.box.tree?.unmount());
+    ui.box.tree = undefined;
+  });
+  const create_ = () => ui.button(CREATE_CARD_WORDS.createTask);
+  const people = () =>
+    (
+      ui.control(CREATE_CARD_WORDS.assignee).props.options as {
+        value: string;
+        label: string;
+      }[]
+    ).map((option) => option.label);
+
+  it("needs a name and someone it's for, then posts what /task makes", async () => {
+    await ui.draw();
+    expect(create_().props.accessibilityHint).toBe(
+      CREATE_CARD_WORDS.needsTaskName,
+    );
+    await ui.type(CREATE_CARD_WORDS.taskName, "Book the venue");
+    expect(create_().props.accessibilityHint).toBe(
+      CREATE_CARD_WORDS.needsAssignee,
+    );
+    await ui.press(CREATE_CARD_WORDS.createTask);
+    expect(state.postTask).not.toHaveBeenCalled();
+    await act(async () =>
+      ui.control(CREATE_CARD_WORDS.assignee).props.onChange("u2"),
+    );
+    expect(create_().props.accessibilityHint).toBeUndefined();
+    await ui.press(CREATE_CARD_WORDS.createTask);
+    expect(state.postTask).toHaveBeenCalledWith(state.ctx, "c1", {
+      title: "Book the venue",
+      assignee_id: "u2",
+      due_date: null,
+    });
+    // As web posts it: the task board is refreshed too.
+    expect(state.refreshed).toEqual(["task"]);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
+  });
+
+  it("names you among the people it can be for, sorted", async () => {
+    await ui.draw();
+    expect(people()).toEqual([
+      CREATE_CARD_WORDS.you("Alex Rivera"),
+      "Sam Ortiz",
+    ]);
+  });
+
+  it("takes a due date, and clears it", async () => {
+    await ui.draw();
+    await act(async () =>
+      ui.control(CREATE_CARD_WORDS.due).props.onChange("2026-12-20"),
+    );
+    expect(ui.control(CREATE_CARD_WORDS.due).props.value).toBe("2026-12-20");
+    await ui.press(CREATE_CARD_WORDS.clearDue);
+    expect(ui.control(CREATE_CARD_WORDS.due).props.value).toBeNull();
+  });
+
+  it("waits offline: Reconnect first", async () => {
+    state.offline = true;
+    await ui.draw();
+    await ui.type(CREATE_CARD_WORDS.taskName, "Book the venue");
+    expect(create_().props.accessibilityHint).toBe("Reconnect first");
+  });
+
+  it("closes and says so when the task's answer was lost", async () => {
+    state.postTask.mockImplementation(async () => ({
+      ok: true,
+      unconfirmed: true,
+    }));
+    await ui.draw();
+    await ui.type(CREATE_CARD_WORDS.taskName, "Book the venue");
+    await act(async () =>
+      ui.control(CREATE_CARD_WORDS.assignee).props.onChange("u1"),
+    );
+    await ui.press(CREATE_CARD_WORDS.createTask);
+    expect(state.toasts).toEqual([
+      { line: CREATE_CARD_WORDS.taskUnconfirmed, lasting: true },
+    ]);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { visibleReactions, type BlockState } from "./blocks";
-import { ALL_REACTORS_TAB, reactorTabs } from "./reactors";
+import { ALL_REACTORS_TAB, reactedByLabel, reactorTabs } from "./reactors";
 import { reactionActionType } from "./types";
 
 const thumbs = reactionActionType("👍");
@@ -59,5 +59,75 @@ describe("reactorTabs", () => {
       [thumbs, 1],
     ]);
     expect(JSON.stringify(tabs)).not.toContain("blocked");
+  });
+});
+
+describe("reactedByLabel", () => {
+  const names: Record<string, string> = {
+    a: "Alex Brandt",
+    b: "Sam Ortiz",
+    c: "Jordan Lee",
+  };
+  const nameOf = (userId: string) => names[userId] ?? `Member ${userId}`;
+
+  it("draws nothing when nobody reacted", () => {
+    expect(reactedByLabel("👍", [], "me", nameOf)).toBeNull();
+  });
+
+  it("names one, two and three reactors the way a sentence does", () => {
+    expect(reactedByLabel("👍", ["a"], "me", nameOf)).toBe(
+      "Reacted with 👍 by Alex Brandt",
+    );
+    expect(reactedByLabel("👍", ["a", "b"], "me", nameOf)).toBe(
+      "Reacted with 👍 by Alex Brandt and Sam Ortiz",
+    );
+    expect(reactedByLabel("👍", ["a", "b", "c"], "me", nameOf)).toBe(
+      "Reacted with 👍 by Alex Brandt, Sam Ortiz and Jordan Lee",
+    );
+  });
+
+  it("puts You first when the viewer reacted", () => {
+    expect(reactedByLabel("🎉", ["a", "me", "b"], "me", nameOf)).toBe(
+      "Reacted with 🎉 by You, Alex Brandt and Sam Ortiz",
+    );
+    expect(reactedByLabel("🎉", ["me"], "me", nameOf)).toBe(
+      "Reacted with 🎉 by You",
+    );
+  });
+
+  it("counts everyone past the cap instead of naming them", () => {
+    const many = ["me", "a", "b", "c", "d", "e"];
+    expect(reactedByLabel("👍", many, "me", nameOf, 2)).toBe(
+      "Reacted with 👍 by You, Alex Brandt and 4 others",
+    );
+    expect(reactedByLabel("👍", ["a", "b", "c"], null, nameOf, 2)).toBe(
+      "Reacted with 👍 by Alex Brandt, Sam Ortiz and 1 other",
+    );
+  });
+
+  it("names at most twelve by default", () => {
+    const twenty = Array.from({ length: 20 }, (_, i) => `u${i}`);
+    const label = reactedByLabel("👍", twenty, null, nameOf)!;
+    expect(label).toContain("Member u11 and 8 others");
+    expect(label).not.toContain("Member u12");
+  });
+
+  it("names someone once however often the server repeats them", () => {
+    expect(reactedByLabel("👍", ["a", "a", "me", "me"], "me", nameOf)).toBe(
+      "Reacted with 👍 by You and Alex Brandt",
+    );
+  });
+
+  it("never names a blocked member once the block list has run", () => {
+    const blockState: BlockState = {
+      status: "ready",
+      ids: new Set(["b"]),
+      unblocked: new Set(),
+      cleared: new Set(),
+    };
+    const shown = visibleReactions({ [thumbs]: ["a", "b"] }, blockState, "me");
+    expect(reactedByLabel("👍", shown[thumbs] ?? [], "me", nameOf)).toBe(
+      "Reacted with 👍 by Alex Brandt",
+    );
   });
 });

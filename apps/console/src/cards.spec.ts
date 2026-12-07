@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
+import { createQueue } from "./queue.js";
 import { areasForPage, areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";
@@ -8,7 +9,7 @@ import { storeItems } from "./github-copy.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
-import { csrfOf, listen, MIGRATIONS, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { csrfOf, listen, MIGRATIONS, OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 
@@ -53,7 +54,9 @@ async function connection(db: Db, account: { id: number; login: string }, label:
     "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values ($1, $2, $3, 'frapp-console', 'Claude', $4) returning id",
     [account.id, account.login, label, NOON],
   );
-  return Number(rows[0]?.id);
+  const id = Number(rows[0]?.id);
+  await signedIn(db, id);
+  return id;
 }
 
 const ITEMS = [issue(1), issue(2), issue(3, { state: "closed", state_reason: "completed" })];
@@ -73,7 +76,8 @@ async function desk(items: Stored[] = ITEMS, answer?: () => Fired) {
   const { fire, fired } = fakeFire(answer);
   const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
   await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
-  const cards = createCards({ db, starts, now: () => clock });
+  const queue = createQueue({ db, starts, now: () => clock });
+  const cards = createCards({ db, queue, now: () => clock });
   const acts = createActs({ db, app: github.app, now: () => clock });
   const context = (sessionId: string | null, who: "owner" | "teammate" = "owner"): ToolContext => ({
     db,
@@ -88,11 +92,12 @@ async function desk(items: Stored[] = ITEMS, answer?: () => Fired) {
     comments: () => Promise.resolve(null),
     commented: () => {},
     starts,
+    queue,
     cards,
   });
   const run = async (name: string, sessionId: string | null, args: Record<string, unknown> = {}, who: "owner" | "teammate" = "owner") =>
     (await toolNamed(name)?.run(context(sessionId, who), args))?.result as Record<string, unknown>;
-  return { db, github, starts, cards, fired, fire, context, run };
+  return { db, github, starts, queue, cards, fired, fire, context, run };
 }
 
 const THREE = [
@@ -444,10 +449,10 @@ describe("answering a card", () => {
     const replacing = createCards({
       db,
       now: () => clock,
-      starts: {
-        start: async (ask) => {
+      queue: {
+        add: async (ask) => {
           await run("post_plan", "planner-2", { issue: 1, plan: "Second." });
-          return made.starts.start(ask);
+          return made.queue.add(ask);
         },
       },
     });
@@ -460,10 +465,10 @@ describe("answering a card", () => {
     const built = createCards({
       db,
       now: () => clock,
-      starts: {
-        start: async (ask) => {
-          await made.starts.start({ kind: "build", issue: 1, plan: second?.planId ?? null, account: null, by: other });
-          return made.starts.start(ask);
+      queue: {
+        add: async (ask) => {
+          await made.queue.add({ kind: "build", issue: 1, plan: second?.planId ?? null, account: null, by: other });
+          return made.queue.add(ask);
         },
       },
     });
@@ -639,7 +644,8 @@ describe("the Inbox page", () => {
   });
 
   it("needs the form's token, takes only the card's options, and says a refusal on the card", async () => {
-    const { run, browser, fired, cards } = await app(() => ({ ok: false, reason: "http_429" }));
+    // Anthropic's 429 is room, which waits in the start queue (#7018); a token it no longer takes is a refusal.
+    const { run, browser, fired, cards } = await app(() => ({ ok: false, reason: "http_401" }));
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
     const html = await (await browser.get("/inbox")).text();
     expect((await browser.post("/inbox/1/answer", { csrf: "wrong", option: "1" })).status).toBe(403);
@@ -655,7 +661,7 @@ describe("the Inbox page", () => {
     const refused = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" });
     expect(refused.status).toBe(502);
     const page = await refused.text();
-    expect(page).toMatch(/<article class="cd" id="card-1"[^>]*>.*?role="alert".*?as many sessions as Anthropic allows/);
+    expect(page).toMatch(/<article class="cd" id="card-1"[^>]*>.*?role="alert".*?Anthropic did not take the token/);
     expect((await cards.open()).length).toBe(1);
   });
 
@@ -670,18 +676,20 @@ describe("the Inbox page", () => {
     expect(textOf(others)).toContain("Waiting on others 1");
     expect(others).toContain('id="card-1"');
     expect(html.slice(0, html.indexOf('id="others"'))).not.toContain('id="card-1"');
-    expect(html).toContain('<span class="el">Inbox</span></a>');
+    // The card is not counted; the one row counted is their own account, which has no start address (#6879).
+    expect(html).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
+    expect(textOf(html)).toContain("Accounts 1 Set up starting Teammate");
     expect(html).toContain('<div class="opt off rec">');
     expect(html).not.toContain('name="option"');
     expect(textOf(html)).toContain(`${OWNER.login}, whose account asked, or the owner answers this.`);
     const pressed = await teammate?.post("/inbox/1/answer", { csrf: (await teammate?.csrf()) ?? "", option: "1" });
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
-    // The sidebar counts only what the reader can answer.
+    // The sidebar counts only what the reader can answer: their own account's row, not the owner's card.
     const hub = (await (await teammate?.get("/hub/dev"))?.text()) ?? "";
     expect(textOf(hub.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Inbox");
     expect(hub).toContain('<a class="rw" href="/inbox"><svg');
-    expect(hub).toContain('<span class="el">Inbox</span></a>');
+    expect(hub).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
   });
 
   it("answers a card in the Inbox, also from a page drawn while Home still had cards, and counts the reader's cards in the sidebar", async () => {

@@ -108,6 +108,7 @@ function build() {
   };
   const documents = {
     findByChapter: jest.fn().mockResolvedValue([{ id: 'd-1' }]),
+    hasVisible: jest.fn().mockResolvedValue(true),
   };
   const service = new BootstrapService(
     users as unknown as UserService,
@@ -202,6 +203,7 @@ describe('BootstrapService', () => {
       events: [{ id: 'e-1' }],
       geofences: [{ id: 'g-1' }],
       documents: [{ id: 'd-1' }],
+      documents_any: { any: true },
       member_roster: [{ user_id: USER }],
       notifications: [{ id: 'n-1', action: null }],
     });
@@ -245,6 +247,7 @@ describe('BootstrapService', () => {
       USER,
       undefined,
     );
+    expect(m.documents.hasVisible).toHaveBeenCalledWith(CHAPTER, USER);
   });
 
   it('reads only the sections `include` names', async () => {

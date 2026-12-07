@@ -110,6 +110,11 @@ try {
     "done https://a.example/one",
   );
 
+  // The video a read of the old link reached (#7098), so the edit below must
+  // clear it with the attempts.
+  await db.exec(
+    `update chat_link_previews set video_url = 'https://www.tiktok.com/@a/video/1' where message_id = '${M1}'`,
+  );
   await db.exec(
     `update chat_messages set content = 'now https://b.example/two' where id = '${M1}'`,
   );
@@ -122,6 +127,13 @@ try {
     "…and queues the new link",
     await row(M1),
     "pending https://b.example/two",
+  );
+  check(
+    "…and forgets the video the old link reached",
+    await one(
+      `select coalesce(video_url, '∅') as v from chat_link_previews where message_id = '${M1}'`,
+    ),
+    "∅",
   );
   check(
     "a stale read of the old link stores nothing",

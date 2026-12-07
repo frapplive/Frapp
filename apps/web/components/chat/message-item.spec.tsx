@@ -21,7 +21,7 @@ import { MessageItem, type MessageItemProps } from "./message-item";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import { UNAVAILABLE_QUOTE } from "./reply-quote";
 import { reducer } from "@/lib/hooks/use-toast";
-import { NOBODY_BLOCKED } from "@/tests/block-list";
+import { NOBODY_BLOCKED, blockState } from "@/tests/block-list";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 
 // The real list resolves signed URLs through `useFrappClient`, a provider this
@@ -3424,3 +3424,23 @@ describe("MessageItem chat hint (#6299)", () => {
     expect(screen.queryByTestId("chat-hint")).toBeNull();
   });
 });
+
+describe("who reacted, on a chip's hover (#6627)", () => {
+  const BLOCKED = "33333333-3333-4333-8333-333333333333";
+  const thumbs = reactionActionType("\u{1F44D}");
+
+  it("names reactors from the roster, You first, never a blocked member", async () => {
+    renderItemWithProps({
+      message: message({ reactions: { [thumbs]: [OTHER, BLOCKED, VIEWER] } }),
+      blockState: blockState("ready", { ids: [BLOCKED] }),
+    });
+    const chip = screen.getByRole("button", {
+      name: /\u{1F44D} reaction, 2, including you/u,
+    });
+    act(() => chip.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      "Reacted with \u{1F44D} by You and Alice Chen",
+    );
+  });
+});
+

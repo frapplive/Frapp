@@ -461,18 +461,24 @@ export function FrappLinksEditor({
   links,
   canEdit,
   documentsOn = null,
+  hidden = 0,
   onChange,
 }: {
   links: readonly FrappLink[];
   canEdit: boolean;
   documentsOn?: boolean | null;
+  /**
+   * Stored entries this build can't show, which a save keeps and which
+   * count toward `FRAPP_LINKS_MAX` (an event's, #5186).
+   */
+  hidden?: number;
   onChange: FrappLinksChange;
 }) {
   const { tokens } = useFrappTheme();
   const { accent } = useChapterBranding();
   const styles = createStyles(tokens, accent);
   const [picking, setPicking] = useState(false);
-  const full = links.length >= FRAPP_LINKS_MAX;
+  const full = links.length + hidden >= FRAPP_LINKS_MAX;
   return (
     <>
       <FrappLinkRows links={links} canEdit={canEdit} onChange={onChange} />

@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { personFor, WAITING_ALONE, WAITING_FIRST, waitingOn } from "./home.js";
+import { holdsSecret } from "./secret-shapes.js";
 import { PROMPT_VERSION } from "./starts.js";
 import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { OWNER, type Running, start, testDatabase, textOf } from "./testing/harness.js";
+import { OWNER, type Running, signedIn as signIn, start, testDatabase, textOf } from "./testing/harness.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
@@ -54,15 +55,31 @@ async function agent(db: Db, who: { id: number; login: string }, id: string, sta
 }
 
 
-/** A connected Claude account of `who`'s, with a start address when `version` is given (null: none reported yet). */
-async function account(db: Db, who: { id: number; login: string }, label: string, version?: number | null) {
-  await db.query("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client')", [who.id, who.login, label]);
-  if (version === undefined) return;
+/**
+ * A connected Claude account of `who`'s, signed in unless `signed` is false, with a start address when `version` is given
+ * (null: none reported yet). Returns the connection's id.
+ */
+async function account(db: Db, who: { id: number; login: string }, label: string, version?: number | null, signed = true) {
+  const { rows } = await db.query<{ id: number }>("insert into console.agent_connections (github_id, github_login, label, client_id) values ($1, $2, $3, 'client') returning id", [who.id, who.login, label]);
+  const id = Number(rows[0]?.id);
+  if (signed) await signIn(db, id);
+  if (version === undefined) return id;
   await db.query(
     "insert into console.agent_start_addresses (github_id, github_login, label, url, token_sealed, set_at, prompt_version) values ($1, $2, $3, 'https://api.anthropic.com/v1/claude_code/routines/trig_abcdef/fire', '\\x00', $4, $5)",
     [who.id, who.login, label, NOON, version],
   );
+  return id;
 }
+
+/** A start made in the owner's `label` `minutesAgo`, with its outcome and reason, not yet taken by a session. */
+const started = (db: Db, label: string, minutesAgo: number, outcome: "started" | "failed", reason: string | null = null) =>
+  db.query(
+    "insert into console.agent_starts (account_github_id, account_login, account_label, kind, by_github_id, by_login, outcome, reason, created_at) values ($1, $2, $3, 'test', $1, $2, $4, $5, $6)",
+    [OWNER.id, OWNER.login, label, outcome, reason, new Date(NOON.getTime() - minutesAgo * 60_000)],
+  );
+
+/** The owner's accounts that wait on them, as label and flag. */
+const flagged = async (db: Db) => (await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).accounts.rows.map((one) => [one.label, one.flag.kind]);
 
 /** The owner's current "Account A", out-of-date "Account B" and unset-up "Account C", and the other person's out-of-date "Account D". */
 async function accounts(db: Db) {
@@ -178,26 +195,93 @@ describe("what waits on a person", () => {
 });
 
 
-describe("an out-of-date saved prompt (#6986)", () => {
-  it("waits on the account's own person, one row for each account that can be started and runs an older prompt", async () => {
+describe("an account that needs its person (#6879)", () => {
+  it("waits on the account's own person alone, one row each with what it needs, and nothing for a healthy one", async () => {
     const db = await copied([]);
     await accounts(db);
     const mine = await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON);
-    // Account A runs the current prompt, and Account C has no start address: it cannot run any prompt.
-    expect(mine.prompt.rows.map((one) => one.label)).toEqual(["Account B"]);
-    expect(mine.total).toBe(1);
-    // Only an account's own person can edit its task, so the owner is not shown Account D.
+    // Account A runs the current prompt and is signed in: nothing. B runs an older prompt (#6986); C has no start address.
+    expect(mine.accounts.rows.map((one) => [one.label, one.flag.kind])).toEqual([
+      ["Account B", "prompt"],
+      ["Account C", "no_address"],
+    ]);
+    expect(mine.total).toBe(2);
+    // Only an account's own person can fix it, so the owner is not shown Account D.
     const theirs = await waitingOn(db, personFor(PEOPLE, OTHER_IS), NOON);
-    expect(theirs.prompt.rows.map((one) => one.label)).toEqual(["Account D"]);
+    expect(theirs.accounts.rows.map((one) => one.label)).toEqual(["Account D"]);
   });
 
   it("is gone for that account alone once a start reports the current version", async () => {
     const db = await copied([]);
     await accounts(db);
     await account(db, OWNER, "Account E", null);
-    expect((await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).prompt.rows.map((one) => one.label)).toEqual(["Account B", "Account E"]);
+    expect(await flagged(db)).toEqual([
+      ["Account B", "prompt"],
+      ["Account C", "no_address"],
+      ["Account E", "prompt"],
+    ]);
     await db.query("update console.agent_start_addresses set prompt_version = $1, prompt_seen_at = $2 where label = 'Account B'", [PROMPT_VERSION, NOON]);
-    expect((await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).prompt.rows.map((one) => one.label)).toEqual(["Account E"]);
+    expect(await flagged(db)).toEqual([
+      ["Account C", "no_address"],
+      ["Account E", "prompt"],
+    ]);
+  });
+
+  it("says signed out while none of its open connections holds a live token, and not once one does", async () => {
+    const db = await copied([]);
+    const id = await account(db, OWNER, "Account A", PROMPT_VERSION, false);
+    expect(await flagged(db)).toEqual([["Account A", "signed_out"]]);
+    // An expired refresh token, a spent one, and a live one on a revoked connection all leave it signed out.
+    await signIn(db, id, new Date(NOON.getTime() - 1000));
+    const spent = await account(db, OWNER, "Account A", undefined, false);
+    await signIn(db, spent);
+    await db.query("update console.agent_tokens set used_at = $2 where connection_id = $1", [spent, NOON]);
+    const revoked = await account(db, OWNER, "Account A", undefined, true);
+    await db.query("update console.agent_connections set revoked_at = $2 where id = $1", [revoked, NOON]);
+    expect(await flagged(db)).toEqual([["Account A", "signed_out"]]);
+    // An hour's access token is enough: it can call the console now.
+    await db.query("insert into console.agent_tokens (token_hash, family, connection_id, kind, expires_at) values ('\\x01', '\\x01', $1, 'access', $2)", [id, new Date(NOON.getTime() + 3_600_000)]);
+    expect(await flagged(db)).toEqual([]);
+  });
+
+  it("says the token was refused while the newest start since the address was stored failed with a 401", async () => {
+    const db = await copied([]);
+    await account(db, OWNER, "Account A", PROMPT_VERSION);
+    // A 401 from before the address was stored was the old token's.
+    await db.query("update console.agent_start_addresses set set_at = $1", [new Date(NOON.getTime() - 30 * 60_000)]);
+    await started(db, "Account A", 40, "failed", "http_401");
+    expect(await flagged(db)).toEqual([]);
+    await started(db, "Account A", 20, "failed", "http_401");
+    const [row] = (await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).accounts.rows;
+    expect(row?.flag).toEqual({ kind: "start_refused", words: "Anthropic did not take the token. Make a new one in this account", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A", outside: false } });
+    // Another failure is not the token's; and a start that went shows the token works.
+    await started(db, "Account A", 15, "failed", "http_429");
+    expect(await flagged(db)).toEqual([]);
+    await started(db, "Account A", 12, "failed", "http_401");
+    expect(await flagged(db)).toEqual([["Account A", "start_refused"]]);
+    // A token that can no longer be read is put right the same way.
+    await started(db, "Account A", 11, "failed", "token_unreadable");
+    expect(await flagged(db)).toEqual([["Account A", "start_refused"]]);
+    await db.query("update console.agent_starts set taken_at = created_at");
+    await started(db, "Account A", 1, "started");
+    expect(await flagged(db)).toEqual([]);
+  });
+
+  it("is one row for an account connected under two logins, as starting keys it on its person and name", async () => {
+    const db = await copied([]);
+    await account(db, OWNER, "Account C");
+    await account(db, { id: OWNER.id, login: "octo-renamed" }, "Account C");
+    expect(await flagged(db)).toEqual([["Account C", "no_address"]]);
+  });
+
+  it("says not picking up starts while a start went untaken, and names its scheduled task", async () => {
+    const db = await copied([]);
+    await account(db, OWNER, "Account A", PROMPT_VERSION);
+    await started(db, "Account A", 15, "started");
+    const [row] = (await waitingOn(db, personFor(PEOPLE, OWNER_IS), NOON)).accounts.rows;
+    expect(row?.flag.kind).toBe("silent");
+    expect(row?.flag.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
+    expect(row?.flag.fix).toEqual({ label: "Claude tasks", href: "https://claude.ai/code/routines", outside: true });
   });
 });
 
@@ -235,7 +319,9 @@ describe("the old Hub landing (#6948)", () => {
       agents: "/inbox#agents",
       gaps: "/inbox#gaps",
       stalled: "/issues",
-      prompt: "/inbox#prompt",
+      accounts: "/inbox#accounts",
+      // Renamed by #6879: a link written before still lands on its rows.
+      prompt: "/inbox#accounts",
       errors: "/health",
       incidents: "/health",
       by_hand: "/issues?show=by_hand",
@@ -264,9 +350,11 @@ describe("the old Hub landing (#6948)", () => {
     // Incidents, by hand, triage and stalled claims live elsewhere now.
     for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stalled"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
     for (const absent of ["Check on a phone", "Something odd", "Staging is drifting"]) expect(inbox.text).not.toContain(absent);
-    const rows = inbox.html.match(/ id="(?:merge|gap|prompt)-[^"]+"|<a class="r t ag" |<article class="cd/g) ?? [];
-    expect(rows).toHaveLength(2);
-    expect(inbox.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="2">2<\/span>/);
+    // The blocked agent's account has no start address, so it is a third row, under Accounts (#6879).
+    expect(inbox.html).toContain('<section class="st" id="accounts">');
+    const rows = inbox.html.match(/ id="(?:merge|gap|account)-[^"]+"|<a class="r t ag" |<article class="cd/g) ?? [];
+    expect(rows).toHaveLength(3);
+    expect(inbox.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="3">3<\/span>/);
     // The owner's ready pull request is an Inbox row, so the Pull requests row carries no number for them.
     expect(inbox.html).toContain('<span class="el">Pull requests</span></a>');
     // An open incident is a red dot on Health, with its words and no number.
@@ -301,29 +389,63 @@ describe("the old Hub landing (#6948)", () => {
     expect(hand.html).toContain('<a href="/issues">All sections</a>');
   });
 
-  it("draws an out-of-date prompt in the Inbox as a row that does the job, counts it, and says it on Starting agents", async () => {
+  it("draws an account that needs its person in the Inbox as a row that does the job, counts it, and says it on Starting agents", async () => {
     const { db, page } = await signedIn([]);
     await accounts(db);
+    await account(db, OWNER, "Account E", PROMPT_VERSION, false);
+    await account(db, OWNER, "Account F", PROMPT_VERSION);
+    await started(db, "Account F", -1, "failed", "http_401");
+    await account(db, OWNER, "Account G", PROMPT_VERSION);
+    await started(db, "Account G", 15, "started");
     const needs = await page("/inbox");
-    expect(needs.html).toContain('<section class="st" id="prompt">');
-    expect(needs.text).toContain("Out-of-date prompt 1");
-    expect(needs.text).toContain("Account B · Saved prompt is out of date");
-    expect(needs.text).toContain("has not reported a version");
-    for (const absent of ["Account A ·", "Account C ·", "Account D"]) expect(needs.text).not.toContain(absent);
-    // Its three actions: copy the prompt, open Claude's tasks, start a test that comes back here. No dismiss.
-    const row = needs.html.slice(needs.html.indexOf('id="prompt-'), needs.html.indexOf("</section>", needs.html.indexOf('id="prompt-')));
-    expect(needs.html).toContain('<div class="r t top ac" id="prompt-');
-    expect(row).toContain('<div class="ra">');
-    expect(row).toContain('aria-label="Copy the prompt"');
-    expect(row).toContain('href="https://claude.ai/code/routines"');
-    expect(row).toContain('action="/settings/accounts/test"');
-    expect(row).not.toMatch(/Dismiss/i);
-    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="1">1<\/span>/);
-    // Starting agents shows every account, and says it with the row's one state symbol.
+    expect(needs.html).toContain('<section class="st" id="accounts">');
+    // One row each, the flag's sentence first, then the account; the setup's order decides which flag (starts.ts `accountFlag`).
+    expect(needs.text).toContain("Accounts 5");
+    expect(needs.text).toContain("Saved prompt is out of date Account B · has not reported a version");
+    expect(needs.text).toContain("Set up starting Account C");
+    expect(needs.text).toContain("Sign this account in to the console again: reconnect the console's connector in Claude Account E");
+    for (const absent of ["Account A", "Account D"]) expect(needs.text).not.toContain(absent);
+    const rowOf = (label: string) => {
+      const at = needs.html.indexOf(`id="account-${OWNER.id}-Account-${label}"`);
+      return needs.html.slice(at, needs.html.indexOf('<div class="r t', at + 10) > 0 ? needs.html.indexOf('<div class="r t', at + 10) : needs.html.indexOf("</section>", at));
+    };
+    // An older prompt keeps its three actions: copy the prompt, open Claude's tasks, start a test that comes back here. No dismiss.
+    const prompt = rowOf("B");
+    expect(needs.html).toContain(`<div class="r t top ac" id="account-${OWNER.id}-Account-B">`);
+    expect(prompt).toContain('title="Out of date"');
+    expect(prompt).toContain('aria-label="Copy the prompt"');
+    expect(prompt).toContain('href="https://claude.ai/code/routines" target="_blank"');
+    expect(prompt).toContain('action="/settings/accounts/test"');
+    expect(prompt).not.toMatch(/Dismiss/i);
+    expect(prompt).not.toContain('name="from"');
+    // The others carry their one fix.
+    expect(rowOf("C")).toContain('href="/settings/accounts/setup?label=Account+C"');
+    expect(rowOf("C")).toContain('title="No start address"');
+    expect(rowOf("E")).toContain('href="/settings/gateway"');
+    expect(rowOf("E")).toContain('title="Signed out"');
+    expect(needs.text).toContain("Anthropic did not take the token. Make a new one in this account Account F");
+    expect(rowOf("F")).toContain('title="Start refused"');
+    expect(rowOf("F")).toContain('href="/settings/accounts/replace?label=Account+F"');
+    // Not picking up starts: its scheduled task, opened in a new tab, and a test start, which still goes.
+    expect(needs.text).toMatch(/Account G has not picked up a start since .+ Open its scheduled task\. Account G/);
+    expect(rowOf("G")).toContain('title="Not picking up starts"');
+    expect(rowOf("G")).toContain('href="https://claude.ai/code/routines" target="_blank"');
+    expect(rowOf("G")).toContain('action="/settings/accounts/test"');
+    expect(rowOf("C")).not.toContain('action="/settings/accounts/test"');
+    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="5">5<\/span>/);
+    // No stored token reaches the page: the rows say what to do, never what is stored.
+    const section = needs.html.slice(needs.html.indexOf('<section class="st" id="accounts">'), needs.html.indexOf("</section>", needs.html.indexOf('id="accounts"')));
+    // (Leaving out the prompt the copy button holds, and the page's own form tokens.)
+    expect(holdsSecret(section.replace(/data-copy="[^"]*"/g, "").replace(/<input type="hidden"[^>]*>/g, ""))).toBe(false);
+    // Starting agents shows every account, and says it with the row's one state symbol, from the same rule.
     const settings = await page("/settings/accounts");
     expect(settings.text).toContain("Saved prompt has not reported a version");
     expect(settings.text).toContain("Runs the current prompt");
     expect(settings.html.match(/title="Out of date"/g)?.length).toBe(2);
+    expect(settings.html.match(/title="Signed out"/g)?.length).toBe(1);
+    expect(settings.html.match(/title="Start refused"/g)?.length).toBe(1);
+    expect(settings.text).toContain("Anthropic did not take the token. Make a new one in this account.");
+    expect(settings.text).toContain("Sign this account in to the console again: reconnect the console's connector in Claude.");
     // Each out-of-date row carries the copy control too: the heading's, Account B's and Account D's.
     expect(settings.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
     // At its limit, the limit's symbol wins (one per row), and the prompt can still be copied from the row.
@@ -333,8 +455,6 @@ describe("the old Hub landing (#6948)", () => {
     expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).toContain('title="At its limit"');
     expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).not.toContain('title="Out of date"');
     expect(limited.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
-    // A test asked from the row lands on Starting agents, where the start shows as a row, refused or not.
-    expect(row).not.toContain('name="from"');
   });
 
   it("shows every issue done by hand on Issues, not only the first few", async () => {

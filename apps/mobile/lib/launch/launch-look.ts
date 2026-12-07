@@ -2,7 +2,7 @@ import { Image, type ImageSourcePropType } from "react-native";
 
 /**
  * What the native splash draws, so the launch logo (`components/launch-cover.tsx`)
- * and the update reload screen (`lib/updates/use-resume-updates.ts`) draw the
+ * and the update reload screen (`lib/updates/reload.ts`) draw the
  * same pixels in the same place and the hand-off between them can't be seen
  * (#5449). `app.json`'s `expo-splash-screen` entry is the native side, and
  * `launch-look.spec.ts` holds these to it.

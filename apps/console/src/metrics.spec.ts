@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Db } from "./db.js";
 import { dayStartsFor } from "./day.js";
 import { periodOf, readByAccount, readMetrics } from "./metrics.js";
+import { STARTS_AN_HOUR } from "./starts.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 
 /**
@@ -262,12 +263,12 @@ describe("the Metrics page by account", () => {
     expect(text).toContain("Shawn At limit until Dec 14, 15:40");
     expect(text).toContain("Burner Account Limit hit 2h ago");
     expect(text).toContain("Frapp Devs Admin Clear");
-    expect(html).toContain('aria-label="Shawn: 0 of 10 starts this hour, 10 left"');
+    expect(html).toContain(`aria-label="Shawn: 0 of ${STARTS_AN_HOUR} starts this hour, ${STARTS_AN_HOUR} left"`);
     expect(text).toContain("3 accounts, 1 at the limit now");
     expect(text).toContain("2 merged from 3 plans");
     // Tiles in colour order, though the accounts are read by name.
-    expect(html.indexOf("Frapp Devs Admin: 0 of 10")).toBeLessThan(html.indexOf("Burner Account: 0 of 10"));
-    expect(html.indexOf("Burner Account: 0 of 10")).toBeLessThan(html.indexOf("Shawn: 0 of 10"));
+    expect(html.indexOf(`Frapp Devs Admin: 0 of ${STARTS_AN_HOUR}`)).toBeLessThan(html.indexOf(`Burner Account: 0 of ${STARTS_AN_HOUR}`));
+    expect(html.indexOf(`Burner Account: 0 of ${STARTS_AN_HOUR}`)).toBeLessThan(html.indexOf(`Shawn: 0 of ${STARTS_AN_HOUR}`));
     // Both merged one, so the table falls back to colour order; each account keeps its colour.
     const table = /<table class="mtb" aria-label="Plans, builds[^"]*">(.*?)<\/table>/s.exec(html)?.[1] ?? "";
     expect(table.indexOf("Frapp Devs Admin")).toBeLessThan(table.indexOf("Burner Account"));

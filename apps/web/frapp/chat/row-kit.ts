@@ -1,5 +1,5 @@
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
-import type { ChatMessage } from "@repo/chat-core/types";
+import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { MenuEntry } from "../ui/menu";
 import type { AlbumOfferKit } from "./album-offer";
 
@@ -14,6 +14,11 @@ export type RowKit = {
   };
   /** A person's name, for a reaction's list and a quote. */
   nameOf: (userId: string) => string;
+  /**
+   * The message's reactions after the viewer's block list
+   * (`visibleReactions`, #2632): what its chips count and name.
+   */
+  reactionsOf: (message: ChatMessage) => ReactionState;
   /** The message a reply answers, where it is loaded. */
   quoteOf: (message: ChatMessage) => { name: string; text: string } | null;
   /** The message's menu: the five rows and More (`messageMenu`). */

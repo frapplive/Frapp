@@ -5,12 +5,9 @@ import { X } from "lucide-react";
 import { useDesktopDownloads, type DesktopPlatform } from "@repo/hooks";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { RESTART_TO_UPDATE_WORDS } from "@repo/validation";
 import { desktopAppName, desktopBridge } from "@/lib/desktop/bridge";
-import {
-  RESTART_TO_UPDATE_WORDS,
-  shellReportsUpdates,
-  useDesktopUpdate,
-} from "@/lib/desktop/update-ready";
+import { shellReportsUpdates, useDesktopUpdate } from "@/lib/desktop/update-ready";
 import {
   desktopDownloadUrl,
   desktopVersionIsBehind,

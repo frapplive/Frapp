@@ -28,13 +28,15 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
     name: "waiting_on",
     title: "Read what waits on a person",
     description:
-      "What is waiting on one person now, and nothing else, in every kind (the console's Inbox draws only the merges, agents, gaps and prompts; incidents and new errors are on Health, by-hand and triage are views of Issues, stalled claims are on their issue's page): pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), what their accounts' agents reported they could not reach (a connector, a permission, a host), their accounts whose saved prompt is out of date (paste the new one into the task), for the owner the errors Sentry opened today that no issue holds yet, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
+      "What is waiting on one person now, and nothing else, in every kind (the console's Inbox draws only the merges, agents, gaps and accounts; incidents and new errors are on Health, by-hand and triage are views of Issues, stalled claims are on their issue's page): pull requests to merge (only the owner merges), agents of theirs whose work waits on them (blocked, a plan waiting for a yes, or saying it is done with no pull request found), what their accounts' agents reported they could not reach (a connector, a permission, a host), their accounts that need them (no start address, the connection signed out, a start token Anthropic refused, not picking up starts, or an older saved prompt; each with the one place that puts it right), for the owner the errors Sentry opened today that no issue holds yet, open incidents, issues done by hand, and issues in triage with no priority. An issue waits on whoever is assigned to it; with nobody assigned and no agent account holding it, on the owner. Each kind says how many wait in all and lists its first rows. Leave `who` out for the person this connection acts for.",
     writes: false,
     input: {
       who: { type: "string", description: "A GitHub login that can sign in to the console, or that person's name. The person this connection acts for when left out.", max: 80, optional: true },
-      kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: WAITING_KINDS, optional: true },
+      // "prompt" is the name `accounts` had before #6879, still taken so a call written then keeps working.
+      kind: { type: "string", description: `Read this one kind at length, up to ${WAITING_ALONE} rows.`, enum: [...WAITING_KINDS, "prompt"], optional: true },
     },
-    async run(context: HomeContext, args: { who?: string; kind?: WaitingKind }) {
+    async run(context: HomeContext, asked_: { who?: string; kind?: WaitingKind | "prompt" }) {
+      const args = { ...asked_, kind: asked_.kind === "prompt" ? ("accounts" as const) : asked_.kind };
       const asked = args.who?.trim().toLowerCase();
       const named = asked ? context.people.find((one) => one.login.toLowerCase() === asked || one.name?.toLowerCase() === asked) : null;
       const found = asked ? named && { githubId: named.id, login: named.login } : context.caller;
@@ -82,9 +84,14 @@ export const waitingOnTool = (rowOf: (issue: IssueRow) => object) =>
           pull_request: stall.pull,
           ...link(stall.number, false),
         })),
-        prompt: waiting.prompt.rows.map((account) => {
-          return { account: account.label, ...promptFields(account), says: `Saved prompt ${promptWords(promptCurrent(account))}` };
-        }),
+        accounts: waiting.accounts.rows.map((account) => ({
+          account: account.label,
+          flag: account.flag.kind,
+          says: account.flag.kind === "prompt" ? `${account.flag.words}: ${promptWords(promptCurrent(account))}` : account.flag.words,
+          fix: { label: account.flag.fix.label, url: account.flag.fix.outside ? account.flag.fix.href : `${context.publicUrl}${account.flag.fix.href}` },
+          // The prompt's versions only where the prompt is what is wrong: an account with no address runs no prompt at all.
+          ...(account.flag.kind === "prompt" ? promptFields(account) : {}),
+        })),
         errors: waiting.errors.rows.map((error) => errorOf(error, context.publicUrl)),
         incidents: waiting.incidents.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),
         by_hand: waiting.by_hand.rows.map((issue) => ({ ...rowOf(issue), ...link(issue.number, false) })),

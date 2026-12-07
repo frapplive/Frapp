@@ -4,9 +4,9 @@ import { EMPTY_FIELDS, type BulkFields } from "./fields";
 import {
   finishUpload,
   flattenedFileName,
-  putStallMs,
   type FinishDeps,
 } from "./finish";
+import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { UploadStalledError } from "@/lib/bulk-upload/stall";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { BoxesByPage } from "./geometry";
@@ -306,7 +306,7 @@ describe("finishUpload when a step stalls", () => {
       () => "resolved",
       (error: unknown) => error,
     );
-    await vi.advanceTimersByTimeAsync(putStallMs(ORIGINAL.byteLength) - 1);
+    await vi.advanceTimersByTimeAsync(signedUploadTimeoutMs(ORIGINAL.byteLength) - 1);
     expect(put.mock.calls[0]![0].signal.aborted).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
     expect(await outcome).toBeInstanceOf(UploadStalledError);

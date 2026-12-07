@@ -249,6 +249,7 @@ describe("UploadStep — the storage PUT", () => {
       method: "PUT",
       body: heic,
       headers: { "content-type": "image/heic", "x-upsert": "true" },
+      signal: expect.any(AbortSignal),
     });
   });
 });

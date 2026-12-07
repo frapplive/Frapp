@@ -2,8 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   putSignedUpload,
   SignedUploadError,
+  SignedUploadTimeoutError,
+  signedUploadTimeoutMs,
   UPLOAD_REJECTED_COPY,
+  UPLOAD_TIMED_OUT_COPY,
 } from "./put-signed-upload";
+import { canTryAgain, errorCopy } from "./error-copy";
 
 const SIGNED_URL = "https://storage.example/object/upload/sign/doc.pdf?token=t";
 
@@ -13,7 +17,22 @@ function stubFetch(response: { ok: boolean; status: number }) {
   return fetchMock;
 }
 
+/** A fetch that never answers until its signal aborts, as a dead network. */
+function stubHangingFetch() {
+  const fetchMock = vi.fn(
+    (_url: string, init: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        init.signal?.addEventListener("abort", () =>
+          reject(new DOMException("The operation was aborted.", "AbortError")),
+        );
+      }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -35,6 +54,7 @@ describe("putSignedUpload", () => {
       method: "PUT",
       body: file,
       headers: { "content-type": "application/msword" },
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -53,6 +73,7 @@ describe("putSignedUpload", () => {
       method: "PUT",
       body: file,
       headers: { "content-type": "application/pdf", "x-upsert": "true" },
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -104,5 +125,91 @@ describe("putSignedUpload", () => {
         contentType: "image/png",
       }),
     ).rejects.toBe(offline);
+  });
+
+  it("gives up on a PUT that never answers, by the file's size, with words for members", async () => {
+    vi.useFakeTimers();
+    const fetchMock = stubHangingFetch();
+    const body = new Blob([new Uint8Array(64_000)]);
+    const limit = signedUploadTimeoutMs(body.size);
+    expect(limit).toBe(62_000);
+
+    const attempt = putSignedUpload({
+      signedUrl: SIGNED_URL,
+      body,
+      contentType: "application/pdf",
+    });
+    const settled = vi.fn();
+    attempt.then(settled, settled);
+
+    await vi.advanceTimersByTimeAsync(limit - 1);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(attempt).rejects.toBeInstanceOf(SignedUploadTimeoutError);
+    // Shaped like the API client's timeout, so the query error reporter files
+    // it as a network failure, not a code bug.
+    await expect(attempt).rejects.toMatchObject({
+      name: "TypeError",
+      message: "Network request timed out",
+    });
+    const init = fetchMock.mock.calls[0]![1];
+    expect(init.signal?.aborted).toBe(true);
+    const error = await attempt.catch((e: unknown) => e);
+    expect(errorCopy(error, "Couldn't upload.")).toBe(UPLOAD_TIMED_OUT_COPY);
+    // A PUT that got no answer may go through when sent again.
+    expect(canTryAgain(error)).toBe(true);
+  });
+
+  it("gives uploads that share the link a longer allowance for their bytes", () => {
+    expect(signedUploadTimeoutMs(64_000, 6)).toBe(60_000 + 2 * 1_000 * 6);
+    expect(signedUploadTimeoutMs(64_000, 0)).toBe(signedUploadTimeoutMs(64_000));
+  });
+
+  it("takes the caller's limit over the default", async () => {
+    vi.useFakeTimers();
+    stubHangingFetch();
+
+    const attempt = putSignedUpload({
+      signedUrl: SIGNED_URL,
+      body: new Blob(["bytes"]),
+      contentType: "image/png",
+      timeoutMs: 5_000,
+    });
+    const assertion = expect(attempt).rejects.toMatchObject({ afterMs: 5_000 });
+    await vi.advanceTimersByTimeAsync(5_000);
+    await assertion;
+  });
+
+  it("stops on the caller's abort with the caller's reason, not as a timeout", async () => {
+    stubHangingFetch();
+    const caller = new AbortController();
+
+    const attempt = putSignedUpload({
+      signedUrl: SIGNED_URL,
+      body: new Blob(["bytes"]),
+      contentType: "image/png",
+      signal: caller.signal,
+    });
+    caller.abort();
+
+    await expect(attempt).rejects.toMatchObject({ name: "AbortError" });
+    await expect(attempt).rejects.not.toBeInstanceOf(SignedUploadTimeoutError);
+  });
+
+  it("sends nothing when the caller has already given up", async () => {
+    const fetchMock = stubFetch({ ok: true, status: 200 });
+    const caller = new AbortController();
+    caller.abort();
+
+    await expect(
+      putSignedUpload({
+        signedUrl: SIGNED_URL,
+        body: new Blob(["bytes"]),
+        contentType: "image/png",
+        signal: caller.signal,
+      }),
+    ).rejects.toMatchObject({ name: "AbortError" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

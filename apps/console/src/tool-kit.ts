@@ -11,6 +11,7 @@ import type { AgentSession, Caller } from "./agent-door.js";
 import type { Cards } from "./cards.js";
 import type { Db } from "./db.js";
 import { NotAllowed, NotValid, type Acts, type Asker } from "./github-act.js";
+import type { Queue } from "./queue.js";
 import { NotStarted, type Starts } from "./starts.js";
 import { KEY_ADVICE, KEY_FIELD, onceForKey } from "./tool-keys.js";
 
@@ -154,6 +155,8 @@ export interface ToolContext {
   commented(number: number): void;
   /** Starting agents in the connected Claude accounts (starts.ts); null where this console does not. */
   starts: Starts | null;
+  /** The start queue every start but a test goes through (queue.ts, #7018); null where this console starts no agents. */
+  queue: Queue | null;
   /** Decision cards (cards.ts); null where this console starts no agents. */
   cards: Cards | null;
 }

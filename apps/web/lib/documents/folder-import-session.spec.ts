@@ -8,6 +8,11 @@ import {
   type MintRequest,
 } from "./folder-import-session";
 import type { ItemStatus } from "@/lib/bulk-upload/queue";
+import {
+  SignedUploadTimeoutError,
+  UPLOAD_TIMED_OUT_COPY,
+} from "@repo/hooks/put-signed-upload";
+import { OFFLINE_COPY } from "@repo/validation";
 
 /**
  * Waits until every item has reached one of `statuses`, however long the
@@ -141,6 +146,38 @@ describe("FolderImport", () => {
     ]);
     const statuses = run.getSnapshot().queue.items.map((it) => it.status);
     expect(statuses).toEqual(["done", "done"]);
+  });
+
+  it("words an upload that got no answer for members, and retries it (#5402)", async () => {
+    let failWith: Error | null = new SignedUploadTimeoutError(60_000);
+    const { run, deps } = harness({
+      put: vi.fn(async () => {
+        if (failWith) throw failWith;
+      }),
+    });
+    run.add([file("Drop/bylaws.pdf")], CONTEXT);
+    await prepared(run);
+    run.apply();
+    await settled(run);
+    let item = run.getSnapshot().queue.items[0]!;
+    expect(item.status).toBe("failed");
+    expect(item.error).toBe(UPLOAD_TIMED_OUT_COPY);
+    // The queue's signal reaches the PUT, so a dropped upload stops its fetch.
+    expect(vi.mocked(deps.put).mock.calls[0]![0].signal).toBeInstanceOf(
+      AbortSignal,
+    );
+
+    // A dropped connection says so, never the browser's "Failed to fetch".
+    failWith = new TypeError("Failed to fetch");
+    run.retry(item.id);
+    await settled(run);
+    item = run.getSnapshot().queue.items[0]!;
+    expect(item.error).toBe(OFFLINE_COPY);
+
+    failWith = null;
+    run.retry(item.id);
+    await settled(run);
+    expect(run.getSnapshot().queue.items[0]!.status).toBe("done");
   });
 
   it("marks a file the server refused, with its reason, and retries it", async () => {

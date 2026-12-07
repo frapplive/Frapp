@@ -165,7 +165,7 @@ describe("first-screen batching", () => {
 
     // Split, permissions would go to its own route and lose its companions.
     expect(urlsOf(fetchMock)).toEqual([
-      "/v1/bootstrap?include=permissions,channels,channel_unread,geofences,documents",
+      "/v1/bootstrap?include=permissions,channels,channel_unread,geofences,documents_any",
     ]);
   });
 
@@ -186,7 +186,7 @@ describe("first-screen batching", () => {
     // with the page, so the shell's answer never waits on them.
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/bootstrap?include=permissions,user,whats_new",
-      "/v1/bootstrap?include=channels,channel_unread,geofences,documents",
+      "/v1/bootstrap?include=channels,channel_unread,geofences,documents_any",
     ]);
   });
 
@@ -198,9 +198,7 @@ describe("first-screen batching", () => {
     const fetchMock = stubFetch(async (include) => {
       if (include.includes("channels")) await pageHeld;
       return json(
-        Object.fromEntries(
-          include.map((section) => [section, { section }]),
-        ),
+        Object.fromEntries(include.map((section) => [section, { section }])),
       );
     });
     const api = client({ token: "token-companion-waits" });
@@ -218,7 +216,7 @@ describe("first-screen batching", () => {
     // layer, which carries its companions, is still out.
     const followers = Promise.all([
       api.GET("/v1/geofences"),
-      api.GET("/v1/documents"),
+      api.GET("/v1/documents/any"),
     ]);
     await new Promise((resolve) => setTimeout(resolve, 50));
     releasePage();
@@ -227,10 +225,10 @@ describe("first-screen batching", () => {
 
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/bootstrap?include=permissions,user,whats_new",
-      "/v1/bootstrap?include=channels,channel_unread,geofences,documents",
+      "/v1/bootstrap?include=channels,channel_unread,geofences,documents_any",
     ]);
     expect(geofences.data).toEqual({ section: "geofences" });
-    expect(documents.data).toEqual({ section: "documents" });
+    expect(documents.data).toEqual({ section: "documents_any" });
   });
 
   it("sends the bootstrap with the reads' own credentials and a fresh request id", async () => {
@@ -408,16 +406,16 @@ describe("first-screen batching", () => {
       api.GET("/v1/channels"),
     ]);
     // The nav asks once permissions have answered; the batch already has it.
-    const documents = await api.GET("/v1/documents");
+    const documents = await api.GET("/v1/documents/any");
     // A second read of it is a refetch, and goes out on its own route.
-    const again = await api.GET("/v1/documents");
+    const again = await api.GET("/v1/documents/any");
 
     expect(urlsOf(fetchMock)).toEqual([
-      "/v1/bootstrap?include=permissions,channels,geofences,documents",
-      "/v1/documents",
+      "/v1/bootstrap?include=permissions,channels,geofences,documents_any",
+      "/v1/documents/any",
     ]);
-    expect(documents.data).toEqual({ section: "documents" });
-    expect(again.data).toEqual({ route: "/v1/documents" });
+    expect(documents.data).toEqual({ section: "documents_any" });
+    expect(again.data).toEqual({ route: "/v1/documents/any" });
   });
 
   it("lets a held answer lapse", async () => {
@@ -461,7 +459,11 @@ describe("first-screen batching", () => {
 
   it("holds no companion that came back null, so its read goes to its route", async () => {
     stubFetch(() =>
-      json({ permissions: { permissions: [] }, channels: [], documents: null }),
+      json({
+        permissions: { permissions: [] },
+        channels: [],
+        documents_any: null,
+      }),
     );
     const api = client({ token: "token-null-companion" });
 
@@ -469,9 +471,9 @@ describe("first-screen batching", () => {
       api.GET("/v1/users/me/permissions"),
       api.GET("/v1/channels"),
     ]);
-    const documents = await api.GET("/v1/documents");
+    const documents = await api.GET("/v1/documents/any");
 
-    expect(documents.data).toEqual({ route: "/v1/documents" });
+    expect(documents.data).toEqual({ route: "/v1/documents/any" });
   });
 
   it("lets a chapter read take over only a batch of user reads", async () => {
@@ -540,9 +542,9 @@ describe("first-screen batching", () => {
     await api.POST("/v1/documents/upload-url", {
       body: { file_name: "a.pdf", content_type: "application/pdf" },
     } as never);
-    await api.GET("/v1/documents");
+    await api.GET("/v1/documents/any");
 
-    expect(urlsOf(fetchMock).at(-1)).toBe("/v1/documents");
+    expect(urlsOf(fetchMock).at(-1)).toBe("/v1/documents/any");
   });
 
   it("waits for the bootstrap as long as a read waits for its route", () => {

@@ -11,6 +11,14 @@ import {
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 import { PointTransaction } from '#domain/entities/point-transaction.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllById } from '../supabase.utils';
+
+/** Newest first, `id` breaking a `created_at` tie (one award's rows share `now()`). */
+function newestFirst(a: PointTransaction, b: PointTransaction): number {
+  const byTime = Date.parse(b.created_at) - Date.parse(a.created_at);
+  if (byTime !== 0) return byTime;
+  return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
+}
 
 @Injectable()
 export class SupabasePointTransactionRepository implements IPointTransactionRepository {
@@ -67,14 +75,21 @@ export class SupabasePointTransactionRepository implements IPointTransactionRepo
     chapterId: string,
     userId: string,
   ): Promise<PointTransaction[]> {
-    const { data, error } = await this.supabase
-      .from('point_transactions')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .eq('user_id', userId)
-      .order('created_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // PostgREST caps a response at 1000 rows with no error, and
+    // `PointsService.getUserSummary` sums the balance from this list, so a
+    // member past 1000 transactions saw a wrong balance. Read by id, not by
+    // offset: an award that lands mid-read would shift an offset page and
+    // count one row twice. Every row present throughout is read exactly once.
+    const rows = await fetchAllById<PointTransaction>((after) => {
+      let query = this.supabase
+        .from('point_transactions')
+        .select('*')
+        .eq('chapter_id', chapterId)
+        .eq('user_id', userId);
+      if (after !== null) query = query.gt('id', after);
+      return query.order('id', { ascending: true }).limit(1000);
+    });
+    return rows.sort(newestFirst);
   }
 
   async leaderboard(

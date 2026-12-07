@@ -9,7 +9,7 @@ import {
 import { CurrentChapterResponseDto } from './chapter-response.dto';
 import { ChapterChatBackgroundResponseDto } from './chat-background.dto';
 import { ChatBlockListDto } from './chat-moderation.dto';
-import { ChapterDocumentDto } from './chapter-document.dto';
+import { ChapterDocumentDto, DocumentsAnyDto } from './chapter-document.dto';
 import {
   BookmarkDto,
   ChannelNotificationPreferenceDto,
@@ -236,6 +236,13 @@ export class BootstrapDto {
     description: 'As `GET /v1/documents` with no folder or search.',
   })
   documents?: ChapterDocumentDto[] | null;
+
+  @ApiPropertyOptional({
+    type: DocumentsAnyDto,
+    nullable: true,
+    description: 'As `GET /v1/documents/any`.',
+  })
+  documents_any?: DocumentsAnyDto | null;
 
   @ApiPropertyOptional({
     type: MemberRosterEntryDto,

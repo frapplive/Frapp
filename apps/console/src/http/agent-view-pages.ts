@@ -11,7 +11,7 @@
  */
 
 import type { Gap } from "../gaps.js";
-import type { Call, Outcome } from "../call-log.js";
+import type { Call } from "../call-log.js";
 import type { AgentRow, Message, Note, NoteKind, WorkingAgent } from "../agent-talk.js";
 import { rowsOf, TEXT_MOST } from "../agent-talk.js";
 import type { Group } from "../agent-state.js";
@@ -19,14 +19,14 @@ import type { Session } from "../sessions.js";
 import { hrefOf, type Linked } from "../work.js";
 import type { AnyKind } from "../starts.js";
 import { markdown } from "./markdown.js";
-import { ago, agoInline, CARDS_PATH, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, startLead, status, writtenDate, type Symbol } from "./pages.js";
+import { ago, agoInline, CARDS_PATH, emptyRow, escapeHtml, face, heading, icon, kindMark, menu, post, section, shell, startLead, status, writtenDate } from "./pages.js";
 import { symbolOf, wordOf } from "./work-pages.js";
+import { OUTCOME_SYMBOL, OUTCOME_WORD } from "./call-pages.js";
+import { account, person } from "./who.js";
 import { usageSection } from "./usage-pages.js";
 import type { AccountUsage } from "../usage.js";
 
 const NOTE_WORD: Record<NoteKind, string> = { progress: "Progress", question: "Question", finding: "Finding", handoff: "Handoff" };
-const OUTCOME_WORD: Record<Outcome, string> = { ok: "Done", refused: "Refused", invalid: "Not valid", failed: "Failed" };
-const OUTCOME_SYMBOL: Record<Outcome, Symbol> = { ok: "ok", refused: "bad", invalid: "wt", failed: "bad" };
 
 export const agentHref = (agent: Pick<WorkingAgent, "id">) => `/agents/${agent.id}`;
 const callsHref = (agent: Pick<WorkingAgent, "id">) => `/settings/gateway?session=${agent.id}#calls`;
@@ -37,10 +37,6 @@ const stateSymbol = (agent: WorkingAgent) => status(agent.summary.symbol, stateW
 
 /** Where a row opens: a plan waiting for a yes opens its card in the Inbox, which is where it is answered; anything else the agent's page. */
 const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card ? `${CARDS_PATH}#card-${agent.planWaiting.card}` : agentHref(agent));
-
-/** An agent's account: a rounded square, where a person is a circle. */
-const account = (name: string) => `<span class="who">${face(name, true, true)}<span class="el">${escapeHtml(name)}</span></span>`;
-const person = (name: string) => `<span class="who">${face(name)}<span class="el">${escapeHtml(name)}</span></span>`;
 
 const linkedRow = (linked: Linked) =>
   `<a class="r d" href="${hrefOf(linked)}">${status(symbolOf(linked), wordOf(linked))}<span class="fx el">${escapeHtml(linked.title)}</span><span class="mono mu">#${linked.number}</span></a>`;

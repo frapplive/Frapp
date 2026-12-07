@@ -1445,6 +1445,7 @@ describe("DocumentsPage upload metadata", () => {
       method: "PUT",
       body: file,
       headers: { "content-type": "application/pdf", "x-upsert": "true" },
+      signal: expect.any(AbortSignal),
     });
   });
 
@@ -1518,6 +1519,7 @@ describe("DocumentsPage upload a new version", () => {
       method: "PUT",
       body: file,
       headers: { "content-type": "application/pdf", "x-upsert": "true" },
+      signal: expect.any(AbortSignal),
     });
     // The same id: a new version, never a second document.
     expect(mockReplaceFile).toHaveBeenCalledWith({

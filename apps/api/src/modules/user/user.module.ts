@@ -19,6 +19,7 @@ import { SupabaseStorageService } from '../../infrastructure/storage/supabase-st
 import { AUTH_ADMIN_PROVIDER } from '#domain/adapters/auth-admin.interface';
 import { SupabaseAuthAdminService } from '../../infrastructure/supabase/supabase-auth-admin.service';
 import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
+import { ChatModule } from '../chat/chat.module';
 
 @Module({
   imports: [
@@ -30,6 +31,9 @@ import { ProfilePhotoModule } from '../profile-photo/profile-photo.module';
     // alongside their profile photos (spec/behavior/data-retention.md).
     ReportRetentionModule,
     ProfilePhotoModule,
+    // `ChatAttachmentService`: deletion discards the uploads of the scheduled
+    // messages `anonymize_user`'s cascade takes (#5017).
+    ChatModule,
   ],
   controllers: [UserController],
   providers: [

@@ -1042,6 +1042,7 @@ describeCreateCardPosted(
     fourXxMessage: "nope",
     gatewayError: /Couldn't create event/i,
     transportError: "Couldn't reach the events service",
+    lostResponse: /Couldn't confirm the event was created/,
   },
 );
 

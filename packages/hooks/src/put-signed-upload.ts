@@ -33,6 +33,45 @@ export class SignedUploadError extends Error {
   }
 }
 
+/**
+ * How long one PUT may take before it is given up on. `fetch` reports no
+ * upload progress, so this caps the whole PUT rather than a quiet spell, and
+ * is generous on purpose: a minute, plus a second for every 32 KB (about
+ * 0.25 Mbps, a crowded campus network). A 3 MB file gets about two and a half
+ * minutes; one at backwork's 100 MB cap, about fifty-five.
+ *
+ * `sharedBy` is how many uploads the caller runs side by side: they split the
+ * link, so each one's allowance for its bytes grows by that much (the
+ * Documents folder import runs 6 at once, the Discord import 4). An idle
+ * timeout read from upload progress would need neither guess (#7140).
+ *
+ * Without a bound a PUT the network never answered left its surface on
+ * "Uploading" for as long as the tab stayed open, with no error and no Retry
+ * (staging, 2026-11-17, #5402).
+ */
+export function signedUploadTimeoutMs(bytes: number, sharedBy = 1): number {
+  return 60_000 + Math.ceil(bytes / 32_000) * 1_000 * Math.max(1, sharedBy);
+}
+
+/** What a PUT that ran past its time says, written for members. */
+export const UPLOAD_TIMED_OUT_COPY =
+  "This upload stopped responding. Check your connection, then try again.";
+
+/**
+ * A PUT that got no answer within its time ({@link signedUploadTimeoutMs}).
+ * Shaped like the API client's own `RequestTimeoutError` (a `TypeError`,
+ * "Network request timed out"), so the shared rules read it as a request
+ * that got no answer: `canTryAgain` offers Try again, and the query error
+ * reporter files it as a network failure, not a code bug. `errorCopy` words
+ * it for members ({@link UPLOAD_TIMED_OUT_COPY}).
+ */
+export class SignedUploadTimeoutError extends TypeError {
+  constructor(readonly afterMs: number) {
+    super("Network request timed out");
+    this.name = "TypeError";
+  }
+}
+
 export interface PutSignedUploadInput {
   signedUrl: string;
   body: Blob;
@@ -47,13 +86,21 @@ export interface PutSignedUploadInput {
    * go through".
    */
   describeRejection?: (status: number) => string;
-  /** Stops the PUT, for a caller that bounds how long an upload may take. */
+  /** Stops the PUT, for a caller that gives up on an upload itself. */
   signal?: AbortSignal;
+  /**
+   * How long the PUT may take before it fails with a
+   * {@link SignedUploadTimeoutError}. Defaults to
+   * {@link signedUploadTimeoutMs} of the body's size; every PUT is bounded.
+   */
+  timeoutMs?: number;
 }
 
 /**
  * PUTs `body` to `signedUrl`. Resolves on a 2xx; throws `SignedUploadError`
- * on any other status. A network failure rejects with `fetch`'s own error.
+ * on any other status, and `SignedUploadTimeoutError` once `timeoutMs` pass
+ * with no answer (the fetch is aborted). A network failure rejects with
+ * `fetch`'s own error, and the caller's own abort with the signal's reason.
  */
 export async function putSignedUpload({
   signedUrl,
@@ -62,15 +109,37 @@ export async function putSignedUpload({
   upsert = false,
   describeRejection = () => UPLOAD_REJECTED_COPY,
   signal,
+  timeoutMs = signedUploadTimeoutMs(body.size),
 }: PutSignedUploadInput): Promise<void> {
   const headers: Record<string, string> = { "content-type": contentType };
   if (upsert) headers["x-upsert"] = "true";
-  const response = await fetch(signedUrl, {
-    method: "PUT",
-    body,
-    headers,
-    signal,
-  });
+  signal?.throwIfAborted();
+  // One controller the fetch listens to, aborted by the caller's signal or by
+  // the clock, whichever comes first. Built by hand rather than with
+  // `AbortSignal.any` / `AbortSignal.timeout`, which older Safari lacks.
+  const controller = new AbortController();
+  const stop = () => controller.abort(signal?.reason);
+  signal?.addEventListener("abort", stop, { once: true });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  let response: Response;
+  try {
+    response = await fetch(signedUrl, {
+      method: "PUT",
+      body,
+      headers,
+      signal: controller.signal,
+    });
+  } catch (error) {
+    if (timedOut) throw new SignedUploadTimeoutError(timeoutMs);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", stop);
+  }
   if (!response.ok) {
     throw new SignedUploadError(
       response.status,

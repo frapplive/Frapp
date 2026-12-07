@@ -2,7 +2,7 @@
 
 import { DISCORD_ROUTES_WRITE_FOR_MEMBERS } from "@/lib/discord-error-copy";
 import { useCallback, useState } from "react";
-import { putSignedUpload } from "@repo/hooks";
+import { putSignedUpload, signedUploadTimeoutMs } from "@repo/hooks";
 import {
   meterFillClassName,
   meterTrackClassName,
@@ -339,6 +339,11 @@ export function UploadStep({
                     // then never be marked uploaded.
                     contentType: ticket.content_type,
                     upsert: true,
+                    // The uploads running side by side share the link.
+                    timeoutMs: signedUploadTimeoutMs(
+                      entry.file.size,
+                      UPLOAD_CONCURRENCY,
+                    ),
                   });
                   landed.push(ticket.storage_path);
                 } catch {

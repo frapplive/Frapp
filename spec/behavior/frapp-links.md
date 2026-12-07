@@ -26,7 +26,7 @@ A record link stores ids, not a name. A name copied into the list would show to 
   - `removed`, when it was deleted or was never this chapter's.
 - **A row** reads the same on both apps (`frappLinkRow`): the live name and its quiet line ("Chapter Files", "Minutes · November 16", "Event · November 16", "#general · Moiz · November 16"); "You don't have access" or "Removed", which don't open; and the kind's word, dimmed, while the resolve is out.
 - **An event's entries keep a title** for phone builds from before Frapp links, which read `title` as required on an event's attachments (#4934). A record entry's title is its kind's word ("Document", "Minutes", "Event", "Message"), never its name, so no copied name reaches a reader who can't open it; the API sets it whatever is sent, and the names saved before Frapp links were rewritten once (`20261124034254_scrub_event_attachment_titles`, #5921); any name written later by an older API revision is replaced on the event's next save. Those builds show a document as "Document". A task's record links keep no title.
-- **Older phone builds** read only web links and documents, and save an event's list whole. So a save without `attachments_all_kinds: true` (which this build's hook sends) keeps the stored minutes, event and message links the build couldn't see, after the list it sent.
+- **Older phone builds** read only web links and documents, and save an event's list whole. So a save without `attachments_all_kinds: true` (which this build's hook sends) keeps the stored minutes, event and message links the build couldn't see, after the list it sent. Builds from #5186 on also keep a kind they can't read themselves ([`events.md` § Agenda and attachments](events.md#agenda-and-attachments)).
 
 ## Writing a list
 

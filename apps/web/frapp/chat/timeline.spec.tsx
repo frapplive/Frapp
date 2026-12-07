@@ -77,6 +77,7 @@ const KIT: RowKit = {
   viewerId: VIEWER,
   authorOf: () => ({ name: "Jordan Hale", src: null, tint: null }),
   nameOf: () => "Jordan Hale",
+  reactionsOf: (message) => message.reactions,
   quoteOf: () => null,
   menuOf: () => [],
   canReply: false,

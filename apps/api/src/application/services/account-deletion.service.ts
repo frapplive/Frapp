@@ -24,7 +24,9 @@ import {
 import type { User } from '#domain/entities/user.entity';
 import type { Member } from '#domain/entities/member.entity';
 import { isUnsafeStoragePath } from '#domain/utils/storage-path';
+import type { ChatScheduledUploads } from '#domain/repositories/chat-scheduled-message.repository.interface';
 import { AnalyticsService } from './analytics.service';
+import { ChatAttachmentService } from './chat-attachment.service';
 import { RbacService } from './rbac.service';
 import {
   REPORT_RETENTION_HOURS,
@@ -57,7 +59,9 @@ import { toReportableError } from '../../infrastructure/observability/reportable
  *     scrubs card name snapshots in payload and content. It re-runs the full
  *     scrub on every call, so PII written onto the tombstone during a retry
  *     window is re-scrubbed. History (points, attendance, chat, service
- *     entries) is preserved anonymized.
+ *     entries) is preserved anonymized. Deleting the memberships cascades
+ *     to the user's scheduled messages, so their uploads (read with the
+ *     memberships in step 1) are discarded right after, best-effort (#5017).
  *  3. analytics forget — must be CONFIRMED (not fire-and-forget) before the
  *     next step, because once the auth account dies the user can never
  *     re-trigger it; an unconfirmed forget aborts with 502 and the client
@@ -82,6 +86,9 @@ export class AccountDeletionService {
     private readonly analytics: AnalyticsService,
     private readonly reportRetention: ReportRetentionService,
     private readonly rbacService: RbacService,
+    // `anonymize_user` deletes the memberships, which cascades to the user's
+    // scheduled messages; their uploads are discarded after it (#5017).
+    private readonly chatAttachments: ChatAttachmentService,
   ) {}
 
   async deleteAccount(userId: string): Promise<void> {
@@ -94,9 +101,15 @@ export class AccountDeletionService {
     // Folded into the same try/catch as the purge itself: failing to even
     // enumerate memberships means the purge cannot know what to sweep, so it
     // is the same "nothing was touched yet, client should retry" failure mode.
+    // Also read before the scrub: the scheduled messages it deletes, through
+    // the memberships' cascade, and the uploads they hold (#5017).
     let memberships: Member[];
+    let scheduled: ChatScheduledUploads[];
     try {
       memberships = await this.memberRepo.findByUser(user.id);
+      scheduled = await this.chatAttachments.scheduledUploadsIn({
+        userId: user.id,
+      });
       await this.purgeStorageObjects(user, memberships);
     } catch (error) {
       // caught-failure-exempt: rethrown as a 502; AllExceptionsFilter reports the 5xx
@@ -114,6 +127,16 @@ export class AccountDeletionService {
 
     const tombstone = await this.userRepo.anonymize(userId);
     if (!tombstone) throw new NotFoundException('User not found');
+
+    // The scrub took the scheduled rows, so nothing will post these files.
+    // After it rather than before, so a scrub that fails leaves every row its
+    // files; best-effort, as every chat discard is (failures are logged with
+    // the paths, never thrown), since the rows are gone and a retry can no
+    // longer find them.
+    await this.chatAttachments.discardCascadedUploads(
+      scheduled,
+      'account-deleted',
+    );
 
     // Account deletion is the other orphaning cause spec/behavior/rbac.md's
     // Presidency Transfer "Edge case" names (the first is MemberService.remove,

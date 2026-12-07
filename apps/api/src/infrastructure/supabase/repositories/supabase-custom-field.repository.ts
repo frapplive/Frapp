@@ -15,6 +15,11 @@ import type {
   CustomFieldVisibility,
 } from '#domain/entities/chapter-custom-field.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { CUSTOM_FIELD_TEXT_MAX_LENGTH } from '@repo/validation';
+import { escapeLikePattern, fetchAllById } from '../supabase.utils';
+
+/** Rows asked for per page of a directory value search. */
+const VALUE_MATCH_PAGE_SIZE = 1000;
 
 @Injectable()
 export class SupabaseCustomFieldRepository implements ICustomFieldRepository {
@@ -158,16 +163,40 @@ export class SupabaseCustomFieldRepository implements ICustomFieldRepository {
     return data ?? [];
   }
 
-  async findValuesByFieldIds(
+  async findValuesMatching(
     fieldIds: string[],
+    search: string,
   ): Promise<{ member_id: string; field_id: string; value: string | null }[]> {
-    if (!fieldIds.length) return [];
-    const { data, error } = await this.supabase
-      .from('member_custom_field_values')
-      .select('member_id, field_id, value')
-      .in('field_id', fieldIds);
-    if (error) throw new SupabaseQueryError(error);
-    return data ?? [];
+    // A search longer than any value can match none, and would otherwise put
+    // an over-long pattern in the request URL, which the gateway refuses.
+    if (
+      !fieldIds.length ||
+      !search ||
+      search.length > CUSTOM_FIELD_TEXT_MAX_LENGTH
+    ) {
+      return [];
+    }
+    const pattern = `%${escapeLikePattern(search)}%`;
+    // Matched in SQL so only matching rows travel, and paged by id (#3262): a
+    // short search over a big chapter can match more rows than one response
+    // carries, and members edit these rows while a search reads them, which
+    // would shift an offset page past a match.
+    const rows = await fetchAllById((after) => {
+      let query = this.supabase
+        .from('member_custom_field_values')
+        .select('id, member_id, field_id, value')
+        .in('field_id', fieldIds)
+        .ilike('value', pattern);
+      if (after !== null) query = query.gt('id', after);
+      return query
+        .order('id', { ascending: true })
+        .limit(VALUE_MATCH_PAGE_SIZE);
+    });
+    return rows.map(({ member_id, field_id, value }) => ({
+      member_id,
+      field_id,
+      value,
+    }));
   }
 
   async upsertValues(

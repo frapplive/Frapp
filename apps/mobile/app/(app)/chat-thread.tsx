@@ -217,7 +217,7 @@ import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadUnread } from "@/lib/chat/use-thread-unread";
 import {
   rememberRecentChannel,
-  writeLastChannel,
+  useKeepLastChannel,
 } from "@/lib/chat/last-channel";
 import { useThreadPlace } from "@/lib/chat/swipe-to-last";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
@@ -751,13 +751,7 @@ function ChannelThreadScreen() {
   }, [channelId, channelGone, queryClient]);
   // The channel the next launch opens (`lib/chat/last-channel.ts`). On focus,
   // like the read mark, for the read mark's reason.
-  useFocusEffect(
-    useCallback(() => {
-      if (channelId && viewerId) {
-        writeLastChannel(viewerId, chapterId, channelId);
-      }
-    }, [channelId, viewerId, chapterId]),
-  );
+  useKeepLastChannel(viewerId, channelId);
   // A channel opened is a recently opened one, for Search (#6053). Once the
   // channel is known, since a direct message is never listed there.
   const openIsChannel = !!openChannel && !isDirectChannel(openChannel.channel);

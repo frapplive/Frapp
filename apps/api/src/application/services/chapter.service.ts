@@ -446,7 +446,7 @@ export class ChapterService {
         is_system: roleDef.is_system,
         display_order: roleDef.display_order,
         color: roleDef.color ?? null,
-        // Every seeded role is mentionable but Everyone.
+        // Every seeded role is mentionable unless its definition says not.
         mentionable: roleDef.mentionable ?? true,
       };
     });

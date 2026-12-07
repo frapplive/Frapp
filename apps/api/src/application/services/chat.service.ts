@@ -102,6 +102,7 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
 import { chatPushPreview } from './chat-push-preview';
 import { storedGifOf, type MessageGif } from './gif.service';
 import { NotificationService } from './notification.service';
+import { LinkPreviewSweepService } from '../workers/link-preview-sweep.service';
 
 const MAX_PINNED_MESSAGES = 50;
 // `required_permissions` and `is_read_only` were how a page from before #3722
@@ -461,6 +462,9 @@ export class ChatService {
     // A forward's copy names the original's author as they were then (#4864).
     @Inject(USER_REPOSITORY)
     private readonly users: IUserRepository,
+    // A sent or edited link's preview is read now, not at the next tick
+    // (#6061 step 5).
+    private readonly linkPreviews: LinkPreviewSweepService,
   ) {}
 
   // ── Channels ─────────────────────────────────────────────────────────
@@ -803,10 +807,17 @@ export class ChatService {
     if (isDirectChannel(existing)) {
       throw new BadRequestException("A DM or group DM can't be deleted");
     }
+    // The delete cascades to the channel's scheduled messages, so their
+    // uploads are read first and discarded once the rows are gone (#5017).
+    const scheduled = await this.attachments.scheduledUploadsIn({
+      chapterId,
+      channelId: id,
+    });
     await this.channelRepo.delete(id, chapterId);
     // A deleted channel's stale row must not outlive it in the push worker's
     // cache — see `updateChannel`'s note on `ChannelCacheService`.
     this.channelCache.invalidate(id);
+    await this.attachments.discardCascadedUploads(scheduled, 'channel-deleted');
   }
 
   /**
@@ -1426,6 +1437,9 @@ export class ChatService {
             deduplicated: true,
           };
         }
+        // The first attempt's insert queued its link but never reached the
+        // wake below.
+        this.linkPreviews.wake(existing.content);
         // A retry reaches here when the FIRST attempt committed the message and
         // then failed — which is exactly the case where the attachments were
         // never written. Returning the existing row without them would make the
@@ -1455,6 +1469,9 @@ export class ChatService {
       }
       throw error;
     }
+
+    // The insert's trigger has queued its link, if it has one.
+    this.linkPreviews.wake(message.content);
 
     await this.attachments.persistAttachments(
       message.id,
@@ -1894,6 +1911,11 @@ export class ChatService {
         : {}),
       edited_at: new Date().toISOString(),
     });
+    // An edit that changed a link has queued it again; one that kept them
+    // queued nothing, so it costs no read.
+    if (linksIn(edited.content) !== linksIn(message.content)) {
+      this.linkPreviews.wake(edited.content);
+    }
     await this.rewriteNotificationsForEdit(edited, chapterId, senderId);
     return edited;
   }
@@ -2619,4 +2641,14 @@ function clientMetadata(
   // token to a member the send never checked.
   delete own.mention_picks;
   return own;
+}
+
+/**
+ * The text's `scheme://…` tokens, in order, as one string: an edit whose
+ * tokens are unchanged can't have changed the link the preview trigger
+ * queues, so it needs no wake. Looser than the trigger's own match, never
+ * stricter, so a changed link always wakes.
+ */
+function linksIn(text: string | null | undefined): string {
+  return (text ?? '').match(/[a-z][a-z0-9+.-]*:\/\/\S+/gi)?.join(' ') ?? '';
 }

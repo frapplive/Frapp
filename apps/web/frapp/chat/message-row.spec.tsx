@@ -59,6 +59,7 @@ function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
     viewerId: VIEWER,
     authorOf: () => ({ name: "Jordan Hale", src: null, tint: null }),
     nameOf: () => "Jordan Hale",
+    reactionsOf: (message) => message.reactions,
     quoteOf: () => null,
     menuOf: () => [],
     canReply: true,
@@ -224,5 +225,39 @@ describe("emoji in people's names (#6796)", () => {
     const quote = screen.getByRole("button", { name: /see you there/ });
     expect(quote).toHaveTextContent(SAM);
     expect(emojiSources(quote)).toEqual([notoPath("🏈")]);
+  });
+});
+
+describe("a reaction chip", () => {
+  it("names who reacted, You first, on keyboard focus (#6627)", async () => {
+    draw(
+      message({
+        reactions: { [`reaction:${THUMBS}`]: ["member-3", VIEWER] },
+      }),
+      { nameOf: (id) => (id === "member-3" ? "Alex Brandt" : id) },
+    );
+    const chip = screen.getByRole("button", { name: /reacted with/ });
+    chip.focus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(
+      `Reacted with ${THUMBS} by You and Alex Brandt`,
+    );
+  });
+
+  it("counts and names only what the block list leaves (#2632)", () => {
+    draw(
+      message({
+        reactions: { [`reaction:${THUMBS}`]: ["blocked", "member-3"] },
+      }),
+      {
+        reactionsOf: (entry) => ({
+          [`reaction:${THUMBS}`]: (
+            entry.reactions[`reaction:${THUMBS}`] ?? []
+          ).filter((id) => id !== "blocked"),
+        }),
+      },
+    );
+    expect(
+      screen.getByRole("button", { name: `1 reacted with ${THUMBS}` }),
+    ).toBeInTheDocument();
   });
 });

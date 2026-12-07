@@ -51,6 +51,7 @@ import {
   CreateDocumentFolderDto,
   UpdateDocumentFolderDto,
   DocumentStarsDto,
+  DocumentsAnyDto,
   ChapterDocumentDto,
   DocumentFolderDto,
   DocumentPreviewUrlDto,
@@ -286,6 +287,21 @@ export class ChapterDocumentController {
       filter,
       { minutes: minutes === 'true' },
     );
+  }
+
+  // Whether the caller sees any file (#7112), for the nav's not-set-up check
+  // and the setup checklist, which only need "none or some". Before `:id`, so
+  // `any` isn't read as a document id.
+  @Get('any')
+  @ApiOperation({ summary: 'Whether the caller sees at least one document' })
+  @ApiOkResponse({ type: DocumentsAnyDto })
+  async any(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<DocumentsAnyDto> {
+    return {
+      any: await this.chapterDocumentService.hasVisible(chapterId, userId),
+    };
   }
 
   // Type routes, like the folder routes below, are declared before `:id` so

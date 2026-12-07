@@ -456,6 +456,11 @@ export interface ChatLinkPreviewRow {
   checked_at: string | null;
   /** The page's image in the `chat` bucket, when one is held. */
   image_path: string | null;
+  /**
+   * The first allowlisted video address a read of `url` reached, so a short
+   * link whose last try never finished still ends as its video (#7098).
+   */
+  video_url: string | null;
   created_at: string;
 }
 

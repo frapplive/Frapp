@@ -21,6 +21,8 @@ import {
 } from "@repo/hooks/role-tiers";
 import {
   groupPermissionsByModule,
+  everyoneKeepsPermission,
+  EVERYONE_KEEPS_PERMISSION,
   isActiveRole,
   isEveryoneRole,
   memberCountLabel,
@@ -487,7 +489,11 @@ function OwnPermissions({
       lockedReason={lockedReason}
       footnote={footnote}
       rowLockedReason={(permission, on) =>
-        !on && !canGive(permission) ? CANT_GIVE : null
+        on && everyoneKeepsPermission(role, permission)
+          ? EVERYONE_KEEPS_PERMISSION
+          : !on && !canGive(permission)
+            ? CANT_GIVE
+            : null
       }
       pendingPermission={pending?.id === role.id ? pending.permission : null}
       failure={failure}

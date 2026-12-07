@@ -8,12 +8,13 @@ import {
   type useConfirmBackworkUpload,
   type useRequestBackworkUploadUrl,
 } from "@repo/hooks";
+import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import type { BulkFields } from "@/lib/backwork-bulk/fields";
-import { finishUpload, putStallMs } from "@/lib/backwork-bulk/finish";
+import { finishUpload } from "@/lib/backwork-bulk/finish";
 import { within } from "@/lib/bulk-upload/stall";
 import { readSession, SESSION_READ_TIMEOUT_MS } from "@/lib/auth/request-token";
 import { MAX_BACKWORK_UPLOAD_BYTES } from "@repo/validation";
@@ -147,7 +148,7 @@ function finishStallMs({ prepared }: { prepared: Prepared }): number {
     2 * flattenStallMs(prepared.pageCount) +
     4 * write +
     90_000 +
-    putStallMs(MAX_BACKWORK_UPLOAD_BYTES) +
+    signedUploadTimeoutMs(MAX_BACKWORK_UPLOAD_BYTES) +
     write +
     6 * SESSION_READ_TIMEOUT_MS
   );

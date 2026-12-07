@@ -17,10 +17,8 @@ vi.mock("@repo/hooks", () => ({
   },
 }));
 
-import {
-  RESTART_TO_UPDATE_WORDS,
-  UPDATE_STATUS_POLL_MS,
-} from "@/lib/desktop/update-ready";
+import { RESTART_TO_UPDATE_WORDS } from "@repo/validation";
+import { UPDATE_STATUS_POLL_MS } from "@/lib/desktop/update-ready";
 import {
   UPDATE_THE_DESKTOP_APP_LABEL,
   UpdateTheDesktopAppBar,

@@ -1,5 +1,6 @@
 import { SupabasePointTransactionRepository } from './supabase-point-transaction.repository';
 import {
+  CHAPTER_A,
   CHAPTER_B,
   USER_SHARED,
   createTenantHarness,
@@ -7,6 +8,7 @@ import {
   inB,
   type TenantHarness,
 } from '#test/helpers/tenant-scope.harness';
+import { pagedAt, pagedIds, pagedRows } from '#test/helpers/paged-rows.fixture';
 
 /**
  * Tenant scope for `point_transactions` — the points ledger. Every method here
@@ -238,5 +240,51 @@ describe('SupabasePointTransactionRepository — dedupe error mapping', () => {
       code: '23505',
       message: '23505: some other unique index',
     });
+  });
+});
+
+const OTHER_MEMBER = '0d000000-0000-4000-8000-000000000031';
+const OTHER_MEMBER_TXN = [
+  '0a000000-0000-4000-8000-000000000031',
+  '0b000000-0000-4000-8000-000000000031',
+];
+
+describe('SupabasePointTransactionRepository — findByUser across pages', () => {
+  it("reads a member's whole ledger past the server cap, newest first", async () => {
+    // The balance is summed from this list, so a read cut at the cap is a
+    // wrong balance, not only a short history.
+    const harness = createTenantHarness({
+      tables: {
+        point_transactions: [
+          ...pagedRows(
+            (n) => ({
+              user_id: USER_SHARED,
+              amount: 1,
+              category: 'MANUAL',
+              created_at: pagedAt(n),
+            }),
+            'descending',
+          ),
+          // Another member's row in the same chapter stays out.
+          ...[inA, inB].map((inChapter, i) =>
+            inChapter({
+              id: OTHER_MEMBER_TXN[i],
+              user_id: OTHER_MEMBER,
+              amount: 1,
+              category: 'MANUAL',
+              created_at: pagedAt(0),
+            }),
+          ),
+        ],
+      },
+      maxRows: 2,
+    });
+    const repo = new SupabasePointTransactionRepository(harness.client);
+
+    const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.findByUser(CHAPTER_A, USER_SHARED),
+    );
+
+    expect(rows.map((r) => r.id)).toEqual(pagedIds('descending'));
   });
 });
