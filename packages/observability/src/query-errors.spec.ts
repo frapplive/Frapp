@@ -200,6 +200,18 @@ describe("createQueryErrorReporter", () => {
       expect(h.reports).toHaveLength(0);
     });
 
+    it("leaves out a file that was removed, but not every 404 under documents (#7165)", () => {
+      const h = harness();
+      const key = ["documents", "document-download-url"];
+      h.mutation(apiBody(404, { code: "document.not_found" }), key);
+      expect(h.reports).toHaveLength(0);
+
+      // The code is what says a member met it, not the status or the root.
+      h.mutation(apiBody(404), key);
+      expect(h.reports).toHaveLength(1);
+      expect(h.reports[0]!.level).toBe("warning");
+    });
+
     it("still reports a member-caused code that means the server's setup is wrong", () => {
       const h = harness();
       h.mutation(apiBody(409, { code: "meeting.recording_unavailable" }), [

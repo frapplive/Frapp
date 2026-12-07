@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   createEvent,
   fireEvent,
@@ -8,6 +9,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { cloneElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { normalizeRow, reactionActionType } from "@repo/chat-core/types";
@@ -203,13 +205,14 @@ function renderPanel(
     onSchedule: (content: string, at: Date) => Promise<void>;
     blockState: BlockState;
     maskedRefresh: Map<string, "refreshing" | "failed">;
+    jumpTo: { messageId: string; nonce: number } | null;
   }> = {},
 ) {
   const onClose = vi.fn();
   const writes = makeWrites();
   const onUnblock = vi.fn();
   const onReloadMasked = vi.fn();
-  render(
+  const element = (
     <ThreadPanel
       channelId="c1"
       channelName="announcements"
@@ -231,9 +234,13 @@ function renderPanel(
       beside={overrides.beside}
       askRefusal={overrides.askRefusal}
       onSchedule={overrides.onSchedule}
-    />,
+      jumpTo={overrides.jumpTo}
+    />
   );
-  return { onClose, writes, onUnblock, onReloadMasked };
+  const view = render(element);
+  // The same props again, as a parent re-rendering would pass them.
+  const rerender = () => view.rerender(cloneElement(element));
+  return { onClose, writes, onUnblock, onReloadMasked, rerender };
 }
 
 describe("ThreadPanel (#3785)", () => {
@@ -911,6 +918,55 @@ describe("ThreadPanel full rows (#4034)", () => {
     expect(writes.react).toHaveBeenCalledWith("root", "👍", null);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(thread.refreshRoot).not.toHaveBeenCalled();
+  });
+
+  describe("a jump to a reply that isn't loaded (#4975)", () => {
+    afterEach(() => {
+      thread.hasOlder = false;
+      thread.isLoadingOlder = false;
+      thread.loadOlder.mockReset();
+    });
+
+    it("pages back for it while older replies remain", () => {
+      thread.hasOlder = true;
+      renderPanel({ jumpTo: { messageId: "r-early", nonce: 1 } });
+      expect(thread.loadOlder).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for a page in flight rather than asking twice", () => {
+      thread.hasOlder = true;
+      thread.isLoadingOlder = true;
+      renderPanel({ jumpTo: { messageId: "r-early", nonce: 1 } });
+      expect(thread.loadOlder).not.toHaveBeenCalled();
+    });
+
+    it("reads nothing when the thread has no older replies", () => {
+      renderPanel({ jumpTo: { messageId: "r-gone", nonce: 1 } });
+      expect(thread.loadOlder).not.toHaveBeenCalled();
+    });
+
+    it("stops after its page bound", async () => {
+      thread.hasOlder = true;
+      let page = 0;
+      // Each page brings one more reply, none of them the one asked for.
+      thread.loadOlder.mockImplementation(async () => {
+        page += 1;
+        thread.messages = [
+          row(`older-${page}`, "shawn", `older ${page}`),
+          ...thread.messages,
+        ];
+        return { error: null };
+      });
+      const { rerender } = renderPanel({
+        jumpTo: { messageId: "r-far", nonce: 1 },
+      });
+      for (let i = 0; i < 15; i++) {
+        await act(async () => {
+          rerender();
+        });
+      }
+      expect(thread.loadOlder).toHaveBeenCalledTimes(10);
+    });
   });
 
   it("shows the parent while older replies are still to load", () => {

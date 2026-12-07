@@ -325,6 +325,10 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // sign-in share only the folder, not what's inside, so the officer shares
   // it with Frapp's address in Drive and the panel connects once they have.
   "google_drive.share_by_hand",
+  // A Chapter Files document opened, renamed, moved, pinned, starred or
+  // deleted after someone removed it, or hid it from this member, since the
+  // row was drawn (#7165). The screen says the file is gone.
+  "document.not_found",
 ] as const;
 
 export type ClientContractErrorCode =

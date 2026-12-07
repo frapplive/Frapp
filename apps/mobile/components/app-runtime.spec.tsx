@@ -28,6 +28,9 @@ vi.mock("@/lib/connection/use-connection", () => ({
 vi.mock("@/lib/notifications/use-badge-sync", () => ({
   useBadgeSyncRuntime: () => calls.push("badge"),
 }));
+vi.mock("@/lib/notifications/use-deleted-push-sweep", () => ({
+  useDeletedPushSweepRuntime: () => calls.push("deleted-push-sweep"),
+}));
 vi.mock("@/lib/notifications/use-notification-sync", () => ({
   useNotificationSyncRuntime: () => calls.push("notification-sync"),
 }));
@@ -66,6 +69,12 @@ describe("AppRuntime", () => {
     calls.length = 0;
     renderHook(() => AppRuntime());
     expect(calls).toContain("notification-sync");
+  });
+
+  it("takes pushes of messages deleted while the app was closed out of the tray (#5154)", () => {
+    calls.length = 0;
+    renderHook(() => AppRuntime());
+    expect(calls).toContain("deleted-push-sweep");
   });
 
   it("shows unread marks before the counts request answers (#4006)", () => {

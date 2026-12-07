@@ -1958,6 +1958,39 @@ export class ChatService {
     );
   }
 
+  /**
+   * Which of `messageIds` were deleted, among the messages the caller reads in
+   * this chapter (#5154). The phone asks on foreground about the chat pushes
+   * still in its tray, so a message deleted while it was closed leaves the
+   * tray without the member opening that conversation
+   * (`spec/behavior/chat/README.md` § Edit and delete).
+   *
+   * Answers only for channels the caller reads now, archived ones included
+   * (an archived group DM stays readable, so its pushes are theirs): an id in
+   * a channel they can't read, in another chapter, still live, or unknown is
+   * simply not returned, so the answer says nothing about messages they
+   * couldn't open.
+   */
+  async findDeletedMessageIds(
+    chapterId: string,
+    userId: string,
+    messageIds: string[],
+  ): Promise<string[]> {
+    const deleted = await this.messageRepo.findDeletedAmong([
+      ...new Set(messageIds),
+    ]);
+    if (deleted.length === 0) return [];
+    const readable = await this.channelAccess.filterAccessibleChannelIds(
+      chapterId,
+      userId,
+      deleted.map((row) => row.channel_id),
+      { includeArchived: true },
+    );
+    return deleted
+      .filter((row) => readable.has(row.channel_id))
+      .map((row) => row.id);
+  }
+
   async deleteMessage(
     messageId: string,
     chapterId: string,

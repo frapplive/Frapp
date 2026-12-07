@@ -6,7 +6,7 @@
  * `components/app-runtime.tsx`.
  */
 import { useEffect } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState } from "react-native";
 import { hashKey, useQueryClient } from "@tanstack/react-query";
 import {
   CHANNEL_NOTIFICATION_PREFERENCES_KEY,
@@ -15,6 +15,7 @@ import {
 } from "@repo/hooks";
 import { useAuthSession } from "@/lib/auth-session";
 import { presentedChatChannelIds } from "@/lib/notifications/push";
+import { onReturnFromBackground } from "@/lib/return-from-background";
 import { holdUnreadFirstPaint as hold } from "./unread-first-paint";
 import {
   asMuteLevels,
@@ -56,20 +57,15 @@ export function useUnreadFirstPaintRuntime(): void {
   // The tray, at launch and on each return from the background. At launch it
   // is read at once, signed in or not. That was first needed because badging
   // the icon to zero on Android cancelled every notification; #4011 stopped
-  // that, and only read channels' chat pushes leave the tray now. `background`,
-  // not `inactive`, the line `useChatRealtimeBinding` draws for its resume.
+  // that, and only read channels' chat pushes leave the tray now.
   useEffect(() => {
     let cancelled = false;
     const isCancelled = () => cancelled;
     readTray(isCancelled);
-    let previous: AppStateStatus | null = AppState.currentState;
-    const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active" && previous === "background") readTray(isCancelled);
-      previous = next;
-    });
+    const stop = onReturnFromBackground(() => readTray(isCancelled));
     return () => {
       cancelled = true;
-      subscription.remove();
+      stop();
       hold({ tray: null });
     };
   }, []);

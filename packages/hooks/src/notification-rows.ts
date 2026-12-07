@@ -452,23 +452,39 @@ export function unreadNonChatNotificationCount(data: unknown): number {
 }
 
 /**
- * The message a chat row opens at, on web: the one it is tied to (its
- * `data.messageId`, as a reminder carries it, or the row's own column), or
- * for a thread reply its thread's first message, which the channel's
- * timeline holds. A row tied to none (a bundle, a row written before rows
- * carried the id) names none and opens the channel at its newest messages,
- * a thread bundle included (`spec/behavior/notifications.md` § Deep Linking).
+ * The message a chat row is tied to (its `data.messageId`, as a reminder
+ * carries it, or the row's own column) and, for a thread reply, its thread's
+ * first message. Both `null` for a row tied to none (a bundle, a row written
+ * before rows carried the id), which opens the channel at its newest
+ * messages, a thread bundle included (`spec/behavior/notifications.md`
+ * § Deep Linking).
  */
-export function notificationMessageAt(row: {
+export function notificationMessagePlace(row: {
   data?: unknown;
   chat_message_id?: string | null;
-}): string | null {
+}): { messageId: string | null; threadRootId: string | null } {
   const data = isRecord(row.data) ? row.data : null;
   const tied =
     (data ? stringAt(data, "messageId") : null) ?? row.chat_message_id ?? null;
-  if (!tied) return null;
+  if (!tied) return { messageId: null, threadRootId: null };
   const target = data && isRecord(data.target) ? data.target : null;
-  return (target ? stringAt(target, "threadRootId") : null) ?? tied;
+  return {
+    messageId: tied,
+    threadRootId: target ? stringAt(target, "threadRootId") : null,
+  };
+}
+
+/**
+ * The message a chat row opens at on a channel's timeline: the one it is
+ * tied to, or for a thread reply its thread's first message, which the
+ * timeline holds (`notificationMessagePlace`).
+ */
+function notificationMessageAt(row: {
+  data?: unknown;
+  chat_message_id?: string | null;
+}): string | null {
+  const { messageId, threadRootId } = notificationMessagePlace(row);
+  return threadRootId ?? messageId;
 }
 
 /**

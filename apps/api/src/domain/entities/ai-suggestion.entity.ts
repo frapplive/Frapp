@@ -62,6 +62,13 @@ export interface AiSuggestion {
   batch_id: string;
   /** Position in its batch; `(batch_id, ordinal)` makes a retried write a no-op. */
   ordinal: number;
+  /**
+   * Its place among what its source proposes now (an action item's place in
+   * the minutes), kept current each time the source is reconciled (#5489), so
+   * a source's list reads in the source's order across batches. Null for a
+   * source that doesn't reconcile, and for rows written before the column.
+   */
+  source_position: number | null;
   /** The AI run that produced it (#4310), when there is one. */
   run_id: string | null;
   /** The member the run acted for. */

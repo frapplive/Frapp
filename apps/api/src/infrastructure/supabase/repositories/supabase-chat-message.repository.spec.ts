@@ -778,3 +778,56 @@ describe('SupabaseChatMessageRepository — a deleted message is no pin (2026-12
     await expect(repo.countPinnedByChannel(CHANNEL_A)).resolves.toBe(1);
   });
 });
+
+describe('SupabaseChatMessageRepository — findDeletedAmong (#5154)', () => {
+  const LIVE = 'c0ffee00-0000-4000-8000-0000000d1e01';
+  const GONE = 'c0ffee00-0000-4000-8000-0000000d1e02';
+  const GONE_B = 'c0ffee00-0000-4000-8000-0000000d1e03';
+  const UNKNOWN = 'c0ffee00-0000-4000-8000-0000000d1e04';
+  let repo: SupabaseChatMessageRepository;
+
+  beforeEach(() => {
+    const harness = createTenantHarness({
+      tables: {
+        chat_channels: [
+          inA({ id: CHANNEL_A, name: 'general', type: 'PUBLIC' }),
+          inB({ id: CHANNEL_B, name: 'general', type: 'PUBLIC' }),
+        ],
+        chat_messages: [
+          message(LIVE, CHANNEL_A, CHAPTER_A, null, 'TEXT'),
+          {
+            ...message(GONE, CHANNEL_A, CHAPTER_A, null, 'TEXT'),
+            is_deleted: true,
+          },
+          {
+            ...message(GONE_B, CHANNEL_B, CHAPTER_B, null, 'TEXT'),
+            is_deleted: true,
+          },
+        ],
+      },
+      untenantedTables: ['chat_messages'],
+      parentTenant: {
+        chat_messages: { column: 'channel_id', table: 'chat_channels' },
+      },
+    });
+    repo = new SupabaseChatMessageRepository(harness.client);
+  });
+
+  it('answers only the deleted ones, each with its channel', async () => {
+    // The channel decides who may learn of it: the service drops channels
+    // the caller can't read, another chapter's included.
+    const rows = await repo.findDeletedAmong([LIVE, GONE, GONE_B, UNKNOWN]);
+    expect(
+      rows
+        .map(({ id, channel_id }) => ({ id, channel_id }))
+        .sort((a, b) => a.id.localeCompare(b.id)),
+    ).toEqual([
+      { id: GONE, channel_id: CHANNEL_A },
+      { id: GONE_B, channel_id: CHANNEL_B },
+    ]);
+  });
+
+  it('reads nothing for no ids', async () => {
+    await expect(repo.findDeletedAmong([])).resolves.toEqual([]);
+  });
+});

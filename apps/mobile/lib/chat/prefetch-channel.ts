@@ -21,6 +21,10 @@ export const CHANNEL_MESSAGES_GC_TIME = 30 * 60_000;
  * At most this many unread channels are read ahead when chat home shows
  * (`usePrefetchUnreadChannels`): enough for the ones a member is likely to
  * open next, without a chapter of 100 channels reading them all on launch.
+ *
+ * Sentry's "N+1 API Call" detector reports these parallel
+ * `GET /v1/channels/{id}/messages` reads (FRAPP-MOBILE-1M, #7163). They are
+ * intended and bounded by this limit, not a defect to fix.
  */
 export const UNREAD_PREFETCH_LIMIT = 6;
 

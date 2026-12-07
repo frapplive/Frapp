@@ -49,6 +49,7 @@ class FakeRows {
       ask_id: row.ask_id ?? null,
       request_sealed: row.request_sealed ?? null,
       drew_on_chat: row.drew_on_chat ?? false,
+      source_position: row.source_position ?? null,
       id: `00000000-0000-4000-8000-${String(++this.seq).padStart(12, '0')}`,
       chapter_id: chapterId,
       status: 'pending',
