@@ -381,11 +381,12 @@ export function createFirstScreenBatchMiddleware(options: {
       const headers = new Headers(batch.request.headers);
       headers.set(REQUEST_ID_HEADER, mintRequestId());
       // `send` bounds the whole answer, body included, and fails once
-      // FIRST_SCREEN_BATCH_TIMEOUT_MS runs out. The body bound matters on the
-      // phone: `expo/fetch`'s `json()` never settles when the connection drops
-      // after the headers, and an abort doesn't settle it either, so an
+      // FIRST_SCREEN_BATCH_TIMEOUT_MS runs out. The body bound matters on an
+      // iPhone: `expo/fetch`'s `json()` never settles when the connection
+      // drops after the headers, and an abort doesn't settle it either, so an
       // unbounded read left the first screen's reads waiting for good instead
-      // of going to their routes (#4457).
+      // of going to their routes (#4457). On Android the same drop resolves
+      // with a cut-off body, whose parse fails into the catch below.
       const response = await options.send(
         new Request(url.toString(), { method: "GET", headers }),
       );

@@ -132,6 +132,28 @@ export class RequestTimeoutError extends TypeError {
   }
 }
 
+/**
+ * What a call fails with when a 2xx answer's body arrived cut off: a
+ * `TypeError` reading "Network request failed", React Native's own dead-fetch
+ * shape, for the same readers as {@link RequestTimeoutError}.
+ *
+ * It is how a connection that drops while a body downloads reaches the app
+ * on Android (#4457, read from expo 57.0.13's `NativeResponse.kt`): the
+ * native body pump swallows the read's `IOException` and marks the body
+ * complete anyway, so `text()` resolves with what had arrived, and
+ * openapi-fetch's JSON parse throws a `SyntaxError`, which the Sentry
+ * reporter would file as one exception per screen. On iOS the same read never
+ * settles, and the request's limit ends it as a {@link RequestTimeoutError}.
+ * The API only ever answers JSON in full, so a 2xx body that does not parse
+ * is read as cut off; the original error is kept as `cause`.
+ */
+export class ResponseCutOffError extends TypeError {
+  constructor(cause: unknown) {
+    super("Network request failed");
+    this.cause = cause;
+  }
+}
+
 /** Whether `error` is a request this client gave up on (#3433). */
 export const isRequestTimeout = (error: unknown): boolean =>
   error instanceof RequestTimeoutError;
@@ -301,7 +323,15 @@ export const createFrappClient = (config: FrappClientConfig) => {
   for (const name of REQUEST_METHODS) {
     const call = methods[name];
     methods[name] = async (...args) => {
-      const result = await call(...args);
+      let result: CallResult;
+      try {
+        result = await call(...args);
+      } catch (error) {
+        // openapi-fetch parses only a 2xx body without a guard (an error
+        // body's parse is caught), so this is an answer that arrived cut off.
+        if (error instanceof SyntaxError) throw new ResponseCutOffError(error);
+        throw error;
+      }
       return result.response.ok
         ? result
         : { ...result, error: failureOf(result) };

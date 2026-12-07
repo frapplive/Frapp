@@ -684,7 +684,7 @@ describe("first-screen batching", () => {
     vi.useFakeTimers();
     try {
       // The headers came; the connection dropped while the body downloaded.
-      // On the phone (`expo/fetch`) that read never settles, and the abort
+      // On an iPhone (`expo/fetch`) that read never settles, and the abort
       // doesn't settle it either, so only the batch's own limit ends it.
       const fetchMock = stubFetch(
         () =>

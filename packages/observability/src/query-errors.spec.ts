@@ -274,11 +274,13 @@ describe("createQueryErrorReporter", () => {
       "Failed to fetch",
       "Load failed",
       "NetworkError when attempting to fetch resource.",
+      // React Native's own dead fetch, and `@repo/api-sdk`'s
+      // `ResponseCutOffError` (pinned in its `client.spec.ts`): an Android
+      // phone's drop while a body downloads (#4457).
       "Network request failed",
       // React Native's own timeout, and `@repo/api-sdk`'s `RequestTimeoutError`
-      // (pinned in its `client.spec.ts`). It is also how a phone's drop while a
-      // body downloads arrives: in expo 57.0.13 the body read never rejects, so
-      // the SDK's limit ends it (#4457).
+      // (pinned in its `client.spec.ts`): an iPhone's drop while a body
+      // downloads, whose read never settles until the SDK's limit (#4457).
       "Network request timed out",
       // Sentry's fetch instrumentation appends the host to the browser three.
       "Failed to fetch (api.frapp.live)",
