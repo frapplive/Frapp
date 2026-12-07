@@ -2254,19 +2254,23 @@ describe("chat thread jump to latest", () => {
   /** A send the test settles itself, as a slow POST holds it open. */
   function heldSend() {
     const held: { settle: (queued: boolean) => void } = { settle: () => {} };
-    // As the channel hook's: claimed as `send` is called, before it awaits,
-    // and released when it settles.
-    let inFlight = false;
+    // As the channel hook's: recorded as `send` is called, before it awaits,
+    // and holding only for the message it took. Anything written after it is
+    // the next message (`typed`), and goes at once (#3464).
+    let sameMessage = false;
     const send = vi.fn(() => {
-      inFlight = true;
+      sameMessage = true;
       return new Promise<boolean>((resolve) => {
         held.settle = (queued) => {
-          inFlight = false;
+          sameMessage = false;
           resolve(queued);
         };
       });
     });
-    return { send, sendInFlight: () => inFlight, held };
+    const typed = () => {
+      sameMessage = false;
+    };
+    return { send, sendInFlight: () => sameMessage, typed, held };
   }
 
   // Online, `send` settles only once the server has answered, so the jump
@@ -2356,10 +2360,10 @@ describe("chat thread jump to latest", () => {
     act(() => tree.unmount());
   });
 
-  // `send` refuses a message while an earlier one is out (a slow POST), so a
-  // jump then would move the reader with nothing on its way.
-  it("leaves the reader where they are for a Send tap while an earlier send is still out", async () => {
-    const { send, sendInFlight, held } = heldSend();
+  // The next message goes while an earlier one is still out (a slow POST),
+  // so it takes the reader down too (#3464).
+  it("takes the reader down for a message written while an earlier send is still out", () => {
+    const { send, sendInFlight, typed } = heldSend();
     channel = channelState({ draft: "first", send, sendInFlight });
     const scrollToOffset = vi.fn();
     const tree = renderMeasured(scrollToOffset);
@@ -2369,20 +2373,12 @@ describe("chat thread jump to latest", () => {
 
     // Back up the thread, with the next message typed, before the POST answers.
     scrollTo(tree, 1200);
+    typed();
     channel = { ...channel, draft: "second" };
     rerender(tree);
     act(() => tree.root.findByType(ChatComposer).props.onSend());
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(scrollToOffset).toHaveBeenCalledTimes(1);
-    expect(jumpButtons(tree)).toHaveLength(1);
-
-    // Once it answers, the next tap sends and jumps.
-    await act(async () => {
-      held.settle(true);
-      await Promise.resolve();
-    });
-    act(() => tree.root.findByType(ChatComposer).props.onSend());
     expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith("second", expect.anything());
     expect(scrollToOffset).toHaveBeenCalledTimes(2);
     act(() => tree.unmount());
   });

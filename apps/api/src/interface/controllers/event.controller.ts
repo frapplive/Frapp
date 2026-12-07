@@ -5,6 +5,7 @@ import {
   Get,
   Headers,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -70,7 +71,7 @@ export class EventController {
   @ApiOkResponse({ type: EventDetailResponseDto })
   async getOne(
     @CurrentChapterId() chapterId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser('id') userId: string,
   ): Promise<EventDetailResponseDto> {
     const event = await this.eventService.findById(id, chapterId, userId);
@@ -135,7 +136,7 @@ export class EventController {
   async update(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') actorId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateEventDto,
     @Headers(TIME_ZONE_HEADER) timeZone: string | undefined,
   ) {
@@ -159,7 +160,7 @@ export class EventController {
   })
   async delete(
     @CurrentChapterId() chapterId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Query() query: DeleteEventQueryDto,
   ) {
     await this.eventService.delete(id, chapterId, query.scope);
