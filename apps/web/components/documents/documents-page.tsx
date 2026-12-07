@@ -49,6 +49,7 @@ import {
   DELETE_DOCUMENT_BODY,
   DELETE_DOCUMENT_LABEL,
   NO_DOCUMENT_FILTERS,
+  canSetDocumentAccess,
   deleteDocumentTitle,
   documentFolderHues,
   isMarkFiltering,
@@ -73,10 +74,7 @@ import {
   FolderDialog,
   useFolderManagement,
 } from "@/components/documents/folder-management";
-import {
-  DocumentAccessDialog,
-  canSetDocumentAccess,
-} from "@/components/documents/document-access";
+import { DocumentAccessDialog } from "@/components/documents/document-access";
 import { FolderMenu, FolderRail } from "@/components/documents/folder-rail";
 import { UploadMenu } from "@/components/documents/upload-menu";
 import { DriveFolderLine } from "@/components/documents/drive-folder-line";

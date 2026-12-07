@@ -1,0 +1,300 @@
+import { describe, expect, it } from "vitest";
+import {
+  fileLevel,
+  fileMenu,
+  folderMenu,
+  type ResourceViewer,
+} from "./resource-menu";
+import {
+  documentRow,
+  driveCopy,
+  driveFolder,
+  folderRow,
+} from "./resources-fixtures";
+
+const MEMBER: ResourceViewer = {
+  userId: "user-member",
+  manages: false,
+  uploads: false,
+};
+const UPLOADER: ResourceViewer = {
+  userId: "user-uploader",
+  manages: false,
+  uploads: true,
+};
+const OFFICER: ResourceViewer = {
+  userId: "user-officer",
+  manages: true,
+  uploads: true,
+};
+
+const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
+
+describe("fileMenu, as R4Menus draws each one", () => {
+  it("a file from Google Drive, for an officer who manages its folder", () => {
+    const folder = driveFolder("Drive / Chapter-Wide", {
+      my_level: "manage",
+      my_can_add: true,
+    });
+    const doc = driveCopy(
+      "Northfield Blacklist",
+      folder.name,
+      "2026-10-25T00:00:00Z",
+    );
+    expect(
+      labels(fileMenu(doc, { folder, folders: [folder], viewer: MEMBER })),
+    ).toEqual([
+      "Open",
+      "Open in Google Drive",
+      "Download",
+      "Copy link",
+      "Details",
+      "Pin for the chapter",
+      "Who can see",
+    ]);
+  });
+
+  it("a file uploaded to Frapp, for whoever can manage its folder", () => {
+    const folder = folderRow("Rush", { my_level: "manage", my_can_add: true });
+    const doc = documentRow("Flyer", { folder: "Rush" });
+    const rows = fileMenu(doc, { folder, folders: [folder], viewer: MEMBER });
+    expect(labels(rows)).toEqual([
+      "Open",
+      "Download",
+      "Copy link",
+      "Details",
+      "Upload a new version",
+      "Rename",
+      "Move",
+      "Pin for the chapter",
+      "Who can see",
+      "Delete",
+    ]);
+    expect(
+      rows.filter((row) => row.destructive).map((row) => row.action),
+    ).toEqual(["delete"]);
+  });
+
+  it("any file, for a member: only what they may do", () => {
+    const folder = driveFolder("Drive / Chapter-Wide");
+    const drive = driveCopy(
+      "How to Order Letters",
+      folder.name,
+      "2026-08-01T00:00:00Z",
+    );
+    expect(
+      labels(fileMenu(drive, { folder, folders: [folder], viewer: MEMBER })),
+    ).toEqual([
+      "Open",
+      "Open in Google Drive",
+      "Download",
+      "Copy link",
+      "Details",
+    ]);
+    const upload = documentRow("Flyer", { folder: "Rush" });
+    const rush = folderRow("Rush");
+    expect(
+      labels(
+        fileMenu(upload, { folder: rush, folders: [rush], viewer: MEMBER }),
+      ),
+    ).toEqual(["Open", "Download", "Copy link", "Details"]);
+  });
+});
+
+describe("fileMenu, by level (R4Levels)", () => {
+  const upload = documentRow("Flyer", { folder: "Rush" });
+
+  it("Can edit renames, moves, deletes and uploads a new version of anyone's file, but doesn't pin or set who sees it", () => {
+    const folder = folderRow("Rush", { my_level: "edit", my_can_add: true });
+    expect(
+      labels(fileMenu(upload, { folder, folders: [folder], viewer: MEMBER })),
+    ).toEqual([
+      "Open",
+      "Download",
+      "Copy link",
+      "Details",
+      "Upload a new version",
+      "Rename",
+      "Move",
+      "Delete",
+    ]);
+  });
+
+  it("its uploader keeps rename, move, a new version and who sees it, and never Delete", () => {
+    const folder = folderRow("Rush");
+    expect(
+      labels(fileMenu(upload, { folder, folders: [folder], viewer: UPLOADER })),
+    ).toEqual([
+      "Open",
+      "Download",
+      "Copy link",
+      "Details",
+      "Upload a new version",
+      "Rename",
+      "Move",
+      "Who can see",
+    ]);
+  });
+
+  it("offers no Move until the member's folders load, or out of a folder they can't see", () => {
+    const folder = folderRow("Rush", { my_level: "edit" });
+    expect(
+      labels(fileMenu(upload, { folder, folders: null, viewer: MEMBER })),
+    ).not.toContain("Move");
+    expect(
+      labels(fileMenu(upload, { folder: null, folders: [], viewer: UPLOADER })),
+    ).not.toContain("Move");
+  });
+
+  it("a file at the top level is managed by the chapter's Documents permission alone", () => {
+    const top = documentRow("Chapter bylaws", { uploaded_by: "user-other" });
+    expect(
+      labels(fileMenu(top, { folder: null, folders: [], viewer: MEMBER })),
+    ).toEqual(["Open", "Download", "Copy link", "Details"]);
+    expect(
+      labels(fileMenu(top, { folder: null, folders: [], viewer: OFFICER })),
+    ).toEqual([
+      "Open",
+      "Download",
+      "Copy link",
+      "Details",
+      "Upload a new version",
+      "Rename",
+      "Move",
+      "Pin for the chapter",
+      "Who can see",
+      "Delete",
+    ]);
+    expect(fileLevel(null, MEMBER)).toBe("view");
+    expect(fileLevel(null, OFFICER)).toBe("manage");
+    expect(fileLevel({ my_level: "edit" }, MEMBER)).toBe("edit");
+  });
+
+  it("a pinned file offers Unpin in Pin's place", () => {
+    const folder = folderRow("Rush", { my_level: "manage" });
+    const pinned = documentRow("House rules", {
+      folder: "Rush",
+      pinned_at: "2026-11-01T00:00:00Z",
+    });
+    const rows = labels(
+      fileMenu(pinned, { folder, folders: [folder], viewer: MEMBER }),
+    );
+    expect(rows).toContain("Unpin for the chapter");
+    expect(rows).not.toContain("Pin for the chapter");
+  });
+
+  it("a file added by its Drive link is moved and deleted here, and renamed in Drive", () => {
+    const folder = folderRow("Rush", { my_level: "manage" });
+    const linked = documentRow("Budget sheet", {
+      folder: "Rush",
+      drive_file_id: "drive-1",
+      drive_link_status: "active",
+      drive_url: "https://docs.google.com/spreadsheets/d/1/edit",
+    });
+    expect(
+      labels(fileMenu(linked, { folder, folders: [folder], viewer: MEMBER })),
+    ).toEqual([
+      "Open",
+      "Open in Google Drive",
+      "Download",
+      "Copy link",
+      "Details",
+      "Move",
+      "Pin for the chapter",
+      "Who can see",
+      "Delete",
+    ]);
+  });
+
+  it("minutes open as minutes: no file to download, rename, share or delete", () => {
+    const folder = folderRow("Minutes", {
+      my_level: "manage",
+      minutes_series_key: "root",
+    });
+    const minutes = documentRow("Chapter", {
+      folder: "Minutes",
+      storage_path: null,
+      uploaded_by: null,
+      content_type: null,
+      meeting_id: "meeting-1",
+    });
+    expect(
+      labels(fileMenu(minutes, { folder, folders: [folder], viewer: OFFICER })),
+    ).toEqual(["Open", "Copy link", "Move", "Pin for the chapter"]);
+    expect(
+      labels(fileMenu(minutes, { folder, folders: [folder], viewer: MEMBER })),
+    ).toEqual(["Open", "Copy link", "Move", "Pin for the chapter"]);
+  });
+});
+
+describe("folderMenu, as R4Menus draws each one", () => {
+  it("a folder from Google Drive, for whoever can manage it", () => {
+    const folder = driveFolder("Drive / Committees", {
+      my_level: "manage",
+      my_can_add: true,
+    });
+    expect(labels(folderMenu(folder))).toEqual([
+      "Open",
+      "Open in Google Drive",
+      "Copy link",
+      "Upload here",
+      "Pin for the chapter",
+      "Who can see and edit",
+    ]);
+  });
+
+  it("a folder made in Frapp, for whoever can manage it (Move waits on a route)", () => {
+    const folder = folderRow("Rush", { my_level: "manage", my_can_add: true });
+    const rows = folderMenu(folder);
+    expect(labels(rows)).toEqual([
+      "Open",
+      "Copy link",
+      "New folder",
+      "Upload here",
+      "Rename",
+      "Pin for the chapter",
+      "Who can see and edit",
+      "Delete",
+    ]);
+    expect(rows.at(-1)).toEqual({
+      action: "delete",
+      label: "Delete",
+      destructive: true,
+    });
+  });
+
+  it("Can edit adds a file or a folder, and leaves rename, pin, the lists and delete to a manager", () => {
+    const folder = folderRow("Rush", { my_level: "edit", my_can_add: true });
+    expect(labels(folderMenu(folder))).toEqual([
+      "Open",
+      "Copy link",
+      "New folder",
+      "Upload here",
+    ]);
+  });
+
+  it("a member with Upload documents adds a file wherever they see", () => {
+    expect(labels(folderMenu(folderRow("Rush", { my_can_add: true })))).toEqual(
+      ["Open", "Copy link", "New folder", "Upload here"],
+    );
+    expect(
+      labels(folderMenu(driveFolder("Drive / Rush", { my_can_add: true }))),
+    ).toEqual(["Open", "Open in Google Drive", "Copy link", "Upload here"]);
+  });
+
+  it("a member opens it and copies its link", () => {
+    expect(labels(folderMenu(folderRow("Rush")))).toEqual([
+      "Open",
+      "Copy link",
+    ]);
+  });
+
+  it("a pinned folder offers Unpin, and the … row only opens", () => {
+    const pinned = folderRow("Rush", {
+      my_level: "manage",
+      pinned_at: "2026-11-01T00:00:00Z",
+    });
+    expect(labels(folderMenu(pinned))).toContain("Unpin for the chapter");
+    expect(labels(folderMenu(null))).toEqual(["Open"]);
+  });
+});
