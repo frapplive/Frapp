@@ -132,9 +132,13 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "A poll that can't post because Polls is off now says why and offers Discard instead of Retry.",
       "Task photos on a busy board all load now, instead of some staying blank.",
       "A sign in with Google or Apple that went stale now says so and asks you to try again.",
+      "A channel's Links now lists your own sign-up links and ones you marked Done or Hidden, marked as such.",
+      "Opening a channel no longer shows it as empty for a moment before its messages load.",
+      "Your profile now has First name and Last name fields.",
     ],
     web: [
       "A thread reply's reminder, link or notification now opens its thread at that reply.",
+      "Your profile won't save a blank name, or undo an edit you made on another device.",
     ],
     phone: [
       "In chat, a tap on a card puts the keyboard away, as a tap on a message does.",
