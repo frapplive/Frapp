@@ -7,6 +7,12 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
   ACTION_BAR_BUTTON,
   ACTION_BAR_BUTTON_ON,
   CHIP,
@@ -21,6 +27,7 @@ import {
   type ReactionState,
 } from "@repo/chat-core/types";
 import { QUICK_REACTIONS, canonicalEmoji } from "@repo/chat-core/emoji-recent";
+import { reactedByLabel } from "@repo/chat-core/reactors";
 import { recordRecentEmoji } from "@/lib/chat/recent-emoji";
 
 interface ReactionBarProps {
@@ -66,9 +73,13 @@ interface ReactionBarProps {
 export function ReactionChips({
   reactions,
   viewerId,
+  nameOf,
   onReact,
   onUnreact,
-}: ReactionBarProps) {
+}: ReactionBarProps & {
+  /** A reactor's name for the chip's hover line (`reactedByLabel`). */
+  nameOf: (userId: string) => string;
+}) {
   const entries = Object.entries(reactions)
     .map(([actionType, userIds]) => ({
       actionType,
@@ -83,35 +94,53 @@ export function ReactionChips({
     );
   if (entries.length === 0) return null;
   return (
-    <div className="mt-1.5 flex flex-wrap gap-1.5">
-      {entries.map((group) => {
-        const mine = group.userIds.includes(viewerId);
-        return (
-          <button
-            key={group.actionType}
-            type="button"
-            aria-pressed={mine}
-            aria-label={`${group.emoji} reaction, ${group.userIds.length}${
-              mine ? ", including you" : ""
-            }. ${mine ? "Click to remove." : "Click to react."}`}
-            onClick={() =>
-              mine ? onUnreact(group.emoji) : onReact(group.emoji)
-            }
-            className={cn(
-              CHIP.base,
-              CHIP_HIT_AREA,
-              "gap-1",
-              mine ? CHIP.accent : CHIP.neutral,
-            )}
-          >
-            <span aria-hidden="true">{group.emoji}</span>
-            <span aria-hidden="true" className="tabular-nums">
-              {group.userIds.length}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    // One provider for the row, so moving from chip to chip skips the delay,
+    // as Discord's and Slack's reaction tips do.
+    <TooltipProvider delayDuration={300} skipDelayDuration={300}>
+      <div className="mt-1.5 flex flex-wrap gap-1.5">
+        {entries.map((group) => {
+          const mine = group.userIds.includes(viewerId);
+          // Who reacted (#6627), on hover and keyboard focus. Touch keeps the
+          // tap as react: Radix opens a tip on a mouse or pen hover only.
+          const reactedBy = reactedByLabel(
+            group.emoji,
+            group.userIds,
+            viewerId,
+            nameOf,
+          );
+          return (
+            <Tooltip key={group.actionType}>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-pressed={mine}
+                  aria-label={`${group.emoji} reaction, ${group.userIds.length}${
+                    mine ? ", including you" : ""
+                  }. ${mine ? "Click to remove." : "Click to react."}`}
+                  onClick={() =>
+                    mine ? onUnreact(group.emoji) : onReact(group.emoji)
+                  }
+                  className={cn(
+                    CHIP.base,
+                    CHIP_HIT_AREA,
+                    "gap-1",
+                    mine ? CHIP.accent : CHIP.neutral,
+                  )}
+                >
+                  <span aria-hidden="true">{group.emoji}</span>
+                  <span aria-hidden="true" className="tabular-nums">
+                    {group.userIds.length}
+                  </span>
+                </button>
+              </TooltipTrigger>
+              {reactedBy ? (
+                <TooltipContent side="top">{reactedBy}</TooltipContent>
+              ) : null}
+            </Tooltip>
+          );
+        })}
+      </div>
+    </TooltipProvider>
   );
 }
 

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
+import { visibleReactions } from "@repo/chat-core/blocks";
 import { mergeServerRow } from "@repo/chat-core/cache";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
@@ -690,6 +691,8 @@ export function Conversation({
       }),
       nameOf: (userId) =>
         resolveAuthorLabel({ sender_id: userId }, nameFor, null),
+      reactionsOf: (message) =>
+        visibleReactions(message.reactions, blockState, viewerId),
       quoteOf: (message) => {
         const original = message.reply_to_id
           ? byId.get(message.reply_to_id)
@@ -725,6 +728,7 @@ export function Conversation({
     [
       albumOffer,
       viewerId,
+      blockState,
       authorName,
       avatarFor,
       avatarTintFor,

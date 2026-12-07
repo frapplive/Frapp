@@ -37,7 +37,12 @@ vi.mock("@/lib/chat/use-message-thread", () => ({
 }));
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
-    blockState: { ids: new Set(), heldIds: new Set() },
+    blockState: {
+      status: "ready",
+      ids: new Set(),
+      unblocked: new Set(),
+      cleared: new Set(),
+    },
     thread: {
       rows: messages.map((message) => ({ message, visibility: "visible" })),
       heldCount: 0,

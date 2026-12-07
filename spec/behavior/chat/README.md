@@ -612,7 +612,7 @@ Both renderers apply it, from `packages/chat-core/src/markdown-parse-budget.ts`.
   It lists the chips' own set, after the viewer's block list (`visibleReactions`, then `reactorTabs` in `@repo/chat-core/reactors`), so a blocked member is never named and every count matches its chip.
   A tap on a member opens their profile, and the sheet comes back on the way back.
   A tap on a chip still toggles it; a screen reader gets "See who reacted" as an action on the chip.
-  Web has no who-reacted list yet.
+  On web and the desktop app ([#6627](https://github.com/frapplive/Frapp/issues/6627), asked by Shawn 2026-12-02 and Winston 2026-12-07), hovering or keyboard-focusing a chip shows one line, as Discord's and Slack's tooltips do: "Reacted with 👍 by You, Alex Brandt and 3 others" (`reactedByLabel` in `@repo/chat-core/reactors`). The viewer is "You" and first, up to 12 names are listed and the rest counted, and it names the same block-filtered set the chip counts. Touch keeps the tap as react, with no tip.
 - Reactions are rows in `chat_message_actions` whose `action_type` is `reaction:<emoji>` (`REACTION_ACTION_PREFIX` in `@repo/chat-core`), so the table's unique `(message_id, user_id, action_type)` index is what allows one of each emoji per member.
   Clients read them directly under RLS and receive new ones over Realtime.
   The older `message_reactions` table and its `POST|GET /v1/channels/messages/{messageId}/reactions` routes are still served, but no client reads them; retiring them is #879.
