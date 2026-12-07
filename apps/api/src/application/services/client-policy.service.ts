@@ -84,7 +84,7 @@ export function validateClientPolicyEnv(env: Env): string[] {
     const url = envValue(env, urlName);
     if (url !== undefined && !isHttpsUrl(url)) {
       problems.push(
-        `${urlName} must be an https:// URL, or unset for the store listing.`,
+        `${urlName} must be an https:// URL, or unset for the app's own link (the store listing; none for Frapp Staging).`,
       );
     }
   }
@@ -126,12 +126,15 @@ export function resolveClientPolicy(
   const minimum =
     rawMinimum === undefined ? null : parseVersionWithBuild(rawMinimum);
 
-  const automatic = updateUrl === null ? null : floor;
+  // A block with nowhere to send the member would leave them on a screen with
+  // no way out, so neither minimum blocks without a link (Frapp Staging with
+  // its staging settings unset; the store app always has its listing).
+  if (updateUrl === null) return { updateRequired: false, updateUrl: null };
 
   return {
     updateRequired:
       (minimum !== null && isBelowMinimum(client, minimum)) ||
-      (automatic !== null && isBelowMinimum(client, automatic)),
+      (floor !== null && isBelowMinimum(client, floor)),
     updateUrl,
   };
 }

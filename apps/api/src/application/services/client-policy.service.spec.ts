@@ -77,6 +77,18 @@ describe('resolveClientPolicy', () => {
     }
   });
 
+  // A hand-set minimum with nowhere to send the member would strand them on a
+  // screen with no button, so it waits for a link like the floor does.
+  it('blocks nothing on a platform with no link, even below a hand-set minimum', () => {
+    expect(
+      resolveClientPolicy(
+        'ios/0.14.0+23',
+        { MOBILE_MIN_VERSION_IOS: '0.15.0+27' },
+        STAGING_NATIVE_APP,
+      ),
+    ).toEqual({ updateRequired: false, updateUrl: null });
+  });
+
   it("lets a configured link override the app's own", () => {
     const env = {
       MOBILE_UPDATE_URL_ANDROID:

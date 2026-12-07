@@ -904,8 +904,9 @@ runtime moves it back too. Anything it can't prove is stranded, such as a build 
 record, it lets through. It applies only where the platform has an install link, only to Frapp
 Staging (native builds name their app in `X-Client-App`, so an `e2e` or `preview` build of the store
 app talking to staging is left alone; a binary too old to send it is taken for Frapp Staging), and
-a hand-set `MOBILE_MIN_VERSION_*` in Infisical `staging` still applies where it is higher. Today it
-blocks nothing yet:
+a hand-set `MOBILE_MIN_VERSION_*` in Infisical `staging` still applies where it is higher. Neither
+blocks a platform whose `MOBILE_UPDATE_URL_*` staging leaves unset, because Frapp Staging's install
+links live only there (never in code, 2026-12-07). Per platform:
 
 - **iOS** builds are not recorded: a new build reaches the public link only once it is added to
   the external group, which CI can't see, so iOS keeps the hand-set minimum until Paul decides how
