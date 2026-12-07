@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  ARCHIVED_CHANNEL_REFUSAL,
   AUDIT_LOG_READ_ONLY_REFUSAL,
   auditLogAllowsChange,
   CHAT_MUTED_CODE,
@@ -396,10 +397,12 @@ export class ChannelAccessService {
     });
 
     if (!allowed) {
-      // A reader refused a write in the audit log is told why. Anyone who
-      // can't read it gets the generic answer, as for any other channel.
+      // A reader refused a write in the audit log or an archived conversation
+      // is told why (#5388). Anyone who can't read it gets the generic
+      // answer, as for any other channel. The audit log comes first, as in
+      // `canAccessChannel`.
       if (
-        channel.is_audit_log &&
+        (channel.is_audit_log || channel.archived_at) &&
         operation !== 'read' &&
         canAccessChannel({
           channel: predicateChannel,
@@ -409,7 +412,11 @@ export class ChannelAccessService {
           operation: 'read',
         })
       ) {
-        throw new ForbiddenException(AUDIT_LOG_READ_ONLY_MESSAGE);
+        throw new ForbiddenException(
+          channel.is_audit_log
+            ? AUDIT_LOG_READ_ONLY_MESSAGE
+            : ARCHIVED_CHANNEL_REFUSAL,
+        );
       }
       throw new ForbiddenException('You do not have access to this channel');
     }

@@ -9,6 +9,7 @@ import {
   ReportedMessageGrant,
 } from './channel-access.service';
 import type { ChatMessageReportView } from '#domain/entities/chat-moderation.entity';
+import { ARCHIVED_CHANNEL_REFUSAL } from '@repo/validation';
 import { RbacService } from './rbac.service';
 import {
   CHAT_CHANNEL_REPOSITORY,
@@ -349,6 +350,51 @@ describe('ChannelAccessService', () => {
       await expect(
         service.assertChannelAccess('ch-archived', 'chap-1', 'user-1', 'post'),
       ).rejects.toThrow(ForbiddenException);
+    });
+
+    // #5388: the member still reading it is told why a write was refused, so
+    // a card tap from an old client doesn't read as lost access.
+    it.each(['post', 'answer', 'close', 'thread'] as const)(
+      'refuses a %s in an archived Group DM with the archive sentence',
+      async (operation) => {
+        mockChannelRepo.findById.mockResolvedValue({
+          ...publicChannel,
+          id: 'ch-archived',
+          type: 'GROUP_DM',
+          member_ids: ['user-1'],
+          archived_at: '2026-01-02T00:00:00.000Z',
+        });
+        mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+
+        await expect(
+          service.assertChannelAccess(
+            'ch-archived',
+            'chap-1',
+            'user-1',
+            operation,
+          ),
+        ).rejects.toThrow(ARCHIVED_CHANNEL_REFUSAL);
+      },
+    );
+
+    it('keeps the generic refusal for someone who left an archived Group DM', async () => {
+      mockChannelRepo.findById.mockResolvedValue({
+        ...publicChannel,
+        id: 'ch-archived',
+        type: 'GROUP_DM',
+        member_ids: ['someone-else'],
+        archived_at: '2026-01-02T00:00:00.000Z',
+      });
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(member);
+
+      await expect(
+        service.assertChannelAccess(
+          'ch-archived',
+          'chap-1',
+          'user-1',
+          'answer',
+        ),
+      ).rejects.toThrow('You do not have access to this channel');
     });
   });
 

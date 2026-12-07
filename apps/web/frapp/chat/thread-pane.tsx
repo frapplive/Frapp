@@ -278,10 +278,14 @@ export function ThreadPane({
         canCopyLink: first,
         canThread: false,
         canRemind: !message.is_deleted,
-        canClosePoll: closablePoll(message, viewerId, {
-          pollsGate,
-          canManageChannels: canManage,
-        }),
+        // Where the conversation takes no answers it takes no Close either
+        // (#5388): `act` is null there.
+        canClosePoll:
+          act !== null &&
+          closablePoll(message, viewerId, {
+            pollsGate,
+            canManageChannels: canManage,
+          }),
         canForward: actions.canForward,
         on: {
           reply: () => undefined,
@@ -319,6 +323,7 @@ export function ThreadPane({
       canReply,
       canManage,
       isAuditLog,
+      act,
       saved,
       copy,
       copyLink,

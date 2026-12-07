@@ -52,7 +52,13 @@ export interface FormCardProps extends ChatCardFrameProps {
 }
 
 export function FormCard(props: FormCardProps) {
-  const { message, viewerId, isConfirmed, onCloseForm } = props;
+  const {
+    message,
+    viewerId,
+    isConfirmed,
+    onCloseForm,
+    takesAnswers = true,
+  } = props;
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
   const styles = createStyles(tokens, brand);
@@ -81,6 +87,7 @@ export function FormCard(props: FormCardProps) {
   const deadline = formDeadlineLine(payload, now);
   const showClose =
     !!onCloseForm &&
+    takesAnswers &&
     canCloseCard(message, payload, viewerId, now, canManageChannels);
   const canOpen = isConfirmed && !!openForm;
 
@@ -107,7 +114,10 @@ export function FormCard(props: FormCardProps) {
         <CardButton
           label={action.label}
           variant={action.done ? "secondary" : "primary"}
-          disabled={!canOpen}
+          // Answering is a write the server refuses in an archived
+          // conversation (#5388). A closed form's View, and a member's own
+          // answers, still open to be read.
+          disabled={!canOpen || (!takesAnswers && !closed && !action.done)}
           accessibilityHint={
             isConfirmed ? undefined : "Opens once the form has posted."
           }

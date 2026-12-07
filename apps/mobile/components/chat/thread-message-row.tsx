@@ -157,6 +157,12 @@ export interface ThreadMessageRowProps {
   threadUnread?: number;
   /** A member's photo by id, for the thread card's faces (#4297). */
   memberAvatarFor?: (userId: string) => string | null;
+  /**
+   * Whether the conversation takes a card's answers and its Close
+   * (`channelTakesCardAnswers`): not an archived conversation (#5388).
+   * Defaults to `true`.
+   */
+  takesAnswers?: boolean;
 }
 
 export function ThreadMessageRow(props: ThreadMessageRowProps) {
@@ -214,6 +220,7 @@ function ThreadMessageRowBody({
   onOpenThread,
   threadUnread = 0,
   memberAvatarFor,
+  takesAnswers = true,
 }: ThreadMessageRowProps) {
   const { message: cached, visibility } = row;
   // Before any early return: a hook (the card row's Bubbles side, below).
@@ -317,6 +324,7 @@ function ThreadMessageRowBody({
           message,
           viewerId,
           isConfirmed: message._status === "confirmed",
+          takesAnswers,
           onRetry,
           onDiscard,
           onReact,

@@ -6,6 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import {
+  ARCHIVED_CHANNEL_REFUSAL,
   CHAT_SINCE_NOT_FOUND_CODE,
   isUnnamedGroupDmName,
   moduleDisabledMessage,
@@ -6893,7 +6894,12 @@ describe('ChatService', () => {
      * Anything else — a 404, a validation error, a mock left unprimed — is a
      * broken test rather than a verdict, and rethrowing surfaces it as one.
      */
-    const CHANNEL_ACCESS_DENIED = 'You do not have access to this channel';
+    // An archived channel's refusal is the same denial in its own words
+    // (#5388), for a member who can still read it.
+    const CHANNEL_ACCESS_DENIED = new Set([
+      'You do not have access to this channel',
+      ARCHIVED_CHANNEL_REFUSAL,
+    ]);
 
     const verdictOf = async (
       call: () => Promise<unknown>,
@@ -6904,7 +6910,7 @@ describe('ChatService', () => {
       } catch (error) {
         if (
           error instanceof ForbiddenException &&
-          error.message === CHANNEL_ACCESS_DENIED
+          CHANNEL_ACCESS_DENIED.has(error.message)
         ) {
           return 'denied';
         }

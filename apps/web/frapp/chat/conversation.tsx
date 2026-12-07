@@ -83,6 +83,7 @@ import {
   backLabel,
   can,
   channelAlbumLine,
+  channelTakesCardAnswers,
   isDirectChannel,
   CHANNEL_VIEW_WORDS,
   COMPOSER_WORDS,
@@ -122,11 +123,7 @@ import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
-import {
-  Composer,
-  ComposerClosed,
-  type ComposerCreate,
-} from "./composer";
+import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import { CreatePane } from "./create-pane";
 import { conversationMenu, LeaveConversationDialog } from "./conversation-menu";
@@ -226,6 +223,7 @@ export function Conversation({
     readonly string[] | undefined;
   const canManage = can("channels:manage", permissions);
   const isAuditLog = channel.is_audit_log === true;
+  const takesAnswers = channelTakesCardAnswers(channel);
   const canPost = isAuditLog
     ? false
     : (channel.can_post ?? !channel.is_read_only);
@@ -549,10 +547,12 @@ export function Conversation({
         canCopyLink: !message.thread_root_id,
         canThread: threads && opensThread(message),
         canRemind: !message.is_deleted,
-        canClosePoll: closablePoll(message, viewerId, {
-          pollsGate,
-          canManageChannels: canManage,
-        }),
+        canClosePoll:
+          takesAnswers &&
+          closablePoll(message, viewerId, {
+            pollsGate,
+            canManageChannels: canManage,
+          }),
         canForward: actions.canForward,
         on: {
           reply: () => startReply(message),
@@ -590,6 +590,7 @@ export function Conversation({
       canPost,
       canManage,
       isAuditLog,
+      takesAnswers,
       saved,
       toggleSaved,
       setPinned,
@@ -721,11 +722,13 @@ export function Conversation({
       jumpTo,
       receiptOf: (message) =>
         message.id === receipt?.messageId ? receipt.status : null,
-      // Nothing in the audit log is answered (the server refuses it too).
-      act: isAuditLog
-        ? null
-        : (message, actionType, payload) =>
-            void answer(message.id, actionType, payload),
+      // Nothing in the audit log or an archived conversation is answered
+      // (the server refuses it too, #5388).
+      act:
+        isAuditLog || !takesAnswers
+          ? null
+          : (message, actionType, payload) =>
+              void answer(message.id, actionType, payload),
       memberCount: readers,
       albumOfferOf: (message) =>
         message.id === albumOffer?.anchorId ? albumOffer.kit : null,
@@ -751,6 +754,7 @@ export function Conversation({
       jumpTo,
       receipt,
       isAuditLog,
+      takesAnswers,
       answer,
       readers,
     ],

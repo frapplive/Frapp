@@ -782,6 +782,17 @@ describe("answering a card", () => {
     expect((page.threadTools as ThreadTools).act).toBe(page.act);
   });
 
+  // #5388: an archived group DM takes no answers, and so no thread's either.
+  it("answers nothing in an archived conversation", () => {
+    page.params = new URLSearchParams({ thread: "m1" });
+    render(
+      <Conversation
+        channel={{ ...CHANNEL, archived_at: "2026-11-17T00:00:00.000Z" }}
+      />,
+    );
+    expect((page.kit as RowKit).act).toBeNull();
+  });
+
   it("answers nothing in the audit log, which has no threads either", () => {
     page.params = new URLSearchParams({ thread: "m1" });
     render(<Conversation channel={{ ...CHANNEL, is_audit_log: true }} />);
@@ -1164,9 +1175,7 @@ describe("Forward is pick, then go (#6524)", () => {
       preview: {} as never,
       hidden: null,
     });
-    render(
-      <Conversation channel={{ ...CHANNEL, is_read_only: true }} />,
-    );
+    render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
     expect(page.toast).toHaveBeenCalledWith({
       line: FORWARD_UNAVAILABLE_BODY,
     });

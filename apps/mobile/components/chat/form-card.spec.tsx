@@ -85,12 +85,14 @@ function render(
     onCloseForm,
     isConfirmed = true,
     viewerId = "me",
+    takesAnswers,
   }: {
     open?: (id: string, mode?: "fill" | "responses") => void;
     hosted?: boolean;
     onCloseForm?: (id: string) => void;
     isConfirmed?: boolean;
     viewerId?: string;
+    takesAnswers?: boolean;
   } = {},
 ): ReactTestRenderer {
   const card = (
@@ -99,6 +101,7 @@ function render(
       viewerId={viewerId}
       isConfirmed={isConfirmed}
       onCloseForm={onCloseForm}
+      takesAnswers={takesAnswers}
       onRetry={vi.fn()}
       onDiscard={vi.fn()}
       onReact={vi.fn()}
@@ -224,5 +227,28 @@ describe("FormCard on the phone (#3926 step 3)", () => {
       isConfirmed: false,
     });
     expect(button(pending, "Responses")!.props.disabled).toBe(true);
+  });
+
+  // #5388: an archived conversation, or the audit log, takes no answer or
+  // Close, so the card draws them unavailable instead of offering a refusal.
+  it("draws Fill out unavailable and no Close form where the conversation takes no answers", () => {
+    const onCloseForm = vi.fn();
+    const tree = render(form({}, { sender_id: "me" }), {
+      onCloseForm,
+      takesAnswers: false,
+    });
+    expect(button(tree, "Fill out")!.props.disabled).toBe(true);
+    expect(button(tree, "Close form")).toBeUndefined();
+    // A member's own answers, and a closed form's View, still open to be read.
+    own.data = { answers: { q1: "Sam" }, updated_at: "2026-11-13T00:00:00Z" };
+    expect(
+      button(render(form(), { takesAnswers: false }), "Edit your answers")!
+        .props.disabled,
+    ).toBe(false);
+    own.data = null;
+    const closed = render(form({ closed_at: "2026-11-12T00:00:00Z" }), {
+      takesAnswers: false,
+    });
+    expect(button(closed, "View")!.props.disabled).toBe(false);
   });
 });
