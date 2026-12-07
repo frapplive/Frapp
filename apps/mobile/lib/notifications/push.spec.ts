@@ -225,7 +225,10 @@ describe("push isolation module", () => {
       const mod = fakeModule();
       push.setPushLoaderForTests(() => mod);
       const order: string[] = [];
+      // Recorded when the channel call settles, not when it starts, so a
+      // dropped `await` reads as "schedule" first.
       mod.setNotificationChannelAsync.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
         order.push("channel");
         return null;
       });
@@ -254,6 +257,26 @@ describe("push isolation module", () => {
         trigger: { channelId: push.ANDROID_CHANNEL_ID },
       });
       expect(order).toEqual(["channel", "schedule"]);
+    });
+
+    it("still posts the notice when the channel can't be made", async () => {
+      const push = await importPush();
+      const mod = fakeModule();
+      mod.setNotificationChannelAsync.mockRejectedValue(new Error("native"));
+      push.setPushLoaderForTests(() => mod);
+
+      const { Platform } = await import("react-native");
+      const platform = Platform as { OS: string };
+      const original = platform.OS;
+      platform.OS = "android";
+      try {
+        await expect(
+          push.presentLocalNotification({ title: "Paused" }),
+        ).resolves.toBe("local-1");
+      } finally {
+        platform.OS = original;
+      }
+      expect(mod.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
     });
 
     it("presents at once with no channel on iOS", async () => {

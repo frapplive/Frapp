@@ -302,7 +302,15 @@ export async function presentLocalNotification(input: {
   const mod = localOnlyModule();
   if (!mod) return null;
   const onAndroid = Platform.OS === "android";
-  if (onAndroid) await ensureAndroidChannel();
+  if (onAndroid) {
+    // Best effort: if the channel can't be made, the notice still posts, on
+    // the fallback channel, rather than not at all.
+    try {
+      await ensureAndroidChannel();
+    } catch {
+      // Native falls back to its own channel.
+    }
+  }
   return mod.scheduleNotificationAsync({
     content: { title: input.title, body: input.body },
     trigger: onAndroid ? { channelId: ANDROID_CHANNEL_ID } : null,
