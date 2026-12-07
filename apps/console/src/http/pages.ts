@@ -276,9 +276,18 @@ const FIND_DIALOG =
 const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
-/** The Inbox's address, and where "Release it" on a stalled claim posts (card-http.ts). Here, below every page module, so none imports another for them. */
+/**
+ * The Inbox's address, and the Stuck page's (#7173): every stalled claim, where the Roadmap's Stuck tile and chips lead,
+ * and under it where "Release it" posts (card-http.ts). Here, below every page module, so none imports another for them.
+ */
 export const CARDS_PATH = "/inbox";
 export const STALLS_PATH = `${CARDS_PATH}/stalls`;
+
+/** The Stuck page's address: every stalled claim, or those under one epic. */
+export const stallsHref = (epic?: number | null) => (epic ? `${STALLS_PATH}?epic=${epic}` : STALLS_PATH);
+
+/** Where a release pressed on the Stuck page may send the person back to: that page as `stallsHref` writes it, and nothing else. */
+export const isStallsBack = (value: string) => /^\/inbox\/stalls(?:\?epic=[1-9]\d{0,8})?$/.test(value);
 
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:

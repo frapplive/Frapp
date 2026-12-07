@@ -32,7 +32,7 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
@@ -221,8 +221,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   merge: "/inbox#merge",
   agents: "/inbox#agents",
   gaps: "/inbox#gaps",
-  // A stalled claim is a chip on its Issues row, and its own page releases it.
-  stalled: "/issues",
+  // Every stalled claim is a row on the Stuck page, with Release (#7173).
+  stalled: STALLS_PATH,
   accounts: "/inbox#accounts",
   errors: "/health",
   incidents: "/health",

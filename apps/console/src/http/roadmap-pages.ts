@@ -5,6 +5,11 @@
  * is on it, and the one thing to do next on it as a button. Quiet epics are
  * compact rows with the same Next button and, for the owner, Park.
  *
+ * Stuck means one thing (#7173): a claim flagged as stalled (stalls.ts
+ * `stalledNow`). The tile counts every one and each epic's chip those under
+ * it, and both open the Stuck page (card-pages.ts `stallsPage`), which lists
+ * the same rows with Release.
+ *
  * Drawn on the server as every page is (no script needed): each button is a
  * form or a link, so the press feedback and the one-send guard in script.ts
  * (#7022) apply to it as to any other.
@@ -13,9 +18,9 @@
 import { githubUrl } from "../github.js";
 import type { EpicCounts, EpicSummary, NextStep, Roadmap } from "../roadmap.js";
 import type { Viewer } from "./pages.js";
-import { CARDS_PATH, STALLS_PATH } from "./card-pages.js";
+import { CARDS_PATH } from "./card-pages.js";
 import { barsInline, statTile } from "./charts.js";
-import { ago, count, emptyRow, escapeHtml, face, post, shell, status } from "./pages.js";
+import { ago, count, emptyRow, escapeHtml, face, post, shell, stallsHref, status } from "./pages.js";
 import { findButton, notCopied, workHeader } from "./work-pages.js";
 
 export const ROADMAP_PATH = "/roadmap";
@@ -98,7 +103,8 @@ function agentsChip(agents: readonly string[]): string {
 }
 
 const pullsChip = (pulls: number) => (pulls > 0 ? `<span class="chip">${count(pulls)} ${pulls === 1 ? "pull request" : "pull requests"}</span>` : "");
-const stuckChip = (stuck: number) => (stuck > 0 ? `<span class="chip bad">${count(stuck)} stuck</span>` : "");
+/** How many claims under the epic are stalled, opening the Stuck page cut to that epic: the chip's number is that page's row count. */
+const stuckChip = (epic: number, stuck: number) => (stuck > 0 ? `<a class="chip bad" href="${stallsHref(epic)}">${count(stuck)} stuck</a>` : "");
 
 /** The Next row's words and its one button. A start is a form; the rest are links. */
 function nextAction(viewer: Viewer, next: NextStep, back: string): { words: string; button: string } {
@@ -148,7 +154,7 @@ function epicCard(viewer: Viewer, epic: EpicSummary, back: string): string {
     segmentBar(epic.counts) +
     `<div class="ecm">${barsInline(epic.finished, { word: "Issues finished", className: "spk" })}` +
     `<span class="mu sm nw">${epic.thisWeek > 0 ? `▲ ${count(epic.thisWeek)} this week` : "None this week"}</span>` +
-    `<span class="fx"></span>${agentsChip(epic.agents)}${pullsChip(epic.pulls)}${stuckChip(epic.stuck)}</div>` +
+    `<span class="fx"></span>${agentsChip(epic.agents)}${pullsChip(epic.pulls)}${stuckChip(epic.number, epic.stuck)}</div>` +
     nextRow(viewer, epic.next, back) +
     `</article>`
   );
@@ -174,7 +180,7 @@ function quietRow(viewer: Viewer, epic: EpicSummary, back: string, now: Date, ca
   return (
     `<div class="r qr ac">${status("idle", "Quiet")}` +
     `<div class="bx"><div class="tt el"><a href="/issues/${epic.number}">${escapeHtml(epic.title)}</a> <span class="mono fa">#${epic.number}</span></div>` +
-    `<div class="qm">${segmentBar(epic.counts, true)}<span class="fa sm nw">${idleWords(epic.lastMovedAt, now)}</span>${stuckChip(epic.stuck)}</div></div>` +
+    `<div class="qm">${segmentBar(epic.counts, true)}<span class="fa sm nw">${idleWords(epic.lastMovedAt, now)}</span>${stuckChip(epic.number, epic.stuck)}</div></div>` +
     `<div class="ra">${button}${park}</div></div>`
   );
 }
@@ -186,13 +192,13 @@ const tile = (value: number, word: string, under = "") =>
 function tiles(map: Roadmap): string {
   const { tiles: t } = map;
   const names = [...new Set(t.agents)];
-  const fix = t.firstStuckPull !== null ? `/pulls/${t.firstStuckPull}` : STALLS_PATH;
   return (
     `<div class="tg">` +
     `<div class="grp">${statTile({ value: count(t.moving), word: "Epics moving", trend: t.movingDays.map((day) => day.value) })}</div>` +
     tile(t.agents.length, "Agents on them", names.length ? `<span class="avs">${names.slice(0, 4).map((name) => face(name, true, true, true)).join("")}</span>` : "") +
     tile(t.ready.length, "Ready to land", t.ready.length ? `<a class="btn gh sm" href="/pulls">Queue all</a>` : "") +
-    tile(t.stuck, "Stuck", t.stuck ? `<a class="btn gh sm" href="${fix}">Fix</a>` : "") +
+    // "See", not "Fix": the page lists the stuck agents, and each row has its own press.
+    tile(t.stuck, "Stuck", t.stuck ? `<a class="btn gh sm" href="${stallsHref()}" aria-label="See what is stuck">See</a>` : "") +
     `</div>`
   );
 }

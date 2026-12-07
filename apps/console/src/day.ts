@@ -30,3 +30,11 @@ export function dayStart(date: Date): Date {
   const ahead = (at: number) => wallIn(new Date(at)) - at;
   return new Date(midnight - ahead(midnight - ahead(midnight)));
 }
+
+/** "Tue 1:00 PM": a moment within the week or so ahead, on the owner's clock. */
+export const clockIn = (date: Date) =>
+  new Intl.DateTimeFormat("en-US", { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: ZONE })
+    .format(date)
+    // Newer ICU data puts a narrow no-break space before AM and PM, and may put a comma after the day.
+    .replace(/\u202f/g, " ")
+    .replace(",", "");

@@ -14,11 +14,11 @@ import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../gi
 import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
-import { releaseOne } from "../stalls.js";
+import { outOfUsageNow, releaseOne, stuckRows } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
-import { CARDS_PATH, inboxPage } from "./card-pages.js";
+import { CARDS_PATH, inboxPage, stallsPage, STALLS_PATH } from "./card-pages.js";
 import { again, done, refusedFor } from "./notice.js";
-import type { Viewer } from "./pages.js";
+import { isStallsBack, type Viewer } from "./pages.js";
 
 export interface CardHost {
   config: Pick<ConsoleConfig, "allowlist">;
@@ -53,12 +53,30 @@ export function createCardRoutes(host: CardHost) {
     send(response, status, inboxPage(viewer, { open, answered, waiting, ...(all ? { others: all.filter((card) => !mine.has(card.id)) } : {}) }, { person, now: now(), problem }));
   };
 
+  /** The epic a Stuck page address names: `?epic=N`, digits only; anything else is every stalled claim. */
+  const epicIn = (query: URLSearchParams) => {
+    const value = query.get("epic") ?? "";
+    return /^[1-9]\d{0,8}$/.test(value) ? Number(value) : undefined;
+  };
+
+  /** The Stuck page (#7173), with what was not done in the frame's notice line when a release was refused. */
+  const showStalls = async (response: ServerResponse, session: Session, status: number, epic: number | undefined, problem?: string) => {
+    const moment = now();
+    const [rows, usage, found] = await Promise.all([stuckRows(db, epic), outOfUsageNow(db, moment, epic), epic === undefined ? null : readItem(db, epic)]);
+    const data = { rows, usage, epic: epic === undefined ? null : { number: epic, title: found && !found.isPull ? found.title : null } };
+    send(response, status, stallsPage(refusedFor(session, problem), data, moment));
+  };
+
   return {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
       const posting = request.method === "POST";
       if (path === CARDS_PATH && !posting) {
         await showList(response, session, 200);
+        return true;
+      }
+      if (path === STALLS_PATH && request.method === "GET") {
+        await showStalls(response, session, 200, epicIn(url.searchParams));
         return true;
       }
       // A form drawn by a page from before the Inbox was renamed (#7054) still posts to /needs-you/…: a 301 would turn its
@@ -82,13 +100,17 @@ export function createCardRoutes(host: CardHost) {
         redirect(response, done(CARDS_PATH, "granted"));
         return true;
       }
-      // "Release it" on a stalled claim (stalls.ts), pressed on the issue's own page (#7076): anyone signed in gives it back to
-      // the board now, and the person lands back on that page, with what was not done said there.
+      // "Release it" on a stalled claim (stalls.ts), pressed on the issue's own page (#7076) or on the Stuck page (#7173):
+      // anyone signed in gives it back to the board now, and the person lands back on the page the press was made on (the
+      // Stuck page when the form's `back` is that page's own address, the issue's otherwise), with what was not done said there.
       const releasing = /^\/(?:inbox|needs-you)\/stalls\/(\d{1,9})\/release$/.exec(path);
       if (releasing && posting) {
-        await host.requireCsrf(request, session);
+        const form = await host.requireCsrf(request, session);
         const number = Number(releasing[1]);
+        const asked = form.get("back") ?? "";
+        const page = isStallsBack(asked) ? asked : null;
         const refuse = async (status: number, problem: string) => {
+          if (page) return showStalls(response, session, status, epicIn(new URL(page, "http://console").searchParams), problem);
           const found = await readItem(db, number);
           if (found) await host.showIssue(response, session, status, found, { problem });
           else await showList(response, session, status, undefined, problem);
@@ -108,7 +130,7 @@ export function createCardRoutes(host: CardHost) {
           else await refuse(502, refusalWords(error));
           return true;
         }
-        const to = done(hrefOf({ isPull: false, number }), "released", { n: number });
+        const to = done(page ?? hrefOf({ isPull: false, number }), "released", { n: number });
         redirect(response, released ? to : again(to));
         return true;
       }
