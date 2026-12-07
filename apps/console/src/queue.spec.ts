@@ -28,7 +28,7 @@ afterEach(async () => {
 });
 
 /** A console with issues 1 to 9 and, by default, one account that can be started. */
-async function desk({ labels = ["Account A"] }: { labels?: string[] } = {}) {
+async function desk({ labels = ["Account A"], hub }: { labels?: string[]; hub?: boolean } = {}) {
   const db = await testDatabase();
   open.push(db);
   await storeItems(db, Array.from({ length: 9 }, (_, at) => issue(at + 1)), NOON);
@@ -40,7 +40,8 @@ async function desk({ labels = ["Account A"] }: { labels?: string[] } = {}) {
     fired.push({ url, text });
     return Promise.resolve({ ok: true, sessionId: `session_${String(made).padStart(2, "0")}`, sessionUrl: `https://claude.ai/code/session_${String(made).padStart(2, "0")}` });
   };
-  const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
+  // `hub` left out is the running console's: off (hub-switch.ts `HUB_ENABLED`, #7172).
+  const starts = createStarts({ db, fire, key: () => KEY, now: () => clock, ...(hub === undefined ? {} : { hub }) });
   const connections = new Map<string, number>();
   for (const [at, label] of labels.entries()) {
     const { rows } = await db.query<{ id: string | number }>(
@@ -52,7 +53,7 @@ async function desk({ labels = ["Account A"] }: { labels?: string[] } = {}) {
     // Its task runs the current prompt, as a test start would have shown.
     await db.query("update console.agent_start_addresses set prompt_seen_at = $2, prompt_version = $3 where label = $1", [label, NOON, PROMPT_VERSION]);
   }
-  const queue = createQueue({ db, starts, now: () => clock });
+  const queue = createQueue({ db, starts, now: () => clock, ...(hub === undefined ? {} : { hub }) });
   const plan = (number: number, extra: { after?: number } = {}) => queue.add({ kind: "plan", issue: number, account: null, by: owner, ...extra });
   /** A session of the start the queue made for `start`, checked in on its issue: what Anthropic's session does first. */
   const checkedIn = async (start: number, state: string, issueNumber: number | null = null, at = clock) => {
@@ -220,8 +221,41 @@ describe("the start queue", () => {
     expect((await queue.line()).map((row) => [row.kind, row.state, row.startId])).toEqual([["build", "needs_yes", null]]);
   });
 
+  it("takes no Hub answer while the Hub is off, at the line or at the start, and keeps no row (#7172)", async () => {
+    const { db, queue, starts, fired } = await desk();
+    const { rows } = await db.query<{ id: string | number }>("insert into console.hub_messages (channel, body, github_id, github_login, created_at) values ('dev', '@Claude why?', $1, $2, $3) returning id", [OWNER.id, OWNER.login, NOON]);
+    const ask = { kind: "answer", issue: null, message: Number(rows[0]?.id), account: { githubId: OWNER.id, label: "Account A" }, by: owner } as const;
+    await expect(queue.add(ask)).rejects.toThrow("The Hub is off for now (#7172).");
+    await expect(starts.start(ask)).rejects.toThrow("The Hub is off for now (#7172).");
+    expect(await queue.line()).toEqual([]);
+    expect((await db.query("select 1 from console.agent_starts where kind = 'answer'")).rows).toEqual([]);
+    expect(fired).toHaveLength(0);
+  });
+
+  it("keeps no start of the hour back while the Hub is off: a plan may be the 25th, and the 26th is the hour's limit (#7172)", async () => {
+    const { starts, fired } = await desk();
+    const account = { githubId: OWNER.id, label: "Account A" };
+    expect((await starts.accounts())[0]).toMatchObject({ room: 25, planRoom: 25 });
+    for (let made = 1; made <= 25; made += 1) await starts.start({ kind: "plan", issue: 100 + made, account, by: owner });
+    expect(fired).toHaveLength(25);
+    expect((await starts.accounts())[0]).toMatchObject({ room: 0, planRoom: 0 });
+    const refused = await starts.start({ kind: "plan", issue: 200, account, by: owner }).catch((error: unknown) => (error as Error).message);
+    expect(refused).toBe("Account A has started 25 agents in the last hour, which is the most for one account.");
+    expect(refused).not.toContain("Hub");
+  });
+
+  it("refuses an answer that was already waiting in line when the Hub went off, and says why on its message (#7172)", async () => {
+    const { db, queue } = await desk();
+    const { rows } = await db.query<{ id: string | number }>("insert into console.hub_messages (channel, body, github_id, github_login, created_at) values ('dev', '@Claude why?', $1, $2, $3) returning id", [OWNER.id, OWNER.login, NOON]);
+    const message = Number(rows[0]?.id);
+    await db.query("insert into console.agent_queue (kind, message, by_github_id, by_login, account_github_id, account_label, position, state) values ('answer', $1, $2, $3, $2, 'Account A', 0, 'waiting')", [message, OWNER.id, OWNER.login]);
+    await queue.runOnce();
+    expect((await db.query("select state, reason from console.agent_queue")).rows).toEqual([{ state: "refused", reason: "The Hub is off for now (#7172)." }]);
+    expect((await db.query("select answer_problem from console.hub_messages where id = $1", [message])).rows).toEqual([{ answer_problem: "The Hub is off for now (#7172)." }]);
+  });
+
   it("puts a Hub answer at the top of the line", async () => {
-    const { db, queue, plan } = await desk();
+    const { db, queue, plan } = await desk({ hub: true });
     for (const number of [1, 2, 3, 4, 5]) await plan(number);
     await plan(6);
     const { rows } = await db.query<{ id: string | number }>("insert into console.hub_messages (channel, body, github_id, github_login, created_at) values ('dev', '@Claude why?', $1, $2, $3) returning id", [OWNER.id, OWNER.login, NOON]);

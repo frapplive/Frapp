@@ -23,6 +23,7 @@ import { createQueue } from "../queue.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
 import { CHANNELS } from "../hub.js";
+import { HUB_ENABLED } from "../hub-switch.js";
 import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
@@ -32,7 +33,7 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
@@ -130,6 +131,8 @@ export interface AppOptions {
   sidebarKeptMs?: number;
   /** How often the database round trip is sampled for Health, between the samples Health and the machine's probe take; 0 for none. */
   roundTripEveryMs?: number;
+  /** Whether the console has a Hub (hub-switch.ts `HUB_ENABLED`, the default, which the running console uses). A spec of the Hub's own pages passes true. */
+  hub?: boolean;
 }
 
 /**
@@ -292,6 +295,7 @@ export function createApp(options: AppOptions) {
   const github = options.github ?? createGithub({ fetchImpl, now, loaded: () => announce(live, ["health"]) });
   const startedAt = now();
   const font = options.font ?? null;
+  const hub = options.hub ?? HUB_ENABLED;
 
   let healthAt = 0;
   let healthy = false;
@@ -646,7 +650,9 @@ export function createApp(options: AppOptions) {
     if (moved) return send(response, 301, "", { Location: moved + url.search });
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
-    const drawsNoSidebar = path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
+    // While the console has no Hub (#7172), its address and every path under it only redirect (below).
+    const hubIsOff = !hub && (path === "/hub" || path.startsWith("/hub/"));
+    const drawsNoSidebar = hubIsOff || path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
     // What draws a page, a piece of one, or a stream's rows also draws accounts' marks: the connected accounts' names are
     // read for it (marks.ts). A stream is in this so that the call log, reconnecting after a restart, draws the right ones.
     const drawsNoMarks = path === "/" || path === "/auth/logout" || path.endsWith(".json");
@@ -656,6 +662,9 @@ export function createApp(options: AppOptions) {
     const session: Viewer = { ...found.session, ...(read ? { sidebar: read } : {}), ...(notice ? { notice } : {}) };
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
+    // Nothing is read from the request and nothing is written: an old link, or a page left open on the Hub, lands on the Inbox.
+    // The old landing's "Show all" links (`/hub?show=triage`) still go where that kind lives.
+    if (hubIsOff) return redirect(response, (reading && path === "/hub" ? shownAt(url.searchParams.get("show")) : null) ?? CARDS_PATH);
     if (method === "POST" && path !== "/auth/logout") {
       response.once("finish", () => {
         if (response.statusCode < 400) announce(live, AREAS);
@@ -665,7 +674,7 @@ export function createApp(options: AppOptions) {
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
-    if (await hubRoutes.signedIn(request, response, url, session)) return;
+    if (hub && (await hubRoutes.signedIn(request, response, url, session))) return;
     if (await connectRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
@@ -681,7 +690,8 @@ export function createApp(options: AppOptions) {
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
     // The Hub is the #dev channel (#6948). The old landing's "Show all" links (`/?show=triage`, `/hub?show=triage`) go where that kind now lives.
-    if (path === "/" || path === "/hub") return redirect(response, shownAt(url.searchParams.get("show")) ?? (path === "/" ? "/hub" : hubChannelPath(CHANNELS[0] as string)));
+    // The console opens on the Hub while it has one, and on the Inbox while it has none (#7172).
+    if (path === "/" || path === "/hub") return redirect(response, shownAt(url.searchParams.get("show")) ?? (path === "/" ? (hub ? "/hub" : CARDS_PATH) : hubChannelPath(CHANNELS[0] as string)));
     if (WORK_PATH.test(path)) return work(response, session, url);
     if (path === "/metrics") {
       const { metrics, byAccount } = await metricsNow(periodOf(url.searchParams.get("days")));
@@ -945,7 +955,7 @@ export function createApp(options: AppOptions) {
     return acts;
   };
 
-  const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
+  const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now, hub });
   /**
    * The sidebar, kept per person for a few seconds and dropped the moment
    * anything it shows is announced as changed (below). Every page and every
@@ -960,7 +970,7 @@ export function createApp(options: AppOptions) {
     const at = performance.now();
     const kept = sidebarsKept.get(key);
     if (kept && at - kept.at < sidebarKeptMs) return kept.read;
-    const read = readSidebar({ db, cards }, person, now());
+    const read = readSidebar({ db, cards, hub }, person, now());
     if (sidebarKeptMs > 0) {
       sidebarsKept.set(key, { at, read });
       // A read that failed is asked again by the next page.
@@ -971,7 +981,7 @@ export function createApp(options: AppOptions) {
 
   const live = options.live ?? createLive({ log });
   // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
-  const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
+  const queue = createQueue({ db, starts, now, log, hub, changed: () => announce(live, ["agents", "plans"]) });
   const cards = createCards({ db, queue, now });
   if (options.runQueue) {
     // The runner: every minute, and whenever an agent or a pull request changes (a check-in done, a merge), so a slot that frees is filled.

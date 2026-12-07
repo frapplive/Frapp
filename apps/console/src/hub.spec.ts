@@ -10,12 +10,15 @@ import { channelPage, foldAt, messagesHtml, words, type ChannelData } from "./ht
 import { issueAgents, silentLines } from "./http/start-pages.js";
 import type { Linked } from "./work.js";
 import { issue } from "./testing/fake-github.js";
-import { ANSWER_MOST, ANSWER_RESERVE, createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, reserveWith, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { createQueue } from "./queue.js";
 import { behindSettled } from "./drain.js";
 import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
+
+// The Hub is off in the running console (hub-switch.ts `HUB_ENABLED`, #7172). Everything here runs with it on (`hub: true`), so the dark code stays proven.
+const ANSWER_RESERVE = reserveWith(true);
 
 /**
  * The Hub's channel, step 1 of #6866: people write in `#dev`, and an
@@ -64,7 +67,7 @@ async function desk() {
   const connectionId = await connection(db, OWNER, "Account A");
   const { fire, fired } = fakeFire();
   let clock = NOON;
-  const starts = createStarts({ db, fire, key: () => KEY, now: () => clock });
+  const starts = createStarts({ hub: true, db, fire, key: () => KEY, now: () => clock });
   await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
   const context = (sessionId: string | null, caller: { githubId: number; login: string; connectionId: number; label: string } = { ...owner, connectionId, label: "Account A" }): ToolContext => ({
     db,
@@ -79,7 +82,7 @@ async function desk() {
     comments: () => Promise.resolve(null),
     commented: () => {},
     starts,
-    queue: createQueue({ db, starts, now: () => clock }),
+    queue: createQueue({ hub: true, db, starts, now: () => clock }),
     cards: null,
   });
   const run = async (name: string, sessionId: string | null, args: Record<string, unknown>, caller?: Parameters<typeof context>[1]) =>
@@ -311,8 +314,8 @@ describe("the #dev page", () => {
     let clock = NOON;
     const connectionId = await connection(db, OWNER, "Account A");
     const fake = fakeFire();
-    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
-    const starts = createStarts({ db, fire: fake.fire, key: () => KEY, now: () => clock });
+    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    const starts = createStarts({ hub: true, db, fire: fake.fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
     const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
     await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester");
@@ -378,8 +381,8 @@ describe("the #dev page", () => {
     open.push(db);
     await connection(db, OWNER, "Account A");
     const fake = fakeFire();
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
-    const starts = createStarts({ db, fire: fake.fire, key: () => KEY, now: () => NOON });
+    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    const starts = createStarts({ hub: true, db, fire: fake.fire, key: () => KEY, now: () => NOON });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
 
     const owners = running.browser();
@@ -410,7 +413,7 @@ describe("the #dev page", () => {
     const db = await testDatabase();
     open.push(db);
     const fake = fakeFire();
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(STRANGER);
     const csrf = csrfOf(await (await browser.get("/hub/dev")).text());
@@ -441,9 +444,9 @@ describe("the Hub as a chat (#6948)", () => {
     const db = await testDatabase();
     open.push(db);
     await connection(db, OWNER, "Account A");
-    running = await start({ db, now: clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
+    running = await start({ hub: true, db, now: clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
     // The setup's own test start is answered at once, whatever the app's fire does.
-    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: clock });
+    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
     const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
     await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
@@ -573,8 +576,8 @@ describe("asking again (#6948 review)", () => {
     open.push(db);
     const connectionId = await connection(db, OWNER, "Account A");
     let clock = NOON;
-    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
-    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
+    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
     const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
     await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
@@ -818,7 +821,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude what is next?" }, NOON);
     await answered(db, connectionId, asked.id);
     expect(await followsAnswer(db, OWNER.id, "dev", minutes(5))).not.toBeNull();
-    running = await start({ db, now: () => minutes(5), allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
+    running = await start({ hub: true, db, now: () => minutes(5), allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const page = await (await browser.get("/hub/dev")).text();
@@ -833,8 +836,8 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     const db = await testDatabase();
     open.push(db);
     const connectionId = await connection(db, OWNER, "Account A");
-    running = await start({ db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
-    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER, STRANGER], fire: fakeFire().fire, startKey: () => KEY });
+    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
     await starts.setAddress(owner, "Account A", URL_A, TOKEN_A);
     const test = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: owner });
     await starts.steps(test.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
@@ -953,7 +956,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     open.push(db);
     const connectionId = await connection(db, OWNER, "Account A");
     await storeItems(db, [issue(6948, { title: "The Hub is the chat" }), issue(7000, { title: "Closed one", state: "closed" }), issue(7001, { title: "Has a plan" })], NOON);
-    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
+    const starts = createStarts({ hub: true, db, fire: fakeFire().fire, key: () => KEY, now: () => clock });
     await starts.planPosted(7001, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: null });
     const asked = await postMessage(db, owner, { channel: "dev", text: "@Claude next?" }, NOON);
     await postMessage(
@@ -963,7 +966,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
       NOON,
     );
     clock = minutes(1);
-    running = await start({ db, now: () => clock, allowlist: [OWNER], fire: fakeFire().fire, startKey: () => KEY });
+    running = await start({ hub: true, db, now: () => clock, allowlist: [OWNER], fire: fakeFire().fire, startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const cards = (await (await browser.get("/hub/dev")).text()).split('<div class="nx">').slice(1);
@@ -1069,7 +1072,7 @@ describe("the Hub's number (#7076)", () => {
   it("is the sidebar's Hub number, and drops once the reader opens the channel", async () => {
     const db = await testDatabase();
     open.push(db);
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 0 });
+    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 0 });
     const browser = running.browser();
     await browser.signIn(OWNER);
     await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} have a look` }, NOON);
@@ -1084,7 +1087,7 @@ describe("the Hub's number (#7076)", () => {
   it("is not cleared by a live refetch while the tab is out of view, and drops on the next page once the mark moves, with sidebars kept", async () => {
     const db = await testDatabase();
     open.push(db);
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 60_000 });
+    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER], sidebarKeptMs: 60_000 });
     const browser = running.browser();
     await browser.signIn(OWNER);
     await postMessage(db, other, { channel: "dev", text: `@${OWNER.login} have a look` }, NOON);
@@ -1102,7 +1105,7 @@ describe("the Hub's number (#7076)", () => {
   it("is redrawn on every page: each page listens for talk and issues, and not for new errors", async () => {
     const db = await testDatabase();
     open.push(db);
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER] });
+    running = await start({ hub: true, db, now: () => NOON, allowlist: [OWNER, STRANGER] });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const areas = /data-live-areas="([^"]+)"/.exec(await (await browser.get("/settings")).text())?.[1]?.split(",") ?? [];
