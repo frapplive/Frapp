@@ -142,7 +142,7 @@ const promptSection = (title: string, frame: (code: string) => string) =>
  * place, who asked, and Cancel for its asker or the owner. The whole line is
  * the Queue page (web/pages/queue.tsx).
  */
-export function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back }: { cancel: boolean; back: string }): string {
+function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back }: { cancel: boolean; back: string }): string {
   const what = kindWord(row.kind);
   const title = `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
   const words = rowWords(row);

@@ -21,7 +21,7 @@ export interface SidebarSource {
 }
 
 /** How many starts wait for a slot: the Queue's count. One count, not the whole line (queue.ts `line`), since every page asks. */
-export async function waitingStarts(db: Db): Promise<number> {
+async function waitingStarts(db: Db): Promise<number> {
   const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.agent_queue where state = 'waiting'");
   return Number(rows[0]?.n ?? 0);
 }

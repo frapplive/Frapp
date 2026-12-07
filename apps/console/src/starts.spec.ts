@@ -951,7 +951,8 @@ describe("the pages for starting agents", () => {
     expect(fired).toHaveLength(0);
 
     const planned = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
-    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/issues/1?done=started&start=1"]);
+    // It lands on its row of the Queue (#7179).
+    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/queue?row=1"]);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, account: "Account A" });
     expect((await read("/issues/1")).text).toContain("Plan start 1 · Account A · by octo-owner");
 

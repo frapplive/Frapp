@@ -143,21 +143,23 @@ const PAGES = [
  * A page that grows past its number fails here: look at what it reads before raising it.
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
+  // One more on every page for the sidebar's Queue count (#7179, sidebar.ts `waitingStarts`): one count on the line's
+  // index, read beside the sidebar's others. Measured: each page below went up by exactly one; the Inbox had room for it.
   // Two fewer each since the Hub went off (#7172, measured): the sidebar no longer reads the Hub's number or whether
   // the reader's own @Claude waits on its answer. Both reads went with the Hub's page (#7179).
   "/inbox": 29,
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
-  "/issues": 31,
+  "/issues": 32,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
-  "/issues/1": 44,
-  "/pulls": 25,
-  "/agents": 32,
+  "/issues/1": 45,
+  "/pulls": 26,
+  "/agents": 33,
   // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
   // One more for Health's chips and Uptime card (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
   // One more for the provider keys connected on Health (#7072, connections.ts `status`): one query on that table, read beside the others.
   // One more for the "Speed data" line (#7111, speed.ts `speedReads`).
-  "/health": 34,
+  "/health": 35,
 };
 
 describe("the meter", () => {
