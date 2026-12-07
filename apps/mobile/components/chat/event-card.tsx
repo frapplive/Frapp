@@ -6,11 +6,13 @@ import type { SignetTokens } from "@repo/theme/signet";
 import type { EventPayload } from "@repo/chat-core/cards";
 import {
   countCheckedIn,
+  eventCardCheckIn,
+  eventCardLiveReadId,
   eventCardRequiresViewer,
   useAttendance,
   useCheckIn,
   useCurrentChapter,
-  useEvent,
+  useEventCardEvent,
   useEventCardExcuse,
   useMyAttendance,
   useNowDate,
@@ -22,7 +24,6 @@ import {
   canAny,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
-  eventTakesAttendance,
   isModuleEnabled,
   statusLabel,
 } from "@repo/validation";
@@ -37,7 +38,6 @@ import {
   needsScannedCode,
   type CheckInOutcome,
 } from "@/lib/events/check-in-outcome";
-import { resolveCheckInWindow } from "@/lib/events/format";
 import { selectEventDetail, selectMyAttendance } from "@/lib/events/select";
 import { latLngOf, requireForegroundFix } from "@/lib/location";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
@@ -65,12 +65,15 @@ import { LocationGlyph } from "./location-glyph";
  * web uses. Server-originated: a client cannot forge `kind:"event"`.
  *
  * **Check in, inline.** Inside the event's window (its lead before the start,
- * to the end plus the 15-minute grace, `resolveCheckInWindow`), any member can check in from the
+ * to the end plus the 15-minute grace, `checkInOpenAt`), any member can check in from the
  * card. It is the plain self check-in web's card makes, with one thing web
  * can't do: an event with a check-in zone needs the member's position, so the
- * card reads the event while the window is open to learn whether it has one,
- * and asks for location only then, through `lib/location.ts` as s18 does. The
- * server enforces the window, the zone and one-per-member either way.
+ * card reads the event (the read that also decides the window) to learn
+ * whether it has one, and asks for location only then, through `lib/location.ts` as s18 does. The
+ * server enforces the window, the zone and one-per-member either way. The
+ * window is the live event's (`eventCardCheckIn`, #3766), so a card whose
+ * event moved since it was posted offers Check in when the server will take
+ * one; the card still shows the snapshot's time.
  *
  * Mobile has no toast, so the outcome is a line on the card, in s18's words
  * (`lib/events/check-in-outcome.ts`). A 409 is the member already on the list,
@@ -114,25 +117,31 @@ export function EventCard({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const now = useNowDate();
+  // The member view the module gate reads, as the poll card's does. Hidden
+  // only once the read says Events is off; the server refuses either way.
+  const chapterQuery = useCurrentChapter();
+  const eventsOff =
+    chapterQuery.data !== undefined &&
+    !isModuleEnabled(chapterQuery.data?.enabled_modules, "events");
+  // The window is the live event's, not the snapshot's (#3766): an officer
+  // may have moved the event or its check-in lead since the card was posted,
+  // and the server checks the live row. The same read tells the card whether
+  // the event has a check-in zone.
+  const eventQuery = useEventCardEvent(
+    eventCardLiveReadId(payload, now, !eventsOff),
+  );
+  const live = eventCardCheckIn(payload, eventQuery, now);
+  const open = live.windowOpen;
   // An event that takes no attendance (on the calendar only, or time TBD,
-  // #6098) never offers a check-in, whatever its stored times say.
-  const takesAttendance = eventTakesAttendance(payload);
-  const open =
-    takesAttendance &&
-    resolveCheckInWindow(
-      payload.start_time,
-      payload.end_time,
-      now,
-      payload.check_in_opens_minutes,
-    ).state === "open";
+  // #6098) never offers a check-in, points or an excuse. The live event's
+  // answer, so the chip and Can't make it? agree with Check in.
+  const takesAttendance = live.takesAttendance;
 
   const permissions = usePermissionList();
   const canViewAttendance = canAny(ATTENDANCE_READ_PERMISSIONS, permissions);
   const attendance = useAttendance(canViewAttendance ? payload.event_id : "");
   const checkedIn = countCheckedIn(attendance.data);
 
-  // Only while check-in is open: that is the one moment the zone matters.
-  const eventQuery = useEvent(open ? payload.event_id : "");
   const detail = selectEventDetail(eventQuery.data);
   const needsLocation = detail?.hasCheckInZone ?? false;
   // Until the read answers, the card can't tell whether to send a position,
@@ -140,13 +149,6 @@ export function EventCard({
   // stops waiting: the server's answer then explains itself.
   const zoneUnknown =
     open && eventQuery.data === undefined && !eventQuery.isError;
-
-  // The member view the module gate reads, as the poll card's does. Hidden
-  // only once the read says Events is off; the server refuses either way.
-  const chapterQuery = useCurrentChapter();
-  const eventsOff =
-    chapterQuery.data !== undefined &&
-    !isModuleEnabled(chapterQuery.data?.enabled_modules, "events");
 
   // The member's own row, while it can change what the card offers. This
   // client's own check-ins and an officer's status writes invalidate
