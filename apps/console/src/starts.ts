@@ -1228,20 +1228,29 @@ export function createStarts({
         if (row.kind === "investigate") {
           // Unbound, its finding could never be posted (post_plan on an incident takes only the bound session), so it is refused now, not at the end.
           if (!session) throw new NotValid("This call carries no session, so it cannot take an investigation. Start the connection again.");
+          // Sessions are told apart by the `session_…` id their checked-in links carry, as the queue's tie does (queue.ts
+          // OTHER_SESSION): a console session id changes when its MCP connection starts over, a Claude session's id does not.
+          const { rows: links } = await tx.query<{ id: string; link: string | null }>(
+            "select id, session_link as link from console.agent_sessions where id = any($1::text[])",
+            [[session, row.by_session, row.bound_session].filter((one): one is string => one !== null)],
+          );
+          const keyOf = (one: string | null) => sessionIdIn(links.find((found) => found.id === one)?.link ?? null);
+          const mine = keyOf(session);
           if (!row.bound_session) {
-            // Only the session Anthropic started for it binds it: not the session that asked for it, and not one whose
-            // checked-in link names another Claude session. Links are compared by the `session_…` id both carry, as the
-            // queue's tie does (queue.ts OTHER_SESSION). Anthropic usually answers a start with a `cse_…` id and page, which
-            // name no `session_…` id and so can never match an agent's `…/code/session_…` link (#7355): then the first
-            // session that is not the asker binds it. A session with no link yet is taken at its word, as an answer's is.
-            const { rows: own } = await tx.query<{ link: string | null }>("select session_link as link from console.agent_sessions where id = $1", [session]);
-            const mine = sessionIdIn(own[0]?.link ?? null);
+            // Only the session Anthropic started for it binds it: not the session that asked for it (nor that Claude session
+            // after a reconnect), and not one whose checked-in link names another Claude session than the start's. Anthropic
+            // usually answers a start with a `cse_…` id and page, which name no `session_…` id and so can never match an agent's
+            // `…/code/session_…` link (#7355): then the first session that is not the asker binds it. A session with no link
+            // yet is taken at its word, as an answer's is.
             const its = sessionIdIn(row.session_url ?? row.session_id);
-            if (session === row.by_session) throw new NotValid(`Start ${id} was asked for by this session; the session it started takes it.`);
+            const asker = keyOf(row.by_session);
+            if (session === row.by_session || (mine && asker && mine === asker)) throw new NotValid(`Start ${id} was asked for by this session; the session it started takes it.`);
             if (mine && its && mine !== its) throw new NotValid(`Start ${id} belongs to another Claude session.`);
           }
-          if (row.bound_session && row.bound_session !== session) throw new NotValid(`Start ${id} was already taken by another session.`);
-          if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
+          // The Claude session it was bound to takes it back after a reconnect, so its finding can still be posted.
+          const same = row.bound_session !== null && mine !== null && keyOf(row.bound_session) === mine;
+          if (row.bound_session && row.bound_session !== session && !same) throw new NotValid(`Start ${id} was already taken by another session.`);
+          if (row.bound_session !== session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // A plan, a build and a fix record the session that took them too (#7196): it is how the start queue knows which session a
         // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its
