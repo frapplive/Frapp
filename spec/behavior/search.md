@@ -137,13 +137,22 @@ that apart from a channel with no matches. Narrowing has to reach SQL.
   `file` and `image` cost what the attachment rows in the caller's channels cost, not what their
   messages cost, so they are the slowest shape left: the attachment rows decide (a message's
   `metadata.attachment_count` is a cache an import can under-count), and each costs one lookup of
-  its message. The text search is unchanged.
+  its message.
+- **A search with text is one call too** (#3604). It used to be PostgREST GETs over the
+  caller's channels in batches of 100, because one list of a Discord-imported chapter's
+  channels overflowed the URL (#3265). Each batch carried the query in its URL, so a long query
+  still overflowed into a 500, and each repeated the same full-text match, since
+  `idx_chat_messages_content_search` has no channel column. It now goes to
+  `search_chat_messages_text` (migration `20261207062626`), whose arguments travel in the
+  request body: one match over every readable channel, with the same filters as above, newest
+  first under the same cap.
 
 ## MVP defaults
 
 v1 ships with the following defaults. Chapter admins cannot override them; tuning requires a code change. These numbers exist so implementers don't have to guess — revisit with real usage signal before v2.
 
 - **Minimum query length:** 3 characters. Shorter queries return an empty result. The one exception is an empty query beside a [message filter](#message-filters). The clients list the channels a shorter query matches instead, on the device (§ Jump to a channel); until #6053 they showed `Type at least 3 characters.`
+- **Maximum query length:** 200 characters (code points) after trimming (`SEARCH_QUERY_MAX_LENGTH`, #3604). A longer query is cut to its first 200 before any source runs, rather than refused: no client caps or explains a longer one, so a 400 would read as "search is unavailable". Events and members still send the query in a URL, where a pasted wall of text used to outgrow the request line and come back as a 500.
 - **Per-domain cap:** `SEARCH_LIMIT` in `search.service.ts`, currently **10** results per source. Anything past it is silently dropped.
 - **Paging:** none. `GET /v1/search` accepts `q`, `channelId` and the [message filters](#message-filters) — there is no page or offset parameter and no `.range()` in the query path, so the cap above is the whole result set. (The spec previously claimed 20 per domain / 80 per page and a 50-result cap; none of that was ever built.)
 - **Ranking:** specified as Postgres `ts_rank_cd` over the `tsvector` columns, with per-domain field weighting (e.g. Backwork title outweighs tags) set via `setweight` at index time rather than at query time. **Implemented for Backwork only** (2026-11-06, #585): `search_backwork_resources` ranks by `ts_rank_cd` over weights it applies at query time, since it builds its document per row. For chat, events and members `supabase-search.repository.ts` applies no `ts_rank`, ordering chat by `created_at`, leaving the other two unordered, and cutting each source at `SEARCH_LIMIT`. Migration `20260829002000` records that gap. Anything that needs relevance scores on those three (hybrid retrieval, rerank) has to add this first.
@@ -164,7 +173,7 @@ v1 ships with the following defaults. Chapter admins cannot override them; tunin
 - [ ] No message filter (`fromUserId`, `after`, `before`, `has`) returns a message from a channel the caller cannot read, with or without `channelId` (`search.service.spec.ts`, "message filters (#3958)").
 - [ ] Vault content never appears in results.
 - [ ] Members without `members:view` cannot search the member directory.
-- [ ] An adversarial query with 200+ tokens completes within the 500 ms timeout or surfaces the timeout header.
+- [ ] An adversarial query at the length cap (200 characters, about 100 tokens) completes within the 500 ms timeout or surfaces the timeout header; a longer one is cut to the cap first (§ MVP defaults).
 - [ ] A slow source degrades alone: the other three still return their hits, and `x-search-timeout-sources` names the one that was dropped.
 - [ ] Every source is index-backed: once a table is large enough for GIN's startup cost to pay off, `explain` shows a Bitmap Index Scan on that source's index. A Seq Scan on a small table is the planner being right, not a missing index — check with `set enable_seqscan = off` before chasing it. Likewise, on a chapter-scoped source the planner may prefer the `chapter_id` btree and apply the tsquery as a filter; that is also correct when the chapter's slice is already small.
 

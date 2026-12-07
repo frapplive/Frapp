@@ -126,7 +126,15 @@ export class SearchController {
   @ApiOperation({
     summary: 'Cross-domain search (backwork, events, members, messages)',
   })
-  @ApiQuery({ name: 'q', required: true, description: 'Search query' })
+  @ApiQuery({
+    name: 'q',
+    required: true,
+    // Declared because the handler param is typed `unknown`, as `channelId`.
+    type: String,
+    description:
+      'Search query. Past 200 characters it is cut to its first 200 ' +
+      '(spec/behavior/search.md § MVP defaults).',
+  })
   @ApiQuery({
     name: 'channelId',
     required: false,
@@ -179,7 +187,7 @@ export class SearchController {
   async search(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
-    @Query('q') query: string,
+    @Query('q') query: unknown,
     @Res({ passthrough: true }) res: Response,
     @Query('channelId') channelId?: unknown,
     @Query('fromUserId') fromUserId?: unknown,
