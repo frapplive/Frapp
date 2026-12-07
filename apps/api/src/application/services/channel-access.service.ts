@@ -509,10 +509,7 @@ export class ChannelAccessService {
             ? EVERYONE_MEMBER_LIST_HEADING
             : member.top_role.name
           : null,
-        title:
-          member.top_role && !member.top_role.everyone
-            ? member.top_role.name
-            : null,
+        title: member.top_role?.title ?? null,
         tier_id: member.top_tier?.id ?? null,
         tier_name: member.top_tier?.name ?? null,
         tier_rank: member.top_tier?.position ?? null,

@@ -97,6 +97,37 @@ export function highestRankedRole<T extends RankableRole>(
   return best;
 }
 
+/**
+ * A role as a member's title: its name, or `null` for the Everyone role,
+ * which every member holds and no surface names, and for no role at all.
+ */
+export function roleTitle(role: RankableRole | null): string | null {
+  return role && !isEveryoneRole(role) ? role.name : null;
+}
+
+/**
+ * The title a member wears: the name of the highest-ranked role they hold
+ * ({@link highestRankedRole}), or `null` when that is the Everyone role or
+ * they hold none. `roles` is the chapter's roles and `roleIds` the member's
+ * `role_ids`, which are not foreign-keyed and may hold an uppercase id, so
+ * they are matched case-insensitively, as the API's per-member reads do.
+ * Without `positions` every role counts as outside the tiers.
+ */
+export function topRoleTitle(
+  roles: readonly RankableRole[],
+  roleIds: readonly string[],
+  positions: TierPositions = new Map(),
+): string | null {
+  if (roleIds.length === 0) return null;
+  const held = new Set(roleIds.map((id) => id.toLowerCase()));
+  return roleTitle(
+    highestRankedRole(
+      roles.filter((role) => held.has(role.id.toLowerCase())),
+      positions,
+    ),
+  );
+}
+
 /** The fields that decide which list a role is ordered in. */
 export interface ListedRole {
   tier_id?: string | null;

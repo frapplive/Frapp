@@ -25,6 +25,7 @@ import {
   rolesAfterSave,
   tierPositionsOf,
   topRoleColor,
+  topRoleTitle,
 } from '@repo/validation';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -208,6 +209,13 @@ export interface MemberRosterEntry {
    * surface needs no second roles read and never sees `role_ids`.
    */
   role_color: string | null;
+  /**
+   * The member's title: their highest-ranked role's name, or `null` for the
+   * Everyone role or no role (`topRoleTitle`), the same rule as a channel's
+   * member list (`ChannelAccessService.listChannelMembers`). New message
+   * draws it under each person (#6449).
+   */
+  title: string | null;
 }
 
 /**
@@ -332,9 +340,9 @@ export class MemberService {
     const userIds = [...new Set(members.map((member) => member.user_id))];
     const [identities, roles, tiers] = await Promise.all([
       this.userRepo.findDisplayIdentitiesByIds(userIds),
-      // Role colors only decorate names, so a failed roles read paints every
-      // name plain rather than taking the whole roster (and with it every
-      // chat author and DM title) down.
+      // Role colors and titles only decorate names, so a failed roles read
+      // paints every name plain and untitled rather than taking the whole
+      // roster (and with it every chat author and DM title) down.
       this.roleRepo.findByChapter(chapterId).catch((error: unknown) => {
         logThrowable(
           this.logger,
@@ -381,6 +389,7 @@ export class MemberService {
           roleIdsByUser.get(userId) ?? [],
           positions,
         ),
+        title: topRoleTitle(roles, roleIdsByUser.get(userId) ?? [], positions),
       });
     }
     return this.photoUrls.signRows(roster, (entry) => entry.user_id);

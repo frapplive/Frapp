@@ -231,6 +231,14 @@ export class MemberRosterEntryDto {
       'Color (palette or readable custom, `isPaintableRoleColor`) of the member’s highest-ranked colored role (lowest `display_order`), or null when none of their roles has one. Chat paints the author’s name in it.',
   })
   role_color: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The member's title: their highest-ranked role's name, or null for the chapter's Everyone role or no role. The same rule as `GET /v1/channels/{id}/members`.",
+  })
+  title: string | null;
 }
 
 /**
