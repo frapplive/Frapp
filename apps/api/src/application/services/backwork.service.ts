@@ -23,6 +23,7 @@ import {
   BACKWORK_DEPARTMENT_REPOSITORY,
   BACKWORK_PROFESSOR_REPOSITORY,
   BACKWORK_COURSE_REPOSITORY,
+  type BackworkAiFill,
   type BackworkCourseWrite,
   type BackworkPublishedColumns,
   type BackworkResourceFilter,
@@ -506,10 +507,7 @@ export class BackworkService {
     id: string,
     chapterId: string,
     uploaderId: string,
-    fill: {
-      fields: BackworkDraftFields;
-      outcome: NonNullable<BackworkDraftFields['ai_fill']>;
-    },
+    fill: BackworkAiFill,
   ): Promise<BackworkResource | null> {
     return this.resourceRepo.applyAiFill(id, chapterId, uploaderId, fill);
   }
@@ -548,8 +546,6 @@ export class BackworkService {
   ): Promise<BackworkResource> {
     const draft = await this.findOwnDraft(id, chapterId, uploaderId);
     if (!draft) throw new NotFoundException('Draft not found');
-    const rest: BackworkDraftFields = { ...draft.draft_fields };
-    delete rest.pages_unchecked;
     if (!replacement) {
       // Clears the one key in SQL (#5237), so an edit landing meanwhile stays.
       const [row] = await this.resourceRepo.editDraftFields(
@@ -579,9 +575,9 @@ export class BackworkService {
       });
     }
     // The new file has every box the old one had and more, so whatever an
-    // earlier fill read is stale: it may read the file again.
-    const fields: BackworkDraftFields = { ...rest };
-    delete fields.ai_fill;
+    // earlier fill read is stale: it may read the file again. The swap clears
+    // `pages_unchecked` and `ai_fill` in SQL and keeps every other key as it
+    // stands, so an edit landing meanwhile stays (#5237).
     const row = await this.resourceRepo.replaceDraftFile(
       id,
       chapterId,
@@ -589,8 +585,6 @@ export class BackworkService {
       {
         storage_path: replacement.storage_path,
         file_hash: replacement.file_hash,
-        is_redacted: true,
-        draft_fields: fields,
       },
     );
     if (!row) throw new NotFoundException('Draft not found');

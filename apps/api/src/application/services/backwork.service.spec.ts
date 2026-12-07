@@ -2086,12 +2086,9 @@ describe('BackworkService', () => {
           'draft-1',
           'ch-1',
           'user-1',
-          {
-            ...replacement,
-            is_redacted: true,
-            // The fill read the old file, so it may read the new one.
-            draft_fields: { title: 'Midterm' },
-          },
+          // Only the file: the SQL clears `pages_unchecked` and `ai_fill`
+          // from the fields as they stand (#5237).
+          replacement,
         );
         expect(mockStorageProvider.deleteFile).toHaveBeenCalledWith(
           'backwork',

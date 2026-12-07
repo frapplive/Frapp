@@ -82,7 +82,11 @@ function setup(
         _id: string,
         _chapter: string,
         _user: string,
-        fill: { fields: Record<string, unknown>; outcome: string },
+        fill: {
+          fields: Record<string, unknown>;
+          outcome: string;
+          readFrom?: Record<string, unknown>;
+        },
       ) =>
         draft({
           ...stored,
@@ -169,6 +173,8 @@ describe('BackworkFillService', () => {
       assignment_type: 'Exam',
       assignment_number: 2,
     });
+    // The write checks the course pair against the draft as read (#5237).
+    expect(fill.readFrom).toEqual({});
   });
 
   it("reads the redacted draft's stored bytes, and sends the model only their text: never the file name or the draft title", async () => {

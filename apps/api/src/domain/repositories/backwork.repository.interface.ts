@@ -43,6 +43,18 @@ export type BackworkPublishedColumns = Pick<
  * methods, which take the uploader. `findByFileHash` sees drafts so a file
  * already sitting in someone's drafts is still a duplicate.
  */
+/** An AI fill to put on a draft (#5233, merged in SQL since #5237). */
+export interface BackworkAiFill {
+  fields: BackworkDraftFields;
+  outcome: NonNullable<BackworkDraftFields['ai_fill']>;
+  /**
+   * The draft's fields as the fill read them, before the model ran. The fill
+   * chose its department and course number as a pair against these; when
+   * either has changed by the write, neither is set.
+   */
+  readFrom?: BackworkDraftFields;
+}
+
 export interface IBackworkResourceRepository {
   /** A published resource. `includeDrafts` also finds a draft, for the admin delete. */
   findById(
@@ -89,17 +101,16 @@ export interface IBackworkResourceRepository {
   /**
    * Puts an AI fill on one of the uploader's drafts, merged in SQL (#5237):
    * each of `fields` lands only where the draft still has no value, those
-   * keys join `ai_filled`, and `ai_fill` is set to `outcome`. Null when it
-   * is no longer the uploader's draft.
+   * keys join `ai_filled`, and `ai_fill` is set to `outcome`. When `readFrom`
+   * is given and the draft's department or course number has changed since
+   * it, the fill sets neither of the two. Null when it is no longer the
+   * uploader's draft.
    */
   applyAiFill(
     id: string,
     chapterId: string,
     uploaderId: string,
-    fill: {
-      fields: BackworkDraftFields;
-      outcome: NonNullable<BackworkDraftFields['ai_fill']>;
-    },
+    fill: BackworkAiFill,
   ): Promise<BackworkResource | null>;
   /**
    * Marks one of the uploader's drafts as being AI-filled, only when no other
@@ -127,19 +138,16 @@ export interface IBackworkResourceRepository {
    */
   countByStoragePath(chapterId: string, storagePath: string): Promise<number>;
   /**
-   * Points a draft at a new stored file and sets its fields, only while it is
-   * the uploader's draft. Null when it isn't.
+   * Points a draft at a new, redacted stored file and removes
+   * `pages_unchecked` and `ai_fill` from its fields as they stand in the
+   * database, leaving every other key (#5237), only while it is the
+   * uploader's draft. Null when it isn't.
    */
   replaceDraftFile(
     id: string,
     chapterId: string,
     uploaderId: string,
-    update: {
-      storage_path: string;
-      file_hash: string;
-      is_redacted: boolean;
-      draft_fields: BackworkDraftFields;
-    },
+    file: { storage_path: string; file_hash: string },
   ): Promise<BackworkResource | null>;
   /**
    * Writes the resolved columns and clears `draft_fields`, only while the row

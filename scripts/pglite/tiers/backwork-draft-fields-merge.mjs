@@ -15,7 +15,11 @@ import { db, miss } from "../harness.mjs";
 //     `ai_fill`, and the `ai_filled` keys it didn't touch;
 //   - an edit that clears a key removes it, and clearing `pages_unchecked`
 //     leaves every other key;
-//   - another uploader's draft and a published row are never written.
+//   - a fill whose department/course pair was read before the uploader
+//     changed the course sets neither half;
+//   - the pages check that swaps the file keeps an edit that landed meanwhile;
+//   - another uploader's draft, another chapter's and a published row are
+//     never written.
 //
 // Everything runs inside one transaction and is rolled back.
 console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL (#5237) ===");
@@ -27,6 +31,10 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
   const DRAFT_2 = "a5237000-0000-4000-8000-0000000000d2";
   const THEIRS = "a5237000-0000-4000-8000-0000000000d3";
   const PUBLISHED = "a5237000-0000-4000-8000-0000000000d4";
+  const ELSEWHERE = "a5237000-0000-4000-8000-0000000000d5";
+  const COURSE = "a5237000-0000-4000-8000-0000000000d6";
+  const SWAP = "a5237000-0000-4000-8000-0000000000d7";
+  const OTHER_CHAPTER = "a5237000-0000-4000-8000-00000000000d";
   const results = [];
   const check = (name, ok, detail) => results.push({ name, ok, detail });
   const fields = async (id) =>
@@ -39,11 +47,11 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
         [CHAPTER, uploader, ids, JSON.stringify(set), clear],
       )
     ).rows.map((row) => row.id);
-  const fill = async (id, values, outcome, uploader = UPLOADER) =>
+  const fill = async (id, values, outcome, uploader = UPLOADER, courseRead = null) =>
     (
       await db.query(
-        `select id from backwork_apply_ai_fill($1, $2, $3, $4::jsonb, $5)`,
-        [CHAPTER, uploader, id, JSON.stringify(values), outcome],
+        `select id from backwork_apply_ai_fill($1, $2, $3, $4::jsonb, $5, $6::jsonb)`,
+        [CHAPTER, uploader, id, JSON.stringify(values), outcome, courseRead && JSON.stringify(courseRead)],
       )
     ).rows.map((row) => row.id);
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -53,7 +61,7 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
   try {
     await db.exec(`
       begin;
-      insert into chapters (id, name, university) values ('${CHAPTER}', 'C', 'U');
+      insert into chapters (id, name, university) values ('${CHAPTER}', 'C', 'U'), ('${OTHER_CHAPTER}', 'D', 'U');
       insert into users (id, supabase_auth_id, email) values
         ('${UPLOADER}', gen_random_uuid(), 'up@example.com'),
         ('${OTHER}', gen_random_uuid(), 'other@example.com');
@@ -66,7 +74,13 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
           '{"pages_unchecked": true, "title": "Final"}'),
         ('${THEIRS}', '${CHAPTER}', '${OTHER}', null, 'c/d3.pdf', 'h3', true,
           '{"title": "Theirs"}'),
-        ('${PUBLISHED}', '${CHAPTER}', '${UPLOADER}', 'Published', 'c/d4.pdf', 'h4', true, null);
+        ('${PUBLISHED}', '${CHAPTER}', '${UPLOADER}', 'Published', 'c/d4.pdf', 'h4', true, null),
+        ('${ELSEWHERE}', '${OTHER_CHAPTER}', '${UPLOADER}', null, 'd/d5.pdf', 'h5', true,
+          '{"title": "In another chapter"}'),
+        ('${COURSE}', '${CHAPTER}', '${UPLOADER}', null, 'c/d6.pdf', 'h6', true,
+          '{"title": "Quiz", "year": null, "ai_filled": ["title"]}'),
+        ('${SWAP}', '${CHAPTER}', '${UPLOADER}', null, 'c/d7.pdf', 'h7', true,
+          '{"pages_unchecked": true, "title": "Old", "ai_fill": "filled"}');
     `);
 
     // The fill read the file while the draft had no year; the uploader types
@@ -148,17 +162,92 @@ console.log("\n=== Functional: a backwork draft's edit and AI fill merge in SQL 
       { edited, filledTheirs, filledPublished, theirsByOther },
     );
 
+    // Same uploader, same id, but the call names the other chapter: nothing.
+    const crossEdit = (
+      await db.query(
+        `select id from backwork_edit_draft_fields($1, $2, $3::uuid[], '{"title": "X"}'::jsonb, '{}'::text[])`,
+        [CHAPTER, UPLOADER, [ELSEWHERE]],
+      )
+    ).rows;
+    const crossFill = await fill(ELSEWHERE, { year: 2019 }, "filled");
+    const crossSwap = (
+      await db.query(`select id from backwork_replace_draft_file($1, $2, $3, 'x/y.pdf', 'hx')`, [
+        CHAPTER,
+        UPLOADER,
+        ELSEWHERE,
+      ])
+    ).rows;
+    check(
+      "a draft in another chapter is never written, even by its own uploader",
+      crossEdit.length === 0 &&
+        crossFill.length === 0 &&
+        crossSwap.length === 0 &&
+        same(await fields(ELSEWHERE), { title: "In another chapter" }),
+      { crossEdit, crossFill, crossSwap, elsewhere: await fields(ELSEWHERE) },
+    );
+
+    // A null counts as empty, and a second fill adds to ai_filled.
+    await fill(COURSE, { year: 2022, title: "AI" }, "filled");
+    const refilled = await fields(COURSE);
+    check(
+      "a fill sets a field stored as null and adds to the ai_filled already there",
+      refilled?.year === 2022 && refilled?.title === "Quiz" && same(refilled?.ai_filled, ["title", "year"]),
+      refilled,
+    );
+
+    // The fill chose MATH 2010 as a pair against a draft with no course; the
+    // uploader typed CHEM meanwhile. Neither half of the model's course lands.
+    await edit([COURSE], { department_code: "CHEM" }, []);
+    await fill(
+      COURSE,
+      { department_code: "MATH", course_number: "2010", semester: "Fall" },
+      "filled",
+      UPLOADER,
+      { department_code: null, course_number: null },
+    );
+    const paired = await fields(COURSE);
+    check(
+      "a fill whose course pair was read before the uploader changed the course sets neither half",
+      paired?.department_code === "CHEM" && !("course_number" in (paired ?? {})) && paired?.semester === "Fall",
+      paired,
+    );
+    await fill(COURSE, { course_number: "1010" }, "filled", UPLOADER, { department_code: "CHEM", course_number: null });
+    check(
+      "a fill whose course read still stands sets the empty half",
+      (await fields(COURSE))?.course_number === "1010",
+      await fields(COURSE),
+    );
+
+    // The pages check that added boxes swaps the file; an edit that landed
+    // after the check read the draft stays.
+    await edit([SWAP], { title: "New" }, []);
+    const swapped = (
+      await db.query(
+        `select id, storage_path, file_hash, is_redacted from backwork_replace_draft_file($1, $2, $3, 'c/d7-v2.pdf', 'h7b')`,
+        [CHAPTER, UPLOADER, SWAP],
+      )
+    ).rows;
+    check(
+      "the file swap removes pages_unchecked and ai_fill and keeps the edit that landed meanwhile",
+      swapped.length === 1 &&
+        swapped[0].storage_path === "c/d7-v2.pdf" &&
+        swapped[0].file_hash === "h7b" &&
+        swapped[0].is_redacted === true &&
+        same(await fields(SWAP), { title: "New" }),
+      { swapped, fields: await fields(SWAP) },
+    );
+
     const grants = (
       await db.query(
         `select p.proname, has_function_privilege('anon', p.oid, 'execute') as anon,
                 has_function_privilege('authenticated', p.oid, 'execute') as auth
            from pg_proc p
-          where p.proname in ('backwork_edit_draft_fields', 'backwork_apply_ai_fill')`,
+          where p.proname in ('backwork_edit_draft_fields', 'backwork_apply_ai_fill', 'backwork_replace_draft_file')`,
       )
     ).rows;
     check(
-      "neither function is callable by anon or authenticated",
-      grants.length === 2 && grants.every((row) => !row.anon && !row.auth),
+      "none of the three functions is callable by anon or authenticated",
+      grants.length === 3 && grants.every((row) => !row.anon && !row.auth),
       grants,
     );
   } catch (e) {

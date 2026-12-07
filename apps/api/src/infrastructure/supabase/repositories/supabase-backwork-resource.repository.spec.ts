@@ -394,6 +394,7 @@ describe('SupabaseBackworkResourceRepository — drafts', () => {
           p_id: THEIRS_B,
           p_fields: { title: 'Hijacked' },
           p_outcome: 'filled',
+          p_course_read: null,
         },
       },
     ]);
