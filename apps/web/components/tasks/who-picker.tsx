@@ -56,6 +56,7 @@ import {
   type WhoPerson,
   type WhoSet,
 } from "@repo/hooks/task-who-picker";
+import type { WhoReadState } from "@repo/hooks/use-who-directory";
 
 /**
  * What the picker may hand back: `any` is every kind (the board's add line
@@ -149,7 +150,7 @@ export const WhoPicker = forwardRef<HTMLButtonElement, WhoPickerProps>(
       setOpenState(next);
       if (!next && open) onClosed?.();
     };
-    const { directory, people, retry } = useWhoDirectory({
+    const { directory, people, sets, retry } = useWhoDirectory({
       enabled: open || value !== null,
     });
     const picked = whoLabel(value, directory);
@@ -237,8 +238,8 @@ export const WhoPicker = forwardRef<HTMLButtonElement, WhoPickerProps>(
             }}
             allow={allow}
             directory={directory}
-            loading={people === "loading"}
-            failed={people === "error"}
+            peopleRead={people}
+            setsRead={sets}
             onRetry={retry}
             onDone={() => {
               setOpen(false);
@@ -280,8 +281,8 @@ export function WhoPickerBody({
   onChange,
   allow,
   directory,
-  loading,
-  failed,
+  peopleRead,
+  setsRead,
   onRetry,
   onDone,
   marked,
@@ -292,8 +293,10 @@ export function WhoPickerBody({
   onChange: (next: TaskWho | null) => void;
   allow: WhoPickerAllow;
   directory: WhoDirectory;
-  loading: boolean;
-  failed: boolean;
+  /** The people's read: the members, or the roster standing in (#5502). */
+  peopleRead: WhoReadState;
+  /** The roles and groups' read, which needs the members read itself. */
+  setsRead: WhoReadState;
   onRetry: () => void;
   onDone: () => void;
   marked?: ReadonlySet<string>;
@@ -372,8 +375,14 @@ export function WhoPickerBody({
     ...allRoles(directory),
     ...directory.groups,
   ];
+  // Roles and groups count nobody without the members read, so search
+  // leaves them out rather than offer each as Nobody yet.
   const sets =
-    allow === "any" ? allSets.filter((set) => whoMatches(set.name, query)) : [];
+    allow === "any" && setsRead === "ready"
+      ? allSets.filter((set) => whoMatches(set.name, query))
+      : [];
+  const onSets = allow === "any" && tab === "sets" && !searching;
+  const read = onSets ? setsRead : peopleRead;
 
   const personRow = (person: WhoPerson, from: WhoSet | null = null) => {
     // Already on it (Add people): ticked and fixed, its note beside it.
@@ -505,16 +514,20 @@ export function WhoPickerBody({
   const hint = whoHint(value, directory);
 
   let list: ReactNode;
-  if (loading) {
+  if (read === "loading") {
     list = (
       <p className="px-3 py-4 text-sm text-muted-foreground">
         Loading members…
       </p>
     );
-  } else if (failed) {
+  } else if (read === "error") {
     list = (
       <div className="grid gap-2 px-3 py-4 text-sm text-muted-foreground">
-        <p>Couldn&apos;t load the chapter&apos;s members.</p>
+        <p>
+          {onSets
+            ? WHO_PICKER_COPY.setsFailed
+            : "Couldn't load the chapter's members."}
+        </p>
         <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
           Try again
         </Button>
