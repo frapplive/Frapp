@@ -1,3 +1,4 @@
+import { ARCHETYPE_KEYS } from "@repo/org-archetypes";
 import { z } from "zod";
 import { ChapterBrandingSchema } from "./chapter-branding";
 import { POINTS_ADJUSTMENT_MAX } from "./field-limits";
@@ -174,7 +175,8 @@ export const UpdateCustomFieldSchema = z.object({
 });
 
 export const PatchChapterConfigSchema = z.object({
-  org_archetype: z.string().optional(),
+  // Only an archetype key, as the API's `PatchChapterConfigDto` takes (#4394).
+  org_archetype: z.enum(ARCHETYPE_KEYS).optional(),
   // Zod 4: `z.record` takes (key, value). The one-arg form was Zod 3.
   enabled_modules: z.record(z.string(), z.boolean()).optional(),
   vocabulary: z.record(z.string(), z.string()).optional(),

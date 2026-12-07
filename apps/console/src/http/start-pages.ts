@@ -502,7 +502,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   if (data.refusal && !data.starts.length && !data.agents.length) return "";
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
-  // An account with no room this hour for a plan or build (its last starts are kept for Hub answers, starts.ts ANSWER_RESERVE),
+  // An account with no room this hour for a plan or build (while the Hub is on, its last starts are kept for Hub answers: starts.ts ANSWER_RESERVE),
   // at its usage limit, or not picking up starts (#7087), is offered but cannot be pressed: the start would be refused.
   const full = (account: Account) => !account.planRoom || isLimited(account, now) || isSilent(account);
   const action = `/issues/${number}/start`;

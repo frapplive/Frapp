@@ -1740,6 +1740,16 @@ export class ChatMessageDto {
   pinned_at: string | null;
 
   @ApiProperty({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    required: false,
+    description:
+      'Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id.',
+  })
+  pinned_by?: string | null;
+
+  @ApiProperty({
     enum: CHAT_MESSAGE_FLAGS,
     nullable: true,
     required: false,

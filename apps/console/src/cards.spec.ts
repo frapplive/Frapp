@@ -624,7 +624,7 @@ describe("the Inbox page", () => {
 
   it("says Needs you nowhere: the page is the Inbox, and the old address moves there", async () => {
     const { browser } = await app();
-    for (const path of ["/inbox", "/agents", "/issues", "/issues/1", "/pulls", "/roadmap", "/hub/dev", "/metrics", "/health", "/settings"]) {
+    for (const path of ["/inbox", "/agents", "/issues", "/issues/1", "/pulls", "/roadmap", "/metrics", "/health", "/settings"]) {
       const page = await browser.get(path);
       expect([path, page.status]).toEqual([path, 200]);
       expect([path, (await page.text()).toLowerCase().includes("needs you")]).toEqual([path, false]);
@@ -686,10 +686,10 @@ describe("the Inbox page", () => {
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
     // The sidebar counts only what the reader can answer: their own account's row, not the owner's card.
-    const hub = (await (await teammate?.get("/hub/dev"))?.text()) ?? "";
-    expect(textOf(hub.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Inbox");
-    expect(hub).toContain('<a class="rw" href="/inbox"><svg');
-    expect(hub).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
+    const page = (await (await teammate?.get("/issues"))?.text()) ?? "";
+    expect(textOf(page.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Inbox");
+    expect(page).toContain('<a class="rw" href="/inbox"><svg');
+    expect(page).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
   });
 
   it("answers a card in the Inbox, also from a page drawn while Home still had cards, and counts the reader's cards in the sidebar", async () => {

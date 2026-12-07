@@ -298,6 +298,15 @@ export const ARCHETYPES = Object.freeze({
   }),
 } satisfies Record<ArchetypeKey, Archetype>);
 
+/**
+ * Every archetype key, own keys of `ARCHETYPES` only (so never `toString`),
+ * and never the council marker. What a chapter's `org_archetype` may hold
+ * (#4394).
+ */
+export const ARCHETYPE_KEYS = Object.freeze(
+  Object.keys(ARCHETYPES) as [ArchetypeKey, ...ArchetypeKey[]],
+);
+
 // ─────────────────────────────────────────────────────────────────────────────
 // MODULE_CATALOG
 // Master plan module keys + prototype-specific extras.

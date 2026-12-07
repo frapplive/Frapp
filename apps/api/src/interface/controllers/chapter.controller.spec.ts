@@ -1,6 +1,10 @@
 // The chapter controller imports ChapterOnboardingService, which imports the
 // ESM-only @repo packages. Mock them so the module graph loads under jest.
 jest.mock('@repo/org-archetypes', () => ({
+  // @repo/validation builds its config schema from the real key list (#4394).
+  ARCHETYPE_KEYS: jest.requireActual<typeof import('@repo/org-archetypes')>(
+    '@repo/org-archetypes',
+  ).ARCHETYPE_KEYS,
   buildChapterConfigFromArchetype: jest.fn(() => ({
     archetype: 'ifc',
     modules: {},

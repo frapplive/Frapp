@@ -286,9 +286,10 @@ describe("an account that needs its person (#6879)", () => {
 });
 
 describe("the old Hub landing (#6948)", () => {
-  async function signedIn(items: Stored[], account = OWNER) {
+  /** `hub: true` is the console with its Hub on; left out, it is off, as the console runs while hub-switch.ts `HUB_ENABLED` is false (#7172). */
+  async function signedIn(items: Stored[], account = OWNER, hub = false) {
     const db = await copied(items);
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER] });
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER], hub });
     const browser = running.browser();
     const first = await browser.signIn(account);
     const page = async (path: string) => {
@@ -299,8 +300,8 @@ describe("the old Hub landing (#6948)", () => {
     return { db, page, first };
   }
 
-  it("is gone: signing in lands on the Hub, which is the #dev channel, with none of the landing's lists", async () => {
-    const { db, page, first } = await signedIn(TRACKER);
+  it("is gone: with the Hub on, signing in lands on the Hub, which is the #dev channel, with none of the landing's lists", async () => {
+    const { db, page, first } = await signedIn(TRACKER, OWNER, true);
     expect(first.headers.get("location")).toBe("/");
     expect((await page("/")).location).toBe("/hub");
     expect((await page("/hub")).location).toBe("/hub/dev");
@@ -312,8 +313,19 @@ describe("the old Hub landing (#6948)", () => {
     for (const absent of ["For you", "Agents now", "All of Health", "Pull requests to merge", "Back to the Hub", "Everything for you"]) expect(hub.text).not.toContain(absent);
   });
 
-  it("sends each old Show all link where that kind lives now", async () => {
-    const { page } = await signedIn(TRACKER);
+  it("is gone: with the Hub off (#7172), signing in lands on the Inbox, with none of the landing's lists", async () => {
+    const { page, first } = await signedIn(TRACKER);
+    expect(first.headers.get("location")).toBe("/");
+    expect((await page("/")).location).toBe("/inbox");
+    const inbox = await page("/inbox");
+    expect(inbox.status).toBe(200);
+    expect(inbox.html).toMatch(/<a class="rw on" href="\/inbox" aria-current="page">/);
+    // The Inbox has its own "Pull requests to merge" (#7076); the rest of the landing is nowhere.
+    for (const absent of ["Agents now", "All of Health", "Back to the Hub", "Everything for you"]) expect(inbox.text).not.toContain(absent);
+  });
+
+  it.each([false, true])("sends each old Show all link where that kind lives now (Hub on: %s)", async (hub) => {
+    const { page } = await signedIn(TRACKER, OWNER, hub);
     const expected: Record<string, string> = {
       merge: "/inbox#merge",
       agents: "/inbox#agents",
@@ -332,7 +344,7 @@ describe("the old Hub landing (#6948)", () => {
       expect((await page(`/hub?show=${kind}`)).location).toBe(where);
       expect((await page(`/?show=${kind}`)).location).toBe(where);
     }
-    expect((await page("/hub?show=<script>")).location).toBe("/hub/dev");
+    expect((await page("/hub?show=<script>")).location).toBe(hub ? "/hub/dev" : "/inbox");
   });
 
   it("counts in the Inbox only what waits on the reader alone, and draws exactly the rows it counts (#7076)", async () => {

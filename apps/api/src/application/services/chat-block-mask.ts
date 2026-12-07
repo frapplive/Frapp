@@ -126,6 +126,9 @@ function maskMessage(message: ChatMessage): MaskedChatMessage {
     metadata: {},
     is_pinned: message.is_pinned,
     pinned_at: message.pinned_at,
+    // The pin is chapter state and the pinner is not the masked sender; a
+    // blocked pinner is withheld after, by `withPinnerMasked`.
+    pinned_by: message.pinned_by ?? null,
     // A tombstone draws no flag (#3921), so none is served: the flag is a
     // label on content the blocker does not see, and an Important tint on a
     // tombstone would point at the blocked member's message.
@@ -308,12 +311,15 @@ export function maskBlockedMessages(
   return messages.map((message) =>
     withForwardMasked(
       withThreadPreviewMasked(
-        isFromBlockedSender(message.sender_id, blocked)
-          ? maskMessage(message)
-          : withFlaggerMasked(
-              redactDeletedMessage({ ...message, sender_blocked: false }),
-              blocked,
-            ),
+        withPinnerMasked(
+          isFromBlockedSender(message.sender_id, blocked)
+            ? maskMessage(message)
+            : withFlaggerMasked(
+                redactDeletedMessage({ ...message, sender_blocked: false }),
+                blocked,
+              ),
+          blocked,
+        ),
         blocked,
       ),
       blocked,
@@ -435,6 +441,25 @@ function withFlaggerMasked(
     return message;
   }
   return { ...message, flagged_by: null };
+}
+
+/**
+ * A pin a blocked member made keeps the pin and loses the pinner (#6449), by
+ * the rule {@link withFlaggerMasked} gives for a flag: the pin is chapter
+ * state, the same for every reader, and who pinned it is the blocked member's
+ * own act, so the row reads as pinned with no "Pinned by". It applies to a
+ * masked row too, whose sender is blocked but whose pinner need not be. As
+ * with the flagger, the Realtime echo and the pin and edit answers carry the
+ * raw `pinned_by`, and a client applies its own block list to the name.
+ */
+function withPinnerMasked(
+  message: MaskedChatMessage,
+  blocked: ReadonlySet<string>,
+): MaskedChatMessage {
+  if (message.pinned_by == null || !blocked.has(message.pinned_by)) {
+    return message;
+  }
+  return { ...message, pinned_by: null };
 }
 
 /**

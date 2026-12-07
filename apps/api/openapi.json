@@ -30315,7 +30315,17 @@
         "type": "object",
         "properties": {
           "org_archetype": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "ifc",
+              "npc",
+              "nphc",
+              "mgc",
+              "professional",
+              "service",
+              "honor",
+              "colony"
+            ]
           },
           "enabled_modules": {
             "type": "object",
@@ -32133,6 +32143,12 @@
             "type": "string",
             "nullable": true
           },
+          "pinned_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id."
+          },
           "flag": {
             "type": "string",
             "enum": [
@@ -32603,6 +32619,12 @@
           "pinned_at": {
             "type": "string",
             "nullable": true
+          },
+          "pinned_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id."
           },
           "flag": {
             "type": "string",
@@ -40530,6 +40552,11 @@
                 "$ref": "#/components/schemas/TaskGroupSummaryDto"
               }
             ]
+          },
+          "followed_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the tier, role or group in `followed_by` as it reads now, as task reads carry it (#5654); null when there is none, it was deleted, or the name couldn't be read."
           }
         },
         "required": [
@@ -40560,7 +40587,8 @@
           "attachments",
           "fixed_deadline",
           "created_at",
-          "photos"
+          "photos",
+          "followed_by_name"
         ]
       },
       "ShareTaskToChatDto": {

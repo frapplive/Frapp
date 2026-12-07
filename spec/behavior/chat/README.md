@@ -948,7 +948,10 @@ Reading the message still needs access to its channel.
   That list reads `GET /v1/channels/{id}/pins`, not the loaded window, so an old pin is listed.
 - A channel can have up to 50 pinned messages.
   Pinning a 51st requires unpinning an older one.
-- Pinning a message sets `is_pinned = true` and `pinned_at` on the message.
+- Pinning a message sets `is_pinned = true`, `pinned_at` and, since #6449, `pinned_by` (the member who pinned it) on the message; unpinning clears all three.
+  A pin made before `pinned_by` existed keeps it null, and a list that names the pinner draws such a pin without one.
+  A pin is chapter state, which a block counts rather than hides ([§ What a block does and does not hide](#what-a-block-does-and-does-not-hide)): a message a blocked member pinned stays pinned for the blocker, and the server withholds that pinner's id (`pinned_by: null`) on the reads that mask (the timeline, pins, search, a thread), as it does a flagger's ([§ Message flags](#message-flags)).
+  As with the flagger, the Realtime echo and the answer to a pin, unpin or edit carry the raw `pinned_by`, so a client applies its own block list to the name before it draws one.
 - Pin is the **chapter-public** elevation: the message becomes durable and prominent for everyone who can see the channel.
   Pinning is the right answer for chapter-wide important content.
 

@@ -177,14 +177,15 @@ async function desk() {
     fired.push(text);
     return Promise.resolve({ ok: true, sessionId: `session_${fired.length}`, sessionUrl: `https://claude.ai/code/session_${fired.length}` });
   };
-  const starts = createStarts({ db, fire, key: () => KEY, now: () => NOON });
+  // With the Hub on (hub-switch.ts `HUB_ENABLED` is false, #7172), so its two routes stay among the ones proven here.
+  const starts = createStarts({ hub: true, db, fire, key: () => KEY, now: () => NOON });
   await starts.setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", URL_A, TOKEN_A);
   // Its task is proven to call get_start, so an @Claude can be asked again in it.
   const tested = await starts.start({ kind: "test", issue: null, account: { githubId: OWNER.id, label: "Account A" }, by: { githubId: OWNER.id, login: OWNER.login } });
   await starts.steps(tested.id, { githubId: OWNER.id, label: "Account A" }, "tester", PROMPT_VERSION);
   const asked = await postMessage(db, { githubId: OWNER.id, login: OWNER.login }, { channel: "dev", text: "@Claude asked while the prompt was old" }, NOON);
   await markAnswer(db, asked.id, { problem: "Account A's task runs an older prompt." });
-  createCards({ db, queue: createQueue({ db, starts, now: () => NOON }), now: () => NOON });
+  createCards({ db, queue: createQueue({ hub: true, db, starts, now: () => NOON }), now: () => NOON });
   const card = { question: "Build the plan for #4?", options: [{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }], reason: "" };
   await starts.planPosted(4, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" }, card);
   const { gap } = await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "reading errors", couldGoOn: true, issue: 1 }, NOON);
@@ -201,7 +202,7 @@ async function desk() {
   );
   const waiting = Number(line[0]?.id);
 
-  running = await start({ db, now: () => NOON, copy: () => ({ webhookSecret: "secret", copy, app: github.app }), fire, startKey: () => KEY });
+  running = await start({ hub: true, db, now: () => NOON, copy: () => ({ webhookSecret: "secret", copy, app: github.app }), fire, startKey: () => KEY });
   const browser = running.browser();
   await browser.signIn(OWNER);
   const csrf = await browser.csrf();

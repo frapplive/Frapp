@@ -418,6 +418,86 @@ describe('TaskService', () => {
       );
     });
 
+    it('names who a new task is from in the create response, as reads do (#5654)', async () => {
+      mockTaskRepo.create.mockResolvedValue({
+        ...baseTask,
+        followed_by: FOLLOWER,
+      });
+      const result = await service.create({
+        chapter_id: 'ch-1',
+        title: 'Book the venue',
+        assignee_id: 'user-1',
+        followed_by: FOLLOWER,
+        created_by: 'admin-1',
+        due_date: '2099-03-15',
+      });
+      expect(result.followed_by_name).toBe('Exec board');
+    });
+
+    it("names who a group task's copies are from in the create response (#5654)", async () => {
+      mockTaskRepo.createGroup.mockResolvedValue([
+        {
+          ...baseTask,
+          id: 'c1',
+          assignee_id: 'admin-1',
+          group_id: 'g1',
+          followed_by: FOLLOWER,
+        },
+        {
+          ...baseTask,
+          id: 'c2',
+          assignee_id: 'exec-2',
+          group_id: 'g1',
+          followed_by: FOLLOWER,
+        },
+      ]);
+      const result = await service.create({
+        chapter_id: 'ch-1',
+        title: 'Plan the retreat',
+        assignee_ids: ['admin-1', 'exec-2'],
+        followed_by: FOLLOWER,
+        created_by: 'admin-1',
+        due_date: '2099-03-15',
+      });
+      expect(result.id).toBe('c1');
+      expect(result.followed_by_name).toBe('Exec board');
+    });
+
+    it('keeps the create when the name of who it is from cannot be read (#5654)', async () => {
+      mockTaskRepo.create.mockResolvedValue({
+        ...baseTask,
+        followed_by: FOLLOWER,
+      });
+      const audiences = (
+        service as unknown as { audiences: TaskAudienceService }
+      ).audiences;
+      jest
+        .spyOn(audiences, 'liveNames')
+        .mockRejectedValueOnce(new Error('read failed'));
+      const result = await service.create({
+        chapter_id: 'ch-1',
+        title: 'Book the venue',
+        assignee_id: 'user-1',
+        followed_by: FOLLOWER,
+        created_by: 'admin-1',
+        due_date: '2099-03-15',
+      });
+      expect(result.id).toBe(baseTask.id);
+      expect(result.followed_by_name).toBeNull();
+    });
+
+    it('gives a task from no one a null name in the create response', async () => {
+      mockTaskRepo.create.mockResolvedValue({ ...baseTask });
+      const result = await service.create({
+        chapter_id: 'ch-1',
+        title: 'Book the venue',
+        assignee_id: 'user-1',
+        created_by: 'admin-1',
+        due_date: '2099-03-15',
+      });
+      expect(result.followed_by_name).toBeNull();
+    });
+
     it.each([
       ['a group the creator is not in', 'user-1', FOLLOWER, "you're in"],
       [
@@ -2516,7 +2596,11 @@ describe('TaskService', () => {
         completed_at: null,
         confirmed_at: null,
       });
-      expect(result).toEqual({ ...baseTask, photos: [] });
+      expect(result).toEqual({
+        ...baseTask,
+        photos: [],
+        followed_by_name: null,
+      });
     });
 
     describe('with no due date (#5761)', () => {
@@ -2773,6 +2857,7 @@ describe('TaskService', () => {
       expect(result).toEqual({
         ...baseTask,
         photos: [],
+        followed_by_name: null,
         card_posted: false,
       });
     });
@@ -2813,6 +2898,7 @@ describe('TaskService', () => {
         expect(result).toEqual({
           ...baseTask,
           photos: [],
+          followed_by_name: null,
           card_posted: true,
         });
       });
@@ -2827,6 +2913,7 @@ describe('TaskService', () => {
         expect(result).toEqual({
           ...baseTask,
           photos: [],
+          followed_by_name: null,
           card_posted: false,
         });
       });
@@ -2843,7 +2930,11 @@ describe('TaskService', () => {
           due_date: '2099-03-15',
         });
 
-        expect(result).toEqual({ ...baseTask, photos: [] });
+        expect(result).toEqual({
+          ...baseTask,
+          photos: [],
+          followed_by_name: null,
+        });
         expect('card_posted' in result).toBe(false);
         expect(mockChatService.sendMessage).not.toHaveBeenCalled();
       });

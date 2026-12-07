@@ -184,3 +184,38 @@ describe('PatchChapterConfigDto — keys the request did not send', () => {
     ]);
   });
 });
+
+/**
+ * #4394. `org_archetype` used to take any string: the row kept it while the
+ * response described it with `ifc`'s label and modules.
+ */
+describe('PatchChapterConfigDto — org_archetype is a known archetype key (#4394)', () => {
+  const pipe = new ValidationPipe(VALIDATION_PIPE_OPTIONS);
+  const metadata: ArgumentMetadata = {
+    type: 'body',
+    metatype: PatchChapterConfigDto,
+  };
+
+  const transform = (payload: unknown) => pipe.transform(payload, metadata);
+
+  it.each(['ifc', 'nphc', 'professional', 'colony'])(
+    'accepts the archetype key %s',
+    async (key) => {
+      await expect(transform({ org_archetype: key })).resolves.toEqual(
+        expect.objectContaining({ org_archetype: key }),
+      );
+    },
+  );
+
+  it.each([
+    ['an unknown key', 'foo'],
+    ['an inherited key', 'toString'],
+    ['the council archetype, which marks a council', 'council'],
+    ['a key in the wrong case', 'IFC'],
+    ['an empty string', ''],
+  ])('rejects %s', async (_label, key) => {
+    await expect(transform({ org_archetype: key })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+  });
+});

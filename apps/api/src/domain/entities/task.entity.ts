@@ -305,7 +305,7 @@ export interface TaskView extends Task {
   /**
    * The name of the tier, role or group in `followed_by` as it reads now
    * (#5473), or null when there is none or it was deleted. Present on the
-   * list and detail reads.
+   * list and detail reads, and on the create response (#5654).
    */
   followed_by_name?: string | null;
   /**

@@ -9326,7 +9326,8 @@ export interface components {
             threshold?: number;
         };
         PatchChapterConfigDto: {
-            org_archetype?: string;
+            /** @enum {string} */
+            org_archetype?: "ifc" | "npc" | "nphc" | "mgc" | "professional" | "service" | "honor" | "colony";
             enabled_modules?: {
                 [key: string]: boolean;
             };
@@ -9992,6 +9993,11 @@ export interface components {
             is_pinned: boolean;
             pinned_at: string | null;
             /**
+             * Format: uuid
+             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id.
+             */
+            pinned_by?: string | null;
+            /**
              * @description The flag a member added after the message was sent (#3921), or null. Null on a masked row: a tombstone draws no flag.
              * @enum {string|null}
              */
@@ -10133,6 +10139,11 @@ export interface components {
             metadata: Record<string, never>;
             is_pinned: boolean;
             pinned_at: string | null;
+            /**
+             * Format: uuid
+             * @description Who pinned the message (#6449). Null when it is not pinned, on a pin made before pinners were recorded, and, on the reads that mask (the timeline, pins, search, a thread), when the viewer blocked the member who pinned it: the pin stays, the name is withheld. The answer to a pin, unpin or edit carries the raw id.
+             */
+            pinned_by?: string | null;
             /**
              * @description The flag a member added after the message was sent (#3921), or null. Null on a masked row: a tombstone draws no flag.
              * @enum {string|null}
@@ -12995,6 +13006,8 @@ export interface components {
             photos: components["schemas"]["TaskPhotoDto"][];
             /** @description On a task for everyone: its group, as task reads carry it (#4295 step 3). */
             group?: components["schemas"]["TaskGroupSummaryDto"];
+            /** @description The name of the tier, role or group in `followed_by` as it reads now, as task reads carry it (#5654); null when there is none, it was deleted, or the name couldn't be read. */
+            followed_by_name: string | null;
         };
         ShareTaskToChatDto: {
             /**

@@ -4,6 +4,7 @@ import {
   MeetingLiveRecording,
   MeetingNote,
   MeetingTemplate,
+  MeetingWithoutTranscript,
   PostedMeetingSummary,
 } from '../entities/meeting.entity';
 
@@ -98,11 +99,11 @@ export interface IMeetingRepository {
     chapterId: string,
     since: string,
     limit: number,
-  ): Promise<Meeting[]>;
+  ): Promise<MeetingWithoutTranscript[]>;
   /**
    * Posted minutes of one type for meetings held before `before`, newest
    * meeting first, at most `limit`: the few earlier minutes a draft reads
-   * (#5477).
+   * (#5477). Read without `transcript`, which no reader of them uses (#5549).
    */
   findPostedBefore(
     chapterId: string,
@@ -110,7 +111,7 @@ export interface IMeetingRepository {
     /** One type, or null for every type but Standards (#5534). */
     meetingType: MeetingType | null,
     limit: number,
-  ): Promise<Meeting[]>;
+  ): Promise<MeetingWithoutTranscript[]>;
   /**
    * Of `meetingIds`, the minutes a recording was used for: a recording row
    * that hasn't failed. A recording that went to posted minutes leaves its

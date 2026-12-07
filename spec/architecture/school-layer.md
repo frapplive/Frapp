@@ -249,7 +249,7 @@ _(Built 2026-11-24, #5933, with three differences from the sketch above.)_ **The
 
 **Keeping archetype and kind apart.** The code doesn't do this on its own, so the build must:
 - **Hide the council archetype from chapter founders.** Every client builds its archetype list from `Object.values(ARCHETYPES)`: the web wizard (`chapter-wizard.tsx`), web Settings (`settings-org-tab.tsx`) and mobile create-chapter (`create-chapter.tsx`). Those lists filter `council` out, and council creation picks it for you.
-- **Refuse archetype changes that cross kinds.** `ChapterOnboardingDto.org_archetype` is a bare `@IsString()`, and `ChapterConfigService.patchConfig` writes it. Both refuse `council` on a chapter and any chapter archetype on a council.
+- **Refuse archetype changes that cross kinds.** `ChapterOnboardingDto.org_archetype` is a bare `@IsString()` and refuses `council` on a chapter and any chapter archetype on a council. `PatchChapterConfigDto.org_archetype` takes only an `ARCHETYPES` key, so the config PATCH refuses `council` too (#4394, 2026-12-07).
 
 **Modules don't keep a council away from chapter features. Route kinds do.**
 - `enabled_modules` is deep-merged on every config patch, and `isModuleEnabled` reads a missing key as on (`packages/validation/src/index.ts`).
