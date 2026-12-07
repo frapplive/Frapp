@@ -24,6 +24,7 @@ import { Member } from '#domain/entities/member.entity';
 import {
   highestRankedRole,
   isEveryoneRole,
+  roleTitle,
   sortRolesByRank,
   tierPositionsOf,
   reservedMentionName,
@@ -211,9 +212,16 @@ export interface ChapterMemberAccess {
   /**
    * The member's highest-ranked live role (`highestRankedRole`), their title,
    * or `null` when none. Chat's member list orders readers by it; `everyone`
-   * marks the chapter's Everyone role (#4191), which no list names.
+   * marks the chapter's Everyone role (#4191), which no list names, and
+   * `title` is what the member is called by it (`roleTitle`: `null` for
+   * Everyone).
    */
-  top_role: { id: string; name: string; everyone?: true } | null;
+  top_role: {
+    id: string;
+    name: string;
+    title: string | null;
+    everyone?: true;
+  } | null;
   /**
    * The highest tier any of their roles sits in (the chapter's top tier for
    * the holder of the President's wildcard role), the heading chat's member
@@ -1694,6 +1702,7 @@ export class RbacService {
           ? {
               id: top.id,
               name: top.name,
+              title: roleTitle(top),
               ...(isEveryoneRole(top) ? { everyone: true } : {}),
             }
           : null,

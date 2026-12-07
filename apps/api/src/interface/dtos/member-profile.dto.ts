@@ -193,7 +193,8 @@ export class MemberProfileDto {
 /**
  * The chapter roster projected to display fields only — `GET /v1/members/roster`.
  *
- * Deliberately narrow: id, name, avatar, and the name's role color (#3485).
+ * Deliberately narrow: id, name, avatar, the name's role color (#3485) and
+ * the member's title (#6449).
  * Chat resolves message authors and DM titles on the client by `users.id`, and
  * {@link MemberProfileDto} would put the whole chapter's
  * `email`/`bio`/`graduation_year`/`current_city`/`current_company` on every
@@ -231,6 +232,14 @@ export class MemberRosterEntryDto {
       'Color (palette or readable custom, `isPaintableRoleColor`) of the member’s highest-ranked colored role (lowest `display_order`), or null when none of their roles has one. Chat paints the author’s name in it.',
   })
   role_color: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "The member's title: their highest-ranked role's name, or null for the chapter's Everyone role or no role. The same rule as `GET /v1/channels/{id}/members`.",
+  })
+  title: string | null;
 }
 
 /**

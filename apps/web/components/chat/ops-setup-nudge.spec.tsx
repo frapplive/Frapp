@@ -113,14 +113,14 @@ describe("OpsSetupNudge", () => {
     ).toBeInTheDocument();
   });
 
-  it("links to the module's own Settings page, focusing its switch", () => {
+  it("links to the module's own Settings page, lighting its switch", () => {
     render(<OpsSetupNudge />);
 
-    // `?module=` is what lands the officer on the row rather than at the top
-    // of the list; losing it silently degrades the click to a generic jump.
+    // `?setting=` is what lands the officer on the switch rather than at the
+    // top of the page, the way settings search opens it (#5634).
     expect(screen.getByRole("link", { name: /enable dues/i })).toHaveAttribute(
       "href",
-      "/settings?tab=dues&module=dues",
+      "/settings?tab=dues&setting=module-dues",
     );
   });
 

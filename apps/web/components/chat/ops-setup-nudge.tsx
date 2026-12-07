@@ -2,6 +2,11 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  moduleSettingId,
+  settingEntryById,
+  settingWebPath,
+} from "@repo/hooks/settings-search";
 import { X } from "lucide-react";
 import {
   useAccessibleChapters,
@@ -126,12 +131,7 @@ export function OpsSetupNudge() {
       ...(activeMembership.dismissed_ops_nudges ?? []),
       ...dismissedHere,
     ]);
-  }, [
-    canDismiss,
-    activeMembership,
-    enabledModules,
-    dismissedHere,
-  ]);
+  }, [canDismiss, activeMembership, enabledModules, dismissedHere]);
 
   if (!nudge) return null;
 
@@ -212,14 +212,11 @@ export function OpsSetupNudgeCard({
       <div className="flex shrink-0 items-center gap-1">
         <Button asChild variant="tinted" size="sm">
           {/*
-            `?tab=` opens the module's own Settings page (#4073), and `?module=`
-            tells it to focus that page's switch, so the officer lands on the
-            control this card asks them to flip — `settings-page.tsx` reads both
-            and hands the focus to `ModuleSettingsPage`.
+            The module's switch as settings search opens it (#5634): its own
+            Settings page (#4073), with `?setting=` lighting and focusing the
+            control this card asks the officer to flip.
           */}
-          <Link href={`/settings?tab=${module.key}&module=${module.key}`}>
-            Enable {label}
-          </Link>
+          <Link href={moduleSwitchHref(module.key)}>Enable {label}</Link>
         </Button>
         <button
           type="button"
@@ -245,4 +242,10 @@ export function OpsSetupNudgeCard({
       </div>
     </div>
   );
+}
+
+/** The module's page with its switch lit, as settings search opens it. */
+function moduleSwitchHref(moduleKey: string): string {
+  const entry = settingEntryById(moduleSettingId(moduleKey));
+  return (entry && settingWebPath(entry)) ?? `/settings?tab=${moduleKey}`;
 }

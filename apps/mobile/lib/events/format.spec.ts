@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { checkInOpenFor } from "@repo/hooks";
 import { CHECK_IN_GRACE_MINUTES } from "@repo/validation";
 import {
-  checkInOpenFor,
   formatCheckInOpens,
   formatCountdown,
   formatEventClock,

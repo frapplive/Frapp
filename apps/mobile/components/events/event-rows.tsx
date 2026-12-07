@@ -4,7 +4,12 @@ import {
   formatEventRowTime,
   formatPoints,
 } from "@repo/formatting";
-import { eventNowPill, useEventHue, useRequiredOfViewer } from "@repo/hooks";
+import {
+  checkInOpenFor,
+  eventNowPill,
+  useEventHue,
+  useRequiredOfViewer,
+} from "@repo/hooks";
 import {
   CHECK_IN_OPEN_LABEL,
   EVENT_PAGE_COPY,
@@ -27,7 +32,6 @@ import {
 } from "@/components/item-actions-menu";
 import { NavGlyph } from "@/components/nav-glyph";
 import { HairlineChip } from "@/components/status-chip";
-import { checkInOpenFor } from "@/lib/events/format";
 import { EventNowPill } from "@/components/now-card";
 import type { EventRow } from "@/lib/events/select";
 import { typeRole, useFrappTheme } from "@/lib/theme";

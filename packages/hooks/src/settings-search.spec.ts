@@ -130,6 +130,12 @@ describe("settings search", () => {
       isModuleEnabled: (key: string) => key !== "meetings",
     };
     expect(ids("agenda", meetingsOff)).not.toContain("minutes-sections");
+    // The template's routes take `members:view` as well (#5634).
+    const configOnly = {
+      ...MEMBER,
+      permissions: ["chapter-config:view", "chapter-config:manage"],
+    };
+    expect(ids("agenda", configOnly)).not.toContain("minutes-sections");
   });
 
   it("builds the web address that opens and lights it", () => {

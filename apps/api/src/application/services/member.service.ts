@@ -25,6 +25,7 @@ import {
   rolesAfterSave,
   tierPositionsOf,
   topRoleColor,
+  topRoleTitle,
 } from '@repo/validation';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { USER_REPOSITORY } from '#domain/repositories/user.repository.interface';
@@ -193,7 +194,8 @@ const IN_ANOTHER_CHAPTER_REFUSAL =
   'This member is also in another chapter, so only they can change their name and graduation year.';
 
 /**
- * One roster row: enough to render a name and an avatar, and nothing else.
+ * One roster row: enough to render a name, its title and an avatar, and
+ * nothing else.
  * Keyed by `user_id` rather than the membership `id` because every consumer
  * looks up by the id chat carries — `chat_messages.sender_id` and a DM
  * channel's `member_ids` are both `users.id`.
@@ -208,6 +210,13 @@ export interface MemberRosterEntry {
    * surface needs no second roles read and never sees `role_ids`.
    */
   role_color: string | null;
+  /**
+   * The member's title: their highest-ranked role's name, or `null` for the
+   * Everyone role or no role (`topRoleTitle`), the same rule as a channel's
+   * member list (`ChannelAccessService.listChannelMembers`). New message
+   * draws it under each person (#6449).
+   */
+  title: string | null;
 }
 
 /**
@@ -317,7 +326,8 @@ export class MemberService {
    * Costs the membership read plus one chunked user read per `ID_CHUNK_SIZE`
    * ids — two round trips for a chapter up to 100 members, three up to 200 —
    * and the chunks go out concurrently, so latency stays near one. The roles
-   * read that colors each entry runs beside the user read, adding no trip. Note the
+   * read that colors and titles each entry runs beside the user read, adding
+   * no trip. Note the
    * membership read is still `select('*')` and only `user_id` is used from it;
    * narrowing that is separate work.
    *
@@ -332,26 +342,26 @@ export class MemberService {
     const userIds = [...new Set(members.map((member) => member.user_id))];
     const [identities, roles, tiers] = await Promise.all([
       this.userRepo.findDisplayIdentitiesByIds(userIds),
-      // Role colors only decorate names, so a failed roles read paints every
-      // name plain rather than taking the whole roster (and with it every
-      // chat author and DM title) down.
+      // Role colors and titles only decorate names, so a failed roles read
+      // paints every name plain and untitled rather than taking the whole
+      // roster (and with it every chat author and DM title) down.
       this.roleRepo.findByChapter(chapterId).catch((error: unknown) => {
         logThrowable(
           this.logger,
           'warn',
-          `Roster role colors unavailable for chapter ${chapterId}`,
+          `Roster role colors and titles unavailable for chapter ${chapterId}`,
           error,
         );
         return [];
       }),
       // The tiers rank the roles (a role's tier before its own order), so the
-      // color is the highest-ranked role's; without them the colors fall back
-      // to `display_order` rather than failing the roster.
+      // color and the title are the highest-ranked role's; without them both
+      // fall back to `display_order` rather than failing the roster.
       this.tierRepo.findByChapter(chapterId).catch((error: unknown) => {
         logThrowable(
           this.logger,
           'warn',
-          `Roster role tiers unavailable for chapter ${chapterId}`,
+          `Roster role tiers unavailable for chapter ${chapterId}; colors and titles rank by display_order`,
           error,
         );
         return [];
@@ -381,6 +391,7 @@ export class MemberService {
           roleIdsByUser.get(userId) ?? [],
           positions,
         ),
+        title: topRoleTitle(roles, roleIdsByUser.get(userId) ?? [], positions),
       });
     }
     return this.photoUrls.signRows(roster, (entry) => entry.user_id);

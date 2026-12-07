@@ -53,11 +53,15 @@ vi.mock("@/components/shared/can", () => ({
   Can: ({
     children,
     permission,
+    allOf,
   }: {
     children: React.ReactNode;
     permission?: string;
+    allOf?: readonly string[];
   }) =>
-    !permission || mockPermissions().includes(permission) ? (
+    (allOf ?? (permission ? [permission] : [])).every((p) =>
+      mockPermissions().includes(p),
+    ) ? (
       <>{children}</>
     ) : null,
 }));
@@ -96,6 +100,7 @@ describe("semester rollover — New Member promotion (#285)", () => {
     mockRollover.mockResolvedValue({});
     permissions = [
       "chapter-config:manage",
+      "members:view",
       "semester:rollover",
       "roles:manage",
     ];
@@ -190,7 +195,11 @@ describe("semester rollover — New Member promotion (#285)", () => {
     // The API refuses promotion without roles:manage, because rewriting
     // members.role_ids chapter-wide is what that permission governs. Offering
     // the toggle anyway would hand the officer a guaranteed 403 at submit.
-    permissions = ["chapter-config:manage", "semester:rollover"];
+    permissions = [
+      "chapter-config:manage",
+      "members:view",
+      "semester:rollover",
+    ];
     render(<SettingsPage />);
 
     expect(
@@ -245,7 +254,7 @@ describe("semester rollover — New Member promotion (#285)", () => {
   // `chapter-config:view`, whose config read is refused. The promotion copy
   // must still name the chapter's own role, read from the member view.
   it("names the chapter's own role when the config read is refused", () => {
-    permissions = ["semester:rollover", "roles:manage"];
+    permissions = ["members:view", "semester:rollover", "roles:manage"];
     mockOrgConfig.mockReturnValue(
       undefined as unknown as Record<string, unknown>,
     );
@@ -271,7 +280,7 @@ describe("semester rollover — New Member promotion (#285)", () => {
   // created without onboarding's seed; the archetype's word has to come from
   // under it.
   it("names the archetype's role when the config read is refused and no word is stored", () => {
-    permissions = ["semester:rollover", "roles:manage"];
+    permissions = ["members:view", "semester:rollover", "roles:manage"];
     mockOrgConfig.mockReturnValue(
       undefined as unknown as Record<string, unknown>,
     );

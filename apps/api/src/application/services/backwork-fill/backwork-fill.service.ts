@@ -10,7 +10,10 @@ import {
   type IDocumentTextExtractor,
 } from '#domain/adapters/document-text-extractor.interface';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
-import type { BackworkResource } from '#domain/entities/backwork.entity';
+import type {
+  BackworkDraftFields,
+  BackworkResource,
+} from '#domain/entities/backwork.entity';
 import {
   BACKWORK_FILL_PROMPT_VERSION,
   BackworkFillOutputSchema,
@@ -251,6 +254,9 @@ export class BackworkFillService {
       checked.filled.length > 0 ? 'filled' : 'nothing_found',
       checked.fields,
       checked.filled,
+      // The department and course were chosen as a pair against this read;
+      // the write drops both if either changed since (#5237).
+      draft.draft_fields ?? {},
     );
   }
 
@@ -261,10 +267,12 @@ export class BackworkFillService {
     outcome: 'filled' | 'nothing_found' | 'unreadable',
     fields: Parameters<BackworkService['applyAiFill']>[3]['fields'],
     proposed: string[],
+    readFrom?: BackworkDraftFields,
   ): Promise<BackworkFillResult> {
     const draft = await this.backwork.applyAiFill(draftId, chapterId, userId, {
       fields,
       outcome,
+      ...(readFrom ? { readFrom } : {}),
     });
     // Published or deleted while the model ran.
     if (!draft) throw new NotFoundException('Draft not found');

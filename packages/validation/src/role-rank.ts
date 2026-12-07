@@ -97,6 +97,45 @@ export function highestRankedRole<T extends RankableRole>(
   return best;
 }
 
+/**
+ * A role as a member's title: its name, or `null` for the Everyone role,
+ * which every member holds and no surface names, and for no role at all.
+ */
+export function roleTitle(role: RankableRole | null): string | null {
+  return role && !isEveryoneRole(role) ? role.name : null;
+}
+
+/**
+ * The chapter's roles a member holds: `roles` narrowed to the member's
+ * `role_ids`. `role_ids` is not foreign-keyed and may hold an uppercase id,
+ * so ids are matched case-insensitively, as the API's per-member reads do
+ * (`RbacService.getChapterMemberAccess`). The one matcher the title and the
+ * name color share, so the two can't pick from different sets.
+ */
+export function heldRoles<T extends { id: string }>(
+  roles: readonly T[],
+  roleIds: readonly string[],
+): T[] {
+  if (roleIds.length === 0) return [];
+  const held = new Set(roleIds.map((id) => id.toLowerCase()));
+  return roles.filter((role) => held.has(role.id.toLowerCase()));
+}
+
+/**
+ * The title a member wears: the name of the highest-ranked role they hold
+ * ({@link highestRankedRole} of {@link heldRoles}), or `null` when that is
+ * the Everyone role or they hold none. `roles` is the chapter's roles and
+ * `roleIds` the member's `role_ids`. Without `positions` every role counts
+ * as outside the tiers.
+ */
+export function topRoleTitle(
+  roles: readonly RankableRole[],
+  roleIds: readonly string[],
+  positions: TierPositions = new Map(),
+): string | null {
+  return roleTitle(highestRankedRole(heldRoles(roles, roleIds), positions));
+}
+
 /** The fields that decide which list a role is ordered in. */
 export interface ListedRole {
   tier_id?: string | null;

@@ -431,7 +431,7 @@ describe('ChannelAccessService', () => {
         permissions: new Set(['*']),
         top_role_rank: 0,
         top_tier: { id: 't-cabinet', name: 'Cabinet', position: 1 },
-        top_role: { id: 'r-pres', name: 'President' },
+        top_role: { id: 'r-pres', name: 'President', title: 'President' },
         channel_access: WILDCARD,
       },
       {
@@ -439,7 +439,7 @@ describe('ChannelAccessService', () => {
         permissions: new Set<string>(),
         top_role_rank: 4,
         top_tier: null,
-        top_role: { id: 'r-mem', name: 'Member' },
+        top_role: { id: 'r-mem', name: 'Member', title: 'Member' },
         channel_access: MEMBER_ACCESS_HOLDER,
       },
       {
@@ -447,7 +447,7 @@ describe('ChannelAccessService', () => {
         permissions: new Set<string>(),
         top_role_rank: 2,
         top_tier: null,
-        top_role: { id: 'r-sec', name: 'Secret' },
+        top_role: { id: 'r-sec', name: 'Secret', title: 'Secret' },
         channel_access: holderOf(SECRET),
       },
       {
@@ -576,7 +576,12 @@ describe('ChannelAccessService', () => {
           permissions: new Set<string>(),
           top_role_rank: 4,
           top_tier: null,
-          top_role: { id: 'r-everyone', name: 'Everyone', everyone: true },
+          top_role: {
+            id: 'r-everyone',
+            name: 'Everyone',
+            title: null,
+            everyone: true,
+          },
           channel_access: MEMBER_ACCESS_HOLDER,
         },
       ]);

@@ -6,11 +6,13 @@ import { Check } from "lucide-react";
 import { EventsGlyph, LocationGlyph } from "../chat-glyphs";
 import {
   countCheckedIn,
+  eventCardCheckIn,
+  eventCardLiveReadId,
   eventCardRequiresViewer,
   selectOwnAttendance,
   useAttendance,
   useCurrentChapter,
-  useEvent,
+  useEventCardEvent,
   useEventCardExcuse,
   useMyAttendance,
   useMyPermissions,
@@ -28,15 +30,9 @@ import {
   CHECK_IN_MODULE_OFF_LINE,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
-  checkInOpenAt,
-  eventTakesAttendance,
   isModuleEnabled,
 } from "@repo/validation";
-import {
-  formatEventWhen,
-  formatPointsChip,
-  parseInstant,
-} from "@repo/formatting";
+import { formatEventWhen, formatPointsChip } from "@repo/formatting";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QUIET_LINK } from "@/components/ui/quiet-link";
@@ -69,9 +65,13 @@ interface EventCardProps {
  * fires the existing check-in endpoint (the server enforces the window, role
  * gate, and one-per-member uniqueness; the gating here is UX-only). The
  * request and its toasts are `useSelfCheckIn`'s, shared with the event sheet.
+ * The window is the live event's (`eventCardCheckIn`, #3766), so a card
+ * whose event moved since it was posted offers Check in when the server will
+ * take one; the card still shows the snapshot's time.
  *
- * While check-in is open the card reads the viewer's own row and the event,
- * as the phone's card does (#4136): Check in reads "Checking in…" while it
+ * While check-in is open the card reads the viewer's own row, and from a week
+ * before the card's start to a week after its end it reads the event
+ * (`useEventCardEvent`), as the phone's card does (#4136, #3766): Check in reads "Checking in…" while it
  * runs, then a disabled "Checked in" (or the officer's mark), and an event
  * that checks location says to check in from the app, and one whose check-in
  * needs an officer's code says to scan it, the event sheet's words
@@ -120,22 +120,22 @@ export function EventCard({ message, isConfirmed }: EventCardProps) {
   const eventsOff =
     chapterQuery.data !== undefined &&
     !isModuleEnabled(chapterQuery.data?.enabled_modules, "events");
-  // Only while check-in is open, the one moment they matter, so a channel of
-  // past event cards reads nothing for them.
-  const start = parseInstant(payload?.start_time);
-  const end = parseInstant(payload?.end_time);
+  // The check-in window is the live event's, not the snapshot's (#3766): an
+  // officer may have moved the event or its check-in lead since the card was
+  // posted, and the server checks the live row.
+  const eventQuery = useEventCardEvent(
+    eventCardLiveReadId(payload, new Date(now), !eventsOff),
+  );
+  const live = eventCardCheckIn(payload, eventQuery, new Date(now));
+  const windowOpen = live.windowOpen;
   // A calendar-only or time-TBD event takes no attendance (#6098): no
-  // check-in window, so no check-in, points or excuse on its card.
-  const takesAttendance = !!payload && eventTakesAttendance(payload);
-  const windowOpen =
-    takesAttendance &&
-    !!payload &&
-    !!start &&
-    !!end &&
-    checkInOpenAt(start, end, payload.check_in_opens_minutes, now);
+  // check-in window, so no check-in, points or excuse on its card. The live
+  // event's answer, so all three agree with Check in.
+  const takesAttendance = live.takesAttendance;
+  // Only while check-in is open, the one moment it matters, so a channel of
+  // past event cards reads nothing for it.
   const liveId = windowOpen && !eventsOff ? eventId : "";
   const mine = useMyAttendance(liveId);
-  const eventQuery = useEvent(liveId);
 
   if (!payload) {
     return (
@@ -150,25 +150,26 @@ export function EventCard({ message, isConfirmed }: EventCardProps) {
   // The server's window (`spec/behavior/events.md` § Check-In), above: the
   // event's lead before the start to the grace after the end. Inside it, the
   // sheet's rule for what the viewer's own check-in says.
-  const own = windowOpen
-    ? myCheckInView({
-        own: selectOwnAttendance(mine.data),
-        justCheckedIn: checkIn.checkedInEventId === payload.event_id,
-        ownLoading: mine.isPending && !pausedRead(mine),
-        start: payload.start_time,
-        end: payload.end_time,
-        opensMinutes: payload.check_in_opens_minutes,
-        // Until the event reads, a zone (or a live officer's screen, which
-        // needs the code) is unknown; offering Check in then is a sure
-        // refusal, so the card waits. A failed read
-        // stops waiting, and the server's answer explains itself.
-        zone: checkInZoneState(
-          checkInFields?.check_in_zone,
-          checkInFields?.check_in_needs_code,
-        ),
-        now: new Date(now),
-      })
-    : null;
+  const own =
+    windowOpen && live.fields
+      ? myCheckInView({
+          own: selectOwnAttendance(mine.data),
+          justCheckedIn: checkIn.checkedInEventId === payload.event_id,
+          ownLoading: mine.isPending && !pausedRead(mine),
+          start: live.fields.start_time,
+          end: live.fields.end_time,
+          opensMinutes: live.fields.check_in_opens_minutes,
+          // Until the event reads, a zone (or a live officer's screen, which
+          // needs the code) is unknown; offering Check in then is a sure
+          // refusal, so the card waits. A failed read
+          // stops waiting, and the server's answer explains itself.
+          zone: checkInZoneState(
+            checkInFields?.check_in_zone,
+            checkInFields?.check_in_needs_code,
+          ),
+          now: new Date(now),
+        })
+      : null;
   const zoneUnknown =
     windowOpen && eventQuery.data === undefined && !eventQuery.isError;
   const offerCheckIn =

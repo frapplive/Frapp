@@ -95,8 +95,10 @@ export function checkInWindowBounds(
  * Whether the event takes check-ins at `now` (epoch ms), both ends of the
  * window included, as the API's `AttendanceService` refuses only before
  * `opensAt` and after `closesAt`. The one test of "open now" for every
- * surface that only needs a yes or no: web's agenda row, its chat event card
- * and its live minutes card (2026-11-19; each held its own copy until then).
+ * surface that only needs a yes or no: web's agenda row and live minutes
+ * card, and `checkInOpenFor` in `@repo/hooks`, which both apps' chat event
+ * cards and the phone's event rows read (2026-11-19, #3766; each held its own
+ * copy until then).
  */
 export function checkInOpenAt(
   start: Date,

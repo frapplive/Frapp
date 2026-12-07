@@ -131,13 +131,16 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "The Everyone role always keeps See the full directory, so a member without a base role is never locked out.",
       "Directory search now finds every member whose profile details match, however big the chapter.",
       "Thread replies from someone you unblock show again right away, without reopening the thread.",
+      "Minutes drafts keep an action item's owner when the recording misheard their name.",
     ],
     web: [
       "An upload that stops responding now fails with Retry instead of reading Uploading forever.",
+      "Hover over a reaction in chat to see who reacted, with you listed first.",
     ],
     phone: [
       "When an app update has downloaded, tap Restart to update at the top to get it right away.",
       "Tapping a push from another of your chapters now switches to that chapter and opens it there.",
+      "A check-in code for another of your chapters now offers to switch to it, and one scanned while signed out opens after you sign in.",
     ],
   },
   {

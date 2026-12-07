@@ -404,6 +404,7 @@ export function createTermWorld(
     display_name: entry.name,
     avatar_url: null,
     role_color: null,
+    title: null,
   }));
   const members = {
     findRosterByChapter: (asked: string) =>
