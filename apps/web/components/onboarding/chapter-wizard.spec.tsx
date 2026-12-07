@@ -110,6 +110,8 @@ vi.mock("@repo/org-archetypes", async (importOriginal) => {
     orgHidesGreekLetters: actual.orgHidesGreekLetters,
     orgHidingGreekLettersIn: actual.orgHidingGreekLettersIn,
     orgMarkFieldsFor: actual.orgMarkFieldsFor,
+    // @repo/validation builds its config schema from the real key list (#4394).
+    ARCHETYPE_KEYS: actual.ARCHETYPE_KEYS,
   };
 });
 

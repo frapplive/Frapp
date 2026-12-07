@@ -199,3 +199,13 @@ POST /v1/rush/candidates the response property 'created_by' became nullable for 
 GET /v1/rush/candidates/{id} the response property 'created_by' became nullable for the status '200'
 POST /v1/rush/candidates/{id}/bid the response property 'created_by' became nullable for the status '201'
 POST /v1/rush/candidates/{id}/vote the response property 'created_by' became nullable for the status '201'
+
+# #4394 limits PATCH /v1/chapters/{id}/config's org_archetype to the archetype keys. Shipped
+# binaries send it there only from the phone's Organization type page, and only an ARCHETYPES key:
+# at cfc2b102 and fdab1ebf, apps/mobile/components/settings/chapter-type-page.tsx sends
+# chapterArchetypeSwitchPatch(key) (packages/hooks/src/chapter-tab.ts), whose org_archetype is
+# next.key of an ArchetypeKey, and both SHAs' eight keys equal the new enum. The other shipped SHAs
+# have no sender: `git grep -e org_archetype -e chapterArchetypeSwitchPatch <sha> -- apps/mobile packages/hooks/src`
+# finds only create-chapter's POST to the onboarding route and types. Renaming or removing an
+# archetype key would break those two builds' type switch, so this waiver doesn't cover that.
+PATCH /v1/chapters/{id}/config request property 'org_archetype' was restricted to a list of enum values

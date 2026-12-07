@@ -3,6 +3,7 @@ import {
   Max,
   MaxLength,
   IsEnum,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -25,6 +26,7 @@ import {
   INVOICE_AMOUNT_MAX_CENTS,
 } from '#domain/constants/field-limits';
 import { Type } from 'class-transformer';
+import { ARCHETYPE_KEYS } from '@repo/org-archetypes';
 import type { DuesCadence } from '#domain/entities/chapter-dues-config.entity';
 
 /** Matches the `accent_color` column's own validation in `chapter.dto.ts`. */
@@ -318,9 +320,16 @@ export class PatchChapterConfigDto {
    * `default_invite_role_id` is the opposite contract (#422) and must keep
    * accepting `null`. Do not copy this pattern onto that field.
    */
-  @ApiPropertyOptional()
+  /**
+   * #4394. Only a key of `ARCHETYPES`: an unknown string used to be stored
+   * as is while the response described it with `ifc`'s label and modules.
+   * The council archetype isn't one of them, since it marks a council, never
+   * a chapter (`school-layer.md` § 2.3, #5933), and this route serves
+   * chapters only.
+   */
+  @ApiPropertyOptional({ enum: ARCHETYPE_KEYS })
   @ValidateIf((_object, value) => value !== undefined)
-  @IsString()
+  @IsIn(ARCHETYPE_KEYS)
   org_archetype?: string;
 
   @ApiPropertyOptional({

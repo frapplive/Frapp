@@ -9326,7 +9326,8 @@ export interface components {
             threshold?: number;
         };
         PatchChapterConfigDto: {
-            org_archetype?: string;
+            /** @enum {string} */
+            org_archetype?: "ifc" | "npc" | "nphc" | "mgc" | "professional" | "service" | "honor" | "colony";
             enabled_modules?: {
                 [key: string]: boolean;
             };
