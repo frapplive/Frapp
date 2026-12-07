@@ -1,15 +1,10 @@
 /**
- * What one pass tells {@link CoalescingRunner} about going again.
- *
- * - `again`: work is left over, so go again with these options even if
- *   nobody asked (merged with any asks that came in meanwhile).
- * - `stop`: don't go again, even if someone asked meanwhile. Use it only
- *   where the caller has another way back to that work (the AI run worker
- *   stops at its concurrency limit, and a finishing run claims the next).
+ * What one pass tells {@link CoalescingRunner} about going again: `again`
+ * means work is left over, so go again with these options even if nobody
+ * asked (merged with any asks that came in meanwhile).
  */
 export interface PassOutcome<O> {
   again?: O;
-  stop?: boolean;
 }
 
 /**
@@ -26,8 +21,10 @@ export interface PassOutcome<O> {
  * one caller's option (the link preview sweep's reap, a later clock) can't
  * be lost to another's.
  *
- * An ask outlives a pass that throws: it is folded into the next run's
- * first pass. A pass that returns `stop` drops the asks it collided with.
+ * Nothing asked for is lost when a run ends early either. A pass that throws
+ * leaves its own options, and the asks that came in during it, for the next
+ * run's first pass; so does a run that stops at `maxPasses` with a pass
+ * still owed.
  *
  * The pass is the one handed in by the call that started the run; a call
  * that joins contributes only its options. In-process only: the database
@@ -67,13 +64,19 @@ export class CoalescingRunner<O> {
     let next: { options: O } | null = this.take(options);
     try {
       for (let n = 0; next && n < this.maxPasses; n++) {
-        const outcome = await pass(next.options);
-        if (outcome?.stop) {
-          this.asked = null;
-          break;
+        const current = next;
+        next = null;
+        try {
+          const outcome = await pass(current.options);
+          next = this.take(outcome?.again);
+        } catch (error) {
+          // Owed to the next run, with whatever was asked meanwhile.
+          this.ask(current.options);
+          throw error;
         }
-        next = this.take(outcome?.again);
       }
+      // Stopped at the cap with a pass still owed: the next run makes it.
+      if (next) this.ask(next.options);
     } finally {
       this.running = false;
     }

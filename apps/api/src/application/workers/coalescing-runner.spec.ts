@@ -69,18 +69,21 @@ describe('CoalescingRunner (#7101)', () => {
     expect(seen).toEqual([{ reap: true }, { reap: true }, { reap: false }]);
   });
 
-  it('`stop` ends the run and drops the asks it collided with', async () => {
-    const runner = new CoalescingRunner<number>({ merge: (_, a) => a });
-    const pass = jest.fn(async () => {
-      void runner.run(2, pass);
-      return { stop: true };
+  it('carries an ask made during the capped last pass to the next run', async () => {
+    const runner = new CoalescingRunner<{ reap: boolean }>({
+      merge: orReap,
+      maxPasses: 2,
     });
-    await runner.run(1, pass);
-    expect(pass).toHaveBeenCalledTimes(1);
-    // Nothing carried over: the next run starts with its own options only.
+    const seen: Array<{ reap: boolean }> = [];
+    await runner.run({ reap: false }, async (options) => {
+      seen.push(options);
+      if (seen.length === 2) void runner.run({ reap: true }, jest.fn());
+      return { again: { reap: false } };
+    });
+    expect(seen).toEqual([{ reap: false }, { reap: false }]);
     const next = jest.fn().mockResolvedValue(undefined);
-    await runner.run(5, next);
-    expect(next.mock.calls).toEqual([[5]]);
+    await runner.run({ reap: false }, next);
+    expect(next.mock.calls).toEqual([[{ reap: true }]]);
   });
 
   it('a throwing pass rejects its caller, frees the runner and keeps the asks for the next run', async () => {
@@ -96,6 +99,19 @@ describe('CoalescingRunner (#7101)', () => {
     const next = jest.fn().mockResolvedValue(undefined);
     await runner.run({ reap: false }, next);
     expect(next.mock.calls).toEqual([[{ reap: true }]]);
+  });
+
+  it("keeps a throwing pass's own options for the next run", async () => {
+    const runner = new CoalescingRunner<{ reap: boolean }>({ merge: orReap });
+    await expect(
+      runner.run({ reap: true }, () => Promise.reject(new Error('db down'))),
+    ).rejects.toThrow('db down');
+    const next = jest.fn().mockResolvedValue(undefined);
+    await runner.run({ reap: false }, next);
+    expect(next.mock.calls).toEqual([[{ reap: true }]]);
+    // Taken once, not again.
+    await runner.run({ reap: false }, next);
+    expect(next.mock.calls[1]).toEqual([{ reap: false }]);
   });
 
   it('laterDate keeps the later clock', () => {

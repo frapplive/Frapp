@@ -201,11 +201,10 @@ export class AiRunWorkerService implements OnApplicationShutdown {
     let started = 0;
     // A drain that joins one already going returns 0: the loop in progress
     // may already have found nothing, so it looks once more for this one.
+    // A rerun at the limit costs nothing: `claimUpTo` reads the queue only
+    // while a slot is free.
     await this.claims.run(now, async (at) => {
       started += await this.claimUpTo(at, kinds);
-      // At the limit a finishing run's refill claims the next, so a wake
-      // that came meanwhile needs no pass of its own.
-      return { stop: this.active.size >= AI_RUN_MAX_CONCURRENT };
     });
     return started;
   }

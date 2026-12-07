@@ -598,6 +598,44 @@ describe('AiRunWorkerService', () => {
     expect(runs.rows.every((row) => row.status === 'succeeded')).toBe(true);
   });
 
+  it('a wake during a claim loop joins it: one loop at a time, and it looks once more (#7101)', async () => {
+    registry.register(handler());
+    const w = worker();
+    const claimNext = runs.claimNext.bind(runs);
+    let inFlight = 0;
+    let most = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let first = true;
+    jest.spyOn(runs, 'claimNext').mockImplementation(async (...args) => {
+      inFlight += 1;
+      most = Math.max(most, inFlight);
+      try {
+        if (first) {
+          first = false;
+          // The first look finds nothing; the run is queued after it read.
+          const found = await claimNext(...args);
+          await gate;
+          return found;
+        }
+        return await claimNext(...args);
+      } finally {
+        inFlight -= 1;
+      }
+    });
+
+    const loop = w.drain(T0);
+    await Promise.resolve();
+    await enqueue();
+    // Joins the loop in progress instead of claiming alongside it.
+    await expect(w.drain(T0)).resolves.toBe(0);
+    release();
+    await expect(loop).resolves.toBe(1);
+    await w.idle();
+    expect(most).toBe(1);
+    expect(runs.rows.every((row) => row.status === 'succeeded')).toBe(true);
+  });
+
   describe('with AI_ENABLED off', () => {
     it('never touches the queue on a tick, a wake or a prune', async () => {
       process.env.AI_ENABLED = '';
