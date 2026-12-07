@@ -771,9 +771,25 @@ the routes below), and the Activity page draws it on web and the phone, with the
 on web ([`../ui/web-dashboard/README.md` § Activity](../ui/web-dashboard/README.md#activity)).**
 **Since #5779 (2026-11-20) a channel's links are listed in that channel's own menu, beside Pinned
 and Saved, on web and the phone, and no longer on Activity** (Paul's direction A: one home per
-question; Discord keeps a channel's links the same way). The read and every rule below are
-unchanged: the clients filter `links` to the channel (`activityChannelLinks` in `@repo/hooks`).
-So a channel set to Leave out of Activity also shows no Links in its menu.
+question; Discord keeps a channel's links the same way).
+
+**Since #5809 (2026-12-07) a channel's Links has its own read**, `GET /v1/activity/links?channel_id=`,
+because `links` on `GET /v1/activity` is a to-do list and a channel's list is a record of what it
+holds (as Discord's pins, WhatsApp's "Media, links and docs" and Slack's channel files are). It
+lists **every link still showing in the channel**, newest first, at most 100, with no 30-day window
+and whatever the chapter-wide count: the member's own, the ones they marked Done or Hidden (served
+with `state`, drawn marked "Done" or "Hidden" at the head of the row's detail, and the same
+control takes the mark back: Not done, Unhide), and links in a channel set to Leave out of
+Activity. It still leaves out links an officer removed and links from members the caller blocked,
+and needs the caller to read the channel (404 otherwise, as for a missing one). A row's unread
+dot is Activity's: the client takes it from the copy of `GET /v1/activity` it already holds, and
+the channel read serves `unread: false`. The empty state, "No sign-up links in this channel.",
+shows only when the channel holds no indexed sign-up link. The index holds messages from about
+2026-10-12 on (its backfill took 30 days of history) plus any older message edited since, so an
+older, untouched message's link is not listed. A channel set to Leave out of Activity lists its
+links like any other; its links only never carry a dot, since Activity's `links` leaves them out. The rules below describe
+Activity's `links`, which nothing draws now; the channel read shares What counts, How they are
+found, Names, Officer remove and Done and Hide.
 
 - **What counts.** An http(s) URL in a message body whose host is a sign-up host: Google Forms,
   Sheets and Docs (`docs.google.com/forms/…`, `/spreadsheets/…`, `/document/…`, with or without a
@@ -858,10 +874,12 @@ So a channel set to Leave out of Activity also shows no Links in its menu.
   (`DELETE` on the same path). Like chat's other `channels:manage` actions it is scoped to the
   chapter, not to channels the officer can read. The message itself stays in chat.
 - **Done and Hide.** Each member can mark a link Done (they filled it in) or Hide it (not chapter
-  business for them). Both are per member and clear it from their own list; they read
+  business for them). Both are per member and clear it from Activity's `links`; a channel's own
+  Links keeps the row, marked, and offers Not done or Unhide, and each Undo puts the row's
+  earlier mark back (#5809); they read
   differently because they mean different things (`PUT /v1/activity/links/{id}/state` with
   `done` or `hidden`; `DELETE` clears it). Either needs the member to read the link's channel;
   one they can't read answers 404, as a missing link does. Frapp can't see whether a member filled in an
-  outside form, so this is the only way one leaves the list (#3926 and #3927 track Frapp's own
+  outside form, so this is the only way one leaves Activity's list (#3926 and #3927 track Frapp's own
   sign-up cards and a Google Forms connection). Deleting an account deletes the member's states
   ([`data-retention.md`](data-retention.md)).

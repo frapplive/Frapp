@@ -223,6 +223,7 @@ export * from "./module-enablement";
 export * from "./module-refusal";
 export * from "./module-settings-copy";
 export * from "./name-lock";
+export * from "./name-parts";
 // The native app's identifiers, store listings and invite hand-off (#4002),
 // shared so web's invite hand-off (`AppHandoff`), the API's update-screen
 // default and the app-link files name one app. See ./native-app.
@@ -279,7 +280,11 @@ export * from "./point-category";
 export * from "./point-history";
 export * from "./profile-copy";
 export * from "./profile-correction";
+export * from "./profile-draft";
 export * from "./push-action-categories";
+// The rank rules (who reaches which role and tier), enforced by the API and
+// predicted by both apps from this one copy (#5881).
+export * from "./rank-reach";
 // Mentioning a record in chat with `+`: every kind's token and picks (#6843).
 export * from "./record-mention";
 // Event recurrence: the repeat-rule format the DTOs validate against, the

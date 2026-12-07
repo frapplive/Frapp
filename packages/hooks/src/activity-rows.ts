@@ -47,6 +47,8 @@ export type ActivityPoll = components["schemas"]["ActivityPollDto"];
 type ActivityEvent = components["schemas"]["ActivityEventDto"];
 type ActivityHours = components["schemas"]["ActivityHoursEntryDto"];
 export type ActivityLink = components["schemas"]["ActivityLinkDto"];
+/** A link in one channel's own Links list, with the member's Done or Hide (#5809). */
+export type ChannelLink = components["schemas"]["ChannelLinkDto"];
 /** A reminder the member set on a chat message (#4957). Private to them. */
 type ActivityReminder = components["schemas"]["ActivityReminderDto"];
 /** A sign-up sheet, headcount or form waiting on the member's answer (#3926). */
@@ -325,7 +327,14 @@ export type ActivityRow = RowBase &
      * the reason, the due asked for, and Approve and Decline.
      */
     | { kind: "extension"; extension: ActivityTaskExtension }
-    | { kind: "link"; link: ActivityLink }
+    | {
+        kind: "link";
+        /**
+         * In a channel's own Links list (#5809) it carries the member's
+         * `state`, Done or Hidden; Activity's own links never do.
+         */
+        link: ActivityLink & { state?: ChannelLink["state"] };
+      }
     | { kind: "card"; card: ActivityCard }
     | { kind: "reminder"; reminder: ActivityReminder }
     /** A meeting to write minutes for (#5949): Write minutes on the row. */
@@ -850,7 +859,10 @@ function eventRow(
  * with its kind leading the detail ("Google Form · Olive · #rush · Tue 3:00
  * PM"); with no name it is titled by its kind, as before.
  */
-function linkRow(link: ActivityLink, now: Date): ActivityRow {
+function linkRow(
+  link: ActivityLink & { state?: ChannelLink["state"] },
+  now: Date,
+): ActivityRow {
   const kind = activityLinkKind(link);
   const name = link.title?.trim() || null;
   return {
@@ -1115,7 +1127,7 @@ export function activityShowAllLabel(
  *
  * The member's own things are the To do list (`activityToDos`), Reminders
  * included since #5779. Links moved to the channel they were posted in
- * (`activityChannelLinks`).
+ * (`channelLinkRows`).
  */
 export function activityGroups(
   activity: Activity,
@@ -1164,22 +1176,40 @@ export function activityGroups(
 }
 
 /**
- * The sign-up links posted in one channel (#5779), for the channel's own
- * Links list, where Discord keeps them beside Pins. Activity listed every
- * channel's until then (spec § Links). It draws on Activity's read, which
- * serves only the links still open to the member (none they posted, marked
- * done or hid) and at most 25 across the chapter, so a busy chapter's list
- * can miss an older one (#5809).
+ * A channel's own Links list (#5779, #5809), where Discord keeps a channel's
+ * links beside its Pins: every link the channel holds (`useChannelLinks`),
+ * the member's own and the ones they marked Done or Hidden among them, each
+ * marked with that state at the head of its detail. Activity listed every channel's until #5779 (spec
+ * § Links). A row's unread dot is Activity's, so it is taken from Activity's
+ * read when the member has one (`activity`).
  */
-export function activityChannelLinks(
-  activity: Activity,
-  channelId: string,
+export function channelLinkRows(
+  links: readonly ChannelLink[],
   now: Date = new Date(),
+  activity?: Activity,
 ): ActivityRow[] {
-  return activity.links
-    .filter((link) => link.channel_id === channelId)
-    .map((link) => linkRow(link, now));
+  const unread = new Set(
+    (activity?.links ?? [])
+      .filter((link) => link.unread)
+      .map((link) => link.id),
+  );
+  return links.map((link) => {
+    const row = linkRow({ ...link, unread: unread.has(link.id) }, now);
+    // Said first in the detail, which every client's row draws, rather than
+    // as a badge the link rows don't draw.
+    const state = link.state ? CHANNEL_LINK_STATE_LABEL[link.state] : null;
+    return state ? { ...row, detail: `${state} · ${row.detail}` } : row;
+  });
 }
+
+/** What a channel's Links row says of the member's own Done or Hide. */
+export const CHANNEL_LINK_STATE_LABEL: Record<
+  NonNullable<ChannelLink["state"]>,
+  string
+> = {
+  done: "Done",
+  hidden: "Hidden",
+};
 
 /**
  * Tasks you assigned. From `task_items` when served (#5492): the read has

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { DISPLAY_NAME_MAX_LENGTH } from "@repo/validation";
-import { profileSaveBody, type ProfileFields } from "./profile-save-body";
+import {
+  profileSaveBody,
+  profileSaveProblem,
+  type ProfileFields,
+} from "./profile-save-body";
 
 const SAVED: ProfileFields = {
   display_name: "Ann Lee",
@@ -24,6 +28,33 @@ describe("profileSaveBody", () => {
     const set = { ...SAVED, pronouns: "she/her" };
     expect(profileSaveBody(set, { ...set, pronouns: "" })).toEqual({
       pronouns: "",
+    });
+  });
+
+  it("sends first and last name together when either changes (2026-12-07)", () => {
+    const named = { ...SAVED, first_name: "Ann", last_name: "Lee" };
+    expect(profileSaveBody(named, { ...named, last_name: " Li " })).toEqual({
+      first_name: "Ann",
+      last_name: "Li",
+    });
+    expect(profileSaveBody(named, { ...named, last_name: "" })).toEqual({
+      first_name: "Ann",
+      last_name: null,
+    });
+    expect(profileSaveBody(named, { ...named, first_name: " Ann " })).toEqual(
+      {},
+    );
+    // A form that doesn't edit the name never sends it.
+    expect(profileSaveBody(named, { major: "Economics" })).not.toHaveProperty(
+      "first_name",
+    );
+  });
+
+  it("refuses a cleared first name on the name field (2026-12-07)", () => {
+    const named = { ...SAVED, first_name: "Ann", last_name: "Lee" };
+    const draft = { ...named, first_name: "  " };
+    expect(profileSaveProblem(profileSaveBody(named, draft), draft)).toEqual({
+      field: "displayName",
     });
   });
 
@@ -93,5 +124,35 @@ describe("profileSaveBody", () => {
       birthday_year: null,
       birthday_visibility: "nobody",
     });
+  });
+});
+
+describe("profileSaveProblem — the name (#3392)", () => {
+  it("refuses a cleared name, blank or only spaces", () => {
+    for (const typed of ["", "   "]) {
+      const draft = { ...SAVED, display_name: typed };
+      expect(profileSaveProblem(profileSaveBody(SAVED, draft), draft)).toEqual({
+        field: "displayName",
+      });
+    }
+  });
+
+  it("refuses first and last names that join longer than a name may be (2026-12-07)", () => {
+    const draft = {
+      ...SAVED,
+      first_name: "a".repeat(60),
+      last_name: "b".repeat(60),
+    };
+    expect(profileSaveProblem(profileSaveBody(SAVED, draft), draft)).toEqual({
+      field: "nameTooLong",
+    });
+  });
+
+  it("doesn't block a save over a name that was never set", () => {
+    const unnamed = { ...SAVED, display_name: "" };
+    const draft = { ...unnamed, major: "History" };
+    expect(
+      profileSaveProblem(profileSaveBody(unnamed, draft), draft),
+    ).toBeNull();
   });
 });

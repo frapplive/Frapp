@@ -102,6 +102,11 @@ describe("the Now line", () => {
       [{ state: "done" }, "Closed as done", "ok", null],
       [{ live, plan: { id: 58, card: 4 }, stall: stall() }, "Shawn's agent is writing the plan, last call 1 minute ago", "run", null],
       [{ plan: { id: 58, card: 4 }, stall: stall() }, "Plan 58 waits for a yes", "wt", "card"],
+      // Answered (#7187): the line says where its build stands, and offers no card to answer.
+      [{ plan: { id: 58, card: null, standing: { kind: "queued", row: 9, place: 3 } } }, "Build queued, place 3", "wt", null],
+      [{ plan: { id: 58, card: null, standing: { kind: "held", row: 9 } } }, "Build held in the queue", "hand", null],
+      [{ plan: { id: 58, card: null, standing: { kind: "starting", row: 9 } } }, "Build starting", "run", null],
+      [{ plan: { id: 58, card: null, standing: { kind: "no_build" } } }, "Plan 58: closed, no build", "off", "start"],
       [{ stall: stall(), claimedBy: "Account B" }, "Stalled: Account B, no activity for 25 hours. Releases itself in 23 hours", "wt", "stall"],
       [{ pulls: [pull(6762, { state: "closed" })] }, "Its pull request #6762 was closed without merging. Nobody is on it", "off", "start"],
       [{ state: "in_review" }, "In review, but no pull request is linked", "wt", "start"],

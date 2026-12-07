@@ -24,7 +24,7 @@
 // SHA that either concluded `success`, or whose required CI jobs (`CI_CHECKS`)
 // have all finished green. The second arm matters because the queue merges as
 // soon as the required checks pass, which can be before the run as a whole is
-// completed (the advisory `duplicate-detection` still running, say), and the
+// completed (an advisory job still running, say), and the
 // push run's lookup lands seconds after the merge.
 //
 // Fail-safe in one direction only. Any other event, any API error and any doubt

@@ -93,6 +93,9 @@ export interface MemberProfile {
   created_at: string;
   updated_at: string;
   display_name: string;
+  /** `users.first_name` / `last_name` (2026-12-07); last is null for a one-word name. */
+  first_name: string | null;
+  last_name: string | null;
   avatar_url: string | null;
   bio: string | null;
   graduation_year: number | null;
@@ -1561,6 +1564,8 @@ export class MemberService {
       is_alumni:
         alumniRoleId !== null && member.role_ids.includes(alumniRoleId),
       display_name: user.display_name,
+      first_name: user.first_name ?? null,
+      last_name: user.last_name ?? null,
       avatar_url: user.avatar_url,
       bio: user.bio,
       graduation_year: user.graduation_year,

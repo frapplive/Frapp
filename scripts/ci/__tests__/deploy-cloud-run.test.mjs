@@ -184,7 +184,11 @@ describe("buildService", () => {
       sha: SHA.toUpperCase(),
       minInstances: 0,
       maxInstances: 1,
-      secrets: [{ id: "API_URL", version: "2" }, { id: "RENDER_GIT_COMMIT", version: "1" }],
+      secrets: [
+        { id: "API_URL", version: "2" },
+        { id: "DEPLOYED_GIT_COMMIT", version: "1" },
+        { id: "RENDER_GIT_COMMIT", version: "1" },
+      ],
       traffic: [],
     });
     assert.equal(body.invokerIamDisabled, true);
@@ -198,6 +202,7 @@ describe("buildService", () => {
     // The commit /health reports comes from the deploy, so an image from
     // before #5203 still verifies, and no secret can stand in for it.
     assert.deepEqual(container.env, [
+      { name: "DEPLOYED_GIT_COMMIT", value: SHA },
       { name: "RENDER_GIT_COMMIT", value: SHA },
       { name: "API_URL", valueSource: { secretKeyRef: { secret: "API_URL", version: "2" } } },
     ]);

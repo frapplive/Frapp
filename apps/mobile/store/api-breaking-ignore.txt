@@ -209,3 +209,11 @@ POST /v1/rush/candidates/{id}/vote the response property 'created_by' became nul
 # finds only create-chapter's POST to the onboarding route and types. Renaming or removing an
 # archetype key would break those two builds' type switch, so this waiver doesn't cover that.
 PATCH /v1/chapters/{id}/config request property 'org_archetype' was restricted to a list of enum values
+
+# #5587 removes GET /v1/documents/previews, which only web's Documents Grid called (#4647) until
+# #5576 deleted the Grid. No shipped binary calls it: `git grep -e documents/previews -e
+# useDocumentPreviews <sha> -- apps/mobile packages/hooks packages/chat-core` finds nothing at
+# any listed SHA except 5f0bd6c9, 6928a014, 0426149e, 2d929f32, fdab1ebf and cfc2b102, where it finds
+# only the hook's own definition in packages/hooks/src/use-documents.ts, which apps/mobile never
+# imports (no match under apps/mobile at any listed SHA).
+GET /v1/documents/previews api path removed without deprecation

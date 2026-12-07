@@ -252,6 +252,36 @@ export class UpdateUserDto {
   display_name?: string;
 
   @ApiPropertyOptional({
+    description:
+      "First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename.",
+    maxLength: DISPLAY_NAME_MAX_LENGTH,
+  })
+  @ValidateIf((_obj, value) => value !== undefined)
+  @Trim()
+  @IsString()
+  @IsNotEmpty({ message: BLANK_NAME_REFUSAL })
+  @MaxLength(DISPLAY_NAME_MAX_LENGTH, {
+    message: tooLongRefusal('your first name', DISPLAY_NAME_MAX_LENGTH),
+  })
+  first_name?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does.',
+    type: String,
+    nullable: true,
+    maxLength: DISPLAY_NAME_MAX_LENGTH,
+  })
+  @IsOptional()
+  @Transform(({ value }) => blankToNull(value))
+  @ValidateIf((_obj, value) => value !== null)
+  @IsString()
+  @MaxLength(DISPLAY_NAME_MAX_LENGTH, {
+    message: tooLongRefusal('your last name', DISPLAY_NAME_MAX_LENGTH),
+  })
+  last_name?: string | null;
+
+  @ApiPropertyOptional({
     description: 'An empty string clears it.',
     maxLength: USER_BIO_MAX_LENGTH,
   })

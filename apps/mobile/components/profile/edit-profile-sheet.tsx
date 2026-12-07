@@ -97,8 +97,8 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * the member changed. A field typed to the profile's value leaves the edits,
  * and on a refetch a moved field that held no change (spaces aside) follows
  * the new profile
- * (`lib/more/edit-profile.ts` `applyEdit`, `rebaseEdits`, which says how this
- * differs from the web form's `seededFrom` merge, #3392).
+ * (`lib/more/edit-profile.ts` `applyEdit`, `rebaseEdits`; the refetch rule is
+ * `keepsTypedValue` in `@repo/validation`, which web `/profile` shares, #3392).
  *
  * Dismissing, saving or cancelling drops the edits, except that a sheet closed
  * mid-save keeps them until the save settles, and a save closes only the visit
@@ -219,7 +219,9 @@ export const EditProfileSheet = forwardRef<
   const shown: ProfileDraft = {
     ...original,
     ...typed,
-    ...(nameLocked ? { displayName: original.displayName } : {}),
+    ...(nameLocked
+      ? { firstName: original.firstName, lastName: original.lastName }
+      : {}),
   };
 
   const result = profilePatch(original, shown);
@@ -408,7 +410,7 @@ export const EditProfileSheet = forwardRef<
       multiline?: boolean;
       keyboardType?: "number-pad" | "phone-pad";
       /** iOS autofill: the phone field offers the member's own number. */
-      textContentType?: "telephoneNumber";
+      textContentType?: "telephoneNumber" | "givenName" | "familyName";
       /** A quiet line under the field, replaced by its refusal when there is one. */
       hint?: string;
       autoCapitalize?: "none" | "words" | "sentences";
@@ -528,9 +530,20 @@ export const EditProfileSheet = forwardRef<
       >
         <SheetHeader title="Edit profile" onCancel={cancel} />
 
-        {field("displayName", copy.displayName.label, {
-          placeholder: copy.displayName.placeholder,
+        {/* First and last name (2026-12-07): two fields, the shown name is
+            the two joined. Locked by the chapter (#5801): read-only, with
+            who sets names under the last one. */}
+        {field("firstName", copy.firstName.label, {
+          placeholder: "",
           autoCapitalize: "words",
+          textContentType: "givenName",
+          maxLength: DISPLAY_NAME_MAX_LENGTH,
+          readOnly: nameLocked,
+        })}
+        {field("lastName", copy.lastName.label, {
+          placeholder: "",
+          autoCapitalize: "words",
+          textContentType: "familyName",
           maxLength: DISPLAY_NAME_MAX_LENGTH,
           readOnly: nameLocked,
           hint: nameLocked ? NAME_LOCK_COPY.lockedLine : undefined,

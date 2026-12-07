@@ -160,6 +160,17 @@ describe('SupabaseChatMessageLinkRepository — tenant scope', () => {
       expect(none).toEqual([]);
     });
 
+    it('reads links of any age without a since, still leaving out removed ones', async () => {
+      const rows = await harness.expectTenantScoped(CHAPTER_A, () =>
+        repo.findShowing(CHAPTER_A, {
+          channelIds: [CHANNEL_A],
+          limit: 10,
+        }),
+      );
+
+      expect(rows.map((row) => row.id)).toEqual([LINK_A, OLD_LINK_A]);
+    });
+
     it('batches a long channel list and merges newest first, at most limit', async () => {
       // 250 channel ids would be a 414 in one `in` list (#3265).
       const many = Array.from(

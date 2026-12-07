@@ -48,7 +48,12 @@ interface Drawn {
   now: Date;
   /** What was not done about one card, said on it. */
   problem?: { card: number; words: string } | undefined;
+  /** Where an answer comes back to when the card is drawn somewhere other than the Inbox: an agent's page (card-http.ts `cardBack`). */
+  back?: string | undefined;
 }
+
+/** The field that carries `back` with an answer; nothing on the Inbox, which is where an answer comes back to anyway. */
+const backField = (drawn: Drawn) => (drawn.back ? `<input type="hidden" name="back" value="${escapeHtml(drawn.back)}">` : "");
 
 /** What was not done about this card, if that is what the last press was about. */
 const problemFor = (drawn: Drawn, card: number) =>
@@ -79,11 +84,12 @@ function openCard(card: Card, drawn: Drawn): string {
     .join("");
   const problem = problemFor(drawn, card.id);
   const answers = can
-    ? post(drawn.session, action, options, ' class="cop" data-once') +
+    ? post(drawn.session, action, backField(drawn) + options, ' class="cop" data-once') +
       post(
         drawn.session,
         action,
-        `<textarea class="ta" name="text" rows="1" data-send-keys required maxlength="${ANSWER_MOST}" placeholder="Something else: your own answer" aria-label="Something else: your own answer to card ${card.id}"></textarea>` +
+        backField(drawn) +
+          `<textarea class="ta" name="text" rows="1" data-send-keys required maxlength="${ANSWER_MOST}" placeholder="Something else: your own answer" aria-label="Something else: your own answer to card ${card.id}"></textarea>` +
           `<button class="btn gh sm" type="submit">Send</button>`,
         ' class="cel" data-once',
       )
@@ -188,14 +194,14 @@ function factCard(card: Card, drawn: Drawn): string {
         : `<div class="opt off${option.recommended ? " rec" : ""}">${inner(option)}</div>`,
     )
     .join("");
-  const answers = can ? post(drawn.session, action, buttons, ' class="cop" data-once') : `<div class="cop">${buttons}</div><p class="mt">${escapeHtml(card.byLogin)}, whose account asked, or the owner answers this.</p>`;
+  const answers = can ? post(drawn.session, action, backField(drawn) + buttons, ' class="cop" data-once') : `<div class="cop">${buttons}</div><p class="mt">${escapeHtml(card.byLogin)}, whose account asked, or the owner answers this.</p>`;
   // 8. The links: the plan, the pull request, and the person's own words, each opening in place.
   const own = can
     ? `<details class="cx" id="card-own-${card.id}"><summary>Answer in your own words</summary>` +
       post(
         drawn.session,
         action,
-        `<textarea class="ta" name="text" rows="2" data-send-keys required maxlength="${ANSWER_MOST}" aria-label="Your own answer to card ${card.id}"></textarea><button class="btn gh sm" type="submit">Send</button>`,
+        `${backField(drawn)}<textarea class="ta" name="text" rows="2" data-send-keys required maxlength="${ANSWER_MOST}" aria-label="Your own answer to card ${card.id}"></textarea><button class="btn gh sm" type="submit">Send</button>`,
         ' class="cel" data-once',
       ) +
       `</details>`
@@ -220,8 +226,18 @@ function factCard(card: Card, drawn: Drawn): string {
   );
 }
 
+/** One card that waits, in the layout its plan was posted for. */
+const oneCard = (card: Card, drawn: Drawn) => (card.facts.outcome ? factCard(card, drawn) : openCard(card, drawn));
+
 /** The cards that wait, each answerable where it stands. */
-const openCards = (cards: readonly Card[], drawn: Drawn) => `<div class="cds">${cards.map((card) => (card.facts.outcome ? factCard(card, drawn) : openCard(card, drawn))).join("")}</div>`;
+const openCards = (cards: readonly Card[], drawn: Drawn) => `<div class="cds">${cards.map((card) => oneCard(card, drawn)).join("")}</div>`;
+
+/**
+ * A plan's open card as the Inbox draws it, for its agent's own page (#7187): the plan's words and the choices, so the
+ * choice can be made there. It answers through the Inbox's own route, and the answer comes back to `back`.
+ */
+export const cardSection = (card: Card, drawn: Drawn & { back: string }) =>
+  `<section class="st" id="card"><div class="sec">Waiting for an answer</div><div class="cds">${oneCard(card, drawn)}</div></section>`;
 
 /** What an answered card says of its answer, in a line. */
 function answerLine(card: Card): string {

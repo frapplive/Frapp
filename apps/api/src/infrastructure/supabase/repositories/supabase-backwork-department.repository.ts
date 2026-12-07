@@ -9,6 +9,7 @@ import type {
 import type { IBackworkDepartmentRepository } from '#domain/repositories/backwork.repository.interface';
 import { BackworkDepartment } from '#domain/entities/backwork.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllPages } from '../supabase.utils';
 
 @Injectable()
 export class SupabaseBackworkDepartmentRepository implements IBackworkDepartmentRepository {
@@ -18,13 +19,20 @@ export class SupabaseBackworkDepartmentRepository implements IBackworkDepartment
   ) {}
 
   async findByChapter(chapterId: string): Promise<BackworkDepartment[]> {
-    const { data, error } = await this.supabase
-      .from('backwork_departments')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .order('code', { ascending: true });
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    // Paged: PostgREST cuts a response at 1,000 rows with no error, and
+    // `/backwork` joins every file to this list, so a row past the cut would
+    // drop out of its search and filters (#3525). `id` makes the order total.
+    return fetchAllPages(
+      (from, to) =>
+        this.supabase
+          .from('backwork_departments')
+          .select('*')
+          .eq('chapter_id', chapterId)
+          .order('code', { ascending: true })
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
   }
 
   /**

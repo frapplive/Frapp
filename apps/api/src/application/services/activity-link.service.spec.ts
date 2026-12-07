@@ -58,17 +58,109 @@ function build() {
       .fn()
       .mockResolvedValue([{ id: OTHER, display_name: 'Other Member' }]),
   };
+  const chatBlocks = {
+    listBlockedUserIds: jest.fn().mockResolvedValue([]),
+  };
   const service = new ActivityLinkService(
     channelAccess as never,
     linkRepo,
     userRepo as never,
+    chatBlocks as never,
   );
   const list = (blockedUserIds: string[] = []) =>
     service.listFor(CHAPTER, ME, NOW, { channels: CHANNELS, blockedUserIds });
-  return { service, channelAccess, linkRepo, userRepo, list };
+  return {
+    service,
+    channelAccess,
+    linkRepo,
+    userRepo,
+    chatBlocks,
+    list,
+  };
 }
 
 describe('ActivityLinkService', () => {
+  describe('listForChannel', () => {
+    const ADS_CHANNEL = {
+      id: ADS,
+      name: 'advertising',
+      type: 'public',
+      activity_excluded: true,
+    };
+
+    it('lists every showing link in the channel, of any age, with the caller’s state', async () => {
+      const { service, channelAccess, linkRepo } = build();
+      channelAccess.assertChannelAccess.mockResolvedValue(ADS_CHANNEL);
+      linkRepo.findShowing.mockResolvedValue([
+        link({ id: 'mine', channel_id: ADS, posted_by: ME }),
+        link({ id: 'done', channel_id: ADS }),
+        link({
+          id: 'old',
+          channel_id: ADS,
+          posted_at: '2025-01-01T00:00:00.000Z',
+        }),
+      ]);
+      linkRepo.findStates.mockResolvedValue([
+        { link_id: 'done', user_id: ME, chapter_id: CHAPTER, state: 'done' },
+      ]);
+
+      const rows = await service.listForChannel(CHAPTER, ME, ADS);
+
+      // No window, no Activity exclusion: the channel's own list.
+      expect(linkRepo.findShowing).toHaveBeenCalledWith(CHAPTER, {
+        channelIds: [ADS],
+        limit: 100,
+      });
+      expect(
+        rows.map(({ id, state, channel_name }) => ({
+          id,
+          state,
+          channel_name,
+        })),
+      ).toEqual([
+        { id: 'mine', state: null, channel_name: 'advertising' },
+        { id: 'done', state: 'done', channel_name: 'advertising' },
+        { id: 'old', state: null, channel_name: 'advertising' },
+      ]);
+    });
+
+    it('leaves out links from members the caller blocked', async () => {
+      const { service, channelAccess, linkRepo, chatBlocks } = build();
+      channelAccess.assertChannelAccess.mockResolvedValue(ADS_CHANNEL);
+      chatBlocks.listBlockedUserIds.mockResolvedValue([BLOCKED]);
+      linkRepo.findShowing.mockResolvedValue([
+        link({ id: 'blocked', channel_id: ADS, posted_by: BLOCKED }),
+        link({ id: 'kept', channel_id: ADS }),
+      ]);
+
+      const rows = await service.listForChannel(CHAPTER, ME, ADS);
+
+      expect(rows.map((row) => row.id)).toEqual(['kept']);
+    });
+
+    it('answers a channel the caller can’t read as missing', async () => {
+      const { service, channelAccess, linkRepo } = build();
+      channelAccess.assertChannelAccess.mockRejectedValue(
+        new ForbiddenException(),
+      );
+
+      await expect(
+        service.listForChannel(CHAPTER, ME, ADS),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(linkRepo.findShowing).not.toHaveBeenCalled();
+    });
+
+    it('reads no states for a channel with no links', async () => {
+      const { service, channelAccess, linkRepo } = build();
+      channelAccess.assertChannelAccess.mockResolvedValue(ADS_CHANNEL);
+
+      await expect(service.listForChannel(CHAPTER, ME, ADS)).resolves.toEqual(
+        [],
+      );
+      expect(linkRepo.findStates).not.toHaveBeenCalled();
+    });
+  });
+
   describe('listFor', () => {
     it('reads only the caller’s channels that feed Activity, over the last 30 days', async () => {
       const { list, linkRepo } = build();

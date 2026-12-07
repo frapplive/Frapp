@@ -9,6 +9,7 @@ import {
   EMPTY_CHAPTER_IDENTITY,
   FOUNDED_YEAR_MIN,
   chapterIdentityBranding,
+  accentOrgNameOf,
   chapterIdentityIsValid,
   directoryMatchMarkFields,
   latestFoundedYear,
@@ -318,5 +319,24 @@ describe("directoryMatchMarkFields", () => {
         shortName: "Fiji Tau Nu",
       }),
     ).toEqual({ shortName: "Fiji Tau Nu", showGreekLetters: false });
+  });
+});
+
+describe("accentOrgNameOf (#3372)", () => {
+  it("prefers the directory's organization name over a renamed chapter's", () => {
+    expect(
+      accentOrgNameOf({ org_name: "Phi Gamma Delta", name: "FIJI at RPI" }),
+    ).toBe("Phi Gamma Delta");
+  });
+
+  it("falls back to the chapter's name without a directory row", () => {
+    expect(accentOrgNameOf({ org_name: null, name: "Sigma Chi" })).toBe(
+      "Sigma Chi",
+    );
+    expect(accentOrgNameOf({ name: "Sigma Chi" })).toBe("Sigma Chi");
+  });
+
+  it("is null with no chapter loaded", () => {
+    expect(accentOrgNameOf(undefined)).toBeNull();
   });
 });

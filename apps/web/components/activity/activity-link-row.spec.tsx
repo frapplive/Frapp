@@ -94,6 +94,62 @@ describe("ActivityLinkRow", () => {
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 
+  it("takes back a Done in a channel's Links from the same button, and says so (#5809)", async () => {
+    const user = userEvent.setup();
+    draw(false, { state: "done" });
+
+    const button = screen.getByRole("button", {
+      name: "Not done: Google Form",
+    });
+    expect(button).toHaveAttribute("aria-pressed", "true");
+    await user.click(button);
+
+    expect(writes.clear).toHaveBeenCalledWith("l1");
+    expect(writes.done).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Not done" }),
+      ),
+    );
+  });
+
+  it("unhides a hidden row from its menu, with Undo that hides it again (#5809)", async () => {
+    const user = userEvent.setup();
+    draw(false, { state: "hidden" });
+
+    await user.click(
+      screen.getByRole("button", { name: "More for Google Form" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Unhide" }));
+
+    expect(writes.clear).toHaveBeenCalledWith("l1");
+    expect(writes.hidden).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Unhidden" }),
+      ),
+    );
+    render(<>{undoFromToast()}</>);
+    await user.click(screen.getByText("Undo"));
+    expect(writes.hidden).toHaveBeenCalledWith("l1");
+  });
+
+  it("puts a hidden row's mark back when Done on it is undone (#5809)", async () => {
+    const user = userEvent.setup();
+    draw(false, { state: "hidden" });
+
+    await user.click(screen.getByRole("button", { name: "Done: Google Form" }));
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Marked done" }),
+      ),
+    );
+    render(<>{undoFromToast()}</>);
+    await user.click(screen.getByText("Undo"));
+    expect(writes.hidden).toHaveBeenCalledWith("l1");
+    expect(writes.clear).not.toHaveBeenCalled();
+  });
+
   it("draws a named link by its name, with its kind leading the detail (#4187)", () => {
     render(
       <Page
@@ -228,7 +284,12 @@ describe("ActivityLinkRow", () => {
       unread: true,
       readRef: { kind: "link", item_id: "l1" },
     } as Extract<ActivityRow, { kind: "link" }>;
-    const actions = { done: vi.fn(), hide: vi.fn(), remove: vi.fn() };
+    const actions = {
+      done: vi.fn(),
+      hide: vi.fn(),
+      remove: vi.fn(),
+      clear: vi.fn(),
+    };
     const { rerender } = render(
       <ul>
         <ActivityLinkRow

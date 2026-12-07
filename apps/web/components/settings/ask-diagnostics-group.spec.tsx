@@ -22,7 +22,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useAskStatus: () => ({
     data: state.diagnostics
-      ? { saved_until: state.diagnostics.ends_at, diagnostics: state.diagnostics }
+      ? {
+          saved_until: state.diagnostics.ends_at,
+          diagnostics: state.diagnostics,
+        }
       : null,
   }),
   useSetAskDiagnostics: () => ({ mutateAsync: state.set, isPending: false }),
@@ -61,14 +64,20 @@ describe("AskDiagnosticsGroup", () => {
     render(<AskDiagnosticsGroup />);
     const user = userEvent.setup();
     expect(screen.getByText(ASK_DIAGNOSTICS_COPY.off)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.start }));
+    await user.click(
+      screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.start }),
+    );
     expect(state.set).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(ASK_DIAGNOSTICS_COPY.confirmStartTitle);
-    await user.click(screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.cancel }));
+    await user.click(
+      screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.cancel }),
+    );
     expect(state.set).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.start }));
+    await user.click(
+      screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.start }),
+    );
     const again = await screen.findByRole("dialog");
     const confirm = Array.from(again.querySelectorAll("button")).find(
       (button) => button.textContent === ASK_DIAGNOSTICS_COPY.confirmStart,
@@ -84,9 +93,13 @@ describe("AskDiagnosticsGroup", () => {
       ends_at: "2026-11-26T12:00:00.000Z",
     };
     render(<AskDiagnosticsGroup />);
-    expect(screen.getByText("Saving until November 26, 2026.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Saving until November 26, 2026."),
+    ).toBeInTheDocument();
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.stop }));
+    await user.click(
+      screen.getByRole("button", { name: ASK_DIAGNOSTICS_COPY.stop }),
+    );
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(ASK_DIAGNOSTICS_COPY.confirmStopTitle);
     const confirm = Array.from(dialog.querySelectorAll("button")).find(

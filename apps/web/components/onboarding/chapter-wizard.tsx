@@ -401,6 +401,7 @@ export function ChapterWizard({ onComplete }: { onComplete: () => void }) {
                   onLogoChange={setLogo}
                   isManual={directoryId === null}
                   lettersHiddenBy={hiddenBy}
+                  matchedOrgName={matchedOrgName}
                   accepted={acceptedLegal}
                   onAcceptedChange={setAcceptedLegal}
                 />
@@ -708,6 +709,7 @@ function IdentityStep({
   onLogoChange,
   isManual,
   lettersHiddenBy,
+  matchedOrgName,
   accepted,
   onAcceptedChange,
 }: {
@@ -718,6 +720,12 @@ function IdentityStep({
   isManual: boolean;
   /** The organization that hides its letters (FIJI), or null. */
   lettersHiddenBy: string | null;
+  /**
+   * The organization of the directory row the officer picked, or null for
+   * manual entry: it keys the organization's colors, so editing the name
+   * field doesn't drop them (#3372).
+   */
+  matchedOrgName: string | null;
   accepted: boolean;
   onAcceptedChange: (next: boolean) => void;
 }) {
@@ -826,7 +834,7 @@ function IdentityStep({
           <Label htmlFor="wiz-color-accent">Accent color</Label>
           <AccentSwatches
             value={identity.colorAccent}
-            orgName={identity.name}
+            orgName={matchedOrgName ?? identity.name}
             onPick={(hex) => set("colorAccent", hex)}
           />
           <div className="flex items-center gap-2">

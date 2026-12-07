@@ -115,3 +115,43 @@ describe('SupabaseChapterDirectoryRepository — search query', () => {
     });
   });
 });
+
+describe('SupabaseChapterDirectoryRepository — findOrgNameById', () => {
+  // `chapter_directory` has no chapter column, so the tenant harness (which
+  // insists on a seed in both chapters) can't hold it; a recording client
+  // pins the query instead, as for `search` above.
+  function readingClient(row: { org_name: string } | null) {
+    const builder: Record<string, jest.Mock> = {};
+    builder.select = jest.fn(() => builder);
+    builder.eq = jest.fn(() => builder);
+    builder.maybeSingle = jest.fn(() =>
+      Promise.resolve({ data: row, error: null }),
+    );
+    const client = { from: jest.fn(() => builder) };
+    const repo = new SupabaseChapterDirectoryRepository(
+      client as unknown as ConstructorParameters<
+        typeof SupabaseChapterDirectoryRepository
+      >[0],
+    );
+    return { client, builder, repo };
+  }
+
+  it("reads one row's organization name by its id", async () => {
+    const { client, builder, repo } = readingClient({
+      org_name: 'Phi Gamma Delta',
+    });
+
+    await expect(repo.findOrgNameById('dir-1')).resolves.toBe(
+      'Phi Gamma Delta',
+    );
+    expect(client.from).toHaveBeenCalledWith('chapter_directory');
+    expect(builder.select).toHaveBeenCalledWith('org_name');
+    expect(builder.eq).toHaveBeenCalledWith('id', 'dir-1');
+  });
+
+  it('returns null for an id no row has', async () => {
+    const { repo } = readingClient(null);
+
+    await expect(repo.findOrgNameById('dir-missing')).resolves.toBeNull();
+  });
+});

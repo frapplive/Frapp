@@ -763,6 +763,23 @@ describe("the line that says how a write ended (#7027)", () => {
   });
 });
 
+describe("a card whose press was refused (#7187)", () => {
+  it("is brought into view, since it may be far down the page", () => {
+    const seen: string[] = [];
+    Object.defineProperty(win.HTMLElement.prototype, "scrollIntoView", { configurable: true, value(this: HTMLElement) { seen.push(this.id); } });
+    try {
+      run(page('<article class="cd" id="card-1"><h2>One</h2></article><article class="cd" id="card-2"><div role="alert">Not done</div></article>'));
+      expect(seen).toEqual(["card-2"]);
+      seen.length = 0;
+      // A card with nothing refused on it moves nothing.
+      run(page('<article class="cd" id="card-1"><h2>One</h2></article>'));
+      expect(seen).toEqual([]);
+    } finally {
+      Reflect.deleteProperty(win.HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+});
+
 describe("a page come back to with Back (#7027)", () => {
   it("gives its forms fresh one-time values, so a new press is a new write", () => {
     run(page(`<form method="post" action="/issues/6/comment"><input type="hidden" name="once" value="spent-value-spent-value"><button>Comment</button></form>`));

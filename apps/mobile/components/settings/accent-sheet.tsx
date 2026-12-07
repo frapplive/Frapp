@@ -7,7 +7,10 @@ import {
   BottomSheetView,
 } from "@gorhom/bottom-sheet";
 import { useCurrentChapter, useUpdateChapter } from "@repo/hooks";
-import { normalizeAccentInput } from "@repo/hooks/chapter-identity";
+import {
+  accentOrgNameOf,
+  normalizeAccentInput,
+} from "@repo/hooks/chapter-identity";
 import { orgColorsFor } from "@repo/org-archetypes";
 import { SignetTokens } from "@repo/theme/signet";
 import { AccentPicker } from "@/components/chapter/accent-picker";
@@ -177,10 +180,7 @@ function AccentSheetForm({
           setDraft(hex);
         }}
         onCommit={(hex) => void save(hex)}
-        // Keyed by the chapter's name, which is its organization's name when
-        // it was created from the directory. A chapter renamed since gets the
-        // presets only (#3372).
-        orgColors={orgColorsFor(chapter.name)}
+        orgColors={orgColorsFor(accentOrgNameOf(chapter))}
         disabled={updateChapter.isPending}
         inputComponent={BottomSheetTextInput}
         focusColor={accent}
