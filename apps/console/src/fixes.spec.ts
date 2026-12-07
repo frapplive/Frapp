@@ -236,7 +236,7 @@ describe("a press", () => {
       (error: unknown) => error,
     );
     expect(again).toBeInstanceOf(NotStarted);
-    expect((again as NotStarted).message).toBe("Account B's agent is already fixing conflicts and CI on #40.");
+    expect((again as NotStarted).message).toBe("Account B's agent is already fixing conflicts and checks on #40.");
     expect(fired).toHaveLength(1);
   });
 

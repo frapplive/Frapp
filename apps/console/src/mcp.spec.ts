@@ -659,7 +659,7 @@ describe("the tools", () => {
     const { client } = await connected();
 
     const pulls = (await call(client, "list_pulls")).value as Record<string, { number: number; merging: Record<string, unknown> | null }[]>;
-    expect(pulls.ready).toMatchObject([
+    expect(pulls.ready_to_merge).toMatchObject([
       {
         number: 40,
         title: "Sign-in, the page",
@@ -673,8 +673,9 @@ describe("the tools", () => {
     expect(pulls.merge_queue).toEqual([]);
     expect(pulls.needs_fix).toMatchObject([
       { number: 41, merging: { state: "needs_fix", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
-      { number: 43, merging: null },
     ]);
+    // One never read from GitHub only waits: it is open, with nothing known of its way to a merge.
+    expect(pulls.open).toMatchObject([{ number: 43, merging: null }]);
     // A draft has its facts and no verdict.
     expect(pulls.drafts).toMatchObject([{ number: 42, merging: { checks: { passed: 30 } } }]);
     expect(pulls.drafts?.[0]?.merging).not.toHaveProperty("state");

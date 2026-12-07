@@ -18,8 +18,6 @@ import { STARTS_AN_HOUR } from "./starts.js";
 /** The stuck rule's times as stored (facts.ts `FlagTimes` says what each is). */
 export type StallSettings = FlagTimes;
 
-// The flag time's default is facts.ts's, where the stuck rule reads it.
-export { DEFAULT_FLAG_HOURS };
 export const DEFAULT_RELEASE_HOURS = 12;
 /** The shortest and longest a person may set either time to. */
 export const HOURS_LEAST = 1;

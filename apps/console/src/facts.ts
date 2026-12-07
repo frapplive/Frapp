@@ -253,7 +253,7 @@ export const planApproved = (plan: { state: string; decidedAt: unknown }) => pla
 // ── Fixes and Stuck ──────────────────────────────────────────────────────────
 
 /** The jobs a fix start does on a pull request (#7052), as the start queue stores them. */
-export const FIX_JOBS = ["fix_conflicts", "fix_ci", "fix_both"] as const;
+const FIX_JOBS = ["fix_conflicts", "fix_ci", "fix_both"] as const;
 export type FixJob = (typeof FIX_JOBS)[number];
 
 export const isFixJob = (value: unknown): value is FixJob => typeof value === "string" && (FIX_JOBS as readonly string[]).includes(value);
@@ -296,7 +296,7 @@ export type StuckFix = (typeof STUCK_FIXES)[number];
 export const FIX_WORD: Record<StuckFix, string> = { fix_conflicts: "Fix conflicts", fix_checks: "Fix checks", restart: "Restart", give_back: "Give back" };
 
 /** The fix a job is: a conflict, with or without failed checks, is fixed first. */
-export const fixOfJob = (job: FixJob): StuckFix => (job === "fix_ci" ? "fix_checks" : "fix_conflicts");
+const fixOfJob = (job: FixJob): StuckFix => (job === "fix_ci" ? "fix_checks" : "fix_conflicts");
 
 /** The two times of the stuck rule and when it arrived (settings.ts reads them). */
 export interface FlagTimes {
@@ -403,9 +403,7 @@ export const SESSION_STATES = ["waiting_on_you", "working", "stuck", "finished"]
 export type SessionState = (typeof SESSION_STATES)[number];
 
 /** How a finished build ended: with a pull request, or without one and why. */
-export type BuildEnd = { kind: "pull_request"; number: number } | { kind: "ended_without_pull"; reason: string };
-
-export const BUILD_END_WORD: Record<BuildEnd["kind"], string> = { pull_request: "Pull request opened", ended_without_pull: "Ended without a pull request" };
+type BuildEnd = { kind: "pull_request"; number: number } | { kind: "ended_without_pull"; reason: string };
 
 export interface StateSentence {
   words: string;
@@ -456,7 +454,7 @@ const isOpenPull = (pull: PullAt | null) => pull?.state === "open" || pull?.stat
 const firstLine = (text: string) => text.split("\n")[0]?.trim() ?? "";
 
 /** "no call for 40 minutes", "no call for 3 hours": how long a session that says it is working has been silent. */
-export function silentFor(lastSeenAt: Date, now: Date): string {
+function silentFor(lastSeenAt: Date, now: Date): string {
   const minutes = Math.max(0, Math.floor((now.getTime() - lastSeenAt.getTime()) / 60_000));
   if (minutes < 120) return `no call for ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
   return `no call for ${Math.floor(minutes / 60)} hours`;
@@ -575,7 +573,7 @@ export interface AccountFacts {
 }
 
 /** Every way an account can need its person (#6879), in the order setting one up meets them. */
-export const ACCOUNT_FLAGS = ["no_address", "signed_out", "start_refused", "silent", "prompt"] as const;
+const ACCOUNT_FLAGS = ["no_address", "signed_out", "start_refused", "silent", "prompt"] as const;
 export type AccountFlagKind = (typeof ACCOUNT_FLAGS)[number];
 
 /** True once a start made since the address was stored reported this version of the saved prompt or a higher one (#6986). */

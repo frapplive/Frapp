@@ -278,7 +278,7 @@ const TRACKER: Tool[] = [
     name: "list_pulls",
     title: "Read the pull requests",
     description:
-      "The open pull requests by where they stand: ready_to_merge (green, review-clean, not in the merge queue), merge_queue, needs_fix (with why: failed checks by name, a conflict, changes asked for; `fix` when it is stuck, which is one with a conflict or failed checks and nobody on it), open (it only waits: checks still running or not started, a stack below it) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
+      "The open pull requests by where they stand (each group's key is its state, with underscores): ready to merge (green, review-clean, not in the merge queue), in the merge queue, needs a fix (with why: failed checks by name, a conflict, changes asked for; `fix` when it is stuck, which is one with a conflict or failed checks and nobody on it), open (it only waits: checks still running or not started, a stack below it) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
     writes: false,
     input: {},
     async run(context) {
@@ -325,7 +325,7 @@ const TRACKER: Tool[] = [
     name: "get_issue",
     title: "Read an issue or pull request",
     description:
-      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: its state (ready_to_merge, merge_queue, needs_fix, open, draft) and why it is not ready, its checks with the failed ones by name, its review, whether it conflicts, and its `fix` when it is stuck. A stuck issue has `stuck_since`, `stuck_last_by` and its `fix`, and one released back to the board has `released_at`.",
+      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: its state as list_pulls names it (ready to merge, in the merge queue, needs a fix, open) and why it is not ready, its checks with the failed ones by name, its review, whether it conflicts, and its `fix` when it is stuck. A stuck issue has `stuck_since`, `stuck_last_by` and its `fix`, and one released back to the board has `released_at`.",
     writes: false,
     input: {
       number: { ...NUMBER, description: "The issue's or pull request's number." },

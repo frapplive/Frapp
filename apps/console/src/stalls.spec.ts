@@ -603,6 +603,53 @@ describe("the Stuck page", () => {
     expect(shown.headers.get("location")).toBe("/inbox/stalls");
   });
 
+  it("counts a pull request with a conflict or failed checks and nobody on it: the tile, its epic's chip and the page's rows are one list (#7175)", async () => {
+    const { db, items } = await seeded();
+    // The team's own pull requests (their author has a connection here): one closing an issue under the active epic, one closing nothing,
+    // one an agent is live on, and one with changes asked for, which is a person's call.
+    const teamPull = (number: number, body: string) => issue(number, { title: `Team pull ${number}`, body, pull_request: { merged_at: null }, user: { login: OWNER.login }, updated_at: QUIET.toISOString() });
+    const more = [teamPull(401, "Fixes #102"), teamPull(402, "No issue"), teamPull(403, "Fixes #102"), teamPull(404, "Fixes #102")];
+    await storeItems(db, more, QUIET);
+    await held(db, 401, "claude/red", { failed: 1 });
+    await held(db, 402, "claude/loose", { failed: 1 });
+    await held(db, 403, "claude/being-fixed", { failed: 1 });
+    await held(db, 404, "claude/asked", { failed: 1 });
+    await db.query("update console.github_pulls set review = 'changes_requested' where number = 404");
+    await session(db, "Account E", 403, after(4), "working", "claude/being-fixed");
+
+    const stuck = await stuckNow(db, after(4));
+    expect(stuck.map((item) => [item.kind, item.number, item.fix])).toEqual([
+      ["claim", 101, "restart"],
+      ["claim", 201, "restart"],
+      ["claim", 300, "restart"],
+      ["claim", 111, "restart"],
+      ["pull", 401, "fix_checks"],
+      ["pull", 402, "fix_checks"],
+    ]);
+    const map = await roadmap(db, after(4), { all: true });
+    expect(map.tiles.stuck).toBe(stuck.length);
+    // The epic's chip: its two claims and the one stuck pull request closing an issue under it.
+    expect(map.active.find((epic) => epic.number === 100)?.stuck).toBe(3);
+    expect(await stuckNow(db, after(4), await underEpic(db, 100))).toHaveLength(3);
+
+    const { browser } = await browserOn(db, [...items, ...more]);
+    const html = await (await browser.get("/inbox/stalls")).text();
+    const rows = [...html.matchAll(/id="(?:stall|pull)-(\d+)"/g)].map((found) => Number(found[1]));
+    expect(rows).toHaveLength(map.tiles.stuck);
+    // A pull request's row: one symbol, its title opening it (where its Fix button is), why, and its fix as words, with no button of its own.
+    const row = /<div class="r t top" id="pull-401">[\s\S]*?<\/div><\/div><\/div>/.exec(html)?.[0] ?? "";
+    expect(row.match(/class="s [a-z]+"/g)).toEqual(['class="s bad"']);
+    expect(row).toContain('<a class="tt el" href="/pulls/401">Team pull 401</a>');
+    expect(textOf(row)).toContain("Pull request #401 · 1 of 30 checks failed · No activity for 4 hours · Next: Fix checks");
+    expect(row).not.toContain("<button");
+    // A claim's row says its fix too.
+    expect(textOf(html)).toContain("#101 · Account A · No activity for 4 hours · Next: Restart");
+    expect(textOf(await (await browser.get("/roadmap")).text())).toContain(`${stuck.length} Stuck See`);
+    const cut = await (await browser.get("/inbox/stalls?epic=100")).text();
+    expect([...cut.matchAll(/id="(?:stall|pull)-(\d+)"/g)].map((found) => Number(found[1])).sort()).toEqual([101, 111, 401]);
+    expect(await browser.get("/pulls/401").then((response) => response.status)).toBe(200);
+  });
+
   it("draws a row with one status symbol and its press in the trailing slot, and says so when nothing is stuck", async () => {
     const { db, items } = await seeded();
     const { browser } = await browserOn(db, items);
