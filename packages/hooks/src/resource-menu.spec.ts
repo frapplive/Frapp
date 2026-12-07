@@ -30,6 +30,9 @@ const OFFICER: ResourceViewer = {
 
 const labels = (rows: { label: string }[]) => rows.map((row) => row.label);
 
+/** Somewhere else the member may put a file, so a move has a destination. */
+const ELSEWHERE = folderRow("Flyers", { my_level: "edit", my_can_add: true });
+
 describe("fileMenu, as R4Menus draws each one", () => {
   it("a file from Google Drive, for an officer who manages its folder", () => {
     const folder = driveFolder("Drive / Chapter-Wide", {
@@ -57,7 +60,11 @@ describe("fileMenu, as R4Menus draws each one", () => {
   it("a file uploaded to Frapp, for whoever can manage its folder", () => {
     const folder = folderRow("Rush", { my_level: "manage", my_can_add: true });
     const doc = documentRow("Flyer", { folder: "Rush" });
-    const rows = fileMenu(doc, { folder, folders: [folder], viewer: MEMBER });
+    const rows = fileMenu(doc, {
+      folder,
+      folders: [folder, ELSEWHERE],
+      viewer: MEMBER,
+    });
     expect(labels(rows)).toEqual([
       "Open",
       "Download",
@@ -106,8 +113,11 @@ describe("fileMenu, by level (R4Levels)", () => {
 
   it("Can edit renames, moves, deletes and uploads a new version of anyone's file, but doesn't pin or set who sees it", () => {
     const folder = folderRow("Rush", { my_level: "edit", my_can_add: true });
+    const other = folderRow("Flyers", { my_level: "edit", my_can_add: true });
     expect(
-      labels(fileMenu(upload, { folder, folders: [folder], viewer: MEMBER })),
+      labels(
+        fileMenu(upload, { folder, folders: [folder, other], viewer: MEMBER }),
+      ),
     ).toEqual([
       "Open",
       "Download",
@@ -134,6 +144,19 @@ describe("fileMenu, by level (R4Levels)", () => {
       "Move",
       "Who can see",
     ]);
+  });
+
+  it("offers no Move to someone whose level is in this folder alone: the file has nowhere they may put it", () => {
+    const folder = folderRow("Rush", { my_level: "edit", my_can_add: true });
+    const closed = folderRow("Exec");
+    const rows = (viewer: ResourceViewer) =>
+      labels(fileMenu(upload, { folder, folders: [folder, closed], viewer }));
+    expect(rows(MEMBER)).not.toContain("Move");
+    expect(rows(MEMBER)).toContain("Rename");
+    // Upload documents adds a file at the top level, so there is somewhere.
+    expect(rows({ ...MEMBER, uploads: true })).toContain("Move");
+    // Its uploader needs only to see where it goes.
+    expect(rows(UPLOADER)).toContain("Move");
   });
 
   it("offers no Move until the member's folders load, or out of a folder they can't see", () => {
@@ -192,7 +215,13 @@ describe("fileMenu, by level (R4Levels)", () => {
       drive_url: "https://docs.google.com/spreadsheets/d/1/edit",
     });
     expect(
-      labels(fileMenu(linked, { folder, folders: [folder], viewer: MEMBER })),
+      labels(
+        fileMenu(linked, {
+          folder,
+          folders: [folder, ELSEWHERE],
+          viewer: MEMBER,
+        }),
+      ),
     ).toEqual([
       "Open",
       "Open in Google Drive",
@@ -222,7 +251,13 @@ describe("fileMenu, by level (R4Levels)", () => {
       labels(fileMenu(minutes, { folder, folders: [folder], viewer: OFFICER })),
     ).toEqual(["Open", "Copy link", "Move", "Pin for the chapter"]);
     expect(
-      labels(fileMenu(minutes, { folder, folders: [folder], viewer: MEMBER })),
+      labels(
+        fileMenu(minutes, {
+          folder,
+          folders: [folder, ELSEWHERE],
+          viewer: MEMBER,
+        }),
+      ),
     ).toEqual(["Open", "Copy link", "Move", "Pin for the chapter"]);
   });
 });

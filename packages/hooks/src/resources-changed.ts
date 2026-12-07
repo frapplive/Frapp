@@ -158,10 +158,13 @@ export function changedLately<
           },
           time: newest.time,
         });
+        start = end;
       } else {
-        for (const recent of run) single(recent);
+        // Only the newest steps out: the next file may lead a burst that
+        // this one was too far ahead of to join.
+        single(newest);
+        start += 1;
       }
-      start = end;
     }
   }
 

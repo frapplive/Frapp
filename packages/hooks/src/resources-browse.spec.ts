@@ -163,6 +163,32 @@ describe("buildResourceIndex", () => {
     });
   });
 
+  it("keys each … row by the folder it sits in, and calls it limited only when all of it is", () => {
+    const rush = folderRow("Rush");
+    const house = folderRow("House");
+    const folders = [
+      rush,
+      folderRow("Rush / … / Flyers", { who_can_see: ["tier:officers"] }),
+      folderRow("Rush / … / Bids"),
+      house,
+      folderRow("House / … / Leases", { who_can_see: ["tier:officers"] }),
+    ];
+    const index = buildResourceIndex(folders, []);
+    const [inRush, inHouse] = [
+      index.folders[0]!.folders[0]!,
+      index.folders[1]!.folders[0]!,
+    ];
+    expect([inRush.key, inHouse.key]).toEqual([
+      `gap:${rush.id}`,
+      `gap:${house.id}`,
+    ]);
+    expect(index.byKey.get(inRush.key)).toBe(inRush);
+    expect(index.byKey.get(inHouse.key)).toBe(inHouse);
+    // One open folder inside makes the row open; all limited makes it limited.
+    expect(inRush.facts.limited).toBe(false);
+    expect(inHouse.facts.limited).toBe(true);
+  });
+
   it("sorts a folder's files by name, numbers by value", () => {
     const { index } = library();
     const exams = index.folders[2]!.folders[0]!.folders[0]!;
@@ -181,6 +207,53 @@ describe("buildResourceIndex", () => {
     expect(index.wrapper).toBeNull();
     expect(index.folders.map((place) => place.label)).toEqual([
       "Northfield Drive / Rush",
+    ]);
+  });
+
+  it("groups shortened folders under a Drive folder whose name sync cut to 40 characters", () => {
+    const drive = "Alpha Beta Gamma Chapter Shared Drive Files";
+    const head = drive.slice(0, 40).trim();
+    const flyers = driveFolder(`${head} / … / 2025 / Flyers`);
+    const folders = [
+      driveFolder(drive),
+      driveFolder(`${drive} / Rush`),
+      driveFolder(`${head} / … / 2025`),
+      flyers,
+    ];
+    const doc = driveCopy("Flyer", flyers.name, "2026-01-01T00:00:00Z");
+    const index = buildResourceIndex(folders, [doc]);
+
+    expect(index.wrapper).toBe(folders[0]);
+    expect(index.folders.map((place) => place.label)).toEqual(["Rush", "…"]);
+    const gap = index.folders[1]!;
+    expect(gap.folders.map((place) => place.label)).toEqual(["2025"]);
+    // The place holds the folder as the API named it, so its files find it.
+    const place = gap.folders[0]!.folders[0]!;
+    expect(place.folder).toBe(flyers);
+    expect(place.files).toEqual([doc]);
+    expect(resourceWhere(index, doc)).toBe("… / 2025 / Flyers");
+  });
+
+  it("keeps shortened Drive folders out of an officer's folder of the same name", () => {
+    // The officer's folder had the name first, so sync numbered its own.
+    const own = folderRow("Chapter files");
+    const folders = [
+      own,
+      driveFolder("Chapter files (2)"),
+      driveFolder("Chapter files (2) / Rush"),
+      driveFolder("Chapter files / … / 2025 / Flyers"),
+    ];
+    const index = buildResourceIndex(folders, []);
+
+    expect(index.folders.map((place) => place.label)).toEqual([
+      "Chapter files",
+      "Rush",
+      "…",
+    ]);
+    expect(index.folders[0]!.folder).toBe(own);
+    expect(index.folders[0]!.folders).toEqual([]);
+    expect(index.folders[2]!.folders.map((place) => place.label)).toEqual([
+      "2025 / Flyers",
     ]);
   });
 

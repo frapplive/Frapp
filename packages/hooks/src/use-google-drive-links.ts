@@ -81,10 +81,17 @@ export function useAddGoogleDriveLink() {
   });
 }
 
+/** How long after "Sync now" the document is read again: past the worker's minute. */
+const SYNC_NOW_REREAD_MS = 70_000;
+
 /**
- * Checks a linked document against Google Drive now ("Sync now" beside
- * "Synced 5 min ago"). Answers nothing; the document is re-read, and its
- * `drive_link_status` and `drive_synced_at` say how it went.
+ * Asks for a linked document to be checked against Google Drive ("Sync
+ * now" beside "Synced 5 min ago"). The route only marks the link due: the
+ * check itself runs on the API's next pass, within a minute. So the
+ * documents are read again once that pass has had time to run, as
+ * `useDisconnectGoogleDrive` waits for its worker, and the row's
+ * `drive_link_status` and `drive_synced_at` then say how it went. A screen
+ * shows the request as taken, not the sync as done, when this settles.
  */
 export function useSyncGoogleDriveLink() {
   const client = useFrappClient();
@@ -99,8 +106,10 @@ export function useSyncGoogleDriveLink() {
       throwUnlessOk(result);
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ["documents"] });
-      void queryClient.invalidateQueries({ queryKey: ["document-previews"] });
+      setTimeout(() => {
+        void queryClient.invalidateQueries({ queryKey: ["documents"] });
+        void queryClient.invalidateQueries({ queryKey: ["document-previews"] });
+      }, SYNC_NOW_REREAD_MS);
     },
   });
 }

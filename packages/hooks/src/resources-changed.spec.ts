@@ -133,6 +133,40 @@ describe("changedLately", () => {
     expect(rows[0]!.type === "burst" && rows[0]!.docs.length).toBe(3);
   });
 
+  it("finds a burst that doesn't start at the folder's newest file", () => {
+    const at = (title: string, hoursAgo: number) =>
+      driveCopy(
+        title,
+        RECEIPTS,
+        new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString(),
+        { content_type: "image/jpeg" },
+      );
+    // Today, then three within a week of each other, a day and more back.
+    const rows = rowsFor([
+      at("Today", 1),
+      at("A", 24),
+      at("B", 7.5 * 24),
+      at("C", 8 * 24),
+    ]);
+    expect(rows.map((row) => row.type)).toEqual(["file", "burst"]);
+    expect(
+      rows[1]!.type === "burst" && rows[1]!.docs.map((d) => d.title),
+    ).toEqual(["A", "B", "C"]);
+  });
+
+  it("counts a file changed exactly seven days before the newest", () => {
+    const at = (title: string, daysAgo: number) =>
+      driveCopy(
+        title,
+        RECEIPTS,
+        new Date(NOW.getTime() - daysAgo * 86_400_000).toISOString(),
+        { content_type: "image/jpeg" },
+      );
+    expect(
+      rowsFor([at("A", 1), at("B", 2), at("C", 8)]).map((r) => r.type),
+    ).toEqual(["burst"]);
+  });
+
   it("never folds minutes or files at the top level", () => {
     const top = [1, 2, 3].map((n) =>
       documentRow(`Flyer ${n}`, { created_at: `2026-11-2${n}T00:00:00Z` }),

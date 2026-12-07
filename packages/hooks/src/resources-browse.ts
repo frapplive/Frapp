@@ -4,6 +4,7 @@ import {
 } from "@repo/validation";
 import type { ChannelAccessOption } from "./channel-access";
 import { buildFolderTree, type FolderTreeNode } from "./document-folder-tree";
+import { countOf } from "./google-drive-line";
 import {
   NO_DOCUMENT_FILTERS,
   queryDocuments,
@@ -161,6 +162,50 @@ function byTitle(a: { title: string }, b: { title: string }): number {
   return TITLE_ORDER.compare(a.title || "", b.title || "");
 }
 
+/** How much of the connected folder's name sync keeps in a shortened path. */
+const SHORTENED_HEAD_MAX = 40;
+
+/** A name sync gave a second folder of the same name: "Chapter files (2)". */
+const NUMBERED = / \(\d+\)$/;
+
+/**
+ * `folders` with each shortened name read under the Drive folder it came
+ * from. Sync builds a shortened name from the connected folder's name in
+ * Drive, cut to 40 characters (`folderPath` in the API), while that folder's
+ * own row keeps its whole name, and a number when an officer's folder had
+ * the name first ("Chapter files (2)"). Read as written, "Chapter files / …
+ * / 2025" would then sit under the officer's folder, or under nothing. So
+ * the tree is built from a copy whose shortened names lead with the Drive
+ * folder's real name; every place still holds the folder as the API gave
+ * it. Only folders from Drive are touched.
+ */
+function underTheirDrive<F extends ResourceFolderSource>(
+  folders: readonly F[],
+): readonly F[] {
+  const heads = new Map<string, string>();
+  for (const folder of folders) {
+    if (
+      !folder.drive_folder_id ||
+      folder.name.includes(DOCUMENT_FOLDER_PATH_SEPARATOR)
+    ) {
+      continue;
+    }
+    for (const name of [folder.name, folder.name.replace(NUMBERED, "")]) {
+      const head = name.slice(0, SHORTENED_HEAD_MAX).trim();
+      if (head !== folder.name) heads.set(head, folder.name);
+    }
+  }
+  if (heads.size === 0) return folders;
+  const mark = DOCUMENT_FOLDER_PATH_SEPARATOR + GAP_PREFIX;
+  return folders.map((folder) => {
+    const cut = folder.drive_folder_id ? folder.name.indexOf(mark) : -1;
+    const drive = cut > 0 ? heads.get(folder.name.slice(0, cut)) : undefined;
+    return drive === undefined
+      ? folder
+      : { ...folder, name: drive + folder.name.slice(cut) };
+  });
+}
+
 /**
  * The library as places. `folders` is the member's folder list in the
  * order the API gives it; `documents` is every document they see.
@@ -176,6 +221,7 @@ export function buildResourceIndex<
   const filed = new Map<string, D[]>();
   const loose: D[] = [];
   const names = new Set(folders.map((folder) => folder.name));
+  const asGiven = new Map(folders.map((folder) => [folder.id, folder]));
   for (const doc of documents) {
     const name = doc.folder;
     if (!name || !names.has(name)) {
@@ -199,14 +245,16 @@ export function buildResourceIndex<
     label: string,
     parent: Place | null,
   ): Place => {
+    // The tree may hold a copy under another name (`underTheirDrive`).
+    const folder = asGiven.get(node.folder.id) ?? node.folder;
     const place: Place = {
-      key: node.folder.id,
-      folder: node.folder,
+      key: folder.id,
+      folder,
       label,
       parent,
       folders: [],
-      files: (filed.get(node.folder.name) ?? []).sort(byTitle),
-      facts: emptyFacts(node.folder.who_can_see != null),
+      files: (filed.get(folder.name) ?? []).sort(byTitle),
+      facts: emptyFacts(folder.who_can_see != null),
       where: "",
     };
     place.folders = placesOf(node.children, place);
@@ -243,7 +291,7 @@ export function buildResourceIndex<
     return places;
   };
 
-  let top = placesOf(buildFolderTree(folders), null);
+  let top = placesOf(buildFolderTree(underTheirDrive(folders)), null);
 
   // The Drive's wrapper: a folder at the top that mirrors a Drive folder
   // and holds folders. Its name is the Drive folder's own, so it has no
@@ -356,10 +404,6 @@ export function resourceWhere<
   return resourcePlaceOf(index, doc)?.where ?? null;
 }
 
-function count(value: number, noun: string): string {
-  return `${value.toLocaleString("en-US")} ${noun}${value === 1 ? "" : "s"}`;
-}
-
 /**
  * A folder row's line (R4Docs: "15 folders · 2,169 files · Officers only";
  * R4Folder: "1 folder · 8 files", "5 files"). `audience` is who sees it
@@ -371,8 +415,8 @@ export function resourceFolderLine(
   audience?: string | null,
 ): string {
   const parts: string[] = [];
-  if (facts.folders > 0) parts.push(count(facts.folders, "folder"));
-  if (facts.files > 0) parts.push(count(facts.files, "file"));
+  if (facts.folders > 0) parts.push(countOf(facts.folders, "folder"));
+  if (facts.files > 0) parts.push(countOf(facts.files, "file"));
   if (parts.length === 0) parts.push("Empty");
   if (audience) parts.push(audience);
   return parts.join(" · ");
@@ -468,17 +512,27 @@ export function searchResources<
   const rows = names
     ? library.filter((row) => !!row.doc.folder && names.has(row.doc.folder))
     : library;
-  return queryDocuments(rows, query, NO_DOCUMENT_FILTERS, "name", {
-    now: new Date(0),
-    semesterSince: null,
-  })
-    .map((row) => ({
-      doc: row.doc,
-      kind: row.kind,
-      where: resourceWhere(index, row.doc),
-      changedAt: documentChangedAt(row.doc),
-    }))
-    .sort(
-      (a, b) => newestFirst(a.changedAt, b.changedAt) || byTitle(a.doc, b.doc),
-    );
+  // Times are read once, not in the comparator: a short query matches most
+  // of a library of thousands.
+  return (
+    queryDocuments(rows, query, NO_DOCUMENT_FILTERS, "name", {
+      now: new Date(0),
+      semesterSince: null,
+    })
+      .map((row) => {
+        const changedAt = documentChangedAt(row.doc);
+        return {
+          time: changedTime(changedAt) ?? Number.NEGATIVE_INFINITY,
+          result: {
+            doc: row.doc,
+            kind: row.kind,
+            where: resourceWhere(index, row.doc),
+            changedAt,
+          },
+        };
+      })
+      // Stable, so files changed at the same moment stay in name order.
+      .sort((a, b) => (a.time === b.time ? 0 : b.time - a.time))
+      .map(({ result }) => result)
+  );
 }

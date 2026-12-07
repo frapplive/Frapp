@@ -133,7 +133,9 @@ export function fileLevel(
  * `mayMoveDocument`).
  *
  * Minutes are no file: they open as minutes and are changed, shared and
- * deleted from there, so their row offers Open, Copy link and the pin.
+ * deleted from there, so their row offers Open and Copy link, and, to
+ * whoever may, Move (the API refiles a minutes row like any other) and the
+ * pin.
  */
 export function fileMenu(
   doc: ResourceMenuDocument,
@@ -143,7 +145,7 @@ export function fileMenu(
     viewer,
   }: {
     folder: ResourceMenuFolder | null;
-    folders: readonly { name: string }[] | null;
+    folders: readonly { name: string; my_can_add?: boolean }[] | null;
     viewer: ResourceViewer;
   },
 ): ResourceMenuRow[] {
@@ -172,7 +174,22 @@ export function fileMenu(
   if (mayRenameDocument(doc, viewer.userId, { manages: edits })) {
     rows.push(row("rename"));
   }
-  if (mayMoveDocument(doc, viewer.userId, { manages: edits, folders })) {
+  // Someone moving a file only by their level in its folder also needs to
+  // be able to add a file where it lands (`checkedMove` in the API): the
+  // top level and a new folder take Upload documents, another folder takes
+  // Can edit there. Its uploader and `chapter_docs:manage` need neither.
+  const own = !!viewer.userId && doc.uploaded_by === viewer.userId;
+  const somewhereToPut =
+    viewer.manages ||
+    own ||
+    viewer.uploads ||
+    (folders ?? []).some(
+      (other) => other.name !== doc.folder && other.my_can_add === true,
+    );
+  if (
+    somewhereToPut &&
+    mayMoveDocument(doc, viewer.userId, { manages: edits, folders })
+  ) {
     rows.push(row("move"));
   }
   if (level === "manage") rows.push(row(doc.pinned_at ? "unpin" : "pin"));

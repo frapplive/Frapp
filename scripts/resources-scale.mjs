@@ -435,11 +435,14 @@ async function measure({ chapter, token, dump, runs = "5" }) {
     documents: `${api}/v1/documents?minutes=true`,
     folders: `${api}/v1/documents/folders`,
   };
+  const count = Number(runs);
+  if (!Number.isInteger(count) || count < 1)
+    fail("--runs must be a whole number, 1 or more");
   const answers = {};
   for (const [name, url] of Object.entries(reads)) {
     const times = [];
     let last;
-    for (let i = 0; i < Number(runs); i += 1) {
+    for (let i = 0; i < count; i += 1) {
       last = await timed(url, headers);
       times.push(last.ms);
     }
