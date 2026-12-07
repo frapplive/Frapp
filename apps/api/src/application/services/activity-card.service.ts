@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { isAnnouncementChannel, isModuleEnabled } from '@repo/validation';
+import { can, isAnnouncementChannel, isModuleEnabled } from '@repo/validation';
 import {
   chatItems,
   eventItems,
@@ -69,15 +69,19 @@ export class ActivityCardService {
     const channels = () =>
       (channelRead ??= this.chat.getChannels(chapterId, userId));
 
+    // Resolved once, for the AI answer and Activity's lists both.
+    const permissions = this.rbac.getEffectivePermissions(chapterId, userId);
+
     const [aiUse, activity, standing, chat, minutes] = await Promise.all([
-      this.rbac
-        .memberHasAnyPermission(chapterId, userId, [SystemPermissions.AI_USE])
+      permissions
+        .then((held) => can(SystemPermissions.AI_USE, held))
         .catch(() => false),
       // Only the lists the pick reads, not Activity's whole view (#5483).
       this.read('activity', () =>
         this.activity.cardSources(chapterId, userId, enabledModules, {
           now,
           channels,
+          permissions,
         }),
       ),
       on('study')

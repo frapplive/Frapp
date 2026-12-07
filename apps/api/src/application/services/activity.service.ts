@@ -1506,14 +1506,17 @@ export class ActivityService {
    * (`ActivityCardService`, #5464): Coming up, the chat cards waiting on the
    * caller, and an officer's task confirmations and hours approvals, each as
    * {@link getActivity} serves it, with the same snooze rule and caps. Only
-   * the reads those lists need run (#5483): no week, polls, links, reminders,
-   * Events you made, minutes, roster or progress, so the card no longer runs
-   * Activity's whole aggregation a second time on each open.
+   * the readers those lists need run (#5483): no week, polls, links,
+   * reminders, Events you made, minutes, roster or progress, so the card no
+   * longer runs Activity's whole aggregation a second time on each open. One
+   * read is still wider than the card needs: an officer's confirmations come
+   * from `activity_task_reads`, which returns every task list Activity draws
+   * in one call (#7215).
    *
    * A list that fails is served empty, as `getActivity` serves a failed
-   * section; the card is an extra, so it never fails over one. `channels` is
-   * the caller's channel list when the card has already read it, so a card
-   * request reads it once.
+   * section; the card is an extra, so it never fails over one. `channels` and
+   * `permissions` are the caller's when the card has already read them, so a
+   * card request reads each once.
    */
   async cardSources(
     chapterId: string,
@@ -1522,12 +1525,11 @@ export class ActivityService {
     options: {
       now?: Date;
       channels?: () => Promise<ChatChannelView[]>;
+      permissions?: Promise<string[]>;
     } = {},
   ): Promise<ActivityCardSources> {
-    const permissions = await this.rbacService.getEffectivePermissions(
-      chapterId,
-      userId,
-    );
+    const permissions = await (options.permissions ??
+      this.rbacService.getEffectivePermissions(chapterId, userId));
     const on = (moduleKey: string) =>
       isModuleEnabled(enabledModules, moduleKey);
     const nowDate = options.now ?? new Date();
@@ -1553,10 +1555,12 @@ export class ActivityService {
         eventReads().then((reads) => reads.alumni_role_id),
       );
 
+    // Only the snoozes that still hold: no reminders, and no ended snoozes,
+    // which only the unread dots read.
     const memberRead = this.readRepo.readMember(chapterId, userId, {
       now: nowDate.toISOString(),
-      snoozesEndedAfter: new Date(now - SNOOZE_LOOKBACK_MS).toISOString(),
-      reminderLimit: REMINDER_LIST_LIMIT,
+      snoozesEndedAfter: nowDate.toISOString(),
+      reminderLimit: 0,
     });
     memberRead.catch(() => undefined);
     const snoozesRead = this.readSnoozes(chapterId, memberRead, now);

@@ -4409,6 +4409,8 @@ describe('ActivityService', () => {
       built.memberReads.snoozes.mockResolvedValue([
         snooze('hours_entry', 'entry-1'),
         snooze('signup', 'sheet'),
+        snooze('event', 'event-1'),
+        snooze('task', 'to-confirm'),
       ]);
       return built;
     }
@@ -4423,6 +4425,7 @@ describe('ActivityService', () => {
 
       expect(sources.coming_up).toEqual(view.coming_up);
       expect(sources.coming_up.map((row) => row.id)).toEqual(['event-1']);
+      expect(sources.coming_up[0].snoozed_until).toBe(iso(3 * HOUR));
       expect(sources.cards).toEqual(view.needs_you.cards);
       expect(sources.cards[0].snoozed_until).toBe(iso(3 * HOUR));
       expect(sources.hours_approvals).toEqual(view.needs_you.hours_approvals);
@@ -4444,6 +4447,92 @@ describe('ActivityService', () => {
       expect(sources.task_confirmations.map((row) => row.id)).toEqual([
         'to-confirm',
       ]);
+      expect(sources.task_confirmations[0].snoozed_until).toBe(iso(3 * HOUR));
+    });
+
+    it('keeps 25 of each list, snoozed rows last, as Activity does', async () => {
+      const { service, serviceEntryService, messageRepo, memberReads } =
+        buildOfficer();
+      const entries = Array.from({ length: 30 }, (_, i) =>
+        entry(`entry-${String(i).padStart(2, '0')}`),
+      );
+      serviceEntryService.findByChapterFiltered.mockResolvedValue(entries);
+      serveCards(
+        messageRepo,
+        Array.from({ length: 30 }, (_, i) =>
+          signupCard({ id: `sheet-${i}`, created_at: iso(-(i + 1) * HOUR) }),
+        ),
+      );
+      memberReads.snoozes.mockResolvedValue([
+        snooze('hours_entry', 'entry-00'),
+      ]);
+
+      const view = await service.getActivity(CHAPTER, ME, null, { now: NOW });
+      const sources = await service.cardSources(CHAPTER, ME, null, {
+        now: NOW,
+      });
+
+      expect(sources.hours_approvals).toHaveLength(25);
+      expect(sources.hours_approvals).toEqual(view.needs_you.hours_approvals);
+      expect(sources.cards).toHaveLength(25);
+      expect(sources.cards).toEqual(view.needs_you.cards);
+    });
+
+    it('reads nothing a module the chapter has off would own', async () => {
+      const { service, eventService, taskService, serviceEntryService } =
+        buildOfficer();
+
+      const sources = await service.cardSources(
+        CHAPTER,
+        ME,
+        { events: false, tasks: false, hours: false },
+        { now: NOW },
+      );
+
+      expect(eventService.activityReads).not.toHaveBeenCalled();
+      expect(taskService.activityLists).not.toHaveBeenCalled();
+      expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
+      expect(sources).toEqual(
+        expect.objectContaining({
+          coming_up: [],
+          task_confirmations: [],
+          hours_approvals: [],
+        }),
+      );
+      // Chat cards have no module switch.
+      expect(sources.cards).toHaveLength(1);
+    });
+
+    it('reads no hours for a member who cannot approve them', async () => {
+      const { service, serviceEntryService } = build([
+        SystemPermissions.MEMBERS_VIEW,
+        SystemPermissions.TASKS_MANAGE,
+      ]);
+      serviceEntryService.findByChapterFiltered.mockResolvedValue([
+        entry('entry-1'),
+      ]);
+
+      const sources = await service.cardSources(CHAPTER, ME, null, {
+        now: NOW,
+      });
+
+      expect(serviceEntryService.findByChapterFiltered).not.toHaveBeenCalled();
+      expect(sources.hours_approvals).toEqual([]);
+    });
+
+    it('uses the permissions it is handed', async () => {
+      const { service, rbacService, serviceEntryService } = build();
+      serviceEntryService.findByChapterFiltered.mockResolvedValue([
+        entry('entry-1'),
+      ]);
+
+      const sources = await service.cardSources(CHAPTER, ME, null, {
+        now: NOW,
+        permissions: Promise.resolve([SystemPermissions.SERVICE_APPROVE]),
+      });
+
+      expect(rbacService.getEffectivePermissions).not.toHaveBeenCalled();
+      expect(sources.hours_approvals.map((row) => row.id)).toEqual(['entry-1']);
     });
 
     it('runs none of the reads the card does not use', async () => {
@@ -4456,6 +4545,7 @@ describe('ActivityService', () => {
         messageRepo,
         minutesService,
         taskService,
+        readRepo,
       } = buildOfficer();
 
       await service.cardSources(CHAPTER, ME, null, { now: NOW });
@@ -4473,6 +4563,12 @@ describe('ActivityService', () => {
         ME,
         expect.objectContaining({ polls: false, cards: true }),
       );
+      // Only the snoozes that still hold: no reminders.
+      expect(readRepo.readMember).toHaveBeenCalledWith(CHAPTER, ME, {
+        now: NOW.toISOString(),
+        snoozesEndedAfter: NOW.toISOString(),
+        reminderLimit: 0,
+      });
       // Only Coming up's window: from a day back to 14 days ahead.
       expect(eventService.findByChapter).toHaveBeenCalledTimes(1);
       expect(eventService.findByChapter).toHaveBeenCalledWith(CHAPTER, ME, {

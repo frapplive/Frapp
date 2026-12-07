@@ -14,6 +14,9 @@ const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
 function setup(
   options: { chatFails?: boolean; modules?: Record<string, boolean> } = {},
 ) {
+  const rbac = {
+    getEffectivePermissions: jest.fn().mockResolvedValue(['ai:use']),
+  };
   const sources = {
     coming_up: [
       {
@@ -33,17 +36,26 @@ function setup(
     hours_approvals: [{ id: 'h1', created_at: at(-HOUR) }],
   };
   const activity = {
-    // As the real read does, it reads the chat cards under the channel list
-    // the card hands it.
+    // As the real read does: the permissions and channel list the card hands
+    // it, or its own; a failed channel read empties only the chat cards.
     cardSources: jest.fn(
       async (
         _chapterId: string,
         _userId: string,
         _modules: unknown,
-        sourceOptions: { channels?: () => Promise<unknown> },
+        sourceOptions: {
+          channels?: () => Promise<unknown>;
+          permissions?: Promise<string[]>;
+        },
       ) => {
-        await sourceOptions.channels?.();
-        return sources;
+        await (sourceOptions.permissions ?? rbac.getEffectivePermissions());
+        const cardsRead = await (
+          sourceOptions.channels ?? (() => chat.getChannels())
+        )().then(
+          () => true,
+          () => false,
+        );
+        return cardsRead ? sources : { ...sources, cards: [] };
       },
     ),
   };
@@ -89,9 +101,7 @@ function setup(
     chat as unknown as ChatService,
     meetings as unknown as MeetingService,
     nudges as unknown as MemberNudgeService,
-    {
-      memberHasAnyPermission: jest.fn().mockResolvedValue(true),
-    } as unknown as RbacService,
+    rbac as unknown as RbacService,
   );
   const run = () =>
     service.card({
@@ -101,7 +111,7 @@ function setup(
       timeZone: 'America/New_York',
       now: NOW,
     });
-  return { run, nudges, meetings, standing, activity, chat };
+  return { run, nudges, meetings, standing, activity, chat, rbac };
 }
 
 describe('ActivityCardService', () => {
@@ -131,7 +141,10 @@ describe('ActivityCardService', () => {
     expect(input.items.map((item) => item.kind)).not.toContain(
       'announcement_unread',
     );
-    expect(input.items.length).toBeGreaterThan(0);
+    // Activity's other lists still count.
+    expect(input.items.map((item) => item.kind)).toEqual(
+      expect.arrayContaining(['event_soon', 'officer_queue']),
+    );
   });
 
   it('reads nothing a module the chapter has off would own', async () => {
@@ -145,15 +158,29 @@ describe('ActivityCardService', () => {
     expect(input.tasksOn).toBe(false);
   });
 
-  it('reads only the card lists from Activity, and the channel list once', async () => {
-    const { run, activity, chat } = setup();
+  it('reads only the card lists from Activity, and the channel list and permissions once', async () => {
+    const { run, activity, chat, rbac } = setup();
     await run();
     expect(activity.cardSources).toHaveBeenCalledWith(
       'chapter-1',
       'user-1',
       null,
-      expect.objectContaining({ now: NOW }),
+      expect.objectContaining({
+        now: NOW,
+        channels: expect.any(Function),
+        permissions: expect.any(Promise),
+      }),
     );
     expect(chat.getChannels).toHaveBeenCalledTimes(1);
+    expect(rbac.getEffectivePermissions).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no AI words to a member without ai:use', async () => {
+    const { run, nudges, rbac } = setup();
+    rbac.getEffectivePermissions.mockResolvedValue([]);
+    await run();
+    expect(nudges.card.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ aiUse: false }),
+    );
   });
 });
