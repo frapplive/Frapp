@@ -4,9 +4,9 @@ import { checkIn } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue } from "./queue.js";
-import { accountFlag, AFTER_RESET_MINUTES, createStarts, nextTest, nextTestWords, PROMPT_VERSION, sealKey, SILENT_MINUTES, testDue, WAKE_TEST_MINUTES, type Fire, type Fired } from "./starts.js";
+import { accountFlag, AFTER_RESET_MINUTES, BUILD_HOLD_MINUTES, createStarts, flaggedAccounts, nextTest, nextTestWords, PROMPT_VERSION, sealKey, SILENT_MINUTES, testDue, WAKE_TEST_HOURS, WAKE_TEST_MINUTES, type Fire, type Fired } from "./starts.js";
 import { issue } from "./testing/fake-github.js";
-import { OWNER, testDatabase } from "./testing/harness.js";
+import { OWNER, signedIn, testDatabase } from "./testing/harness.js";
 import { dueTests, sendDueTests } from "./wake-tests.js";
 
 /**
@@ -18,7 +18,7 @@ const NOON = new Date("2026-12-07T17:00:00Z");
 const minutes = (count: number, from = NOON) => new Date(from.getTime() + count * 60_000);
 
 describe("when the console tests an account (`nextTest`)", () => {
-  const silent = { ready: true, silentSince: minutes(-15), limitUntil: null, lastTestAt: null, testOut: false };
+  const silent = { ready: true, silentSince: minutes(-15), refusedFor: null, limitUntil: null, lastTestAt: null, testOut: false, buildUntakenAt: null };
 
   it("tests a silent account at once, then every WAKE_TEST_MINUTES while it stays silent", () => {
     expect(nextTest(silent)).toEqual(minutes(-15));
@@ -47,20 +47,30 @@ describe("when the console tests an account (`nextTest`)", () => {
     expect(nextTest({ ...limited, lastTestAt: minutes(95) })).toEqual(minutes(95 + WAKE_TEST_MINUTES));
   });
 
-  it("never tests an account that is not silent, or has no address", () => {
+  it("never tests an account that is not silent, has no address, or refuses starts until its token is stored again", () => {
     expect(nextTest({ ...silent, silentSince: null })).toBeNull();
     expect(nextTest({ ...silent, ready: false })).toBeNull();
     expect(testDue({ ...silent, ready: false }, NOON)).toBe(false);
+    expect(nextTest({ ...silent, refusedFor: "http_401" })).toBeNull();
+  });
+
+  it("waits past a build no session took, so the test's check-in cannot keep it from being given back", () => {
+    const build = { ...silent, buildUntakenAt: minutes(-12) };
+    expect(nextTest(build)).toEqual(minutes(BUILD_HOLD_MINUTES - 12));
+    expect(testDue(build, NOON)).toBe(false);
+    expect(testDue(build, minutes(BUILD_HOLD_MINUTES - 12))).toBe(true);
   });
 
   it("says when it tries again, on the silent flag", () => {
     expect(nextTestWords(null, NOON)).toBe("");
-    expect(nextTestWords("waiting", NOON)).toBe("The console sent it a test, which checks in once the account is back.");
+    expect(nextTestWords("waiting", NOON)).toBe("A test start went to it, and checks in once the account is back.");
     expect(nextTestWords(minutes(-1), NOON)).toBe("The console sends it a test within 5 minutes.");
-    expect(nextTestWords(minutes(52), NOON)).toBe("The console tests it again at 12:52 PM.");
+    // With the date: a reset can be days away.
+    expect(nextTestWords(minutes(52), NOON)).toBe("The console tests it again on Dec 7, 12:52.");
+    expect(nextTestWords(minutes(2 * 24 * 60), NOON)).toBe("The console tests it again on Dec 9, 12:00.");
     const flagged = { label: "Account A", ready: true, signedIn: true, refusedFor: null, silentSince: minutes(-15), promptVersion: PROMPT_VERSION };
-    expect(accountFlag(flagged, { at: NOON, facts: { limitUntil: null, lastTestAt: minutes(-8), testOut: false } })?.words).toMatch(
-      /^Account A has not picked up a start since .+\. The console tests it again at 12:22 PM\. Open its scheduled task\.$/,
+    expect(accountFlag(flagged, { at: NOON, facts: { limitUntil: null, lastTestAt: minutes(-8), testOut: false, buildUntakenAt: null } })?.words).toMatch(
+      /^Account A has not picked up a start since .+\. The console tests it again on Dec 7, 12:22\. Open its scheduled task\.$/,
     );
     // Without the test facts, the flag reads as before.
     expect(accountFlag(flagged)?.words).toMatch(/^Account A has not picked up a start since .+\. Open its scheduled task\.$/);
@@ -92,6 +102,7 @@ describe("the console's test of a silent account (#7347)", () => {
       [OWNER.id, OWNER.login, LABEL, NOON],
     );
     const connection = Number(rows[0]?.id);
+    await signedIn(db, connection);
     await starts.setAddress(owner, LABEL, "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOPQRSTUVW/fire", "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
     await db.query("update console.agent_start_addresses set prompt_seen_at = $1, prompt_version = $2", [NOON, PROMPT_VERSION]);
     // A plan the account never picked up, made before it hit its limit: the account is silent.
@@ -133,10 +144,10 @@ describe("the console's test of a silent account (#7347)", () => {
     expect(fired).toHaveLength(1);
 
     // The account comes back: the test's session reads its steps and checks in. The account is no longer silent.
-    await db.query(
-      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, state, checked_in_at) values ('mcp-test', $1, 'claude', $2, $2, 'starting', $2)",
-      [connection, now()],
-    );
+    // The Inbox's flag says a test is out, and the account is still silent while its session has not checked in.
+    expect((await flaggedAccounts(db, OWNER.id, now()))[0]?.flag.words).toContain("A test start went to it, and checks in once the account is back.");
+    await db.query("insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at) values ('mcp-test', $1, 'claude', $2, $2)", [connection, now()]);
+    expect((await starts.accounts())[0]?.silentSince).not.toBeNull();
     await starts.steps(test ?? 0, { githubId: OWNER.id, label: LABEL }, "mcp-test", PROMPT_VERSION);
     await checkIn(db, "mcp-test", { state: "done", issue: null, branch: null, sessionLink: null }, now());
     expect((await starts.accounts())[0]).toMatchObject({ silentSince: null, testOut: false });
@@ -159,6 +170,24 @@ describe("the console's test of a silent account (#7347)", () => {
     later(1);
     await tick();
     expect(fired).toHaveLength(2);
+  });
+
+  it("waits on an untaken test for WAKE_TEST_HOURS, when the silence lapses with it and no further test goes", async () => {
+    const { starts, fired, tick, later } = await setUp();
+    expect(await tick()).toHaveLength(1);
+    later(WAKE_TEST_HOURS * 60 - 1);
+    expect(await tick()).toEqual([]);
+    expect((await starts.accounts())[0]).toMatchObject({ testOut: true });
+    later(2);
+    expect((await starts.accounts())[0]).toMatchObject({ silentSince: null, testOut: false });
+    expect(await tick()).toEqual([]);
+    expect(fired).toHaveLength(1);
+  });
+
+  it("skips a person no longer on the allowlist", async () => {
+    const { db, starts, fired } = await setUp();
+    expect(await sendDueTests({ db, starts, now: NOON, allowed: () => false, log: () => undefined })).toEqual([]);
+    expect(fired).toHaveLength(0);
   });
 
   it("waits for a known reset, then tests once", async () => {

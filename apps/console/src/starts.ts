@@ -21,7 +21,7 @@
  */
 
 import type { Actor } from "./audit.js";
-import { ZONE } from "./day.js";
+import { clock, ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
@@ -213,10 +213,20 @@ export const WAKE_TEST_MINUTES = 30;
 /**
  * How long a test that went out and has not checked in is still waited on. A start fired into an account at its limit opens a
  * session that pauses and carries on at the reset (starts 360 and 361, 2026-12-07), so a second test would only pile up another.
+ * As long as SILENT_HOURS: the untaken test keeps the account silent that long and no longer, so at most one test a day waits in
+ * an account that never comes back, and the silence still lapses a day after the last start, as it did before #7347.
  */
-export const WAKE_TEST_HOURS = 6;
+export const WAKE_TEST_HOURS = 24;
 /** How long after a known reset (`limitUntil`) the test goes, so the account has come back by then. */
 export const AFTER_RESET_MINUTES = 2;
+/** How often the console looks for an account to test (wake-tests.ts). */
+export const WAKE_TICK_MINUTES = 5;
+/**
+ * How long after a build no session has taken the test waits: past GIVE_BACK_MINUTES and the next give-back run (every five
+ * minutes, main.ts). The test's check-in would otherwise count as the account checking in since the build, and `giveBack` would
+ * never hand back a build that was lost.
+ */
+export const BUILD_HOLD_MINUTES = GIVE_BACK_MINUTES + 6;
 
 /** When the console tests a silent account next: a time (one at or before now is due), or "waiting" while a test it sent may yet check in. */
 export type NextTest = Date | "waiting";
@@ -226,12 +236,19 @@ export type NextTest = Date | "waiting";
  * two cannot disagree. Null when it sends none: the account has no address, or is not silent. A known reset decides the time while
  * no test has gone since it; after that, WAKE_TEST_MINUTES after the last test, or at once when none was made.
  */
-export function nextTest(account: Pick<Account, "ready" | "silentSince" | "limitUntil" | "lastTestAt" | "testOut">): NextTest | null {
-  if (!account.ready || !isSilent(account)) return null;
+export function nextTest(account: Pick<Account, "ready" | "silentSince" | "refusedFor" | "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt">): NextTest | null {
+  // A start refused until the address or token is stored again: a test would only be refused too, so the account's own flag says what to do.
+  if (!account.ready || !isSilent(account) || account.refusedFor) return null;
   if (account.testOut) return "waiting";
   const reset = account.limitUntil ? new Date(account.limitUntil.getTime() + AFTER_RESET_MINUTES * 60_000) : null;
-  if (reset && (!account.lastTestAt || account.lastTestAt.getTime() < reset.getTime())) return reset;
-  return account.lastTestAt ? new Date(account.lastTestAt.getTime() + WAKE_TEST_MINUTES * 60_000) : account.silentSince;
+  const at =
+    reset && (!account.lastTestAt || account.lastTestAt.getTime() < reset.getTime())
+      ? reset
+      : account.lastTestAt
+        ? new Date(account.lastTestAt.getTime() + WAKE_TEST_MINUTES * 60_000)
+        : (account.silentSince ?? reset ?? new Date(0));
+  const held = account.buildUntakenAt ? new Date(account.buildUntakenAt.getTime() + BUILD_HOLD_MINUTES * 60_000) : null;
+  return held && held.getTime() > at.getTime() ? held : at;
 }
 
 /** True when the console sends the account a test now (`nextTest`). */
@@ -240,18 +257,18 @@ export const testDue = (account: Parameters<typeof nextTest>[0], now: Date) => {
   return next instanceof Date && next.getTime() <= now.getTime();
 };
 
-const AT = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: ZONE });
 /** The sentence after `silentWords` that says when the console tries the account again; empty when it does not. */
 export function nextTestWords(next: NextTest | null, now: Date): string {
   if (next === null) return "";
-  if (next === "waiting") return "The console sent it a test, which checks in once the account is back.";
-  if (next.getTime() <= now.getTime()) return "The console sends it a test within 5 minutes.";
-  return `The console tests it again at ${AT.format(next)}.`;
+  if (next === "waiting") return "A test start went to it, and checks in once the account is back.";
+  if (next.getTime() <= now.getTime()) return `The console sends it a test within ${WAKE_TICK_MINUTES} minutes.`;
+  // With the date, as the usage lines say a reset: one can be days away.
+  return `The console tests it again on ${clock(next)}.`;
 }
 
 export const START_KINDS = ["plan", "build"] as const;
 export type StartKind = (typeof START_KINDS)[number];
-/** Every kind a start can be: the two on an issue, a test from Settings, an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
+/** Every kind a start can be: the two on an issue, a test (from Settings, or the console's own: wake-tests.ts), an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
 export type AnyKind = "test" | "answer" | "chore" | "investigate" | StartKind;
 
 /** A kind's word in a sentence: "a fix", "an investigation", "a plan". */
@@ -326,7 +343,7 @@ export interface AccountFlag {
 
 type Flagged = Pick<Account, "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion">;
 /** What the silent flag adds to say when the console tests the account again (`nextTest`); a caller without it leaves it out. */
-type Testing = { at: Date; facts: Pick<Account, "limitUntil" | "lastTestAt" | "testOut"> };
+type Testing = { at: Date; facts: Pick<Account, "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt"> };
 
 /**
  * The one rule for whether an account needs its person (#6879), read by the
@@ -446,6 +463,8 @@ export interface Account {
   lastTestAt: Date | null;
   /** True while a test start in it may still check in: it went out within WAKE_TEST_HOURS and nothing from the account has checked in since (`nextTest`). */
   testOut: boolean;
+  /** The newest build in it no session has taken, made within BUILD_HOLD_MINUTES with nothing from the account checked in since; null when none (`nextTest`). */
+  buildUntakenAt: Date | null;
   /** True while one of its open connections holds a live access token or an unspent refresh token: it can still call the console without signing in again. */
   signedIn: boolean;
   /** Why the newest start made since its address was stored failed, when only storing the address or its token again puts it right (a 401, no task at the address, a token that can no longer be read); else null. */
@@ -769,9 +788,13 @@ const SILENT_SINCE = (since: string, oldest: string) =>
   "(select min(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
   `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
   `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as silent_since`;
-/** The newest test start in the account, whatever came of it (`nextTest`). */
-const LAST_TEST =
-  "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test') as last_test";
+/** The newest test start in the account since `oldest` (SILENT_HOURS ago: an older one cannot change `nextTest`), whatever came of it. */
+const LAST_TEST = (oldest: string) =>
+  `(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.created_at > ${oldest}) as last_test`;
+/** The newest build Anthropic took that no session has, made after `oldest` (BUILD_HOLD_MINUTES ago) with nothing from the account checked in since (`nextTest`). */
+const BUILD_UNTAKEN = (oldest: string) =>
+  "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'build' " +
+  `and s.outcome = 'started' and s.taken_at is null and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as build_untaken`;
 /** A test that may still check in (`nextTest`): one that reached Anthropic, or may have, made after `oldest`, untaken, with nothing from the account checked in since. */
 const TEST_OUT = (oldest: string) =>
   "exists (select 1 from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' " +
@@ -813,12 +836,13 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
     silent_since: Stamp | null;
     last_test: Stamp | null;
     test_out: boolean;
+    build_untaken: Stamp | null;
     signed_in: boolean;
     last_reason: string | null;
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
     "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, ci.at as last_check_in, " +
-      `${SILENT_SINCE("$3", "$4")}, ${LAST_TEST}, ${TEST_OUT("$6")}, ` +
+      `${SILENT_SINCE("$3", "$4")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
       "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
@@ -830,7 +854,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
       `${LAST_CHECK_IN} ` +
       "order by c.github_login, c.label",
-    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000)],
+    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000), new Date(now.getTime() - BUILD_HOLD_MINUTES * 60_000)],
   );
   return rows.map((row) => {
     const started = Number(row.started);
@@ -852,6 +876,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
       silentSince: row.silent_since ? date(row.silent_since) : null,
       lastTestAt: row.last_test ? date(row.last_test) : null,
       testOut: row.test_out,
+      buildUntakenAt: row.build_untaken ? date(row.build_untaken) : null,
       signedIn: row.signed_in,
       refusedFor: refusedFor(row.last_reason),
     };
@@ -859,7 +884,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
 }
 
 /** What `accountFlag` reads of an account, and no more. */
-export type FlagFacts = Pick<Account, "githubId" | "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion" | "limitUntil" | "lastTestAt" | "testOut">;
+export type FlagFacts = Pick<Account, "githubId" | "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion" | "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt">;
 
 /**
  * One person's accounts that need them (`accountFlag`), each with its flag:
@@ -877,15 +902,16 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
     limit_until: Stamp | null;
     last_test: Stamp | null;
     test_out: boolean;
+    build_untaken: Stamp | null;
     signed_in: boolean;
     last_reason: string | null;
   }>(
-    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, ${SILENT_SINCE("$2", "$3")}, ${LAST_TEST}, ${TEST_OUT("$5")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
+    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, ${SILENT_SINCE("$2", "$3")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
       "from (select distinct github_id, label from console.agent_connections where revoked_at is null and github_id = $1) c " +
       "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
       `${LAST_CHECK_IN} order by c.label`,
-    [githubId, new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000)],
+    [githubId, new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000), new Date(now.getTime() - BUILD_HOLD_MINUTES * 60_000)],
   );
   return rows.flatMap((row) => {
     const facts: FlagFacts = {
@@ -897,6 +923,7 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
       limitUntil: row.limit_until ? date(row.limit_until) : null,
       lastTestAt: row.last_test ? date(row.last_test) : null,
       testOut: row.test_out,
+      buildUntakenAt: row.build_untaken ? date(row.build_untaken) : null,
       signedIn: row.signed_in,
       refusedFor: refusedFor(row.last_reason),
     };

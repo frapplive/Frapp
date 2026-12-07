@@ -1024,7 +1024,7 @@ export function createApp(options: AppOptions) {
     // without a press. The test's check-in announces "agents", which nudges the queue above.
     setInterval(
       () =>
-        void sendDueTests({ db, starts, now: now(), log })
+        void sendDueTests({ db, starts, now: now(), log, allowed: (githubId) => config.allowlist.some((account) => account.id === githubId) })
           .then((made) => {
             if (made.length) announce(live, ["agents"]);
           })
