@@ -267,6 +267,14 @@ export interface ActivityTaskLists {
    * themselves (#6253); `null` from a database that doesn't count them yet.
    */
   itemsTotal: number | null;
+  /**
+   * Display names of every assignee and creator on `own`, `waiting`, `made`
+   * and the one-person tasks in `items`, read with them (#6061 step 2; a
+   * group item's copies are not named): an id with no user row is
+   * absent, and a missing name is empty. `null` from a database that doesn't
+   * return them yet, when the caller reads the names itself.
+   */
+  names: Map<string, string> | null;
 }
 
 /**
@@ -1564,6 +1572,9 @@ export class TaskService {
       items: assignedItems(reads, summaries, limit, now),
       itemsTotal:
         typeof reads.items_total === 'number' ? reads.items_total : null,
+      names: reads.names
+        ? new Map(reads.names.map((user) => [user.id, user.display_name ?? '']))
+        : null,
     };
   }
 

@@ -1807,6 +1807,33 @@ describe('TaskService', () => {
       expect(lists.itemsTotal).toBeNull();
     });
 
+    it('hands on the names read with the lists, a missing name as empty (#6061 step 2)', async () => {
+      serve({});
+      const lists = () =>
+        service.activityLists('ch-1', 'admin-1', true, {
+          weekStart: WEEK_START,
+          limit: 25,
+          now: NOW,
+        });
+
+      // A database before the migration sends none: the caller reads them.
+      expect((await lists()).names).toBeNull();
+
+      mockTaskRepo.readActivityTasks.mockResolvedValue({
+        ...(await mockTaskRepo.readActivityTasks.mock.results[0].value),
+        names: [
+          { id: 'admin-1', display_name: 'Ada Admin' },
+          { id: 'member-1', display_name: null },
+        ],
+      });
+      expect((await lists()).names).toEqual(
+        new Map([
+          ['admin-1', 'Ada Admin'],
+          ['member-1', ''],
+        ]),
+      );
+    });
+
     it('reads every list in one request, scoped to the caller', async () => {
       serve({});
 

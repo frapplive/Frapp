@@ -51,3 +51,11 @@ export interface ServiceEntry {
   awarded_points: number | null;
   created_at: string;
 }
+
+/**
+ * A pending entry with its member's display name, read together (#6061 step
+ * 2): empty when the member has no name.
+ */
+export interface PendingServiceEntry extends ServiceEntry {
+  member_name: string;
+}
