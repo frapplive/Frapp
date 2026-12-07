@@ -1,5 +1,4 @@
 import { areasForPage } from "../changes.js";
-import { HUB_ENABLED } from "../hub-switch.js";
 import type { ConsoleConfig } from "../config.js";
 import { dayIn, ZONE } from "../day.js";
 import { START_WORD, type Symbol } from "../facts.js";
@@ -65,7 +64,7 @@ const ICONS = {
   pulls: "M6 8a2 2 0 100-4 2 2 0 000 4zM6 20a2 2 0 100-4 2 2 0 000 4zM18 20a2 2 0 100-4 2 2 0 000 4zM6 8v8M18 16V9a2 2 0 00-2-2h-3M15 4l-3 3 3 3",
   agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
   work: "M4 6h10M4 12h10M4 18h6M15 17l2 2 4-4.5",
-  hub: "M5 5h14a1 1 0 011 1v9a1 1 0 01-1 1h-7l-4 3.5V16H5a1 1 0 01-1-1V6a1 1 0 011-1z",
+  queue: "M4 6h16M4 12h16M4 18h10",
   playbook: "M7 3h11a1 1 0 011 1v16H7a2 2 0 01-2-2V5a2 2 0 012-2zM5 18a2 2 0 012-2h12M9 7.5h6",
   health: "M3 12h4l2.5-6 4 12 2.5-6h5",
   metrics: "M4 20h16M7 16v-4M12 16V6M17 16v-7",
@@ -82,7 +81,6 @@ const ICONS = {
   plus: "M12 5v14M5 12h14",
   close: "M6 6l12 12M18 6L6 18",
   out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
-  send: "M12 19V5M6 11l6-6 6 6",
   copy: "M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15H4.5A1.5 1.5 0 013 13.5V5a1 1 0 011-1h9a1 1 0 011 1v1",
   github:
     "M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 00-1.3-3.2 4.2 4.2 0 00-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 00-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 00-.1 3.2A4.6 4.6 0 004 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21",
@@ -103,11 +101,12 @@ export const TAB_ICON =
 /**
  * The sidebar's places, top to bottom. Settings, the MCP gateway and the
  * playbook are in the user's menu instead (`MENU`), and the agents at work
- * are listed under the places (`Sidebar`). The Hub's row is drawn only
- * while the console has a Hub (hub-switch.ts `HUB_ENABLED`, #7172): `sidebarNav`.
+ * are listed under the places (`Sidebar`). Queue is a React page
+ * (web/pages/queue.tsx); its row is here so the pages not moved yet show the
+ * same sidebar as the ones that have (#7179).
  */
 export const SECTIONS = [
-  { path: "/hub", title: "Hub", icon: "hub" },
+  { path: "/queue", title: "Queue", icon: "queue" },
   { path: "/issues", title: "Issues", icon: "issues" },
   { path: "/roadmap", title: "Roadmap", icon: "roadmap" },
   { path: "/pulls", title: "Pull requests", icon: "pulls" },
@@ -151,10 +150,8 @@ export interface SidebarAgent {
 export interface Sidebar {
   /** What waits on this person alone, one row each on the Inbox: cards, merges, agents, gaps, accounts that need them (home.ts `inboxCount`). */
   inbox: number;
-  /** Unread Hub messages meant for this person: an @mention, or a reply under their own message (hub.ts `unreadForYou`). Null while the console has no Hub (#7172): its row is not drawn. */
-  hub: number | null;
-  /** While one of this person's own `@Claude` messages waits on its answer: when that start stops counting as on its way (#7024). */
-  hubAnswering?: Date | null;
+  /** Starts waiting for a slot (sidebar.ts `waitingStarts`): not a build still waiting for its yes, and not a held row. */
+  queue: number;
   /** Open pull requests ready to merge; 0 for the owner, whose ready ones are Inbox rows instead (#7076). */
   pulls: number;
   /** True while any incident is open: Health's red dot, with no number (#7076). */
@@ -309,7 +306,8 @@ export const isStallsBack = (value: string) => {
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
 // they land many times an hour while CI runs, so the ready count catches up on the next page instead (the server's
 // few seconds of a kept sidebar are dropped by any change, that one included).
-// "talk" redraws the Hub's number when a message mentions or answers someone, and "issues" Health's dot when an incident opens (#7076).
+// "talk" moves the dot that says an agent needs someone, and "issues" Health's dot when an incident opens (#7076).
+// The queue's count moves with "agents": the line announces it with every change (queue.ts `changed`).
 // New errors ("errors") are in no count since #7076, so a Sentry change no longer redraws every page.
 export const SIDEBAR_AREAS = ["agents", "cards", "gaps", "stalls", "talk", "issues"] as const;
 
@@ -338,25 +336,18 @@ function agentRow(agent: SidebarAgent, current: Where): string {
  * the agents list gives way to "Agents" at the row's end (styles.ts).
  */
 function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
-  // No Hub row while the console has no Hub (#7172). A page drawn without its sidebar's counts goes by the constant.
-  const hub = sidebar ? sidebar.hub !== null : HUB_ENABLED;
   const places =
     placeRow("Inbox", "/inbox", "inbox", current, sidebar?.inbox) +
-    SECTIONS.filter((item) => hub || item.path !== "/hub").map((item) =>
+    SECTIONS.map((item) =>
       placeRow(
         item.title,
         item.path,
         item.icon,
         current,
-        item.path === "/hub" ? (sidebar?.hub ?? undefined) : item.path === "/pulls" ? sidebar?.pulls : undefined,
+        item.path === "/queue" ? sidebar?.queue : item.path === "/pulls" ? sidebar?.pulls : undefined,
         "",
-        // An answer on its way to the person's own @Claude turns on the Hub's row, as Remote says "Thinking" in its chat list.
         // An open incident puts a red dot on Health's row: no number, and its words for a screen reader (#7076).
-        item.path === "/hub" && sidebar?.hubAnswering
-          ? status("run", "Claude is answering you", sidebar.hubAnswering)
-          : item.path === "/health" && sidebar?.incident
-            ? `<span class="sbd bad" role="img" aria-label="Open incident" title="Open incident"></span>`
-            : "",
+        item.path === "/health" && sidebar?.incident ? `<span class="sbd bad" role="img" aria-label="Open incident" title="Open incident"></span>` : "",
       ),
     ).join("") +
     placeRow("Agents", "/agents", "agents", current, sidebar ? sidebar.agents.length + sidebar.moreAgents : undefined, " phone");
@@ -818,7 +809,7 @@ export interface PageData {
 
 const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
 
-/** Health and Settings, which are one page each. The Hub is in `hub-pages.ts`; Issues, Roadmap and Pull requests in `work-pages.ts`; Metrics in `metrics-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
+/** Health and Settings, which are one page each. Issues, Roadmap and Pull requests in `work-pages.ts`; Metrics in `metrics-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
 export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData, over = ""): string {
   if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now, session), over);
   const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner) + queueSettingsSection(session, data.stalls.atATime, data.stalls.owner) : "";

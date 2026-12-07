@@ -87,7 +87,10 @@ export function PollCard({
                   castPollVote(payload, tally.myVotes, pending, option.id),
                 )
               }
-              style={styles.option}
+              style={({ pressed }) => [
+                styles.option,
+                pressed && styles.optionPressed,
+              ]}
             >
               <View style={styles.optionLine}>
                 <View style={styles.optionLabel}>
@@ -130,8 +133,21 @@ export function PollCard({
 }
 
 const styles = StyleSheet.create({
-  options: { marginVertical: space[2.5], gap: space[2] },
-  option: { gap: space[1] },
+  // Each option is a padded row pulled out by a margin as wide as its
+  // padding, so its text lines up with the question while a press has room
+  // to show. The rows touch and this margin gives back the padding, so
+  // nothing on the card moves. Web's rows are the same.
+  options: { marginVertical: space[1.5] },
+  option: {
+    gap: space[1],
+    marginHorizontal: -space[2],
+    paddingHorizontal: space[2],
+    paddingVertical: space[1],
+    borderRadius: radius.chip,
+  },
+  // A press fills the row faintly, as web's hover and press do (Paul,
+  // 2026-12-07); the fill is see-through, so the bar's track still shows.
+  optionPressed: { backgroundColor: color.fillActive },
   optionLine: { flexDirection: "row", alignItems: "center", gap: space[2.5] },
   optionLabel: {
     flex: 1,

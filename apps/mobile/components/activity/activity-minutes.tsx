@@ -6,15 +6,12 @@ import {
   useSetMeetingNoMinutes,
   type ActivityRow,
 } from "@repo/hooks";
+import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { MEETING_COPY, MEETING_LIST_COPY } from "@repo/validation";
 import { CloseGlyph } from "@/components/control-glyphs";
 import type { ItemMenuAction } from "@/components/item-actions-menu";
 import { NOTICE_MS } from "@/components/quick-actions/quick-actions-host";
-import {
-  MinutesStartError,
-  useStartMinutesFor,
-} from "@/lib/minutes/start-minutes";
 
 export type MinutesToWriteRow = Extract<
   ActivityRow,
@@ -49,7 +46,7 @@ export const ActivityMinutesContext =
 /**
  * Activity's Write minutes rows on the phone (#5949), doing what the Minutes
  * list's rows did, in its words: Write minutes starts them on that event
- * (`useStartMinutesFor`, the start the + menu's New minutes and the event's
+ * (`useStartMinutes`, the start the + menu's New minutes and the event's
  * Minutes row make, with the type the name suggests) and opens them;
  * another officer's minutes this member can't see answer "already started",
  * and the read is taken again, which leaves the row out. The long press's
@@ -63,7 +60,7 @@ export function useActivityMinutesActions(
   reread: () => void,
 ): ActivityMinutesActions {
   const router = useRouter();
-  const starter = useStartMinutesFor();
+  const starter = useStartMinutes();
   const setNoMinutes = useSetMeetingNoMinutes();
   const [startingId, setStartingId] = useState<string | null>(null);
   const [notice, setNotice] = useState<ActivityMinutesNotice | null>(null);

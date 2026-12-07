@@ -9,7 +9,12 @@ import {
   isPostHogReady,
   resetPostHog,
 } from "@repo/observability/identified-posthog";
+import * as lab from "@/lib/test-lab";
 import { initMobilePostHog } from "./client";
+
+vi.mock("@/lib/test-lab", () => ({
+  isFirebaseTestLab: vi.fn(() => false),
+}));
 
 vi.mock("expo-updates", () => ({
   isEnabled: true,
@@ -22,6 +27,7 @@ vi.mock("expo-updates", () => ({
 }));
 
 afterEach(() => {
+  vi.mocked(lab.isFirebaseTestLab).mockReturnValue(false);
   bindPostHogAdapterForTests(null);
   vi.unstubAllEnvs();
 });
@@ -31,6 +37,18 @@ describe("initMobilePostHog", () => {
     vi.stubEnv("EXPO_PUBLIC_POSTHOG_KEY", "");
     initMobilePostHog();
     initMobilePostHog();
+    expect(isPostHogReady()).toBe(false);
+  });
+
+  it("builds no client on a Firebase Test Lab device, so nothing is sent (#6384)", () => {
+    // The setup mock counts constructions: the SDK sends lifecycle events
+    // and fetches flags from its constructor, so the guard must sit above it.
+    const built = PostHog as unknown as { constructed: number };
+    const before = built.constructed;
+    vi.stubEnv("EXPO_PUBLIC_POSTHOG_KEY", "phc_test_write_only");
+    vi.mocked(lab.isFirebaseTestLab).mockReturnValue(true);
+    initMobilePostHog();
+    expect(built.constructed).toBe(before);
     expect(isPostHogReady()).toBe(false);
   });
 

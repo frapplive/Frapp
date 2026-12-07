@@ -71,8 +71,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("@/components/minutes/note-taker-sheet", () => ({
   NoteTakerSheet: () => null,
 }));
-vi.mock("@/lib/minutes/meetings-on", () => ({
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
   useMeetingsOn: () => state.on,
+}));
+// The shared start (`useStartMinutes`) reads `useStartMeeting` inside
+// `@repo/hooks`, past the barrel mock above, so it is stood in at its own path.
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useStartMeeting: () => ({ mutateAsync: state.start, isPending: false }),
 }));
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({ meetingNotes: state.canDraft }),

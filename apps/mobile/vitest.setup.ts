@@ -689,6 +689,11 @@ vi.mock("expo-notifications", () => ({
 // need a live PostHog surface bind `createMemoryPostHogAdapter` instead.
 vi.mock("posthog-react-native", () => {
   class PostHog {
+    /** How many clients were built, so a spec can prove none was. */
+    static constructed = 0;
+    constructor() {
+      PostHog.constructed += 1;
+    }
     identify() {}
     reset() {}
     group() {}

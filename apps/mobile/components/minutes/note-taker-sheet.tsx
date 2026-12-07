@@ -12,6 +12,8 @@ import {
   MEETING_NOTES_COPY,
   MEETING_NOTES_MAX_LENGTH,
   MEETING_NOTE_TAKERS_COPY,
+  notesSaveStatusLine,
+  type NotesSaveStatus,
 } from "@repo/validation";
 import { OnboardingSecondaryButton } from "@/components/onboarding/onboarding-secondary-button";
 import {
@@ -32,8 +34,6 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /** How long typing rests before it is saved. */
 const SAVE_AFTER_MS = 800;
-
-type Status = "idle" | "saving" | "saved" | "failed";
 
 /**
  * A note-taker's own notes on someone else's minutes, on the phone
@@ -129,7 +129,7 @@ function NoteTakerNotes({
   const remove = useRemoveMeetingNoteTaker();
   const me = (useCurrentUser().data as { id?: string } | undefined)?.id;
   const [notes, setNotes] = useState(initial);
-  const [status, setStatus] = useState<Status>("idle");
+  const [status, setStatus] = useState<NotesSaveStatus>("idle");
   const [focused, setFocused] = useState(false);
   const saved = useRef(initial);
   const pending = useRef<string | null>(null);
@@ -186,13 +186,8 @@ function NoteTakerNotes({
   }
 
   const line =
-    status === "saving"
-      ? MEETING_NOTE_TAKERS_COPY.saving
-      : status === "saved"
-        ? MEETING_NOTE_TAKERS_COPY.saved
-        : status === "failed"
-          ? MEETING_NOTE_TAKERS_COPY.saveFailed
-          : MEETING_NOTE_TAKERS_COPY.noteTakerOthers(others);
+    notesSaveStatusLine(status) ??
+    MEETING_NOTE_TAKERS_COPY.noteTakerOthers(others);
 
   return (
     <>

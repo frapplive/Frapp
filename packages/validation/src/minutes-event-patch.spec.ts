@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { minutesEventPatch } from "./minutes-event-edit";
+import { minutesEventPatch } from "./minutes-event-patch";
 
 const START = new Date(2026, 10, 9, 19);
 const END = new Date(2026, 10, 9, 20);

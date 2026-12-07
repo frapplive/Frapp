@@ -16,11 +16,10 @@ afterEach(async () => {
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
-/** The console with no Hub, as it runs while hub-switch.ts `HUB_ENABLED` is false (#7172). `hub: true` is the console with its Hub back. */
-async function signedIn({ hub = false }: { hub?: boolean } = {}) {
+async function signedIn() {
   const db = await testDatabase();
   open.push(db);
-  running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], hub });
+  running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER] });
   const browser = running.browser();
   await browser.signIn(OWNER);
   return { db, browser };
@@ -55,7 +54,7 @@ describe("the sidebar", () => {
   it("lists Inbox, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
     const { browser } = await signedIn();
     const html = await (await browser.get("/health")).text();
-    expect(placesOf(html)).toEqual(["/inbox", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
+    expect(placesOf(html)).toEqual(["/inbox", "/queue", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
     // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
@@ -186,7 +185,7 @@ describe("the sidebar", () => {
 });
 
 describe("the addresses", () => {
-  it("land on the Inbox from /, and from /hub and every path under it, while the Hub is off (#7172)", async () => {
+  it("land on the Inbox from /, and on the Queue from /hub and every path under it, which has no pages (#7179)", async () => {
     const { db, browser } = await signedIn();
     const home = await browser.get("/");
     expect([home.status, home.headers.get("location")]).toEqual([303, "/inbox"]);
@@ -195,20 +194,20 @@ describe("the addresses", () => {
     expect((await browser.get("/hub?show=triage")).headers.get("location")).toBe("/issues?show=triage");
     for (const path of ["/hub", "/hub/dev", "/hub/dev?before=4", "/hub/dev/1/ask", "/hub/no-such-channel"]) {
       const response = await browser.get(path);
-      expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/inbox"]);
+      expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/queue"]);
     }
     // A page left open on the Hub sends its message: nothing is kept, with or without the session's token.
     for (const form of [{ csrf: await browser.csrf(), text: "Hello" }, { text: "Hello" }] as Record<string, string>[]) {
       const sent = await browser.post("/hub/dev", form);
-      expect([sent.status, sent.headers.get("location")]).toEqual([303, "/inbox"]);
+      expect([sent.status, sent.headers.get("location")]).toEqual([303, "/queue"]);
     }
     const asked = await browser.post("/hub/dev/1/ask", { csrf: await browser.csrf() });
-    expect([asked.status, asked.headers.get("location")]).toEqual([303, "/inbox"]);
+    expect([asked.status, asked.headers.get("location")]).toEqual([303, "/queue"]);
     expect((await db.query("select 1 from console.hub_messages")).rows).toEqual([]);
     expect((await db.query("select 1 from console.agent_starts")).rows).toEqual([]);
   });
 
-  it("links to the Hub from no page while it is off (#7172)", async () => {
+  it("links to the Hub from no page (#7172)", async () => {
     const { browser } = await signedIn();
     for (const path of ["/inbox", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
       const response = await browser.get(path);
@@ -217,20 +216,6 @@ describe("the addresses", () => {
       expect([path, /href="\/hub\b/.test(html)]).toEqual([path, false]);
       expect([path, textOf(sidebarOf(html)).includes("Hub")]).toEqual([path, false]);
     }
-  });
-
-  it("land on the Hub from /, with its row in the sidebar, once the Hub is on again", async () => {
-    const { browser } = await signedIn({ hub: true });
-    const home = await browser.get("/");
-    expect([home.status, home.headers.get("location")]).toEqual([303, "/hub"]);
-    expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/issues?show=triage");
-    expect((await browser.get("/hub")).headers.get("location")).toBe("/hub/dev");
-    const hub = await browser.get("/hub/dev");
-    expect(hub.status).toBe(200);
-    const html = await hub.text();
-    expect(textOf(html)).toContain("#dev");
-    expect(placesOf(html)).toEqual(["/inbox", "/hub", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
-    expect(html).toContain('<a class="rw on" href="/hub" aria-current="page">');
   });
 
   it("move every old Work address to its new place, keeping the query", async () => {

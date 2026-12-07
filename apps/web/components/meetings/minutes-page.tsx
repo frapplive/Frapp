@@ -91,6 +91,7 @@ import {
   meetingTabledFromLabel,
   minutesMetaHead,
   readEventAgenda,
+  meetingHasEnded,
 } from "@repo/validation";
 import { ErrorState } from "@/components/shared/async-states";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
@@ -1273,15 +1274,6 @@ function GrowingTextarea({
       {...props}
     />
   );
-}
-
-/**
- * Marking by hand waits for the meeting to end: a member marked while
- * check-in is open could no longer check in themselves.
- */
-function meetingHasEnded(meeting: MeetingMinutes): boolean {
-  const end = Date.parse(meeting.event_end_time ?? meeting.event_start_time);
-  return Number.isFinite(end) && end <= Date.now();
 }
 
 /**

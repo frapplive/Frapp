@@ -14,18 +14,23 @@ vi.mock("@repo/hooks", () => ({
   useMyPermissions: () => ({
     data: { permissions: mocks.permissions.current },
   }),
-  useStartMeeting: () => ({ mutateAsync: mocks.start, isPending: false }),
   useViewerUserId: () => "me",
+}));
+// The shared start (`useStartMinutes`) reads `useStartMeeting` inside
+// `@repo/hooks`, past the barrel mock above, so it is stood in at its own path.
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useStartMeeting: () => ({ mutateAsync: mocks.start, isPending: false }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
 vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
-vi.mock("@/components/meetings/event-minutes", () => ({
-  useMeetingsModuleOn: () => true,
+vi.mock("@repo/hooks/chapter-gates", () => ({
+  useMeetingsOn: () => true,
 }));
 
-const { LiveMeetingCard, liveMeetingFor } = await import("./live-meeting-card");
+const { LiveMeetingCard } = await import("./live-meeting-card");
 
 const hour = 3_600_000;
 
@@ -75,87 +80,5 @@ describe("LiveMeetingCard", () => {
     first.unmount();
     render(<LiveMeetingCard />);
     expect(screen.queryByText("Chapter meeting is on")).toBeNull();
-  });
-});
-
-const fixedNow = Date.parse("2026-11-16T19:30:00Z");
-const event = (over: Record<string, unknown>) => ({
-  id: "e-1",
-  name: "Chapter meeting",
-  start_time: new Date(fixedNow - 0.5 * hour).toISOString(),
-  end_time: new Date(fixedNow + hour).toISOString(),
-  check_in_opens_minutes: 10,
-  created_by: "me",
-  ...over,
-});
-
-/** The live-meeting card goes to the event's creator only (Paul, #5219). */
-describe("liveMeetingFor", () => {
-  it("finds the viewer's event while its check-in is open", () => {
-    expect(
-      liveMeetingFor([event({})], "me", new Set(), new Set(), fixedNow)?.id,
-    ).toBe("e-1");
-  });
-
-  it("ignores someone else's event", () => {
-    expect(
-      liveMeetingFor(
-        [event({ created_by: "them" })],
-        "me",
-        new Set(),
-        new Set(),
-        fixedNow,
-      ),
-    ).toBeNull();
-  });
-
-  it("ignores one with minutes, one waved off, and one not on", () => {
-    expect(
-      liveMeetingFor([event({})], "me", new Set(["e-1"]), new Set(), fixedNow),
-    ).toBeNull();
-    expect(
-      liveMeetingFor([event({})], "me", new Set(), new Set(["e-1"]), fixedNow),
-    ).toBeNull();
-    expect(
-      liveMeetingFor(
-        [
-          event({
-            start_time: new Date(fixedNow + 2 * hour).toISOString(),
-            end_time: new Date(fixedNow + 3 * hour).toISOString(),
-          }),
-        ],
-        "me",
-        new Set(),
-        new Set(),
-        fixedNow,
-      ),
-    ).toBeNull();
-    // Closed 15 minutes after its end.
-    expect(
-      liveMeetingFor(
-        [
-          event({
-            start_time: new Date(fixedNow - 2 * hour).toISOString(),
-            end_time: new Date(fixedNow - 0.5 * hour).toISOString(),
-          }),
-        ],
-        "me",
-        new Set(),
-        new Set(),
-        fixedNow,
-      ),
-    ).toBeNull();
-  });
-
-  it("shows ten minutes before the start, when check-in opens", () => {
-    expect(
-      liveMeetingFor(
-        [event({ start_time: new Date(fixedNow + 5 * 60_000).toISOString() })],
-        "me",
-        new Set(),
-        new Set(),
-        fixedNow,
-      )?.id,
-    ).toBe("e-1");
   });
 });

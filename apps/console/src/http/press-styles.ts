@@ -11,7 +11,7 @@
  * with its label greyed, and a thin line in the accent moves at the top of
  * the pane (of the window, on a phone, where the sidebar sits above the
  * pane) once a load has taken longer than 120 ms. A pressed button (`.btn`,
- * `.ib`, a `.chip`, a card's `.opt`, `.cmp-go`) also draws the console's
+ * `.ib`, a `.chip`, a card's `.opt`) also draws the console's
  * moving symbol (`.s.run`'s ring and turn) centred over its label (#7027),
  * as an absolutely placed `::after`, so its box keeps its exact size.
  *
@@ -53,7 +53,6 @@ export const PRESSABLE = [
   ".stp a",
   ".rw",
   ".rw.on",
-  ".cmp-go",
   "a.fld",
   "a",
 ] as const;
@@ -73,7 +72,6 @@ a.chip.on:active,button.chip.on:active{background:rgba(221,184,68,.26);color:#f3
 select.chip.pk:active{background:var(--held)}
 .sbr:active,a.sbr:active{background:rgba(255,255,255,.1);color:inherit}
 .sbh:active{color:#fff}
-.ref:active{color:#f3dc92}
 a.r:active,a.tb:active,summary.tb:active,summary.r:active,.so:active,.fin>summary:active{background:${ROW_DOWN};color:inherit}
 summary.sec:active,details>summary:not([class]):active{color:#f5f5f5}
 button.opt:active{background:${ROW_DOWN};border-color:rgba(255,255,255,.5);transform:scale(.99)}
@@ -83,25 +81,22 @@ button.opt.rec:active{background:rgba(221,184,68,.26);border-color:var(--acc)}
 .stp a:active{color:#f5f5f5;border-top-color:rgba(255,255,255,.4)}
 .rw:active{background:rgba(255,255,255,.08);color:#f5f5f5}
 .rw.on:active{background:rgba(221,184,68,.26);color:var(--acc)}
-.cmp-go:hover{background:var(--acc)}
-.cmp-go:active{background:#c9a53a;transform:scale(.94)}
 a.fld:active{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.5);color:#f5f5f5}
-a:active,.ref:active,.cd .mt a:active,.ag a.tt:active{color:#fff1c4}
+a:active,.cd .mt a:active,.ag a.tt:active{color:#fff1c4}
 
 .bsy{pointer-events:none}
 .bsy,a.bsy,a.r.bsy,a.tb.bsy,.mi.bsy,.so.bsy,.sbr.bsy,.rw.bsy,.seg a.bsy,.stp a.bsy,.sbh.bsy,a.fld.bsy,.bsy :is(.tt,.mt,.el,svg){color:var(--mut2)}
 .btn.bsy{background:#cfced3;color:rgba(11,10,13,.42)}
 .btn.gh.bsy{background:rgba(255,255,255,.14);color:var(--mut2)}
 .ib.bsy,.chip.bsy,button.opt.bsy,.pil.bsy{color:var(--mut2)}
-.cmp-go.bsy{background:#c9a53a;color:rgba(11,10,13,.42)}
 a.r.bsy,a.tb.bsy,.so.bsy,.mi.bsy{background:${ROW_DOWN}}
 .sbr.bsy,.rw.bsy,.seg a.bsy,a.fld.bsy{background:rgba(255,255,255,.1)}
-.btn.bsy,.ib.bsy,.chip.bsy,button.opt.bsy,.cmp-go.bsy{position:relative}
-.btn.bsy::after,.ib.bsy::after,.chip.bsy::after,button.opt.bsy::after,.cmp-go.bsy::after{content:"";position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;box-sizing:border-box;border-radius:50%;border:2px solid var(--acc);border-right-color:transparent;animation:s-run 1.2s linear infinite;pointer-events:none}
-.btn.bsy:not(.gh)::after,.cmp-go.bsy::after{border-color:#0b0a0d;border-right-color:transparent}
+.btn.bsy,.ib.bsy,.chip.bsy,button.opt.bsy{position:relative}
+.btn.bsy::after,.ib.bsy::after,.chip.bsy::after,button.opt.bsy::after{content:"";position:absolute;top:50%;left:50%;width:14px;height:14px;margin:-7px 0 0 -7px;box-sizing:border-box;border-radius:50%;border:2px solid var(--acc);border-right-color:transparent;animation:s-run 1.2s linear infinite;pointer-events:none}
+.btn.bsy:not(.gh)::after{border-color:#0b0a0d;border-right-color:transparent}
 .chip.bsy::after{width:12px;height:12px;margin:-6px 0 0 -6px}
-.ib.bsy>svg,.cmp-go.bsy>svg{opacity:0}
-@media (prefers-reduced-motion:reduce){.btn.bsy::after,.ib.bsy::after,.chip.bsy::after,button.opt.bsy::after,.cmp-go.bsy::after{animation:none}}
+.ib.bsy>svg{opacity:0}
+@media (prefers-reduced-motion:reduce){.btn.bsy::after,.ib.bsy::after,.chip.bsy::after,button.opt.bsy::after{animation:none}}
 .nans{margin-left:8px;font-size:12.5px;font-weight:600;color:var(--warn);white-space:nowrap}
 .ld{position:fixed;top:12px;left:312px;right:32px;height:2px;border-radius:2px;overflow:hidden;z-index:60;opacity:0;pointer-events:none}
 .ld.on{opacity:1}

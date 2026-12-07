@@ -87,14 +87,17 @@ describe("the Settings page keeps unsaved drafts across tab switches", () => {
   });
 
   it("keeps a picked organization swatch as the draft", async () => {
-    // The page passes the chapter's name so its organization's colors lead
-    // the swatches, and a pick writes the same draft the hex field edits.
-    // Dropping either prop compiles and leaves every swatch spec passing.
+    // The page passes the organization's directory name so its colors lead
+    // the swatches even after a rename (#3372), and a pick writes the same
+    // draft the hex field edits. Dropping either prop compiles and leaves
+    // every swatch spec passing.
     mockCurrentChapter.mockReturnValue({
       data: {
         subscription_status: "active",
         past_due_since: null,
-        name: "Phi Gamma Delta",
+        // Renamed since it was created from the directory (#3372).
+        name: "FIJI at RPI",
+        org_name: "Phi Gamma Delta",
         accent_color: "#1D2F6F",
       },
       isPending: false,

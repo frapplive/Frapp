@@ -1,40 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { codeOf } from "@repo/api-sdk";
 import {
   useEvents,
   useMeetings,
   useMyPermissions,
-  useStartMeeting,
   useViewerUserId,
 } from "@repo/hooks";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import { formatDueTimeLabel, localClock } from "@repo/formatting";
-import {
-  MEETING_ENTRY_COPY,
-  can,
-  checkInOpenAt,
-  eventIsDated,
-  eventTimingFieldsOf,
-} from "@repo/validation";
+import { can, liveMeetingFor, type LiveMeetingEvent } from "@repo/validation";
 import { Button } from "@/components/ui/button";
-import { useMeetingsModuleOn } from "@/components/meetings/event-minutes";
-import {
-  guessMeetingType,
-  meetingHref,
-} from "@/components/meetings/meeting-copy";
-import { useToast } from "@/lib/hooks/use-toast";
-import { asArray, getErrorMessage } from "@/lib/utils";
-
-type LiveEvent = {
-  id: string;
-  name: string;
-  start_time: string;
-  end_time: string;
-  check_in_opens_minutes?: number | null;
-  created_by?: string | null;
-} & Record<string, unknown>;
+import { useStartMinutesFor } from "@/components/meetings/use-start-minutes-for";
+import { asArray } from "@/lib/utils";
 
 const DISMISSED_KEY = "frapp.live-minutes-dismissed";
 
@@ -60,37 +38,6 @@ function writeDismissed(ids: string[]) {
 }
 
 /**
- * The event the viewer runs that is on now and has no minutes they can see
- * (#5219): they created it, its check-in window is open, and it isn't one
- * they waved off. The newest start wins when two overlap.
- */
-export function liveMeetingFor(
-  events: LiveEvent[],
-  viewerId: string,
-  withMinutes: ReadonlySet<string>,
-  dismissed: ReadonlySet<string>,
-  now: number,
-): LiveEvent | null {
-  let best: LiveEvent | null = null;
-  for (const event of events) {
-    if (event?.created_by !== viewerId) continue;
-    if (withMinutes.has(event.id) || dismissed.has(event.id)) continue;
-    // An all-day, time-TBD or calendar-only event is never a meeting on now
-    // (#6098): its stored times are midnights.
-    const shape = eventTimingFieldsOf(event);
-    if (eventIsDated(shape) || shape.calendar_only) continue;
-    const start = new Date(event.start_time);
-    const end = new Date(event.end_time);
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) continue;
-    if (!checkInOpenAt(start, end, event.check_in_opens_minutes, now)) {
-      continue;
-    }
-    if (!best || Date.parse(best.start_time) < start.getTime()) best = event;
-  }
-  return best;
-}
-
-/**
  * A nudge in the empty foot of the left nav (#5219, Paul: "if I am the one
  * running an event, I should see an in app notification card ... that
  * suggests I start recording minutes for an active event"). Shown only to the
@@ -101,15 +48,12 @@ export function liveMeetingFor(
  * meeting started, take notes?" when a calendar event begins.
  */
 export function LiveMeetingCard() {
-  const on = useMeetingsModuleOn();
+  const on = useMeetingsOn();
   const permissions = useMyPermissions().data?.permissions ?? [];
   const canRecord = on && can("meetings:record", permissions);
   const viewerId = useViewerUserId({ enabled: canRecord });
   const eventsQuery = useEvents({ enabled: canRecord });
   const meetingsQuery = useMeetings({ enabled: canRecord });
-  const start = useStartMeeting();
-  const router = useRouter();
-  const { toast } = useToast();
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -131,7 +75,7 @@ export function LiveMeetingCard() {
       ),
     );
     return liveMeetingFor(
-      asArray<LiveEvent>(eventsQuery.data),
+      asArray<LiveMeetingEvent>(eventsQuery.data),
       viewerId,
       withMinutes,
       new Set(dismissed),
@@ -147,14 +91,6 @@ export function LiveMeetingCard() {
     now,
   ]);
 
-  if (!live) return null;
-
-  const startsAt = new Date(live.start_time);
-  const when =
-    startsAt.getTime() > now
-      ? `Starts at ${formatDueTimeLabel(localClock(startsAt))}.`
-      : `Started at ${formatDueTimeLabel(localClock(startsAt))}.`;
-
   function dismiss() {
     if (!live) return;
     const next = [...dismissed, live.id];
@@ -162,31 +98,20 @@ export function LiveMeetingCard() {
     writeDismissed(next);
   }
 
-  async function begin() {
-    if (!live) return;
-    try {
-      const meeting = await start.mutateAsync({
-        event_id: live.id,
-        meeting_type: guessMeetingType(live.name),
-      });
-      router.push(meetingHref(meeting.id));
-    } catch (error) {
-      if (codeOf(error) === "meeting.already_started") {
-        void meetingsQuery.refetch();
-        dismiss();
-        toast({
-          title: MEETING_ENTRY_COPY.alreadyStartedTitle,
-          description: MEETING_ENTRY_COPY.alreadyStartedBody,
-        });
-        return;
-      }
-      toast({
-        title: MEETING_ENTRY_COPY.startFailed,
-        description: getErrorMessage(error, "Try again in a moment."),
-        variant: "destructive",
-      });
-    }
-  }
+  // The same start the event's Minutes row makes. Minutes someone else
+  // started meanwhile take the card away for this event.
+  const { startFor, isPending: starting } = useStartMinutesFor(() => {
+    void meetingsQuery.refetch();
+    dismiss();
+  });
+
+  if (!live) return null;
+
+  const startsAt = new Date(live.start_time);
+  const when =
+    startsAt.getTime() > now
+      ? `Starts at ${formatDueTimeLabel(localClock(startsAt))}.`
+      : `Started at ${formatDueTimeLabel(localClock(startsAt))}.`;
 
   return (
     <section
@@ -203,8 +128,8 @@ export function LiveMeetingCard() {
         <Button
           size="sm"
           variant="tinted"
-          disabled={start.isPending}
-          onClick={() => void begin()}
+          disabled={starting}
+          onClick={() => void startFor(live)}
         >
           Start minutes
         </Button>
