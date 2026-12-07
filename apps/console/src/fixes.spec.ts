@@ -354,6 +354,8 @@ describe("the tools", () => {
 
     const steps = await run("get_start", "session_01", { start: answer.start, prompt_version: 1 });
     expect(steps).toEqual({ start: answer.start, kind: "chore", steps: START_STEPS.chore, issue: 40, channel: null, message: null, pull: 40, job: "fix_conflicts", may_queue: true });
+    // get_start records the session that took the fix: it is what frees the fix's slot in the start queue when it stops (#7196).
+    expect((await db.query<{ bound_session: string | null }>("select bound_session from console.agent_starts where id = $1", [answer.start])).rows).toEqual([{ bound_session: "session_01" }]);
   });
 });
 

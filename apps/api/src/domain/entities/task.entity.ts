@@ -110,6 +110,13 @@ export interface Task {
    */
   fixed_deadline: boolean;
   /**
+   * The idempotency key of the `POST /v1/tasks` that made this row (#3984):
+   * a repeat of that create, same chapter and same key, answers with this row
+   * and writes nothing new. `null` on every create that sent none. Optional
+   * only because a row built in code before its insert has none.
+   */
+  client_message_id?: string | null;
+  /**
    * Counted chat reminders (#6485, `task_reminders`), kept by the database.
    * Every read carries it; optional only because a task built in code before
    * its insert has none yet.
