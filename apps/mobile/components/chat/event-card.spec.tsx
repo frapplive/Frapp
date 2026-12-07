@@ -51,7 +51,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     state.attendanceIds.push(id);
     return { data: id ? state.attendance : undefined };
   },
-  useEvent: (id: string) => {
+  useEventCardEvent: (id: string) => {
     state.eventIds.push(id);
     return id
       ? {
@@ -393,6 +393,19 @@ describe("EventCard — Check in", () => {
       end_time: "2026-11-06T02:00:00.000Z",
     };
     expect(hasButton(render(), "Check in")).toBe(false);
+  });
+
+  it("offers nothing once the read answers that the event is gone", () => {
+    // `useEventCardEvent` resolves a 404 or lasting 403 to null.
+    state.event = null;
+    expect(hasButton(render(), "Check in")).toBe(false);
+  });
+
+  it("hides the points chip once the event became calendar-only", () => {
+    state.event = { ...EVENT_ROW, calendar_only: true };
+    const tree = render();
+    expect(hasButton(tree, "Check in")).toBe(false);
+    expect(screenText(tree)).not.toContain("+10");
   });
 
   it("offers Check in once the event moved into now, though the card's time has passed", () => {

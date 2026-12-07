@@ -12,7 +12,7 @@ import {
   useAttendance,
   useCheckIn,
   useCurrentChapter,
-  useEvent,
+  useEventCardEvent,
   useEventCardExcuse,
   useMyAttendance,
   useNowDate,
@@ -24,7 +24,6 @@ import {
   canAny,
   EVENT_PAGE_COPY,
   EVENT_TENTATIVE_LABEL,
-  eventTakesAttendance,
   isModuleEnabled,
   statusLabel,
 } from "@repo/validation";
@@ -118,9 +117,6 @@ export function EventCard({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const now = useNowDate();
-  // An event that takes no attendance (on the calendar only, or time TBD,
-  // #6098) never offers a check-in, whatever its stored times say.
-  const takesAttendance = eventTakesAttendance(payload);
   // The member view the module gate reads, as the poll card's does. Hidden
   // only once the read says Events is off; the server refuses either way.
   const chapterQuery = useCurrentChapter();
@@ -131,8 +127,15 @@ export function EventCard({
   // may have moved the event or its check-in lead since the card was posted,
   // and the server checks the live row. The same read tells the card whether
   // the event has a check-in zone.
-  const eventQuery = useEvent(eventCardLiveReadId(payload, now, !eventsOff));
-  const open = eventCardCheckIn(payload, eventQuery, now).windowOpen;
+  const eventQuery = useEventCardEvent(
+    eventCardLiveReadId(payload, now, !eventsOff),
+  );
+  const live = eventCardCheckIn(payload, eventQuery, now);
+  const open = live.windowOpen;
+  // An event that takes no attendance (on the calendar only, or time TBD,
+  // #6098) never offers a check-in, points or an excuse. The live event's
+  // answer, so the chip and Can't make it? agree with Check in.
+  const takesAttendance = live.takesAttendance;
 
   const permissions = usePermissionList();
   const canViewAttendance = canAny(ATTENDANCE_READ_PERMISSIONS, permissions);

@@ -51,7 +51,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useMyAttendance: (id: string) => mockMyAttendance(id),
   // The live event agrees with the card's snapshot unless a case says it
   // moved (#3766): its times default to the last card made.
-  useEvent: (id: string) => {
+  useEventCardEvent: (id: string) => {
     const read = mockUseEvent(id) as { data?: object } | undefined;
     return read?.data
       ? { ...read, data: { ...cardTimes, ...read.data } }
@@ -274,7 +274,7 @@ describe("EventCard", () => {
       });
     }
 
-    it("reads the viewer's row only while check-in is open, and no past card's event", () => {
+    it("reads the viewer's row only while check-in is open, and no long-past card's event", () => {
       render(<EventCard message={makeMessage()} isConfirmed />);
       expect(mockMyAttendance).toHaveBeenCalledWith("");
       expect(mockUseEvent).toHaveBeenCalledWith("");
@@ -326,12 +326,45 @@ describe("EventCard", () => {
       expect(screen.getByRole("button", { name: "Check in" })).toBeEnabled();
     });
 
-    it("offers nothing once the event is gone", () => {
+    it("opens on the live event's check-in lead, not the card's", () => {
+      const now = Date.now();
+      const start = new Date(now + 25 * 60_000).toISOString();
+      const end = new Date(now + 85 * 60_000).toISOString();
+      // Posted with a 10-minute lead; an officer widened it to 30.
       mockUseEvent.mockReturnValue({
-        data: undefined,
-        isError: true,
-        error: { statusCode: 404 },
+        data: { id: "evt-1", check_in_zone: null, check_in_opens_minutes: 30 },
+        isError: false,
       });
+      render(
+        <EventCard
+          message={makeMessage({
+            start_time: start,
+            end_time: end,
+            check_in_opens_minutes: 10,
+          })}
+          isConfirmed
+        />,
+      );
+      expect(screen.getByRole("button", { name: "Check in" })).toBeEnabled();
+    });
+
+    it("hides the points and Can't make it? once the event became calendar-only", () => {
+      mockEventCardExcuse.mockReturnValue({ kind: "offer" });
+      mockUseEvent.mockReturnValue({
+        data: { id: "evt-1", check_in_zone: null, calendar_only: true },
+        isError: false,
+      });
+      render(<EventCard message={openCard()} isConfirmed />);
+      expect(screen.queryByText(/\+15 pts/)).not.toBeInTheDocument();
+      expect(screen.queryByText("Can't make it?")).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: /check in/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("offers nothing once the read answers that the event is gone", () => {
+      // `useEventCardEvent` resolves a 404 or lasting 403 to null.
+      mockUseEvent.mockReturnValue({ data: null, isError: false });
       render(<EventCard message={openCard()} isConfirmed />);
       expect(
         screen.queryByRole("button", { name: /check in/i }),
