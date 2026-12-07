@@ -323,10 +323,12 @@ export interface UseChatChannelResult {
    */
   send: (content: string, options?: SendOptions) => Promise<boolean>;
   /**
-   * Whether `send` would refuse a message right now because an earlier one is
-   * still in flight. Read at the moment of a tap rather than rendered: `send`
-   * claims its re-entry guard synchronously, before its first await, so this
-   * is already true for a second tap landing inside the same render.
+   * Whether `send` would refuse a tap right now because the composer still
+   * holds the message already on its way: a send is in flight and nothing has
+   * been typed, picked or attached since it left. A message written after it
+   * is not refused (#3464). Read at the moment of a tap rather than rendered:
+   * `send` records what it took synchronously, before its first await, so
+   * this is already true for a second tap landing inside the same render.
    */
   sendInFlight: () => boolean;
   /**
@@ -804,6 +806,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     let cancelled = false;
     void drafts.load(channelId).then(({ body, picks }) => {
       if (cancelled) return;
+      composerRevisionRef.current += 1;
       latestDraftRef.current = body;
       setDraftState(body);
       latestDraftPicksRef.current = picks;
@@ -816,8 +819,18 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const draft = channelId ? draftState : "";
   const draftPicks = channelId ? draftPicksState : NO_DRAFT_PICKS;
 
-  /** Set while a send is in flight; see the re-entry guard in `send`. */
-  const sendingRef = useRef(false);
+  /** How many sends are in flight; see the re-entry guard in `send`. */
+  const sendsOutRef = useRef(0);
+  /**
+   * Bumped whenever what the composer holds changes (typing, picks, photos, a
+   * channel's draft loading), never by a send emptying it. A tap that finds
+   * the same revision the last send went out with is that message again.
+   */
+  const composerRevisionRef = useRef(0);
+  /** The channel and composer revision the newest send went out with. */
+  const lastSentRef = useRef<{ channelId: string; revision: number } | null>(
+    null,
+  );
   /** Last send failure, surfaced by the composer since mobile has no toast. */
   const [sendError, setSendError] = useState<string | null>(null);
   /** Last react/unreact failure, surfaced the same way (#999). */
@@ -982,6 +995,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
   const setDraft = useCallback(
     (body: string, picks?: DraftPicks) => {
+      composerRevisionRef.current += 1;
       latestDraftRef.current = body;
       setDraftState(body);
       const nextPicks = body ? picks : NO_DRAFT_PICKS;
@@ -998,6 +1012,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   const setDraftPicks = useCallback(
     (change: (held: DraftPicks) => DraftPicks) => {
       const picks = change(latestDraftPicksRef.current);
+      composerRevisionRef.current += 1;
       latestDraftPicksRef.current = picks;
       setDraftPicksState(picks);
       if (!channelId) return;
@@ -1022,7 +1037,9 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
    * text) onto whichever channel is on screen once it finally rejects — the
    * exact race `errorResetChannelId`'s reset above cannot catch by itself,
    * since the reset only clears an error already set, not one still to
-   * arrive (#1431).
+   * arrive (#1431). The catch checks the channel for that; a newer
+   * generation means a later send went out since, so a failed earlier one is
+   * named as discarded rather than put back to land after it (#3464).
    */
   const sendGenerationRef = useRef(0);
 
@@ -1108,6 +1125,21 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
     [apiClient, ctx, settlePendingPhotoSend],
   );
 
+  /**
+   * Whether a tap in `forChannelId` now would send again the message already
+   * on its way: a send is still out, and the composer has not changed since
+   * the newest one left it (see the re-entry guard in `send`).
+   */
+  const alreadySent = useCallback((forChannelId: string | null) => {
+    const last = lastSentRef.current;
+    return (
+      sendsOutRef.current > 0 &&
+      last !== null &&
+      last.channelId === forChannelId &&
+      last.revision === composerRevisionRef.current
+    );
+  }, []);
+
   const send = useCallback(
     async (content: string, options?: SendOptions) => {
       const body = content.trim();
@@ -1128,12 +1160,16 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       // photo that finishes uploading while this send is in flight must not be
       // cleared as though it had been claimed.
       const staged = photos;
-      // `sendingRef`, not state: this guards re-entry within a single tick, and
-      // a state flag would not be visible to a second tap landing before the
-      // re-render. Without it, a send held open by a slow POST leaves the
-      // composer full and the button live, and a second tap generates a *fresh*
-      // `client_message_id` — which the server's dedupe index cannot collapse,
-      // so the channel gets two identical messages.
+      // Refs, not state: this guards re-entry within a single tick, and a
+      // state flag would not be visible to a second tap landing before the
+      // re-render. Such a tap carries the message already on its way, and
+      // would go out under a *fresh* `client_message_id` — which the server's
+      // dedupe index cannot collapse, so the channel would get two identical
+      // messages. It is told apart by the composer: nothing typed, picked or
+      // attached since that send went out. A message written after it is the
+      // next one and goes at once, while the earlier POST is still out, as on
+      // web (#3464); refusing it left it in the composer with Send live and
+      // nothing said.
       // An attachment-only message is a real message, so `!body` alone is not
       // an empty send — web fixed exactly this once (`composer.tsx`: "An
       // attachment-only message is a real message"). Leaving the old guard
@@ -1143,7 +1179,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         !channelId ||
         !ctx ||
         (!body && staged.length === 0) ||
-        sendingRef.current
+        alreadySent(channelId)
       )
         return false;
       // A failed photo holds the send: sending without it would quietly drop
@@ -1182,11 +1218,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
 
       // Photos still uploading: the message goes up now and its uploads finish
       // behind it, off the composer. Nothing here is awaited, so the composer
-      // (and `sendInFlight`) are free for the next message at once, in this
+      // is free for the next message at once, in this
       // channel or any other. A photo that fails turns the row into a failed
       // one in its own channel, with Retry and Discard (`retry` / `discard`
       // below), never a restore into a composer the member has moved on from.
-      if (staged.length > 0 && !allReady && !sendingRef.current) {
+      if (staged.length > 0 && !allReady) {
         const keys = staged.map((photo) => photo.key);
         for (const key of keys) sentPhotoKeysRef.current.add(key);
         pendingPhotoSendsRef.current.set(clientMessageId, {
@@ -1208,7 +1244,11 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         return true;
       }
 
-      sendingRef.current = true;
+      sendsOutRef.current += 1;
+      lastSentRef.current = {
+        channelId,
+        revision: composerRevisionRef.current,
+      };
       let queued = false;
       const forChannelId = channelId;
       const generation = ++sendGenerationRef.current;
@@ -1262,21 +1302,26 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         // go anywhere — but only onto the channel this send was actually for;
         // see the generation/channel guard above.
         forgetLocalPhotos(clientMessageId);
-        if (
-          currentChannelIdRef.current === forChannelId &&
-          sendGenerationRef.current === generation
-        ) {
-          if (latestDraftRef.current.trim()) {
-            // The member has started the next message since: putting this
-            // one back would overwrite what they are typing (#4141), and
-            // merging the two would pair this message's photos and text with
-            // words never written for them. Keep their typing and say plainly
-            // that the earlier message is gone, as web's toast does.
+        if (currentChannelIdRef.current === forChannelId) {
+          if (
+            latestDraftRef.current.trim() ||
+            sendGenerationRef.current !== generation
+          ) {
+            // The member has started the next message since, or already sent
+            // it (#3464): putting this one back would overwrite what they are
+            // typing (#4141), or offer it again to land after the one that
+            // followed it, and merging the two would pair this message's
+            // photos and text with words never written for them. Keep their
+            // typing and say plainly that the earlier message is gone, as
+            // web's toast does.
             setSendError(
               "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
             );
           } else {
             const restored = options?.restoreText ?? body;
+            // Back in the composer, it is a message to send again, even
+            // while an earlier send is still out.
+            composerRevisionRef.current += 1;
             latestDraftRef.current = restored;
             setDraftState(restored);
             latestDraftPicksRef.current = sentPicks;
@@ -1292,11 +1337,12 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
           }
         }
       } finally {
-        sendingRef.current = false;
+        sendsOutRef.current -= 1;
       }
       return queued;
     },
     [
+      alreadySent,
       apiClient,
       photos,
       cancelDraftTimer,
@@ -1306,7 +1352,10 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
       runPendingPhotoSend,
     ],
   );
-  const sendInFlight = useCallback(() => sendingRef.current, []);
+  const sendInFlight = useCallback(
+    () => alreadySent(currentChannelIdRef.current),
+    [alreadySent],
+  );
 
   const sendPoll = useCallback(
     async (poll: {
@@ -1609,6 +1658,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
         attachment: null,
         reason: null,
       }));
+      composerRevisionRef.current += 1;
       for (const photo of staged) latestPhotoRef.current.set(photo.key, photo);
       setPhotos((current) => [...current, ...staged]);
       staged.forEach((photo, index) =>
@@ -1630,6 +1680,7 @@ export function useChatChannel(channelId: string | null): UseChatChannelResult {
   }, [channelId]);
 
   const removePhoto = useCallback((key: string) => {
+    composerRevisionRef.current += 1;
     photoJobsRef.current.delete(key);
     latestPhotoRef.current.delete(key);
     setPhotos((current) => current.filter((photo) => photo.key !== key));

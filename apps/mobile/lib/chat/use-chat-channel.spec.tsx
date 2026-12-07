@@ -341,6 +341,124 @@ describe("send() re-entry", () => {
   });
 });
 
+describe("a message written while an earlier send is out (#3464)", () => {
+  // The regression: the re-entry guard refused every send while one was out,
+  // so on a slow network a member who typed the next message and tapped Send
+  // saw nothing happen, with the words left in the composer and Send live.
+  it("goes at once, while the earlier POST is still out", async () => {
+    const gate = deferred();
+    mocks.sendMessage.mockImplementation(async () => {
+      await gate.promise;
+      return {};
+    });
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    act(() => {
+      result.current.setDraft("second message");
+    });
+    expect(result.current.sendInFlight()).toBe(false);
+
+    let second!: Promise<boolean>;
+    act(() => {
+      second = result.current.send("second message");
+    });
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+    expect(mocks.sendMessage.mock.calls[1]?.[1]).toMatchObject({
+      content: "second message",
+    });
+    expect(result.current.draft).toBe("");
+    // The tap that sent it, landing again in the same render, is still that
+    // message and is refused.
+    expect(result.current.sendInFlight()).toBe(true);
+    await act(async () => {
+      expect(await result.current.send("second message")).toBe(false);
+    });
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(2);
+
+    await act(async () => {
+      gate.resolve();
+      await Promise.all([first, second]);
+    });
+    expect(result.current.sendInFlight()).toBe(false);
+  });
+
+  it("names an earlier send that then fails as discarded, not put back after the later one", async () => {
+    const gate = deferred();
+    mocks.sendMessage
+      .mockImplementationOnce(async () => {
+        await gate.promise;
+        return {};
+      })
+      .mockImplementationOnce(async () => ({}));
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    act(() => {
+      result.current.setDraft("second message");
+    });
+    await act(async () => {
+      await result.current.send("second message");
+    });
+
+    await act(async () => {
+      gate.reject(new Error("storage full"));
+      await first;
+    });
+
+    expect(result.current.draft).toBe("");
+    expect(result.current.sendError).toBe(
+      "Your last message couldn't be queued and was discarded. Re-enter it to try again.",
+    );
+  });
+
+  it("lets a failed send that came back to the composer go again while an earlier one is out", async () => {
+    const slow = deferred();
+    mocks.sendMessage
+      .mockImplementationOnce(async () => {
+        await slow.promise;
+        return {};
+      })
+      .mockImplementationOnce(async () => {
+        throw new Error("storage full");
+      })
+      .mockImplementation(async () => ({}));
+    const { result } = renderChannel();
+    await waitFor(() => expect(result.current.canSend).toBe(true));
+
+    let first!: Promise<boolean>;
+    act(() => {
+      first = result.current.send("first message");
+    });
+    act(() => {
+      result.current.setDraft("second message");
+    });
+    await act(async () => {
+      expect(await result.current.send("second message")).toBe(false);
+    });
+    expect(result.current.draft).toBe("second message");
+    expect(result.current.sendInFlight()).toBe(false);
+
+    await act(async () => {
+      expect(await result.current.send("second message")).toBe(true);
+    });
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(3);
+
+    await act(async () => {
+      slow.resolve();
+      await first;
+    });
+  });
+});
+
 describe("a confirmed send asks for a hint (#6299)", () => {
   beforeEach(() => resetChatHintsForTest());
 
