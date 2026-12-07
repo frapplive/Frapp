@@ -434,19 +434,34 @@ describe('SupabaseCustomFieldRepository — error mapping', () => {
     ).rejects.toBeInstanceOf(SupabaseQueryError);
   });
 
-  // #2459, preserved: these report a failed read or write as a miss. When
-  // #2459 is fixed these two cases flip to expecting a SupabaseQueryError.
-  it('reports a failed findById as a miss (#2459)', async () => {
+  // #2459: a failed read or write throws, so the service answers 5xx and the
+  // error is logged, instead of telling the officer the field doesn't exist.
+  it('throws SupabaseQueryError when findById fails (#2459)', async () => {
     const repo = new SupabaseCustomFieldRepository(
       failingClient({ data: null, error: { code: '57014', message: 'slow' } }),
     );
 
-    await expect(repo.findById(FIELD_A, CHAPTER_A)).resolves.toBeNull();
+    await expect(repo.findById(FIELD_A, CHAPTER_A)).rejects.toBeInstanceOf(
+      SupabaseQueryError,
+    );
   });
 
-  it('reports a failed update as a miss (#2459)', async () => {
+  it('throws SupabaseQueryError when update fails (#2459)', async () => {
     const repo = new SupabaseCustomFieldRepository(
-      failingClient({ data: null, error: { code: '57014', message: 'slow' } }),
+      failingClient({
+        data: null,
+        error: { code: '22003', message: 'out of range' },
+      }),
+    );
+
+    await expect(
+      repo.update(FIELD_A, CHAPTER_A, { label: 'New' }),
+    ).rejects.toBeInstanceOf(SupabaseQueryError);
+  });
+
+  it('reports an update that matched no row as a miss', async () => {
+    const repo = new SupabaseCustomFieldRepository(
+      failingClient({ data: null, error: null }),
     );
 
     await expect(

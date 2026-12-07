@@ -89,5 +89,6 @@ export { createReportOnce } from "./report-once";
 export {
   buildAuthFailureReport,
   createAuthFailureReporter,
+  createRefreshRefusalLogger,
 } from "./auth-failures";
 export type { AuthFailureInput } from "./auth-failures";

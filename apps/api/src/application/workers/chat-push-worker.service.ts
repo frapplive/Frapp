@@ -51,6 +51,7 @@ import {
   isDirectChannel,
   hasTaskMention,
   SYSTEM_SENDER_ID,
+  isUnnamedGroupDmName,
 } from '@repo/validation';
 import {
   listsNameGroups,
@@ -177,9 +178,6 @@ function catchUpRow(message: ChatMessage): ChatMessageRow {
   };
 }
 
-/** The placeholder `ChatService.createGroupDm` names a group DM given no name. */
-const UNNAMED_GROUP_DM = /^group-dm-\d+$/;
-
 /**
  * The kind of conversation a chat notification came from, as `data.chatKind`
  * carries it to the in-app list (#4346): a 1:1 DM, a group DM, an
@@ -206,7 +204,7 @@ function readableChannelName(
   channel: Pick<CachedChannelRow, 'type' | 'name'>,
 ): { channelName?: string } {
   if (channel.type === 'DM') return {};
-  if (channel.type === 'GROUP_DM' && UNNAMED_GROUP_DM.test(channel.name)) {
+  if (channel.type === 'GROUP_DM' && isUnnamedGroupDmName(channel.name)) {
     return {};
   }
   return channel.name ? { channelName: channel.name } : {};

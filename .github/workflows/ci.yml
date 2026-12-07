@@ -667,7 +667,12 @@ jobs:
           load: true
           tags: frapp-api:ci
           cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
+          # `ignore-error=true`: a refused cache write is a warning, not a failed build. On
+          # 2026-12-04 the image built and then "exporting to GitHub Actions Cache" ended in
+          # "error writing layer blob: not_found", which dropped #6819 from the merge queue
+          # (#6823). A failed image build still fails the step. Option documented for the gha
+          # backend at docs.docker.com/build/cache/backends/gha/.
+          cache-to: type=gha,mode=max,scope=api,ignore-error=true
 
       # A green build doesn't prove the image starts: in #1160 the image failed to boot
       # on Render for 67 pushes while this job stayed green.

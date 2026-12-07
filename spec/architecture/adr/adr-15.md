@@ -14,7 +14,7 @@
 
 **Trigger to revisit:**
 
-- Docker GHA cache evicting the smaller caches → `cache-to: type=gha,mode=min` (or scope/prune).
+- Docker GHA cache evicting the smaller caches → `cache-to: type=gha,mode=min` (or scope/prune). *(Corrected 2026-12-07: keep `ignore-error=true` on whatever `cache-to` replaces it. Since #6823 a cache write GitHub refuses is a warning, not a failed `api-docker-build`, and `scripts/ci/__tests__/api-docker-cache-export.test.mjs` fails without it.)*
 - Savings still insufficient → adopt a Turbo remote cache (reassessing the in-house-vs-Vercel privacy trade-off), path-gate the required jobs behind a skip→success wrapper, or cache `node_modules`.
 - A required job is renamed/added/removed → update `scripts/ci/lib/required-checks.mjs`; a human then re-applies with `npm run configure:branch-protection` (agents run `:verify` only).
 
