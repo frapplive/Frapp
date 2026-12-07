@@ -30,3 +30,7 @@ export function dayStart(date: Date): Date {
   const ahead = (at: number) => wallIn(new Date(at)) - at;
   return new Date(midnight - ahead(midnight - ahead(midnight)));
 }
+
+/** A time in the owner's zone, as "Dec 5, 18:00": when a usage limit lifts, wherever that is said. */
+export const clock = (date: Date) =>
+  new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(date);
