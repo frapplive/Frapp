@@ -524,12 +524,16 @@ export const LANDMARKS = [
             (select row(first_name, last_name)::text from split_display_name('  Martin   Van  Buren ')) as three,
             (select row(first_name, last_name)::text from split_display_name('Cher')) as one,
             (select row(first_name, last_name)::text from split_display_name('   ')) as blank,
+            (select row(first_name, last_name)::text from split_display_name(E'\\nAnn\\tLee\\n')) as edges,
+            (select char_length(first_name) from split_display_name(repeat('a', 140))) as long_one,
             (select count(*) from pg_trigger where tgname = 'users_keep_name_parts') as trig`,
     ok: (rows) =>
       rows.length === 1 &&
       rows[0].three === '("Martin Van",Buren)' &&
       rows[0].one === "(Cher,)" &&
       rows[0].blank === "(,)" &&
+      rows[0].edges === "(Ann,Lee)" &&
+      Number(rows[0].long_one) === 100 &&
       Number(rows[0].trig) === 1,
   },
   {

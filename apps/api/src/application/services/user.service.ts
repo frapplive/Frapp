@@ -339,6 +339,44 @@ export class UserService {
 }
 
 /**
+ * A profile save that sends `first_name` or `last_name` (2026-12-07) also
+ * writes `display_name`, the two joined with a space, so the name every
+ * surface shows and the parts never disagree. The part not sent is kept from
+ * the stored row. Both parts are written, so the database's split trigger
+ * (`users_keep_name_parts`) leaves them as the member chose them, a two-word
+ * last name included. A name only re-split (the same words) is no rename:
+ * when the joined name matches the stored one but for runs of spaces, the
+ * stored `display_name` is kept, so the lock and the rename audit see no
+ * change.
+ */
+function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
+  if (data.first_name === undefined && data.last_name === undefined) {
+    return data;
+  }
+  // Runs of spaces inside a part collapse to one, as the database's split does.
+  const tidy = (value: string | null | undefined) =>
+    (value ?? '').trim().split(/\s+/).join(' ');
+  const first = tidy(data.first_name ?? current.first_name);
+  const last = tidy(
+    data.last_name !== undefined ? data.last_name : current.last_name,
+  );
+  if (!first) throw new BadRequestException(BLANK_NAME_REFUSAL);
+  const joined = last ? `${first} ${last}` : first;
+  if ([...joined].length > DISPLAY_NAME_MAX_LENGTH) {
+    throw new BadRequestException(
+      tooLongRefusal('your name', DISPLAY_NAME_MAX_LENGTH),
+    );
+  }
+  const sameWords = tidy(current.display_name) === joined;
+  return {
+    ...data,
+    first_name: first,
+    last_name: last || null,
+    display_name: sameWords ? current.display_name : joined,
+  };
+}
+
+/**
  * `data` with its birthday fields checked against the stored row (#4959), or a
  * 400. The DTO has already bounded each number; this checks them together:
  *
@@ -349,38 +387,6 @@ export class UserService {
  *   year is given), the same rule as the `users_birthday_valid` check, so the
  *   member reads why instead of a database error.
  */
-/**
- * A profile save that sends `first_name` or `last_name` (2026-12-07) also
- * writes `display_name`, the two joined with a space, so the name every
- * surface shows and the parts never disagree. The part not sent is kept from
- * the stored row. Both parts are written, so the database's split trigger
- * (`users_keep_name_parts`) leaves them as the member chose them, a two-word
- * last name included. A name only re-split (the same words) is no rename.
- */
-function namePartsPatch(current: User, data: Partial<User>): Partial<User> {
-  if (data.first_name === undefined && data.last_name === undefined) {
-    return data;
-  }
-  const first = (data.first_name ?? current.first_name ?? '').trim();
-  const last =
-    data.last_name !== undefined
-      ? (data.last_name ?? '').trim()
-      : (current.last_name ?? '').trim();
-  if (!first) throw new BadRequestException(BLANK_NAME_REFUSAL);
-  const joined = last ? `${first} ${last}` : first;
-  if ([...joined].length > DISPLAY_NAME_MAX_LENGTH) {
-    throw new BadRequestException(
-      tooLongRefusal('your name', DISPLAY_NAME_MAX_LENGTH),
-    );
-  }
-  return {
-    ...data,
-    first_name: first,
-    last_name: last || null,
-    display_name: joined,
-  };
-}
-
 function birthdayPatch(current: User, data: Partial<User>): Partial<User> {
   const hasMonth = data.birthday_month !== undefined;
   const hasDay = data.birthday_day !== undefined;

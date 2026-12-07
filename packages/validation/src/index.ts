@@ -278,6 +278,7 @@ export * from "./photo-viewer";
 export * from "./point-category";
 export * from "./point-history";
 export * from "./profile-copy";
+export * from "./name-parts";
 export * from "./profile-correction";
 export * from "./profile-draft";
 export * from "./push-action-categories";

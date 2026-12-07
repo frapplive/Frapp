@@ -40,18 +40,22 @@ language sql
 immutable
 set search_path = public, pg_temp
 as $$
+  -- Collapse every whitespace run (tabs and newlines too) before trimming, so
+  -- no edge space survives. Each part is cut to the 100-character checks: a
+  -- name stored before the limits existed, or one the API counted shorter
+  -- (variation selectors), must not fail the backfill or a name-only save.
   with cleaned as (
-    select nullif(regexp_replace(btrim(coalesce(p_name, '')), '\s+', ' ', 'g'), '') as n
+    select nullif(btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g')), '') as n
   )
   select
     case
       when n is null then null
-      when position(' ' in n) = 0 then n
-      else regexp_replace(n, ' [^ ]+$', '')
+      when position(' ' in n) = 0 then left(n, 100)
+      else left(regexp_replace(n, ' [^ ]+$', ''), 100)
     end,
     case
       when n is null or position(' ' in n) = 0 then null
-      else substring(n from '[^ ]+$')
+      else left(substring(n from '[^ ]+$'), 100)
     end
   from cleaned;
 $$;

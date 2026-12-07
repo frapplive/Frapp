@@ -25,9 +25,11 @@ import {
   isDisplayNameLocked,
   keepsTypedValue,
   NAME_LOCK_COPY,
+  nameParts,
   PROFILE_ALUMNI_SECTION,
   PROFILE_FIELD_COPY,
   showsAfterGraduation,
+  tooLongRefusal,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
   USER_COMPANY_MAX_LENGTH,
@@ -84,6 +86,17 @@ type CurrentUser = {
 };
 
 /**
+ * `user` with its first and last name filled from `display_name` when the
+ * response carries neither part (`nameParts`), so the form never opens blank
+ * for a member who has a name. A part the member left empty stays empty.
+ */
+function withNameParts(user: CurrentUser): CurrentUser {
+  if (user.first_name || user.last_name) return user;
+  const { first, last } = nameParts(user);
+  return { ...user, first_name: first, last_name: last };
+}
+
+/**
  * `/profile`: who you are in the directory. Name, photo, phone, major, year,
  * bio and the after-graduation fields, with your standing above the form:
  * your points, service hours and study hours, each opening its own panel in
@@ -130,7 +143,8 @@ export function ProfilePanel() {
   const [profileDraft, setProfileDraft] = useState<CurrentUser>({});
   // Set on a submit the phone refused, cleared when the member edits it
   // (validate on submit, not per keystroke: components.md § Text input).
-  const [nameError, setNameError] = useState(false);
+  // The refusal to show under First name, or null.
+  const [nameError, setNameError] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState(false);
   const [yearError, setYearError] = useState(false);
   // Set on a submit with half a birthday, or a day its month lacks (#4959).
@@ -143,7 +157,7 @@ export function ProfilePanel() {
 
   useEffect(() => {
     if (!userQuery.data) return;
-    const loaded = userQuery.data as CurrentUser;
+    const loaded = withNameParts(userQuery.data as CurrentUser);
     // The Phone field shows the stored number formatted (#5798). Seeding it
     // formatted, and comparing re-seeds the same way, keeps a stored
     // `+15185550142` from reading as an edit the member made.
@@ -223,7 +237,7 @@ export function ProfilePanel() {
     event.preventDefault();
     // Only what the member changed (`profileSaveBody`), so a value stored
     // before a limit never refuses an unrelated edit.
-    const saved = (userQuery.data ?? {}) as CurrentUser;
+    const saved = withNameParts((userQuery.data ?? {}) as CurrentUser);
     const body = profileSaveBody(saved, profileDraft);
     // A locked name is shown, never sent (#5801).
     if (nameLocked) {
@@ -233,7 +247,11 @@ export function ProfilePanel() {
     }
     const problem = profileSaveProblem(body, profileDraft);
     if (problem?.field === "displayName") {
-      setNameError(true);
+      setNameError(BLANK_NAME_REFUSAL);
+      return;
+    }
+    if (problem?.field === "nameTooLong") {
+      setNameError(tooLongRefusal("your name", DISPLAY_NAME_MAX_LENGTH));
       return;
     }
     if (problem?.field === "phone") {
@@ -412,11 +430,11 @@ export function ProfilePanel() {
                     field === "first_name"
                       ? PROFILE_FIELD_COPY.firstName
                       : PROFILE_FIELD_COPY.lastName;
-                  const stored = (userQuery.data as CurrentUser | undefined)?.[
-                    field
-                  ];
+                  const stored = withNameParts(
+                    (userQuery.data ?? {}) as CurrentUser,
+                  )[field];
                   const invalid =
-                    field === "first_name" && nameError && !nameLocked;
+                    field === "first_name" && nameError !== null && !nameLocked;
                   return (
                     <div key={field} className="grid gap-2">
                       <Label htmlFor={id}>{copy.label}</Label>
@@ -442,7 +460,7 @@ export function ProfilePanel() {
                           nameLocked ? "text-muted-foreground" : undefined
                         }
                         onChange={(event) => {
-                          setNameError(false);
+                          setNameError(null);
                           setProfileDraft((prev) => ({
                             ...prev,
                             [field]: event.target.value,
@@ -454,8 +472,9 @@ export function ProfilePanel() {
                 })}
               </div>
               {/*
-                A cleared first name is refused here, on Save, in the API's own
-                words (#3392); the phone's Edit sheet also refuses it before
+                A cleared first name, or a name too long once its parts are
+                joined, is refused here, on Save, in the API's own words
+                (#3392); the phone's Edit sheet also refuses both before
                 sending.
               */}
               {nameError && !nameLocked ? (
@@ -464,7 +483,7 @@ export function ProfilePanel() {
                   role="alert"
                   className="text-caption text-destructive-text"
                 >
-                  {BLANK_NAME_REFUSAL}
+                  {nameError}
                 </p>
               ) : null}
               {nameLocked ? (

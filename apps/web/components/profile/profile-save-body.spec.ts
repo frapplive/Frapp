@@ -137,6 +137,17 @@ describe("profileSaveProblem — the name (#3392)", () => {
     }
   });
 
+  it("refuses first and last names that join longer than a name may be (2026-12-07)", () => {
+    const draft = {
+      ...SAVED,
+      first_name: "a".repeat(60),
+      last_name: "b".repeat(60),
+    };
+    expect(profileSaveProblem(profileSaveBody(SAVED, draft), draft)).toEqual({
+      field: "nameTooLong",
+    });
+  });
+
   it("doesn't block a save over a name that was never set", () => {
     const unnamed = { ...SAVED, display_name: "" };
     const draft = { ...unnamed, major: "History" };

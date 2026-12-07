@@ -60,6 +60,16 @@ describe("draftFromProfile (#3387)", () => {
     });
   });
 
+  it("splits the name when the profile has no stored parts (2026-12-07)", () => {
+    const draft = draftFromProfile({
+      ...PROFILE,
+      displayName: "Martin Van Buren",
+      firstName: null,
+      lastName: null,
+    });
+    expect([draft.firstName, draft.lastName]).toEqual(["Martin Van", "Buren"]);
+  });
+
   it("opens on blanks before the profile has loaded", () => {
     expect(draftFromProfile(null)).toEqual({
       firstName: "",
@@ -113,6 +123,14 @@ describe("profilePatch (#3387)", () => {
       field: "firstName",
       message: NAME_REQUIRED_MESSAGE,
     });
+  });
+
+  it("refuses parts that join longer than a name may be (2026-12-07)", () => {
+    const result = profilePatch(
+      ORIGINAL,
+      edited({ firstName: "a".repeat(60), lastName: "b".repeat(60) }),
+    );
+    expect(result).toMatchObject({ ok: false, field: "firstName" });
   });
 
   it("sends first and last name together when either changes (2026-12-07)", () => {

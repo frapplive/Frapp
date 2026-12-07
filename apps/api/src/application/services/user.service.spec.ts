@@ -254,6 +254,26 @@ describe('UserService', () => {
       expect(nameLock.recordRename).not.toHaveBeenCalled();
     });
 
+    it('keeps a stored name with extra spaces when only the split moves', async () => {
+      const spaced = userFixture({
+        display_name: 'Martin  Van Buren',
+        first_name: 'Martin Van',
+        last_name: 'Buren',
+      });
+      mockRepo.findById.mockResolvedValue(spaced);
+      nameLock.isLocked.mockResolvedValue(true);
+      await service.update('user-1', {
+        first_name: 'Martin',
+        last_name: 'Van Buren',
+      });
+      expect(mockRepo.update).toHaveBeenCalledWith('user-1', {
+        first_name: 'Martin',
+        last_name: 'Van Buren',
+        display_name: 'Martin  Van Buren',
+      });
+      expect(nameLock.recordRename).not.toHaveBeenCalled();
+    });
+
     it('refuses new words while a chapter locks the name', async () => {
       nameLock.isLocked.mockResolvedValue(true);
       await expect(
