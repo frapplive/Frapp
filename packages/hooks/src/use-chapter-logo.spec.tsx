@@ -78,6 +78,7 @@ describe("chapter logo hooks", () => {
       body: upload.body,
       // No upsert: every mint is a fresh key (#2592).
       headers: { "content-type": "image/png" },
+      signal: expect.any(AbortSignal),
     });
     expect(post).toHaveBeenNthCalledWith(2, "/v1/chapters/current/logo", {
       body: { storage_path: STORAGE_PATH },

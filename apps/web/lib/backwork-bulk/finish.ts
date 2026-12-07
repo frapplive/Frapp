@@ -1,6 +1,7 @@
 import { statusOf } from "@repo/api-sdk";
 import { sha256Hex } from "@/lib/bulk-upload/hash";
 import type { useConfirmBackworkUpload } from "@repo/hooks";
+import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { MemberFacingError } from "@repo/hooks/error-copy";
 import {
   ASSIGNMENT_TYPES,
@@ -59,17 +60,6 @@ export type FinishJob<Doc> = {
   };
 };
 
-/**
- * How long the file's own PUT may take, the one upload step the API client
- * doesn't bound (its requests time out on their own). `fetch` reports no
- * upload progress, so this caps the whole PUT rather than a quiet spell, and
- * is generous on purpose: a minute, plus a second for every 32 KB (about
- * 0.25 Mbps, a crowded campus network). A 3 MB file gets about two and a half
- * minutes; one at the 100 MB cap, about fifty-five.
- */
-export function putStallMs(bytes: number): number {
-  return 60_000 + Math.ceil(bytes / 32_000) * 1_000;
-}
 
 /** What `storePdf` needs: the upload-url request, the PUT, and the checks. */
 export type StoreDeps = Pick<
@@ -245,7 +235,9 @@ export async function storePdf(
         body: new Blob([body as BlobPart], { type: "application/pdf" }),
         signal: controller.signal,
       }),
-      putStallMs(body.byteLength),
+      // The shared bound every signed PUT gets, applied around the injected
+      // `put` too, so the queue's per-item allowance can count on it.
+      signedUploadTimeoutMs(body.byteLength),
     );
   } finally {
     signal?.removeEventListener("abort", stop);
