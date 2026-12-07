@@ -11,6 +11,7 @@ import type {
 } from '#domain/repositories/member.repository.interface';
 import { ChapterMemberIdentity, Member } from '#domain/entities/member.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchAllById, type PagedQueryResult } from '../supabase.utils';
 import {
   readOncePerRequest,
   readSharedInBurst,
@@ -63,6 +64,9 @@ interface ChapterMemberIdentityRow {
     | null;
 }
 
+/** Rows asked for per roster page; a server cap below it still reads whole. */
+const ROSTER_PAGE = 1000;
+
 @Injectable()
 export class SupabaseMemberRepository implements IMemberRepository {
   constructor(
@@ -103,13 +107,25 @@ export class SupabaseMemberRepository implements IMemberRepository {
     return data || [];
   }
 
+  /**
+   * The whole roster, read in pages (#4410): PostgREST cuts a response at its
+   * `max_rows` with no error, and about 40 callers (mentions, pushes, RBAC,
+   * billing seats) would silently miss every member past it. Paged by `id`
+   * (`fetchAllById`), not by offset, because callers fan out to each member:
+   * a member who joins or leaves mid-read can't make another appear twice or
+   * go missing, as an offset window would. Counted on the first page, so a
+   * roster under one page stays one request on these hot paths.
+   */
   async findByChapter(chapterId: string): Promise<Member[]> {
-    const { data, error } = await this.supabase
-      .from('members')
-      .select('*')
-      .eq('chapter_id', chapterId);
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    return fetchAllById((after, withCount) => {
+      const query = this.supabase
+        .from('members')
+        .select('*', withCount ? { count: 'exact' } : undefined)
+        .eq('chapter_id', chapterId);
+      return (after ? query.gt('id', after) : query)
+        .order('id', { ascending: true })
+        .limit(ROSTER_PAGE);
+    });
   }
 
   async countByChapter(chapterId: string): Promise<number> {
@@ -131,13 +147,27 @@ export class SupabaseMemberRepository implements IMemberRepository {
     // `chat_channels!inner(chapter_id)` embeds elsewhere). The FK is named
     // because `members.chat_timeout_by` also reaches `users` (#6079), and a
     // bare `users!inner(...)` is then refused as ambiguous (PGRST201, #6121).
-    const { data, error } = await this.supabase
-      .from('members')
-      .select(
-        'user_id, role_ids, users!members_user_id_fkey!inner(id, display_name)',
-      )
-      .eq('chapter_id', chapterId);
-    if (error) throw new SupabaseQueryError(error);
+    //
+    // Paged by `id` and counted as `findByChapter` is, for the same reasons: a
+    // cut roster makes members past it unmentionable (#4410).
+    const data = await fetchAllById<ChapterMemberIdentityRow & { id: string }>(
+      (after, withCount) => {
+        const query = this.supabase
+          .from('members')
+          .select(
+            'id, user_id, role_ids, users!members_user_id_fkey!inner(id, display_name)',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('chapter_id', chapterId);
+        return (after ? query.gt('id', after) : query)
+          .order('id', { ascending: true })
+          .limit(ROSTER_PAGE) as unknown as PromiseLike<
+          PagedQueryResult<ChapterMemberIdentityRow & { id: string }> & {
+            count?: number | null;
+          }
+        >;
+      },
+    );
 
     // Narrowed, never cast. `database.types.ts` is a hand-rolled shim whose
     // `Relationships` are declared structurally rather than as literals, so
@@ -147,7 +177,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
     // mention resolver, where it would throw inside `fold()` on the send hot
     // path. Dropping the row instead costs one member's mentionability.
     const identities: ChapterMemberIdentity[] = [];
-    for (const row of (data ?? []) as unknown as ChapterMemberIdentityRow[]) {
+    for (const row of data) {
       // PostgREST returns a many-to-one embed as an object, but returns an
       // array when it resolves the relationship the other way; accept both
       // rather than depending on which side it picked.

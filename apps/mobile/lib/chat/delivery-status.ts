@@ -38,12 +38,13 @@ export const RECORDED_NOTE =
 export type DeliveryChrome =
   | { status: "pending" }
   | { status: "confirmed" }
-  | { status: "failed"; error: string }
+  /** `retryable` false: refused because its module is off, so only Discard (#5448). */
+  | { status: "failed"; error: string; retryable: boolean }
   | { status: "unconfirmed"; note: string }
   | { status: "recorded"; note: string };
 
 export function deliveryChrome(
-  message: Pick<ChatMessage, "_status" | "_error">,
+  message: Pick<ChatMessage, "_status" | "_error" | "_final">,
 ): DeliveryChrome {
   const status: MessageStatus = message._status;
   switch (status) {
@@ -52,7 +53,11 @@ export function deliveryChrome(
     case "confirmed":
       return { status: "confirmed" };
     case "failed":
-      return { status: "failed", error: message._error ?? "Send failed" };
+      return {
+        status: "failed",
+        error: message._error ?? "Send failed",
+        retryable: message._final !== true,
+      };
     case "unconfirmed":
       return {
         status: "unconfirmed",

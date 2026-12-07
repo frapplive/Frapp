@@ -251,14 +251,16 @@ export function createAsyncStorageOutboxStore(
         ...row,
         status: "queued",
         lastError: undefined,
+        final: undefined,
       }));
     },
 
-    markFailed(clientId, error) {
+    markFailed(clientId, error, options) {
       return patchRow(clientId, (row) => ({
         ...row,
         status: "failed",
         lastError: error,
+        final: options?.final === true ? true : undefined,
       }));
     },
 
