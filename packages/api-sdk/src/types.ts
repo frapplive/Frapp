@@ -5951,23 +5951,6 @@ export interface paths {
         patch: operations["ChapterDocumentController_updateType_v1"];
         trace?: never;
     };
-    "/v1/documents/previews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Inline preview links for up to 100 documents at once */
-        get: operations["ChapterDocumentController_previewUrls_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/documents/folders": {
         parameters: {
             query?: never;
@@ -15173,11 +15156,6 @@ export interface components {
             name?: string;
             /** @description New display position */
             sort_order?: number;
-        };
-        DocumentPreviewUrlDto: {
-            id: string;
-            /** @description Inline signed URL, valid for an hour */
-            url: string;
         };
         DocumentFolderDto: {
             id: string;
@@ -31660,37 +31638,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentTypeDto"];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
-    ChapterDocumentController_previewUrls_v1: {
-        parameters: {
-            query: {
-                /** @description Document ids, at most 100: the parameter repeated, or one comma-separated value */
-                ids: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentPreviewUrlDto"][];
                 };
             };
             /** @description Error */
