@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { chatDeepLink, CHAT_CHANNEL_PARAM, CHAT_MESSAGE_PARAM } from "./chat-links";
+import {
+  chatDeepLink,
+  CHAT_CHANNEL_PARAM,
+  CHAT_MESSAGE_PARAM,
+  CHAT_THREAD_PARAM,
+} from "./chat-links";
 
 describe("chatDeepLink", () => {
   it("returns a bare /chat with no target", () => {
@@ -17,6 +22,20 @@ describe("chatDeepLink", () => {
     expect(chatDeepLink({ channelId: "c1", messageId: "m1" })).toBe(
       `/chat?${CHAT_CHANNEL_PARAM}=c1&${CHAT_MESSAGE_PARAM}=m1`,
     );
+  });
+
+  it("opens a reply's thread and focuses the reply (#4975)", () => {
+    expect(
+      chatDeepLink({ channelId: "c1", threadRootId: "t1", messageId: "m1" }),
+    ).toBe(
+      `/chat?${CHAT_CHANNEL_PARAM}=c1&${CHAT_THREAD_PARAM}=t1&${CHAT_MESSAGE_PARAM}=m1`,
+    );
+  });
+
+  it("opens the thread alone for its own first message", () => {
+    expect(
+      chatDeepLink({ channelId: "c1", threadRootId: "t1", messageId: "t1" }),
+    ).toBe(`/chat?${CHAT_CHANNEL_PARAM}=c1&${CHAT_THREAD_PARAM}=t1`);
   });
 
   it("ignores null/undefined/empty-string targets", () => {

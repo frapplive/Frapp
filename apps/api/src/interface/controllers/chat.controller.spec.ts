@@ -25,6 +25,7 @@ describe('ChatController', () => {
     Pick<
       ChatService,
       | 'deleteMessage'
+      | 'findDeletedMessageIds'
       | 'closeCard'
       | 'editMessage'
       | 'pinMessage'
@@ -66,6 +67,7 @@ describe('ChatController', () => {
     reactions = { recordMessageAction: jest.fn() };
     service = {
       deleteMessage: jest.fn(),
+      findDeletedMessageIds: jest.fn(),
       closeCard: jest.fn(),
       setDisplayLock: jest.fn(),
       editMessage: jest.fn(),
@@ -252,6 +254,26 @@ describe('ChatController', () => {
         'ch-1',
         'user-1',
         [SystemPermissions.CHANNELS_MANAGE],
+      );
+    });
+  });
+
+  // #5154: the phone's check on the chat pushes left in its tray.
+  describe('findDeletedMessages', () => {
+    it('answers the service ids for the active chapter and caller', async () => {
+      service.findDeletedMessageIds.mockResolvedValue(['msg-2']);
+
+      await expect(
+        controller.findDeletedMessages(
+          { message_ids: ['msg-1', 'msg-2'] },
+          'ch-1',
+          'user-1',
+        ),
+      ).resolves.toEqual({ deleted_ids: ['msg-2'] });
+      expect(service.findDeletedMessageIds).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        ['msg-1', 'msg-2'],
       );
     });
   });

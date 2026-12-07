@@ -119,6 +119,7 @@ describe('PollService', () => {
 
     mockMessageRepo = {
       findById: jest.fn(),
+      findDeletedAmong: jest.fn().mockResolvedValue([]),
       findByChannel: jest.fn(),
       findPinnedByChannel: jest.fn(),
       updateIfLiveAndUnscheduled: jest.fn(),

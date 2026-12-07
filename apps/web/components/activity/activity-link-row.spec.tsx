@@ -162,7 +162,7 @@ describe("ActivityLinkRow", () => {
     expect(writes.hidden).toHaveBeenCalledWith("l1");
   });
 
-  it("opens a thread reply at its thread's first message, and a channel message at itself", async () => {
+  it("opens a thread reply in its thread, at the reply, and a channel message at itself (#4975)", async () => {
     const user = userEvent.setup();
     const { unmount } = draw(false, { thread_root_id: "root-1" });
     await user.click(
@@ -172,7 +172,7 @@ describe("ActivityLinkRow", () => {
       await screen.findByRole("menuitem", { name: "Open in chat" }),
     );
     expect(mockPush).toHaveBeenLastCalledWith(
-      "/chat?channel=c1&message=root-1",
+      "/chat?channel=c1&thread=root-1&message=m1",
     );
     unmount();
 

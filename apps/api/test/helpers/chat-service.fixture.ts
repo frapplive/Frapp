@@ -137,6 +137,7 @@ export async function createChatServiceFixture() {
 
   const mockMessageRepo: jest.Mocked<IChatMessageRepository> = {
     findById: jest.fn(),
+    findDeletedAmong: jest.fn().mockResolvedValue([]),
     findByChannel: jest.fn(),
     findLatestPerChannel: jest.fn().mockResolvedValue([]),
     findPinnedByChannel: jest.fn(),

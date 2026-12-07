@@ -111,6 +111,8 @@ export interface ProposeAiSuggestionsInput {
     quoteAuthorId?: string | null;
     /** What in the source it was made from; see `AiSuggestion.dedupe_key`. */
     dedupeKey?: string | null;
+    /** Its place in the source; see `AiSuggestion.source_position`. */
+    sourcePosition?: number | null;
   }[];
   /** Who hears about the batch. Defaults to `requestedFor`. */
   notify?: readonly string[];
@@ -127,7 +129,11 @@ export interface ReconcileAiSuggestionsInput {
   requestedFor: string | null;
   source: ProposeAiSuggestionsInput['source'];
   kind: AiSuggestionKind;
-  /** Everything the source holds now that should be proposed, each keyed. */
+  /**
+   * Everything the source holds now that should be proposed, each keyed, in
+   * the source's order (minutes' action items top to bottom): a source's
+   * list reads in this order (#5489).
+   */
   proposals: readonly {
     dedupeKey: string;
     payload: unknown;
@@ -311,6 +317,7 @@ export class AiSuggestionService {
         ask_id: input.askId ?? null,
         request_sealed: requestSealed,
         drew_on_chat: drewOnChat,
+        source_position: proposal.sourcePosition ?? null,
         required_permission: handler.requiredPermission,
         expires_at: new Date(
           now.getTime() +
@@ -351,7 +358,10 @@ export class AiSuggestionService {
    *   first proposal (accepted, dismissed, expired, or still waiting);
    * - a waiting suggestion whose thing left the source is taken back, and one
    *   whose thing changed (a new owner, a new day) is replaced;
-   * - only what is new is written, as one batch with one push.
+   * - only what is new is written, as one batch with one push;
+   * - every waiting suggestion keeps its place in the source's order
+   *   (`source_position`), so one written by a later edit lists among the
+   *   others where its thing sits, not ahead of them (#5489).
    *
    * A suggestion being accepted at that moment is left alone.
    */
@@ -362,17 +372,29 @@ export class AiSuggestionService {
     if (!handler) return { created: [], withdrawn: 0 };
     const wanted = new Map<
       string,
-      { payload: AiSuggestion['payload']; raw: unknown; quote: string | null }
+      {
+        payload: AiSuggestion['payload'];
+        raw: unknown;
+        quote: string | null;
+        position: number | null;
+      }
     >();
     for (const proposal of input.proposals) {
       const payload = handler.normalizeProposal(proposal.payload, {
         sourceType: input.source.type,
       });
       if (!payload || wanted.has(proposal.dedupeKey)) continue;
+      // The column stops at what one batch may hold. A thing past that has
+      // no number: a first batch drops it (`proposeBatch`), and a later save
+      // that writes it leaves it unnumbered, so it lists after the rest,
+      // which is where it sits in the source.
+      const position =
+        wanted.size < AI_SUGGESTION_BATCH_MAX ? wanted.size : null;
       wanted.set(proposal.dedupeKey, {
         payload,
         raw: proposal.payload,
         quote: proposal.quote ?? null,
+        position,
       });
     }
 
@@ -407,11 +429,32 @@ export class AiSuggestionService {
           ),
         );
       }
-      const taken = new Set(
-        existing
-          .filter((row) => !gone.has(row.id))
-          .map((row) => row.dedupe_key),
-      );
+      const kept = existing.filter((row) => !gone.has(row.id));
+      // Waiting ones that stay take their thing's place now: an item added
+      // above them, or one taken out, moves them.
+      const moved = kept.flatMap((row) => {
+        if (row.status !== 'pending' || !row.dedupe_key) return [];
+        const position = wanted.get(row.dedupe_key)?.position ?? null;
+        return position === null || position === row.source_position
+          ? []
+          : [{ id: row.id, position }];
+      });
+      if (moved.length > 0) {
+        // Only the order rides on this, so a failed move is reported and the
+        // save goes on: it must never cost the new suggestions or their push.
+        // The next save moves them again.
+        try {
+          await this.repo.setSourcePositions(input.chapterId, moved);
+        } catch (error) {
+          logThrowable(
+            this.logger,
+            'warn',
+            'AI suggestion order not updated',
+            error,
+          );
+        }
+      }
+      const taken = new Set(kept.map((row) => row.dedupe_key));
       const fresh = [...wanted].filter(([key]) => !taken.has(key));
       if (fresh.length === 0) return { created: [], withdrawn };
       try {
@@ -425,6 +468,7 @@ export class AiSuggestionService {
             payload: proposal.raw,
             quote: proposal.quote,
             dedupeKey,
+            sourcePosition: proposal.position,
           })),
           notify: input.notify,
         });
