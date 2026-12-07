@@ -865,7 +865,7 @@ export interface Database {
         Returns: Task[];
       };
       /**
-       * `20261207123322` (#4484). An officer's name or graduation year
+       * `20261207201429` (#4484). An officer's name or graduation year
        * correction: locks the live `users` row, refuses when the person is
        * in a chapter other than `p_chapter_id` or no longer in it, else
        * writes the fields whose `p_set_*` flag is true.

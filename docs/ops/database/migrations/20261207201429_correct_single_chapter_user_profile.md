@@ -1,4 +1,4 @@
-# 20261207123322_correct_single_chapter_user_profile.sql
+# 20261207201429_correct_single_chapter_user_profile.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure
