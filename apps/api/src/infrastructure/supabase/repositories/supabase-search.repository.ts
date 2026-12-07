@@ -271,21 +271,12 @@ export class SupabaseSearchRepository implements ISearchRepository {
     limit: number,
     filters: SearchMessageFilters = {},
   ): Promise<ChatMessage[]> {
-    if (!query) return this.searchMessagesByFilter(channelIds, limit, filters);
-    if (!channelIds.length) return [];
-    const { data, error } = (await this.supabase
-      .rpc('search_chat_messages_text', {
-        p_channel_ids: channelIds,
-        p_query: query,
-        p_sender_id: filters.fromUserId ?? null,
-        p_after: filters.after ?? null,
-        p_before: filters.before ?? null,
-        p_has: [...(filters.has ?? [])],
-        p_limit: limit,
-      })
-      .select(MESSAGE_SEARCH_COLUMNS)) as QueryResult<ChatMessage>;
-    if (error) throw new SupabaseQueryError(error);
-    return (data ?? []).slice().sort(newestFirst).slice(0, limit);
+    return query
+      ? this.callMessageSearch('search_chat_messages_text', channelIds, limit, {
+          ...filters,
+          query,
+        })
+      : this.searchMessagesByFilter(channelIds, limit, filters);
   }
 
   /**
@@ -310,22 +301,46 @@ export class SupabaseSearchRepository implements ISearchRepository {
    * The rows are sorted again here, by the same key, rather than trusting the
    * order a set-returning function's rows arrive in through PostgREST.
    */
-  private async searchMessagesByFilter(
+  private searchMessagesByFilter(
     channelIds: string[],
     limit: number,
     filters: SearchMessageFilters,
   ): Promise<ChatMessage[]> {
+    return this.callMessageSearch(
+      'search_chat_messages_filtered',
+      channelIds,
+      limit,
+      filters,
+    );
+  }
+
+  /**
+   * One call to either message-search function: the same filters, marshalled
+   * once, so a filter added to `SearchMessageFilters` reaches both or neither.
+   * The text function also takes `p_query`.
+   */
+  private async callMessageSearch(
+    fn: 'search_chat_messages_text' | 'search_chat_messages_filtered',
+    channelIds: string[],
+    limit: number,
+    filters: SearchMessageFilters & { query?: string },
+  ): Promise<ChatMessage[]> {
     if (!channelIds.length) return [];
-    const { data, error } = (await this.supabase
-      .rpc('search_chat_messages_filtered', {
-        p_channel_ids: channelIds,
-        p_sender_id: filters.fromUserId ?? null,
-        p_after: filters.after ?? null,
-        p_before: filters.before ?? null,
-        p_has: [...(filters.has ?? [])],
-        p_limit: limit,
-      })
-      .select(MESSAGE_SEARCH_COLUMNS)) as QueryResult<ChatMessage>;
+    const args = {
+      p_channel_ids: channelIds,
+      p_sender_id: filters.fromUserId ?? null,
+      p_after: filters.after ?? null,
+      p_before: filters.before ?? null,
+      p_has: [...(filters.has ?? [])],
+      p_limit: limit,
+    };
+    const request =
+      fn === 'search_chat_messages_text'
+        ? this.supabase.rpc(fn, { ...args, p_query: filters.query ?? '' })
+        : this.supabase.rpc(fn, args);
+    const { data, error } = (await request.select(
+      MESSAGE_SEARCH_COLUMNS,
+    )) as QueryResult<ChatMessage>;
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).slice().sort(newestFirst).slice(0, limit);
   }

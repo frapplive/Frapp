@@ -693,9 +693,9 @@ describe('SupabaseSearchRepository — message search over many channels (#3265,
   it('sends every channel and a long query in one call, nothing in the URL', async () => {
     const { client, rpc, from } = rpcClient([]);
     const repo = new SupabaseSearchRepository(client);
-    // 200 emoji, about 2.4 KB encoded: well past what one GET carried beside
-    // 100 channel ids.
-    const longQuery = '🎉'.repeat(100);
+    // 300 emoji, about 3.6 KB percent-encoded: past what one GET carried
+    // beside 100 channel ids.
+    const longQuery = '🎉'.repeat(300);
 
     await repo.searchMessages(channels, longQuery, 10);
 

@@ -113,6 +113,37 @@ describe('SearchService', () => {
     service = module.get(SearchService);
   });
 
+  describe('query length (#3604)', () => {
+    it('cuts a query past 200 characters to its first 200, trimmed, before any source', async () => {
+      const kept = `${'a'.repeat(199)} `;
+      await service.search('ch-1', 'user-1', `  ${kept}${'b'.repeat(4000)}`);
+
+      expect(repo.searchEvents).toHaveBeenCalledWith(
+        'ch-1',
+        'a'.repeat(199),
+        10,
+      );
+    });
+
+    it('counts characters, so an emoji is one and is never split', async () => {
+      const emoji = '🎉'.repeat(250);
+      await service.search('ch-1', 'user-1', emoji);
+
+      expect(repo.searchEvents).toHaveBeenCalledWith(
+        'ch-1',
+        '🎉'.repeat(200),
+        10,
+      );
+    });
+
+    it('leaves a query of 200 characters or fewer as it is', async () => {
+      const atCap = 'a'.repeat(200);
+      await service.search('ch-1', 'user-1', atCap);
+
+      expect(repo.searchEvents).toHaveBeenCalledWith('ch-1', atCap, 10);
+    });
+  });
+
   describe('search', () => {
     it('should return empty results for empty query', async () => {
       const result = await service.search('ch-1', 'user-1', '');

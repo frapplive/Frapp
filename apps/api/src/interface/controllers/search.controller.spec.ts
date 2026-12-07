@@ -91,35 +91,31 @@ describe('SearchController', () => {
     );
   });
 
-  describe('query length (#3604)', () => {
-    const ok = () =>
+  describe('q that is not one string (#3604)', () => {
+    it('passes a long query through for the service to cut, never a 400', async () => {
       searchService.searchWithinBudget.mockResolvedValue({
         results: emptyResult,
         timedOut: false,
         timedOutSources: [],
       });
+      const long = 'a'.repeat(5000);
 
-    it('refuses a query longer than 200 characters with a 400, before searching', async () => {
-      const thrown: unknown = await controller
-        .search('ch-1', 'user-1', 'a'.repeat(201), makeRes())
-        .catch((error: unknown) => error);
+      await controller.search('ch-1', 'user-1', long, makeRes());
 
-      expect(thrown).toBeInstanceOf(BadRequestException);
-      expect(searchService.searchWithinBudget).not.toHaveBeenCalled();
+      expect(searchService.searchWithinBudget).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        long,
+        {},
+      );
     });
 
-    it('accepts 200 characters, and measures after trimming', async () => {
-      ok();
-      const atCap = 'a'.repeat(200);
-
-      await controller.search('ch-1', 'user-1', atCap, makeRes());
-      await controller.search('ch-1', 'user-1', `  ${atCap}  `, makeRes());
-
-      expect(searchService.searchWithinBudget).toHaveBeenCalledTimes(2);
-    });
-
-    it('treats a repeated q as no query, as before', async () => {
-      ok();
+    it('treats a repeated q as no query', async () => {
+      searchService.searchWithinBudget.mockResolvedValue({
+        results: emptyResult,
+        timedOut: false,
+        timedOutSources: [],
+      });
 
       await controller.search('ch-1', 'user-1', ['a', 'b'], makeRes());
 

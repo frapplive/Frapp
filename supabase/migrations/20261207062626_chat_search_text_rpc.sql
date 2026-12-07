@@ -24,9 +24,12 @@
 -- `supabase-search.repository.ts` and the `to_tsvector('english', …)` that
 -- builds `content_search` (20260823122000).
 --
--- Every value is a bound parameter and the statement is static, so nothing the
--- caller sends becomes SQL. An unknown trait is refused, as in the filtered
--- function, rather than widening the answer.
+-- The conditions are fixed fragments chosen per call, as in the filtered
+-- function, and every value is a bound parameter, so nothing the caller sends
+-- becomes SQL. The statement is built per call (`execute`) so each shape is
+-- planned with its own values: a static statement with `(x is null or …)`
+-- catch-alls could settle on a cached generic plan that ignores the GIN or the
+-- sender index. An unknown trait is refused rather than widening the answer.
 --
 -- Access is the caller's job, unchanged: `SearchService` passes only channel
 -- ids that passed `canAccessChannel`, and this reads no other channel.
@@ -51,8 +54,7 @@ as $$
 declare
   v_has   text[] := coalesce(p_has, '{}');
   v_limit integer := least(greatest(coalesce(p_limit, 10), 1), 100);
-  v_image boolean;
-  v_file  boolean;
+  v_where text := '';
 begin
   if exists (
     select 1 from unnest(v_has) h
@@ -66,33 +68,54 @@ begin
     return;
   end if;
 
+  -- Only the conditions this call asked for, so each shape gets its own plan
+  -- from its own statement. One static statement with `(p_sender_id is null
+  -- or …)` catch-alls goes through plpgsql's plan cache, where a generic
+  -- plan, built with the query and the sender unknown, may stop driving from
+  -- the GIN or the sender index.
+  if p_sender_id is not null then
+    v_where := v_where || ' and m.sender_id = $3';
+  end if;
+  if p_after is not null then
+    v_where := v_where || ' and m.created_at >= $4';
+  end if;
+  if p_before is not null then
+    v_where := v_where || ' and m.created_at < $5';
+  end if;
+  if 'poll' = any (v_has) then
+    v_where := v_where || ' and m.kind = ''poll''';
+  end if;
+  if 'link' = any (v_has) then
+    v_where := v_where || ' and m.content ilike ''%http%://%''';
+  end if;
   -- An image is an attachment whose content type says so; a file is any
   -- attachment, images included. So `image` alone says everything `file`
   -- does, and a legacy row with a null content type is a file, not an image.
-  v_image := 'image' = any (v_has);
-  v_file := not v_image and 'file' = any (v_has);
+  if 'image' = any (v_has) then
+    v_where := v_where || ' and m.id in (select a.message_id'
+      || ' from public.chat_message_attachments a'
+      || ' where a.channel_id = m.channel_id and a.content_type like ''image/%'')';
+  elsif 'file' = any (v_has) then
+    v_where := v_where || ' and m.id in (select a.message_id'
+      || ' from public.chat_message_attachments a where a.channel_id = m.channel_id)';
+  end if;
 
-  return query
-    select m.*
-      from public.chat_messages m
-     where m.channel_id = any (p_channel_ids)
-       and m.content_search @@ websearch_to_tsquery('english', p_query)
-       and m.is_deleted = false
-       and m.thread_root_id is null
-       and (p_sender_id is null or m.sender_id = p_sender_id)
-       and m.created_at >= coalesce(p_after, '-infinity'::timestamptz)
-       and m.created_at < coalesce(p_before, 'infinity'::timestamptz)
-       and (not ('poll' = any (v_has)) or m.kind = 'poll')
-       and (not ('link' = any (v_has)) or m.content ilike '%http%://%')
-       and (not v_image or exists (
-             select 1 from public.chat_message_attachments a
-              where a.message_id = m.id
-                and a.content_type like 'image/%'))
-       and (not v_file or exists (
-             select 1 from public.chat_message_attachments a
-              where a.message_id = m.id))
-     order by m.created_at desc, m.id desc
-     limit v_limit;
+  return query execute
+    'select m.* from public.chat_messages m'
+    || ' where m.channel_id = any ($1)'
+    || '   and m.content_search @@ websearch_to_tsquery(''english'', $2)'
+    || '   and m.is_deleted = false'
+    || '   and m.thread_root_id is null'
+    || v_where
+    || ' order by m.created_at desc, m.id desc'
+    || ' limit $6'
+  using
+    p_channel_ids,
+    p_query,
+    p_sender_id,
+    p_after,
+    p_before,
+    v_limit;
 end;
 $$;
 
