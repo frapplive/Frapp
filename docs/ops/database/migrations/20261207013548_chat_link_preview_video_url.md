@@ -15,7 +15,7 @@ Adds `chat_link_previews.video_url`, the video a short link's preview read reach
 
 ## Rollback
 
-Rarely worth it: the column is null for every row the old API touches. If it must go, restore the earlier function body (`20261130215144_chat_link_previews.sql` § 4, without the `video_url = null` line) in a forward migration first, then:
+Rarely worth it: the column is null for every row the old API touches. If it must go, revert the API first: this API selects `video_url` on every sweep read, so dropping the column under it stops every link preview. Then, in a forward migration, restore the earlier function body (`20261130215144_chat_link_previews.sql` § 4, without the `video_url = null` line) in a forward migration first, then:
 
 ```sql
 alter table public.chat_link_previews drop column if exists video_url;
