@@ -22,11 +22,11 @@ export const IN_FLIGHT_JOIN_WINDOW_MS = 250;
  * after the window, or after the call settled, makes its own lookup. Nothing
  * is cached beyond the call.
  *
- * Joiners share the call's fate. The Supabase client sets no fetch timeout,
- * so if the call stalls, every request that joined it stalls with it. The
- * window limits that to requests arriving within `joinWindowMs` of the call's
- * start; the next request after that starts a fresh call and takes the key
- * over.
+ * Joiners share the call's fate: if the call stalls, every request that
+ * joined it stalls with it, until the Supabase client gives up on the call
+ * (`SUPABASE_CALL_TIMEOUT_MS`, #3771) and they all fail with it. The window
+ * limits that to requests arriving within `joinWindowMs` of the call's start;
+ * the next request after that starts a fresh call and takes the key over.
  *
  * Results are shared by reference, so callers copy what they put on the
  * request (`structuredClone`) rather than hand two requests one object.

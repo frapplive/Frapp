@@ -5,6 +5,7 @@ import { createSupabaseFetch } from './supabase-fetch';
 
 jest.mock('@supabase/supabase-js', () => ({ createClient: jest.fn() }));
 jest.mock('./supabase-fetch', () => ({
+  SUPABASE_CALL_TIMEOUT_MS: 30_000,
   createSupabaseDispatcher: jest.fn(() => 'the pool'),
   createSupabaseFetch: jest.fn(() => 'the pooled fetch'),
 }));
@@ -20,7 +21,9 @@ describe('supabaseProvider', () => {
 
     useFactory(config);
 
-    expect(createSupabaseFetch).toHaveBeenCalledWith('the pool');
+    // Bounded (#3771): a stalled PostgREST or Auth call gives up at 30 s
+    // instead of waiting out undici's 300 s.
+    expect(createSupabaseFetch).toHaveBeenCalledWith('the pool', 30_000);
     expect(createClient).toHaveBeenCalledWith(
       'value of SUPABASE_URL',
       'value of SUPABASE_SERVICE_ROLE_KEY',
