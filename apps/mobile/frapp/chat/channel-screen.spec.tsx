@@ -79,6 +79,10 @@ vi.mock("react-native", async () => {
   };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+const lastChannel = vi.hoisted(() => ({ keep: vi.fn() }));
+vi.mock("@/lib/chat/last-channel", () => ({
+  useKeepLastChannel: lastChannel.keep,
+}));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
@@ -662,6 +666,11 @@ describe("a channel on the phone", () => {
       );
     expect(glyphs("flair-hat")).toHaveLength(2);
     expect(glyphs("flair-holly")).toHaveLength(2);
+  });
+
+  it("is kept as the channel the next launch opens (#7153)", async () => {
+    await draw();
+    expect(lastChannel.keep).toHaveBeenCalledWith("u2", "ch1");
   });
 
   it("is the viewed channel, and reports its connection, only while in front", async () => {
