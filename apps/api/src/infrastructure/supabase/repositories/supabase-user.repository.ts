@@ -10,6 +10,8 @@ import {
   User,
   UserContact,
   UserDisplayIdentity,
+  UserProfileCorrection,
+  UserProfileCorrectionOutcome,
   UserSharedBirthday,
 } from '#domain/entities/user.entity';
 import { chunkIds } from '#domain/utils/chunk-ids';
@@ -165,6 +167,26 @@ export class SupabaseUserRepository implements IUserRepository {
     const { data, error } = await guarded.select('id');
     if (error) throw new SupabaseQueryError(error);
     return (data ?? []).length > 0;
+  }
+
+  async correctSingleChapterProfile(
+    id: string,
+    chapterId: string,
+    changes: UserProfileCorrection,
+  ): Promise<UserProfileCorrectionOutcome> {
+    const { data, error } = await this.supabase.rpc(
+      'correct_single_chapter_user_profile',
+      {
+        p_user_id: id,
+        p_chapter_id: chapterId,
+        p_set_display_name: changes.display_name !== undefined,
+        p_display_name: changes.display_name ?? null,
+        p_set_graduation_year: changes.graduation_year !== undefined,
+        p_graduation_year: changes.graduation_year ?? null,
+      },
+    );
+    if (error) throw new SupabaseQueryError(error);
+    return data;
   }
 
   async anonymize(id: string, rescanCards = false): Promise<User | null> {

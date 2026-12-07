@@ -3,6 +3,7 @@
 > Part of [Network resilience](README.md).
 
 Chat messages are the most latency-sensitive and loss-sensitive data in the app. The system must handle:
+
 - User sends message on slow 3G connection
 - User sends message and immediately loses connection
 - User receives a message while in DEGRADED state
@@ -22,14 +23,14 @@ Chat messages are the most latency-sensitive and loss-sensitive data in the app.
 
 **UI representation:**
 
-| State | Indicator | User Action |
-|-------|-----------|-------------|
-| SENDING | Subtle spinner or clock icon next to message | None needed |
-| SENT | Single checkmark (✓) | None needed |
-| DELIVERED | No mark of its own, and never ✓✓: on the Messages list a double check means **read** ([`chat/README.md` § Shown to the sender](../../behavior/chat/README.md#shown-to-the-sender), #5519) | None needed |
-| FAILED | Red warning icon (⚠) + "Failed to send" | [Retry] [Delete] buttons; [Delete] only when the refusal is final (below) |
-| UNCONFIRMED | Neutral note + "outcome unknown" — **never red** | [Retry] only — **never Delete** |
-| RECORDED | Neutral note — write committed, chat card missing — **never red** | None — **never Retry, never Delete** |
+| State       | Indicator                                                                                                                                                                                 | User Action                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| SENDING     | Subtle spinner or clock icon next to message                                                                                                                                              | None needed                                                               |
+| SENT        | Single checkmark (✓)                                                                                                                                                                      | None needed                                                               |
+| DELIVERED   | No mark of its own, and never ✓✓: on the Messages list a double check means **read** ([`chat/README.md` § Shown to the sender](../../behavior/chat/README.md#shown-to-the-sender), #5519) | None needed                                                               |
+| FAILED      | Red warning icon (⚠) + "Failed to send"                                                                                                                                                   | [Retry] [Delete] buttons; [Delete] only when the refusal is final (below) |
+| UNCONFIRMED | Neutral note + "outcome unknown" — **never red**                                                                                                                                          | [Retry] only — **never Delete**                                           |
+| RECORDED    | Neutral note — write committed, chat card missing — **never red**                                                                                                                         | None — **never Retry, never Delete**                                      |
 
 A `FAILED` row is **final** when the module gate refused it: the module its
 kind belongs to is turned off (a `/poll` while Polls is off, a dues card or a
@@ -64,8 +65,8 @@ dispatch, #1733):
 `RECORDED` is reached on an explicit `card_posted: false`: the write **did**
 commit and the chat card did not
 (#1789). Retry is the
-dangerous action here — there is no server-side dedupe on `/task` or `/event`,
-and a re-typed `/points` mints a fresh key — so the row offers **no** Retry and
+dangerous action here — `/task` and `/event` mint a fresh key per dispatch, so
+their routes' dedupe on `client_message_id` (#3984) can't catch a repeat, and a re-typed `/points` mints a fresh key — so the row offers **no** Retry and
 **no** Delete. The sticky toast is secondary and evictable (`TOAST_LIMIT = 1`);
 the row is the trace that survives the next toast and a reload.
 
@@ -73,7 +74,7 @@ the row is the trace that survives the next toast and a reload.
 Both statuses are set only by the heavy-command dispatcher, they are local to
 the client that dispatched (persisted in its per-member notice store, never on
 the server), and `apps/mobile` deliberately has no
-slash dispatch — so no mobile row can currently *reach* `unconfirmed` or
+slash dispatch — so no mobile row can currently _reach_ `unconfirmed` or
 `recorded`. The type still permits them. A fall-through to the delivered
 presentation (no note; on `recorded` no "don't run again") is the worst
 available look for a lost write, so mobile presents both as a muted note,
@@ -142,10 +143,10 @@ async function sendMessage(channelId: string, content: string) {
 
 **Primary channel:** Supabase Realtime (Postgres Changes subscription on `chat_messages` filtered by `channel_id`).
 
-**It is also the only *in-app* push carrier.** Postgres Changes is not a durable backstop behind a faster
+**It is also the only _in-app_ push carrier.** Postgres Changes is not a durable backstop behind a faster
 broadcast path — for messages there is no broadcast path at all. Realtime Broadcast in chat carries
 `typing` only (ADR-02; `packages/chat-core/src/realtime-manager.ts`), and Presence carries the
-online set on the same `chat:channel:<id>` topic (ADR-10). So an *open* client renders a new message
+online set on the same `chat:channel:<id>` topic (ADR-10). So an _open_ client renders a new message
 when the Postgres Changes row arrives, or when the polling fallback below picks it up. (A member who
 is backgrounded or away learns of it a third way, outside this doc's scope: the push worker
 subscribes to the same `chat_messages` INSERT server-side and fans out an Expo notification — ADR-09,
@@ -155,7 +156,7 @@ one; it was removed in #472 — see the ADR-11 amendment for why, and #1613 for 
 sub-second path is wanted.
 
 **Every other channel: the inbox** (#3698). The per-channel subscription only exists while a
-thread is open, so on its own it leaves everything that summarizes *all* channels (unread
+thread is open, so on its own it leaves everything that summarizes _all_ channels (unread
 badges and bold rows, the Messages order, the app badge) waiting for focus or staleness. The
 realtime manager therefore also holds one global Postgres Changes subscription on
 `chat_messages` (`chat:inbox:global`), unfiltered and scoped by the `chat_messages` RLS
@@ -229,7 +230,7 @@ Supabase Realtime (preferred)
        └── Disconnected (>10s) → switch to polling mode
                                   Poll every 5s for new messages
                                   Show banner: "Real-time updates paused. Polling for new messages."
-                                  
+
                                   When Realtime reconnects → switch back
                                   Fetch any messages missed during the gap
 ```
@@ -249,6 +250,7 @@ fallback. The inbox isn't polled: it retries on its backoff, and the join that s
 `resync`.
 
 **Gap recovery:** When Realtime reconnects after a disconnect:
+
 1. Fetch the messages created after the last known message, by its id (`since=`; the API
    contract is [chat § Reconnect replay](../../behavior/chat/README.md#reconnect-replay))
 2. Merge them into the local message list (deduplicate by ID), by the full-page rule below

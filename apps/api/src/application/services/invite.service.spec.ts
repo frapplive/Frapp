@@ -229,6 +229,7 @@ describe('InviteService', () => {
       update: jest.fn(),
       anonymize: jest.fn(),
       compareAndSetWhatsNewSeen: jest.fn(),
+      correctSingleChapterProfile: jest.fn(),
     };
     mockSchoolRepo = {
       findLiveVerifiedEmailsByUsers: jest.fn().mockResolvedValue(new Map()),

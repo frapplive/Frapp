@@ -1,7 +1,7 @@
 /**
- * "Fix conflicts" and "Fix CI" on a pull request (#7052): which mechanical
- * job an open pull request needs, whether someone is already on it, and the
- * start that does it. A press is the yes, so this kind of start (`chore`)
+ * "Fix conflicts" and "Fix checks" on a pull request (#7052): whether someone
+ * is already on a pull request that needs a mechanical job (facts.ts
+ * `jobOf`), and the start that does it. A press is the yes, so this kind of start (`chore`)
  * has no plan and no card. Its steps are START_STEPS.chore (starts.ts).
  *
  * One rule decides the button for the Pull requests page, an issue's pull
@@ -10,35 +10,10 @@
  * one shape of pull request (`fixPullOf`).
  */
 
-import { isLive, LIVE_MINUTES, QUIET_HOURS } from "./agent-state.js";
 import type { Db } from "./db.js";
-import { fixingPhrase, isFixJob, type FixJob } from "./fix-jobs.js";
+import { DEFAULT_FLAG_HOURS, fixingPhrase, isFixJob, isLive, jobOf, LIVE_MINUTES, type FixJob, type FixPull } from "./facts.js";
 import { NotStarted, type Placed, type QueueAsk } from "./starts.js";
-import { conflictsOf, item, type PullFacts, type PullState } from "./work.js";
-
-/** A pull request as the rule reads it. */
-export interface FixPull {
-  number: number;
-  state: PullState;
-  facts: PullFacts | null;
-}
-
-/**
- * The job an open pull request needs, or null: a conflict with its base (with
- * failed checks too, both, conflicts first), or failed checks when they are
- * the only thing that stops it. A draft, one in the merge queue, and one
- * whose facts were never read need none.
- */
-export function jobOf(pull: FixPull): FixJob | null {
-  const facts = pull.facts;
-  if (pull.state !== "open" || !facts || facts.inQueue) return null;
-  const conflicts = conflictsOf(facts);
-  const red = (facts.checks?.failed ?? 0) > 0;
-  if (conflicts) return red ? "fix_both" : "fix_conflicts";
-  // "Only blockers are failed checks": changes asked for is a person's call, not a mechanical fix.
-  if (red && facts.review !== "changes_requested") return "fix_ci";
-  return null;
-}
+import { item, type PullFacts, type PullState } from "./work.js";
 
 /** Who is on a pull request now, read for many at once. */
 export interface PullLive {
@@ -86,7 +61,7 @@ const ASKED_FIX = "(outcome <> 'failed' or reason = 'no_answer')";
 /**
  * For each pull request: why it is held (`FixHold`), and who is live on it.
  * Four reads however many pull requests there are. A session counts as live
- * the way the Now line counts it (agent-state.ts `isLive`): it says it is
+ * the way the Now line counts it (facts.ts `isLive`): it says it is
  * starting or working and called within `LIVE_MINUTES`. `except` leaves the
  * asking session out, as `start_agent` does: an agent is not its own conflict.
  */
@@ -110,7 +85,7 @@ export async function fixFacts(db: Db, pulls: readonly PullKey[], now: Date, exc
     ),
     db.query<{ id: string | number; issue: number; job: string | null; account_label: string; created_at: Date | string }>(
       `select id, issue, job, account_label, created_at from console.agent_starts where kind = 'chore' and issue = any($1::int[]) and ${ASKED_FIX} and created_at >= $2 order by created_at desc, id desc`,
-      [numbers, new Date(now.getTime() - QUIET_HOURS * 3_600_000)],
+      [numbers, new Date(now.getTime() - DEFAULT_FLAG_HOURS * 3_600_000)],
     ),
   ]);
   const parkedIssues = new Set(parkedRows.rows.map((row) => row.number));

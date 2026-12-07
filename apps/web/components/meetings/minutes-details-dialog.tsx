@@ -20,6 +20,7 @@ import {
   eventIsDated,
   eventTimingFieldsOf,
   type MeetingType,
+  minutesEventPatch,
 } from "@repo/validation";
 import { inlineNoteActionClassName } from "@/components/shared/inline-note";
 import { FieldError } from "@/components/shared/short-form";
@@ -163,17 +164,20 @@ function DetailsForm({
     setSaving(true);
     try {
       if (eventChanged && meeting.event_id) {
+        // Only what changed, by the rule the phone's sheet sends by. Times
+        // the form doesn't show (a dated event, or one not read yet) are
+        // never sent.
         await updateEvent.mutateAsync({
           id: meeting.event_id,
-          body: {
-            name: name.trim(),
-            ...(timesChanged
-              ? {
-                  start_time: new Date(start).toISOString(),
-                  ...(end ? { end_time: new Date(end).toISOString() } : {}),
-                }
-              : {}),
-          },
+          body: minutesEventPatch(
+            { name, start: new Date(start), end: end ? new Date(end) : null },
+            {
+              name: meeting.event_name,
+              start: new Date(startAt),
+              end: endAt ? new Date(endAt) : null,
+            },
+            !timesShown,
+          ),
         });
         onEventSaved();
       }

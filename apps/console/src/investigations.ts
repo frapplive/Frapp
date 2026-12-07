@@ -12,7 +12,7 @@
  * cannot disagree: `investigateView` draws what `investigateRefusal` allows.
  */
 
-import { isLive, LIVE_MINUTES, QUIET_HOURS } from "./agent-state.js";
+import { DEFAULT_FLAG_HOURS, isLive, LIVE_MINUTES } from "./facts.js";
 import type { Db } from "./db.js";
 import { isByHand } from "./work.js";
 import { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, type InvestigateView } from "./investigate-view.js";
@@ -32,7 +32,7 @@ const heldBy = (title: string, labels: { name?: string }[] | null) => {
 /**
  * For each incident: who is live on it, the investigation under way, and a
  * finding still waiting. Three reads however many incidents there are. A
- * session counts as live as the Now line counts it (agent-state.ts `isLive`).
+ * session counts as live as the Now line counts it (facts.ts `isLive`).
  * `except` leaves the asking session out, as `start_agent` does.
  */
 export async function incidentFacts(db: Db, numbers: readonly number[], now: Date, except: string | null = null): Promise<Map<number, IncidentLive>> {
@@ -46,7 +46,7 @@ export async function incidentFacts(db: Db, numbers: readonly number[], now: Dat
     ),
     db.query<{ id: string | number; issue: number; account_label: string; created_at: Date | string; bound_session: string | null }>(
       `select s.id, s.issue, s.account_label, s.created_at, s.bound_session from console.agent_starts s where s.kind = 'investigate' and s.issue = any($1::int[]) and ${COUNTED} and s.created_at >= $2 order by s.created_at desc, s.id desc`,
-      [[...numbers], new Date(now.getTime() - QUIET_HOURS * 3_600_000)],
+      [[...numbers], new Date(now.getTime() - DEFAULT_FLAG_HOURS * 3_600_000)],
     ),
     // A finding is a plan an investigate start's own session posted on its incident (the session get_start bound to it).
     db.query<{ issue: number; id: string | number; card: string | number | null }>(

@@ -52,6 +52,12 @@ vi.mock("@repo/hooks", async () => {
     useNow: () => Date.parse("2026-09-01T12:00:00Z"),
   });
 });
+// `useMeetingsOn` reads the chapter inside `@repo/hooks`, past the barrel
+// mock above. Nothing here turns on whether the chapter keeps minutes.
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useMeetingsOn: () => true,
+}));
 
 // The viewer whose last view (List or Calendar) the page reads; no stored
 // choice unless a test writes one.

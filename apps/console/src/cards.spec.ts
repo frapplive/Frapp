@@ -6,6 +6,7 @@ import { areasForPage, areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
+import { refreshJourneys } from "./journeys.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
@@ -105,6 +106,24 @@ const THREE = [
   { label: "Build step 1 only", effect: "Starts the build, told to stop after step 1.", builds: true },
   { label: "Hold: needs a decision on X", effect: "Starts nothing until X is decided." },
 ];
+
+describe("a plan's journey through the tools", () => {
+  it("get_plan answers the journey a card's yes started, and list_journeys lists it by stage and refuses a time it cannot read", async () => {
+    const { db, run, cards } = await desk();
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "Change the one line." });
+    // Moments after a post, before the journey is worked out.
+    expect(await run("get_plan", "builder", { plan: posted.plan })).toMatchObject({ journey: null });
+    const [card] = await cards.open();
+    await cards.answer(card?.id ?? 0, { option: 0 }, { ...owner, owner: true });
+    await refreshJourneys(db, { now: clock });
+    expect(await run("get_plan", "builder", { plan: posted.plan })).toMatchObject({
+      journey: { plan: posted.plan, issue: 1, stage: "building", end: null, word: "Building", approved: { by: OWNER.login }, builds: [{ account: "Account A", outcome: "started" }], pulls: [] },
+    });
+    expect(await run("list_journeys", "hub", { stage: "building" })).toMatchObject({ journeys: [{ plan: posted.plan, posted: expect.any(String) }], most: 200 });
+    expect(await run("list_journeys", "hub", { end: "ended_without_pull" })).toMatchObject({ journeys: [] });
+    await expect(run("list_journeys", "hub", { since: "last week" })).rejects.toThrow(/not a time/);
+  });
+});
 
 describe("the card a plan is posted with", () => {
   it("offers Build it and Hold when the author names no options, and the author's own when it does", async () => {

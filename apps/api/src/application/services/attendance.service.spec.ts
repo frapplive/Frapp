@@ -129,6 +129,7 @@ describe('AttendanceService', () => {
 
     mockEventRepo = {
       findById: jest.fn(),
+      findByClientMessageId: jest.fn().mockResolvedValue(null),
       findByIds: jest.fn(),
       findByChapter: jest.fn(),
       readActivityEvents: jest.fn(),

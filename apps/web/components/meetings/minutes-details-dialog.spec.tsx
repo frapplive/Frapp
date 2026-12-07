@@ -82,4 +82,19 @@ describe("MinutesDetailsDialog", () => {
     renderDialog();
     expect(screen.getByLabelText(copy.starts)).toBeTruthy();
   });
+
+  it("sends a timed event's moved times, and not the name it didn't change", async () => {
+    mocks.event = { data: { id: "e-1", timing: "timed" }, isError: false };
+    renderDialog();
+    // A local wall-clock time, read back the way the dialog reads it.
+    fireEvent.change(screen.getByLabelText(copy.starts), {
+      target: { value: "2026-12-02T10:00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: copy.save }));
+    await vi.waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+    const body = mocks.update.mock.calls[0]![0].body;
+    // The end moves with the start, so both go; the name stays out.
+    expect(Object.keys(body).sort()).toEqual(["end_time", "start_time"]);
+    expect(body.start_time).toBe(new Date("2026-12-02T10:00").toISOString());
+  });
 });

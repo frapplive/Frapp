@@ -114,8 +114,15 @@ vi.mock("@repo/hooks", () => ({
   }),
   useStartMeeting: () => ({ mutateAsync: data.start, isPending: false }),
 }));
-vi.mock("@/lib/minutes/meetings-on", () => ({
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
   useMeetingsOn: () => data.meetingsOn,
+}));
+// The shared start (`useStartMinutes`) reads `useStartMeeting` inside
+// `@repo/hooks`, past the barrel mock above, so it is stood in at its own path.
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useStartMeeting: () => ({ mutateAsync: data.start, isPending: false }),
 }));
 vi.mock("@/lib/ai/availability", () => ({
   useAiSurfaces: () => ({
@@ -292,13 +299,16 @@ describe("Record, on New minutes", () => {
       "the server's answer is out or failed",
       () => (data.availabilitySettled = false),
     ],
-  ])("is not offered while %s, so nothing is kept on the phone by mistake (#5289)", (_why, set) => {
-    set();
-    render();
-    act(() => latest.newMinutes());
-    expect(data.startButton).not.toBeNull();
-    expect(data.recordButton).toBeNull();
-  });
+  ])(
+    "is not offered while %s, so nothing is kept on the phone by mistake (#5289)",
+    (_why, set) => {
+      set();
+      render();
+      act(() => latest.newMinutes());
+      expect(data.startButton).not.toBeNull();
+      expect(data.recordButton).toBeNull();
+    },
+  );
 
   it("is not offered on a build with no microphone, though New minutes is", () => {
     data.hasRecorder = false;

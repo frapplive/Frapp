@@ -37,11 +37,11 @@ issue you named, your tracker changes, your lessons. An agent that never calls i
 | Its checks are green, its review threads are settled and it has no conflict | First check that neither the pull request nor its issue carries `parked`, the owner's hold; if one does, `check_in` with `blocked` and stop. Otherwise queue it: `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/ccr/auto_merge -f merge_method=squash`, or `gh api -X PUT repos/frapplive/Frapp/pulls/<n>/merge-async` if that route is refused. If both are refused, `report_gap` and stop | Paul, 2026-12-05: agents "can feel free to queue their pull requests". Only your own pull request; never go around the queue or a failing check; production stays Paul's ([`AGENTS.md` § Operating mindset](../../../AGENTS.md#operating-mindset)). A stacked pull request is queued only once GitHub has retargeted it to `main` ([`AGENTS.md` § Stacked pull requests](../../../AGENTS.md#stacked-pull-requests)) |
 | You stop, for any reason | `confirm_lesson` or `dispute_lesson` for each lesson you put to the test, `add_lesson` for what you learned, then `check_in` with `done` | The next agent starts from where you ended |
 
-An issue you hold goes **stalled** when nothing happens on it for the flag time, and is later
-released back to the board ([the rule and its times](../../../docs/guides/developer-console.md#stalled-claims)).
-`list_board` and `get_issue` say `stalled_since`, then `released_at`. Take up a released issue
+An issue you hold goes **stuck** when nothing happens on it for the flag time, and is later
+released back to the board ([the rule and its times](../../../docs/guides/developer-console.md#stuck)).
+`list_board` and `get_issue` say `stuck_since` and its `fix`, then `released_at`. Take up a released issue
 from the branch and pull request its release comment names, not from scratch, and keep calling
-the console while you work so what you hold is never taken for stalled.
+the console while you work so what you hold is never taken for stuck.
 
 Check in again when you move to another issue. Work with no issue yet checks in without one, and
 files the issue first when a person asked for the work (`find_issues`, then `create_issue`).

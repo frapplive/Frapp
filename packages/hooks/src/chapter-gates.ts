@@ -5,6 +5,7 @@ import {
   isSubscriptionStatus,
   subscriptionWriteState,
 } from "@repo/validation";
+import { useCurrentChapter } from "./use-chapters";
 
 /**
  * The member's read of their chapter (`useCurrentChapter`), as the gates
@@ -107,4 +108,16 @@ export function paidWriteHold(
           : null,
     loading: chapter.isPending && chapter.fetchStatus !== "idle",
   };
+}
+
+/**
+ * Whether the chapter keeps minutes in Frapp, once the chapter has been read
+ * (`spec/behavior/meetings.md`). False while it loads, and false while the
+ * chapter has `meetings` switched off: then no minutes row, screen or entry
+ * is drawn anywhere, on web or the phone. Reads the member's view of the
+ * chapter, which every member can read, never the officers' config (#1982).
+ */
+export function useMeetingsOn(): boolean {
+  const chapter = useCurrentChapter().data;
+  return !!chapter && isModuleEnabled(chapter.enabled_modules, "meetings");
 }

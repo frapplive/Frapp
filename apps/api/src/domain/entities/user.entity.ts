@@ -116,3 +116,17 @@ export interface User {
   created_at: string;
   updated_at: string;
 }
+
+/**
+ * The two `users` fields an officer may correct on another member's profile
+ * (#4367): a field left out is unchanged, and a `null` year clears it.
+ * `spec/behavior/members.md` § Profiles (Officer corrections).
+ */
+export interface UserProfileCorrection {
+  display_name?: string;
+  graduation_year?: number | null;
+}
+
+/** What {@link UserProfileCorrection}'s locked write answered (#4484). */
+export type UserProfileCorrectionOutcome =
+  'written' | 'other_chapter' | 'not_member' | 'missing';

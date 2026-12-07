@@ -35,6 +35,7 @@ import {
   taskWhoPeopleIds,
   type MeetingActionItem,
   type TaskWho,
+  actionItemTaskSeed,
 } from "@repo/validation";
 import {
   SimilarTaskCard,
@@ -602,9 +603,7 @@ function MakeTaskForm({
   const make = useMakeActionItemTask();
   const { toast } = useToast();
   // Who the minutes named, and the day they gave, as the fields start.
-  const named: TaskWho | null = item.owner_user_id
-    ? { kind: "person", userId: item.owner_user_id }
-    : null;
+  const named: TaskWho | null = actionItemTaskSeed(item).who;
   const [who, setWho] = useState<TaskWho | null>(named);
   // The people picker drops its picks when closed without Done; here that
   // keeps what was there before it opened, the minutes' owner included.

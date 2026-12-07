@@ -8,7 +8,7 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { agentsAtWork, type WorkingAgent } from "../agent-talk.js";
+import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
 import type { Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
@@ -18,9 +18,12 @@ import type { Viewer } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { kindTitle, rowAsker, rowLine, type MoveTo, type Queue } from "../queue.js";
+import { kindTitle, rowAsker, type MoveTo, type NotReleased, type Queue, type Released, type RunningStart } from "../queue.js";
 import { atATime } from "../settings.js";
-import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { canBeStarted, outOfUsage, queueRowLine, queueTileOf } from "../facts.js";
+import { clock } from "../day.js";
+import { stallSettings } from "../settings.js";
+import { accountNeeds, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { QUEUE_PATH, type QueueData } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
@@ -30,7 +33,7 @@ import { incidentFacts, investigateView, startInvestigation } from "../investiga
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { CARDS_PATH } from "./card-pages.js";
 import { isRoadmapBack } from "./roadmap-pages.js";
-import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, startState, type SetupStep } from "./start-pages.js";
+import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
   db: Db;
@@ -51,6 +54,44 @@ export interface StartHost {
   isOwner(githubId: number): boolean;
   /** Shows the Roadmap view `back` names (one `isRoadmapBack` allows) with a sentence saying what was not done (#7068). */
   showRoadmap(response: ServerResponse, session: Session, status: number, back: string, problem: string): Promise<void>;
+}
+
+/**
+ * Why an account would not pick up a start now, as its own flag says it (starts.ts `accountNeeds`): what a start that never
+ * reached the console says on its tile (#7353). Null when the account shows no reason.
+ */
+export function accountWhy(account: Account, at: Date): string | null {
+  if (outOfUsage(account, at) && account.limitUntil) return `${account.label} is out of usage until ${clock(account.limitUntil)}.`;
+  const flag = accountNeeds(account, { at, facts: account });
+  if (!flag) return null;
+  const words = flag.words.endsWith(".") ? flag.words : `${flag.words}.`;
+  return words.startsWith(account.label) ? words : `${account.label}: ${words}`;
+}
+
+/** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
+export function tileOf(start: RunningStart, accounts: readonly Account[], flagHours: number, at: Date) {
+  const account = accounts.find((one) => one.githubId === start.accountGithubId && one.label === start.account);
+  return queueTileOf({ sentAt: start.startedAt, session: start.session, limitUntil: start.limitUntil, accountWhy: account ? accountWhy(account, at) : null, flagHours }, at, clock);
+}
+
+/** Why a release freed nothing, as the Queue page says it. */
+const RELEASE_REFUSED: Record<NotReleased["refused"], string> = {
+  not_holding: "That start no longer holds a slot.",
+  not_allowed: "Only the person who asked for a start, or the owner, releases it.",
+  not_stuck: "Only a stuck start is released: this one is not stuck.",
+};
+
+/** What a release says it kept (#7353): "Released start 370. Kept branch claude/x and PR #7319. …". */
+export function releasedWords(released: Released): string {
+  const kept =
+    released.branch && released.pull !== null
+      ? `Kept branch ${released.branch} and PR #${released.pull}.`
+      : released.branch
+        ? `Kept branch ${released.branch}; it has no pull request.`
+        : released.pull !== null
+          ? `Kept PR #${released.pull}.`
+          : "It had no branch or pull request yet.";
+  return `Released start ${released.start}. ${kept} Its slot is free; if its session calls again, it carries on.`;
 }
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
@@ -120,28 +161,28 @@ export function createStartRoutes(host: StartHost) {
   async function queueData(session: Session): Promise<QueueData> {
     const at = now();
     const owner = host.isOwner(session.githubId);
-    const [running, line, cap, agents] = await Promise.all([queue.runningStarts(), queue.line(), atATime(db), agentsAtWork(db, at)]);
+    const [running, line, cap, accounts, stall] = await Promise.all([queue.runningStarts(), queue.line(), atATime(db), starts.accounts(), stallSettings(db)]);
     const issueHref = (kind: AnyKind, issue: number | null) => (issue === null ? null : hrefOf({ isPull: kind === "chore", number: issue }));
     return {
       atATime: cap,
       owner,
       running: running.map((start) => {
-        // Once its session has reached the console, the tile says what the Agents page says of it, and opens it.
-        const agent = start.session === null ? undefined : agents.find((one) => one.id === start.session);
-        // With no session yet it is on its way, then "Did not check in". A session the Agents page does not list
-        // (it has called no tool yet) did reach the console, so its start is never said not to have.
-        const state = agent ? { symbol: agent.summary.symbol, word: agent.summary.words } : startState({ outcome: "started", reason: null, kind: start.kind, at: start.at }, at, start.session === null);
+        const said = tileOf(start, accounts, stall.flagHours, at);
         return {
-          start: start.id,
+          start: start.start,
           row: start.row,
           kind: kindTitle(start.kind),
           issue: start.issue,
           title: start.title,
           issueHref: issueHref(start.kind, start.issue),
           account: start.account,
-          words: state.word,
-          symbol: state.symbol,
-          agentHref: agent ? `/agents/${agent.id}` : null,
+          words: said.words,
+          symbol: said.symbol,
+          reason: said.reason,
+          // Release is the asker's or the owner's, as cancelling a row in line is.
+          actions: owner || start.byGithubId === session.githubId ? said.actions : [],
+          lastSeenAt: start.session ? start.session.lastSeenAt.toISOString() : null,
+          agentHref: start.session ? `/agents/${start.session.id}` : null,
         };
       }),
       line: line.map((row) => {
@@ -152,7 +193,7 @@ export function createStartRoutes(host: StartHost) {
           title: row.title,
           account: row.account ?? "Console chooses",
           by: rowAsker(row),
-          words: rowLine(row),
+          words: queueRowLine(row),
           symbol: row.state === "starting" ? ("run" as const) : ("wt" as const),
           // A row being started this second is the runner's: it can be neither moved nor removed.
           mayMove: owner && row.state !== "starting",
@@ -184,7 +225,7 @@ export function createStartRoutes(host: StartHost) {
       const investigate = incident ? investigateView({ number: found.number, incident, open: true }, (await incidentFacts(db, [found.number], at)).get(found.number)) : null;
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,
       // never a refusal: read once for every account, and a failure to read it shows the page without it.
-      const ready = accounts.filter((account) => account.ready && !isLimited(account, at) && !isSilent(account));
+      const ready = accounts.filter((account) => canBeStarted(account, at));
       const warnings =
         refusal || !ready.length
           ? []
@@ -314,7 +355,7 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      // "Fix conflicts" / "Fix CI" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
+      // "Fix conflicts" / "Fix checks" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
       const fixing = posting ? /^\/pulls\/(\d{1,9})\/fix$/.exec(path) : null;
       if (fixing) {
         const form = await host.requireCsrf(request, session);
@@ -363,6 +404,20 @@ export function createStartRoutes(host: StartHost) {
         const removed = await queue.cancel(Number(cancelling[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) });
         if (host.wantsJson(request)) host.json(response, removed ? 200 : 409, removed ? { ok: true } : { problem: "That start is no longer waiting in line." });
         else redirect(response, removed ? done(back, "queue_cancelled") : doneAgain(done(back, "queue_cancelled")));
+        return true;
+      }
+
+      // Release on a stuck tile (#7353): frees the slot its start holds, keeping its branch and pull request. The asker's or the owner's.
+      const releasing = posting ? /^\/queue\/start\/(\d{1,12})\/release$/.exec(path) : null;
+      if (releasing) {
+        await host.requireCsrf(request, session);
+        const [accounts, stall] = await Promise.all([starts.accounts(), stallSettings(db)]);
+        // The tile's own rule decides whether it is stuck, on the start as `release` reads it, so the page and this answer cannot disagree.
+        const released = await queue.release(Number(releasing[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, (holding) =>
+          tileOf(holding, accounts, stall.flagHours, now()).actions.includes("release"),
+        );
+        if ("refused" in released) host.json(response, released.refused === "not_allowed" ? 403 : 409, { problem: RELEASE_REFUSED[released.refused] });
+        else host.json(response, 200, { ok: true, notice: releasedWords(released) });
         return true;
       }
 

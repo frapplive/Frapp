@@ -1,5 +1,10 @@
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import { Event } from '#domain/entities/event.entity';
 import {
   baseEvent,
@@ -14,6 +19,7 @@ describe('EventService', () => {
   let mockRbacService: EventServiceFixture['mockRbacService'];
   let mockEventTypeRepo: EventServiceFixture['mockEventTypeRepo'];
   let mockScreenRepo: EventServiceFixture['mockScreenRepo'];
+  let mockChatService: EventServiceFixture['mockChatService'];
 
   beforeEach(async () => {
     ({
@@ -23,6 +29,7 @@ describe('EventService', () => {
       mockRbacService,
       mockEventTypeRepo,
       mockScreenRepo,
+      mockChatService,
     } = await createEventServiceFixture());
   });
 
@@ -535,6 +542,100 @@ describe('EventService', () => {
         expect(result).toEqual(targetedEvent);
         expect(mockMemberRepo.findByUserAndChapter).not.toHaveBeenCalled();
       });
+    });
+  });
+
+  describe('create with an idempotency key (#3984)', () => {
+    const KEY = '22222222-2222-4222-8222-222222222222';
+    const keyedCreate = (extra: Record<string, unknown> = {}) =>
+      service.create({
+        chapter_id: 'ch-1',
+        name: 'Chapter Meeting',
+        start_time: baseEvent.start_time,
+        end_time: baseEvent.end_time,
+        created_by: 'user-officer',
+        client_message_id: KEY,
+        channel_id: 'channel-1',
+        ...extra,
+      });
+
+    beforeEach(() => {
+      mockRbacService.memberHasAnyPermission.mockResolvedValue(true);
+    });
+
+    it('writes the key on the event it makes', async () => {
+      mockEventRepo.create.mockResolvedValue(baseEvent);
+
+      await keyedCreate();
+
+      expect(mockEventRepo.findByClientMessageId).toHaveBeenCalledWith(
+        'ch-1',
+        KEY,
+      );
+      expect(mockEventRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ client_message_id: KEY }),
+      );
+    });
+
+    it('answers a repeat with the event it made, writing nothing and running no listener', async () => {
+      const made = {
+        ...baseEvent,
+        created_by: 'user-officer',
+        client_message_id: KEY,
+      };
+      mockEventRepo.findByClientMessageId.mockResolvedValue(made);
+      const heard: string[] = [];
+      service.onCreated(async (_chapterId, event) => {
+        heard.push(event.id);
+      });
+
+      // No card again: the stored event may limit its audience by now, and
+      // the repeat may name another channel (#1463), so `card_posted` is absent.
+      await expect(keyedCreate()).resolves.toEqual(made);
+      expect(mockEventRepo.create).not.toHaveBeenCalled();
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+      expect(heard).toEqual([]);
+    });
+
+    it('still refuses a card-carrying create that leaves anyone out, before the lookup', async () => {
+      mockEventRepo.findByClientMessageId.mockResolvedValue({
+        ...baseEvent,
+        created_by: 'user-officer',
+        client_message_id: KEY,
+      });
+
+      await expect(
+        keyedCreate({ required_role_ids: ['role-exec'] }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockEventRepo.findByClientMessageId).not.toHaveBeenCalled();
+    });
+
+    it('refuses a key on an event someone else made with a 409', async () => {
+      mockEventRepo.findByClientMessageId.mockResolvedValue({
+        ...baseEvent,
+        created_by: 'someone-else',
+        client_message_id: KEY,
+      });
+
+      await expect(keyedCreate()).rejects.toThrow(ConflictException);
+      expect(mockEventRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('answers the loser of a race for one key with the winner', async () => {
+      const made = {
+        ...baseEvent,
+        id: 'event-winner',
+        created_by: 'user-officer',
+        client_message_id: KEY,
+      };
+      mockEventRepo.findByClientMessageId
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(made);
+      mockEventRepo.create.mockRejectedValue(
+        new CreateKeyTakenError('events', 'ch-1', KEY),
+      );
+
+      await expect(keyedCreate()).resolves.toEqual(made);
     });
   });
 
