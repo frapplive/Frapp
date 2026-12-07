@@ -1360,7 +1360,7 @@ describe('TaskService', () => {
       });
     });
 
-    it('follows a task up for grabs on the minutes: its claimed task, or a box of its own while open (followPostings, #5508)', async () => {
+    it('follows a task up for grabs on the minutes: its claimed task, or an unticked box of its own while open (followPostings, #5508)', async () => {
       const posting = (over: Record<string, unknown>) => ({
         id: 'posting',
         status: 'open',
@@ -1392,8 +1392,9 @@ describe('TaskService', () => {
           who: { audience: null, audience_name: null, assignee_ids: [] },
         },
       });
+      // Its own due is the posting's, not the minutes' to tell.
       expect(follows.get('open-late')).toMatchObject({
-        open: { overdue: true },
+        open: { overdue: false },
       });
       expect(follows.get('claimed')).toEqual({ taskId: 't-1' });
       expect(follows.get('deleted')).toBeNull();

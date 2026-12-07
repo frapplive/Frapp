@@ -13859,7 +13859,7 @@ export interface components {
              * @enum {string}
              */
             status: "todo" | "overdue" | "done";
-            /** @description The task, for a caller with `tasks:manage`; null for everyone else. */
+            /** @description The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed. */
             task: components["schemas"]["ActionItemTaskRefDto"] | null;
         };
         MakeActionItemTaskDto: {
@@ -28358,7 +28358,7 @@ export interface operations {
                     "application/json": components["schemas"]["MeetingActionItemTaskDto"];
                 };
             };
-            /** @description The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs) */
+            /** @description The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs and nobody has claimed it; once claimed, the claimed task is answered as any existing task is) */
             409: {
                 headers: {
                     [name: string]: unknown;

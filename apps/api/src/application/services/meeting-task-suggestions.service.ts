@@ -162,7 +162,9 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
 
   /**
    * The tasks the action items of these minutes became: one entry per item
-   * an officer created as a task that still exists, with whether it is done.
+   * an officer created as a task that still exists, with whether it is done,
+   * and one per item posted up for grabs that nobody has claimed yet, a box
+   * not ticked with no task to open (#5508).
    * An item matches its suggestion by the same fingerprint that keeps it
    * from being suggested twice, so an item whose case, punctuation or
    * spacing is tidied after posting keeps its task; one reworded is a new
@@ -263,7 +265,8 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
    * - **Already a task** (accepted through Suggested tasks, or made here
    *   before): nothing is made, and its mark is returned. One accepted as a
    *   task up for grabs, which has no task until it is claimed, or one being
-   *   accepted right now, is refused as already a task.
+   *   accepted right now, is refused as already a task. One whose task (or
+   *   posting) was deleted since is free again (#5508).
    * - **A suggestion waiting for it:** that suggestion is accepted with these
    *   people and words, as the row would, so it can't make a second task.
    * - **Otherwise** the item is claimed, the task made, and the claim filled
@@ -311,17 +314,13 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
 
     const [rows, links] = await this.linksOf(chapterId, meeting.id);
     const existing = await this.markFor(chapterId, key, rows, links);
-    // One up for grabs nobody has claimed has no task to return: refused
-    // below as already a task.
     if (existing?.task) return { ...existing, index };
     const forItem = rows.filter((row) => row.dedupe_key === key);
-    // Accepted without a task to follow (one up for grabs, still open), or
-    // being accepted this moment: it is a task already, or about to be.
-    if (
-      forItem.some(
-        (row) => row.status === 'accepted' || row.status === 'accepting',
-      )
-    ) {
+    // Up for grabs and not yet claimed (a mark with no task), or being
+    // accepted this moment: it is a task already, or about to be. One
+    // accepted whose task or posting was deleted since has nothing to
+    // follow, and is made a task again, as a deleted task frees an item.
+    if (existing || forItem.some((row) => row.status === 'accepting')) {
       throw new ConflictException({
         code: 'meeting.action_item.already_task',
         message: 'This action item is already a task.',
@@ -660,23 +659,24 @@ export class MeetingTaskSuggestionsService implements OnModuleInit {
         ? [{ key: row.dedupe_key, id: row.result_id }]
         : [],
     );
-    const postings = await this.tasks.followPostings(
-      chapterId,
-      accepted.map((row) => row.id),
+    const orphaned = links.flatMap((link) =>
+      !link.task_id && link.task_group_id ? [link.task_group_id] : [],
     );
+    const [postings, copyOf] = await Promise.all([
+      this.tasks.followPostings(
+        chapterId,
+        accepted.map((row) => row.id),
+      ),
+      orphaned.length > 0
+        ? this.tasks.copyOfGroups(chapterId, orphaned)
+        : new Map<string, string>(),
+    ]);
     for (const { key, id } of accepted) {
       const follow = postings.get(id);
       // A posting whose claimed task was deleted: nothing to follow.
       if (follow === null) continue;
       targetOf.set(key, follow ?? { taskId: id });
     }
-    const orphaned = links.flatMap((link) =>
-      !link.task_id && link.task_group_id ? [link.task_group_id] : [],
-    );
-    const copyOf =
-      orphaned.length > 0
-        ? await this.tasks.copyOfGroups(chapterId, orphaned)
-        : new Map<string, string>();
     for (const link of links) {
       const taskId =
         link.task_id ??

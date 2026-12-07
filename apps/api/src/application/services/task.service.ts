@@ -736,9 +736,11 @@ export class TaskService {
    * What each of these tasks up for grabs stands for on posted minutes, by
    * posting id (#5508): an action item accepted as up for grabs keeps the
    * posting's id, not a task's. A claimed posting follows the task its claim
-   * made; one still open (or given back) is a box not yet ticked, overdue
-   * once past its due; one whose claimed task was deleted is `null`, an item
-   * with nothing to follow. Ids that name no posting (a task's) are left out.
+   * made; one still open (or given back) is a box not yet ticked, never
+   * overdue, since the posting's own due is only for those who may see it
+   * (`tasks.md` § Visibility); one whose claimed task was deleted is `null`,
+   * an item with nothing to follow. Ids that name no posting (a task's) are
+   * left out.
    */
   async followPostings(
     chapterId: string,
@@ -746,13 +748,12 @@ export class TaskService {
   ): Promise<Map<string, PostingFollow | null>> {
     const follows = new Map<string, PostingFollow | null>();
     if (ids.length === 0) return follows;
-    const now = new Date();
     for (const posting of await this.openTaskRepo.findByIds(chapterId, ids)) {
       if (posting.status === 'open') {
         follows.set(posting.id, {
           open: {
             done: false,
-            overdue: isPastDue(posting, now),
+            overdue: false,
             group: null,
             // Nobody has it yet: the item's line keeps whoever the minutes
             // named.
