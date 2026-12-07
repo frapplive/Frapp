@@ -70,25 +70,6 @@ export class SupabaseOpenTaskRepository implements IOpenTaskRepository {
     return rows;
   }
 
-  async findClaimedFrom(
-    chapterId: string,
-    taskIds: string[],
-  ): Promise<Map<string, string>> {
-    const byTask = new Map<string, string>();
-    for (let i = 0; i < taskIds.length; i += TASK_ID_BATCH) {
-      const { data, error } = await this.supabase
-        .from('open_tasks')
-        .select('id, claimed_task_id')
-        .eq('chapter_id', chapterId)
-        .in('claimed_task_id', taskIds.slice(i, i + TASK_ID_BATCH));
-      if (error) throw new SupabaseQueryError(error);
-      for (const row of data ?? []) {
-        if (row.claimed_task_id) byTask.set(row.claimed_task_id, row.id);
-      }
-    }
-    return byTask;
-  }
-
   async create(data: TablesInsert<'open_tasks'>): Promise<OpenTask> {
     const { data: row, error } = await this.supabase
       .from('open_tasks')

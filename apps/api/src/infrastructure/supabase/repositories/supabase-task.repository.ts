@@ -17,6 +17,7 @@ import type {
 } from '#domain/repositories/task.repository.interface';
 import {
   type ActivityTaskReads,
+  type TaskReadDetails,
   Task,
   TaskStatus,
   type TaskGroup,
@@ -552,6 +553,20 @@ export class SupabaseTaskRepository implements ITaskRepository {
       rows.push(...(await read(groupIds.slice(i, i + SUBTASK_READ_BATCH))));
     }
     return rows;
+  }
+
+  async readTaskDetails(
+    chapterId: string,
+    taskIds: string[],
+  ): Promise<TaskReadDetails> {
+    // One call, whatever the list's size: the ids travel in the body.
+    const { data, error } = await this.supabase.rpc('task_read_details', {
+      p_chapter_id: chapterId,
+      p_task_ids: taskIds,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    if (!data) throw new Error('task_read_details returned nothing');
+    return data;
   }
 
   async readActivityTasks(

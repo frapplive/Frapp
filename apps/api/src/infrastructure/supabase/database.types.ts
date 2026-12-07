@@ -169,6 +169,7 @@ import type {
   TaskExtensionRequest,
   TaskGroup,
   TaskPhoto,
+  TaskReadDetails,
   TaskReminder,
   TaskSeries,
   TaskSubtask,
@@ -2148,6 +2149,19 @@ export interface Database {
           p_withdraw_ttl_seconds: number;
         };
         Returns: Json;
+      };
+      /**
+       * `20261207125430` (#5746). Everything a task read attaches to its
+       * rows (subtasks, photos, series, groups and copies, claimed-from open
+       * tasks, requests for more time, follower names), in one round trip;
+       * service role only.
+       */
+      task_read_details: {
+        Args: {
+          p_chapter_id: string;
+          p_task_ids: string[];
+        };
+        Returns: TaskReadDetails;
       };
       /**
        * `20260604120000` — `returns setof members`. Returns both updated rows

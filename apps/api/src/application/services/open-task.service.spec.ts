@@ -88,7 +88,6 @@ describe('OpenTaskService (2026-11-18)', () => {
       findById: jest.fn().mockResolvedValue(posting()),
       findOpen: jest.fn().mockResolvedValue([]),
       findByIds: jest.fn().mockResolvedValue([]),
-      findClaimedFrom: jest.fn().mockResolvedValue(new Map()),
       create: jest.fn(async (data) => posting({ ...data, id: 'posting-1' })),
       updateOpen: jest.fn(),
       deleteOpen: jest.fn(),

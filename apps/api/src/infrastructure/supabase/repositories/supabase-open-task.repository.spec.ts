@@ -76,13 +76,6 @@ describe('SupabaseOpenTaskRepository — tenant scope', () => {
     expect(rows.map((r) => r.id)).toEqual([POSTING_B]);
   });
 
-  it('findClaimedFrom maps only the chapter tasks', async () => {
-    const map = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findClaimedFrom(CHAPTER_B, [TASK_A, TASK_B]),
-    );
-    expect([...map.entries()]).toEqual([[TASK_B, POSTING_B]]);
-  });
-
   it('updateOpen and deleteOpen touch only the chapter posting', async () => {
     const updated = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.updateOpen(CHAPTER_B, POSTING_B, { title: 'Drive to Costco' }),
