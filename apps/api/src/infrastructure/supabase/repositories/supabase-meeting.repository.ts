@@ -23,9 +23,7 @@ import {
 import { SupabaseQueryError } from '../supabase-query-error';
 import { PG_UNIQUE_VIOLATION } from '#domain/constants/postgres-error-codes';
 
-/**
- * `meetings` without `transcript` (`findPostedSummaries`, `findPostedBefore`).
- */
+/** `meetings` without `transcript` (#5549, #5949). */
 const SUMMARY_COLUMNS =
   'id, chapter_id, event_id, event_name, event_start_time, meeting_type, other_label, status, content, created_by, updated_by, posted_by, posted_at, created_at, updated_at';
 
@@ -270,10 +268,12 @@ export class SupabaseMeetingRepository implements IMeetingRepository {
     chapterId: string,
     since: string,
     limit: number,
-  ): Promise<Meeting[]> {
+  ): Promise<MeetingWithoutTranscript[]> {
+    // Without `transcript`: Ask and the Activity card read these on every
+    // open, and neither reads the recording (#5549).
     const { data, error } = await this.supabase
       .from('meetings')
-      .select('*')
+      .select(SUMMARY_COLUMNS)
       .eq('chapter_id', chapterId)
       .eq('status', 'posted')
       .gte('event_start_time', since)

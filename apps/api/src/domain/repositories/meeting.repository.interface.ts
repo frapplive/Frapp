@@ -99,7 +99,7 @@ export interface IMeetingRepository {
     chapterId: string,
     since: string,
     limit: number,
-  ): Promise<Meeting[]>;
+  ): Promise<MeetingWithoutTranscript[]>;
   /**
    * Posted minutes of one type for meetings held before `before`, newest
    * meeting first, at most `limit`: the few earlier minutes a draft reads

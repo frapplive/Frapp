@@ -472,7 +472,7 @@ export class MeetingService {
     viewerId: string,
     since: Date,
     limit: number,
-  ): Promise<Meeting[]> {
+  ): Promise<MeetingWithoutTranscript[]> {
     const rows = await this.meetingRepo.findPostedSince(
       chapterId,
       since.toISOString(),
