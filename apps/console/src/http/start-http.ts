@@ -127,12 +127,12 @@ export function createStartRoutes(host: StartHost) {
       owner,
       running: running.map((start) => {
         // Once its session has reached the console, the tile says what the Agents page says of it, and opens it.
-        const agent = start.session === null ? undefined : agents.find((one) => one.id === start.session);
+        const agent = start.session === null ? undefined : agents.find((one) => one.id === start.session?.id);
         // With no session yet it is on its way, then "Did not check in". A session the Agents page does not list
         // (it has called no tool yet) did reach the console, so its start is never said not to have.
-        const state = agent ? { symbol: agent.summary.symbol, word: agent.summary.words } : startState({ outcome: "started", reason: null, kind: start.kind, at: start.at }, at, start.session === null);
+        const state = agent ? { symbol: agent.summary.symbol, word: agent.summary.words } : startState({ outcome: "started", reason: null, kind: start.kind, at: start.startedAt }, at, start.session === null);
         return {
-          start: start.id,
+          start: start.start,
           row: start.row,
           kind: kindTitle(start.kind),
           issue: start.issue,

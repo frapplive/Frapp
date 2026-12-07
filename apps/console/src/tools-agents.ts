@@ -247,15 +247,24 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "queue_list",
     title: "The start queue",
     description:
-      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place, kind, issue, state and why it waits. needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
+      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place, kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
     writes: false,
     input: {},
     async run(context) {
       const queue = queueOf(context);
-      const [line, running, cap] = await Promise.all([queue.line(), queue.running(), atATime(context.db)]);
+      const [line, running, cap] = await Promise.all([queue.line(), queue.runningStarts(), atATime(context.db)]);
       return {
-        running,
+        running: running.length,
         at_a_time: cap,
+        running_starts: running.map((one) => ({
+          start: one.start,
+          kind: kindWord(one.kind),
+          ...(one.issue !== null ? { issue: one.issue } : {}),
+          account: one.account,
+          started: one.startedAt.toISOString(),
+          why: one.why,
+          ...(one.session ? { tied_by: one.session.tiedBy } : {}),
+        })),
         line: line.map((row) => ({
           place: row.place,
           row: row.id,

@@ -19,6 +19,7 @@
  * makes one short session.
  */
 
+import { SESSION_ID } from "./agent-state.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
@@ -77,20 +78,6 @@ export interface QueueRow {
 /** Where a row is moved to: above every row in line, under them all, or right above one of them. */
 export type MoveTo = { top: true } | { end: true } | { before: number };
 
-/** One start that holds a slot now (`RUNNING`). */
-interface RunningStart {
-  id: number;
-  kind: AnyKind;
-  issue: number | null;
-  title: string | null;
-  account: string;
-  at: Date;
-  /** The row of the line it was started from; null for a start made before the queue. */
-  row: number | null;
-  /** The session it became (`SESSION_OF`), the one that called last; null until one has reached the console. */
-  session: string | null;
-}
-
 export interface Queue {
   /** Adds a start to the line and runs the line at once. Throws NotStarted when the start itself is refused, now or by the runner straight away. */
   add(ask: QueueAsk): Promise<Placed>;
@@ -98,10 +85,10 @@ export interface Queue {
   line(): Promise<QueueRow[]>;
   /** The rows in line for one issue. */
   forIssue(issue: number): Promise<QueueRow[]>;
-  /** How many agents are running now (`RUNNING`). */
-  running(): Promise<number>;
-  /** The starts that hold those slots, oldest first: as many as `running` counts. */
+  /** The starts that hold a slot now, oldest first, each with why (#7196). */
   runningStarts(): Promise<RunningStart[]>;
+  /** How many agents are running now: the length of `runningStarts`, so the two cannot disagree. */
+  running(): Promise<number>;
   /** Moves a row that has not started to another place in the line, and runs the line. Only the owner reorders (#7018). False when it was not moved. */
   move(id: number, to: MoveTo, who: { githubId: number; login: string; owner: boolean }): Promise<boolean>;
   /** Starts rows from the top while there are free slots. Answers once the pass, and any asked for meanwhile, are done. */
@@ -145,10 +132,44 @@ const LINE_ROWS = "('needs_yes', 'waiting', 'held', 'starting')";
 const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
 
 /**
- * Which sessions a start became: the one it was bound to (an answer, an
- * investigation), or one whose checked-in link names its Claude session.
+ * Which sessions a start became (#7196). Three ties, any one is enough.
+ * Before, a plan, a build and a fix had the link alone (only an answer and an
+ * investigation were recorded at get_start), and it did not hold in
+ * production: the console's own answer for start 340 carried a `cse_…` page,
+ * while a session checks in with a `…/code/session_…` link, so the start's id
+ * is never found in the link and the start kept its slot for two hours.
+ *
+ * - `get_start`: the session that called get_start for it (starts.ts `steps`
+ *   records it for every kind).
+ * - `link`: the checked-in link names the start's Claude session, as text, or
+ *   by the `session_…` id both carry (agent-state.ts `sessionKey`).
+ * - `account_and_issue`: a session of the start's account, checked in on the
+ *   start's issue, that began after the start was made and before the next
+ *   start Anthropic took on that issue in that account. It is the tie for a
+ *   session whose MCP session changed after get_start and that checks in
+ *   without its link. A session whose link names another Claude session than
+ *   the start's page, or than the session that called get_start, is somebody
+ *   else's (a person's own chat on the issue), and is not tied. An answer has
+ *   no issue, so it is never tied this way.
  */
-const SESSION_OF = "(g.id = s.bound_session or (s.session_id is not null and strpos(coalesce(g.session_link, ''), s.session_id) > 0))";
+const BOUND = "g.id = s.bound_session";
+const KEY = (text: string) => `substring(${text} from '${SESSION_ID}')`;
+/** Both name a Claude session, and not the same one. */
+const OTHER_SESSION = (one: string, other: string) => `(${KEY(one)} is not null and ${KEY(other)} is not null and ${KEY(one)} <> ${KEY(other)})`;
+const LINKED =
+  "(g.session_link is not null and ((s.session_id is not null and strpos(g.session_link, s.session_id) > 0) " +
+  `or ${KEY("g.session_link")} = ${KEY("s.session_url")} or ${KEY("g.session_link")} = ${KEY("s.session_id")}))`;
+const SAME_ACCOUNT_AND_ISSUE =
+  "(s.issue is not null and s.kind <> 'answer' and g.working_on = s.issue and g.started_at >= s.created_at " +
+  "and exists (select 1 from console.agent_connections c where c.id = g.connection_id and c.github_id = s.account_github_id and c.label = s.account_label) " +
+  `and not ${OTHER_SESSION("g.session_link", "coalesce(s.session_url, s.session_id)")} ` +
+  `and not exists (select 1 from console.agent_sessions b where b.id = s.bound_session and ${OTHER_SESSION("g.session_link", "b.session_link")}) ` +
+  // A later start Anthropic turned away made no session, so it ends nothing; one given back for never checking in did make one.
+  "and not exists (select 1 from console.agent_starts n where n.id > s.id and n.issue = s.issue and n.kind <> 'test' and (n.outcome = 'started' or n.given_back_at is not null) " +
+  "and n.account_github_id = s.account_github_id and n.account_label = s.account_label and n.created_at <= g.started_at))";
+const SESSION_OF = `(${BOUND} or ${LINKED} or ${SAME_ACCOUNT_AND_ISSUE})`;
+/** Which tie holds for a session, the surest first. */
+const TIED_BY = `case when ${BOUND} then 'get_start' when ${LINKED} then 'link' else 'account_and_issue' end`;
 /** Its branch's open pull request is in GitHub's merge queue: the work is done but for the merge. */
 const QUEUED_PULL =
   "exists (select 1 from console.github_items q join console.github_pulls d on d.number = q.number where q.is_pull and q.state = 'open' and g.branch is not null and d.head_ref = g.branch and d.auto_merge)";
@@ -164,16 +185,45 @@ const STOPPED = "(coalesce(g.state, '') in ('done', 'limit_hit', 'blocked') or (
 /**
  * A start holds a slot while it is running: Anthropic started it (not a test),
  * made in the last RUNNING_DAYS, and either no session of it has reached the
- * console yet and it was made in the last SILENT_SLOT_HOURS, or a session of
- * it called within that time, has not stopped (`STOPPED`), and its work is not
- * over (starts.ts `WORK_NOT_OVER`: its issue open, its pull request not merged
- * or closed) nor waiting only for the merge queue. $1 is the silent cutoff, $2
- * the RUNNING_DAYS one.
+ * console yet and it was made in the last SILENT_SLOT_HOURS, or its newest
+ * session (the one that called last) called within that time, has not stopped
+ * (`STOPPED`), and its work is not over (starts.ts `WORK_NOT_OVER`: its issue
+ * open, its pull request not merged or closed) nor waiting only for the merge
+ * queue. The newest session decides alone (#7196): after a reconnect the old
+ * session's row still says working, and must not keep the slot once the new
+ * one said done. $1 is the silent cutoff, $2 the RUNNING_DAYS one.
  */
-export const RUNNING =
-  "s.outcome = 'started' and s.kind <> 'test' and s.created_at >= $2 and (" +
-  `(s.created_at >= $1 and not exists (select 1 from console.agent_sessions g where ${SESSION_OF})) ` +
-  `or exists (select 1 from console.agent_sessions g where ${SESSION_OF} and g.last_seen_at >= $1 and not ${STOPPED} and ${WORK_NOT_OVER} and not ${QUEUED_PULL}))`;
+const RUNNING_STARTS =
+  "select s.id, s.kind, s.issue, i.title, s.account_label, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
+  "g.id as session, g.last_seen_at, g.state, g.tied_by " +
+  "from console.agent_starts s left join console.github_items i on i.number = s.issue left join lateral (" +
+  `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +
+  ") g on true where s.outcome = 'started' and s.kind <> 'test' and s.created_at >= $2 and (" +
+  "(g.id is null and s.created_at >= $1) " +
+  `or (g.id is not null and g.last_seen_at >= $1 and not ${STOPPED} and ${WORK_NOT_OVER} and not ${QUEUED_PULL})) order by s.id`;
+
+export type TiedBy = "get_start" | "link" | "account_and_issue";
+
+/** One start that holds a slot now, and why. */
+export interface RunningStart {
+  start: number;
+  kind: AnyKind;
+  issue: number | null;
+  /** The issue's title; null when it has none or the console has not read it. */
+  title: string | null;
+  account: string;
+  startedAt: Date;
+  /** The row of the line it was started from; null for a start made before the queue. */
+  row: number | null;
+  /** Its newest session; null while none has reached the console: it then holds its slot until `until`. */
+  session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
+  /** When a start with no session yet stops holding its slot. */
+  until: Date;
+  /** One sentence a person or an agent reads in queue_list. */
+  why: string;
+}
+
+const clock = (at: Date) => `${at.toISOString().slice(11, 16)}Z`;
 
 /** A row's `after` has happened: the issue is closed, or a pull request that closes it merged. */
 const AFTER_MET =
@@ -269,12 +319,41 @@ export function createQueue({
   const outcomes = new Map<number, Started | NotStarted>();
   const wanted = new Set<number>();
 
-  /** `RUNNING`'s two cutoffs at this moment. */
-  const cutoffs = () => [new Date(now().getTime() - SILENT_SLOT_HOURS * 3_600_000), new Date(now().getTime() - RUNNING_DAYS * 86_400_000)];
-  const runningCount = async () => {
-    const { rows } = await db.query<{ n: string | number }>(`select count(*) as n from console.agent_starts s where ${RUNNING}`, cutoffs());
-    return Number(rows[0]?.n ?? 0);
+  const runningStarts = async (): Promise<RunningStart[]> => {
+    const { rows } = await db.query<{
+      id: string | number;
+      kind: AnyKind;
+      issue: number | null;
+      title: string | null;
+      account_label: string;
+      created_at: Date | string;
+      queue_row: string | number | null;
+      session: string | null;
+      last_seen_at: Date | string | null;
+      state: string | null;
+      tied_by: TiedBy | null;
+    }>(RUNNING_STARTS, [new Date(now().getTime() - SILENT_SLOT_HOURS * 3_600_000), new Date(now().getTime() - RUNNING_DAYS * 86_400_000)]);
+    return rows.map((row) => {
+      const startedAt = new Date(row.created_at);
+      const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);
+      const session = row.session !== null && row.last_seen_at !== null && row.tied_by !== null ? { id: row.session, lastSeenAt: new Date(row.last_seen_at), state: row.state, tiedBy: row.tied_by } : null;
+      return {
+        start: Number(row.id),
+        kind: row.kind,
+        issue: row.issue,
+        title: row.title,
+        account: row.account_label,
+        startedAt,
+        row: num(row.queue_row),
+        session,
+        until,
+        why: session
+          ? `Its session last called at ${clock(session.lastSeenAt)} and has not stopped (${session.state ?? "no check-in yet"}).`
+          : `No session of it has reached the console yet. It holds its slot until ${clock(until)}.`,
+      };
+    });
   };
+  const runningCount = async () => (await runningStarts()).length;
   const logged = (event: string, row: number, error: unknown) => log(JSON.stringify({ event, row, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
 
   /** Records what a started row did, where the asker reads it. */
@@ -630,16 +709,8 @@ export function createQueue({
       const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.issue = $1 and r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.position, r.id`, [issue]);
       return rows.map(toRow);
     },
+    runningStarts,
     running: runningCount,
-    async runningStarts() {
-      const { rows } = await db.query<{ id: string | number; kind: AnyKind; issue: number | null; title: string | null; account_label: string; created_at: Date | string; queue_row: string | number | null; session: string | null }>(
-        "select s.id, s.kind, s.issue, i.title, s.account_label, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
-          `(select g.id from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.id limit 1) as session ` +
-          `from console.agent_starts s left join console.github_items i on i.number = s.issue where ${RUNNING} order by s.created_at, s.id`,
-        cutoffs(),
-      );
-      return rows.map((row) => ({ id: Number(row.id), kind: row.kind, issue: row.issue, title: row.title, account: row.account_label, at: new Date(row.created_at), row: num(row.queue_row), session: row.session }));
-    },
     async move(id, to, who) {
       if (!who.owner) return false;
       const moved = await db.transaction(async (tx) => {
