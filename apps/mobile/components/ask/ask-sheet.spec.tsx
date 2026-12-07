@@ -48,6 +48,9 @@ const hooks = vi.hoisted(() => ({
   suggestionsEnabled: [] as boolean[],
   starter: false,
   starterShown: vi.fn(),
+  starterStore: null as null | {
+    read: (userId: string) => Promise<unknown>;
+  },
 }));
 // When the starter is due is `useAskStarter`'s own spec, in `@repo/hooks`.
 vi.mock("@/lib/ai/availability", () => ({
@@ -103,10 +106,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useViewerUserId: () => "me",
   useViewerDisplayName: () => "Marcus Ellison",
   useCleanDictation: () => dictating.clean,
-  useAskStarter: () => ({
-    mode: hooks.starter ? "starter" : "greeting",
-    starterShown: hooks.starterShown,
-  }),
+  useAskStarter: (args: { store: typeof hooks.starterStore }) => {
+    hooks.starterStore = args.store;
+    return {
+      mode: hooks.starter ? "starter" : "greeting",
+      starterShown: hooks.starterShown,
+    };
+  },
 }));
 
 // Dictation (#5276): the phone's recogniser and the cleanup call, faked.
@@ -421,6 +427,17 @@ describe("AskSheet", () => {
     // The starter is never sent, and is recorded once it is drawn.
     expect(hooks.ask).not.toHaveBeenCalled();
     expect(hooks.starterShown).toHaveBeenCalled();
+  });
+
+  it("keeps the starter record under the phone's own key, so a member who saw it isn't shown it again", async () => {
+    const storage = (await import("@react-native-async-storage/async-storage"))
+      .default;
+    vi.mocked(storage.getItem).mockResolvedValueOnce("ask");
+    render();
+    expect(await hooks.starterStore?.read("ana")).toBe("ask");
+    expect(storage.getItem).toHaveBeenLastCalledWith(
+      "frapp.mobile.ask-starter-seen:ana",
+    );
   });
 
   it("sends a tapped question as a suggestion, and the one request like typed words", async () => {

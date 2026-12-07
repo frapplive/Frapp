@@ -1,6 +1,7 @@
 import {
   askSourceOpenTarget,
   type AskSource,
+  type AskSourcePage,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
@@ -17,7 +18,7 @@ const DOCUMENT_LINK_PARAM = WEB_ADDRESS_PARAMS.documents.document;
  * is off for the beta (`askSourceOpenTarget` says so for both apps), and web
  * has no Dues page to open even once it is back.
  */
-const PAGE_ROUTES: Record<string, string | null> = {
+const PAGE_ROUTES: Record<AskSourcePage, string | null> = {
   members: "/members",
   events: "/events",
   // "How many points do I have" cites the member's own points; "who leads"
@@ -51,7 +52,7 @@ export function askSourceHref(source: AskSource): string | null {
         messageId: target.message_id,
       });
     case "page":
-      return PAGE_ROUTES[target.page] ?? null;
+      return PAGE_ROUTES[target.page];
     // Not a page: a tap downloads the file (`askSourceBackworkId`).
     case "backwork":
       return null;

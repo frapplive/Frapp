@@ -14,6 +14,7 @@ const who = vi.hoisted(() => ({
   ask: true as boolean | undefined,
   permissions: ["ai:use"] as string[] | undefined,
   previewing: false,
+  council: false,
   chapterId: "chapter-1",
   settingsEnabled: [] as boolean[],
 }));
@@ -58,7 +59,7 @@ vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   }),
 }));
 vi.mock("@/lib/hooks/use-tenant-kind", () => ({
-  useIsCouncil: () => false,
+  useIsCouncil: () => who.council,
 }));
 vi.mock("@/lib/stores/role-preview-store", () => ({
   useIsRolePreviewActive: () => who.previewing,
@@ -108,6 +109,7 @@ beforeEach(() => {
   who.ask = true;
   who.permissions = ["ai:use"];
   who.previewing = false;
+  who.council = false;
   who.chapterId = "chapter-1";
   who.settingsEnabled = [];
   bridge.access = [];
@@ -189,6 +191,8 @@ describe("who gets Frapp Intelligence", () => {
       },
       "no",
     ],
+    // A council's AI routes refuse it (#5933), whatever the reads say.
+    ["the open tenant is a council", () => (who.council = true), "no"],
     [
       "an officer is viewing the chapter as a role",
       () => (who.previewing = true),

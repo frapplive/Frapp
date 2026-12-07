@@ -1,4 +1,8 @@
-import { askSourceOpenTarget, type AskSource } from "@repo/validation";
+import {
+  askSourceOpenTarget,
+  type AskSource,
+  type AskSourcePage,
+} from "@repo/validation";
 import type { NotificationTarget } from "@/lib/notifications/targets";
 
 /**
@@ -28,7 +32,10 @@ export type AskSourceOpening =
   | { kind: "backwork"; backworkId: string }
   | { kind: "route"; target: NotificationTarget };
 
-const PAGES: Record<string, NotificationTarget> = {
+// Every page Ask can cite has a screen here, so a chip `canOpenAskSource`
+// draws as tappable always opens something: a page added to
+// `ASK_SOURCE_PAGES` fails to compile until it is given one.
+const PAGES: Record<AskSourcePage, NotificationTarget> = {
   members: { pathname: "/directory" },
   events: { pathname: "/events" },
   points: { pathname: "/points" },
@@ -61,8 +68,7 @@ export function askSourceOpening(source: AskSource): AskSourceOpening | null {
         },
       };
     case "page": {
-      const page = PAGES[target.page];
-      return page ? { kind: "route", target: page } : null;
+      return { kind: "route", target: PAGES[target.page] };
     }
     case "backwork":
       return { kind: "backwork", backworkId: target.backwork_id };

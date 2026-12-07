@@ -4,7 +4,8 @@ import { isBetaOffModule } from "./beta-off-modules";
 /**
  * Where an Ask source opens, one rule for web and the phone (#451, #5209;
  * `spec/behavior/ai.md` § Frapp Intelligence). Each app turns the target
- * into its own route; which sources open at all is decided here.
+ * into its own route, and may still have none for a page (web has no Dues
+ * page); this decides what neither app opens.
  *
  * A source with no target this build knows, or a page whose module is off
  * for the beta (Dues, Paul 2026-11-06), opens nothing and is still shown, as
@@ -16,7 +17,11 @@ export function askSourceOpenTarget(source: AskSource): AskSourceTarget | null {
   return target;
 }
 
-/** Whether this build opens anything for the source. */
+/**
+ * Whether this build may open the source. The phone draws its chips from
+ * this; its route table covers every page (`lib/ask/source-route.ts`), so a
+ * true here always opens something there. Web reads its own `askSourceHref`.
+ */
 export function canOpenAskSource(source: AskSource): boolean {
   return askSourceOpenTarget(source) !== null;
 }
