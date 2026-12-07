@@ -554,6 +554,10 @@ describe("deploy-staging.yml: the deploy-outcome alert", () => {
       );
     }
     assert.equal(job("deploy-outcome").keys.get("permissions").get("issues"), "write");
+    // deploy-alert.mjs lists this workflow's newer runs to tell a queued run
+    // the concurrency group replaced from a real cancel (#2828), and reads the
+    // attempt's failed steps (#6734). Job-scoped: the file grants it nowhere else.
+    assert.equal(job("deploy-outcome").keys.get("permissions").get("actions"), "read");
   });
 
   it("keeps the alert job's trigger conditions exactly the deploy job's, plus always()", () => {

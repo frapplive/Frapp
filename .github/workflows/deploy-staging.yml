@@ -114,9 +114,12 @@ jobs:
     #
     # `always()` rather than `!cancelled()`, deliberately: a CANCELLED deploy
     # raises the alert, because `FAILED_RESULTS` in deploy-alert.mjs counts
-    # `cancelled` as a failure ("a cancelled deploy is not a deploy"). The cost:
-    # cancelling a superseded queued run by hand files an alert, which closes
-    # when the run for main's tip deploys or finds the API up to date.
+    # `cancelled` as a failure ("a cancelled deploy is not a deploy"). One
+    # exception (#2828): `_deploy.yml`'s concurrency group keeps one pending
+    # run, so a third merge cancels the queued one before it plans. When a
+    # newer run of this workflow exists, that run is reported SUPERSEDED,
+    # naming the newer run, and neither raises nor closes the alert (the
+    # newer run carries its changes). A cancel with no newer run still raises.
     if: |
       always() &&
       github.event.workflow_run.conclusion == 'success' &&
@@ -131,7 +134,8 @@ jobs:
       # workflow-level `contents: read` stays as narrow as it is.
       issues: write
       # Reads which steps of this attempt failed, which the alert records so
-      # a step that keeps failing holds it open (#6734).
+      # a step that keeps failing holds it open (#6734), and this workflow's
+      # newer runs, which tell a queued run replaced by one apart (#2828).
       actions: read
     steps:
       - name: Checkout
