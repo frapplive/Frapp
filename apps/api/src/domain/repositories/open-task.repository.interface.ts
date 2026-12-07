@@ -40,6 +40,11 @@ export type OpenTaskChanges = Partial<
 /** Tasks up for grabs (2026-11-18; `spec/behavior/tasks.md` § Up for grabs). */
 export interface IOpenTaskRepository {
   findById(chapterId: string, id: string): Promise<OpenTask | null>;
+  /**
+   * These postings, whatever their status; ids that name none are left out
+   * (#5508: an accepted suggestion's result may be a task, not a posting).
+   */
+  findByIds(chapterId: string, ids: string[]): Promise<OpenTask[]>;
   /** The chapter's open postings, oldest due first. */
   findOpen(chapterId: string): Promise<OpenTask[]>;
   /**

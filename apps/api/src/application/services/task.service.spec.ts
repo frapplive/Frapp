@@ -90,7 +90,7 @@ describe('TaskService', () => {
   >;
   let mockExtensionRepo: Record<string, jest.Mock>;
   let mockOpenTaskRepo: jest.Mocked<
-    Pick<IOpenTaskRepository, 'findClaimedFrom'>
+    Pick<IOpenTaskRepository, 'findClaimedFrom' | 'findByIds'>
   >;
   let mockStorage: jest.Mocked<
     Pick<
@@ -211,6 +211,7 @@ describe('TaskService', () => {
     };
     mockOpenTaskRepo = {
       findClaimedFrom: jest.fn().mockResolvedValue(new Map()),
+      findByIds: jest.fn().mockResolvedValue([]),
     };
 
     mockMemberRepo = {
@@ -1357,6 +1358,54 @@ describe('TaskService', () => {
         done: false,
         group: { done: 1, total: 2 },
       });
+    });
+
+    it('follows a task up for grabs on the minutes: its claimed task, or an unticked box of its own while open (followPostings, #5508)', async () => {
+      const posting = (over: Record<string, unknown>) => ({
+        id: 'posting',
+        status: 'open',
+        claimed_task_id: null,
+        due_date: '2999-01-01',
+        due_at: null,
+        ...over,
+      });
+      mockOpenTaskRepo.findByIds.mockResolvedValue([
+        posting({ id: 'open' }),
+        posting({ id: 'open-late', due_date: '2020-01-01' }),
+        posting({ id: 'claimed', status: 'claimed', claimed_task_id: 't-1' }),
+        posting({ id: 'deleted', status: 'claimed', claimed_task_id: null }),
+      ] as never);
+
+      const follows = await service.followPostings('ch-1', [
+        'open',
+        'open-late',
+        'claimed',
+        'deleted',
+        'a-task-id',
+      ]);
+
+      expect(follows.get('open')).toEqual({
+        open: {
+          done: false,
+          overdue: false,
+          group: null,
+          who: { audience: null, audience_name: null, assignee_ids: [] },
+        },
+      });
+      // Its own due is the posting's, not the minutes' to tell.
+      expect(follows.get('open-late')).toMatchObject({
+        open: { overdue: false },
+      });
+      expect(follows.get('claimed')).toEqual({ taskId: 't-1' });
+      expect(follows.get('deleted')).toBeNull();
+      // An id that names no posting (a task's) is left out.
+      expect(follows.has('a-task-id')).toBe(false);
+
+      mockOpenTaskRepo.findByIds.mockClear();
+      await expect(service.followPostings('ch-1', [])).resolves.toEqual(
+        new Map(),
+      );
+      expect(mockOpenTaskRepo.findByIds).not.toHaveBeenCalled();
     });
 
     it('marks a task overdue past its due until it is done, a group until every copy is (doneMarks, #6245)', async () => {

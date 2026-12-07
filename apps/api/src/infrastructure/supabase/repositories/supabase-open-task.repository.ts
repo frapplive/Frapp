@@ -16,7 +16,7 @@ import {
 import { SupabaseQueryError } from '../supabase-query-error';
 import { fetchCountedPages } from '../supabase.utils';
 
-/** Task ids per lookup: 100 uuids keep the URL near 4 KB. */
+/** Ids per lookup: 100 uuids keep the URL near 4 KB. */
 const TASK_ID_BATCH = 100;
 
 @Injectable()
@@ -35,6 +35,21 @@ export class SupabaseOpenTaskRepository implements IOpenTaskRepository {
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
     return data;
+  }
+
+  async findByIds(chapterId: string, ids: string[]): Promise<OpenTask[]> {
+    const unique = [...new Set(ids)];
+    const rows: OpenTask[] = [];
+    for (let i = 0; i < unique.length; i += TASK_ID_BATCH) {
+      const { data, error } = await this.supabase
+        .from('open_tasks')
+        .select('*')
+        .eq('chapter_id', chapterId)
+        .in('id', unique.slice(i, i + TASK_ID_BATCH));
+      if (error) throw new SupabaseQueryError(error);
+      rows.push(...(data ?? []));
+    }
+    return rows;
   }
 
   async findOpen(chapterId: string): Promise<OpenTask[]> {

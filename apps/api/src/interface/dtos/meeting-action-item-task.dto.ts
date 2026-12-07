@@ -115,7 +115,7 @@ export class MeetingActionItemTaskDto {
     type: ActionItemTaskRefDto,
     nullable: true,
     description:
-      'The task, for a caller with `tasks:manage`; null for everyone else.',
+      'The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed.',
   })
   task!: ActionItemTaskRefDto | null;
 

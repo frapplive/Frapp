@@ -15206,7 +15206,7 @@
             }
           },
           "409": {
-            "description": "The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs)"
+            "description": "The minutes changed since they were read, or the item is a task already (another officer made it at the same moment, or it was accepted up for grabs and nobody has claimed it; once claimed, the claimed task is answered as any existing task is)"
           },
           "default": {
             "description": "Error",
@@ -42847,7 +42847,7 @@
           },
           "task": {
             "nullable": true,
-            "description": "The task, for a caller with `tasks:manage`; null for everyone else.",
+            "description": "The task, for a caller with `tasks:manage`; null for everyone else, and for an item posted up for grabs that nobody has claimed yet (#5508), which has no task until it is claimed.",
             "type": "object",
             "allOf": [
               {

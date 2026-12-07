@@ -69,6 +69,13 @@ describe('SupabaseOpenTaskRepository — tenant scope', () => {
     expect(found).toBeNull();
   });
 
+  it('findByIds returns only the chapter postings, leaving out other ids', async () => {
+    const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
+      repo.findByIds(CHAPTER_B, [POSTING_A, POSTING_B, TASK_B]),
+    );
+    expect(rows.map((r) => r.id)).toEqual([POSTING_B]);
+  });
+
   it('findClaimedFrom maps only the chapter tasks', async () => {
     const map = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.findClaimedFrom(CHAPTER_B, [TASK_A, TASK_B]),
