@@ -93,10 +93,9 @@ explicit prioritization" rule. Remove `triage` and add exactly one `P1`–`P4` i
 
 **`parked` is a hold, not a state.** It sits on top of whatever state an issue is in and changes
 neither that state nor its priority. What it means, what it holds and who sets it:
-[`routines.md` → Label roster](routines.md#label-roster). A pull request that carries
-it, or that names an open issue carrying it with `Fixes`, `Closes`, `Resolves` or `Part of`, fails
-`ci-scripts-tests` until the label is removed and the job re-run
-([`quality-gates.md`](quality-gates.md), #7035).
+[`routines.md` → Label roster](routines.md#label-roster). Since #7035 it also
+holds pull requests: one that carries it, or that names an open issue carrying it, fails a required
+check (the roster's "What it holds").
 
 ## Labels and priority (lean taxonomy)
 

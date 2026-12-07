@@ -2,7 +2,9 @@
 // The first step of ci.yml's `ci-scripts-tests` job, on a pull request and in
 // the merge queue (#7035). It fails when the pull request, or an issue its body
 // names with `Fixes`, `Closes`, `Resolves` or `Part of #N`, carries `parked`,
-// the owner's hold (docs/ci-cd/routines.md § Label roster).
+// the owner's hold (docs/ci-cd/routines.md § Label roster). `Refs #N` is not
+// read, so a pull request that only refers to a held issue (an incident's fix)
+// is held by labelling the pull request itself.
 //
 // Why a check and not a rule agents read: #7029 was queued and merged 30
 // minutes after its issue was put on hold, because the hold existed only in a
@@ -17,7 +19,7 @@
 // Labels and the body are read live, never from the event payload: a re-run
 // replays the payload it first ran with, and the hold may be newer than that.
 //
-// It fails closed. A read GitHub does not answer after three attempts fails
+// It fails closed. A read GitHub does not answer in three attempts fails
 // the job, and a re-run clears it. A named number GitHub says does not exist
 // (404 or 410) holds nothing and is skipped, since a typo in a body is not a
 // hold. A closed issue holds nothing either: `parked` left on finished work is
@@ -52,11 +54,26 @@ export function pullNumberFor({ eventName, event, ref }) {
   return null;
 }
 
-/** The issue numbers a body names with Fixes, Closes, Resolves or Part of, in order, each once. Another repository's (`owner/repo#N`) are not ours to read. */
-export function linkedIssues(body) {
+/**
+ * The issue numbers a body names with Fixes, Closes, Resolves or Part of, in order, each once.
+ *
+ * Read in every form this repo's bodies write one: `#N`, `owner/repo#N`, the
+ * issue's or pull request's URL, any of them as a markdown link's text
+ * (`[#N](...)`), and after a bold keyword (`**Fixes** #N`). A qualified form
+ * counts only when it names `repo`; another repository's issue is not ours to
+ * read. Only the first number after a keyword counts (`Fixes #1, #2` names #1),
+ * as GitHub itself links them, and `Refs #N` names nothing: it is how a body
+ * mentions an issue it does not work on.
+ */
+export function linkedIssues(body, repo = "") {
   const found = new Set();
-  const pattern = /\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|part\s+of)\b:?\s+#(\d+)\b/gi;
-  for (const match of String(body ?? "").matchAll(pattern)) found.add(Number(match[1]));
+  const pattern =
+    /\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?|part\s+of)\b[*_]*:?[*_]*\s+\[?(?:https?:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/(\d+)|([\w.-]+\/[\w.-]+)?#(\d+))\b/gi;
+  for (const match of String(body ?? "").matchAll(pattern)) {
+    const named = match[1] ?? match[3];
+    if (named && named.toLowerCase() !== String(repo).toLowerCase()) continue;
+    found.add(Number(match[2] ?? match[4]));
+  }
   return [...found];
 }
 
@@ -80,7 +97,7 @@ export async function findHolds({ get, repo, pull }) {
   if (!pr) throw new Error(`Could not read pull request #${pull} (not found). Re-run this job.`);
   const held = hasHold(pr.labels) ? [pull] : [];
   const notes = [];
-  for (const number of linkedIssues(pr.body)) {
+  for (const number of linkedIssues(pr.body, repo)) {
     if (number === pull) continue;
     const issue = await read(`/repos/${repo}/issues/${number}`, `issue #${number}`);
     if (!issue) notes.push(`#${number} is named in the body and does not exist; it holds nothing.`);
@@ -90,10 +107,13 @@ export async function findHolds({ get, repo, pull }) {
   return { held, notes };
 }
 
-/** The line a held pull request fails with. */
+/**
+ * The line a held pull request fails with. It names who releases the hold: an
+ * agent sent to fix a red check reads this log, and the label is not its to remove.
+ */
 export function holdMessage(held) {
   const names = held.map((number) => `#${number}`).join(" and ");
-  return `On hold: ${names} ${held.length === 1 ? "carries" : "carry"} ${HOLD_LABEL}. Release the hold on the issue, then re-run this job.`;
+  return `On hold: ${names} ${held.length === 1 ? "carries" : "carry"} ${HOLD_LABEL}, the owner's hold. Only the owner releases it, by removing the label; then re-run this job. Nothing in the code needs fixing.`;
 }
 
 /** Runs the guard. Answers the process exit code: 0 passes, 1 is a hold or a failed read. */

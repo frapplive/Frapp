@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +15,8 @@ import { WORKFLOW_DIR, workflowJobs, workflowSteps } from "./helpers/workflow-ya
 const REPO = "frapplive/Frapp";
 const SHA = "0123456789abcdef0123456789abcdef01234567";
 const QUEUE_REF = `refs/heads/gh-readonly-queue/main/pr-7198-${SHA}`;
-const once = { attempts: 3, sleep: async () => {}, timeoutMs: 1000 };
+// No `attempts`: how many times the guard asks is its own, and the read-failure test counts them.
+const offline = { sleep: async () => {}, timeoutMs: 1000 };
 
 const labelled = (...names) => names.map((name) => ({ name }));
 
@@ -44,7 +46,7 @@ async function run(answers, { eventName = "pull_request", pull = 50, ref = "refs
       env: { GITHUB_EVENT_NAME: eventName, GITHUB_EVENT_PATH: eventPath, GITHUB_REF: ref, GITHUB_REPOSITORY: REPO, GITHUB_TOKEN: "t" },
       fetchImpl: api.fetchImpl,
       log: (line) => lines.push(line),
-      retryOptions: once,
+      retryOptions: offline,
     });
     return { code, out: lines.join("\n"), calls: api.calls };
   } finally {
@@ -78,8 +80,27 @@ describe("the issues a body names", () => {
     assert.deepEqual(linkedIssues("Fixes #1\ncloses #2. RESOLVED #3, Part of #4 and part  of #4\nFix: #5\nClosed #6"), [1, 2, 3, 4, 5, 6]);
   });
 
+  it("reads this repository's qualified, URL, markdown-link and bold forms", () => {
+    const body = [
+      "Fixes frapplive/Frapp#11",
+      "Closes https://github.com/frapplive/Frapp/issues/12",
+      "Part of [#13](https://github.com/frapplive/Frapp/issues/13)",
+      "**Fixes** #14 and **Part of:** #15",
+      "resolves HTTPS://github.com/FrappLive/frapp/pull/16.",
+      "Part of [frapplive/Frapp#17](https://example.com)",
+    ].join("\n");
+    assert.deepEqual(linkedIssues(body, REPO), [11, 12, 13, 14, 15, 16, 17]);
+    // The same forms for another repository name nothing here, and neither does any qualified form when the repository is unknown.
+    assert.deepEqual(linkedIssues("Fixes other/repo#4. Closes https://github.com/other/repo/issues/5", REPO), []);
+    assert.deepEqual(linkedIssues("Fixes frapplive/Frapp#11"), []);
+  });
+
+  it("counts only the first number after a keyword, as GitHub links them", () => {
+    assert.deepEqual(linkedIssues("Fixes #1, #2 and #3", REPO), [1]);
+  });
+
   it("leaves out a bare mention, another keyword, another repository's issue and an empty body", () => {
-    assert.deepEqual(linkedIssues("See #1. Refs #2. Stacked on #3. Fixes other/repo#4. Prefixes #5. Fixes#6. Fixes # 7"), []);
+    assert.deepEqual(linkedIssues("See #1. Refs #2. Stacked on #3. Fixes other/repo#4. Prefixes #5. Fixes#6. Fixes # 7", REPO), []);
     assert.deepEqual(linkedIssues(null), []);
     assert.deepEqual(linkedIssues(""), []);
   });
@@ -97,20 +118,20 @@ describe("the guard", () => {
     // The event payload says no labels; GitHub now says parked.
     const r = await run({ [pullPath(50)]: { body: { labels: labelled(HOLD_LABEL), body: null } } });
     assert.equal(r.code, 1);
-    assert.match(r.out, /::error title=On hold::On hold: #50 carries parked\. Release the hold on the issue, then re-run this job\./);
+    assert.match(r.out, /::error title=On hold::On hold: #50 carries parked, the owner's hold\. Only the owner releases it, by removing the label; then re-run this job\./);
   });
 
   it("fails when an issue named with Fixes or Part of carries the label, and names every one that does", async () => {
     const answers = {
-      [pullPath(50)]: { body: { labels: [], body: "Part of #7035\n\nFixes #8, and see #9." } },
+      [pullPath(50)]: { body: { labels: [], body: "Part of [#7035](https://github.com/frapplive/Frapp/issues/7035)\n\nFixes #8, and see #9." } },
       [issuePath(7035)]: { body: { state: "open", labels: labelled("bug", HOLD_LABEL) } },
       [issuePath(8)]: { body: { state: "open", labels: [HOLD_LABEL] } },
     };
     const r = await run(answers);
     assert.equal(r.code, 1);
     assert.deepEqual(r.calls, [pullPath(50), issuePath(7035), issuePath(8)]);
-    assert.match(r.out, /On hold: #7035 and #8 carry parked\./);
-    assert.equal(holdMessage([7035]), "On hold: #7035 carries parked. Release the hold on the issue, then re-run this job.");
+    assert.match(r.out, /On hold: #7035 and #8 carry parked, the owner's hold\./);
+    assert.equal(holdMessage([7035]), "On hold: #7035 carries parked, the owner's hold. Only the owner releases it, by removing the label; then re-run this job. Nothing in the code needs fixing.");
   });
 
   it("passes once the label is gone", async () => {
@@ -172,6 +193,18 @@ describe("the guard", () => {
     const missing = await run({});
     assert.equal(missing.code, 1);
     assert.match(missing.out, /Could not read pull request #50 \(not found\)/);
+  });
+
+  it("exits with the guard's answer when run as the step runs it", () => {
+    // No pull request can be told from this ref, so it fails before any read: nothing here reaches the network.
+    const failing = spawnSync(process.execPath, [new URL("../pr-hold-guard.mjs", import.meta.url).pathname], {
+      encoding: "utf8",
+      env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: "merge_group", GITHUB_REF: "refs/heads/main", GITHUB_REPOSITORY: REPO, GITHUB_TOKEN: "t" },
+    });
+    assert.equal(failing.status, 1, failing.stdout + failing.stderr);
+    assert.match(failing.stdout, /::error title=Hold guard could not check::Could not tell which pull request/);
+    const push = spawnSync(process.execPath, [new URL("../pr-hold-guard.mjs", import.meta.url).pathname], { encoding: "utf8", env: { PATH: process.env.PATH, GITHUB_EVENT_NAME: "push" } });
+    assert.equal(push.status, 0, push.stdout + push.stderr);
   });
 
   it("checks nothing on a push", async () => {

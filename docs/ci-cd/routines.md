@@ -163,11 +163,22 @@ and keeps only the tracker rules built on these labels. Labels auto-create on fi
     never reclaims one (§0.2 condition 1, §0.7). Issue-triage Pass B doesn't groom it (owner
     decision 2026-09-23, #2565). The Issue Curator doesn't mark it `stale` for age, since it sits
     idle on purpose. The way back onto the path is the owner removing the label.
+  - **It holds pull requests too** (#7035, 2026-12-07, after #7029 merged past a hold that existed
+    only in a chat). A pull request that carries `parked`, or whose body names an open issue
+    carrying it with `Fixes`, `Closes`, `Resolves` or `Part of`, fails the required
+    `ci-scripts-tests` check on its next run, and in the merge queue, until the owner removes the
+    label and the job is re-run ([`quality-gates.md`](quality-gates.md), "The owner's hold"). A
+    session checks for the label before it queues, and stops if it is there. `Refs #N` is not
+    read, so work that only refers to a held issue (an incident's fix) is held by labelling its
+    pull request. This reaches every parked issue, not only one held mid-build: a pull request
+    that says `Part of` a parked epic, or `Fixes` a parked suggestion, stays red until the owner
+    takes the label off.
   - **What it isn't:** a board state, or `scope:production` (below), whose "parked by owner
     decision" wording predates this label and whose rules are its own. `parked` sits on top of
     whatever state the issue is in, so a parked issue can also carry `triage` and a priority.
     Parked hygiene items stay reachable through the Hygiene Scan, which finds its work in the code
-    and may close the parked suggestion its fix covers.
+    and may close the parked suggestion its fix covers; since #7035 that pull request is red until
+    the owner removes `parked` from the suggestion (above), so the run names it in its report.
 - **Area:** `area:api` · `area:web` · `area:db` · `area:deps` · `area:security` · `area:ci` ·
   `area:docs` · `area:product` · `area:ux` · `area:research`, plus the labels below, which were
   created in use rather than declared. They carry no label description and their scope is the
