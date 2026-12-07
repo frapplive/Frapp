@@ -32,6 +32,8 @@ const state = vi.hoisted(() => ({
   writeBlockedReason: null as string | null,
   attendanceIds: [] as string[],
   eventIds: [] as string[],
+  /** The rendered card's timing, which the live event defaults to (#3766). */
+  cardTiming: {} as Record<string, unknown>,
   mine: undefined as unknown,
   mineIds: [] as string[],
   excuse: { kind: "none" } as unknown,
@@ -53,7 +55,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     state.eventIds.push(id);
     return id
       ? {
-          data: state.event,
+          // The live event agrees with the card unless a case moves it.
+          data: state.event
+            ? { ...state.cardTiming, ...(state.event as object) }
+            : state.event,
           isError: state.eventError,
           refetch: () => refetchEvent(),
         }
@@ -118,8 +123,6 @@ const PAYLOAD: EventPayload = {
 const EVENT_ROW = {
   id: "evt-1",
   name: "Chapter meeting",
-  start_time: PAYLOAD.start_time,
-  end_time: PAYLOAD.end_time,
   point_value: 10,
   is_mandatory: true,
   check_in_zone: [] as unknown[],
@@ -160,13 +163,27 @@ function render(
     onNavigate?: () => void;
   } = {},
 ): ReactTestRenderer {
+  const payload = options.payload ?? PAYLOAD;
+  state.cardTiming = Object.fromEntries(
+    Object.entries(payload).filter(([key]) =>
+      [
+        "start_time",
+        "end_time",
+        "check_in_opens_minutes",
+        "timing",
+        "start_date",
+        "end_date",
+        "calendar_only",
+      ].includes(key),
+    ),
+  );
   let tree!: ReactTestRenderer;
   act(() => {
     tree = create(
       <FrappThemeProvider>
         <EventCard
           message={message()}
-          payload={options.payload ?? PAYLOAD}
+          payload={payload}
           viewerId="viewer-1"
           isConfirmed={options.isConfirmed ?? true}
           onNavigate={options.onNavigate}
@@ -362,10 +379,33 @@ describe("EventCard — Check in", () => {
     ).toBe(false);
   });
 
-  it("doesn't read the event outside the window", () => {
-    state.now = new Date("2026-11-04T12:00:00.000Z");
+  it("doesn't read the event of a card that ended more than a week ago", () => {
+    state.now = new Date("2026-11-13T12:00:00.000Z");
     render();
     expect(state.eventIds.every((id) => id === "")).toBe(true);
+  });
+
+  // #3766: the card is the event as posted; the server checks the live row.
+  it("hides Check in once the event moved later than the card says", () => {
+    state.event = {
+      ...EVENT_ROW,
+      start_time: "2026-11-06T01:00:00.000Z",
+      end_time: "2026-11-06T02:00:00.000Z",
+    };
+    expect(hasButton(render(), "Check in")).toBe(false);
+  });
+
+  it("offers Check in once the event moved into now, though the card's time has passed", () => {
+    // The card's window closed at 00:15.
+    state.now = new Date("2026-11-06T01:30:00.000Z");
+    state.event = undefined;
+    expect(hasButton(render(), "Check in")).toBe(false);
+    state.event = {
+      ...EVENT_ROW,
+      start_time: "2026-11-06T01:00:00.000Z",
+      end_time: "2026-11-06T02:00:00.000Z",
+    };
+    expect(hasButton(render(), "Check in")).toBe(true);
   });
 
   it("checks in without a position on an event with no zone, then says so", async () => {
@@ -433,7 +473,12 @@ describe("EventCard — Check in", () => {
     state.event = undefined;
     state.eventError = true;
     refetchEvent.mockResolvedValue({
-      data: { ...EVENT_ROW, check_in_zone: [[1, 2]] },
+      data: {
+        ...EVENT_ROW,
+        start_time: PAYLOAD.start_time,
+        end_time: PAYLOAD.end_time,
+        check_in_zone: [[1, 2]],
+      },
     });
     requireForegroundFix.mockResolvedValue({ lat: 42.73, lng: -73.68 });
     await press(render(), "Check in");

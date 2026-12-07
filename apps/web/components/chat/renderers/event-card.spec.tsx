@@ -49,7 +49,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       : undefined,
   }),
   useMyAttendance: (id: string) => mockMyAttendance(id),
-  useEvent: (id: string) => mockUseEvent(id),
+  // The live event agrees with the card's snapshot unless a case says it
+  // moved (#3766): its times default to the last card made.
+  useEvent: (id: string) => {
+    const read = mockUseEvent(id) as { data?: object } | undefined;
+    return read?.data
+      ? { ...read, data: { ...cardTimes, ...read.data } }
+      : read;
+  },
   useMyPermissions: () => mockUseMyPermissions(),
   useNow: () => Date.now(),
   useEventCardExcuse: (payload: unknown) => mockEventCardExcuse(payload),
@@ -68,9 +75,29 @@ vi.mock("@/lib/hooks/use-toast", () => ({
   useToast: () => ({ toast: vi.fn() }),
 }));
 
+/** The last card's timing, which the live event read defaults to. */
+let cardTimes: Record<string, unknown> = {};
+
 function makeMessage(
   payloadOverrides: Record<string, unknown> = {},
 ): ChatMessage {
+  cardTimes = {
+    start_time: "2026-06-12T20:00:00.000Z",
+    end_time: "2026-06-12T22:00:00.000Z",
+    ...Object.fromEntries(
+      Object.entries(payloadOverrides).filter(([key]) =>
+        [
+          "start_time",
+          "end_time",
+          "check_in_opens_minutes",
+          "timing",
+          "start_date",
+          "end_date",
+          "calendar_only",
+        ].includes(key),
+      ),
+    ),
+  };
   return {
     id: "msg-1",
     channel_id: "ch-1",
@@ -247,13 +274,68 @@ describe("EventCard", () => {
       });
     }
 
-    it("reads the viewer's row and the event only while check-in is open", () => {
+    it("reads the viewer's row only while check-in is open, and no past card's event", () => {
       render(<EventCard message={makeMessage()} isConfirmed />);
       expect(mockMyAttendance).toHaveBeenCalledWith("");
       expect(mockUseEvent).toHaveBeenCalledWith("");
       render(<EventCard message={openCard()} isConfirmed />);
       expect(mockMyAttendance).toHaveBeenCalledWith("evt-1");
       expect(mockUseEvent).toHaveBeenCalledWith("evt-1");
+    });
+
+    // #3766: the snapshot is the event as posted; the server checks the live
+    // row, so the card does too.
+    it("hides Check in once the event moved later than the card says", () => {
+      const now = Date.now();
+      mockUseEvent.mockReturnValue({
+        data: {
+          id: "evt-1",
+          check_in_zone: null,
+          start_time: new Date(now + 3_600_000).toISOString(),
+          end_time: new Date(now + 7_200_000).toISOString(),
+        },
+        isError: false,
+      });
+      render(<EventCard message={openCard()} isConfirmed />);
+      expect(
+        screen.queryByRole("button", { name: /check in/i }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("offers Check in once the event moved into now, though the card's time has passed", () => {
+      const now = Date.now();
+      mockUseEvent.mockReturnValue({
+        data: {
+          id: "evt-1",
+          check_in_zone: null,
+          start_time: new Date(now - 60_000).toISOString(),
+          end_time: new Date(now + 60_000).toISOString(),
+        },
+        isError: false,
+      });
+      render(
+        <EventCard
+          message={makeMessage({
+            start_time: new Date(now - 4 * 3_600_000).toISOString(),
+            end_time: new Date(now - 3 * 3_600_000).toISOString(),
+          })}
+          isConfirmed
+        />,
+      );
+      expect(mockUseEvent).toHaveBeenCalledWith("evt-1");
+      expect(screen.getByRole("button", { name: "Check in" })).toBeEnabled();
+    });
+
+    it("offers nothing once the event is gone", () => {
+      mockUseEvent.mockReturnValue({
+        data: undefined,
+        isError: true,
+        error: { statusCode: 404 },
+      });
+      render(<EventCard message={openCard()} isConfirmed />);
+      expect(
+        screen.queryByRole("button", { name: /check in/i }),
+      ).not.toBeInTheDocument();
     });
 
     it("says Checking in… while the check-in runs", () => {
