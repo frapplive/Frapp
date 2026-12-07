@@ -1320,7 +1320,11 @@ describe('API Docker / CI wiring', () => {
   it('invokes the upload entry after nest build and does not ENV the token', () => {
     expect(dockerfile).toContain(DOCKER_UPLOAD_RUN);
     expect(dockerfile).toMatch(/ARG SENTRY_AUTH_TOKEN/);
-    expect(dockerfile).toMatch(/ARG DEPLOYED_GIT_COMMIT/);
+    // The builder stage, where the upload runs, must see the commit, or the
+    // maps go up without the release Sentry events carry.
+    expect(dockerfile).toContain(
+      `ARG DEPLOYED_GIT_COMMIT\n${DOCKER_UPLOAD_RUN}`,
+    );
     expect(dockerfile).not.toMatch(/ENV SENTRY_AUTH_TOKEN/);
     // The linux-x64 sentry-cli is static-pie: no glibc shim, and no network
     // fetch in the build that an Alpine mirror outage could fail.

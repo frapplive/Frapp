@@ -4,16 +4,16 @@
  * the Cloud Run deploy sets it on each revision too (#5228).
  *
  * `RENDER_GIT_COMMIT` is the name it had while the API ran on Render, which
- * injected it. It is still read when the new name is unset, and the deploy
- * still sets it, for one production release (#5378): an image built before the
- * rename reads only the old name, so a rollback to it must still find a SHA.
+ * injected it (#5378). It is still read when the new name is unset. The deploy
+ * also keeps setting the old name, because an image built from a commit before
+ * the rename reads only that one, and a rollback to it must still verify. Both go in #7312.
  *
  * This is a platform env, not an Infisical secret — do not add a `GIT_SHA`
  * slug to invent a second home. Local and CI leave it unset, so `/health`
  * omits `commit` rather than guessing. Sentry `release` and source-map upload
  * use the same helper so classic map matching agrees with the event envelope.
  */
-export const DEPLOYED_GIT_COMMIT_ENV = 'DEPLOYED_GIT_COMMIT';
+const DEPLOYED_GIT_COMMIT_ENV = 'DEPLOYED_GIT_COMMIT';
 const LEGACY_RENDER_GIT_COMMIT_ENV = 'RENDER_GIT_COMMIT';
 
 const GIT_SHA_PATTERN = /^[0-9a-f]{7,40}$/i;

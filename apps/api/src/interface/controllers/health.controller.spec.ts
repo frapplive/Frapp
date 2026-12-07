@@ -73,7 +73,7 @@ describe('HealthController', () => {
       ).not.toHaveBeenCalled();
     });
 
-    it('includes commit when Render injected a git SHA', async () => {
+    it('includes commit when the deploy set a git SHA', async () => {
       const previous = process.env.DEPLOYED_GIT_COMMIT;
       process.env.DEPLOYED_GIT_COMMIT =
         '0ca478e9105105ff7013834615eee81499813d0e';
@@ -215,7 +215,7 @@ describe('HealthController', () => {
     // The staging deploy gate (scripts/ci/verify-served-commit.mjs) passes only
     // on a /health/ready 2xx whose `commit` is the deployed SHA (#2505).
     // Trimming this payload would fail every staging deploy.
-    it('includes commit when Render injected a git SHA', async () => {
+    it('includes commit when the deploy set a git SHA', async () => {
       const previous = process.env.DEPLOYED_GIT_COMMIT;
       process.env.DEPLOYED_GIT_COMMIT =
         '0ca478e9105105ff7013834615eee81499813d0e';

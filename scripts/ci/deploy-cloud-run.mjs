@@ -230,8 +230,8 @@ export function buildService({ runtimeAccount, image, revision, sha, minInstance
             // since #5203 carry it too, but an older commit's image doesn't,
             // and Render used to set it at runtime, so a rollback that far
             // back would otherwise never verify. RENDER_GIT_COMMIT is its old
-            // name, the only one an image from before #5378 reads; drop it
-            // after the next production release.
+            // name, the only one an image from before #5378 reads, so it stays
+            // while such a commit can still be deployed (#7312).
             ...COMMIT_ENV_NAMES.map((name) => ({ name, value: sha.toLowerCase() })),
             ...secrets
               .filter(({ id }) => !COMMIT_ENV_NAMES.includes(id))

@@ -479,9 +479,10 @@ jobs:
             echo "::warning::SENTRY_AUTH_TOKEN is not in Infisical $DEPLOY_ENVIRONMENT, so this image uploads no source maps and frapp-api stack traces stay compiled JS."
           fi
 
-          # RENDER_GIT_COMMIT is the commit's old name (#5378): a commit built from
-          # before the rename has only that ARG, so its image and source maps still
-          # get their release. Drop it after the next production release.
+          # RENDER_GIT_COMMIT is the commit's old name (#5378): a commit from before
+          # the rename has only that ARG, so a rollback to one still bakes its
+          # release and uploads its source maps. Keep it while such a commit can
+          # still be deployed (#7312).
           timeout 20m docker build \
             --file apps/api/Dockerfile \
             --build-arg DEPLOYED_GIT_COMMIT="$DEPLOY_SHA" \
