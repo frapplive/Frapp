@@ -78,9 +78,10 @@
 //                        toward `holdRepeats`), and where the config sets
 //                        `quietWhenNeverStarted` a never-started deploy raises
 //   GITHUB_RUN_NUMBER  — set by the runner. Where the config sets
-//                        `supersededWhenReplaced`, a deploy cancelled before it
-//                        planned is superseded only when a run with a higher
-//                        number exists (#2828); without it, it raises
+//                        `supersededWhenReplaced`, a deploy cancelled in the
+//                        queue (no plan, no step run; needs RUN_ID and
+//                        RUN_ATTEMPT too) is superseded only when a run with a
+//                        higher number exists (#2828); without it, it raises
 //   HEAD_BRANCH        — the deployed ref (always `main` since #1340)
 //   HEAD_SHA           — the deployed commit
 //
@@ -184,7 +185,7 @@ export const DEPLOY_STAGING_CONFIG = {
       title: "Deploy Vercel staging is failing — web and landing are not reaching staging",
     }),
   ],
-  // A queued run replaced by a newer one is cancelled before it plans (#2828):
+  // A queued run replaced by a newer one is cancelled before it runs a step (#2828):
   // `_deploy.yml`'s `db-migrate-staging` group keeps one pending run, so a
   // third merge cancels the waiting one. The newer run carries its changes,
   // because the plan diffs from what staging serves. See `findReplacingRun`.
@@ -941,9 +942,11 @@ export async function deployNeverStarted({ token, repo, runId, runAttempt, jobNa
 }
 
 /**
- * Whether this run's deploy was replaced in the queue by a newer run (#2828):
- * the planned job's result is `cancelled` and it published no plan, so it was
- * cancelled before it planned. Only for a config with `supersededWhenReplaced`.
+ * The first test for a run replaced in the queue (#2828): the planned job's
+ * result is `cancelled` and it published no plan. Only for a config with
+ * `supersededWhenReplaced`. Not enough alone: a job stopped by its timeout or
+ * cancelled by hand looks the same, so `runDeployAlert` also requires that the
+ * job ran no step (`deployNeverStarted`).
  */
 export function wasCancelledBeforePlanning(needs, config = DEFAULT_ALERT_CONFIG) {
   if (!config.supersededWhenReplaced || !config.planOutput) return false;
@@ -953,7 +956,9 @@ export function wasCancelledBeforePlanning(needs, config = DEFAULT_ALERT_CONFIG)
 /**
  * The newer run of this workflow on `main` that took this one's place in the
  * concurrency queue, as `{ runNumber, url }`, or null when there is none or the
- * list can't be read (#2828).
+ * list can't be read (#2828). The newest one is named: it is the one that
+ * arrived last and took the pending slot, also when this run was a re-run of
+ * an old one.
  *
  * GitHub keeps one pending run per concurrency group, so a run arriving while
  * one deploys and one waits cancels the waiting one. A newer run is one with a
@@ -973,7 +978,7 @@ export async function findReplacingRun({ token, repo, workflowFile, runNumber, f
   if (!res.ok || !Array.isArray(res.data?.workflow_runs)) return null;
   const newer = res.data.workflow_runs
     .filter((run) => Number(run?.run_number) > current && run?.conclusion !== "skipped")
-    .sort((a, b) => Number(a.run_number) - Number(b.run_number));
+    .sort((a, b) => Number(b.run_number) - Number(a.run_number));
   if (newer.length === 0) return null;
   return { runNumber: Number(newer[0].run_number), url: String(newer[0].html_url ?? "") };
 }
@@ -1049,7 +1054,22 @@ export async function runDeployAlert({
   // A queued deploy cancelled because a newer run took its place (#2828). The
   // newer run carries this one's changes, so this one decides nothing. With no
   // newer run (a manual cancel of the only run), or none readable, it raises.
-  if (wasCancelledBeforePlanning(needs, config)) {
+  // Only a job that ran no step was replaced in the queue: one stopped by its
+  // `timeout-minutes` or cancelled by hand while running also ends `cancelled`
+  // (GitHub has no `timed_out` job result), may lose its `plan` output, and
+  // must raise, or a deploy that hangs every time would hide behind each
+  // merge's newer run. So this attempt's jobs decide, as for production.
+  const replacedInQueue =
+    wasCancelledBeforePlanning(needs, config) &&
+    (await deployNeverStarted({
+      token,
+      repo,
+      runId,
+      runAttempt,
+      jobName: config.planOutput.job,
+      fetchImpl,
+    })) === true;
+  if (replacedInQueue) {
     const replacing = await findReplacingRun({
       token,
       repo,
@@ -1063,7 +1083,7 @@ export async function runDeployAlert({
       return reportSuperseded({ reason, needs, plan, headBranch, headSha, runUrl, config, writeSummary, logger });
     }
     logger.log?.(
-      "::warning::[deploy-alert] the deploy was cancelled and no newer run of this workflow was found (or the list was unreadable); treating it as a failed deploy",
+      "::warning::[deploy-alert] the deploy was cancelled in the queue and no newer run of this workflow was found (or the list was unreadable); treating it as a failed deploy",
     );
   }
 

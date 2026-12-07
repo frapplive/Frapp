@@ -94,8 +94,9 @@ jobs:
   #
   # Writes a step summary and an annotation saying whether this run DEPLOYED,
   # FAILED, found the API UP TO DATE (plan `current`; the frontends uploaded
-  # only if they changed, #2865), or was SUPERSEDED (plan `stale`, or a successful `forward`
-  # deploy of a commit that isn't main's tip), and upserts or closes one P1
+  # only if they changed, #2865), or was SUPERSEDED (plan `stale`, a successful `forward`
+  # deploy of a commit that isn't main's tip, or a queued run a newer one replaced, #2828),
+  # and upserts or closes one P1
   # tracking issue, so "alert issue open" means "the staging deploy path is
   # broken right now" (owner decision on #2803: P1, as Deploy API was). A step
   # that failed twice in 7 days counts as broken even between its failures, so
@@ -116,10 +117,12 @@ jobs:
     # raises the alert, because `FAILED_RESULTS` in deploy-alert.mjs counts
     # `cancelled` as a failure ("a cancelled deploy is not a deploy"). One
     # exception (#2828): `_deploy.yml`'s concurrency group keeps one pending
-    # run, so a third merge cancels the queued one before it plans. When a
-    # newer run of this workflow exists, that run is reported SUPERSEDED,
-    # naming the newer run, and neither raises nor closes the alert (the
-    # newer run carries its changes). A cancel with no newer run still raises.
+    # run, so a third merge cancels the queued one before it runs a step. When
+    # its deploy job ran no step and a newer run of this workflow exists, that
+    # run is reported SUPERSEDED, naming the newer run, and neither raises nor
+    # closes the alert (the newer run carries its changes). A cancel with no
+    # newer run still raises, and so does a job that ran steps: a timeout or a
+    # hand-cancel of a running deploy also ends `cancelled`.
     if: |
       always() &&
       github.event.workflow_run.conclusion == 'success' &&

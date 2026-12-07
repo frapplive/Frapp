@@ -1754,11 +1754,11 @@ test("a stale plan on one of several jobs is superseded even with a sibling job 
   assert.equal(calls.length, 0, "a superseded run must not touch the issues API");
 });
 
-// A queue-replaced job (GitHub cancels a pending job when a third run
-// arrives) is a failure like any other cancel. Telling it apart would rest on
-// whether GitHub publishes a cancelled job's outputs, and a hung deploy with no
-// timeout would hide behind a stream of such runs.
-test("a deploy job cancelled before it planned is a failure", async () => {
+// A cancel this run can't show was a queue replacement is a failure. Here the
+// run carries no RUN_ID, RUN_ATTEMPT or run number, so neither its jobs nor the
+// workflow's newer runs can be read (#2828: a replaced pending job is told
+// apart by having run no step, and by a newer run, below).
+test("a deploy job cancelled before it planned is a failure when the run can't be read", async () => {
   const { fetchImpl } = makeFetchStub({ issues: [] });
   const result = await runDeployAlert({
     ...RUN,
@@ -2222,9 +2222,12 @@ test("a held alert closes its duplicates, counting failures across both", async 
 
 // ── A queued staging run replaced by a newer one (#2828) ────────────────────
 // `_deploy.yml`'s `db-migrate-staging` group keeps one pending run, so a third
-// merge cancels the waiting one before it plans. The newer run carries its
-// changes, so the replaced run must neither raise nor close the alert. A
-// cancel with no newer run (a manual cancel of the only run) still raises.
+// merge cancels the waiting one before it runs a step. The newer run carries
+// its changes, so the replaced run must neither raise nor close the alert. A
+// cancel with no newer run (a manual cancel of the only run) still raises, and
+// so does a job that ran steps: one stopped by its `timeout-minutes` also ends
+// `cancelled` (GitHub has no `timed_out` job result), as does a hand-cancel of
+// a running deploy, and either may arrive with no `plan` output.
 
 const RUNS_PATH = "/repos/o/r/actions/workflows/deploy-staging.yml/runs?branch=main&per_page=20";
 const workflowRun = (run_number, conclusion = null) => ({
@@ -2232,6 +2235,8 @@ const workflowRun = (run_number, conclusion = null) => ({
   conclusion,
   html_url: `https://example.test/run/${run_number}`,
 });
+/** Staging's called deploy job as attempt 2 lists it, as run 47672185428 did when replaced: no steps. */
+const queuedStagingJob = (fields = {}) => ({ name: "deploy / deploy", run_attempt: 2, conclusion: "cancelled", steps: [], ...fields });
 
 /** makeFetchStub, plus the workflow's runs. `runs === null` answers 403. */
 function withRuns(runs, base = makeFetchStub({ issues: [OPEN_ALERT] })) {
@@ -2247,8 +2252,9 @@ function withRuns(runs, base = makeFetchStub({ issues: [OPEN_ALERT] })) {
   return { fetchImpl, calls: base.calls };
 }
 
-const cancelledStaging = (runs, overrides = {}) => {
-  const stub = withRuns(runs);
+/** A cancelled, plan-less staging run: its attempt's jobs, the workflow's runs, and the issues. */
+const cancelledStaging = ({ runs, jobs = [queuedStagingJob()], issues = [OPEN_ALERT], ...overrides }) => {
+  const stub = withRuns(runs, withJobs(jobs, makeFetchStub({ issues })));
   let summary = "";
   return {
     stub,
@@ -2256,6 +2262,8 @@ const cancelledStaging = (runs, overrides = {}) => {
     run: () =>
       runDeployAlert({
         ...RUN,
+        runId: "77",
+        runAttempt: "2",
         runNumber: "1803",
         needs: stagingNeeds("cancelled"),
         fetchImpl: stub.fetchImpl,
@@ -2270,12 +2278,11 @@ test("wasCancelledBeforePlanning: a cancelled staging deploy with no plan, nothi
   assert.equal(wasCancelledBeforePlanning(stagingNeeds("cancelled"), DEPLOY_STAGING_CONFIG), true);
   assert.equal(wasCancelledBeforePlanning(stagingNeeds("cancelled", "deploy"), DEPLOY_STAGING_CONFIG), false, "it planned");
   assert.equal(wasCancelledBeforePlanning(stagingNeeds("failure"), DEPLOY_STAGING_CONFIG), false);
-  assert.equal(wasCancelledBeforePlanning(stagingNeeds("timed_out"), DEPLOY_STAGING_CONFIG), false);
   assert.equal(DEPLOY_PRODUCTION_CONFIG.supersededWhenReplaced, undefined, "production cancels never reach the script");
   assert.equal(wasCancelledBeforePlanning(productionNeeds("cancelled"), DEPLOY_PRODUCTION_CONFIG), false);
 });
 
-test("findReplacingRun names the oldest newer run that queued, and says when there is none", async () => {
+test("findReplacingRun names the newest newer run that queued, and says when there is none", async () => {
   const read = (runs, overrides = {}) =>
     findReplacingRun({
       token: "t",
@@ -2285,8 +2292,8 @@ test("findReplacingRun names the oldest newer run that queued, and says when the
       fetchImpl: withRuns(runs).fetchImpl,
       ...overrides,
     });
-  const runs = [workflowRun(1806), workflowRun(1805, "skipped"), workflowRun(1804, "success"), workflowRun(1803, "cancelled"), workflowRun(1802, "success")];
-  assert.deepEqual(await read(runs), { runNumber: 1804, url: "https://example.test/run/1804" });
+  const runs = [workflowRun(1807, "skipped"), workflowRun(1806), workflowRun(1804, "success"), workflowRun(1803, "cancelled"), workflowRun(1802, "success")];
+  assert.deepEqual(await read(runs), { runNumber: 1806, url: "https://example.test/run/1806" }, "the newest took the pending slot");
   assert.deepEqual(await read([workflowRun(1804)]), { runNumber: 1804, url: "https://example.test/run/1804" }, "still running counts");
   assert.equal(await read([workflowRun(1804, "skipped"), workflowRun(1803, "cancelled")]), null, "a skipped run never queued");
   assert.equal(await read([workflowRun(1803, "cancelled"), workflowRun(1802, "success")]), null, "only older runs");
@@ -2295,11 +2302,11 @@ test("findReplacingRun names the oldest newer run that queued, and says when the
 });
 
 test("a staging deploy replaced in the queue is superseded: no raise, no close, names the newer run", async () => {
-  const { stub, run, summary } = cancelledStaging([workflowRun(1804), workflowRun(1803, "cancelled")]);
+  const { stub, run, summary } = cancelledStaging({ runs: [workflowRun(1804), workflowRun(1803, "cancelled")] });
   const result = await run();
   assert.equal(result.outcome, "superseded");
   assert.deepEqual(result.alert, { action: "none" });
-  assert.deepEqual(stub.calls.map((c) => c.path), [RUNS_PATH], "no issue read or written");
+  assert.deepEqual(stub.calls.map((c) => c.path), [JOBS_PATH, RUNS_PATH], "no issue read or written");
   assert.match(summary(), /SUPERSEDED/);
   assert.match(summary(), /\[run #1804\]\(https:\/\/example\.test\/run\/1804\)/);
   assert.doesNotMatch(summary(), /FAILED/);
@@ -2307,20 +2314,30 @@ test("a staging deploy replaced in the queue is superseded: no raise, no close, 
 
 test("a cancelled staging deploy with no newer run, or none readable, still raises", async () => {
   for (const runs of [[workflowRun(1803, "cancelled")], null]) {
-    const { run } = cancelledStaging(runs, {
-      fetchImpl: withRuns(runs, makeFetchStub({ issues: [] })).fetchImpl,
-    });
+    const { run } = cancelledStaging({ runs, issues: [] });
     const result = await run();
     assert.equal(result.outcome, "failed", JSON.stringify(runs));
     assert.equal(result.alert.action, "created", JSON.stringify(runs));
   }
-  // A cancel after it planned (a running deploy cancelled by hand) never asks.
-  const { stub, run } = cancelledStaging([workflowRun(1804)], {
-    needs: stagingNeeds("cancelled", "deploy"),
-  });
-  const result = await run();
-  assert.equal(result.outcome, "failed");
-  assert.ok(!stub.calls.some((c) => c.path === RUNS_PATH), "a run that planned is not a replaced queue entry");
+});
+
+test("a cancelled staging deploy that ran steps raises, plan or no plan, even with a newer run waiting", async () => {
+  // A timeout (`cancelled`, no `timed_out` job result) or a hand-cancel of a
+  // running deploy: hiding it behind each merge's newer run would let a
+  // deploy that hangs every time stay silent. An unreadable or carried-over
+  // jobs list can't prove the job never ran, so it raises too.
+  const ran = queuedStagingJob({ steps: [{ name: "Set up job", status: "completed", conclusion: "success" }] });
+  for (const jobs of [[ran], null, [queuedStagingJob({ run_attempt: 1 })]]) {
+    const { stub, run } = cancelledStaging({ runs: [workflowRun(1804)], jobs, issues: [] });
+    const result = await run();
+    assert.equal(result.outcome, "failed", JSON.stringify(jobs));
+    assert.equal(result.alert.action, "created", JSON.stringify(jobs));
+    assert.ok(!stub.calls.some((c) => c.path === RUNS_PATH), "a job that ran is not a replaced queue entry");
+  }
+  // Cancelled after it planned: never asks either.
+  const { stub, run } = cancelledStaging({ runs: [workflowRun(1804)], needs: stagingNeeds("cancelled", "deploy"), issues: [] });
+  assert.equal((await run()).outcome, "failed");
+  assert.ok(!stub.calls.some((c) => c.path === RUNS_PATH), "a run that planned never lists newer runs");
 });
 
 test("main passes the runner's GITHUB_RUN_NUMBER to the replaced-run check", async () => {
@@ -2332,14 +2349,16 @@ test("main passes the runner's GITHUB_RUN_NUMBER to the replaced-run check", asy
       DEPLOY_NEEDS: JSON.stringify(stagingNeeds("cancelled")),
       ALERT_CONFIG: "deploy-staging",
       RUN_URL: "https://example.test/run/1803",
+      RUN_ID: "77",
+      RUN_ATTEMPT: "2",
       HEAD_BRANCH: "main",
       HEAD_SHA: "4de96af",
       GITHUB_RUN_NUMBER: "1803",
     });
     delete process.env.GITHUB_OUTPUT;
-    const { fetchImpl, calls } = withRuns([workflowRun(1804)]);
+    const { fetchImpl, calls } = withRuns([workflowRun(1804)], withJobs([queuedStagingJob()], makeFetchStub({ issues: [OPEN_ALERT] })));
     await main({ fetchImpl, writeSummary: () => {}, logger: silentLogger });
-    assert.deepEqual(calls.map((c) => c.path), [RUNS_PATH]);
+    assert.deepEqual(calls.map((c) => c.path), [JOBS_PATH, RUNS_PATH]);
   } finally {
     for (const key of Object.keys(process.env)) if (!(key in saved)) delete process.env[key];
     Object.assign(process.env, saved);
