@@ -114,6 +114,9 @@ export class GithubRefused extends Error {
   }
 }
 
+/** GitHub says the item is gone from this repository: 404 or 410, deleted or moved to another one. */
+export const isGone = (error: unknown): error is GithubRefused => error instanceof GithubRefused && (error.status === 404 || error.status === 410);
+
 export function createGithubApp({
   secrets,
   repository,

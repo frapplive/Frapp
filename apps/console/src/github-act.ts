@@ -30,12 +30,10 @@ import { dayIn } from "./day.js";
 import type { Db } from "./db.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { storeItems, type GithubIssue } from "./github-copy.js";
-import { isByHand } from "./work.js";
+import { isByHand, isPriority, STATE_LABEL, STATE_LABELS, type BoardState, type Priority } from "./work.js";
 
-/** The tracker's priority labels, most urgent first. */
-export const PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
-export type Priority = (typeof PRIORITIES)[number];
-export const isPriority = (value: string): value is Priority => (PRIORITIES as readonly string[]).includes(value);
+/** The priority labels and the board's state labels are defined in work.ts, which reads them too. */
+export { BOARD_STATES, isPriority, PRIORITIES } from "./work.js";
 
 /** What an issue is, where the tracker has a label for it. */
 export const KINDS = ["bug", "enhancement"] as const;
@@ -46,15 +44,6 @@ export const TEXT_MAX = 60_000;
 
 type CloseReason = "completed" | "not_planned";
 
-/**
- * Where an open issue can be put on the board. The Backlog is the one without
- * a label. `parked` is not one of these: it is the owner's hold, a label that
- * sits on top of a state. Only `park` adds it, for the owner alone, and nothing here removes it.
- */
-export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
-type BoardState = (typeof BOARD_STATES)[number];
-const STATE_LABEL: Record<BoardState, string | null> = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review" };
-const STATE_LABELS = new Set(Object.values(STATE_LABEL).filter((label): label is string => label !== null));
 /** The owner's hold, and the watchdogs' live alerts. */
 const PARKED = "parked";
 const INCIDENT = "incident";
@@ -252,7 +241,7 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
         : { rows: [] };
       if (rows.length === 0) throw new NotValid("That epic is not an open issue.");
     }
-    const labels = [...(issue.triage ? ["triage"] : []), ...(issue.priority ? [issue.priority] : []), ...(issue.area ? [issue.area] : []), ...(issue.kind ? [issue.kind] : [])];
+    const labels = [...(issue.triage ? [STATE_LABEL.triage] : []), ...(issue.priority ? [issue.priority] : []), ...(issue.area ? [issue.area] : []), ...(issue.kind ? [issue.kind] : [])];
     // The asker is always the signed-in person, or the person an agent's connection acts for: nobody files in another's name.
     const through = asker.agent ? `filed by Claude, "${asker.agent}", through the Frapp console` : "from the Frapp console";
     const body = `Asked by: ${asker.name} (${through}), ${dayIn(now())}\n` + (issue.epic !== null ? `Epic: #${issue.epic}\n` : "") + (text ? `\n${text}\n` : "");
@@ -299,7 +288,7 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
 
     async setPriority(asker, number, priority) {
       const { issue, labels } = await issueNow(number);
-      if (priority === null && issue.state === "open" && !labels.includes("triage")) throw new NotValid("Only an issue in triage can go without a priority.");
+      if (priority === null && issue.state === "open" && !labels.includes(STATE_LABEL.triage)) throw new NotValid("Only an issue in triage can go without a priority.");
       for (const label of labels) if (isPriority(label) && label !== priority) await removeLabel(number, label);
       if (priority && !labels.includes(priority)) await addLabel(number, priority);
       await noted("priority_set", asker, { number, priority });
@@ -309,7 +298,7 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
     async toBacklog(asker, number) {
       const { labels } = await issueNow(number);
       if (!labels.some(isPriority)) throw new NotValid("The backlog expects a priority. Give it one first.");
-      await removeLabel(number, "triage");
+      await removeLabel(number, STATE_LABEL.triage);
       await noted("moved_to_backlog", asker, { number });
       await keepAgain(number);
     },
@@ -350,7 +339,7 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
 
     async closeForMerge(number, pull) {
       const { issue, labels } = await issueNow(number);
-      if (issue.state !== "open" || !labels.includes("in-review") || labels.includes(INCIDENT) || labels.includes(PARKED)) {
+      if (issue.state !== "open" || !labels.includes(STATE_LABEL.in_review) || labels.includes(INCIDENT) || labels.includes(PARKED)) {
         // The copy was behind: what GitHub says now goes into it, so the next pass does not ask again.
         await keep(issue);
         return false;
@@ -390,7 +379,7 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
 
     async release(asker, number, facts) {
       const { issue, labels } = await issueNow(number);
-      const held = labels.includes("in-progress") || labels.includes("in-review");
+      const held = labels.includes(STATE_LABEL.in_progress) || labels.includes(STATE_LABEL.in_review);
       if (issue.state !== "open" || !held || labels.includes(INCIDENT) || labels.includes(PARKED) || isByHand(issue.title, labels)) {
         // The copy was behind: what GitHub says now goes into it, so the next pass does not ask again.
         await keep(issue);
@@ -398,9 +387,9 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       }
       // The backlog expects a priority; one without goes to triage, where somebody gives it one. Added first, so a failure
       // after it leaves the state label on and the next pass tries again.
-      if (!labels.some(isPriority) && !labels.includes("triage")) await addLabel(number, "triage");
+      if (!labels.some(isPriority) && !labels.includes(STATE_LABEL.triage)) await addLabel(number, STATE_LABEL.triage);
       // The state label goes last: while it is on, the issue is still held and a failed release is tried again.
-      const state = labels.filter((name) => name === "in-progress" || name === "in-review");
+      const state = labels.filter((name) => name === STATE_LABEL.in_progress || name === STATE_LABEL.in_review);
       for (const name of labels) if (name.startsWith("claimed:")) await removeLabel(number, name);
       for (const name of state) await removeLabel(number, name);
       const signed = asker.githubId === CONSOLE_ACTOR.githubId ? "The Frapp console, by itself" : `${signedAs(asker)}, from the Frapp console`;

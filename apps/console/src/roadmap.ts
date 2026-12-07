@@ -23,7 +23,7 @@ import { dayIn, dayStartsFor } from "./day.js";
 import { once } from "./timing.js";
 import { stalledNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
-import { FACT_COLUMNS, factsOf, isByHand, plainTitle, readinessOf, stateOf, type FactRecord, type Label, type WorkState } from "./work.js";
+import { FACT_COLUMNS, factsOf, isByHand, isPriority, plainTitle, readinessOf, stateOf, type FactRecord, type Label, type WorkState } from "./work.js";
 
 /** How far back something has to have moved for its epic to be active. */
 export const ACTIVE_DAYS = 7;
@@ -159,8 +159,7 @@ interface Pull {
   broken: string | null;
 }
 
-const PRIORITY = /^P[1-4]$/;
-const priorityOf = (labels: readonly string[]) => labels.find((label) => PRIORITY.test(label)) ?? "P9";
+const priorityOf = (labels: readonly string[]) => labels.find(isPriority) ?? "P9";
 /** A session's own word that its work is over: it is not on the issue any more. */
 const OVER = new Set(["done", "limit_hit"]);
 

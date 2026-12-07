@@ -24,8 +24,8 @@ export const GATEWAY = "/settings/gateway";
 export const STREAM_PATH = `${GATEWAY}/stream`;
 
 type FilterKey = "person" | "connection" | "session" | "issue" | "tool" | "outcome" | "all";
-const OUTCOME_WORD: Record<Outcome, string> = { ok: "Done", refused: "Refused", invalid: "Not valid", failed: "Failed" };
-const OUTCOME_SYMBOL: Record<Outcome, Symbol> = { ok: "ok", refused: "bad", invalid: "wt", failed: "bad" };
+export const OUTCOME_WORD: Record<Outcome, string> = { ok: "Done", refused: "Refused", invalid: "Not valid", failed: "Failed" };
+export const OUTCOME_SYMBOL: Record<Outcome, Symbol> = { ok: "ok", refused: "bad", invalid: "wt", failed: "bad" };
 
 /** The log's short codes, in words. One the list does not know is shown as it is. */
 const REASON_WORD: Record<string, string> = {

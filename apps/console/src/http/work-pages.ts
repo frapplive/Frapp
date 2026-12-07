@@ -10,11 +10,13 @@ import { githubUrl, REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
 import {
+  isPriority,
   MERGED_DAYS,
   PULL_WORD,
   ROWS_ALONE,
   hrefOf,
   SECTIONS,
+  STATE_LABELS,
   STATE_WORD,
   type Found,
   type IssueBoard,
@@ -38,6 +40,7 @@ import { releaseWords, type NowLine } from "../issue-now.js";
 import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob } from "../fix-jobs.js";
 import type { FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
+import { account, person } from "./who.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
 
 const STATE_SYMBOL: Record<WorkState, Symbol> = {
@@ -75,7 +78,7 @@ export interface Writing {
 }
 
 /** What went wrong with the last thing asked, said once at the top of what it was asked on. */
-const problemRow = (problem: string) =>
+export const problemRow = (problem: string) =>
   problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(problem)}</span></div></div>` : "";
 
 /** The one way into a new issue. Greyed, with the reason, while the console cannot write. */
@@ -99,8 +102,6 @@ export function workHeader(current: Tab, buttons: string, readAt: Date | null, n
 
 export const findButton = (kind: "issues" | "pulls", label: string) =>
   `<a class="ib" href="/find?kind=${kind}" data-find="${kind}" aria-label="${label}" title="${label}">${icon("find")}</a>`;
-
-const person = (name: string, extra = "") => `<span class="who${extra}">${face(name)}<span class="el">${escapeHtml(name)}</span></span>`;
 
 /** Nothing copied yet: the one thing the page can say, and where to see why. */
 export const notCopied = () =>
@@ -140,7 +141,7 @@ export function parseFilter(query: URLSearchParams): IssueFilter {
   const epic = /^\d{1,9}$/.test(text("epic")) ? Number(text("epic")) : undefined;
   const show = text("show");
   return {
-    ...(/^P[1-4]$/.test(text("priority")) ? { priority: text("priority") } : {}),
+    ...(isPriority(text("priority")) ? { priority: text("priority") } : {}),
     ...(text("area") ? { area: text("area") } : {}),
     ...(epic !== undefined ? { epic } : {}),
     ...(text("asked") ? { askedBy: text("asked") } : {}),
@@ -192,9 +193,10 @@ function filterChips(board: IssueBoard, filter: IssueFilter): string {
   return `<div class="mid fl">${chips}<span class="fx"></span>${clear}${back}</div>`;
 }
 
-/** Who is on an issue: the person assigned, else the agent account that claimed it. */
-const account = (name: string, extra = "") => `<span class="who${extra}">${face(name, true, true)}<span class="el">${escapeHtml(name)}</span></span>`;
+/** Labels left off the Labels row: the state labels (the symbol says the state), `parked` and `human`, as before. A `claimed:` label is said by "On it". */
+const HIDDEN_LABELS: ReadonlySet<string> = new Set([...STATE_LABELS, "parked", "human"]);
 
+/** Who is on an issue: the person assigned, else the agent account that claimed it. */
 function onItCell(issue: IssueRow): string {
   if (issue.assignees[0]) return person(issue.assignees[0], " x-on");
   return issue.claimedBy ? account(issue.claimedBy, " x-on") : `<span class="fa x-on">No one yet</span>`;
@@ -356,7 +358,7 @@ const closedWords = (done: number, dropped: number) =>
 // ── Pull requests ────────────────────────────────────────────────────────────
 
 /** A pull request's way to a merge as a status symbol: what it is, and the first reason when it is not ready. */
-const READY_WORD: Record<Readiness["state"], string> = { ready: "Ready to merge", queued: "In the merge queue", not_ready: "Not ready" };
+export const READY_WORD: Record<Readiness["state"], string> = { ready: "Ready to merge", queued: "In the merge queue", not_ready: "Not ready" };
 const readySymbol = (ready: Readiness) =>
   ready.state === "ready"
     ? status("ok", READY_WORD.ready)
@@ -683,8 +685,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
     ? section("Closes", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("It names no issue."))
     : section("Pull requests", item.linked.length ? item.linked.map(linkedRow).join("") : emptyRow("None yet."), item.linked.length ? { count: item.linked.length } : {});
 
-  // A state label and a `claimed:` label are already said by the symbol and by "On it".
-  const labels = item.labels.filter((label) => !["triage", "in-progress", "in-review", "parked", "human"].includes(label) && !label.startsWith("claimed:"));
+  const labels = item.labels.filter((label) => !HIDDEN_LABELS.has(label) && !label.startsWith("claimed:"));
   const on = item.assignees.length ? item.assignees.map((login) => person(login)).join("") : item.claimedBy ? account(item.claimedBy) : "";
   const facts =
     (item.epic ? `<dt>Epic</dt><dd><a class="lk2 el" href="${hrefOf(item.epic)}">${escapeHtml(item.epic.title)}</a></dd>` : "") +

@@ -34,6 +34,21 @@ export const PULL_WORD: Record<PullState, string> = { open: "Open", draft: "Draf
 
 const names = (labels: readonly Label[]) => labels.map((label) => label.name);
 
+/** The tracker's priority labels, most urgent first. */
+export const PRIORITIES = ["P1", "P2", "P3", "P4"] as const;
+export type Priority = (typeof PRIORITIES)[number];
+export const isPriority = (value: string): value is Priority => (PRIORITIES as readonly string[]).includes(value);
+
+/**
+ * Where an open issue can be put on the board. The Backlog is the one without
+ * a label. `parked` is not one of these: it is the owner's hold, a label that
+ * sits on top of a state. Only `park` in github-act.ts adds it, for the owner alone, and the console never removes it.
+ */
+export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
+export type BoardState = (typeof BOARD_STATES)[number];
+export const STATE_LABEL = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review" } as const satisfies Record<BoardState, string | null>;
+export const STATE_LABELS: ReadonlySet<string> = new Set<string>(Object.values(STATE_LABEL).filter((label) => label !== null));
+
 /**
  * An issue's state, from the labels the tracker's board is made of
  * (docs/ci-cd/github-pm.md). `parked` is a hold on top of a state: it hides
@@ -42,10 +57,10 @@ const names = (labels: readonly Label[]) => labels.map((label) => label.name);
 export function stateOf(row: { state: string; state_reason: string | null; labels: readonly Label[] }): WorkState {
   if (row.state !== "open") return row.state_reason === "not_planned" || row.state_reason === "duplicate" ? "dropped" : "done";
   const has = new Set(names(row.labels));
-  if (has.has("in-review")) return "in_review";
-  if (has.has("in-progress")) return "in_progress";
+  if (has.has(STATE_LABEL.in_review)) return "in_review";
+  if (has.has(STATE_LABEL.in_progress)) return "in_progress";
   if (has.has("parked")) return "parked";
-  if (has.has("triage")) return "triage";
+  if (has.has(STATE_LABEL.triage)) return "triage";
   return "backlog";
 }
 
@@ -162,7 +177,7 @@ function toIssue(record: IssueRecord, pulls: ReadonlyMap<number, number>, own: R
     number: record.number,
     title: epicName(record.title.replace(HUMAN, "")),
     state: stateOf(record),
-    priority: labels.find((label) => /^P[1-4]$/.test(label)) ?? null,
+    priority: labels.find(isPriority) ?? null,
     incident: labels.includes("incident"),
     byHand: byHand(record.title, record.labels),
     isEpic: record.is_epic,
@@ -757,8 +772,8 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     askedByAuthor: asked === authorName,
     assignees: row.assignees,
     claimedBy: row.is_pull ? null : claimedBy(labels),
-    labels: labels.filter((label) => !/^P[1-4]$/.test(label)),
-    priority: labels.find((label) => /^P[1-4]$/.test(label)) ?? null,
+    labels: labels.filter((label) => !isPriority(label)),
+    priority: labels.find(isPriority) ?? null,
     byHand: !row.is_pull && byHand(row.title, row.labels),
     comments: row.comments,
     createdAt: new Date(row.created_at),
@@ -873,6 +888,12 @@ const FIND_ROWS = 12;
 /** A LIKE pattern for text that holds this word, with the word's own wildcards taken as letters. */
 export const containing = (word: string) => `%${word.replace(/[\\%_]/g, "\\$&")}%`;
 
+/** "123" or "#123" as an issue's number; null for anything else. */
+export function issueNumber(text: string): number | null {
+  const match = /^#?(\d{1,9})$/.exec(text.trim());
+  return match ? Number(match[1]) : null;
+}
+
 export async function find(db: Db, text: string, kind: FindKind = "all", limit = FIND_ROWS): Promise<Found[]> {
   const words = text
     .trim()
@@ -880,13 +901,13 @@ export async function find(db: Db, text: string, kind: FindKind = "all", limit =
     .filter(Boolean)
     .slice(0, 6);
   if (words.length === 0) return [];
-  const number = /^#?(\d{1,9})$/.exec(text.trim());
+  const number = issueNumber(text);
   const patterns = words.map(containing);
   const { rows } = await db.query<LinkedRecord & { updated_at: Date | string }>(
     `select ${LINKED_COLUMNS}, updated_at from console.github_items ` +
       "where (title ilike all($1::text[]) or number = $2) and ($3 = 'all' or is_pull = ($3 = 'pulls')) " +
       "order by (number = $2) desc, (state = 'open') desc, updated_at desc limit $4",
-    [patterns, number ? Number(number[1]) : -1, kind, limit],
+    [patterns, number ?? -1, kind, limit],
   );
   return rows.map((row) => ({ ...toLinked(row), changedAt: new Date(row.updated_at) }));
 }
