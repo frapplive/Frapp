@@ -974,9 +974,9 @@ export function Composer({
     Mount-once latch for the lazily-fetched palette above.
 
     A bare `{palette.open ? <SlashPalette/> : null}` would fetch on first open
-    just the same, but it would also unmount on close — and `ui/dialog.tsx`
-    animates its exit (`data-[state=closed]:animate-out`), so every close would
-    be cut off mid-fade. Latching means only the very first open differs from
+    just the same, but it would also unmount on close, so a close would be cut
+    off if `ui/dialog.tsx` ever animates its exit again (it animates only its
+    entrance since #5436). Latching means only the very first open differs from
     today, and that one is already waiting on a network fetch.
 
     Adjusted during render rather than in an effect: React re-runs the component
