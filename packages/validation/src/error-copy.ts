@@ -60,7 +60,7 @@ export const STATUS_ERROR_COPY: Readonly<Record<number, string>> = {
 };
 
 /** The API's code for a role or tier name kept for a mention. */
-export const ROLE_RESERVED_NAME_CODE = "role.everyone_name";
+const ROLE_RESERVED_NAME_CODE = "role.everyone_name";
 
 /** What a refused role or tier name tells the officer, on web and the phone. */
 export const ROLE_RESERVED_NAME_COPY =
