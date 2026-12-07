@@ -58,7 +58,7 @@ describe('SupabaseNotificationRepository — tenant scope', () => {
 
   it('findByUser returns only the caller chapter rows for a dual-chapter member', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B),
+      repo.findByUser(USER_SHARED, CHAPTER_B, { limit: 50 }),
     );
 
     expect(rows.map((n) => n.id)).toEqual([NOTIF_B]);
@@ -723,7 +723,10 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
 
   it('leaves out the blocked member chat rows and the senderless chat rows, and keeps the rest', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B, { withholdChatFrom: [BLOCKED] }),
+      repo.findByUser(USER_SHARED, CHAPTER_B, {
+        limit: 50,
+        withholdChatFrom: [BLOCKED],
+      }),
     );
 
     expect(rows.map((n) => n.id)).toEqual([
@@ -753,7 +756,10 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
       (_, i) => `0e000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
     );
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B, { withholdChatFrom: many }),
+      repo.findByUser(USER_SHARED, CHAPTER_B, {
+        limit: 50,
+        withholdChatFrom: many,
+      }),
     );
 
     expect(rows.map((n) => n.id)).toEqual(['b-task', 'b-untargeted']);
@@ -761,7 +767,10 @@ describe('SupabaseNotificationRepository — withholding blocked senders', () =>
 
   it('withholds nothing when the caller has blocked nobody', async () => {
     const rows = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.findByUser(USER_SHARED, CHAPTER_B, { withholdChatFrom: [] }),
+      repo.findByUser(USER_SHARED, CHAPTER_B, {
+        limit: 50,
+        withholdChatFrom: [],
+      }),
     );
 
     expect(rows).toHaveLength(6);

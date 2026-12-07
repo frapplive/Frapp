@@ -11,6 +11,7 @@ import type {
 } from '#domain/repositories/member.repository.interface';
 import { ChapterMemberIdentity, Member } from '#domain/entities/member.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { fetchCountedPages } from '../supabase.utils';
 import {
   readOncePerRequest,
   readSharedInBurst,
@@ -63,6 +64,9 @@ interface ChapterMemberIdentityRow {
     | null;
 }
 
+/** Rows asked for per roster page; a server cap below it still reads whole. */
+const ROSTER_PAGE = 1000;
+
 @Injectable()
 export class SupabaseMemberRepository implements IMemberRepository {
   constructor(
@@ -103,13 +107,27 @@ export class SupabaseMemberRepository implements IMemberRepository {
     return data || [];
   }
 
+  /**
+   * The whole roster, read in pages (#4410): PostgREST cuts a response at its
+   * `max_rows` with no error, and about 40 callers (mentions, pushes, RBAC,
+   * reports) would silently miss every member past it. Counted, so a roster
+   * under one page stays one request on these hot paths. `id` is the primary
+   * key, so the order is total. A member removed ahead of the window between
+   * two pages shifts it and one member is missed until the next read, which
+   * needs a roster past one page and a removal inside the gap.
+   */
   async findByChapter(chapterId: string): Promise<Member[]> {
-    const { data, error } = await this.supabase
-      .from('members')
-      .select('*')
-      .eq('chapter_id', chapterId);
-    if (error) throw new SupabaseQueryError(error);
-    return data || [];
+    const { rows } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('members')
+          .select('*', withCount ? { count: 'exact' } : undefined)
+          .eq('chapter_id', chapterId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: ROSTER_PAGE },
+    );
+    return rows;
   }
 
   async countByChapter(chapterId: string): Promise<number> {
@@ -131,13 +149,22 @@ export class SupabaseMemberRepository implements IMemberRepository {
     // `chat_channels!inner(chapter_id)` embeds elsewhere). The FK is named
     // because `members.chat_timeout_by` also reaches `users` (#6079), and a
     // bare `users!inner(...)` is then refused as ambiguous (PGRST201, #6121).
-    const { data, error } = await this.supabase
-      .from('members')
-      .select(
-        'user_id, role_ids, users!members_user_id_fkey!inner(id, display_name)',
-      )
-      .eq('chapter_id', chapterId);
-    if (error) throw new SupabaseQueryError(error);
+    //
+    // Paged and counted as `findByChapter` is, for the same reason: a cut
+    // roster here makes members past it unmentionable (#4410).
+    const { rows: data } = await fetchCountedPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('members')
+          .select(
+            'user_id, role_ids, users!members_user_id_fkey!inner(id, display_name)',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .eq('chapter_id', chapterId)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: ROSTER_PAGE },
+    );
 
     // Narrowed, never cast. `database.types.ts` is a hand-rolled shim whose
     // `Relationships` are declared structurally rather than as literals, so
