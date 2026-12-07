@@ -2402,6 +2402,7 @@ export class ChatService {
     return this.messageRepo.update(messageId, {
       is_pinned: true,
       pinned_at: new Date().toISOString(),
+      pinned_by: userId,
     });
   }
 
@@ -2427,6 +2428,7 @@ export class ChatService {
       await this.messageRepo.update(messageId, {
         is_pinned: false,
         pinned_at: null,
+        pinned_by: null,
       }),
     );
   }
