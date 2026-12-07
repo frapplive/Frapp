@@ -71,6 +71,8 @@ export function QueuePage() {
   const [problem, setProblem] = useState<string | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   const [over, setOver] = useState<{ id: number; below: boolean } | null>(null);
+  // The row whose grip takes the keyboard back once the line is drawn in its new order.
+  const [held, setHeld] = useState<{ id: number } | null>(null);
   // Where "Start plan" lands (src/http/start-http.ts): the row or tile its start became.
   const landed = /^\d+$/.test(search.get("row") ?? "") ? Number(search.get("row")) : null;
   const ready = data !== undefined;
@@ -85,15 +87,24 @@ export function QueuePage() {
     if (found && typeof found.scrollIntoView === "function") found.scrollIntoView({ block: "center" });
   }, [landed, ready]);
 
+  // Moving a row moves its element, which drops the keyboard's focus in a browser; and "Move to top" is gone from
+  // the row it put first. The grip of the row that moved takes the focus back, so the next arrow press still moves it.
+  useEffect(() => {
+    if (held) document.querySelector<HTMLElement>(`.qr[data-row="${held.id}"] .grip`)?.focus();
+  }, [held]);
+
   const line = data?.line ?? [];
   const running = data?.running ?? [];
   const free = Math.max(0, (data?.atATime ?? 0) - running.length);
 
   /** Draws the change, sends it, and reads the line again. A refusal puts the line back as it was. */
-  const send = async (path: string, fields: Record<string, string>, drawn: (line: readonly Waiting[]) => Waiting[], refused: string) => {
+  const send = async (path: string, fields: Record<string, string>, drawn: (line: readonly Waiting[]) => Waiting[], refused: string, focus: number | null = null) => {
+    // A read already on its way would land after the change is drawn and put the old line back.
+    await client.cancelQueries({ queryKey: QUEUE_READ.key });
     const before = client.getQueryData<QueueData>(QUEUE_READ.key);
     setProblem(null);
     if (before) client.setQueryData<QueueData>(QUEUE_READ.key, { ...before, line: drawn(before.line) });
+    if (focus !== null) setHeld({ id: focus });
     let said: string | null = null;
     try {
       const response = await postForm(path, fields);
@@ -107,10 +118,10 @@ export function QueuePage() {
     }
     await client.invalidateQueries({ queryKey: QUEUE_READ.key });
   };
-  const move = (row: Waiting, place: Place) => {
+  const move = (row: Waiting, place: Place, keys = false) => {
     // Already there: nothing is sent.
     if (reordered(line, row.id, place).every((one, index) => one.id === line[index]?.id)) return;
-    void send(`/queue/${row.id}/move`, place.to === "before" ? { to: "before", before: String(place.before) } : { to: place.to }, (now) => reordered(now, row.id, place), "Not moved.");
+    void send(`/queue/${row.id}/move`, place.to === "before" ? { to: "before", before: String(place.before) } : { to: place.to }, (now) => reordered(now, row.id, place), "Not moved.", keys ? row.id : null);
   };
   const remove = (row: Waiting) => void send(`/queue/${row.id}/cancel`, {}, (now) => now.filter((one) => one.id !== row.id), "Not removed.");
 
@@ -120,10 +131,10 @@ export function QueuePage() {
     event.preventDefault();
     if (event.key === "ArrowUp") {
       const above = line[index - 1];
-      if (above) move(row, { to: "before", before: above.id });
+      if (above) move(row, { to: "before", before: above.id }, true);
     } else if (index < line.length - 1) {
       const next = line[index + 2];
-      move(row, next ? { to: "before", before: next.id } : { to: "end" });
+      move(row, next ? { to: "before", before: next.id } : { to: "end" }, true);
     }
   };
   /** A drop on a row's upper half goes above it; on its lower half, above the row after it. */
@@ -211,7 +222,7 @@ export function QueuePage() {
                 </span>
               </span>
               {row.mayMove && index > 0 ? (
-                <Button quiet label={`Move to top: ${subject(row)}`} onPress={() => move(row, { to: "top" })}>
+                <Button quiet label={`Move to top: ${subject(row)}`} onPress={() => move(row, { to: "top" }, true)}>
                   Move to top
                 </Button>
               ) : null}

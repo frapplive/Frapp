@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
@@ -29,6 +29,8 @@ afterEach(async () => {
 
 /** A console with issues 1 to 9 and, by default, one account that can be started. */
 async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]; hub?: boolean } = {}) {
+  /** How many times the queue said the line moved: what tells open pages to read it again. */
+  const told = { changed: 0 };
   const db = await testDatabase();
   open.push(db);
   await storeItems(db, Array.from({ length: 9 }, (_, at) => issue(at + 1)), NOON);
@@ -53,7 +55,7 @@ async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]
     // Its task runs the current prompt, as a test start would have shown.
     await db.query("update console.agent_start_addresses set prompt_seen_at = $2, prompt_version = $3 where label = $1", [label, NOON, PROMPT_VERSION]);
   }
-  const queue = createQueue({ db, starts, now: () => clock, hub });
+  const queue = createQueue({ db, starts, now: () => clock, hub, changed: () => void (told.changed += 1) });
   const plan = (number: number, extra: { after?: number } = {}) => queue.add({ kind: "plan", issue: number, account: null, by: owner, ...extra });
   /** A session of the start the queue made for `start`, checked in on its issue: what Anthropic's session does first. */
   const checkedIn = async (start: number, state: string, issueNumber: number | null = null, at = clock) => {
@@ -68,6 +70,7 @@ async function desk({ labels = ["Account A"], hub = false }: { labels?: string[]
     db,
     starts,
     queue,
+    told,
     plan,
     fired,
     checkedIn,
@@ -238,6 +241,42 @@ describe("the start queue", () => {
     expect(JSON.parse(fired[5]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 7 });
     expect((await queue.line()).map((one) => one.issue)).toEqual([6]);
   });
+
+  it("tells open pages the line moved, and runs the line at once so the moved row takes a slot that was free", async () => {
+    const { queue, plan, fired, checkedIn, told } = await desk();
+    const first = startedId(await plan(1));
+    for (const number of [2, 3, 4, 5]) await plan(number);
+    await plan(6);
+    const seventh = await plan(7);
+    const paul = { githubId: OWNER.id, login: OWNER.login, owner: true };
+
+    // Every slot taken: the move starts nothing, and says once that the line moved.
+    const before = told.changed;
+    await queue.move(seventh.row, { top: true }, paul);
+    expect(told.changed).toBe(before + 1);
+    expect(fired).toHaveLength(5);
+
+    // A slot frees and no pass has run since. The move runs one itself: nothing here calls runOnce.
+    await checkedIn(first, "done", 1);
+    await queue.move(seventh.row, { end: true }, paul);
+    await vi.waitFor(() => expect(fired).toHaveLength(6));
+    expect(JSON.parse(fired[5]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 6 });
+  });
+
+  it("still puts a row between two others after the same gap has been halved more times than a number can hold", async () => {
+    const { queue, plan } = await desk();
+    for (const number of [1, 2, 3, 4, 5]) await plan(number);
+    const rows = new Map<number, number>();
+    for (const number of [6, 7, 8]) rows.set(number, (await plan(number)).row);
+    const row = (number: number) => rows.get(number) ?? 0;
+    const paul = { githubId: OWNER.id, login: OWNER.login, owner: true };
+    // #7 and #8 take turns going right above the other, under #6: each move halves the gap under #6.
+    for (let turn = 0; turn < 70; turn += 1) {
+      const [moved, other] = turn % 2 === 0 ? [8, 7] : [7, 8];
+      expect(await queue.move(row(moved), { before: row(other) }, paul)).toBe(true);
+      expect((await queue.line()).map((one) => one.issue), `turn ${turn}`).toEqual([6, moved, other]);
+    }
+  }, 60_000);
 
   it("lists the starts that hold a slot, as many as it counts, each with its row and the session it became", async () => {
     const { queue, plan, checkedIn, tick } = await desk();

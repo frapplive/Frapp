@@ -68,6 +68,8 @@ export interface QueueRow {
   startId: number | null;
   /** Its place among the rows still in line, 1 first; null once it has left the line. */
   place: number | null;
+  /** The open card of the plan a build waits on a yes for; null for any other row, or once the card is answered. */
+  card: number | null;
   createdAt: Date;
 }
 
@@ -123,6 +125,19 @@ export const rowWords = (row: Pick<QueueRow, "state" | "place">) =>
         : row.place !== null
           ? waitingWords(row.place)
           : "Waiting for a free slot.";
+
+/** "Plan", "Fix", "Investigation": a kind's word (starts.ts `kindWord`) as a row or a tile leads with it. */
+export const kindTitle = (kind: AnyKind) => {
+  const word = kindWord(kind);
+  return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
+};
+
+/** A row's whole line of words: what it says of itself, the issue it waits after, and why it still waits. */
+export const rowLine = (row: Pick<QueueRow, "state" | "place" | "after" | "reason">) =>
+  `${rowWords(row)}${row.after !== null ? ` · After #${row.after}` : ""}${row.state === "waiting" && row.reason ? ` · ${row.reason}` : ""}`;
+
+/** Who asked for a row: the person, and their Claude account's name when an agent asked for them. */
+export const rowAsker = (row: Pick<QueueRow, "by" | "byAgent">) => (row.byAgent ? `${row.by} (${row.byAgent})` : row.by);
 
 /** The states of a row still in line, and of one that can still be moved or cancelled: not one being started. */
 const IN_LINE = "('needs_yes', 'waiting', 'held', 'starting')";
@@ -188,11 +203,14 @@ interface QueueRecord {
   start_id: string | number | null;
   created_at: Date | string;
   place: string | number | null;
+  card: string | number | null;
 }
 
 /** Its place counts only the rows the runner will start: a build waiting for a yes, or a held row, has none. */
 const SELECT =
-  "select q.*, i.title, case when q.state in ('waiting', 'starting') then row_number() over (partition by q.state in ('waiting', 'starting') order by q.position, q.id) end as place " +
+  "select q.*, i.title, case when q.state in ('waiting', 'starting') then row_number() over (partition by q.state in ('waiting', 'starting') order by q.position, q.id) end as place, " +
+  // The card a build's yes is given on (the newest open one of its plan), as starts.ts reads a plan's card.
+  "case when q.state = 'needs_yes' then (select c.id from console.agent_cards c where c.plan_id = q.plan_id and c.state = 'open' order by c.id desc limit 1) end as card " +
   "from console.agent_queue q left join console.github_items i on i.number = q.issue ";
 const num = (value: string | number | null) => (value === null ? null : Number(value));
 
@@ -212,6 +230,7 @@ const toRow = (row: QueueRecord): QueueRow => ({
   reason: row.reason,
   startId: num(row.start_id),
   place: row.state === "waiting" || row.state === "starting" ? num(row.place) : null,
+  card: num(row.card),
   createdAt: new Date(row.created_at),
 });
 
@@ -362,7 +381,7 @@ export function createQueue({
       if (!next.named && (full.any || (steps && full.steps))) continue;
       if (running >= cap) break;
       const { rows } = await db.query<QueueRecord>(
-        "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::bigint as place",
+        "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::bigint as place, null::bigint as card",
         [next.id, now()],
       );
       const row = rows[0];
@@ -567,16 +586,31 @@ export function createQueue({
         let position: number;
         if ("before" in to) {
           if (to.before === id) return null;
-          const { rows: there } = await tx.query<{ position: number | string }>(`select position from console.agent_queue where id = $1 and state in ${IN_LINE}`, [to.before]);
-          if (!there[0]) return null;
-          const under = Number(there[0].position);
-          // The row above the one it goes before, itself left out. Halfway between the two; with none above, one whole place up.
-          const { rows: above } = await tx.query<{ at: number | string | null }>(
-            `select max(position) as at from console.agent_queue where state in ${IN_LINE} and id <> $1 and (position, id) < ($2::double precision, $3::bigint)`,
-            [id, under, to.before],
-          );
-          const over = above[0]?.at;
-          position = over === null || over === undefined ? under - 1 : (Number(over) + under) / 2;
+          // The row it goes before, and the row above that one, itself left out. Halfway between the two; with none above, one whole place up.
+          const gap = async () => {
+            const { rows: there } = await tx.query<{ position: number | string }>(`select position from console.agent_queue where id = $1 and state in ${IN_LINE}`, [to.before]);
+            if (!there[0]) return null;
+            const under = Number(there[0].position);
+            const { rows: above } = await tx.query<{ at: number | string | null }>(
+              `select max(position) as at from console.agent_queue where state in ${IN_LINE} and id <> $1 and (position, id) < ($2::double precision, $3::bigint)`,
+              [id, under, to.before],
+            );
+            const over = above[0]?.at;
+            return { under, over: over === null || over === undefined ? null : Number(over) };
+          };
+          let found = await gap();
+          if (!found) return null;
+          const between = ({ under, over }: { under: number; over: number | null }) => (over === null ? under - 1 : (over + under) / 2);
+          // Halving the same gap some fifty times leaves no number between its ends. The line is then spaced out again, one whole
+          // place apart from its first row, in the order it has, and the gap is read again.
+          if (found.over !== null && !(found.over < between(found) && between(found) < found.under)) {
+            await tx.query(
+              `update console.agent_queue q set position = r.first + r.n - 1 from (select id, row_number() over (order by position, id) as n, min(position) over () as first from console.agent_queue where state in ${IN_LINE}) r where q.id = r.id`,
+            );
+            found = await gap();
+            if (!found) return null;
+          }
+          position = between(found);
         } else position = await edge(tx, "top" in to);
         await tx.query("update console.agent_queue set position = $2, changed_at = $3 where id = $1", [id, position, now()]);
         return row;

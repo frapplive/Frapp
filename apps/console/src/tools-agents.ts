@@ -197,7 +197,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
       'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
-      "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can cancel a waiting row with Cancel on Starting agents or the issue's page; reordering and holding are not built yet. Call it only when the person you act for asked for it.",
+      "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can take a waiting row out of the line with Remove on the Queue page or Cancel on the issue's page. Only the owner reorders the line, on the Queue page; holding a row is not built. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },

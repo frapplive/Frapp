@@ -327,7 +327,7 @@ export async function start(
       // A stream a failed test left open would hold the server's close for ever.
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      // An @Claude's start runs after its post is answered (drain.ts `afterAnswer`): it finishes before the database closes, as on a deploy.
+      // Work a request left running behind its answer (drain.ts) finishes before the database closes, as on a deploy.
       await behindSettled();
       if (!givenDb) await db.close();
     },

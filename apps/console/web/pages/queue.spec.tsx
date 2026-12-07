@@ -132,6 +132,36 @@ describe("the Queue page", () => {
     expect(posts(asked)).toEqual(["POST /queue/11/move to=before&before=13", "POST /queue/11/move to=end", "POST /queue/11/move to=before&before=13"]);
   });
 
+  it("keeps the keyboard on the row it moved: its grip has the focus after an arrow press and after Move to top", async () => {
+    await opened();
+    const grip = (id: number) => rowOf(id).querySelector(".grip") as HTMLElement;
+    grip(11).focus();
+    fireEvent.keyDown(grip(11), { key: "ArrowDown" });
+    await waitFor(() => expect(order()).toEqual([12, 11, 13]));
+    // A browser drops the focus of an element that is moved; a spec's DOM does not, so the focus is taken away here as a browser would.
+    (document.activeElement as HTMLElement).blur();
+    fireEvent.keyDown(grip(11), { key: "ArrowDown" });
+    await waitFor(() => expect(order()).toEqual([12, 13, 11]));
+    await waitFor(() => expect(document.activeElement).toBe(grip(11)));
+    // "Move to top" is not drawn on the first row, so the press would leave the focus on nothing.
+    fireEvent.click(screen.getByRole("button", { name: "Move to top: #6 Issue 6" }));
+    await waitFor(() => expect(order()).toEqual([11, 12, 13]));
+    await waitFor(() => expect(document.activeElement).toBe(grip(11)));
+  });
+
+  it("does not let a read that was already on its way put the old line back over a move", async () => {
+    const { client } = await opened();
+    let cancelled = 0;
+    const cancel = client.cancelQueries.bind(client);
+    client.cancelQueries = (...args: Parameters<typeof cancel>) => {
+      cancelled += 1;
+      return cancel(...args);
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Move to top: #8 Issue 8" }));
+    await waitFor(() => expect(order()).toEqual([13, 11, 12]));
+    expect(cancelled).toBe(1);
+  });
+
   it("moves a dragged row above the row it is dropped on, or under it from that row's lower half", async () => {
     const { asked } = await opened();
     // jsdom lays nothing out: every row's box is at 0 with no height, so a pointer at 0 is its upper half and one below is its lower.

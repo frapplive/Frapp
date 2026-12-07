@@ -165,6 +165,17 @@ describe("the Queue's read", () => {
       [4, "Plan", "Waiting for a free slot, number 2 in line. · After #5", "/issues/4", `${STRANGER.login} (Their Claude)`],
     ]);
 
+    // Once the plan has an open card, the row goes to that card.
+    const { rows: carded } = await db.query<{ id: string | number }>(
+      "insert into console.agent_cards (issue, by_github_id, by_login, by_label, plan_id, question, options, reason) values (3, $1, $2, 'Account A', $3, 'Build it?', $4::jsonb, '') returning id",
+      [OWNER.id, OWNER.login, planId, JSON.stringify([{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }])],
+    );
+    expect((await owner.queue()).line.find((row) => row.issue === 3)?.href).toBe(`/inbox#card-${Number(carded[0]?.id)}`);
+    // A row the runner is starting this second is neither moved nor removed, by anyone.
+    await db.query("update console.agent_queue set state = 'starting', changed_at = $1 where id = $2", [NOON, mine]);
+    expect((await owner.queue()).line.find((row) => row.id === mine)).toMatchObject({ words: "Starting now", symbol: "run", mayMove: false, mayRemove: false });
+    await db.query("update console.agent_queue set state = 'waiting' where id = $1", [mine]);
+
     const other = await signedIn(STRANGER);
     const seen = await other.queue();
     expect(seen.owner).toBe(false);

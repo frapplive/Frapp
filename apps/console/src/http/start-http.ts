@@ -18,9 +18,9 @@ import type { Viewer } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { rowWords, type MoveTo, type Queue } from "../queue.js";
+import { kindTitle, rowAsker, rowLine, type MoveTo, type Queue } from "../queue.js";
 import { atATime } from "../settings.js";
-import { isLimited, isSilent, kindWord, NotStarted, notStartable, START_KINDS, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { QUEUE_PATH, type QueueData } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
@@ -41,6 +41,8 @@ export interface StartHost {
   send(response: ServerResponse, status: number, body: string): void;
   /** Answers a React page's read or write as JSON. */
   json(response: ServerResponse, status: number, body: unknown): void;
+  /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
+  wantsJson(request: IncomingMessage): boolean;
   redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
   /** Shows an issue's page with a sentence saying what was not done, or with a start it asks about first. */
@@ -52,14 +54,6 @@ export interface StartHost {
 }
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
-
-/** "Plan", "Fix", "Investigation": a kind's word (starts.ts `kindWord`) as a row leads with it. */
-const kindTitle = (kind: AnyKind) => {
-  const word = kindWord(kind);
-  return `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
-};
-/** A React write asks for JSON (web/api.ts `postForm`); a server page's form does not. */
-const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
 
 export function createStartRoutes(host: StartHost) {
   const { db, starts, queue, now, send, redirect } = host;
@@ -127,13 +121,6 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const [running, line, cap, agents] = await Promise.all([queue.runningStarts(), queue.line(), atATime(db), agentsAtWork(db, at)]);
-    // A build still waiting for its yes is answered on its card, in the Inbox.
-    const plans = line.flatMap((row) => (row.state === "needs_yes" && row.plan !== null ? [row.plan] : []));
-    const cards = new Map<number, number>();
-    if (plans.length) {
-      const { rows } = await db.query<{ plan_id: string | number; id: string | number }>("select plan_id, max(id) as id from console.agent_cards where plan_id = any($1::bigint[]) and state = 'open' group by plan_id", [plans]);
-      for (const row of rows) cards.set(Number(row.plan_id), Number(row.id));
-    }
     const issueHref = (kind: AnyKind, issue: number | null) => (issue === null ? null : hrefOf({ isPull: kind === "chore", number: issue }));
     return {
       atATime: cap,
@@ -141,7 +128,9 @@ export function createStartRoutes(host: StartHost) {
       running: running.map((start) => {
         // Once its session has reached the console, the tile says what the Agents page says of it, and opens it.
         const agent = start.session === null ? undefined : agents.find((one) => one.id === start.session);
-        const state = agent ? { symbol: agent.summary.symbol, word: agent.summary.words } : startState({ outcome: "started", reason: null, kind: start.kind, at: start.at }, at, true);
+        // With no session yet it is on its way, then "Did not check in". A session the Agents page does not list
+        // (it has called no tool yet) did reach the console, so its start is never said not to have.
+        const state = agent ? { symbol: agent.summary.symbol, word: agent.summary.words } : startState({ outcome: "started", reason: null, kind: start.kind, at: start.at }, at, start.session === null);
         return {
           start: start.id,
           row: start.row,
@@ -156,20 +145,20 @@ export function createStartRoutes(host: StartHost) {
         };
       }),
       line: line.map((row) => {
-        const card = row.state === "needs_yes" && row.plan !== null ? cards.get(row.plan) : undefined;
         return {
           id: row.id,
           kind: kindTitle(row.kind),
           issue: row.issue,
           title: row.title,
           account: row.account ?? "Console chooses",
-          by: row.byAgent ? `${row.by} (${row.byAgent})` : row.by,
-          words: `${rowWords(row)}${row.after !== null ? ` · After #${row.after}` : ""}${row.state === "waiting" && row.reason ? ` · ${row.reason}` : ""}`,
+          by: rowAsker(row),
+          words: rowLine(row),
           symbol: row.state === "starting" ? ("run" as const) : ("wt" as const),
           // A row being started this second is the runner's: it can be neither moved nor removed.
           mayMove: owner && row.state !== "starting",
           mayRemove: (owner || row.byGithubId === session.githubId) && row.state !== "starting",
-          href: row.state === "needs_yes" ? (card ? `${CARDS_PATH}#card-${card}` : CARDS_PATH) : issueHref(row.kind, row.issue),
+          // A build still waiting for its yes is answered on its card, in the Inbox.
+          href: row.state === "needs_yes" ? (row.card !== null ? `${CARDS_PATH}#card-${row.card}` : CARDS_PATH) : issueHref(row.kind, row.issue),
         };
       }),
     };
@@ -372,7 +361,7 @@ export function createStartRoutes(host: StartHost) {
         const asked = form.get("back") ?? "";
         const back = /^\/issues\/\d{1,9}$/.test(asked) ? asked : QUEUE_PATH;
         const removed = await queue.cancel(Number(cancelling[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) });
-        if (wantsJson(request)) host.json(response, removed ? 200 : 409, removed ? { ok: true } : { problem: "That start is no longer waiting in line." });
+        if (host.wantsJson(request)) host.json(response, removed ? 200 : 409, removed ? { ok: true } : { problem: "That start is no longer waiting in line." });
         else redirect(response, removed ? done(back, "queue_cancelled") : doneAgain(done(back, "queue_cancelled")));
         return true;
       }

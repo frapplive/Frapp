@@ -345,6 +345,10 @@ export function createApp(options: AppOptions) {
 
   /** Where an answer sent the person, for the form's one-time value (once.ts): headers given to `writeHead` cannot be read back. */
   const sentLocation = new WeakMap<ServerResponse, string>();
+  /** An answer in JSON: a React page's read, or its write. */
+  const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
+  /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
+  const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
   /** The one-time value a request's form claimed (once.ts), settled by `handle` once the request's work has ended. */
   const claims = new WeakMap<IncomingMessage, Claimed>();
 
@@ -1100,7 +1104,8 @@ export function createApp(options: AppOptions) {
     queue,
     now,
     send,
-    json: (response, status, body) => send(response, status, JSON.stringify(body), {}, "application/json"),
+    json,
+    wantsJson,
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
@@ -1295,11 +1300,10 @@ export function createApp(options: AppOptions) {
         response.destroy();
       } else if (error instanceof Replayed) {
         // The same form again: where the first one went, saying it was already done. A React page's write asks for JSON.
-        if ((request.headers.accept ?? "").includes("application/json")) {
-          send(response, 200, JSON.stringify({ again: true, href: error.location }), {}, "application/json");
-        } else redirect(response, again(error.location));
+        if (wantsJson(request)) json(response, 200, { again: true, href: error.location });
+        else redirect(response, again(error.location));
       } else if (error instanceof StillWorking || error instanceof OutcomeUnknown) {
-        if ((request.headers.accept ?? "").includes("application/json")) send(response, 409, JSON.stringify({ problem: error.message }), {}, "application/json");
+        if (wantsJson(request)) json(response, 409, { problem: error.message });
         else send(response, 409, messagePage(error instanceof StillWorking ? "Already sent" : "Sent before", error.message));
       } else if (error instanceof HttpError) {
         send(response, error.status, messagePage(error.status === 404 ? "Not found" : "Not allowed", error.message));
