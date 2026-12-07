@@ -125,10 +125,10 @@ const MENU = [
 
 /**
  * Where a page belongs: one of the places, the Inbox, the
- * Agents page or one agent's, Find, or a page from the user's menu. It decides what the sidebar
+ * Agents page or one agent's, or a page from the user's menu. It decides what the sidebar
  * marks as current and what the page listens to (changes.ts).
  */
-export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | "/find" | (typeof MENU)[number]["path"];
+export type Where = SectionPath | "/inbox" | "/agents" | `/agents/${string}` | (typeof MENU)[number]["path"];
 
 /** One running agent, as the sidebar lists it. */
 export interface SidebarAgent {
@@ -257,8 +257,8 @@ export const menu = (label: string, button: string, items: string, { up = false,
   `<div class="pop${wide ? " wide" : ""}">${items}</div></details>`;
 
 /**
- * Find, as it sits in every page: closed until the script opens it. The
- * same question can be asked without the script, at `/find`.
+ * Find, as it sits in every server page: closed until the script opens it.
+ * Its form lands on `/find`, which is a React page (web/pages/find.tsx).
  */
 const FIND_DIALOG =
   `<dialog class="dlg find" id="find" aria-label="Find">` +

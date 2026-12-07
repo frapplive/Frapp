@@ -1,0 +1,24 @@
+/**
+ * The browser's entry: built by scripts/build.mjs into `dist/assets/` and
+ * loaded by the shell page the server answers a moved route with
+ * (src/http/app-shell.ts).
+ */
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { createBrowserRouter } from "react-router";
+
+import { App, routesFor } from "./app.js";
+import { createClient } from "./query.js";
+import "./styles/base.css";
+import "./styles/shell.css";
+import "./styles/kit.css";
+
+const root = document.getElementById("app");
+if (root) {
+  const client = createClient();
+  createRoot(root).render(
+    <StrictMode>
+      <App client={client} router={createBrowserRouter(routesFor(client))} />
+    </StrictMode>,
+  );
+}

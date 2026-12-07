@@ -1,0 +1,72 @@
+/* The page kit (web/kit): fields, tabs, raised groups and rows, chips, buttons, status marks, charts. */
+.fld{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:var(--mut2);font-size:14px;font-weight:400}
+a.fld:hover{color:#f5f5f5;border-color:rgba(255,255,255,.3)}
+a.fld[aria-current]{border-color:var(--acc-bd);color:var(--acc)}
+.fld:focus-within{border-color:rgba(255,255,255,.5);color:#f5f5f5}
+.fld input{flex:1;min-width:0;background:none;border:0;outline:0}
+.fld input::placeholder{color:var(--mut2)}
+.fld input::-webkit-search-cancel-button{display:none}
+.fld.big{height:46px;padding:0 16px;gap:12px;font-size:15px;border-radius:14px}
+
+.seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);flex:none;margin-left:14px}
+.seg a{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--mut);white-space:nowrap}
+.seg a:hover{color:#f5f5f5}
+.seg a[aria-current]{background:var(--acc-bg);color:var(--acc)}
+
+.st{display:flex;flex-direction:column;gap:6px;min-width:0}
+.sec{display:flex;align-items:center;font-size:13.5px;font-weight:600;line-height:20px;color:var(--mut);min-height:28px;padding:0 4px}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.r{display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:52px;border-top:1px solid var(--line)}
+.r:first-child{border-top:0}
+a.r{font-weight:400;color:inherit}
+a.r:hover{background:var(--held);color:inherit}
+.bx{flex:1;min-width:0;display:flex;flex-direction:column}
+.tt{font-size:14px;font-weight:600;line-height:20px}
+.mt{font-size:13px;line-height:18px;color:var(--mut)}
+.note{font-size:13px;color:var(--mut2);padding:0 4px}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:600;white-space:nowrap;flex:none;color:var(--mut)}
+a.chip,button.chip{background:none;cursor:pointer}
+a.chip:hover,button.chip:hover{color:#f5f5f5;border-color:rgba(255,255,255,.4)}
+.chip.on{border-color:var(--acc-bd);background:var(--acc-bg);color:var(--acc)}
+a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
+.chip svg,.btn svg,.seg svg{width:13px;height:13px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
+.btn.gh{background:transparent;color:#f5f5f5;border-color:rgba(255,255,255,.26)}
+a.btn:hover{color:#0b0a0d}
+a.btn.gh:hover{color:#f5f5f5}
+.btn svg{stroke-width:2.4}
+.btn:disabled{opacity:.45;cursor:default}
+
+.s{width:16px;height:16px;border-radius:50%;flex:none;display:grid;place-items:center}
+.s:after{content:"";display:block}
+.s.ok{background:var(--ok)}
+.s.ok:after,.s.mg:after{width:4px;height:8px;border:solid #0b0a0d;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.s.wt{border:2px solid var(--warn)}
+.s.wt:after{width:4px;height:5px;border-left:2px solid var(--warn);border-bottom:2px solid var(--warn);transform:translate(1px,-1px)}
+.s.bad{background:var(--bad)}
+.s.bad:after{width:8px;height:2px;background:#0b0a0d}
+.s.run{border:2px solid var(--acc);border-right-color:transparent;transform:rotate(30deg);animation:s-run 1.2s linear infinite}
+@keyframes s-run{from{transform:rotate(30deg)}to{transform:rotate(390deg)}}
+@media (prefers-reduced-motion:reduce){.s.run{animation:none}}
+.s.hand{border:2px solid var(--acc);background:linear-gradient(90deg,var(--acc) 50%,transparent 50%)}
+.s.idle,.s.off{border:2px solid rgba(255,255,255,.4)}
+.s.dr{border:2px dashed rgba(255,255,255,.5)}
+.s.mg{background:#b9a6ff}
+.s.off:after{width:6px;height:2px;background:rgba(255,255,255,.5)}
+
+/* A chart's six series colours: a line's stroke, a bar's fill, a chip's key, a tooltip line's text. */
+.k1{--k:#e7c86b}.k2{--k:#5cc8f0}.k3{--k:#7fdc97}.k4{--k:#f47fa4}.k5{--k:#b9a6ff}.k6{--k:#f2994a}
+.chart{display:flex;flex-direction:column;gap:10px;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.chart>svg{width:100%;height:auto;stroke-width:1;overflow:visible}
+.chart .axis{stroke:var(--line2)}
+.chart .ln{stroke:var(--k);stroke-width:2}
+.chart .br{fill:var(--k);stroke:none}
+.chart .hit{fill:transparent;stroke:none}
+.chart .tip rect{fill:var(--float);stroke:var(--line2)}
+.chart .tip .at{stroke:var(--line2)}
+.chart .tip text{stroke:none;fill:var(--k,#f5f5f5);font-size:12px}
+.chart .tip .th{fill:var(--mut);font-weight:600}
+.key{width:8px;height:8px;border-radius:2px;background:var(--k)}

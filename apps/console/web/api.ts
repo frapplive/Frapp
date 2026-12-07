@@ -1,0 +1,44 @@
+/**
+ * How a React page talks to the console: JSON reads, and writes sent the way
+ * the server pages' forms send them (the session's token and a one-time
+ * value in a urlencoded form, src/http/server.ts `requireCsrf`).
+ */
+
+/** Leaving the app for a full load. One place, so a spec can watch it. */
+export const leave = {
+  to(href: string) {
+    window.location.assign(href);
+  },
+};
+
+/** The session ended: the browser is on its way to sign in. */
+export class SignedOut extends Error {}
+
+export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", ...(signal ? { signal } : {}) });
+  if (response.status === 401) {
+    leave.to("/");
+    throw new SignedOut("Signed out.");
+  }
+  if (!response.ok) throw new Error(`The console answered ${response.status}.`);
+  return (await response.json()) as T;
+}
+
+/** The session's token, which the server writes into the shell page. */
+const csrf = () => document.querySelector<HTMLMetaElement>('meta[name="console-csrf"]')?.content ?? "";
+
+/** A fresh one-time value, so the same press received twice does its work once (src/once.ts). */
+export function newOnce(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Posts a form to the console. The browser adds the Origin the server checks. */
+export function postForm(path: string, fields: Record<string, string> = {}): Promise<Response> {
+  return fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ ...fields, csrf: csrf(), once: newOnce() }).toString(),
+  });
+}

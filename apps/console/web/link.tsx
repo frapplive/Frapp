@@ -1,0 +1,65 @@
+import { useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { Link as RouterLink } from "react-router";
+
+import { Icon } from "./kit/icon.js";
+import { queryOf } from "./query.js";
+import { movedRoute } from "./routes.js";
+
+/**
+ * Where a link goes: a page that has moved to React (`app`, a navigation in
+ * the app), a page the server still draws (`page`, a full load), or off the
+ * console (`out`, a new tab).
+ */
+export function kindOf(to: string, origin: string = window.location.origin): "app" | "page" | "out" {
+  const url = new URL(to, origin);
+  if (url.origin !== origin) return "out";
+  return movedRoute(url.pathname) ? "app" : "page";
+}
+
+interface LinkProps {
+  to: string;
+  children: ReactNode;
+  className?: string;
+  /** True on the link to the page being shown: it is drawn in gold, and said to a screen reader. */
+  current?: boolean;
+  title?: string;
+  "aria-label"?: string;
+}
+
+/**
+ * The console's one link. A moved page navigates in the app, and loads its
+ * data ahead when the pointer or the keyboard reaches the link. A page not
+ * moved yet is a plain link, so the server answers it as before. A link that
+ * leaves the console opens a new tab and carries the symbol that says so.
+ */
+export function Link({ to, children, current, ...rest }: LinkProps) {
+  const client = useQueryClient();
+  const kind = kindOf(to);
+  const marks = { ...rest, ...(current ? { "aria-current": "page" as const } : {}) };
+  if (kind === "out") {
+    return (
+      <a href={to} target="_blank" rel="noopener" {...marks}>
+        {children}
+        <Icon name="out" label="Opens in a new tab" />
+      </a>
+    );
+  }
+  if (kind === "page") {
+    return (
+      <a href={to} {...marks}>
+        {children}
+      </a>
+    );
+  }
+  const ahead = () => {
+    const url = new URL(to, window.location.origin);
+    const route = movedRoute(url.pathname);
+    if (route) void client.prefetchQuery(queryOf(route.read(url.searchParams)));
+  };
+  return (
+    <RouterLink to={to} onMouseEnter={ahead} onFocus={ahead} {...marks}>
+      {children}
+    </RouterLink>
+  );
+}

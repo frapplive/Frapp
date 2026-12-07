@@ -9,6 +9,7 @@ import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { challengeFor } from "../auth/pkce.js";
 import type { GithubApp } from "../github-app.js";
+import type { WebAssets } from "../http/app-shell.js";
 import { createApp, type AppOptions } from "../http/server.js";
 import { migrate, readMigrations } from "../migrate.js";
 import { behindSettled } from "../drain.js";
@@ -79,6 +80,12 @@ export async function signedIn(db: Db, connectionId: number, until = new Date("2
   const hash = randomBytes(32);
   await db.query("insert into console.agent_tokens (token_hash, family, connection_id, kind, expires_at) values ($1, $1, $2, 'refresh', $3)", [hash, connectionId, until]);
 }
+
+/** A stand-in for the React pages' bundle, so no spec needs a build. */
+export const WEB: WebAssets = {
+  script: { path: "/assets/app-TESTHASH.js", body: Buffer.from("// the pages' script") },
+  style: { path: "/assets/app-TESTHASH.css", body: Buffer.from("/* the pages' styles */") },
+};
 
 export const OWNER = { id: 187889249, login: "octo-owner" };
 export const STRANGER = { id: 4242, login: "octo-stranger" };
@@ -243,6 +250,7 @@ export async function start(
       databaseVerified: true,
       fetchImpl: providers.fetchImpl,
       font: Buffer.from("a font"),
+      web: WEB,
       backups,
       ...(copy ? { copy } : {}),
       ...(copyBlocked ? { copyBlocked } : {}),
