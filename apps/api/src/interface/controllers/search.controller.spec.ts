@@ -81,7 +81,7 @@ describe('SearchController', () => {
     });
     const res = makeRes();
 
-    await controller.search('ch-1', 'user-1', undefined as never, res);
+    await controller.search('ch-1', 'user-1', undefined, res);
 
     expect(searchService.searchWithinBudget).toHaveBeenCalledWith(
       'ch-1',
@@ -89,6 +89,43 @@ describe('SearchController', () => {
       '',
       {},
     );
+  });
+
+  describe('q that is not one string (#3604)', () => {
+    it('passes a long query through for the service to cut, never a 400', async () => {
+      searchService.searchWithinBudget.mockResolvedValue({
+        results: emptyResult,
+        timedOut: false,
+        timedOutSources: [],
+      });
+      const long = 'a'.repeat(5000);
+
+      await controller.search('ch-1', 'user-1', long, makeRes());
+
+      expect(searchService.searchWithinBudget).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        long,
+        {},
+      );
+    });
+
+    it('treats a repeated q as no query', async () => {
+      searchService.searchWithinBudget.mockResolvedValue({
+        results: emptyResult,
+        timedOut: false,
+        timedOutSources: [],
+      });
+
+      await controller.search('ch-1', 'user-1', ['a', 'b'], makeRes());
+
+      expect(searchService.searchWithinBudget).toHaveBeenCalledWith(
+        'ch-1',
+        'user-1',
+        '',
+        {},
+      );
+    });
   });
 
   it('passes channelId through for the single-channel form of search', async () => {

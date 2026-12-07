@@ -42,10 +42,12 @@ const SUBTASK_READ_BATCH = 100;
  *
  * An uncapped read whose callers tolerate the counted read's trade-off is
  * counted (#5756), so a result that fits one page costs one request rather
- * than a second, empty one. Not counted: a capped read (the count would cover
- * every matching row to return a page), and a read a write acts on or that
- * may outgrow a page while rows are added (`findGroupCopies`, `findSince`),
- * where a dropped row costs more than a repeated one.
+ * than a second, empty one. A read a write acts on or that may outgrow a page
+ * while rows are added (`findGroupCopies`, `findSince`) stays on
+ * `fetchAllPages`, where a dropped row costs more than a repeated one: it is
+ * also one request when the first page holds every row, and otherwise reads
+ * to an empty page. A capped read is not counted (the count would cover every
+ * matching row to return a page).
  */
 const TASK_PAGE_SIZE = 1000;
 
@@ -127,10 +129,10 @@ export class SupabaseTaskRepository implements ITaskRepository {
     since: { dueFrom: string; createdFrom: string },
   ): Promise<Task[]> {
     return fetchAllPages<Task>(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('tasks')
-          .select('*')
+          .select('*', withCount ? { count: 'exact' } : undefined)
           .eq('chapter_id', chapterId)
           .or(
             `due_date.gte.${since.dueFrom},created_at.gte."${since.createdFrom}"`,
@@ -501,10 +503,10 @@ export class SupabaseTaskRepository implements ITaskRepository {
   ): Promise<Task[]> {
     return this.inGroupBatches(groupIds, (batch) =>
       fetchAllPages(
-        (from, to) =>
+        (from, to, withCount) =>
           this.supabase
             .from('tasks')
-            .select('*')
+            .select('*', withCount ? { count: 'exact' } : undefined)
             .eq('chapter_id', chapterId)
             .in('group_id', batch)
             .order('id', { ascending: true })

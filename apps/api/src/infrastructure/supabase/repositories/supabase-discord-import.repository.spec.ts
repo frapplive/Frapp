@@ -364,7 +364,7 @@ describe('SupabaseDiscordImportRepository — findFiles paging', () => {
     ]);
   });
 
-  it('confirms the end with one empty request after a full page', async () => {
+  it('without a count, confirms the end with one empty request after a full page', async () => {
     const { repo, ranges } = repoWithPages([
       { data: fileRows(PAGE_SIZE) },
       { data: [] },

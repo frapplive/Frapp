@@ -24,6 +24,7 @@ import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
 import { markAnswer } from "./hub.js";
+import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
@@ -196,10 +197,13 @@ export function createQueue({
   now = () => new Date(),
   changed = () => {},
   log = () => {},
+  hub = HUB_ENABLED,
 }: {
   db: Db;
   starts: Pick<Starts, "start" | "canStore">;
   now?: () => Date;
+  /** Whether the console has a Hub (hub-switch.ts `HUB_ENABLED`, the default): while it has none, no answer joins the line. */
+  hub?: boolean;
   /** Tells open pages the line moved. */
   changed?: () => void;
   log?: (line: string) => void;
@@ -404,6 +408,7 @@ export function createQueue({
   async function enter(ask: QueueAsk): Promise<number> {
     return db.transaction(async (tx) => {
       await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
+      if (ask.kind === "answer" && !hub) throw new NotStarted(HUB_OFF);
       if (ask.kind === "answer" && (ask.message == null || ask.issue !== null)) throw new NotStarted("An answer is started for one Hub message, and no issue.");
       if (ask.kind !== "answer" && ask.issue === null) throw new NotStarted(`A ${kindWord(ask.kind)} is started for one issue.`);
       if (ask.kind === "chore" && !ask.job) throw new NotStarted("A fix is started for one pull request, with its job.");

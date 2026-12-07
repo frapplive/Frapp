@@ -63,7 +63,8 @@
 // No new service, no new token — `GITHUB_TOKEN` with job-scoped `issues: write`,
 // plus `actions: read` to read this attempt's jobs: which steps failed (every
 // config; staging's `holdRepeats` counts them) and, where the config sets
-// `quietWhenNeverStarted`, whether the deploy job started.
+// `quietWhenNeverStarted`, whether the deploy job started; and, where it sets
+// `supersededWhenReplaced`, the workflow's newer runs (#2828).
 //
 // Env inputs:
 //   GITHUB_TOKEN       — required (issues: write)
@@ -76,6 +77,11 @@
 //                        a failure records no failed step (so it never counts
 //                        toward `holdRepeats`), and where the config sets
 //                        `quietWhenNeverStarted` a never-started deploy raises
+//   GITHUB_RUN_NUMBER  — set by the runner. Where the config sets
+//                        `supersededWhenReplaced`, a deploy cancelled in the
+//                        queue (no plan, no step run; needs RUN_ID and
+//                        RUN_ATTEMPT too) is superseded only when a run with a
+//                        higher number exists (#2828); without it, it raises
 //   HEAD_BRANCH        — the deployed ref (always `main` since #1340)
 //   HEAD_SHA           — the deployed commit
 //
@@ -179,6 +185,11 @@ export const DEPLOY_STAGING_CONFIG = {
       title: "Deploy Vercel staging is failing — web and landing are not reaching staging",
     }),
   ],
+  // A queued run replaced by a newer one is cancelled before it runs a step (#2828):
+  // `_deploy.yml`'s `db-migrate-staging` group keeps one pending run, so a
+  // third merge cancels the waiting one. The newer run carries its changes,
+  // because the plan diffs from what staging serves. See `findReplacingRun`.
+  supersededWhenReplaced: true,
   noOpReason: "the deploy job did not run",
   // The `deploy-outcome` job carries the same conditions as `deploy`, so
   // whenever it runs, `deploy` should have run too. Reaching a no-op means the
@@ -931,6 +942,79 @@ export async function deployNeverStarted({ token, repo, runId, runAttempt, jobNa
 }
 
 /**
+ * The first test for a run replaced in the queue (#2828): the planned job's
+ * result is `cancelled` and it published no plan. Only for a config with
+ * `supersededWhenReplaced`. Not enough alone: a job stopped by its timeout or
+ * cancelled by hand looks the same, so `runDeployAlert` also requires that the
+ * job ran no step (`deployNeverStarted`).
+ */
+export function wasCancelledBeforePlanning(needs, config = DEFAULT_ALERT_CONFIG) {
+  if (!config.supersededWhenReplaced || !config.planOutput) return false;
+  return needs?.[config.planOutput.job]?.result === "cancelled" && readPlan(needs, config) === null;
+}
+
+/**
+ * The newer run of this workflow on `main` that took this one's place in the
+ * concurrency queue, as `{ runNumber, url }`, or null when there is none or the
+ * list can't be read (#2828). The newest one is named: it is the one that
+ * arrived last and took the pending slot, also when this run was a re-run of
+ * an old one.
+ *
+ * GitHub keeps one pending run per concurrency group, so a run arriving while
+ * one deploys and one waits cancels the waiting one. A newer run is one with a
+ * higher `run_number`; a `skipped` one (its CI failed) never queued, so it
+ * replaced nothing. Unreadable, or no newer run, is not a verdict: a manual
+ * cancel of the only run still raises the alert.
+ */
+export async function findReplacingRun({ token, repo, workflowFile, runNumber, fetchImpl = fetch }) {
+  const current = Number(runNumber);
+  const file = String(workflowFile ?? "").split("/").pop();
+  if (!file || !Number.isInteger(current) || current <= 0) return null;
+  const res = await ghRequest({
+    token,
+    fetchImpl,
+    path: `/repos/${repo}/actions/workflows/${file}/runs?branch=main&per_page=20`,
+  });
+  if (!res.ok || !Array.isArray(res.data?.workflow_runs)) return null;
+  const newer = res.data.workflow_runs
+    .filter((run) => Number(run?.run_number) > current && run?.conclusion !== "skipped")
+    .sort((a, b) => Number(b.run_number) - Number(a.run_number));
+  if (newer.length === 0) return null;
+  return { runNumber: Number(newer[0].run_number), url: String(newer[0].html_url ?? "") };
+}
+
+/** The superseded report: a step summary and a notice, and no alert change. */
+function reportSuperseded({ reason, needs, plan, headBranch, headSha, runUrl, config, writeSummary, logger }) {
+  const jobResults = readJobResults(needs, config);
+  const headline = buildHeadline({
+    outcome: "superseded",
+    failed: [],
+    deployed: [],
+    headBranch,
+    supersededReason: reason,
+    config,
+  });
+  writeSummary(
+    buildRunSummary({
+      outcome: "superseded",
+      failed: [],
+      deployed: [],
+      jobResults,
+      headBranch,
+      headSha,
+      runUrl,
+      gateOutputs: {},
+      gateSucceeded: false,
+      plan,
+      supersededReason: reason,
+      config,
+    }),
+  );
+  logger.log?.(`::notice::${headline}`);
+  return { outcome: "superseded", failed: [], deployed: [], alert: { action: "none" } };
+}
+
+/**
  * Full flow for one completed run of the watched workflow. Everything network-bound goes
  * through fetchImpl, and the summary write through writeSummary, so tests run
  * offline with no filesystem side effects.
@@ -942,6 +1026,7 @@ export async function runDeployAlert({
   runUrl,
   runId = "",
   runAttempt = "",
+  runNumber = "",
   headBranch,
   headSha,
   fetchImpl = fetch,
@@ -963,32 +1048,43 @@ export async function runDeployAlert({
       plan === "forward"
         ? "it deployed this commit forward, but it is not main's tip, so the tip's run decides the alert"
         : "its deploy plan is `stale`: this run is not for main's tip and deployed no API";
-    const headline = buildHeadline({
-      outcome: "superseded",
-      failed: [],
-      deployed: [],
-      headBranch,
-      supersededReason: reason,
-      config,
+    return reportSuperseded({ reason, needs, plan, headBranch, headSha, runUrl, config, writeSummary, logger });
+  }
+
+  // A queued deploy cancelled because a newer run took its place (#2828). The
+  // newer run carries this one's changes, so this one decides nothing. With no
+  // newer run (a manual cancel of the only run), or none readable, it raises.
+  // Only a job that ran no step was replaced in the queue: one stopped by its
+  // `timeout-minutes` or cancelled by hand while running also ends `cancelled`
+  // (GitHub has no `timed_out` job result), may lose its `plan` output, and
+  // must raise, or a deploy that hangs every time would hide behind each
+  // merge's newer run. So this attempt's jobs decide, as for production.
+  const replacedInQueue =
+    wasCancelledBeforePlanning(needs, config) &&
+    (await deployNeverStarted({
+      token,
+      repo,
+      runId,
+      runAttempt,
+      jobName: config.planOutput.job,
+      fetchImpl,
+    })) === true;
+  if (replacedInQueue) {
+    const replacing = await findReplacingRun({
+      token,
+      repo,
+      workflowFile: config.workflowFile,
+      runNumber,
+      fetchImpl,
     });
-    writeSummary(
-      buildRunSummary({
-        outcome: "superseded",
-        failed: [],
-        deployed: [],
-        jobResults,
-        headBranch,
-        headSha,
-        runUrl,
-        gateOutputs: {},
-        gateSucceeded: false,
-        plan,
-        supersededReason: reason,
-        config,
-      }),
+    if (replacing) {
+      const newer = replacing.url ? `[run #${replacing.runNumber}](${replacing.url})` : `run #${replacing.runNumber}`;
+      const reason = `its queued deploy was cancelled before it planned, because a newer run took its place in the queue: ${newer}`;
+      return reportSuperseded({ reason, needs, plan, headBranch, headSha, runUrl, config, writeSummary, logger });
+    }
+    logger.log?.(
+      "::warning::[deploy-alert] the deploy was cancelled in the queue and no newer run of this workflow was found (or the list was unreadable); treating it as a failed deploy",
     );
-    logger.log?.(`::notice::${headline}`);
-    return { outcome: "superseded", failed: [], deployed: [], alert: { action: "none" } };
   }
 
   const {
@@ -1225,6 +1321,8 @@ export async function main({ fetchImpl = fetch, writeSummary = defaultWriteSumma
     runUrl: process.env.RUN_URL ?? "",
     runId: process.env.RUN_ID ?? "",
     runAttempt: process.env.RUN_ATTEMPT ?? "",
+    // Set by the runner for every step, like GITHUB_REPOSITORY.
+    runNumber: process.env.GITHUB_RUN_NUMBER ?? "",
     headBranch: process.env.HEAD_BRANCH ?? "",
     headSha: process.env.HEAD_SHA ?? "",
     config,

@@ -22189,15 +22189,6 @@
         "operationId": "SearchController_search_v1",
         "parameters": [
           {
-            "name": "q",
-            "required": true,
-            "in": "query",
-            "description": "Search query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
             "name": "has",
             "required": false,
             "in": "query",
@@ -22238,6 +22229,15 @@
             "required": false,
             "in": "query",
             "description": "Narrow the search to one chat channel. This is the single-channel form of search specified in spec/behavior/chat/README.md: only the `messages` source runs and `backwork`, `events` and `members` come back empty. The channel is still resolved through the caller’s accessible-channel set, so an unreadable or unknown id returns no matches rather than an error.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": true,
+            "in": "query",
+            "description": "Search query. Past 200 characters it is cut to its first 200 (spec/behavior/search.md § MVP defaults).",
             "schema": {
               "type": "string"
             }
@@ -40552,6 +40552,11 @@
                 "$ref": "#/components/schemas/TaskGroupSummaryDto"
               }
             ]
+          },
+          "followed_by_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The name of the tier, role or group in `followed_by` as it reads now, as task reads carry it (#5654); null when there is none, it was deleted, or the name couldn't be read."
           }
         },
         "required": [
@@ -40582,7 +40587,8 @@
           "attachments",
           "fixed_deadline",
           "created_at",
-          "photos"
+          "photos",
+          "followed_by_name"
         ]
       },
       "ShareTaskToChatDto": {

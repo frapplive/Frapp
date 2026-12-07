@@ -103,10 +103,10 @@ export class SupabaseChapterDriveRepository implements IChapterDriveRepository {
     // Paged: a short read past PostgREST's `max_rows` would let a pass read
     // another chapter's folder in without an error. (id) orders it totally.
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('chapter_drive_connections')
-          .select('id, folder_id')
+          .select('id, folder_id', withCount ? { count: 'exact' } : undefined)
           .neq('chapter_id', chapterId)
           .neq('status', 'disconnecting')
           .lt('created_at', connectedAt)

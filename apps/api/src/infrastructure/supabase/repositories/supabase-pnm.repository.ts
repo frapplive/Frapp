@@ -104,10 +104,13 @@ export class SupabasePnmRepository implements IPnmRepository {
     // A withdrawn registrant is off the list (ifc-recruitment.md: the
     // council stops seeing them). Paged: a big season passes the row cap.
     return fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('pnm_council_registrations')
-          .select(REGISTRATION_COLUMNS)
+          .select(
+            REGISTRATION_COLUMNS,
+            withCount ? { count: 'exact' } : undefined,
+          )
           .eq('council_id', councilId)
           .eq('term', term)
           .neq('status', 'withdrawn')
@@ -138,10 +141,10 @@ export class SupabasePnmRepository implements IPnmRepository {
 
   async findAllRegistrantIds(councilId: string): Promise<string[]> {
     const rows = await fetchAllPages(
-      (from, to) =>
+      (from, to, withCount) =>
         this.supabase
           .from('pnm_council_registrations')
-          .select('id, pnm_id')
+          .select('id, pnm_id', withCount ? { count: 'exact' } : undefined)
           .eq('council_id', councilId)
           .neq('status', 'withdrawn')
           .order('id', { ascending: true })
@@ -179,10 +182,13 @@ export class SupabasePnmRepository implements IPnmRepository {
     for (const chunk of chunkIds([...new Set(pnmIds)])) {
       rows.push(
         ...(await fetchAllPages(
-          (from, to) => {
+          (from, to, withCount) => {
             let query = this.supabase
               .from('pnm_interests')
-              .select(INTEREST_COLUMNS)
+              .select(
+                INTEREST_COLUMNS,
+                withCount ? { count: 'exact' } : undefined,
+              )
               .in('pnm_id', chunk)
               .in('chapter_id', chapterIds)
               .is('withdrawn_at', null);
