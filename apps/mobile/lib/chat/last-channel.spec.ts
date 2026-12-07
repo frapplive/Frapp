@@ -10,6 +10,7 @@ const {
   chatLaunchTaken,
   claimChatLaunch,
   claimNewFrappLaunch,
+  newFrappLaunchOpen,
   readRecentChannels,
   rememberRecentChannel,
   resetChatLaunchForTests,
@@ -87,6 +88,24 @@ describe("claimNewFrappLaunch (#7153)", () => {
   it("never jumps once the launch window has passed", () => {
     takeChatLaunch();
     expect(claimNewFrappLaunch(1_000 + 10_001)).toBe(false);
+  });
+
+  it("stands aside for a tap taken before the hand-off", () => {
+    // The push runtime takes a launching tap first, then the switch's read
+    // answers and launch is handed to the new Frapp.
+    standAsideForTap();
+    takeChatLaunch();
+    expect(newFrappLaunchOpen(2_000)).toBe(false);
+    expect(claimNewFrappLaunch(2_000)).toBe(false);
+  });
+
+  it("is open, for the tab's hold, only while the jump is owed", () => {
+    expect(newFrappLaunchOpen(2_000)).toBe(false);
+    takeChatLaunch();
+    expect(newFrappLaunchOpen(2_000)).toBe(true);
+    expect(newFrappLaunchOpen(1_000 + 10_001)).toBe(false);
+    claimNewFrappLaunch(2_000);
+    expect(newFrappLaunchOpen(2_000)).toBe(false);
   });
 
   it("stands aside for a tap, waiting or already taken", () => {

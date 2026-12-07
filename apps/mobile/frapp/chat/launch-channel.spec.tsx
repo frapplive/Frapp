@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   chapterId: "ch-1" as string | null,
   channels: {
     isSuccess: false,
+    isError: false,
     data: undefined as unknown,
   },
   stored: null as string | null,
@@ -45,8 +46,9 @@ const CHANNELS = [
   { id: "old", name: "old", hidden: true },
 ];
 
+const held: boolean[] = [];
 function Probe({ open }: { open: (id: string) => void }) {
-  useNewFrappLaunchChannel(open);
+  held.push(useNewFrappLaunchChannel(open));
   return null;
 }
 
@@ -66,10 +68,11 @@ describe("the new Frapp's launch into the last channel", () => {
   const open = vi.fn();
   beforeEach(() => {
     open.mockReset();
+    held.length = 0;
     resetChatLaunchForTests();
     state.viewerId = "u-1";
     state.chapterId = "ch-1";
-    state.channels = { isSuccess: true, data: CHANNELS };
+    state.channels = { isSuccess: true, isError: false, data: CHANNELS };
     state.stored = "rush";
     state.tapPending = false;
     vi.mocked(AsyncStorage.getItem).mockImplementation(
@@ -100,16 +103,45 @@ describe("the new Frapp's launch into the last channel", () => {
     render();
     await settle();
     expect(open).not.toHaveBeenCalled();
+    expect(held).not.toContain(true);
+  });
+
+  it("holds the list behind its skeleton until the jump has opened", async () => {
+    takeChatLaunch();
+    render();
+    expect(held[0]).toBe(true);
+    await settle();
+    expect(open).toHaveBeenCalledWith("rush");
+    expect(held.at(-1)).toBe(false);
+  });
+
+  it("lets the list show when there is no channel to open", async () => {
+    takeChatLaunch();
+    state.stored = null;
+    render();
+    await settle();
+    expect(open).not.toHaveBeenCalled();
+    expect(held.at(-1)).toBe(false);
+  });
+
+  it("lets the list show at once when the list read fails", async () => {
+    takeChatLaunch();
+    state.channels = { isSuccess: false, isError: false, data: undefined };
+    render();
+    expect(held.at(-1)).toBe(true);
+    state.channels = { isSuccess: false, isError: true, data: undefined };
+    act(() => tree?.update(<Probe open={open} />));
+    expect(held.at(-1)).toBe(false);
   });
 
   it("waits for the list, then opens once, never again on a re-render", async () => {
     takeChatLaunch();
-    state.channels = { isSuccess: false, data: undefined };
+    state.channels = { isSuccess: false, isError: false, data: undefined };
     render();
     await settle();
     expect(open).not.toHaveBeenCalled();
 
-    state.channels = { isSuccess: true, data: CHANNELS };
+    state.channels = { isSuccess: true, isError: false, data: CHANNELS };
     act(() => tree?.update(<Probe open={open} />));
     await settle();
     expect(open).toHaveBeenCalledTimes(1);
@@ -139,6 +171,20 @@ describe("the new Frapp's launch into the last channel", () => {
     takeChatLaunch();
     state.tapPending = true;
     render();
+    expect(held[0]).toBe(false);
+    await settle();
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it("spends the jump when the list answers while the tab is out of focus", async () => {
+    takeChatLaunch();
+    state.channels = { isSuccess: false, isError: false, data: undefined };
+    render();
+    act(() => __blur());
+    state.channels = { isSuccess: true, isError: false, data: CHANNELS };
+    act(() => tree?.update(<Probe open={open} />));
+    // Back before the read would have answered: nothing opens.
+    act(() => __refocus());
     await settle();
     expect(open).not.toHaveBeenCalled();
   });

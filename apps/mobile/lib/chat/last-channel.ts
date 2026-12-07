@@ -1,7 +1,10 @@
+import { useCallback, useEffect, useRef } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useFocusEffect } from "expo-router";
 import {
   lastChannelStorageKey,
   parseRecentChannels,
+  useActiveChapterId,
   recentChannelsStorageKey,
   withRecentChannel,
 } from "@repo/hooks";
@@ -42,6 +45,33 @@ export function writeLastChannel(
   AsyncStorage.setItem(key(userId, chapterId), channelId).catch(() => {
     /* Best-effort: the next launch opens on the channel list instead. */
   });
+}
+
+/**
+ * Keeps an open conversation as the member's last channel each time it comes
+ * into view, in either Frapp. On focus and on a switch to another channel,
+ * never on a chapter switch: a chapter switch with a conversation in front
+ * (a notification from another chapter) would otherwise save the outgoing
+ * chapter's channel under the incoming chapter's key, and the next launch
+ * there would find no channel to open. The chapter is read when the write
+ * happens.
+ */
+export function useKeepLastChannel(
+  viewerId: string | null,
+  channelId: string | null,
+): void {
+  const chapterId = useActiveChapterId();
+  const chapterRef = useRef(chapterId);
+  useEffect(() => {
+    chapterRef.current = chapterId;
+  }, [chapterId]);
+  useFocusEffect(
+    useCallback(() => {
+      if (channelId && viewerId) {
+        writeLastChannel(viewerId, chapterRef.current, channelId);
+      }
+    }, [viewerId, channelId]),
+  );
 }
 
 function recentKey(userId: string, chapterId: string | null): string {
@@ -115,11 +145,14 @@ let launchSettled = false;
 let launchTaken = false;
 // Launch went to the new Frapp, whose Chat tab still owes the jump.
 let newFrappLaunchOwed = false;
+// A notification tap decided where this launch goes. Only a fresh process
+// clears it, so a hand-off to the new Frapp after the tap can't undo it.
+let launchTapped = false;
 
 /**
- * Called by anything else that decides where launch goes: a notification tap
- * (`use-push-runtime.ts`) opens its own target, and the member leaving chat
- * home has chosen somewhere else. The last channel must not open on top.
+ * Called when the member leaves chat home: they have chosen somewhere else,
+ * and the last channel must not open on top. A notification tap goes through
+ * `standAsideForTap`, which also stops the new Frapp's jump.
  */
 export function settleChatLaunch(): void {
   launchSettled = true;
@@ -131,6 +164,7 @@ export function settleChatLaunch(): void {
  */
 export function standAsideForTap(): void {
   launchSettled = true;
+  launchTapped = true;
   newFrappLaunchOwed = false;
 }
 
@@ -155,14 +189,31 @@ export function takeChatLaunch(): void {
 /**
  * Whether the new Frapp's Chat tab may make the launch jump that
  * `takeChatLaunch` handed it. Claims it on `true`, so it happens at most
- * once, and only inside the launch window, with no tap waiting to be taken.
- * The tab spends it with `false` when it loses focus first.
+ * once, and only inside the launch window, with no tap waiting or taken: a
+ * tap the push runtime took before the hand-off still wins. Focus is the
+ * caller's to check: a tab that claims it while out of focus drops it.
  */
 export function claimNewFrappLaunch(now: number = Date.now()): boolean {
   if (!newFrappLaunchOwed) return false;
   newFrappLaunchOwed = false;
+  if (launchTapped) return false;
   if (now - launchStartedAt > LAUNCH_WINDOW_MS) return false;
   return !hasLaunchNotificationTap();
+}
+
+/**
+ * Whether the new Frapp's jump may still happen, without claiming it. The
+ * Chat tab holds its list behind the skeleton while this is true, so the
+ * list never flashes before the last channel opens over it (owner,
+ * 2026-11-07), as chat home does with `chatLaunchOpen`.
+ */
+export function newFrappLaunchOpen(now: number = Date.now()): boolean {
+  return (
+    newFrappLaunchOwed &&
+    !launchTapped &&
+    now - launchStartedAt <= LAUNCH_WINDOW_MS &&
+    !hasLaunchNotificationTap()
+  );
 }
 
 /** Whether launch was taken from under a jump chat home had claimed. */
@@ -205,5 +256,6 @@ export function resetChatLaunchForTests(startedAt: number = Date.now()): void {
   launchSettled = false;
   launchTaken = false;
   newFrappLaunchOwed = false;
+  launchTapped = false;
   launchStartedAt = startedAt;
 }

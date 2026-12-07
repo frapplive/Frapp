@@ -30,7 +30,7 @@ export function ChatTab() {
   const { chapter, places } = useShellAccess();
   const memberships = useListChapters().data;
   const name = chapter?.name?.trim() || SHELL_WORDS.chat;
-  useNewFrappLaunchChannel((channelId) =>
+  const holding = useNewFrappLaunchChannel((channelId) =>
     open(channelPath(channelId, undefined, { landing: true })),
   );
   const door = chapterPageHasRows(
@@ -58,7 +58,10 @@ export function ChatTab() {
         />
       }
     >
-      <ChannelList onOpen={(channelId) => open(channelPath(channelId))} />
+      <ChannelList
+        holding={holding}
+        onOpen={(channelId) => open(channelPath(channelId))}
+      />
     </Screen>
   );
 }

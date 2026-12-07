@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import {
   NavigationContext,
   NavigationRouteContext,
@@ -33,7 +33,6 @@ import type { ChatMessage } from "@repo/chat-core/types";
 import {
   conversationTitle,
   resolveAuthorLabel,
-  useActiveChapterId,
   useChannelMembers,
   useConversationOpenMark,
   useConversationReadCursor,
@@ -58,7 +57,7 @@ import {
 import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
-import { writeLastChannel } from "@/lib/chat/last-channel";
+import { useKeepLastChannel } from "@/lib/chat/last-channel";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -160,14 +159,9 @@ export function ChannelScreen({
   const router = useRouter();
   const { channel, channels } = useScreenChannel(channelId);
   const viewerId = useViewerUserId();
-  const chapterId = useActiveChapterId();
   // The channel the next launch opens, in either Frapp (#7153): on focus, as
   // today's thread keeps it (`lib/chat/last-channel.ts`).
-  useFocusEffect(
-    useCallback(() => {
-      if (viewerId) writeLastChannel(viewerId, chapterId, channelId);
-    }, [viewerId, chapterId, channelId]),
-  );
+  useKeepLastChannel(viewerId, channelId);
   const { byId } = useMemberDisplayNames();
   const direct = channel !== null && isDirectChannel(channel);
   // A direct conversation goes by the name Messages shows it by.
