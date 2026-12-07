@@ -674,6 +674,39 @@ describe("first-screen batching", () => {
     }
   });
 
+  it("sends the reads on their routes when the bootstrap's body never finishes (#4457)", async () => {
+    vi.useFakeTimers();
+    try {
+      // The headers came; the connection dropped while the body downloaded.
+      // On the phone (`expo/fetch`) that read never settles, and the abort
+      // doesn't settle it either, so only the batch's own timer ends it.
+      const stalledBody = {
+        ok: true,
+        status: 200,
+        json: () => new Promise<never>(() => undefined),
+      } as unknown as Response;
+      const fetchMock = stubFetch(() => stalledBody);
+      const api = client({ token: "token-dropped-body" });
+
+      const reads = Promise.all([
+        api.GET("/v1/users/me"),
+        api.GET("/v1/settings"),
+      ]);
+      await vi.advanceTimersByTimeAsync(FIRST_SCREEN_BATCH_TIMEOUT_MS + 50);
+      const [me, settings] = await reads;
+
+      expect(me.data).toEqual({ route: "/v1/users/me" });
+      expect(settings.data).toEqual({ route: "/v1/settings" });
+      expect(urlsOf(fetchMock).map((u) => u.split("?")[0])).toEqual([
+        "/v1/bootstrap",
+        "/v1/users/me",
+        "/v1/settings",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("is off unless the client asks for it", async () => {
     const fetchMock = stubFetch(() => json({}));
     const api = createFrappClient({ baseUrl: BASE });

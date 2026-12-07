@@ -378,21 +378,35 @@ export function createFirstScreenBatchMiddleware(options?: {
       headers.set(REQUEST_ID_HEADER, mintRequestId());
       const doFetch = options?.fetch ?? globalThis.fetch;
       // A controller and a timer, not `AbortSignal.timeout`, which React
-      // Native's runtime may not have.
+      // Native's runtime may not have. The timer also rejects by itself, and
+      // the body read races it, as `fetchWithTimeout` in `client.ts` does:
+      // on the phone (`expo/fetch`, checked at expo 57.0.13) the abort never
+      // settles a `json()` that is waiting on a body whose connection dropped
+      // after the headers, so without the race the first screen's reads
+      // would wait for good instead of going to their routes (#4457).
       const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(),
-        FIRST_SCREEN_BATCH_TIMEOUT_MS,
-      );
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timedOut = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error("first-screen bootstrap timed out"));
+        }, FIRST_SCREEN_BATCH_TIMEOUT_MS);
+      });
       let response: Response;
       try {
-        response = await doFetch(url.toString(), {
-          method: "GET",
-          headers,
-          signal: controller.signal,
-        });
+        response = await Promise.race([
+          doFetch(url.toString(), {
+            method: "GET",
+            headers,
+            signal: controller.signal,
+          }),
+          timedOut,
+        ]);
         if (response.ok) {
-          const parsed: unknown = await response.json();
+          const parsed: unknown = await Promise.race([
+            response.json(),
+            timedOut,
+          ]);
           if (parsed && typeof parsed === "object") {
             body = parsed as Record<string, unknown>;
           }

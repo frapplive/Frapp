@@ -347,6 +347,31 @@ describe("createQueryErrorReporter", () => {
       expect(h.reports).toHaveLength(roots.length);
     });
 
+    // A drop after the headers, while the body downloads, never rejects the
+    // body read in expo 57.0.13: the native `text()` waits for a body that
+    // will not complete. `@repo/api-sdk`'s `fetchWithTimeout` races that read,
+    // so the query fails with its `RequestTimeoutError`, a `TypeError`
+    // subclass that keeps the name (#4457).
+    class RequestTimeoutError extends TypeError {
+      constructor() {
+        super("Network request timed out");
+      }
+    }
+
+    it("files a drop while the body downloads as the SDK's timeout, one network issue (#4457)", () => {
+      const h = harness();
+      for (const root of ["user", "tasks", "points"]) {
+        h.query(new RequestTimeoutError(), [root, CHAPTER_ID]);
+      }
+      expect(h.reports).toHaveLength(3);
+      expect(new Set(h.reports.map((r) => r.fingerprint.join(" ")))).toEqual(
+        new Set(["react-query query network"]),
+      );
+      expect(h.reports.every((r) => r.tags.query_failure === "network")).toBe(
+        true,
+      );
+    });
+
     it("keeps an Error named otherwise with that prefix an exception", () => {
       const h = harness();
       const error = new TypeError("fetch failed: something");
