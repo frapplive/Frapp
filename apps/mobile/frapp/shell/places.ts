@@ -1,3 +1,4 @@
+import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
@@ -154,10 +155,18 @@ export function channelPinnedPath(channelId: string): string {
 /** The address's name for which plus form opens, beside `channel`. */
 export const CREATE_KIND_PARAM = "kind";
 
+/** Whether an address's `kind` names one of the plus's forms. */
+export function isCreateKind(
+  kind: string | null | undefined,
+): kind is CreateKind {
+  return (PLUS_MENU_CREATE_ROWS as readonly string[]).includes(kind ?? "");
+}
+
 /**
- * The path of one plus form, `/x/channel-create?channel=<id>&kind=poll`
- * (#7037): a form with several sections to fill in is a pushed screen, not
- * a sheet (`frapp-ui.md` § Sheet).
+ * The path of one plus form,
+ * `/x/channel-create?channel=<id>&kind=poll|event|task` (#7037, #7090): a
+ * form with several sections to fill in is a pushed screen, not a sheet
+ * (`frapp-ui.md` § Sheet).
  */
 export function createPath(channelId: string, kind: CreateKind): string {
   return `${SHELL_PATHS.channelCreate}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}&${CREATE_KIND_PARAM}=${encodeURIComponent(kind)}`;

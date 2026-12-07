@@ -150,14 +150,18 @@ function attachOf(over: Partial<ComposerAttach> = {}): ComposerAttach {
   };
 }
 
-/** The plus's forms as the channel screen hands them (4g2): Poll, ready. */
+/** The plus's forms as the channel screen hands them (4g3): Poll, Event and Task, ready. */
 function createOf(
   over: Partial<NonNullable<ComposerAttach["create"]>> = {},
 ): NonNullable<ComposerAttach["create"]> {
   return {
     context: {
-      rows: ["poll"],
-      forms: [{ command: "poll", roleAllows: true }],
+      rows: ["poll", "event", "task"],
+      forms: [
+        { command: "poll", roleAllows: true },
+        { command: "event", roleAllows: true },
+        { command: "task", roleAllows: true },
+      ],
       moduleStatus: "ready",
       isModuleEnabled: () => true,
       offline: false,
@@ -311,7 +315,7 @@ describe("the composer's plus on the phone", () => {
     expect(byLabel(COMPOSER_WORDS.add)).toHaveLength(0);
   });
 
-  it("lists Poll after GIF, in web's order and words, and opens its form (4g2)", async () => {
+  it("lists Poll, Event and Task after GIF, in web's order and words, and opens each form (4g2, 4g3)", async () => {
     const create = createOf();
     await draw({ attach: attachOf({ create }) });
     await press(COMPOSER_WORDS.add);
@@ -319,9 +323,27 @@ describe("the composer's plus on the phone", () => {
       COMPOSER_WORDS.photo,
       COMPOSER_WORDS.gif,
       "Poll",
+      "Event",
+      "Task",
     ]);
-    await press("Poll");
-    expect(create.onOpen).toHaveBeenCalledWith("poll");
+    await press("Event");
+    expect(create.onOpen).toHaveBeenCalledWith("event");
+    await press(COMPOSER_WORDS.add);
+    await press("Task");
+    expect(create.onOpen).toHaveBeenCalledWith("task");
+  });
+
+  it("greys Event and Task offline, where a poll still queues (4g3)", async () => {
+    const create = createOf({
+      context: { ...createOf().context, offline: true },
+    });
+    await draw({ attach: attachOf({ create }) });
+    await press(COMPOSER_WORDS.add);
+    expect(menuRows()).toContain("Poll");
+    expect(menuRows()).toContain("Event. Reconnect first");
+    expect(menuRows()).toContain("Task. Reconnect first");
+    await press("Event. Reconnect first");
+    expect(create.onOpen).not.toHaveBeenCalled();
   });
 
   it("marks Poll Draft while its form keeps one", async () => {
@@ -351,19 +373,27 @@ describe("the composer's plus on the phone", () => {
     expect(menuRows()).toContain("Poll. Send the photo first");
   });
 
-  it("leaves Poll out for a role that can't make one", async () => {
+  it("leaves a form out for a role that can't make one", async () => {
     await draw({
       attach: attachOf({
         create: createOf({
           context: {
             ...createOf().context,
-            forms: [{ command: "poll", roleAllows: false }],
+            forms: [
+              { command: "poll", roleAllows: false },
+              { command: "event", roleAllows: true },
+              { command: "task", roleAllows: false },
+            ],
           },
         }),
       }),
     });
     await press(COMPOSER_WORDS.add);
-    expect(menuRows()).toEqual([COMPOSER_WORDS.photo, COMPOSER_WORDS.gif]);
+    expect(menuRows()).toEqual([
+      COMPOSER_WORDS.photo,
+      COMPOSER_WORDS.gif,
+      "Event",
+    ]);
   });
 
   it("opens the GIF sheet straight from the plus where a GIF is all it holds (a thread's reply)", async () => {
@@ -513,13 +543,13 @@ describe("what the plus adds (useComposerAttach)", () => {
     expect(attach.create).toBeNull();
   });
 
-  it("offers Poll alone for now, by the role, the modules and the connection (4g2)", async () => {
+  it("offers Poll, Event and Task, by the role, the modules and the connection (4g3)", async () => {
     const openCreate = vi.fn();
     await act(async () => {
       tree = create(<Probe chat={chatOf()} openCreate={openCreate} />);
     });
     const made = seen!.create!;
-    expect(made.context.rows).toEqual(["poll"]);
+    expect(made.context.rows).toEqual(["poll", "event", "task"]);
     expect(made.context.forms).toContainEqual({
       command: "poll",
       roleAllows: true,

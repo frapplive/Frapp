@@ -11,13 +11,17 @@ import { taskKeys } from "./use-tasks";
  *
  * `/task`, `/hours log`, `/points` and the composer's + menu forms write
  * through chat-core's `apiClient.POST`, so those hooks' `onSuccess` never runs
- * for them and the page beside chat kept its old list (#3912). `/event` is
- * left out: the Events page already refetches on every `events` insert over
- * Realtime (`useRealtimeTable` in `events-page.tsx`). `/rush` is too: web has
- * no candidate list to go stale, only per-card detail queries.
+ * for them and the page beside chat kept its old list (#3912). `/event`
+ * refreshes the calendar's lists (`eventsQueryKey`'s `["events"]`) since
+ * #7090: web's Events page also refetches on every `events` insert over
+ * Realtime (`useRealtimeTable` in `events-page.tsx`), but the phone listens
+ * for none, so its Events and Calendar kept the old list after the new
+ * plus's Event. On web it costs one refetch. `/rush` is left out: web has no
+ * candidate list to go stale, only per-card detail queries.
  */
 const RECORD_QUERY_PREFIX = {
   task: taskKeys.all,
+  event: ["events"],
   hours: ["service-entries"],
   points: ["points"],
 } as const satisfies Record<string, readonly unknown[]>;

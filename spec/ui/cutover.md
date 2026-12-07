@@ -502,7 +502,7 @@ thread summary opens the thread, the channel's title opens its details, with its
 them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
-#7037: Poll so far) over the conversation, New message (`/x/new-message`, #6989) from the pencil
+#7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, and #6720 adds Appearance
 (`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
