@@ -31,9 +31,11 @@ interface LinkUndo {
  * Links list holds the rows since #5779 (`components/chat/message-list-sheet.tsx`);
  * Activity held them before.
  *
- * Owned by the screen, not the sheet: each write takes the row off the list
- * at once, which closes its sheet, and the "Undo" bar that follows (the task
- * board's, for the same few seconds) has to outlive the sheet. The screen
+ * Owned by the screen, not the sheet: the channel closes the sheet and its
+ * list as a write starts (`use-channel-link-sheet.tsx`), and the "Undo" bar
+ * that follows (the task board's, for the same few seconds) has to outlive
+ * both. A remove takes the row off at once; Done, Hide, Not done and Unhide
+ * mark it in place (#5809), and each Undo puts back the row's own mark. The screen
  * draws `undo` as an `UndoBar` while it is set. A write that fails puts the
  * row back and says so; each re-reads Activity itself as it settles
  * (`useLinkWrite`).
@@ -92,20 +94,28 @@ export function useLinkActions(
     return send;
   }
 
+  // What puts a row's own mark back, for the Undo of a write that changed it.
+  const markOf = (row: LinkRow): Write =>
+    row.link.state === "hidden"
+      ? hide
+      : row.link.state === "done"
+        ? markDone
+        : clearState;
+
   const linkActions: LinkSheetActions = {
     canRemove: can("channels:manage", permissions.data?.permissions ?? []),
     open: (row) => void openMessageLink(row.link.url),
-    done: act(markDone, "Marked done", clearState, "Couldn't mark it done"),
-    hide: act(hide, "Hidden", clearState, "Couldn't hide it"),
+    done: (row) =>
+      act(markDone, "Marked done", markOf(row), "Couldn't mark it done")(row),
+    hide: (row) => act(hide, "Hidden", markOf(row), "Couldn't hide it")(row),
     remove: act(remove, "Removed for everyone", restore, "Couldn't remove it"),
     // Undo puts back the mark it cleared.
     clear: (row) => {
-      const mark = row.link.state;
-      if (!mark) return;
+      if (!row.link.state) return;
       act(
         clearState,
-        mark === "hidden" ? "Unhidden" : "Not done",
-        mark === "hidden" ? hide : markDone,
+        row.link.state === "hidden" ? "Unhidden" : "Not done",
+        markOf(row),
         "Couldn't change it",
       )(row);
     },

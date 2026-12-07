@@ -6823,7 +6823,7 @@ export interface paths {
         };
         /**
          * List the sign-up links posted in one channel
-         * @description A channel’s own Links list (#5809, `spec/behavior/activity.md` § Links): every sign-up link still showing in the channel, newest first, at most 100, whatever its age. Unlike Activity’s `links`, it keeps the caller’s own links, the ones they marked Done or Hidden (with `state`), and links in a channel an officer left out of Activity. It leaves out links an officer removed and links from members the caller blocked. `unread` is always false and `snoozed_until` always null here: those are Activity’s, so a client takes a row’s dot from `GET /v1/activity`. 404 for a channel the caller can’t read, as for one that doesn’t exist.
+         * @description A channel’s own Links list (#5809, `spec/behavior/activity.md` § Links): every sign-up link still showing in the channel, newest first, at most 100, with no 30-day window (the index holds messages from about 2026-10-12 on). Unlike Activity’s `links`, it keeps the caller’s own links, the ones they marked Done or Hidden (with `state`), and links in a channel an officer left out of Activity. It leaves out links an officer removed and links from members the caller blocked. `unread` is always false and `snoozed_until` always null here: those are Activity’s, so a client takes a row’s dot from `GET /v1/activity`. 404 for a channel the caller can’t read, as for one that doesn’t exist.
          */
         get: operations["ActivityController_listChannelLinks_v1"];
         put?: never;

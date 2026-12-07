@@ -40,8 +40,9 @@ const ROW_CLASS = cn(
  */
 export function ChannelLinksPanel({ channelId }: { channelId: string }) {
   const links = useChannelLinks(channelId);
-  // Only the copy already kept, for the dots: no read of the whole page.
-  const activity = useActivity({ enabled: false });
+  // For the dots: the copy the sidebar or tab badge keeps (`inFront: false`),
+  // read only when there is none or it has gone stale, never on every open.
+  const activity = useActivity({ inFront: false });
   const now = useNowDate();
   const permissions = useMyPermissions();
   const canRemove = can("channels:manage", permissions.data?.permissions);

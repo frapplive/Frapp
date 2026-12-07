@@ -136,6 +136,37 @@ describe("useLinkActions", () => {
     },
   );
 
+  it.each([
+    ["clear", "done", "Not done", "clear", "done"],
+    ["clear", "hidden", "Unhidden", "clear", "hidden"],
+    ["done", "hidden", "Marked done", "done", "hidden"],
+    ["hide", "done", "Hidden", "hidden", "done"],
+  ] as const)(
+    "%s on a row marked %s says %s, and its Undo puts the mark back (#5809)",
+    async (action, state, message, write, putBack) => {
+      const result = render();
+      await act(async () => {
+        result().linkActions[action](link({ state }));
+      });
+      expect(links[write]).toHaveBeenCalledWith("l1");
+      expect(result().undo?.message).toBe(message);
+      await act(async () => {
+        result().undo!.run();
+      });
+      expect(links[putBack]).toHaveBeenCalledWith("l1");
+      expect(links.clear).toHaveBeenCalledTimes(write === "clear" ? 1 : 0);
+    },
+  );
+
+  it("writes nothing to clear a row with no mark", async () => {
+    const result = render();
+    await act(async () => {
+      result().linkActions.clear(link());
+    });
+    expect(links.clear).not.toHaveBeenCalled();
+    expect(result().undo).toBeNull();
+  });
+
   it("lets the Undo window run out", async () => {
     vi.useFakeTimers();
     const result = render();

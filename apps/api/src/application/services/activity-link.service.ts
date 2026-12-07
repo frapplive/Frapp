@@ -97,13 +97,14 @@ export interface ChannelLink extends ActivityLink {
 
 /**
  * Links on Activity (#3897, `spec/behavior/activity.md` § Links): the read
- * behind the Links section, each member's Done and Hide, and an officer's
- * remove for everyone.
+ * behind Activity's `links`, a channel's own Links list (#5809), each
+ * member's Done and Hide, and an officer's remove for everyone.
  *
- * The channel access rule is chat's own: a link is listed only from a channel
- * in the caller's chat channel list (`ChatService.getChannels`, passed in as
- * {@link ChatReads}), and a state is set only on a link whose channel
- * {@link ChannelAccessService.assertChannelAccess} lets them read. The index
+ * The channel access rule is chat's own, by two doors. Activity's list takes
+ * a link only from a channel in the caller's chat channel list
+ * (`ChatService.getChannels`, passed in as {@link ChatReads}). A channel's own
+ * list, and every state write, needs the channel to pass
+ * {@link ChannelAccessService.assertChannelAccess} for a read. The index
  * itself is written by database triggers on `chat_messages`, never here.
  */
 @Injectable()
@@ -165,23 +166,7 @@ export class ActivityLinkService {
     );
     return listed.flatMap((link) => {
       const channel = feeding.get(link.channel_id);
-      if (!channel) return [];
-      return {
-        id: link.id,
-        url: link.url,
-        host: link.host,
-        title: link.title ?? null,
-        message_id: link.message_id,
-        thread_root_id: link.thread_root_id ?? null,
-        channel_id: link.channel_id,
-        channel_name: channel.name,
-        channel_type: channel.type,
-        posted_by: link.posted_by,
-        posted_by_name: link.posted_by ? (names.get(link.posted_by) ?? '') : '',
-        posted_at: link.posted_at,
-        unread: false,
-        snoozed_until: null,
-      };
+      return channel ? [toActivityLink(link, channel, names)] : [];
     });
   }
 
@@ -189,8 +174,9 @@ export class ActivityLinkService {
    * One channel's Links (#5809, `spec/behavior/activity.md` § Links): every
    * link still showing in it, newest first, at most {@link CHANNEL_LINK_LIMIT}.
    * Unlike {@link listFor}, which is a to-do list, it keeps the caller's own
-   * links, the ones they marked Done or Hidden (with that state), links of any
-   * age, and links in a channel left out of Activity; it still leaves out
+   * links, the ones they marked Done or Hidden (with that state), links older
+   * than Activity's 30 days (back to when the index began, about 2026-10-12; older
+   * messages were never indexed), and links in a channel left out of Activity; it still leaves out
    * links an officer removed and links from members the caller blocked, as
    * chat masks their messages. A channel the caller can't read answers as
    * missing, as chat's own reads do.
@@ -222,28 +208,10 @@ export class ActivityLinkService {
       ),
     ]);
     const stateOf = new Map(states.map((row) => [row.link_id, row.state]));
-    return listed.map((link) => {
-      const state = stateOf.get(link.id) ?? null;
-      return {
-        id: link.id,
-        url: link.url,
-        host: link.host,
-        title: link.title ?? null,
-        message_id: link.message_id,
-        thread_root_id: link.thread_root_id ?? null,
-        channel_id: link.channel_id,
-        channel_name: channel.name,
-        channel_type: channel.type,
-        posted_by: link.posted_by,
-        posted_by_name: link.posted_by ? (names.get(link.posted_by) ?? '') : '',
-        posted_at: link.posted_at,
-        // Unread and snoozes are Activity's (`ActivityService`); a client
-        // takes a row's dot from Activity's own read.
-        unread: false,
-        snoozed_until: null,
-        state,
-      };
-    });
+    return listed.map((link) => ({
+      ...toActivityLink(link, channel, names),
+      state: stateOf.get(link.id) ?? null,
+    }));
   }
 
   /** Marks a link Done or Hidden for the caller. Idempotent. */
@@ -294,6 +262,7 @@ export class ActivityLinkService {
     chapterId: string,
     userId: string,
     channelId: string,
+    missing = 'Channel not found',
   ): Promise<ChatChannel> {
     try {
       return await this.channelAccess.assertChannelAccess(
@@ -303,8 +272,11 @@ export class ActivityLinkService {
         'read',
       );
     } catch (error) {
-      if (error instanceof ForbiddenException) {
-        throw new NotFoundException('Channel not found');
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof NotFoundException
+      ) {
+        throw new NotFoundException(missing);
       }
       throw error;
     }
@@ -322,22 +294,38 @@ export class ActivityLinkService {
   ): Promise<ChatMessageLink> {
     const link = await this.linkRepo.findById(chapterId, linkId);
     if (!link) throw new NotFoundException('Link not found');
-    try {
-      await this.channelAccess.assertChannelAccess(
-        link.channel_id,
-        chapterId,
-        userId,
-        'read',
-      );
-    } catch (error) {
-      if (
-        error instanceof ForbiddenException ||
-        error instanceof NotFoundException
-      ) {
-        throw new NotFoundException('Link not found');
-      }
-      throw error;
-    }
+    await this.readableChannel(
+      chapterId,
+      userId,
+      link.channel_id,
+      'Link not found',
+    );
     return link;
   }
+}
+
+/** A stored link as a row, in the channel it was posted in. */
+function toActivityLink(
+  link: ChatMessageLink,
+  channel: Pick<ChatChannel, 'name' | 'type'>,
+  names: Map<string, string>,
+): ActivityLink {
+  return {
+    id: link.id,
+    url: link.url,
+    host: link.host,
+    title: link.title ?? null,
+    message_id: link.message_id,
+    thread_root_id: link.thread_root_id ?? null,
+    channel_id: link.channel_id,
+    channel_name: channel.name,
+    channel_type: channel.type,
+    posted_by: link.posted_by,
+    posted_by_name: link.posted_by ? (names.get(link.posted_by) ?? '') : '',
+    posted_at: link.posted_at,
+    // Unread and snoozes are `ActivityService`'s, which reads every
+    // section's at once; a channel's list takes its dots from Activity's.
+    unread: false,
+    snoozed_until: null,
+  };
 }

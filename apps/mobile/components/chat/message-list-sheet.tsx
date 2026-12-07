@@ -317,8 +317,9 @@ function LinkRows({
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const links = useChannelLinks(channelId);
-  // Only the copy already kept, for the dots: no read of the whole page.
-  const activity = useActivity({ enabled: false });
+  // For the dots: the copy the sidebar or tab badge keeps (`inFront: false`),
+  // read only when there is none or it has gone stale, never on every open.
+  const activity = useActivity({ inFront: false });
   const now = useNowDate();
   const faceFor = useActivityFaces();
   // Opening a row from here reads it, as opening it from Activity did.

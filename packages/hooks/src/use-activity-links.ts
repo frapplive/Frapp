@@ -34,6 +34,9 @@ export function useChannelLinks(
       if (error) throw error;
       return data ?? [];
     },
+    // Fresh only while it is open: a link posted, removed or marked from
+    // another device shows on the next open, as the read it replaced did.
+    staleTime: 0,
     enabled: !!chapterId && !!channelId && (options.enabled ?? true),
   });
 }
@@ -91,6 +94,12 @@ function useLinkWrite(
   name: string,
   write: (id: string) => Promise<void>,
   drops: boolean,
+  /**
+   * What the write does to a row of a channel's own Links list (#5809),
+   * which keeps marked rows: null takes it off (a remove), a state marks it.
+   * Absent, the list waits for its re-read (a restore).
+   */
+  inChannel?: { state: ChannelLink["state"] } | null,
 ) {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
@@ -100,7 +109,22 @@ function useLinkWrite(
     mutationKey: ["activity-link-write", name],
     mutationFn: write,
     onMutate: async (id: string) => {
-      if (!drops || !chapterId) return null;
+      if (!chapterId) return null;
+      if (inChannel !== undefined) {
+        const channelKey = channelLinkKeys.chapter(chapterId);
+        await queryClient.cancelQueries({ queryKey: channelKey });
+        queryClient.setQueriesData<ChannelLink[]>(
+          { queryKey: channelKey },
+          (links) =>
+            links &&
+            (inChannel === null
+              ? links.filter((link) => link.id !== id)
+              : links.map((link) =>
+                  link.id === id ? { ...link, state: inChannel.state } : link,
+                )),
+        );
+      }
+      if (!drops) return null;
       const queryKey = activityKeys.chapter(chapterId);
       // A read already in flight has not seen this write; landing after the
       // drop it would bring the row back.
@@ -150,6 +174,7 @@ export function useSetActivityLinkState(state: "done" | "hidden") {
       if (error) throw error;
     },
     true,
+    { state },
   );
 }
 
@@ -165,6 +190,7 @@ export function useClearActivityLinkState() {
       if (error) throw error;
     },
     false,
+    { state: null },
   );
 }
 
@@ -180,6 +206,7 @@ export function useRemoveActivityLink() {
       if (error) throw error;
     },
     true,
+    null,
   );
 }
 

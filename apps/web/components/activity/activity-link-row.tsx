@@ -50,10 +50,12 @@ export interface ActivityLinkActions {
 }
 
 /**
- * The link writes with their toasts. Called by the page, not the row: each
- * write takes the row off the list at once (optimistically), which unmounts
+ * The link writes with their toasts. Called by the panel, not the row: a
+ * remove takes the row off the list at once (optimistically), which unmounts
  * it, and a write's callbacks die with the component that started it, so
- * the "Marked done · Undo" toast has to come from something that stays.
+ * the "Removed for everyone · Undo" toast has to come from something that
+ * stays. Done and Hide mark the row in place (#5809). Each Undo puts back
+ * the row as it was, mark included: Done on a hidden row undoes to Hidden.
  */
 export function useActivityLinkActions(): ActivityLinkActions {
   const { toast } = useToast();
@@ -101,17 +103,25 @@ export function useActivityLinkActions(): ActivityLinkActions {
       failed(failure),
     );
 
+  // What puts a row's own mark back, for the Undo of a write that changed it.
+  const markOf = (row: LinkRow): Write =>
+    row.link.state === "hidden"
+      ? hide
+      : row.link.state === "done"
+        ? markDone
+        : clearState;
+
   return {
     done: (row) =>
       act(
         markDone,
         row,
         "Marked done",
-        clearState,
+        markOf(row),
         "Couldn't mark the link done",
       ),
     hide: (row) =>
-      act(hide, row, "Hidden", clearState, "Couldn't hide the link"),
+      act(hide, row, "Hidden", markOf(row), "Couldn't hide the link"),
     remove: (row) =>
       act(
         remove,
@@ -128,7 +138,7 @@ export function useActivityLinkActions(): ActivityLinkActions {
             clearState,
             row,
             "Not done",
-            markDone,
+            markOf(row),
             "Couldn't change the link",
           ),
   };

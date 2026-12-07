@@ -1,1 +1,1 @@
-A channel's Links now lists every sign-up link posted there, including your own and ones you marked Done.
+A channel's Links now lists your own sign-up links and ones you marked Done or Hidden, marked as such.

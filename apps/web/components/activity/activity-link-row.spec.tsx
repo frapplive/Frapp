@@ -113,6 +113,43 @@ describe("ActivityLinkRow", () => {
     );
   });
 
+  it("unhides a hidden row from its menu, with Undo that hides it again (#5809)", async () => {
+    const user = userEvent.setup();
+    draw(false, { state: "hidden" });
+
+    await user.click(
+      screen.getByRole("button", { name: "More for Google Form" }),
+    );
+    await user.click(await screen.findByRole("menuitem", { name: "Unhide" }));
+
+    expect(writes.clear).toHaveBeenCalledWith("l1");
+    expect(writes.hidden).not.toHaveBeenCalled();
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Unhidden" }),
+      ),
+    );
+    render(<>{undoFromToast()}</>);
+    await user.click(screen.getByText("Undo"));
+    expect(writes.hidden).toHaveBeenCalledWith("l1");
+  });
+
+  it("puts a hidden row's mark back when Done on it is undone (#5809)", async () => {
+    const user = userEvent.setup();
+    draw(false, { state: "hidden" });
+
+    await user.click(screen.getByRole("button", { name: "Done: Google Form" }));
+    await waitFor(() =>
+      expect(mockToast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Marked done" }),
+      ),
+    );
+    render(<>{undoFromToast()}</>);
+    await user.click(screen.getByText("Undo"));
+    expect(writes.hidden).toHaveBeenCalledWith("l1");
+    expect(writes.clear).not.toHaveBeenCalled();
+  });
+
   it("draws a named link by its name, with its kind leading the detail (#4187)", () => {
     render(
       <Page

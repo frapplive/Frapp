@@ -682,7 +682,7 @@ What the read returns, and who sees which row, is [`../../behavior/activity.md`]
   The row's `⋯` menu (or a right-click off the link) holds **Hide: not chapter business**, **Open in chat** (the message it was posted in; a thread reply opens its thread scrolled to the reply, #4975), and, for a `channels:manage` holder, **Remove for everyone**.
   Each of Done, Hide and Remove takes the row away at once and toasts with **Undo**.
   Links are not on Activity and not in the nav count.
-- **Leave out of Activity** is a switch in the channel editor (Settings → Chat → Chat admin, `/settings?tab=chat&page=chat-admin&channel=<id>`, `channels:manage`), for a channel like #advertising whose links aren't chapter business.
+- **Leave out of Activity** is a switch in the channel editor (Settings → Chat → Chat admin, `/settings?tab=chat&page=chat-admin&channel=<id>`, `channels:manage`), for a channel like #advertising whose links aren't chapter business. Since #5809 its links are still listed in the channel's own Links, as every channel's are, but never carry an unread dot ([`activity.md` § Links](../../behavior/activity.md#links)).
   Direct messages are not listed there, so they never show it.
   The phone's Channel settings screen has the same switch (#6031).
 - **A section that could not be read is said** ("Couldn't load polls"), never drawn as empty.
