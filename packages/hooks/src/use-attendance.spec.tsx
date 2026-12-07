@@ -18,6 +18,7 @@ import {
   useMyAttendance,
   useUpdateAttendanceStatus,
   selectOwnAttendance,
+  type MintedCheckInTokenResponse,
 } from "./use-attendance";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
@@ -460,10 +461,15 @@ describe("useMintCheckInToken", () => {
       monotonic: AT.monotonic + ms,
       wall: AT.wall + ms,
     });
+    // `unknown`, and cast: a body the contract doesn't promise (no
+    // `rotatesInMs`, or not a number) still reaches here at runtime.
     const success = (rotatesInMs: unknown) => ({
       status: "success" as const,
       error: null,
-      data: { response: { ...MINTED, rotatesInMs }, requestedAt: AT },
+      data: {
+        response: { ...MINTED, rotatesInMs } as MintedCheckInTokenResponse,
+        requestedAt: AT,
+      },
     });
     const failed = (error: unknown) => ({
       ...success(20_000),

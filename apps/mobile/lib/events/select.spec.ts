@@ -6,6 +6,7 @@ import {
   withoutMeetingLists,
   selectMyAttendance,
   selectSeriesOccurrences,
+  selectMintedToken,
 } from "./select";
 
 function event(overrides: Record<string, unknown> = {}) {
@@ -211,5 +212,49 @@ describe("selectHostableEvent (#6144)", () => {
     ];
     expect(selectHostableEvent(rows, now)?.id).toBe("meeting");
     expect(selectHostableEvent(rows.slice(0, 2), now)).toBe(null);
+  });
+});
+
+describe("selectMintedToken", () => {
+  const requestedAt = { monotonic: 50_000, wall: 1_000_000 };
+  const body = {
+    token: "signed",
+    manualCode: "4KQ-88",
+    qrPayload: "https://app.frapp.live/check-in?event=evt-1&t=signed",
+    expiresAt: "2026-11-05T12:00:30.000Z",
+    rotatesInMs: 20_000,
+  };
+  type Result = NonNullable<Parameters<typeof selectMintedToken>[0]>;
+  /** A body the contract doesn't promise still reaches here from a 2xx. */
+  const result = (response: unknown): Result => ({
+    response: response as Result["response"],
+    requestedAt,
+  });
+
+  it("reads a whole answer", () => {
+    expect(selectMintedToken(result(body))).toEqual({
+      qrPayload: body.qrPayload,
+      manualCode: body.manualCode,
+      requestedAt,
+      rotatesInMs: 20_000,
+    });
+  });
+
+  it("draws nothing before an answer, or from an empty body", () => {
+    expect(selectMintedToken(undefined)).toBeNull();
+    expect(selectMintedToken(result(undefined))).toBeNull();
+  });
+
+  // Typed from the contract, but a 2xx can still arrive partial, and a QR of
+  // `undefined` encodes cleanly and scans to nothing: every field or nothing.
+  it.each([
+    ["no qrPayload", { ...body, qrPayload: undefined }],
+    ["an empty qrPayload", { ...body, qrPayload: "" }],
+    ["no manualCode", { ...body, manualCode: undefined }],
+    ["no rotatesInMs", { ...body, rotatesInMs: undefined }],
+    ["a rotatesInMs that isn't a number", { ...body, rotatesInMs: "20000" }],
+    ["a rotatesInMs of NaN", { ...body, rotatesInMs: Number.NaN }],
+  ])("draws nothing from a body with %s", (_label, response) => {
+    expect(selectMintedToken(result(response))).toBeNull();
   });
 });
