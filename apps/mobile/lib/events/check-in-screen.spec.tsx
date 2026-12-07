@@ -178,6 +178,17 @@ const state = vi.hoisted(() => ({
   },
   requestCamera: vi.fn(async () => undefined),
   getCamera: vi.fn(async () => undefined),
+  /** What `useEventInOtherChapter` finds (#4767): nothing, by default. */
+  otherChapter: {
+    chapter: null as null | { id: string; name: string },
+    pending: false,
+    failed: false,
+    retry: vi.fn(),
+    retrying: false,
+  },
+  selectChapter: vi.fn<(chapterId: string) => Promise<boolean>>(
+    async () => true,
+  ),
 }));
 
 vi.mock("expo-camera", () => ({
@@ -207,6 +218,14 @@ vi.mock("@repo/hooks", async (importOriginal) => {
           },
   };
 });
+
+vi.mock("@/lib/events/event-other-chapter", () => ({
+  useEventInOtherChapter: () => state.otherChapter,
+}));
+
+vi.mock("@/lib/select-chapter", () => ({
+  useSelectChapter: () => state.selectChapter,
+}));
 
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
@@ -286,6 +305,14 @@ beforeEach(() => {
   locate.mockImplementation(async () => located());
   state.warmFix = null;
   state.useEvent = null;
+  state.otherChapter = {
+    chapter: null,
+    pending: false,
+    failed: false,
+    retry: vi.fn(),
+    retrying: false,
+  };
+  state.selectChapter.mockClear();
   state.writeBlockedReason = null;
   state.openSettings.mockClear();
   state.enableNetworkProvider.mockReset();
@@ -710,6 +737,83 @@ describe("Check-in opened from the app, with no token", () => {
         .props.onPress(),
     );
     expect(refetch).toHaveBeenCalled();
+    act(() => tree.unmount());
+  });
+
+  /** The event's read in the active chapter, refused as not found. */
+  const notFound = () => ({
+    data: undefined,
+    isError: true,
+    error: { status: 404 },
+    isFetching: false,
+    refetch: vi.fn(),
+  });
+
+  it("offers to switch to the chapter a code is for (#4767)", async () => {
+    state.useEvent = notFound;
+    state.otherChapter.chapter = { id: "chapter-b", name: "Beta Chapter" };
+    const tree = render();
+    expect(screenText(tree)).toContain("This code is for Beta Chapter");
+    expect(screenText(tree)).not.toContain("Event didn't load");
+    await act(async () => {
+      tree.root
+        .find(
+          (node) => node.props.accessibilityLabel === "Switch to Beta Chapter",
+        )
+        .props.onPress();
+    });
+    expect(state.selectChapter).toHaveBeenCalledWith("chapter-b");
+    act(() => tree.unmount());
+  });
+
+  it("says when the switch didn't go through, and offers it again", async () => {
+    state.useEvent = notFound;
+    state.otherChapter.chapter = { id: "chapter-b", name: "Beta Chapter" };
+    state.selectChapter.mockResolvedValueOnce(false);
+    const tree = render();
+    await act(async () => {
+      tree.root
+        .find(
+          (node) => node.props.accessibilityLabel === "Switch to Beta Chapter",
+        )
+        .props.onPress();
+    });
+    expect(screenText(tree)).toContain("Couldn't switch to Beta Chapter");
+    act(() => tree.unmount());
+  });
+
+  it("says the event isn't in any chapter, with no retry that can't help", () => {
+    state.useEvent = notFound;
+    const tree = render();
+    expect(screenText(tree)).toContain("Event not found");
+    expect(
+      tree.root.findAll(
+        (node) => node.props.accessibilityLabel === "Try again",
+      ),
+    ).toHaveLength(0);
+    act(() => tree.unmount());
+  });
+
+  it("waits for the search of the other chapters before saying anything", () => {
+    state.useEvent = notFound;
+    state.otherChapter.pending = true;
+    const tree = render();
+    expect(screenText(tree)).not.toContain("Event not found");
+    expect(screenText(tree)).not.toContain("Event didn't load");
+    act(() => tree.unmount());
+  });
+
+  it("offers the search again when it failed, rather than saying not found", () => {
+    state.useEvent = notFound;
+    state.otherChapter.failed = true;
+    const tree = render();
+    expect(screenText(tree)).toContain("Event didn't load");
+    act(() =>
+      tree.root
+        .find((node) => node.props.accessibilityLabel === "Try again")
+        .props.onPress(),
+    );
+    expect(state.otherChapter.retry).toHaveBeenCalled();
     act(() => tree.unmount());
   });
 });

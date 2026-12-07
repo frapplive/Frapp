@@ -133,6 +133,45 @@ describe("createFrappClient request id", () => {
   });
 });
 
+describe("createFrappClient chapter header", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubFetch() {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 200 })),
+    );
+  }
+
+  it("sends the active chapter when the call names none", async () => {
+    stubFetch();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      getChapterId: () => "chapter-active",
+    });
+
+    await client.GET("/health");
+
+    expect(sentRequest().headers.get("x-chapter-id")).toBe("chapter-active");
+  });
+
+  it("keeps a chapter the call names itself (#4767)", async () => {
+    stubFetch();
+    const client = createFrappClient({
+      baseUrl: "http://api.test",
+      getChapterId: () => "chapter-active",
+    });
+
+    await client.GET("/health", {
+      headers: { "x-chapter-id": "chapter-other" },
+    });
+
+    expect(sentRequest().headers.get("x-chapter-id")).toBe("chapter-other");
+  });
+});
+
 describe("createFrappClient client version", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
