@@ -9,6 +9,7 @@ import {
   GOOGLE_DRIVE_SYNC_BATCH,
   GoogleDriveSyncSweepService,
 } from './google-drive-sync-sweep.service';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = new Date('2026-11-16T15:00:00.000Z');
 const conn = (id: string): ChapterDriveConnection =>
@@ -41,7 +42,32 @@ describe('GoogleDriveSyncSweepService', () => {
       sync as unknown as GoogleDriveSyncService,
       linkRepo as unknown as IChapterDriveLinkRepository,
       links as unknown as GoogleDriveLinkService,
+      workDue(),
     );
+  });
+
+  it('asks the shared read for folders and linked files apart, and claims only what it says is due (#6061)', async () => {
+    const work = workDue();
+    work.isDue.mockImplementation((key: string) =>
+      Promise.resolve(key === 'google_drive_links'),
+    );
+    const sparing = new GoogleDriveSyncSweepService(
+      repo as unknown as IChapterDriveRepository,
+      sync as unknown as GoogleDriveSyncService,
+      linkRepo as unknown as IChapterDriveLinkRepository,
+      links as unknown as GoogleDriveLinkService,
+      work,
+    );
+
+    await sparing.handleGoogleDriveSync();
+    await sparing.handleGoogleDriveLinkSync();
+
+    expect(work.isDue.mock.calls).toEqual([
+      ['google_drive_folders'],
+      ['google_drive_links'],
+    ]);
+    expect(repo.claim).not.toHaveBeenCalled();
+    expect(linkRepo.claim).toHaveBeenCalledTimes(1);
   });
 
   it('checks a batch of linked files and tallies each, a broken one included (#5434)', async () => {

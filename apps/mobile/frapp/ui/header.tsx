@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import {
   backLabel,
   closeLabel,
@@ -96,6 +97,9 @@ export function Header({
   more,
 }: HeaderProps) {
   const router = useRouter();
+  // Inside a screen-wide swipe (the Chat tab's), a slide that starts on the
+  // title is the swipe's, never a tap (`lib/swipe-claim.ts`).
+  const titlePress = useGuardedBySwipe(onTitle) ?? undefined;
   const name = title ?? thing;
   const leadLabel =
     lead === "close"
@@ -137,7 +141,7 @@ export function Header({
                 it leads. */}
             <Pressable
               accessible={false}
-              onPress={onTitle}
+              onPress={titlePress}
               style={({ pressed }) => [
                 styles.door,
                 pressed && styles.doorPressed,
@@ -154,7 +158,7 @@ export function Header({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={titleLabel ?? title}
-                onPress={onTitle}
+                onPress={titlePress}
                 hitSlop={SMALL_SYMBOL_REACH}
               >
                 <Symbol name={titleCue} size="small" tint={color.textMuted} />

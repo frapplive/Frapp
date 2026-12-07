@@ -152,6 +152,10 @@ export class SupabaseChatMessageLinkRepository implements IChatMessageLinkReposi
     return data ?? null;
   }
 
+  /**
+   * Copied by `scheduled_work_due` (link_titles): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async findTitlePending(options: {
     since: string;
     retryBefore: string;

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
+import { Gesture } from "react-native-gesture-handler";
 import { lastChannelLandingId, type LandingChannel } from "@repo/hooks";
 import { conversationLabel } from "@/lib/chat/channel-list";
 import { readLastChannel } from "@/lib/chat/last-channel";
+import type { SwipeClaim } from "@/lib/swipe-claim";
 
 /**
  * Swiping left on the Chats list brings back the conversation the member last
@@ -35,6 +37,37 @@ export function isSwipeForward(end: {
     -end.translationX >= SWIPE_DISTANCE_PX ||
     (-end.translationX >= SWIPE_ACTIVATE_PX && -end.velocityX >= SWIPE_VELOCITY)
   );
+}
+
+/**
+ * The swipe's pan, one for both Chat lists (today's and the new Frapp's).
+ * It claims only a leftward drag and gives the touch back to the list's
+ * scroll, pull to refresh and the rows' long press as soon as the finger
+ * moves vertically. While it holds the touch, `claim` keeps the control it
+ * started on from also pressing (`lib/swipe-claim.ts`). `onSwipe` runs on a
+ * finished swipe forward.
+ */
+export function swipeToLastPan({
+  enabled,
+  claim,
+  onSwipe,
+}: {
+  enabled: boolean;
+  claim: SwipeClaim;
+  onSwipe: () => void;
+}) {
+  return Gesture.Pan()
+    .enabled(enabled)
+    .activeOffsetX(-SWIPE_ACTIVATE_PX)
+    .failOffsetX(SWIPE_ACTIVATE_PX)
+    .failOffsetY([-SWIPE_VERTICAL_SLOP_PX, SWIPE_VERTICAL_SLOP_PX])
+    .runOnJS(true)
+    .onBegin(() => claim.begin())
+    .onStart(() => claim.claim())
+    .onEnd((event, success) => {
+      if (success && isSwipeForward(event)) onSwipe();
+    })
+    .onFinalize(() => claim.release());
 }
 
 /** The spoken name of the action that does what the swipe does. */

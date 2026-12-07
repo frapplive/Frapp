@@ -512,7 +512,16 @@ What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is 
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`
-screen, with the way back to Messages and its own three dots. New message
+screen, with the way back to Messages and its own three dots. A swipe left anywhere on the Chat tab
+brings back the conversation last open, at the message that was at the top of the screen and with
+its draft, as today's Chats list does (`spec/ui/mobile/screens.md` § s04, Discord's swipe between the
+channel list and the open channel; [#7155](https://github.com/frapplive/Frapp/issues/7155),
+`frapp/chat/swipe-to-last.tsx`). It reads today's rules (`lib/chat/swipe-to-last.ts`: the pan, its
+thresholds, the touch claim, the remembered place), so the conversation is the one launch would
+open, a direct message included; with reduced motion on it appears without the slide; while the pan
+holds the touch, no row, heading or button under the finger also presses; and a screen reader gets
+each channel row's **Return to #Brothers** action instead. The Messages tab has no swipe yet
+([#7161](https://github.com/frapplive/Frapp/issues/7161)). New message
 (`frapp/chat/new-message-screen.tsx`) is web's pane as a screen: who it is to, then the message, by
 the same rules and words, with the draft kept for the pencil
 (`@repo/chat-core/first-message`, one module for both apps); sending opens the conversation in its

@@ -1,5 +1,5 @@
 import { useMemo, type ComponentType, type ReactNode } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Keyboard, Pressable, StyleSheet, Text, View } from "react-native";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatPointsChip } from "@repo/formatting";
 import { SignetTokens } from "@repo/theme/signet";
@@ -107,6 +107,11 @@ export function ChatCardShell({
     <Pressable
       accessible={false}
       onLongPress={onOpenActions}
+      // This Pressable takes a tap anywhere on the card before the row's
+      // (`MessageRowFrame`) sees it, so it puts the keyboard away itself, as a
+      // tap on a plain message does (#3461). The card's own controls claim
+      // their taps first.
+      onPress={Keyboard.dismiss}
       disabled={!onOpenActions}
       style={[
         styles.card,

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { GoogleCalendarService } from '../../application/services/google-calendar/google-calendar.service';
 import { GoogleCalendarSyncService } from '../../application/services/google-calendar/google-calendar-sync.service';
 import { GoogleCalendarSyncSweepService } from '../../application/workers/google-calendar-sync-sweep.service';
@@ -17,7 +18,14 @@ import { RbacModule } from '../rbac/rbac.module';
 @Module({
   // CalendarFeedModule → what a member's calendar holds, the same items the
   // subscription link serves; ChapterModule → CHAPTER_REPOSITORY.
-  imports: [AuthModule, CalendarFeedModule, ChapterModule, RbacModule],
+  imports: [
+    AuthModule,
+    CalendarFeedModule,
+    ChapterModule,
+    RbacModule,
+    // The every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
+  ],
   controllers: [GoogleCalendarController, GoogleCalendarCallbackController],
   providers: [
     GoogleCalendarService,

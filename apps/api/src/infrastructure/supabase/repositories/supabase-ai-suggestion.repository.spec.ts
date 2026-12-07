@@ -51,6 +51,7 @@ const waiting = (batch: string) => ({
   expires_at: '2026-11-26T12:00:00.000Z',
   created_at: '2026-11-12T11:00:00.000Z',
   dedupe_key: 'k1' as string | null,
+  source_position: null as number | null,
 });
 
 const lapsed = (batch: string) => ({
@@ -116,6 +117,81 @@ describe('SupabaseAiSuggestionRepository — tenant scope', () => {
       }),
     );
     expect(rows.map((row) => row.id)).toEqual([SUG_A]);
+  });
+
+  it("listPending reads one source in the source's order, ahead of newest first (#5489)", async () => {
+    const LATER = '0a000000-0000-4000-8000-000000000306';
+    const UNPLACED = '0a000000-0000-4000-8000-000000000308';
+    // Written by a later edit, for an item further down the minutes.
+    const later = (batch: string) => ({
+      ...waiting(batch),
+      dedupe_key: 'k2',
+      source_position: 1,
+      created_at: '2026-11-12T11:45:00.000Z',
+    });
+    const local = createTenantHarness({
+      tables: {
+        ai_suggestions: [
+          inA({ id: SUG_A, ...waiting(BATCH_A), source_position: 0 }),
+          inB({ id: SUG_B, ...waiting(BATCH_B), source_position: 0 }),
+          inA({
+            id: LATER,
+            ...later('0a000000-0000-4000-8000-000000000307'),
+          }),
+          inB({
+            id: '0b000000-0000-4000-8000-000000000306',
+            ...later('0b000000-0000-4000-8000-000000000307'),
+          }),
+          // No place yet (written before the column): after the numbered.
+          inA({
+            id: UNPLACED,
+            ...waiting('0a000000-0000-4000-8000-000000000309'),
+            dedupe_key: 'k3',
+            created_at: '2026-11-12T11:50:00.000Z',
+          }),
+          inB({
+            id: '0b000000-0000-4000-8000-000000000308',
+            ...waiting('0b000000-0000-4000-8000-000000000309'),
+            dedupe_key: 'k3',
+            created_at: '2026-11-12T11:50:00.000Z',
+          }),
+        ],
+      },
+      collisionExempt: { ai_suggestions: ['batch_id'] },
+    });
+    const rows = await local.expectTenantScoped(CHAPTER_A, () =>
+      new SupabaseAiSuggestionRepository(local.client).listPending(CHAPTER_A, {
+        permissions: null,
+        source: { type: 'meeting', id: MEETING },
+        now: NOW,
+        offset: 0,
+        limit: 10,
+      }),
+    );
+    expect(rows.map((row) => row.id)).toEqual([SUG_A, LATER, UNPLACED]);
+  });
+
+  it('setSourcePositions stays in the chapter and moves only waiting rows (#5489)', async () => {
+    await harness.expectTenantScoped(CHAPTER_A, () =>
+      repo.setSourcePositions(CHAPTER_A, [
+        { id: SUG_A, position: 3 },
+        { id: SUG_B, position: 3 },
+      ]),
+    );
+    const position = (id: string) =>
+      harness.rows('ai_suggestions').find((row) => row.id === id)
+        ?.source_position;
+    expect(position(SUG_A)).toBe(3);
+    expect(position(SUG_B)).toBeNull();
+
+    await repo.claim(CHAPTER_A, SUG_A, {
+      status: 'dismissed',
+      decidedBy: USER_A,
+      edited: false,
+      now: NOW,
+    });
+    await repo.setSourcePositions(CHAPTER_A, [{ id: SUG_A, position: 5 }]);
+    expect(position(SUG_A)).toBe(3);
   });
 
   it('listKeyedForSource stays in the chapter and reads only rows that carry a key (#4313)', async () => {

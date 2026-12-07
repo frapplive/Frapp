@@ -115,6 +115,19 @@ export class SupabaseChatMessageRepository implements IChatMessageRepository {
     return data;
   }
 
+  async findDeletedAmong(
+    ids: string[],
+  ): Promise<{ id: string; channel_id: string }[]> {
+    if (ids.length === 0) return [];
+    const { data, error } = await this.supabase
+      .from('chat_messages')
+      .select('id, channel_id')
+      .in('id', ids)
+      .eq('is_deleted', true);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
   async findLatestPerChannel(
     chapterId: string,
     userId: string,

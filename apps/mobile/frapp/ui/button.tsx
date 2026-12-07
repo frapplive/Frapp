@@ -7,6 +7,7 @@ import {
 } from "react-native";
 import { newThingLabel } from "@repo/validation";
 import { commitHaptic } from "@/lib/haptics";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
 import { Glass } from "./glass";
@@ -117,6 +118,9 @@ export function Button({
     if (variant === "main" || variant === "danger") commitHaptic();
     onPress();
   };
+  // A slide that starts on the button, inside a screen-wide swipe (the Chat
+  // list's), is the swipe's, never a tap (`lib/swipe-claim.ts`).
+  const guarded = useGuardedBySwipe(press) ?? undefined;
 
   return (
     // The anchor is a plain view so the reason can be placed beside the
@@ -128,7 +132,7 @@ export function Button({
         accessibilityHint={unmet ?? undefined}
         accessibilityState={{ disabled: held, busy: pending }}
         hitSlop={step === "base" ? BASE_REACH : undefined}
-        onPress={press}
+        onPress={guarded}
         style={({ pressed }) => [
           styles.button,
           step === "base" && styles.buttonBase,
@@ -224,6 +228,9 @@ export function IconButton({
   size: step = "large",
 }: IconButtonProps) {
   const accent = useAccent();
+  // A slide that starts on the button, inside a screen-wide swipe (the Chat
+  // list's), is the swipe's, never a tap (`lib/swipe-claim.ts`).
+  const press = useGuardedBySwipe(onPress) ?? undefined;
   const shape =
     step === "bar"
       ? styles.iconBar
@@ -243,7 +250,7 @@ export function IconButton({
       accessibilityHint={hint}
       accessibilityState={{ expanded: held || undefined }}
       hitSlop={step === "base" ? BASE_ICON_REACH : undefined}
-      onPress={onPress}
+      onPress={press}
       style={({ pressed }) => [
         shape,
         styles.iconCentre,

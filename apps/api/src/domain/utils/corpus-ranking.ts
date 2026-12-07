@@ -1,3 +1,5 @@
+import { AI_MODEL_CATALOG } from '#domain/constants/ai-model-catalog';
+
 /**
  * How the AI corpus ranks what it retrieved (#720,
  * `spec/architecture/README.md` § 13 Retrieval).
@@ -19,6 +21,16 @@ export const CORPUS_PIPELINE_VERSION = 2;
  */
 export function corpusFingerprint(model: string, dimensions: number): string {
   return `${model}.${dimensions}.p${CORPUS_PIPELINE_VERSION}`;
+}
+
+/**
+ * The fingerprint sources are indexed under now: the corpus embed model's.
+ * Read by the ingest and by `ScheduledWorkProbe`, which asks whether any
+ * source is stale under it.
+ */
+export function currentCorpusFingerprint(): string {
+  const entry = AI_MODEL_CATALOG['corpus.embed'];
+  return corpusFingerprint(entry.model, entry.dimensions);
 }
 
 /**

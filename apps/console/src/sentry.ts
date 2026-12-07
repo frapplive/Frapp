@@ -140,8 +140,13 @@ export function factsOf(raw: unknown): Facts | null {
 /** Thrown for an answer from Sentry that was not a success. Its message names the status and never the token. */
 export class SentryRefused extends Error {
   constructor(readonly status: number) {
-    super(status === 401 || status === 403 ? `Sentry refused the token (HTTP ${status}).` : status === 429 ? "Sentry's rate limit is used up (HTTP 429)." : `Sentry answered HTTP ${status}.`);
+    super(refusalWords("Sentry", status));
   }
+}
+
+/** How a provider's refusal reads on Health, by its status: the same words for Sentry here and for speed data (speed.ts). */
+export function refusalWords(provider: string, status: number): string {
+  return status === 401 || status === 403 ? `${provider} refused the token (HTTP ${status}).` : status === 429 ? `${provider}'s rate limit is used up (HTTP 429).` : `${provider} answered HTTP ${status}.`;
 }
 
 /** When a stored row is back: unresolved again after resolved or ignored, or newly regressed or escalating. */

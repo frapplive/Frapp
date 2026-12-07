@@ -4,6 +4,7 @@ import {
 } from './link-title-sweep.service';
 import type { LinkTitleCandidate } from '#domain/repositories/chat-message-link.repository.interface';
 import type { LinkTitleResult } from '#domain/adapters/link-title.interface';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = Date.parse('2026-11-11T12:00:00.000Z');
 
@@ -30,7 +31,11 @@ function build() {
       .fn<Promise<LinkTitleResult>, [string]>()
       .mockResolvedValue({ outcome: 'none' }),
   };
-  const sweep = new LinkTitleSweepService(linkRepo as never, fetcher);
+  const sweep = new LinkTitleSweepService(
+    linkRepo as never,
+    fetcher,
+    workDue(),
+  );
   return { sweep, linkRepo, fetcher };
 }
 

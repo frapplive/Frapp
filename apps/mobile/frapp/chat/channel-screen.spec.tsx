@@ -4,6 +4,8 @@ import type { ChatMessage } from "@repo/chat-core/types";
 
 const state = vi.hoisted(() => ({
   scrolledTo: [] as string[],
+  /** Where each recorded jump put its row (`useJumpToMessage`'s placement). */
+  placements: [] as unknown[],
   channels: undefined as Record<string, unknown>[] | undefined,
   chat: {} as Record<string, unknown>,
   held: 0,
@@ -272,6 +274,7 @@ vi.mock("@/lib/chat/use-jump-to-message", async () => {
       const recorded = React.useCallback(
         (id: string, placement?: Parameters<typeof jumpToMessage>[1]) => {
           state.scrolledTo.push(id);
+          state.placements.push(placement);
           jumpToMessage(id, placement);
         },
         [jumpToMessage],
@@ -397,6 +400,11 @@ import { timing } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { PHONE_WORDS } from "@/frapp/ui/words";
 import { screenText } from "@/test/screen-text";
+import {
+  rememberThreadPlace,
+  resetThreadPlacesForTests,
+  threadPlaceFor,
+} from "@/lib/chat/swipe-to-last";
 import { Timeline } from "./timeline";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
@@ -507,6 +515,7 @@ describe("a channel on the phone", () => {
     state.saved = new Set();
     state.copied = [];
     state.scrolledTo = [];
+    state.placements = [];
     resetJumpRequests();
   });
   afterEach(() => {
@@ -2207,6 +2216,106 @@ describe("a channel on the phone", () => {
         ).toBe(true);
         act(() => tree?.unmount());
       }
+    });
+  });
+
+  /**
+   * The swipe left on the Chat list brings a conversation back where the
+   * member left it (#7155), as today's thread does (`useThreadPlace`).
+   */
+  describe("the place the swipe brings back (#7155)", () => {
+    beforeEach(() => resetThreadPlacesForTests());
+    type Pair = {
+      onViewableItemsChanged: (info: {
+        viewableItems: {
+          index: number | null;
+          key: string;
+          item?: { row: { message: { id: string } } };
+        }[];
+      }) => void;
+    };
+    const timelineList = () =>
+      tree!.root.find(
+        (node) =>
+          node.props.inverted === true &&
+          Array.isArray(node.props.viewabilityConfigCallbackPairs),
+      );
+    const report = (shown: { index: number; id: string }[]) => {
+      const pairs = timelineList().props
+        .viewabilityConfigCallbackPairs as Pair[];
+      act(() =>
+        pairs[0]!.onViewableItemsChanged({
+          viewableItems: shown.map(({ index, id }) => ({
+            index,
+            key: id,
+            item: { row: { message: { id } } },
+          })),
+        }),
+      );
+    };
+
+    it("opens at the message the member left at the top of the screen, without a scroll to watch", async () => {
+      rememberThreadPlace("ch1", "m1");
+      await draw({ resume: true });
+      expect(state.scrolledTo).toEqual(["m1"]);
+      // `viewPosition: 1` is the top of the screen on the inverted list.
+      expect(state.placements).toEqual([{ viewPosition: 1, animated: false }]);
+    });
+
+    it("opens at the place rather than on the New line", async () => {
+      // Unread from "I can take four" (m2) on; the place is older (m1).
+      state.mark = { lastReadAt: "2026-12-04T18:00:30Z", count: 2 };
+      state.chat = { ...state.chat, viewerId: "u9" };
+      rememberThreadPlace("ch1", "m1");
+      await draw({ resume: true });
+      expect(state.scrolledTo).toEqual(["m1"]);
+      // The line still draws.
+      expect(screenText(tree!)).toContain(MESSAGE_WORDS.newDivider);
+    });
+
+    it("never scrolls to the place once the member has dragged", async () => {
+      // The place's row isn't loaded yet when the conversation opens.
+      rememberThreadPlace("ch1", "m-old");
+      await draw({ resume: true });
+      act(() => timelineList().props.onScrollBeginDrag());
+      const older = {
+        ...message("u1", "From last week", "2026-11-28T18:00:00Z"),
+        id: "m-old",
+      } as ChatMessage;
+      state.chat = {
+        ...state.chat,
+        messages: [older, ...(state.chat.messages as ChatMessage[])],
+      };
+      await act(async () => state.rerender());
+      expect(state.scrolledTo).not.toContain("m-old");
+    });
+
+    it("opens as any open does from a tap on the list", async () => {
+      rememberThreadPlace("ch1", "m1");
+      await draw();
+      expect(state.scrolledTo).not.toContain("m1");
+    });
+
+    it("keeps the message at the top of the screen when the member leaves", async () => {
+      await draw();
+      // Newest first on the inverted list: index 2 is the top of the screen.
+      report([
+        { index: 1, id: "m2" },
+        { index: 2, id: "m1" },
+      ]);
+      act(() => blur());
+      expect(threadPlaceFor("ch1")).toBe("m1");
+    });
+
+    it("keeps no place when the newest message was on screen", async () => {
+      rememberThreadPlace("ch1", "m1");
+      await draw();
+      report([
+        { index: 0, id: "m3" },
+        { index: 1, id: "m2" },
+      ]);
+      act(() => blur());
+      expect(threadPlaceFor("ch1")).toBeNull();
     });
   });
 

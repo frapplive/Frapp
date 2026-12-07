@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import type { IMemberRepository } from '#domain/repositories/member.repository.interface';
 import { ChatTimeoutService } from '../services/chat-timeout.service';
@@ -30,10 +31,13 @@ export class ChatTimeoutSweepService {
   constructor(
     @Inject(MEMBER_REPOSITORY) private readonly memberRepo: IMemberRepository,
     private readonly timeouts: ChatTimeoutService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleTimeoutSweep(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('chat_timeouts'))) return;
     if (this.running) return;
     this.running = true;
     try {

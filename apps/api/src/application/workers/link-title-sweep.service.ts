@@ -2,6 +2,10 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
 import {
+  linkTitleWindow,
+  ScheduledWorkProbe,
+} from './scheduled-work-probe.service';
+import {
   CHAT_MESSAGE_LINK_REPOSITORY,
   type IChatMessageLinkRepository,
   type LinkTitleCandidate,
@@ -11,7 +15,6 @@ import {
   type ILinkTitleFetcher,
   type LinkTitleResult,
 } from '#domain/adapters/link-title.interface';
-import { ACTIVITY_LINK_WINDOW_DAYS } from '../services/activity-link.service';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 
 /**
@@ -21,10 +24,6 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  * a chapter's: 600 links an hour, shared by every chapter.
  */
 export const LINK_TITLE_BATCH = 10;
-/** How long a read that failed on the way waits before it is tried again. */
-const LINK_TITLE_RETRY_AFTER_MS = 60 * 60 * 1000;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Reads each sign-up link's page title in the background (#4187,
@@ -51,10 +50,13 @@ export class LinkTitleSweepService {
     private readonly linkRepo: IChatMessageLinkRepository,
     @Inject(LINK_TITLE_FETCHER)
     private readonly fetcher: ILinkTitleFetcher,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleLinkTitleSweep(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('link_titles'))) return;
     if (this.running) return;
     this.running = true;
     try {
@@ -72,9 +74,10 @@ export class LinkTitleSweepService {
   async sweep(
     now: number,
   ): Promise<{ read: number; titled: number; failed: number }> {
+    const window = linkTitleWindow(now);
     const pending = await this.linkRepo.findTitlePending({
-      since: new Date(now - ACTIVITY_LINK_WINDOW_DAYS * DAY_MS).toISOString(),
-      retryBefore: new Date(now - LINK_TITLE_RETRY_AFTER_MS).toISOString(),
+      since: window.since.toISOString(),
+      retryBefore: window.retryBefore.toISOString(),
       limit: LINK_TITLE_BATCH,
     });
 

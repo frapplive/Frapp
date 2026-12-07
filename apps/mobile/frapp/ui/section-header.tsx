@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, opacity, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
 import { SECTION_HEADER_INK } from "./on-wash";
@@ -55,6 +56,12 @@ export function SectionHeader({
   folded = false,
   onFoldedChange,
 }: SectionHeaderProps) {
+  // Inside a screen-wide swipe (the Chat list's), a slide that starts on
+  // the heading is the swipe's, never a fold (`lib/swipe-claim.ts`).
+  const fold =
+    useGuardedBySwipe(
+      onFoldedChange ? () => onFoldedChange(!folded) : undefined,
+    ) ?? undefined;
   return (
     <View style={styles.header}>
       {onFoldedChange ? (
@@ -64,7 +71,7 @@ export function SectionHeader({
         <Pressable
           accessible={false}
           hitSlop={FOLD_REACH}
-          onPress={() => onFoldedChange(!folded)}
+          onPress={fold}
           style={styles.fold}
         >
           <Text
@@ -80,7 +87,7 @@ export function SectionHeader({
             accessibilityLabel={title}
             accessibilityState={{ expanded: !folded }}
             hitSlop={SMALL_SYMBOL_REACH}
-            onPress={() => onFoldedChange(!folded)}
+            onPress={fold}
           >
             <Symbol
               name={folded ? "open" : "expand"}
@@ -137,6 +144,9 @@ export function LinkButton({
   disabled = false,
 }: LinkButtonProps) {
   const accent = useAccent();
+  // Inside a screen-wide swipe, a slide that starts on the link is the
+  // swipe's, never a press (`lib/swipe-claim.ts`).
+  const press = useGuardedBySwipe(onPress) ?? undefined;
   return (
     <Pressable
       accessibilityRole="link"
@@ -144,7 +154,7 @@ export function LinkButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       hitSlop={LINK_REACH[role]}
-      onPress={onPress}
+      onPress={press}
       style={({ pressed }) => pressed && styles.linkPressed}
     >
       <Text

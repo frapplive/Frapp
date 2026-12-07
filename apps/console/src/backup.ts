@@ -91,6 +91,10 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "uptime_checks",
   // Provider keys connected from the console (connections.ts), sealed like start addresses: a restored console asks for them again.
   "provider_keys",
+  // Speed data (speed.ts): read again from Sentry and Vercel every five minutes.
+  "speed_windows",
+  "speed_summaries",
+  "speed_reads",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

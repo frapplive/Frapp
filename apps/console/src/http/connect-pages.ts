@@ -5,7 +5,7 @@
  * paste it, test it. A pasted key never comes back in a page.
  */
 
-import { NO_SEAL_KEY, POSTHOG_HOSTS, PROVIDER_NAME, type ConnectionStatus, type Provider, type SentrySource } from "../connections.js";
+import { NO_SEAL_KEY, POSTHOG_HOSTS, POSTHOG_SCOPES, PROVIDER_NAME, type ConnectionStatus, type Provider, type SentrySource } from "../connections.js";
 import { SENTRY_ORG, SENTRY_PROJECTS } from "../sentry.js";
 import type { Session } from "../sessions.js";
 import { agoInline, escapeHtml, post, status } from "./pages.js";
@@ -34,7 +34,7 @@ const MAKE: Record<Provider, { where: string; href: string; press: string; scope
     where: "PostHog, Personal API keys",
     href: "https://us.posthog.com/settings/user-api-keys",
     press: "Create personal API key",
-    scopes: ["project:read", "query:read"],
+    scopes: POSTHOG_SCOPES,
     then: "On the EU cloud, make it at eu.posthog.com instead. Copy the key: PostHog shows it once.",
   },
 };

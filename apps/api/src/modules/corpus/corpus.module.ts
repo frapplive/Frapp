@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { DOCUMENT_TEXT_EXTRACTOR } from '#domain/adapters/document-text-extractor.interface';
 import { STORAGE_PROVIDER } from '#domain/adapters/storage.interface';
 import { CHAPTER_DOCUMENT_REPOSITORY } from '#domain/repositories/chapter-document.repository.interface';
@@ -48,6 +49,8 @@ import { RbacModule } from '../rbac/rbac.module';
  */
 @Module({
   imports: [
+    // ScheduledWorkModule → the every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
     AiModule,
     // The sweep asks the gateway's consent check before it queues a run.
     AiConsentSeamModule,

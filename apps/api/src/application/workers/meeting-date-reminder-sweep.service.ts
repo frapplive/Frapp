@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CronExpression } from '@nestjs/schedule';
 import { ReportedCron } from './reported-cron.decorator';
+import { ScheduledWorkProbe } from './scheduled-work-probe.service';
 import { MEETING_DATE_REMINDER_REPOSITORY } from '#domain/repositories/meeting-date-reminder.repository.interface';
 import type {
   IMeetingDateReminderRepository,
@@ -68,10 +69,13 @@ export class MeetingDateReminderSweepService {
     @Inject(CHAPTER_REPOSITORY)
     private readonly chapters: IChapterRepository,
     private readonly notificationService: NotificationService,
+    private readonly work: ScheduledWorkProbe,
   ) {}
 
   @ReportedCron(CronExpression.EVERY_MINUTE)
   async handleDateReminderSweep(): Promise<void> {
+    // One shared read a tick says whether anything is due (#6061).
+    if (!(await this.work.isDue('meeting_date_reminders'))) return;
     if (this.running) return;
     this.running = true;
     try {

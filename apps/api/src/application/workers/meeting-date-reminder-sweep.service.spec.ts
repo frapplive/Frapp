@@ -9,6 +9,7 @@ import type { MeetingService } from '../services/meeting.service';
 import type { RbacService } from '../services/rbac.service';
 import type { IChapterRepository } from '#domain/repositories/chapter.repository.interface';
 import type { NotificationService } from '../services/notification.service';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = Date.parse('2026-12-03T23:00:30.000Z');
 
@@ -76,6 +77,7 @@ function build(
     rbac as unknown as RbacService,
     chapters as unknown as IChapterRepository,
     notifications as unknown as NotificationService,
+    workDue(),
   );
   return { sweep, reminders, notifications };
 }

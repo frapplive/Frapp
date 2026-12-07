@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduledWorkModule } from '../scheduled-work/scheduled-work.module';
 import { MeetingDateReminderService } from '../../application/services/meeting-date-reminder.service';
 import { MeetingDateReminderSweepService } from '../../application/workers/meeting-date-reminder-sweep.service';
 import { MeetingDateReminderController } from '../../interface/controllers/meeting-date-reminder.controller';
@@ -17,7 +18,13 @@ import { MeetingModule } from './meeting.module';
 @Module({
   // MeetingModule → MeetingService: the minutes' read rule decides who may
   // set a reminder, and whether its push still goes out.
-  imports: [MeetingModule, RbacModule, NotificationModule],
+  imports: [
+    MeetingModule,
+    RbacModule,
+    NotificationModule,
+    // The every-minute jobs' shared "anything due?" read (#6061).
+    ScheduledWorkModule,
+  ],
   controllers: [MeetingDateReminderController],
   providers: [
     MeetingDateReminderService,

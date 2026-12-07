@@ -8,6 +8,7 @@ import {
 import * as caughtFailure from '../../infrastructure/observability/report-caught-failure';
 import type { StoredChatMessageReminder } from '#domain/repositories/chat-message-reminder.repository.interface';
 import type { StoredBookmarkedMessage } from '#domain/entities/chat.entity';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = Date.parse('2026-11-14T12:00:00.000Z');
 const AT = new Date(NOW).toISOString();
@@ -66,6 +67,7 @@ function build(due: StoredChatMessageReminder[] = [reminder()]) {
     channelAccess as never,
     chatBlocks as never,
     notificationService as never,
+    workDue(),
   );
   return {
     sweep,

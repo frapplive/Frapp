@@ -80,6 +80,10 @@ export class SupabaseChatMessageReminderRepository implements IChatMessageRemind
     if (error) throw new SupabaseQueryError(error);
   }
 
+  /**
+   * Copied by `scheduled_work_due` (chat_reminders): widen this and widen that too,
+   * or the probe skips the rows only this read finds (#6061).
+   */
   async findDue(
     now: string,
     limit: number,

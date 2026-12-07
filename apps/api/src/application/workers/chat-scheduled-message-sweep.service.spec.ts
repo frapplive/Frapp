@@ -2,6 +2,7 @@ import { ChatScheduledMessageSweepService } from './chat-scheduled-message-sweep
 import type { ChatScheduledMessageService } from '../services/chat-scheduled-message.service';
 import type { IChatScheduledMessageRepository } from '#domain/repositories/chat-scheduled-message.repository.interface';
 import type { ChatScheduledMessage } from '#domain/entities/chat-scheduled-message.entity';
+import { workDue } from '#test/helpers/scheduled-work-probe.stub';
 
 const NOW = Date.parse('2026-11-14T13:00:00.000Z');
 /**
@@ -34,6 +35,7 @@ describe('ChatScheduledMessageSweepService', () => {
     sweep = new ChatScheduledMessageSweepService(
       repo as unknown as IChatScheduledMessageRepository,
       scheduled as unknown as ChatScheduledMessageService,
+      workDue(),
     );
   });
 

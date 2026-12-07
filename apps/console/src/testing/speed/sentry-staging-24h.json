@@ -1,0 +1,14 @@
+{
+  "data": [
+    { "transaction": "GET /v1/bootstrap", "count()": 3703, "p50(span.duration)": 195.6742, "p95(span.duration)": 1710.281 },
+    { "transaction": "GET /v1/channels/:id/messages", "count()": 2995, "p50(span.duration)": 155.20557, "p95(span.duration)": 644.0667 },
+    { "transaction": "POST /v1/channels/:id/read", "count()": 1557, "p50(span.duration)": 241.10593, "p95(span.duration)": 815.1343 },
+    { "transaction": "GET /v1/channels/latest", "count()": 1167, "p50(span.duration)": 155.80344, "p95(span.duration)": 790.8025 },
+    { "transaction": "GET /v1/channels/:id", "count()": 997, "p50(span.duration)": 74.262985, "p95(span.duration)": 383.7294 },
+    { "transaction": null, "count()": 12, "p50(span.duration)": 10, "p95(span.duration)": 20 }
+  ],
+  "meta": {
+    "fields": { "transaction": "string", "count()": "integer", "p50(span.duration)": "duration", "p95(span.duration)": "duration" },
+    "units": { "p50(span.duration)": "millisecond", "p95(span.duration)": "millisecond" }
+  }
+}
