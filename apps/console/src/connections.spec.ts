@@ -76,7 +76,9 @@ describe("a provider key", () => {
     const missing = providers({ sentry: () => json(200, [{ slug: "frapp-api" }]) });
     expect(await testCall("sentry", sentryInput(), missing.fetchImpl)).toEqual({ ok: false, reason: expect.stringMatching(/can't see frapp-web, frapp-mobile/) });
     const forbidden = providers({ posthog: () => json(403, {}) });
-    expect(await testCall("posthog", { key: POSTHOG_KEY, extra: null, host: "us.posthog.com" }, forbidden.fetchImpl)).toEqual({ ok: false, reason: expect.stringMatching(/missing a permission/) });
+    expect(await testCall("posthog", { key: POSTHOG_KEY, extra: null, host: "us.posthog.com" }, forbidden.fetchImpl)).toEqual({ ok: false, reason: "PostHog refused the key. Give it organization:read, user:read, project:read and query:read." });
+    const sentryForbidden = providers({ sentry: () => json(403, {}) });
+    expect(await testCall("sentry", sentryInput(), sentryForbidden.fetchImpl)).toEqual({ ok: false, reason: "Sentry refused the key (HTTP 403). It is missing a permission listed in step 1." });
     // fetch with redirect "error" rejects on a redirect: the key never follows it.
     const redirected = (async () => {
       throw new TypeError("fetch failed: redirect mode is set to error");
@@ -266,6 +268,9 @@ describe("connecting from Health", () => {
   it("connects PostHog in its region, and disconnects it", async () => {
     const { db, fake, as, changed } = await console_();
     const owner = await as(OWNER);
+    const first = await owner.page("/health/connect?provider=posthog");
+    expect(first.text).toMatch(/Make a key in PostHog/);
+    expect(first.text).toMatch(/organization:read user:read project:read query:read/);
     const kept = await owner.post("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "eu.posthog.com" });
     expect(kept.status).toBe(303);
     expect(fake.calls[0]?.url).toBe("https://eu.posthog.com/api/projects/");
