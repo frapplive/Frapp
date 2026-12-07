@@ -16967,7 +16967,7 @@ export interface components {
             /** @description True when the build named in X-Client-Version is below this deployment's minimum for its platform. The app then shows a blocking update screen. False whenever the header is missing, malformed, or names an unknown platform, and whenever no minimum is set. */
             update_required: boolean;
             /**
-             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform.
+             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.
              * @example https://apps.apple.com/app/id6812025642
              */
             update_url: string | null;
