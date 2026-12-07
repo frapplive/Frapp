@@ -8,6 +8,9 @@
  * rows hold what was written, so `readText` refuses a text shaped like a
  * token or a key before it is stored. Nothing here reads GitHub or the
  * members' data.
+ *
+ * The Hub is off for now (#7172): `HUB_ENABLED` in hub-switch.ts. What is
+ * stored here, and everything that reads and writes it, is kept as it was.
  */
 
 import { readText } from "./agent-talk.js";

@@ -1,4 +1,5 @@
 import { areasForPage } from "../changes.js";
+import { HUB_ENABLED } from "../hub-switch.js";
 import type { ConsoleConfig } from "../config.js";
 import { dayIn, ZONE } from "../day.js";
 import { BACKUP_LATE_HOURS } from "../backup.js";
@@ -101,7 +102,8 @@ export const TAB_ICON =
 /**
  * The sidebar's places, top to bottom. Settings, the MCP gateway and the
  * playbook are in the user's menu instead (`MENU`), and the agents at work
- * are listed under the places (`Sidebar`).
+ * are listed under the places (`Sidebar`). The Hub's row is drawn only
+ * while the console has a Hub (hub-switch.ts `HUB_ENABLED`, #7172): `sidebarNav`.
  */
 export const SECTIONS = [
   { path: "/hub", title: "Hub", icon: "hub" },
@@ -148,8 +150,8 @@ export interface SidebarAgent {
 export interface Sidebar {
   /** What waits on this person alone, one row each on the Inbox: cards, merges, agents, gaps, accounts that need them (home.ts `inboxCount`). */
   inbox: number;
-  /** Unread Hub messages meant for this person: an @mention, or a reply under their own message (hub.ts `unreadForYou`). */
-  hub: number;
+  /** Unread Hub messages meant for this person: an @mention, or a reply under their own message (hub.ts `unreadForYou`). Null while the console has no Hub (#7172): its row is not drawn. */
+  hub: number | null;
   /** While one of this person's own `@Claude` messages waits on its answer: when that start stops counting as on its way (#7024). */
   hubAnswering?: Date | null;
   /** Open pull requests ready to merge; 0 for the owner, whose ready ones are Inbox rows instead (#7076). */
@@ -313,15 +315,17 @@ function agentRow(agent: SidebarAgent, current: Where): string {
  * the agents list gives way to "Agents" at the row's end (styles.ts).
  */
 function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
+  // No Hub row while the console has no Hub (#7172). A page drawn without its sidebar's counts goes by the constant.
+  const hub = sidebar ? sidebar.hub !== null : HUB_ENABLED;
   const places =
     placeRow("Inbox", "/inbox", "inbox", current, sidebar?.inbox) +
-    SECTIONS.map((item) =>
+    SECTIONS.filter((item) => hub || item.path !== "/hub").map((item) =>
       placeRow(
         item.title,
         item.path,
         item.icon,
         current,
-        item.path === "/hub" ? sidebar?.hub : item.path === "/pulls" ? sidebar?.pulls : undefined,
+        item.path === "/hub" ? (sidebar?.hub ?? undefined) : item.path === "/pulls" ? sidebar?.pulls : undefined,
         "",
         // An answer on its way to the person's own @Claude turns on the Hub's row, as Remote says "Thinking" in its chat list.
         // An open incident puts a red dot on Health's row: no number, and its words for a screen reader (#7076).

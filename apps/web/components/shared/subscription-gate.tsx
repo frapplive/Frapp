@@ -173,11 +173,17 @@ export type GatedDialog = {
  * `requestAnimationFrame` chase. Radix restores focus *after* the next animation
  * frame, so a rAF-scheduled `.focus()` is silently overwritten — it looks
  * correct in review and does nothing at runtime. The revoke path preempts the
- * default; an ordinary close still returns focus to the trigger, which is
- * both enabled and where the user was — **except** when the trigger is
- * disabled because the connection dropped while the dialog was open. Offline
- * must not set `revokedRef` (must not slam the dialog), so that close needs
- * its own preempt: focus goes to `ConnectionPill`, already on screen.
+ * default. So does a close while offline: the opener is disabled because the
+ * connection dropped while the dialog was open, and offline must not set
+ * `revokedRef` (must not slam the dialog), so focus goes to `ConnectionPill`,
+ * already on screen.
+ *
+ * Any other close is left to the dialog. One with a `DialogTrigger` gets focus
+ * back on it from Radix, and a docked `PanelContent` returns it to its opener
+ * itself. One opened from a plain `onClick` has no trigger, so Radix would drop
+ * focus to `<body>`: it composes `useOpenerFocus` (`dialog-opener-focus.ts`)
+ * after this handler, which returns focus to the opener unless this handler
+ * already placed it (#2613).
  */
 export function useGatedDialog(
   gate: SubscriptionGate,

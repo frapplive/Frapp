@@ -25,6 +25,7 @@ import { ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import type { FixJob } from "./fix-jobs.js";
 import { NotValid } from "./github-act.js";
+import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
 
@@ -123,15 +124,19 @@ export const STARTS_AN_HOUR = 25;
  * ANSWER_RESERVE counted starts, and an answer may use them all. A reserve
  * inside the hour's limit, not a second allowance on top of it, so the
  * console's own starts never pass STARTS_AN_HOUR.
+ *
+ * None while the Hub is off (#7172): with no answer to keep them for, a plan
+ * or build may use the whole hour.
  */
-export const ANSWER_RESERVE = 3;
+export const reserveWith = (hub: boolean) => (hub ? 3 : 0);
+export const ANSWER_RESERVE = reserveWith(HUB_ENABLED);
 /** The kinds of start the reserve is kept from: an answer, and a test of a start address, may use the whole hour. */
 const usesReserve = (kind: AnyKind) => kind === "answer" || kind === "test";
 /** How many more starts of this kind an account takes this hour. */
 export const roomFor = (account: Pick<Account, "room" | "planRoom">, kind: AnyKind) => (usesReserve(kind) ? account.room : account.planRoom);
 /** Why a plan or build is refused while only the reserve is left. */
-const reserveWords = (label: string) =>
-  `${label} has made ${STARTS_AN_HOUR - ANSWER_RESERVE} starts in the last hour; its last ${ANSWER_RESERVE} starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.`;
+const reserveWords = (label: string, reserve: number) =>
+  `${label} has made ${STARTS_AN_HOUR - reserve} starts in the last hour; its last ${reserve} starts of the hour are kept for Hub answers, so no plan or build starts in it until the hour has room.`;
 /** How long the same kind of start on the same issue is taken for a second press. The start queue (queue.ts) refuses one in the same window. */
 export const SAME_START_MINUTES = 10;
 /** A call to Anthropic ends, answered or not, well inside this; a row still marked as asked after it is one the console did not live to finish. */
@@ -713,7 +718,7 @@ const refusedFor = (reason: string | null) => (reason !== null && STORE_AGAIN.ha
  * for each person and name among the open connections. The one query for it,
  * read by `Starts.accounts`.
  */
-export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
+export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE): Promise<Account[]> {
   const { rows } = await from.query<{
     github_id: string | number;
     github_login: string;
@@ -756,7 +761,7 @@ export async function readAccounts(from: Db, now: Date): Promise<Account[]> {
       setAt: row.set_at ? date(row.set_at) : null,
       startedLastHour: started,
       room: Math.max(0, STARTS_AN_HOUR - started),
-      planRoom: Math.max(0, STARTS_AN_HOUR - ANSWER_RESERVE - started),
+      planRoom: Math.max(0, STARTS_AN_HOUR - reserve - started),
       lastStartAt: row.last_start ? date(row.last_start) : null,
       working: (row.working ?? []).filter((number): number is number => number !== null).sort((a, b) => a - b),
       limitUntil: row.limit_until ? date(row.limit_until) : null,
@@ -826,8 +831,22 @@ export function byOrder(a: Pick<Account, "label" | "lastCheckInAt">, b: Pick<Acc
 export const startText = (start: { id: number; kind: string; issue: number | null; plan: number | null; account: string; by: string }) =>
   JSON.stringify({ from: "frapp-console", start: start.id, kind: start.kind, issue: start.issue, plan: start.plan, account: start.account, started_by: start.by });
 
-export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db; fire: Fire; key: () => Buffer | null; now?: () => Date }): Starts {
-  const accounts = (from: Db = db) => readAccounts(from, now());
+export function createStarts({
+  db,
+  fire,
+  key,
+  now = () => new Date(),
+  hub = HUB_ENABLED,
+}: {
+  db: Db;
+  fire: Fire;
+  key: () => Buffer | null;
+  now?: () => Date;
+  /** Whether the console has a Hub (hub-switch.ts `HUB_ENABLED`, the default). A spec of the Hub's own code passes true. */
+  hub?: boolean;
+}): Starts {
+  const reserve = reserveWith(hub);
+  const accounts = (from: Db = db) => readAccounts(from, now(), reserve);
 
   const planFor = async (issue: number, from: Db = db): Promise<Plan | null> => {
     const { rows } = await from.query<PlanRecord>(`${PLAN_SELECT}where p.issue = $1 and p.state = 'waiting' order by p.posted_at desc limit 1`, [issue]);
@@ -850,7 +869,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
       if (!named) throw new NotStarted("No connected Claude account has that name.");
       if (!named.ready) throw new NotStarted(`${named.label} has no start address yet. Its person stores one in Settings.`);
       if (!named.room) throw noRoom(`${named.label} has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
-      if (!roomFor(named, ask.kind)) throw noRoom(reserveWords(named.label));
+      if (!roomFor(named, ask.kind)) throw noRoom(reserveWords(named.label, reserve));
       // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
       if (ask.kind !== "test" && limited(named)) throw noRoom(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
       if (ask.kind !== "test" && isSilent(named)) throw noRoom(`${silentWords(named)} Start in another account, or send a test from Settings.`);
@@ -875,7 +894,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
     if (!first) {
       // Said as the reserve when that is all that stands in the way: some account still has room, but only for answers.
       if (!usesReserve(ask.kind) && ready.some((account) => account.room > 0))
-        throw noRoom(`Every account has made ${STARTS_AN_HOUR - ANSWER_RESERVE} or more starts in the last hour; the last ${ANSWER_RESERVE} starts of each hour are kept for Hub answers.`);
+        throw noRoom(`Every account has made ${STARTS_AN_HOUR - reserve} or more starts in the last hour; the last ${reserve} starts of each hour are kept for Hub answers.`);
       throw noRoom(`Every account has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
     }
     return first;
@@ -900,6 +919,7 @@ export function createStarts({ db, fire, key, now = () => new Date() }: { db: Db
         if (ask.agent?.session && ask.agent.session === waiting.bySession) throw new NotStarted("The session that posted a plan does not start its build. A person, or the session they speak to, does.");
       }
       if (ask.kind === "answer") {
+        if (!hub) throw new NotStarted(HUB_OFF);
         if (ask.message == null || ask.issue !== null) throw new NotStarted("An answer is started for one Hub message, and no issue.");
         const { rows } = await tx.query(`select 1 from console.agent_starts s where s.message = $1 and ${COUNTED} and s.created_at >= $2 limit 1`, [
           ask.message,

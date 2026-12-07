@@ -2,7 +2,11 @@
 
 import * as React from "react";
 
-import { focusOpenerOrFallback } from "@/components/shared/dialog-opener-focus";
+import {
+  focusOpenerOrFallback,
+  openerOf,
+  useOpenerTracking,
+} from "@/components/shared/dialog-opener-focus";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -124,6 +128,9 @@ export function useConfirmDialog(): {
   const [pending, setPending] = React.useState<PendingRequest | null>(null);
   const [comment, setComment] = React.useState("");
   const [typed, setTyped] = React.useState("");
+  // Records presses, so a Delete button Safari never focused, or a menu item
+  // gone with its menu, is still found as the opener (`openerOf`).
+  useOpenerTracking(true);
   const openerRef = React.useRef<Element | null>(null);
   /*
    * The last request, kept after `pending` clears. Radix keeps `DialogContent`
@@ -142,7 +149,7 @@ export function useConfirmDialog(): {
   }, []);
 
   const confirm = React.useCallback((request: ConfirmRequest) => {
-    openerRef.current = document.activeElement;
+    openerRef.current = openerOf();
     setComment("");
     setTyped("");
     setShown(request);
