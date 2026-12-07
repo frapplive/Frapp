@@ -20,7 +20,7 @@ export interface Read {
 export type StatusSymbol = "ok" | "wt" | "bad" | "run" | "hand" | "idle" | "dr" | "mg" | "off";
 
 /** One running agent, as the sidebar lists it. */
-export interface ShellAgent {
+interface ShellAgent {
   id: string;
   label: string;
   on: string;
@@ -49,7 +49,7 @@ export interface FindData {
   results: readonly { number: number; title: string; pull: boolean; word: string; symbol: StatusSymbol; href: string }[];
 }
 
-export const FIND_KINDS = ["all", "issues", "pulls"] as const;
+const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const findKind = (asked: string | null): FindKind => FIND_KINDS.find((kind) => kind === asked) ?? "all";
 

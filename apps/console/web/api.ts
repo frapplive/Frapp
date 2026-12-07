@@ -12,7 +12,7 @@ export const leave = {
 };
 
 /** The session ended: the browser is on its way to sign in. */
-export class SignedOut extends Error {}
+class SignedOut extends Error {}
 
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", ...(signal ? { signal } : {}) });
@@ -28,7 +28,7 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
 const csrf = () => document.querySelector<HTMLMetaElement>('meta[name="console-csrf"]')?.content ?? "";
 
 /** A fresh one-time value, so the same press received twice does its work once (src/once.ts). */
-export function newOnce(): string {
+function newOnce(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(18));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
