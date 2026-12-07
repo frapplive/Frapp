@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nestjs';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   NotFoundException,
@@ -44,6 +45,13 @@ const UPLOADED_NAMES = [
   'logo.png',
   'scan.jpg',
 ];
+
+jest.mock('@sentry/nestjs', () => ({
+  captureException: jest.fn(() => 'event-exception'),
+  captureMessage: jest.fn(() => 'event-message'),
+}));
+
+const captureException = jest.mocked(Sentry.captureException);
 
 describe('BackworkService', () => {
   let service: BackworkService;
@@ -952,13 +960,20 @@ describe('BackworkService', () => {
       expect(mockStorageProvider.deleteFile).not.toHaveBeenCalled();
     });
 
-    it('still deletes the row when storage refuses the file delete', async () => {
+    it('still deletes the row, and reports, when storage refuses the file delete', async () => {
+      captureException.mockClear();
       mockResourceRepo.findById.mockResolvedValue(baseResource);
       mockResourceRepo.delete.mockResolvedValue();
       mockStorageProvider.deleteFile.mockRejectedValue(new Error('down'));
 
       await expect(service.delete('res-1', 'ch-1')).resolves.toBeUndefined();
       expect(mockResourceRepo.delete).toHaveBeenCalledWith('res-1', 'ch-1');
+      // Reported, not only logged (#3526): nothing in the app retries it.
+      expect(captureException).toHaveBeenCalledTimes(1);
+      expect(captureException.mock.calls[0]?.[1]).toMatchObject({
+        level: 'warning',
+        tags: { caught_at: 'backwork-file-delete' },
+      });
     });
 
     it('should throw NotFoundException when resource not found', async () => {
