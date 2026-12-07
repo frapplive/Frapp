@@ -1,1 +1,1 @@
-A reminder, link or notification for a thread reply now opens the thread at that reply.
+A thread reply's reminder, link or notification now opens its thread at that reply.
