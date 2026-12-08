@@ -88,7 +88,7 @@ export function agentsPage(
   view: AgentsView = "groups",
   usage: readonly { login: string; label: string; usage: AccountUsage }[] = [],
 ): string {
-  // What an account cannot reach is said once, in the Inbox's "Can't reach" list, where Granted is (#7187): it is the
+  // What an account cannot reach is said once, as its row in the Inbox, where Granted is (#7187, #7180): it is the
   // account's gap, not each of its agents', and one report used to be repeated on every row of the account.
   const rows = rowsOf(agents);
   const toggle =

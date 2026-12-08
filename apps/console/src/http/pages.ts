@@ -21,6 +21,7 @@ import { newOnce } from "../once.js";
 import type { Notice } from "./notice.js";
 
 import { count, escapeHtml } from "./text.js";
+import { INBOX_PATH } from "../../web/routes.js";
 
 export { count, escapeHtml };
 
@@ -148,11 +149,11 @@ export interface SidebarAgent {
 
 /** What the sidebar shows that changes: its counts and the agents at work. Read once per page (sidebar.ts). */
 export interface Sidebar {
-  /** What waits on this person alone, one row each on the Inbox: cards, merges, agents, gaps, accounts that need them (home.ts `inboxCount`). */
+  /** What waits on this person alone, as the Inbox draws it: cards, agents, gaps and by-hand issues (home.ts `inboxCount`, #7180). */
   inbox: number;
   /** Starts waiting for a slot (sidebar.ts `waitingStarts`): not a build still waiting for its yes, and not a held row. */
   queue: number;
-  /** Open pull requests ready to merge; 0 for the owner, whose ready ones are Inbox rows instead (#7076). */
+  /** Open pull requests ready to merge, for everyone (#7180). */
   pulls: number;
   /** True while any incident is open: Health's red dot, with no number (#7076). */
   incident?: boolean;
@@ -277,7 +278,7 @@ const LIVE_STATE =
  * The Inbox's address, and the Stuck page's (#7173): everything stuck, where the Roadmap's Stuck tile and chips lead,
  * and under it where "Release it" posts (card-http.ts). Here, below every page module, so none imports another for them.
  */
-export const CARDS_PATH = "/inbox";
+export const CARDS_PATH = INBOX_PATH;
 export const STALLS_PATH = `${CARDS_PATH}/stalls`;
 
 /** The Stuck page's address: everything stuck, or what is under one epic. */

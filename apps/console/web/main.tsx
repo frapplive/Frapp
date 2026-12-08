@@ -15,6 +15,7 @@ import "./styles/shell.css";
 import "./styles/kit.css";
 import "./styles/queue.css";
 import "./styles/metrics.css";
+import "./styles/inbox.css";
 
 const root = document.getElementById(APP_ROOT_ID);
 if (root) {

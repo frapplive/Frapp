@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
 import { createQueue } from "./queue.js";
-import { areasForPage, areasForTool } from "./changes.js";
+import { areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
@@ -10,9 +10,10 @@ import { refreshJourneys } from "./journeys.js";
 import { migrate, readMigrations } from "./migrate.js";
 import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
-import { csrfOf, listen, MIGRATIONS, OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { listen, MIGRATIONS, OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
+import { INBOX_READ, type AnsweredData, type InboxAnswer, type InboxData } from "../web/routes.js";
 
 /**
  * Decision cards: the card a plan is posted with, the shapes that are
@@ -588,78 +589,88 @@ describe("answering a card", () => {
   });
 });
 
-describe("the Inbox page", () => {
+describe("the Inbox (#7180)", () => {
   async function app(answer?: () => Fired, items: Stored[] = ITEMS) {
     const made = await desk(items, answer);
     running = await start({ db: made.db, now: () => clock, allowlist: [OWNER, STRANGER], fire: made.fire, startKey: () => KEY });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    return { ...made, browser, origin: running.origin };
+    const origin = running.origin;
+    /** The React page's read. */
+    const inbox = async (who = browser) => (await (await who.get("/inbox.json")).json()) as InboxData;
+    /** A press as the React page sends it: JSON asked for, the session's token, the console's own origin. */
+    const press = async (path: string, fields: Record<string, string>, who = browser) => {
+      const response = await who.post(path, { csrf: await who.csrf(), ...fields }, { Origin: origin, Accept: "application/json" });
+      return { status: response.status, body: (await response.json()) as InboxAnswer };
+    };
+    return { ...made, browser, origin, inbox, press };
   }
+  /** The start queue's row a build was started from, or waits in. */
+  const rowOf = async (db: Db, plan: unknown) => Number((await db.query<{ id: string | number }>("select id from console.agent_queue where plan_id = $1 and kind = 'build' order by id desc limit 1", [plan])).rows[0]?.id);
 
-  it("leads with each waiting card's question and its options as buttons, and folds the answered away under a count", async () => {
-    const { run, browser, fired, starts } = await app();
-    expect(textOf(await (await browser.get("/inbox")).text())).toContain("No card is waiting for an answer.");
-    await run("post_plan", "planner", { issue: 1, plan: "## Steps\n\nChange the one line.", options: THREE, recommended_because: "Step 2 depends on nothing else." });
+  it("splits the waiting cards into plans and decisions, says where each answer leads, and folds the answered into one count", async () => {
+    const { run, db, fired, starts, inbox, press } = await app();
+    expect(await inbox()).toMatchObject({ words: { plans: "Plans waiting for a yes", decisions: "Decisions", hands: "Only you can do", answered: "Answered" }, plans: [], decisions: [], answered: 0 });
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "## Steps\n\nChange the one line.", options: THREE, recommended_because: "Step 2 depends on nothing else." });
     await run("post_plan", "their-planner", { issue: 2, plan: "Theirs." }, "teammate");
+    // A card asked with no plan is a decision.
+    await db.query(
+      "insert into console.agent_cards (issue, by_github_id, by_login, by_label, question, options, reason) values (2, $1, $2, 'Account A', 'Which name?', $3::jsonb, 'Shorter.')",
+      [OWNER.id, OWNER.login, JSON.stringify([{ label: "Short", effect: "Uses the short name.", recommended: true }, { label: "Long", effect: "Uses the long name." }])],
+    );
 
-    const html = await (await browser.get("/inbox")).text();
-    const text = textOf(html);
-    expect(text).toContain("Waiting for an answer 2");
-    // The question comes before who asked and before the plan's words.
-    const card = html.slice(html.indexOf('id="card-1"'), html.indexOf('id="card-plan-1"'));
-    expect(card.indexOf("Build the plan for #1?")).toBeLessThan(card.indexOf("Account A asks"));
-    expect(card).toMatch(/<h2 class="cq"[^>]*>Build the plan for #1\?<\/h2>/);
-    expect([...card.matchAll(/<button class="opt[^"]*" type="submit" name="option" value="(\d)">/g)].map((found) => found[1])).toEqual(["1", "2", "3"]);
-    expect(card).toMatch(/<button class="opt rec"[^>]*value="1">.*?Build it as written.*?Recommended/);
-    expect(text).toContain("Recommended because: Step 2 depends on nothing else.");
-    expect(text).toContain("Waiting · Account A asks · Issue #1 · Issue 1");
-    expect(card).toContain('placeholder="Something else: your own answer"');
-    // The console says on each button what a press does, whatever its author called it.
-    expect([...card.matchAll(/<span class="mt sm">(Starts [a-z ]+)<\/span>/g)].map((found) => found[1])).toEqual(["Starts the build", "Starts the build", "Starts nothing"]);
-    // The plan's words open in place.
-    expect(html).toMatch(/<details id="card-plan-1"><summary>Read the plan<\/summary><div class="md"><h[3-6][^>]*>Steps<\/h[3-6]>/);
-    expect(html).not.toContain("<details open");
+    const read = await inbox();
+    expect(read.plans.map((card) => card.issue)).toEqual([2, 1]);
+    expect(read.decisions).toMatchObject([{ issue: 2, headline: "Which name?", options: [{ label: "Short", leads: "Starts nothing" }, { label: "Long", leads: "Starts nothing" }] }]);
+    const card = read.plans.find((one) => one.issue === 1);
+    expect(card).toMatchObject({ id: 1, headline: "Build the plan for #1?", by: "Account A", reason: "Step 2 depends on nothing else.", issueHref: "/issues/1", pull: null });
+    // The console says on each answer where a press on it leads, whatever its author called it; the recommended one first.
+    expect(card?.options.map((option) => [option.value, option.recommended, option.leads])).toEqual([
+      [1, true, "Opens its Queue row"],
+      [2, false, "Opens its Queue row"],
+      [3, false, "Starts nothing"],
+    ]);
+    // The plan's words, as the console's own Markdown.
+    expect(card?.planHtml).toMatch(/^<h[3-6][^>]*>Steps<\/h[3-6]>/);
 
-    // One press on a build option starts the build and folds the card.
-    const pressed = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), from: "list", option: "1" });
-    // The line says what the press started (#7187), not only that an answer was kept.
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/inbox?done=started&start=1"]);
+    // One press on a building answer starts the build and lands on its row of the Queue.
+    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/queue?row=${await rowOf(db, posted.plan)}` } });
     expect(fired).toHaveLength(1);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, started_by: OWNER.login });
-    const after = await (await browser.get("/inbox")).text();
-    expect(textOf(after)).toContain("Waiting for an answer 1");
-    expect(after).not.toContain('<article class="cd" id="card-1"');
-    expect(after).toMatch(/<details class="cdn st" id="answered"><summary class="sec">Answered <span class="n">1<\/span>/);
-    expect(textOf(after)).toContain("Answered: Build it as written");
+    expect(await inbox()).toMatchObject({ plans: [{ issue: 2 }], answered: 1 });
 
-    // A second press on the answered card does nothing.
-    const second = await browser.post("/inbox/1/answer", { csrf: csrfOf(after), from: "list", option: "3" });
-    expect(second.status).toBe(303);
+    // A second press on the answered card does nothing, and says so.
+    expect(await press("/inbox/1/answer", { option: "3" })).toEqual({ status: 200, body: { notice: "Already answered" } });
     expect(fired).toHaveLength(1);
-    expect(textOf(await (await browser.get("/inbox")).text())).toContain("Answered: Build it as written");
 
-    // A press on a card whose plan was replaced meanwhile starts nothing, and says so.
+    // A press on a card whose plan was replaced meanwhile starts nothing, and says why on the card.
+    const stale = (await inbox()).plans[0]?.id ?? 0;
     await run("post_plan", "their-planner-2", { issue: 2, plan: "Theirs, again." }, "teammate");
-    const stale = await browser.post("/inbox/2/answer", { csrf: csrfOf(after), from: "list", option: "1" });
-    expect(stale.status).toBe(409);
-    expect(textOf(await stale.text())).toContain("A newer plan was posted on #2, so nothing was started.");
+    const refused = await press(`/inbox/${stale}/answer`, { option: "1" });
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ problem: expect.stringContaining("A newer plan was posted on #2, so nothing was started.") });
     expect(fired).toHaveLength(1);
 
-    // Something else stores the typed answer and holds the plan.
-    const typed = await browser.post("/inbox/3/answer", { csrf: csrfOf(after), from: "list", text: "Split it in two first." });
-    expect(typed.status).toBe(303);
+    // The person's own words store the answer and hold the plan.
+    const newer = (await inbox()).plans[0]?.id ?? 0;
+    expect(await press(`/inbox/${newer}/answer`, { text: "Split it in two first." })).toEqual({ status: 200, body: { notice: "Answer sent" } });
     expect(fired).toHaveLength(1);
     expect(await starts.planFor(2)).toMatchObject({ state: "waiting" });
-    const done = textOf(await (await browser.get("/inbox")).text());
-    expect(done).toContain("No card is waiting for an answer.");
-    expect(done).toContain("Answered 2");
-    expect(done).toContain("Answered: Something else: Split it in two first.");
+    expect(await inbox()).toMatchObject({ plans: [], answered: 2 });
   });
 
-  it("draws a plan that says what it changes in eight parts, and one that does not as before", async () => {
+  it("lists the answered cards newest first on their own page, each with its answer", async () => {
+    const { run, browser, press } = await app();
+    await run("post_plan", "planner", { issue: 1, plan: "A plan.", options: THREE, recommended_because: "It is the whole job." });
+    await press("/inbox/1/answer", { option: "1" });
+    const read = (await (await browser.get("/inbox/answered.json")).json()) as AnsweredData;
+    expect(read).toMatchObject({ title: "Answered", total: 1, cards: [{ id: 1, question: "Build the plan for #1?", answer: "Build it as written", issueHref: "/issues/1" }] });
+    expect(read.cards[0]?.detail).toContain("Account A asked");
+  });
+
+  it("gives a plan that says what it changes its facts, and one that does not its question", async () => {
     const pull = issue(10, { title: "Hub part 2", body: "Fixes #1", pull_request: { merged_at: null } });
-    const { db, run, browser } = await app(undefined, [...ITEMS, pull]);
+    const { db, run, inbox, press } = await app(undefined, [...ITEMS, pull]);
     await db.query(
       "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable_state, item_updated_at, read_at) values (10, $1, 'claude/10', 'main', 120, 30, 7, 'dirty', $2, $2)",
       ["a".repeat(40), NOON],
@@ -670,131 +681,104 @@ describe("the Inbox page", () => {
       { label: "Build it", effect: "Starts the build.", recommended: true, builds: true },
     ];
     await run("post_plan", "planner-2", { issue: 2, plan: "New work.", options: SECOND, recommended_because: "Small.", outcome: "A thin scroll bar, only on hover", changes: [{ what: "Message list", now: "Windows bar with arrows", after: "Thin bar, only on hover" }], size: { files: 4, lines: 300, migrations: 1, where: "console" } });
-    const html = await (await browser.get("/inbox")).text();
-    const fix = html.slice(html.indexOf('id="card-1"'), html.indexOf("</article>", html.indexOf('id="card-1"')));
-    const parts = [
-      'aria-label="Fix-up plan"', // 1. the kind, whose and when
-      `<h2 class="cq" id="card-q-1" title="Merge main into #10?">${FIX_UP.outcome}</h2>`, // 2. the outcome, not the question
-      '<dl class="cf">', // 3. the facts
-      '<ul class="cc" aria-label="What changes">', // 4. before → after
-      '<ul class="cy" aria-label="What you will see">', // 5. what you will see
-      '<div class="czs">', // 6. the size
-      '<form method="post" action="/inbox/1/answer" class="cop"', // 7. the answers
-      '<div class="cl">', // 8. the links
-    ];
-    const at = parts.map((part) => fix.indexOf(part));
-    expect(at.every((place) => place >= 0)).toBe(true);
-    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    const read = await inbox();
+    const fix = read.plans.find((card) => card.issue === 1);
+    // The outcome is the headline; the question stays beside it.
+    expect(fix).toMatchObject({ headline: FIX_UP.outcome, question: "Merge main into #10?", pull: { number: 10, href: "/pulls/10", added: 120, removed: 30 } });
     // Each side of a change is a symbol with its word as its name, then a short label.
-    expect(fix).toContain('<span class="s bad" role="img" aria-label="Conflict" title="Conflict"></span><span class="el">Conflicts with main</span>');
-    expect(fix).toContain('<span class="s wt" role="img" aria-label="In the queue" title="In the queue"></span><span class="el">In the queue</span>');
-    // The pull request with its lines, as tiles with a meter of added against taken out.
-    expect(textOf(fix)).toContain("Pull request #10 +120 −30");
-    expect(fix).toMatch(/<span class="v">7<\/span><span class="w">Files<\/span>/);
-    expect(fix).toMatch(/<span class="v">150<\/span><span class="w">Lines<\/span><span class="mtr" role="img" aria-label="120 added, 30 taken out">/);
-    // The recommended answer first, the build marked, one small line each, no "Starts the build" sentence.
-    expect([...fix.matchAll(/name="option" value="(\d)"/g)].map((found) => found[1])).toEqual(["1", "2", "3"]);
-    expect(fix.match(/aria-label="Starts the build"/g)).toHaveLength(2);
-    expect(textOf(fix)).not.toContain("Recommended because");
-    expect(fix).toContain('<a class="cxl" href="/pulls/10">Open the PR</a>');
-    expect(fix).toMatch(/<details class="cx" id="card-own-1"><summary>Answer in your own words<\/summary><form[^>]*>(?:<input[^>]*>)*<textarea/);
-    expect(fix).toContain("<summary>Read the whole plan</summary>");
+    expect(fix?.changes.flatMap((change) => [change.now, change.after])).toEqual(
+      expect.arrayContaining([
+        { label: "Conflicts with main", mark: { symbol: "bad", word: "Conflict" } },
+        { label: "In the queue", mark: { symbol: "wt", word: "In the queue" } },
+      ]),
+    );
+    // A pull request read says its own size.
+    expect(fix?.size).toEqual([
+      { value: "7", word: "Files" },
+      { value: "150", word: "Lines" },
+    ]);
+    expect(fix?.youWillSee.length).toBeGreaterThan(0);
 
-    const fresh = html.slice(html.indexOf('id="card-2"'), html.indexOf("</article>", html.indexOf('id="card-2"')));
-    expect(fresh).toContain('aria-label="New work plan"');
-    expect(textOf(fresh)).toContain("Pull request New");
-    expect(fresh).not.toContain("Open the PR");
-    expect(fresh).toMatch(/<span class="v">Console only<\/span><span class="w">Where<\/span>/);
-    expect(fresh).toMatch(/<span class="v">1<\/span><span class="w">Migration<\/span>/);
-    // Without a pull request read, lines have no meter.
-    expect(fresh).not.toContain('class="mtr"');
+    const fresh = read.plans.find((card) => card.issue === 2);
+    expect(fresh).toMatchObject({ headline: "A thin scroll bar, only on hover", pull: null });
+    expect(fresh?.size).toEqual([
+      { value: "4", word: "Files" },
+      { value: "300", word: "Lines" },
+      { value: "1", word: "Migration" },
+      { value: "Console only", word: "Where" },
+    ]);
     // The recommended answer comes first, and still answers with its own number.
-    expect([...fresh.matchAll(/name="option" value="(\d)"/g)].map((found) => found[1])).toEqual(["2", "1"]);
-
-    // A pressed answer on the new card starts its build as on any card.
-    expect((await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" })).status).toBe(303);
-  });
-
-  it("keeps the layout every card had for a plan posted without an outcome", async () => {
-    const { run, browser } = await app();
-    await run("post_plan", "planner", { issue: 1, plan: "Plain." });
-    const html = await (await browser.get("/inbox")).text();
-    expect(html).toContain('<article class="cd" id="card-1"');
-    expect(html).not.toContain('class="cd cdf"');
-    expect(html).toContain('placeholder="Something else: your own answer"');
+    expect(fresh?.options.map((option) => option.value)).toEqual([2, 1]);
+    expect((await press(`/inbox/${fresh?.id}/answer`, { option: "2" })).body).toMatchObject({ href: expect.stringMatching(/^\/queue\?row=\d+$/) });
   });
 
   it("says Needs you nowhere: the page is the Inbox, and the old address moves there", async () => {
     const { browser } = await app();
-    for (const path of ["/inbox", "/agents", "/issues", "/issues/1", "/pulls", "/roadmap", "/metrics", "/health", "/settings"]) {
+    for (const path of ["/inbox", "/inbox/answered", "/agents", "/issues", "/issues/1", "/pulls", "/roadmap", "/metrics", "/health", "/settings"]) {
       const page = await browser.get(path);
       expect([path, page.status]).toEqual([path, 200]);
       expect([path, (await page.text()).toLowerCase().includes("needs you")]).toEqual([path, false]);
     }
-    expect(textOf(await (await browser.get("/inbox")).text())).toContain("Inbox");
     const moved = await browser.get("/needs-you");
     expect([moved.status, moved.headers.get("location")]).toEqual([301, "/inbox"]);
   });
 
-  it("takes an answer pressed on a page drawn before the rename, at its old address", async () => {
-    const { run, browser, fired } = await app();
-    await run("post_plan", "planner", { issue: 1, plan: "A plan." });
-    const html = await (await browser.get("/inbox")).text();
-    const pressed = await browser.post("/needs-you/1/answer", { csrf: csrfOf(html), option: "1" });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/inbox?done=started&start=1"]);
+  it("takes an answer pressed on a page drawn before the Inbox moved, at its old addresses, and lands where the Inbox would", async () => {
+    const { run, browser, db, fired } = await app();
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "A plan." });
+    const pressed = await browser.post("/needs-you/1/answer", { csrf: await browser.csrf(), option: "1" });
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/queue?row=${await rowOf(db, posted.plan)}`]);
     expect(fired).toHaveLength(1);
+    // An answer that starts nothing lands on the Inbox.
+    await run("post_plan", "planner-2", { issue: 2, plan: "Another." });
+    const held = await browser.post("/inbox/2/answer", { csrf: await browser.csrf(), option: "2" });
+    expect([held.status, held.headers.get("location")]).toEqual([303, "/inbox"]);
   });
 
   it("needs the form's token, takes only the card's options, and says a refusal on the card", async () => {
     // Anthropic's 429 is room, which waits in the start queue (#7018); a token it no longer takes is a refusal.
-    const { run, browser, fired, cards } = await app(() => ({ ok: false, reason: "http_401" }));
+    const { run, browser, fired, cards, press, origin } = await app(() => ({ ok: false, reason: "http_401" }));
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
-    const html = await (await browser.get("/inbox")).text();
-    expect((await browser.post("/inbox/1/answer", { csrf: "wrong", option: "1" })).status).toBe(403);
-    expect((await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" }, { Origin: "https://elsewhere.example" })).status).toBe(403);
+    expect((await browser.post("/inbox/1/answer", { csrf: "wrong", option: "1" }, { Origin: origin, Accept: "application/json" })).status).toBe(403);
+    expect((await browser.post("/inbox/1/answer", { csrf: await browser.csrf(), option: "1" }, { Origin: "https://elsewhere.example", Accept: "application/json" })).status).toBe(403);
     expect(fired).toHaveLength(0);
 
-    const outside = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "5" });
-    expect(outside.status).toBe(409);
-    expect(textOf(await outside.text())).toContain("That is not one of the card's options.");
-    expect((await browser.post("/inbox/99/answer", { csrf: csrfOf(html), option: "1" })).status).toBe(409);
+    expect(await press("/inbox/1/answer", { option: "5" })).toEqual({ status: 409, body: { problem: "That is not one of the card's options." } });
+    expect((await press("/inbox/99/answer", { option: "1" })).status).toBe(409);
 
-    // Anthropic turned the start away: the card is still open, with the reason on it.
-    const refused = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" });
+    // Anthropic turned the start away: the card is still open, and the page is told why.
+    const refused = await press("/inbox/1/answer", { option: "1" });
     expect(refused.status).toBe(502);
-    const page = await refused.text();
-    expect(page).toMatch(/<article class="cd" id="card-1"[^>]*>.*?role="alert".*?Anthropic did not take the token/);
-    // And in the frame's line, which stays until it is closed (#7187): a press never ends in silence.
-    expect(page).toMatch(/<div class="ntc bad" role="alert" data-notice="stay">.*?Anthropic did not take the token/);
+    expect(refused.body).toMatchObject({ problem: expect.stringContaining("Anthropic did not take the token") });
     expect((await cards.open()).length).toBe(1);
+
+    // A form from a page drawn before the Inbox moved is told on a page of its own: a press never ends in silence.
+    const old = await browser.post("/inbox/1/answer", { csrf: await browser.csrf(), option: "5" });
+    expect(old.status).toBe(409);
+    expect(textOf(await old.text())).toContain("That is not one of the card's options.");
   });
 
-  it("says where the build is in line after a press, with a link to its row, and that it was there already on a second yes (#7187)", async () => {
-    const { run, browser, db, starts } = await app(() => ({ ok: false, reason: "http_429" }));
+  it("lands on the build's row of the Queue when it waits in line, also on a second yes (#7187)", async () => {
+    const { run, browser, db, starts, press } = await app(() => ({ ok: false, reason: "http_429" }));
     const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
     const held = await run("post_plan", "planner-2", { issue: 2, plan: "Another." });
-    const html = await (await browser.get("/inbox")).text();
     const card = (await db.query<{ id: string | number }>("select id from console.agent_cards where plan_id = $1", [posted.plan])).rows[0]?.id;
     const other = (await db.query<{ id: string | number }>("select id from console.agent_cards where plan_id = $1", [held.plan])).rows[0]?.id;
-    const pressed = await browser.post(`/inbox/${card}/answer`, { csrf: csrfOf(html), option: "1" });
+    const pressed = await press(`/inbox/${card}/answer`, { option: "1" });
     const row = (await starts.planFor(1))?.standing;
     if (row?.kind !== "queued") throw new Error(`Not queued: ${row?.kind}`);
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/inbox?done=in_line&row=${row.row}`]);
-    const landed = await (await browser.get(pressed.headers.get("location") ?? "")).text();
-    expect(landed).toMatch(new RegExp(`<div class="ntc" role="status" data-notice="go">.*?In line, <a href="/queue\\?row=${row.row}">number 1</a>`));
-    // The same press again, from a page drawn before: nothing new in line, and the line says it was there already.
-    const again = await browser.post(`/inbox/${card}/answer`, { csrf: csrfOf(html), option: "1" });
-    expect(again.headers.get("location")).toBe(`/inbox?done=in_line&row=${row.row}&again=1`);
-    expect(textOf(await (await browser.get(again.headers.get("location") ?? "")).text())).toContain("Build already in line, number 1");
+    expect(pressed).toEqual({ status: 200, body: { href: `/queue?row=${row.row}` } });
+    // The same press again, from a page drawn before: nothing new in line, and it lands on the same row.
+    expect(await press(`/inbox/${card}/answer`, { option: "1" })).toEqual({ status: 200, body: { href: `/queue?row=${row.row}` } });
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
     // "Build the plan" pressed again on the issue's page lands on that same row of the Queue (#7179), with nothing added.
-    const built = await browser.post("/issues/1/start", { csrf: csrfOf(html), kind: "build", plan: String(posted.plan), account: "" });
+    const built = await browser.post("/issues/1/start", { csrf: await browser.csrf(), kind: "build", plan: String(posted.plan), account: "" });
     expect([built.status, built.headers.get("location")]).toEqual([303, `/queue?row=${row.row}`]);
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
     // On their issues' pages, neither plan reads as waiting for a yes once it was answered: one is queued, one closed with no build.
-    await browser.post(`/inbox/${other}/answer`, { csrf: csrfOf(html), option: "2" });
+    expect(await press(`/inbox/${other}/answer`, { option: "2" })).toEqual({ status: 200, body: { notice: "Answer sent" } });
     const one = textOf(await (await browser.get("/issues/1")).text());
     // Said once, by the line at the top: the Agents section has the queue's own row for it, not a second plan row.
     expect(one.match(/Build queued, place 1/g) ?? []).toHaveLength(1);
@@ -805,73 +789,53 @@ describe("the Inbox page", () => {
     expect(two).not.toContain("waits for a yes");
   });
 
-  it("says Build already in line on the first press of a card whose plan's build was queued before (#7187)", async () => {
-    const { run, browser, db } = await app(() => ({ ok: false, reason: "http_429" }));
+  it("lands on the row of a build queued before the card's first press (#7187)", async () => {
+    const { run, db, inbox, press } = await app(() => ({ ok: false, reason: "http_429" }));
     const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
-    const html = await (await browser.get("/inbox")).text();
     // The build was added while the card stayed open, as it could be before a build in line closed its plan's card.
     const { rows } = await db.query<{ id: string | number }>("update console.agent_queue set state = 'waiting', reason = null where plan_id = $1 returning id", [posted.plan]);
-    const pressed = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "1" });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/inbox?done=in_line&row=${Number(rows[0]?.id)}&again=1`]);
-    const after = await (await browser.get("/inbox")).text();
-    expect(textOf(after)).toContain("No card is waiting for an answer.");
+    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/queue?row=${Number(rows[0]?.id)}` } });
+    expect((await inbox()).plans).toEqual([]);
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state in ('waiting', 'starting')")).rows).toHaveLength(1);
   });
 
-  it("shows another person's card without its buttons, and refuses their press", async () => {
-    const { run } = await app();
+  it("shows nobody another person's card, refuses their press, and counts only what waits on the reader", async () => {
+    const { run, inbox, press } = await app();
     await run("post_plan", "planner", { issue: 1, plan: "The owner's." });
-    const teammate = running?.browser();
-    await teammate?.signIn(STRANGER);
-    const html = (await (await teammate?.get("/inbox"))?.text()) ?? "";
-    // Not theirs to answer, so folded away under "Waiting on others", and not counted (#7076).
-    const others = /<details class="cdn st" id="others">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
-    expect(textOf(others)).toContain("Waiting on others 1");
-    expect(others).toContain('id="card-1"');
-    expect(html.slice(0, html.indexOf('id="others"'))).not.toContain('id="card-1"');
-    // The card is not counted; the one row counted is their own account, which has no start address (#6879).
-    expect(html).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
-    expect(textOf(html)).toContain("Accounts 1 Set up starting Teammate");
-    expect(html).toContain('<div class="opt off rec">');
-    expect(html).not.toContain('name="option"');
-    expect(textOf(html)).toContain(`${OWNER.login}, whose account asked, or the owner answers this.`);
-    const pressed = await teammate?.post("/inbox/1/answer", { csrf: (await teammate?.csrf()) ?? "", option: "1" });
-    expect(pressed?.status).toBe(403);
-    expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
-    // The sidebar counts only what the reader can answer: their own account's row, not the owner's card.
-    const page = (await (await teammate?.get("/issues"))?.text()) ?? "";
-    expect(textOf(page.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Inbox");
+    const teammate = (running as Running).browser();
+    await teammate.signIn(STRANGER);
+    // Not theirs to answer, so not in their Inbox at all, and not counted (#7180: no "Waiting on others").
+    expect(await inbox(teammate)).toMatchObject({ plans: [], decisions: [] });
+    const pressed = await press("/inbox/1/answer", { option: "1" }, teammate);
+    expect(pressed.status).toBe(403);
+    expect(pressed.body).toMatchObject({ problem: expect.stringContaining("or by the owner") });
+    // Their own account that needs setting up is on Settings, not in the Inbox (#7180): nothing waits, and no badge is drawn.
+    const page = await (await teammate.get("/issues")).text();
     expect(page).toContain('<a class="rw" href="/inbox"><svg');
-    expect(page).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
+    expect(page).not.toMatch(/<span class="el">Inbox<\/span><span class="ct"/);
   });
 
-  it("answers a card in the Inbox, also from a page drawn while Home still had cards, and counts the reader's cards in the sidebar", async () => {
-    const { run, browser, fired } = await app();
+  it("counts the reader's cards in the sidebar, and not their accounts' warnings", async () => {
+    const { run, browser, press, fired } = await app();
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
-    const html = await (await browser.get("/inbox")).text();
-    // Two cards, and Account A, whose task has not reported the current prompt yet (#6986).
-    expect(html).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>3<\/span>/);
-    // The Hub is the channel now (#6948): an answer sent from a page Home drew before lands in the Inbox.
-    const pressed = await browser.post("/inbox/2/answer", { csrf: csrfOf(html), from: "home", option: "1" });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/inbox?done=started&start=1"]);
+    // Two cards. Account A's task has not reported the current prompt yet (#6986), which Settings says, not the Inbox.
+    expect(await (await browser.get("/issues")).text()).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>2<\/span>/);
+    expect(((await (await browser.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(2);
+    await press("/inbox/2/answer", { option: "1" });
     expect(fired).toHaveLength(1);
-    const wrong = await browser.post("/inbox/1/answer", { csrf: csrfOf(html), from: "home", option: "9" });
-    expect(wrong.status).toBe(409);
-    expect(textOf(await wrong.text())).toContain("Waiting for an answer 1");
+    expect(((await (await browser.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(1);
   });
 
   it("tells the open pages when a card is posted or answered, so they update without a reload", async () => {
-    const { run, browser, origin } = await app();
-    // A tool that posts or answers a card names the cards among what it changed, and both pages listen for them.
+    const { run, browser, origin, press } = await app();
+    // A tool that posts or answers a card names the cards among what it changed, and the Inbox's read listens for them.
     expect(areasForTool("post_plan")).toContain("cards");
     expect(areasForTool("answer_card")).toEqual(expect.arrayContaining(["cards", "plans"]));
-    expect(areasForPage("/inbox")).toContain("cards");
+    expect(INBOX_READ.areas).toContain("cards");
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
-    const html = await (await browser.get("/inbox")).text();
-    expect(html).toMatch(/<main class="pane" data-live-areas="[a-z,]*cards[a-z,]*">/);
 
     const stream = await listen(origin, browser, "/live?areas=cards");
-    await browser.post("/inbox/1/answer", { csrf: csrfOf(html), option: "2" });
+    await press("/inbox/1/answer", { option: "2" });
     const heard = await stream.next("changed");
     expect(heard?.data).toMatchObject({ areas: ["cards"] });
     await stream.close();

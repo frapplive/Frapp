@@ -45,13 +45,8 @@ async function readyToMerge(db: Db, now: Date, saved: SidebarSource["saved"]): P
  * says something waits on a person, and shows only to whoever can act on it.
  */
 export async function readSidebar({ db, cards, saved }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
-  // Anyone but the owner is told what waits to be merged; it needs nothing else here, so it is read alongside.
-  const [open, seen, ready, queue] = await Promise.all([
-    cards.open(CARDS_MOST, person),
-    agentsAtWork(db, now),
-    person.owner ? 0 : readyToMerge(db, now, saved),
-    waitingStarts(db),
-  ]);
+  // Everyone, the owner too, is told what waits to be merged (#7180); it needs nothing else here, so it is read alongside.
+  const [open, seen, ready, queue] = await Promise.all([cards.open(CARDS_MOST, person), agentsAtWork(db, now), readyToMerge(db, now, saved), waitingStarts(db)]);
   // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once.
   const waiting = await waitingOn(db, person, now, undefined, new Set(open.map((card) => card.issue)));
   const rows = rowsOf(seen);
@@ -66,11 +61,11 @@ export async function readSidebar({ db, cards, saved }: SidebarSource, person: P
     needsPerson: agent.summary.who === "owner" ? person.owner : agent.summary.who === "person" && (person.owner || agent.githubId === person.githubId),
   }));
   return {
-    // Only what this person alone clears, one press each, and exactly the rows the Inbox draws (home.ts `INBOX_KINDS`, #7076).
+    // Only what waits on this person, and exactly what the Inbox draws (home.ts `INBOX_KINDS`, #7180). No badge at zero.
     inbox: inboxCount(waiting, open.length),
     // Starts waiting for a slot: not a build still waiting for its yes, and not a held row.
     queue,
-    // The owner's ready pull requests are in the Inbox, each its own row, so they are not counted a second time here.
+    // Ready pull requests live on Pull requests alone (Paul, 12-07), for the owner as for anyone.
     pulls: ready,
     incident: waiting.anyIncident,
     agents: running.slice(0, SIDEBAR_AGENTS),
