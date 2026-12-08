@@ -247,8 +247,6 @@ export const PLAN_WORD: Record<PlanState, string> = { waiting: "Waiting for a ye
 /** A stored plan's state; anything the console does not know reads as replaced, which asks nothing of anyone. */
 export const planStateOf = (stored: string): PlanState => ((PLAN_STATES as readonly string[]).includes(stored) ? (stored as PlanState) : "replaced");
 
-/** A yes is a plan that was built: a replaced plan was also decided, and is not one. */
-export const planApproved = (plan: { state: string; decidedAt: unknown }) => planStateOf(plan.state) === "built" && Boolean(plan.decidedAt);
 
 /**
  * Where a plan that has not been built stands (#7187). A stored plan stays

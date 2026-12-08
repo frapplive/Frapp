@@ -26,7 +26,6 @@ import {
   LIVE_MINUTES,
   PLAN_STATES,
   PLAN_WORD,
-  planApproved,
   planStateOf,
   PULL_NOW,
   PULL_NOW_WORD,
@@ -672,13 +671,10 @@ describe("the glossary's words, one meaning each (#7175)", () => {
     expect(pullStateOf({ state: "closed", draft: false, merged_at: null })).toBe("closed");
   });
 
-  it("a plan: waiting, built, replaced; a yes is a plan that was built", () => {
+  it("a plan: waiting, built, replaced", () => {
     for (const state of PLAN_STATES) expect(planStateOf(state)).toBe(state);
     expect(planStateOf("something_new")).toBe("replaced");
     expect(Object.keys(PLAN_WORD)).toEqual([...PLAN_STATES]);
-    expect(planApproved({ state: "built", decidedAt: NOON })).toBe(true);
-    expect(planApproved({ state: "replaced", decidedAt: NOON })).toBe(false);
-    expect(planApproved({ state: "waiting", decidedAt: null })).toBe(false);
   });
 
   it("a start: in the queue, on its way, waiting on you, working, stuck, finished", () => {

@@ -14,7 +14,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors", "journeys"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */

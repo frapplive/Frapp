@@ -20,7 +20,7 @@ describe("the live stream", () => {
     const stream = liveStream();
     listen(createClient(), stream.source);
     expect(stream.url).toBe(`/live?areas=${LIVE_AREAS.join(",")}`);
-    expect([...LIVE_AREAS].sort()).toEqual(["agents", "cards", "gaps", "issues", "plans", "pulls", "stalls", "talk"]);
+    expect([...LIVE_AREAS].sort()).toEqual(["agents", "cards", "gaps", "issues", "journeys", "plans", "pulls", "stalls", "talk"]);
   });
 
   it("marks stale only the reads tagged with an area that changed", async () => {

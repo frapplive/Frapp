@@ -1035,7 +1035,11 @@ export function createApp(options: AppOptions) {
   // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
   // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
   onAnnounce(live, (change) => {
-    if (change.areas.some((area) => area !== "playbook" && area !== "health")) sidebarsKept.clear();
+    if (change.areas.some((area) => area !== "playbook" && area !== "health" && area !== "journeys")) sidebarsKept.clear();
+  });
+  // A journey written moves the funnel: what is kept is dropped then, so the read the page makes on hearing it is fresh.
+  onAnnounce(live, (change) => {
+    if (change.areas.includes("journeys")) metricsKept.clear();
   });
   const liveRoute = createLiveRoute({ config, live, contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "", send });
 

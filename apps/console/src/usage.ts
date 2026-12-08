@@ -81,7 +81,7 @@ export const atLimit = (limit: Pick<AccountLimit, "until"> | null, now: Date) =>
 
 /**
  * The usage of every account that has an open connection, made a start or
- * made a call in the last seven days, keyed by `usageKey`. Three reads, one
+ * made a call in the window (the last seven days unless `days` says more), keyed by `usageKey`. Three reads, one
  * per table, whatever the number of accounts.
  *
  * `days` widens the window, for the Metrics page's 14 and 30 days: `days`

@@ -58,13 +58,14 @@ export async function readFunnel(db: Db, days: MetricPeriod, now: Date): Promise
 /** True for a plan an account posted or ran a build of: the plans its funnel holds. */
 export const touchedBy = (journey: PostedJourney, account: string) => journey.postedBy === account || journey.builds.some((build) => build.account === account);
 
-/** The furthest step a plan got to, as an index into `FUNNEL_STEPS`. Each step holds every plan past it. */
+/**
+ * The furthest step a plan got to, as an index into `FUNNEL_STEPS`. Each step holds every plan past it. Built is a
+ * build that began: one Anthropic refused, one still waiting on Anthropic, or one given back unpicked never did.
+ */
 export function reachOf(journey: PostedJourney): number {
   if (journey.mergedAt) return 4;
   if (journey.openedAt) return 3;
-  const began =
-    journey.builds.some((build) => build.outcome === "started") || journey.stage === "building" || journey.stage === "pull_open" || journey.end === "ended_without_pull";
-  if (began) return 2;
+  if (journey.builds.some((build) => build.outcome === "started")) return 2;
   return journey.approvedAt ? 1 : 0;
 }
 
@@ -80,7 +81,10 @@ export function dropOf(journey: PostedJourney, pulls: ReadonlyMap<number, PullNo
   if (!journey.end && journey.stage === "pull_open") {
     // The newest pull request still open says where the plan stands.
     const open = journey.pulls.filter((pull) => pull.state === "open" || pull.state === "draft").at(-1);
-    const state: PullNow = open ? (pulls.get(open.number) ?? (open.state === "draft" ? "draft" : "open")) : "open";
+    const kept: PullNow = open?.state === "draft" ? "draft" : "open";
+    // The copy may already say merged or closed while the journey is a few seconds behind it: until it catches up, the plan stands where its journey says.
+    const now = open ? pulls.get(open.number) : undefined;
+    const state: PullNow = now && now !== "merged" && now !== "closed" ? now : kept;
     return { key: `pull:${state}`, word: PULL_NOW_WORD[state] };
   }
   return { key: journey.end ?? journey.stage, word: journey.word };

@@ -6,6 +6,8 @@ import type { Db } from "./db.js";
 import { journeyWord, type JourneyEnd, type JourneyStage, type PullNow } from "./facts.js";
 import { refreshJourneys, type PostedJourney } from "./journeys.js";
 import { funnelOf, readFunnel, readUsage, usageFor, type FunnelFacts } from "./metrics.js";
+import { announce } from "./changes.js";
+import { createLive } from "./live.js";
 import { OWNER, start, testDatabase, WEB, type Running } from "./testing/harness.js";
 
 /**
@@ -128,17 +130,35 @@ describe("the funnel", () => {
       facts([
         journey({ stage: "building", end: "ended_without_pull", approved: true, builds: [build("Account A")] }),
         journey({ stage: "building", end: "ended_without_pull", approved: true, builds: [build("Account A")] }),
-        journey({ stage: "building", end: "ended_without_pull", approved: true, builds: [build("Account A", "started", "no_answer")] }),
         journey({ stage: "pull_open", end: "ended_without_pull", approved: true, builds: [build("Account A")], pulls: [pull(5, "closed")] }),
       ]),
       null,
     );
-    expect(dropsOf(steps, "built")).toEqual([
-      ["Ended without a pull request: Its session finished with none", 2],
-      ["Ended without a pull request: Anthropic did not answer, so it is not known whether a session started.", 1],
-    ]);
+    expect(dropsOf(steps, "built")).toEqual([["Ended without a pull request: Its session finished with none", 2]]);
     // Its pull request opened, then closed unmerged: it reached Opened, and went no further.
     expect(dropsOf(steps, "opened")).toEqual([["Ended without a pull request: Its pull request closed, not merged", 1]]);
+  });
+
+  it("counts as Built only a build that began: not one Anthropic refused, nor one still waiting on Anthropic", () => {
+    const steps = funnelOf(
+      facts([
+        journey({ stage: "building", end: "ended_without_pull", approved: true, builds: [build("Account A", "failed", "http_429")] }),
+        journey({ stage: "building", approved: true, builds: [build("Account A", "asked")] }),
+        journey({ stage: "building", approved: true, builds: [build("Account A", "given_back", "never_picked_up"), build("Account B")] }),
+      ]),
+      null,
+    );
+    expect(counts(steps).map(([, count]) => count)).toEqual([3, 3, 1, 0, 0]);
+    expect(dropsOf(steps, "approved")).toEqual([
+      ["Building", 1],
+      ["Ended without a pull request: This account has started as many sessions as Anthropic allows for now.", 1],
+    ]);
+  });
+
+  it("keeps a pull request the copy already calls merged or closed where its journey stands, until the journey catches up", () => {
+    const open = (number: number) => journey({ stage: "pull_open", approved: true, builds: [build("Account A")], pulls: [pull(number, "open")] });
+    const steps = funnelOf(facts([open(20), open(21)], { 20: "merged", 21: "closed" }), null);
+    expect(dropsOf(steps, "opened")).toEqual([["Open", 2]]);
   });
 
   it("tells an open pull request from one in the merge queue, a draft, and one that needs a fix", () => {
@@ -337,5 +357,23 @@ describe("the Metrics page's address", () => {
 
     const stranger = await fetch(`${running.origin}/metrics.json`, { redirect: "manual" });
     expect(stranger.status).toBe(401);
+  });
+});
+
+describe("the Metrics read kept by the server", () => {
+  it("is kept a while, and read again once a journey is written", async () => {
+    const db = await seeded();
+    const live = createLive();
+    running = await start({ db, now: () => NOON, live });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const plans = async () => ((await (await browser.get("/metrics.json?days=7")).json()) as MetricsData).steps[0]?.count;
+    expect(await plans()).toBe(3);
+    await planRow(db, 1, hoursAgo(2));
+    await refreshJourneys(db, { now: NOON });
+    // Kept: the page asked again for some other change.
+    expect(await plans()).toBe(3);
+    announce(live, ["journeys"]);
+    expect(await plans()).toBe(4);
   });
 });

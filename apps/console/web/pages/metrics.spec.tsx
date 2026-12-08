@@ -62,7 +62,9 @@ describe("the Metrics page", () => {
     expect(container.querySelectorAll("polyline")).toHaveLength(2);
     // No abbreviation, no restated number, no status drawn as a button.
     expect(container.textContent).not.toMatch(/\b\d+ ?(d|h)\b/);
-    expect(container.querySelectorAll("button.chip")).toHaveLength(2);
+    // The account filter is the page's, in the address: the chart's chips only name its colours, and press nothing.
+    expect(container.querySelectorAll("button.chip")).toHaveLength(0);
+    expect([...container.querySelectorAll(".chart:not(.funnel) span.chip")].map((chip) => chip.textContent)).toEqual(["Account A", "Account B"]);
   });
 
   it("keeps the filters in the address: a period is a link, an account is picked, and Back undoes it", async () => {

@@ -164,14 +164,15 @@ export function metricsHref({ days = METRIC_PERIOD_DEFAULT, account = null, drop
 
 /**
  * Metrics' read for an address: its period and account. A drop and the chart's tab are drawn from the same answer, so
- * they are not in it. A plan, a card, an agent's check-in or a pull request can each move a plan along its journey.
+ * they are not in it. The funnel changes when a journey is written (src/journeys.ts announces "journeys" once it has
+ * caught up with a plan, card or pull request), and the usage chart when an agent starts or calls ("agents").
  */
 export function metricsRead(search: URLSearchParams): Read {
   const days = periodOf(search.get("days"));
   const account = (search.get("account") ?? "").trim().slice(0, 100);
   const query = new URLSearchParams({ days: String(days) });
   if (account) query.set("account", account);
-  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, areas: ["plans", "cards", "agents", "pulls"] };
+  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, areas: ["journeys", "agents"] };
 }
 
 const FIND_KINDS = ["all", "issues", "pulls"] as const;

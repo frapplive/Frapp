@@ -114,6 +114,7 @@ export function MetricsPage() {
             <Chart
               title={SHOWS.find((one) => one.key === show)?.words ?? ""}
               kind="line"
+              filter={false}
               series={usage.series}
               points={usage.points.map((point) => ({ label: point.label, values: show === "starts" ? point.starts : point.hours }))}
             />
