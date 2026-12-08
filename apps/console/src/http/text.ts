@@ -7,3 +7,6 @@ export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (characte
 
 /** A number as a page writes it: 6,694. */
 export const count = (value: number) => value.toLocaleString("en-US");
+
+/** A count and its noun: "1 load", "1,204 loads". */
+export const plural = (value: number, one: string, many = `${one}s`) => `${count(value)} ${value === 1 ? one : many}`;

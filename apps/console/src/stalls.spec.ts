@@ -13,7 +13,7 @@ import { outOfUsageNow, releaseOne, stallCandidates, stalledNow, stallOf, stuckN
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
-import type { RoadmapAnswer, RoadmapData } from "../web/routes.js";
+import type { IssuesData, RoadmapAnswer, RoadmapData } from "../web/routes.js";
 
 /**
  * A claim nobody works on any more (#6884): flagged at the flag time,
@@ -452,9 +452,10 @@ describe("the pages", () => {
 
   it("shows a stalled claim on its own page, not in the Inbox, and anyone signed in releases it there with one press (#7076)", async () => {
     const { db, github, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" })], STRANGER);
-    // The Inbox holds only what waits on its reader alone; a stall is a chip on Issues and a press on its own page.
+    // The Inbox holds only what waits on its reader alone; a stall is a chip on All issues and a press on its own page.
     expect(await (await browser.get("/inbox")).text()).not.toContain('id="stall-1"');
-    expect(await (await browser.get("/issues")).text()).toContain('<span class="chip">Stuck</span>');
+    const all = (await (await browser.get("/roadmap/issues.json")).json()) as IssuesData;
+    expect(all.sections.flatMap((section) => section.rows).find((row) => row.number === 1)?.chips).toEqual([{ words: "Stuck", bad: false }, { words: "High", bad: false }]);
     const html = await (await browser.get("/issues/1")).text();
     const text = textOf(html);
     // When it goes, not how the rule works.

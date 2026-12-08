@@ -1,15 +1,15 @@
 /**
- * Health › Overview and Health › Uptime as the React pages read them (#7183,
- * web/routes.ts `HealthData`, `UptimeData`): every word, symbol and address
- * is written here.
+ * Health › Overview, Uptime and Deploys as the React pages read them (#7183,
+ * #7184; web/routes.ts `HealthData`, `UptimeData`, `DeploysData`): every
+ * word, symbol and address is written here.
  */
 
 import { accountState, type AccountFacts } from "../facts.js";
-import { githubUrl, type Loaded, type RepoHealth } from "../github.js";
+import { commitUrl, githubUrl, type Deploy, type DeployState, type Loaded, type RepoHealth } from "../github.js";
 import type { InvestigateView } from "../investigate-view.js";
 import { ACCOUNT_SYMBOL, stateWords } from "../health.js";
 import { stripDays, type ChipState, type UptimeRow } from "../uptime.js";
-import { UPTIME_PATH, type HealthData, type HealthLine, type IncidentAction, type LineAction, type StatusSymbol, type UptimeData } from "../../web/routes.js";
+import { UPTIME_PATH, type DeploysData, type HealthData, type HealthLine, type IncidentAction, type LineAction, type StatusSymbol, type UptimeData } from "../../web/routes.js";
 import { dayWord, upClass, upShare } from "./charts.js";
 import { healthLine, shortSha, syncedWords, worstOf } from "./health-lines.js";
 import { ago, agoInline, findingHref } from "./pages.js";
@@ -121,5 +121,35 @@ export function overviewOf({ uptime, repo, incidentsCopied, investigations, line
       .map(({ account, state }) => ({ label: account.label, person: account.login, symbol: ACCOUNT_SYMBOL[state.state], word: stateWords(state) })),
     synced: syncedWords(repo),
     unread: data ? null : "The open incidents and the checks on main are not loaded yet: GitHub has not been read.",
+  };
+}
+
+/** How each deploy state is drawn. */
+const DEPLOY: Record<DeployState, { symbol: StatusSymbol; word: string }> = {
+  deployed: { symbol: "ok", word: "Deployed" },
+  failed: { symbol: "bad", word: "Failed" },
+  deploying: { symbol: "run", word: "Deploying" },
+  unknown: { symbol: "idle", word: "State not read" },
+};
+
+const deployRow = (deploy: Deploy, now: Date) => ({
+  id: String(deploy.id),
+  ...DEPLOY[deploy.state],
+  sha: shortSha(deploy.sha),
+  when: ago(deploy.at, now),
+  href: deploy.href,
+  // The run on GitHub or the provider's page for it; the commit only when the status named neither.
+  label: deploy.href === commitUrl(deploy.sha) ? "Commit" : "Run",
+});
+
+/** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran, then the commits production does not have. */
+export function deploysData(loaded: Loaded<RepoHealth>, now: Date): DeploysData {
+  const repo = loaded.data;
+  const env = (key: string, name: string, deploys: readonly Deploy[]) => ({ key, name, deploys: deploys.map((deploy) => deployRow(deploy, now)), none: deploys.length ? null : "No deploy found" });
+  return {
+    envs: repo ? [env("staging", "Staging", repo.stagingRecent), env("production", "Production", repo.productionRecent)] : [],
+    waiting: repo && repo.waiting !== null && repo.waiting > 0 ? `${count(repo.waiting)} ${repo.waiting === 1 ? "commit" : "commits"} waiting on main, not in production` : null,
+    synced: syncedWords(loaded),
+    unread: repo ? null : "The deploys are not loaded yet: GitHub has not been read.",
   };
 }

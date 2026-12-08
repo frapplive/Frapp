@@ -715,7 +715,7 @@ describe("the Inbox (#7180)", () => {
 
   it("says Needs you nowhere: the page is the Inbox, and the old address moves there", async () => {
     const { browser } = await app();
-    for (const path of ["/inbox", "/inbox/answered", "/agents", "/issues", "/issues/1", "/pulls", "/roadmap", "/metrics", "/health", "/settings"]) {
+    for (const path of ["/inbox", "/inbox/answered", "/agents", "/issues/1", "/pulls", "/roadmap", "/metrics", "/health", "/settings"]) {
       const page = await browser.get(path);
       expect([path, page.status]).toEqual([path, 200]);
       expect([path, (await page.text()).toLowerCase().includes("needs you")]).toEqual([path, false]);
@@ -811,7 +811,7 @@ describe("the Inbox (#7180)", () => {
     expect(pressed.status).toBe(403);
     expect(pressed.body).toMatchObject({ problem: expect.stringContaining("or by the owner") });
     // Their own account that needs setting up is on Settings, not in the Inbox (#7180): nothing waits, and no badge is drawn.
-    const page = await (await teammate.get("/issues")).text();
+    const page = await (await teammate.get("/settings")).text();
     expect(page).toContain('<a class="rw" href="/inbox"><svg');
     expect(page).not.toMatch(/<span class="el">Inbox<\/span><span class="ct"/);
   });
@@ -820,7 +820,7 @@ describe("the Inbox (#7180)", () => {
     const { run, browser, press, fired } = await app();
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
     // Two cards. Account A's task has not reported the current prompt yet (#6986), which Settings says, not the Inbox.
-    expect(await (await browser.get("/issues")).text()).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>2<\/span>/);
+    expect(await (await browser.get("/settings")).text()).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>2<\/span>/);
     expect(((await (await browser.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(2);
     await press("/inbox/2/answer", { option: "1" });
     expect(fired).toHaveLength(1);

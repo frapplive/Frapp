@@ -11,7 +11,7 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import type { Loaded } from "../github.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
-import type { SpeedRead } from "../speed.js";
+import { keyNotStored, type SpeedRead } from "../speed.js";
 import type { HealthLine, LineAction, StatusSymbol } from "../../web/routes.js";
 import { agoInline, writtenDate } from "./pages.js";
 import { count } from "./text.js";
@@ -76,7 +76,7 @@ export function speedDataLine(reads: readonly SpeedRead[], now: Date): HealthLin
   };
   const parts = (["api", "web"] as const).map((source) => {
     const mine = reads.filter((read) => read.source === source);
-    const unstored = (read: SpeedRead) => /^[A-Z_]+ not stored$/.test(read.reason ?? "");
+    const unstored = (read: SpeedRead) => keyNotStored(read.reason);
     const missing = mine.find((read) => !read.ok && unstored(read));
     const failing = mine.find((read) => !read.ok && !unstored(read));
     if (failing) {
