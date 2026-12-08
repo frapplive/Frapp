@@ -5,11 +5,13 @@
  * person's words.
  */
 
-import { answerOf, ANSWER_MOST, mayAnswer, OPTIONS_MOST, type Card, type Cards } from "./cards.js";
+import { markHanded } from "./card-answers.js";
+import { answerOf, ANSWER_MOST, ASK_OPEN_MOST, askCard, askedIt, LABEL_MOST, mayAnswer, OPTIONS_MOST, type Card, type Cards } from "./cards.js";
 import { NotAllowed, NotValid } from "./github-act.js";
 import { personFor } from "./home.js";
 import { NotStarted } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
+import { item as readItem } from "./work.js";
 
 /** Where a build in line stands, in a sentence: its number, or that it waits after an issue still open first (#7353). */
 const inLine = (place: number | null) => (place === null ? "waiting after an issue that is still open" : `number ${place} in line`);
@@ -32,13 +34,82 @@ const cardOf = (card: Card, context: ToolContext) => ({
   recommended_because: card.reason,
   state: card.state,
   asked: card.askedAt.toISOString(),
-  you_can_answer: card.state === "open" && mayAnswer(card, personFor({ allowlist: context.people }, context.caller)) && !(context.session?.id && context.session.id === card.bySession),
+  you_can_answer:
+    card.state === "open" && mayAnswer(card, personFor({ allowlist: context.people }, context.caller)) && !askedIt(card, context.session ? { session: context.session.id, link: context.session.sessionLink } : null),
+  ...(card.planId === null && card.carryOn ? { carries_on: true } : {}),
   // A card opened again because its build never checked in (#7087): which start that was, so the next yes is not taken for a second build.
   ...(card.returned && card.state === "open" ? { given_back: { start: card.returned.start, account: card.returned.account } } : {}),
   ...(card.state === "answered" ? { answer: { ...answerOf(card), by: card.answeredBy, at: card.answeredAt?.toISOString() ?? null } } : {}),
 });
 
+/** What the session that asked is told to do meanwhile: stop, or carry on with its recommended option. */
+export const meanwhile = (card: Pick<Card, "carryOn" | "options">) => {
+  const recommended = card.options.findIndex((option) => option.recommended);
+  return card.carryOn
+    ? `Carry on with option ${recommended + 1} ("${card.options[recommended]?.label ?? ""}") meanwhile, and say so in your pull request. The answer comes on your next check_in; if a person picks otherwise, undo it.`
+    : 'Stop, and check_in "blocked" with a note naming this card. The answer comes on your next check_in, or read it with get_card.';
+};
+
 export const CARD_TOOLS: Tool[] = [
+  tool({
+    name: "ask",
+    title: "Ask a person a question with a few answers",
+    description:
+      `Ask the person you work for a question that is not a plan (a plan's question goes with post_plan): one question in about twelve words, 2 to 4 options each with a label of ${LABEL_MOST} characters at most and one sentence on what you will do if it is picked, exactly one recommended, with "recommended_because". A person can always type their own answer instead. It shows in the console's Inbox with the other cards and starts nothing. Then either stop and check in "blocked", or, when the step can be undone, set "carry_on" and carry on with your recommended option meanwhile. The answer comes to this session on its next check_in (or read it with get_card). At most ${ASK_OPEN_MOST} of your questions wait at once.`,
+    writes: true,
+    about: "issue",
+    keyed: true,
+    input: {
+      issue: { type: "integer", description: "The issue or pull request the question is about.", min: 1 },
+      question: { type: "string", description: "The question, in about twelve plain words.", max: 1000 },
+      options: {
+        type: "list",
+        description: "The answers a person picks from: 2 to 4, exactly one recommended.",
+        most: 8,
+        of: {
+          label: { type: "string", description: `The words on the button, ${LABEL_MOST} characters at most.`, max: 200 },
+          effect: { type: "string", description: "One sentence on what you will do if this is picked.", max: 1000 },
+          recommended: { type: "boolean", description: "True for the one option you recommend.", optional: true },
+        },
+      },
+      recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend.", max: 1000 },
+      carry_on: { type: "boolean", description: "True when you carry on with the recommended option until a person picks: only for a step that can be undone. Left out, you stop and wait.", optional: true },
+    },
+    async run(context, args) {
+      const desk = cards(context);
+      // The answer is handed back to the session that asked, so a call with none has nowhere for it to go.
+      if (!context.session) throw new NotAllowed("A question is asked from a session, so the console can hand its answer back to it. Connect again and call from there.");
+      const card = askCard({ question: args.question, options: args.options, reason: args.recommended_because });
+      const found = await readItem(context.db, args.issue);
+      if (!found) throw new NotValid(`The console's copy of GitHub has no #${args.issue}.`);
+      const asked = await desk.ask(
+        found.number,
+        card,
+        { githubId: context.caller.githubId, login: context.caller.login, label: context.caller.label, session: context.session.id, link: context.session.sessionLink },
+        args.carry_on === true,
+      );
+      return { card: asked.id, number: asked.issue, state: asked.state, carry_on: asked.carryOn, next: meanwhile(asked) };
+    },
+  }),
+  tool({
+    name: "get_card",
+    title: "One decision card, with its answer",
+    description:
+      "One decision card by its number: its question, its options, and its answer once a person gave one (the option picked, or their own words, by whom and when). Read the answer to a question you asked with ask here, or wait for it on your next check_in.",
+    writes: false,
+    input: { card: { type: "integer", description: "The card's number, from ask or list_cards.", min: 1 } },
+    async run(context, args) {
+      const card = await cards(context).get(args.card);
+      if (!card) throw new NotValid(`There is no card ${args.card}.`);
+      const asker = context.session ? askedIt(card, { session: context.session.id, link: context.session.sessionLink }) : false;
+      // The session that asked has now read its answer: it is not handed it again on check_in.
+      if (asker && card.planId === null && card.state === "answered" && card.answerHandedAt === null) await markHanded(context.db, card.id, context.now);
+      return {
+        ...cardOf(card, context),
+        ...(asker && card.planId === null ? { you_asked: true, next: card.state === "answered" ? "A person answered: go on with what they picked or wrote." : card.state === "open" ? meanwhile(card) : "It was withdrawn." } : {}),
+      };
+    },
+  }),
   tool({
     name: "list_cards",
     title: "The questions waiting for a person",
@@ -77,7 +148,7 @@ export const CARD_TOOLS: Tool[] = [
         githubId: person.githubId,
         login: person.login,
         owner: person.owner,
-        agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
+        agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null, link: context.session?.sessionLink ?? null },
       });
       const { card } = answered;
       const about = { card: card.id, number: card.issue, state: card.state, ...(card.state === "answered" ? { answer: { ...answerOf(card), by: card.answeredBy } } : {}) };

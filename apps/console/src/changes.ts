@@ -56,6 +56,8 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   post_plan: ["plans", "cards", "agents"],
   // A card answered with a yes starts a build, which is a start and a plan built.
   answer_card: ["cards", "plans", "agents"],
+  // A question that is not a plan is a card only (#6887); the agent may stop for it.
+  ask: ["cards", "agents"],
   start_agent: ["plans", "agents"],
   queue_add: ["plans", "agents"],
   // A fix is a start on a pull request: its row on Pull requests turns to Fixing.

@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
+import { askCard, buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
+import { inboxFor } from "./agent-talk.js";
+import { inboxCard } from "./http/inbox-data.js";
 import { createQueue } from "./queue.js";
 import { areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
@@ -230,14 +232,14 @@ describe("the card a plan is posted with", () => {
   it("is given to the plans that were already waiting when cards arrived", async () => {
     const { db, cards } = await desk();
     // The database as it was the night before: no cards table, one plan waiting and one built.
-    // 0023 and 0028 add to the cards table, so they run again after it; 0028's columns on starts go too, since it adds them once.
-    await db.exec("drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql');");
+    // 0023, 0028 and 0037 add to the cards table, so they run again after it; 0028's columns on starts go too, since it adds them once.
+    await db.exec("drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql');");
     const { rows } = await db.query<{ id: number }>(
       "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (1, 'Waited through the night.', $1, $2, 'Account A', 'planner') returning id",
       [OWNER.id, OWNER.login],
     );
     await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state) values (2, 'Built already.', $1, $2, 'Account A', 'built')", [OWNER.id, OWNER.login]);
-    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql"]);
+    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql"]);
     const now = await cards.open();
     expect(now).toHaveLength(1);
     expect(now[0]).toMatchObject({ issue: 1, planId: Number(rows[0]?.id), byLabel: "Account A", bySession: "planner", question: "Build the plan for #1?" });
@@ -849,6 +851,133 @@ describe("the Inbox (#7180)", () => {
  * any start. A session on the prompt before that carries its own plan and
  * build words and calls get_start only for a test; it must keep working.
  */
+describe("ask: a question that is not a plan (#6887)", () => {
+  const TWO = [
+    { label: "Keep it", effect: "Keeps the old route for a week.", recommended: true },
+    { label: "Drop it", effect: "Removes the old route now." },
+  ];
+  const ASK = { issue: 1, question: "Keep the old route?", options: TWO, recommended_because: "Nothing links to it yet." };
+
+  /** A console session row, as agent-door.ts writes one, under the named account's connection. */
+  async function session(db: Db, id: string, label: string, link: string | null = null) {
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, started_at, last_seen_at, session_link) select $1, c.id, $3, $3, $4 from console.agent_connections c where c.label = $2",
+      [id, label, NOON, link],
+    );
+  }
+  /** The tool context of a console session with its checked-in link, as the MCP layer hands it. */
+  const withLink = (context: ToolContext, link: string | null): ToolContext => ({ ...context, session: context.session ? { ...context.session, sessionLink: link } : null });
+
+  it("checks the card as a plan's is, with a question of its own and no option that builds", () => {
+    expect(askCard({ question: "Keep the old route?", options: TWO, reason: "Nothing links to it." })).toMatchObject({ question: "Keep the old route?", options: [{ label: "Keep it", recommended: true, builds: false }, { label: "Drop it", recommended: false, builds: false }] });
+    expect(() => askCard({ options: TWO, reason: "x" })).toThrow(/what you are asking/);
+    expect(() => askCard({ question: "Q?", reason: "x" })).toThrow(/2 to 4 options/);
+    expect(() => askCard({ question: "Q?", options: [TWO[0] ?? { label: "", effect: "" }], reason: "x" })).toThrow(/2 to 4 options/);
+    expect(() => askCard({ question: "Q?", options: [...TWO, ...THREE].map((one, index) => ({ ...one, label: `${one.label} ${index}`, builds: false })), reason: "x" })).toThrow(/2 to 4 options/);
+    expect(() => askCard({ question: "Q?", options: TWO.map((one) => ({ ...one, recommended: false })), reason: "x" })).toThrow(/exactly one/);
+    expect(() => askCard({ question: "Q?", options: TWO.map((one) => ({ ...one, recommended: true })), reason: "x" })).toThrow(/exactly one/);
+    expect(() => askCard({ question: "Q?", options: [{ ...TWO[0], label: "x".repeat(LABEL_MOST + 1), effect: "e" }, TWO[1] ?? { label: "", effect: "" }], reason: "x" })).toThrow(/label is too long/);
+    expect(() => askCard({ question: "Q?", options: TWO })).toThrow(/recommended_because/);
+    expect(() => askCard({ question: "Q?", options: [{ ...TWO[0], label: "Build", effect: "e", builds: true }, TWO[1] ?? { label: "", effect: "" }], reason: "x" })).toThrow(/starts nothing/);
+    expect(askCard({ question: `Use ${TOKEN_A}?`, options: TWO, reason: "x" }).question).not.toContain(TOKEN_A);
+  });
+
+  it("is refused by the database when a card with no plan has an option that builds", async () => {
+    const { db } = await desk();
+    await expect(
+      db.query("insert into console.agent_cards (issue, by_github_id, by_login, by_label, question, options, reason) values (1, 1, 'a', 'A', 'Q?', $1::jsonb, 'r')", [
+        JSON.stringify([{ label: "A", effect: "a", recommended: true, builds: true }, { label: "B", effect: "b", recommended: false, builds: false }]),
+      ]),
+    ).rejects.toThrow(/agent_cards_ask_builds_nothing/);
+  });
+
+  it("is asked from a session only, at most three open at once, and the asker never answers it", async () => {
+    const { run, context, cards } = await desk();
+    await expect(toolNamed("ask")?.run(context(null), ASK)).rejects.toThrow(/asked from a session/);
+    await expect(run("ask", "asker", { ...ASK, issue: 99 })).rejects.toThrow(/no #99/);
+    const first = await run("ask", "asker", ASK);
+    expect(first).toMatchObject({ card: expect.any(Number), number: 1, state: "open", carry_on: false, next: expect.stringMatching(/check_in "blocked"/) });
+    expect(await run("ask", "asker", { ...ASK, question: "Second?", carry_on: true })).toMatchObject({ carry_on: true, next: expect.stringMatching(/Carry on with option 1 \("Keep it"\)/) });
+    await run("ask", "asker", { ...ASK, question: "Third?" });
+    await expect(run("ask", "asker", { ...ASK, question: "Fourth?" })).rejects.toThrow(/already has 3 questions/);
+    // Another session has its own three.
+    await run("ask", "other", { ...ASK, question: "Elsewhere?" });
+
+    await expect(run("answer_card", "asker", { card: first.card, option: 1 })).rejects.toThrow(/does not answer its own card/);
+    const listed = (await run("list_cards", "asker")).cards as { card: number; you_can_answer: boolean; plan: number | null; carries_on?: boolean; options: { starts_the_build: boolean }[] }[];
+    expect(listed.find((one) => one.card === first.card)).toMatchObject({ plan: null, you_can_answer: false, options: [{ starts_the_build: false }, { starts_the_build: false }] });
+    expect(listed.filter((one) => one.carries_on)).toHaveLength(1);
+    // Answered, a slot frees.
+    await cards.answer(Number(first.card), { option: 1 }, { ...owner, owner: true });
+    await run("ask", "asker", { ...ASK, question: "Fourth?" });
+  });
+
+  it("hands the answer to the session that asked once, on its next check_in, and to no other", async () => {
+    const { db, run, cards, fired } = await desk();
+    await session(db, "asker", "Account A");
+    await session(db, "bystander", "Account A");
+    await session(db, "theirs", "Teammate");
+    const asked = await run("ask", "asker", ASK);
+    expect(await inboxFor(db, "asker", "check_in", NOON)).toBeNull();
+
+    const answered = await run("answer_card", "hub", { card: asked.card, text: "Drop it, but tell the docs." });
+    expect(answered).toMatchObject({ changed: true, next: "The answer is kept on the card." });
+    // Starts nothing and queues nothing.
+    expect(fired).toHaveLength(0);
+    expect((await db.query("select count(*)::int as n from console.agent_queue")).rows[0]).toEqual({ n: 0 });
+
+    // Any other call is told it waits; others are told nothing.
+    expect(await inboxFor(db, "asker", "get_issue", NOON)).toEqual({ console_inbox: { answered_cards: 1, answers_with: expect.stringMatching(/check_in/) } });
+    expect(await inboxFor(db, "bystander", "check_in", NOON)).toBeNull();
+    expect(await inboxFor(db, "theirs", "check_in", NOON)).toBeNull();
+    // check_in hands it in full, once.
+    expect(await inboxFor(db, "asker", "check_in", NOON)).toEqual({
+      console_inbox: { answered_cards: [{ card: asked.card, issue: 1, question: "Keep the old route?", picked: null, text: "Drop it, but tell the docs.", by: OWNER.login, at: NOON.toISOString() }], answered_cards_mean: expect.any(String) },
+    });
+    expect(await inboxFor(db, "asker", "check_in", NOON)).toBeNull();
+    expect(await inboxFor(db, "asker", "get_issue", NOON)).toBeNull();
+    expect(await cards.get(Number(asked.card))).toMatchObject({ state: "answered", answerHandedAt: NOON });
+
+    // A plan's card is never handed this way: its answer is its build.
+    await run("post_plan", "asker", { issue: 2, plan: "Change it." });
+    const [plan] = await cards.open();
+    await cards.answer(plan?.id ?? 0, { option: 1 }, { ...owner, owner: true });
+    expect(await inboxFor(db, "asker", "check_in", NOON)).toBeNull();
+  });
+
+  it("finds the same Claude session after a reconnect by its link, and get_card hands the answer instead of check_in", async () => {
+    const { db, context, cards } = await desk();
+    const LINK = "https://claude.ai/code/session_01ASKER";
+    await session(db, "before", "Account A", LINK);
+    await session(db, "after", "Account A", `${LINK}?from=reconnect`);
+    await session(db, "teammate-same-link", "Teammate", LINK);
+    const asked = (await toolNamed("ask")?.run(withLink(context("before"), LINK), ASK))?.result as { card: number };
+    expect(await cards.get(asked.card)).toMatchObject({ bySession: "before", askedFrom: "session_01ASKER" });
+    // The reconnected session is still the asker.
+    await expect(toolNamed("answer_card")?.run(withLink(context("after"), LINK), { card: asked.card, option: 2 })).rejects.toThrow(/does not answer its own card/);
+    await cards.answer(asked.card, { option: 1 }, { ...owner, owner: true });
+
+    // Another person's session with the same link is not the asker.
+    expect(await inboxFor(db, "teammate-same-link", "get_issue", NOON)).toBeNull();
+    expect(await inboxFor(db, "after", "get_issue", NOON)).toMatchObject({ console_inbox: { answered_cards: 1 } });
+    const read = (await toolNamed("get_card")?.run(withLink(context("after"), LINK), { card: asked.card }))?.result;
+    expect(read).toMatchObject({ card: asked.card, plan: null, state: "answered", answer: { picked: "Drop it", by: OWNER.login }, you_asked: true, next: expect.stringMatching(/A person answered/) });
+    // Read there, it is not handed again.
+    expect(await inboxFor(db, "after", "check_in", NOON)).toBeNull();
+    expect(await inboxFor(db, "before", "check_in", NOON)).toBeNull();
+    await expect(toolNamed("get_card")?.run(context("after"), { card: 9999 })).rejects.toThrow(/no card 9999/);
+  });
+
+  it("lands in the Inbox under Decisions with its carry-on line, every answer starting nothing", async () => {
+    const { run, cards } = await desk();
+    await run("ask", "asker", { ...ASK, carry_on: true });
+    await run("ask", "asker", { ...ASK, question: "Stop and wait?" });
+    const [waiting, carrying] = await cards.open();
+    expect(inboxCard(carrying ?? (waiting as never))).toMatchObject({ carryOn: "The agent carries on with the recommended answer until you pick.", planHtml: null, options: [{ builds: false, leads: "Starts nothing" }, { builds: false, leads: "Starts nothing" }] });
+    expect(inboxCard(waiting ?? (carrying as never))).toMatchObject({ carryOn: null });
+  });
+});
+
 describe("a start on the saved prompt", () => {
   const A = { githubId: OWNER.id, label: "Account A" };
 

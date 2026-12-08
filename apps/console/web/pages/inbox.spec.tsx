@@ -18,6 +18,7 @@ const card = (id: number, over: Partial<InboxCard> = {}): InboxCard => ({
   askedAt: "2026-12-08T01:38:36.840Z",
   reason: "It is the whole job.",
   returned: null,
+  carryOn: null,
   pull: null,
   changes: [{ what: "Inbox", now: { label: "Server page", mark: null }, after: { label: "React page", mark: { symbol: "ok", word: "Green" } } }],
   youWillSee: ["Three sections"],
@@ -108,6 +109,20 @@ describe("the Inbox page (#7180)", () => {
     expect((await screen.findByText("Answer sent")).getAttribute("role")).toBe("status");
     await waitFor(() => expect(screen.queryByRole("article", { name: "Which name?" })).toBeNull());
     expect(posts(asked)).toEqual(["POST /inbox/2/answer option=1"]);
+  });
+
+  it("draws an ask card's carry-on line, and no answer on it starts anything (#6887)", async () => {
+    const asked = card(3, { headline: "Keep the old route?", question: "Keep the old route?", planHtml: null, changes: [], youWillSee: [], size: [], carryOn: "The agent carries on with the recommended answer until you pick.", options: [
+      { value: 1, label: "Keep it", effect: "Keeps the old route for a week.", recommended: true, builds: false, leads: "Starts nothing" },
+      { value: 2, label: "Drop it", effect: "Removes the old route now.", recommended: false, builds: false, leads: "Starts nothing" },
+    ] });
+    await opened({ ...INBOX, decisions: [asked] });
+    const article = screen.getByRole("article", { name: "Keep the old route?" });
+    expect(within(article).getByRole("note").textContent).toBe("The agent carries on with the recommended answer until you pick.");
+    expect(within(article).getAllByText("Starts nothing")).toHaveLength(2);
+    expect(within(article).queryByText("Opens its Queue row")).toBeNull();
+    // A decision without it draws no such line.
+    expect(within(screen.getByRole("article", { name: "Outcome 1" })).queryByText(/carries on/)).toBeNull();
   });
 
   it("says a refusal on the card it was about, and keeps the card", async () => {
