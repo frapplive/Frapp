@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
 import {
-  groupHasOwnName,
-  groupNameCheck,
-  groupNameDraft,
-  nameGroupConversationFailure,
-  useNameGroupConversation,
+  useNameConversationForm,
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_CONFIRM_BODY,
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -285,31 +281,7 @@ function NameConversationDialog({
   name: string;
   onClose: () => void;
 }) {
-  const rename = useNameGroupConversation();
-  const [draft, setDraft] = useState(() => groupNameDraft(name));
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [sending, setSending] = useState<"save" | "remove" | null>(null);
-  const check = groupNameCheck(draft, name);
-
-  const send = (next: string | null) => {
-    if (rename.isPending) return;
-    setRefusal(null);
-    setSending(next === null ? "remove" : "save");
-    rename.mutate(
-      { id: channelId, name: next },
-      {
-        onSuccess: onClose,
-        onError: (error) => {
-          setSending(null);
-          setRefusal(nameGroupConversationFailure(error, next));
-        },
-      },
-    );
-  };
-  const save = () => {
-    if (!check.unmet) send(draft.trim());
-  };
-
+  const form = useNameConversationForm({ channelId, name, onDone: onClose });
   return (
     <Dialog
       open
@@ -318,12 +290,12 @@ function NameConversationDialog({
       line={CONVERSATION_MENU_WORDS.nameLine}
       actions={
         <>
-          {groupHasOwnName(name) ? (
+          {form.canRemove ? (
             <Button
               size="base"
               label={CONVERSATION_MENU_WORDS.nameRemove}
-              pending={sending === "remove"}
-              onPress={() => send(null)}
+              pending={form.sending === "remove"}
+              onPress={form.remove}
             />
           ) : null}
           <Button size="base" label={CONTROL_WORDS.cancel} onPress={onClose} />
@@ -331,28 +303,22 @@ function NameConversationDialog({
             size="base"
             variant="main"
             label={CONVERSATION_MENU_WORDS.nameSave}
-            unmet={check.unmet}
-            pending={sending === "save"}
-            onPress={save}
+            unmet={form.unmet}
+            pending={form.sending === "save"}
+            onPress={form.save}
           />
         </>
       }
     >
-      <Field
-        label={CONVERSATION_MENU_WORDS.nameField}
-        error={check.problem ?? refusal}
-      >
+      <Field label={CONVERSATION_MENU_WORDS.nameField} error={form.problem}>
         <TextField
           size="base"
-          value={draft}
+          value={form.draft}
           placeholder={CONVERSATION_MENU_WORDS.namePlaceholder}
           autoFocus
           returnKeyType="done"
-          onSubmitEditing={save}
-          onChangeText={(text) => {
-            setDraft(text);
-            setRefusal(null);
-          }}
+          onSubmitEditing={form.save}
+          onChangeText={form.setDraft}
         />
       </Field>
     </Dialog>

@@ -11,7 +11,7 @@ import type { ChatMessage } from "./types";
  * or `null` to draw today's "Pinned November 22" with no one named: a pin
  * made before the server kept who made it, a pinner the server withheld, a
  * pinner the viewer blocked (or the block list can't vouch for yet), or one
- * the roster has no name for.
+ * the roster has no name for (`nameFor` answers `null` for a blank name).
  *
  * The pinner is checked against the viewer's own block list here because the
  * server withholds a blocked pinner only on the reads that mask: the Realtime
@@ -27,6 +27,5 @@ export function pinnedByName(
   if (!message.is_pinned || !by) return null;
   if (by === viewerId) return "you";
   if (!isVisibleMember(by, blockState)) return null;
-  const name = nameFor(by)?.trim();
-  return name ? name : null;
+  return nameFor(by);
 }

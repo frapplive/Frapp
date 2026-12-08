@@ -6,12 +6,14 @@
  * characters after trimming, or `null` to go back to a conversation named
  * for its people.
  */
+import { useState } from "react";
 import { responseStatusOf, statusOf } from "@repo/api-sdk";
 import {
   CONVERSATION_MENU_WORDS,
   isUnnamedGroupDmName,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
+import { useNameGroupConversation } from "./use-chat";
 
 /** The API's limit, after trimming (`NameGroupConversationDto`). */
 export const GROUP_CONVERSATION_NAME_MAX = 100;
@@ -76,4 +78,64 @@ export function nameGroupConversationFailure(
       : CONVERSATION_MENU_WORDS.nameArchived;
   }
   return errorCopy(error, CONVERSATION_MENU_WORDS.nameFailed);
+}
+
+/**
+ * The rename form's state, for web's dialog and the phone's alike, so a tap
+ * answers the same on both: the draft, opened by {@link groupNameDraft};
+ * Save's check; a refusal in words, cleared as soon as the draft changes;
+ * and which press is in flight, so only that button dims. `onDone` runs
+ * when the server took the name (the dialog closes); the caches are already
+ * written by then (`useNameGroupConversation`).
+ */
+export function useNameConversationForm({
+  channelId,
+  name,
+  onDone,
+}: {
+  channelId: string;
+  /** The group's stored name: `group-dm-…` when it has none. */
+  name: string;
+  onDone: () => void;
+}) {
+  const rename = useNameGroupConversation();
+  const [draft, setDraftNow] = useState(() => groupNameDraft(name));
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [sending, setSending] = useState<"save" | "remove" | null>(null);
+  const check = groupNameCheck(draft, name);
+
+  const send = (next: string | null) => {
+    if (rename.isPending || sending !== null) return;
+    setRefusal(null);
+    setSending(next === null ? "remove" : "save");
+    rename.mutate(
+      { id: channelId, name: next },
+      {
+        onSuccess: onDone,
+        onError: (error) => {
+          setSending(null);
+          setRefusal(nameGroupConversationFailure(error, next));
+        },
+      },
+    );
+  };
+
+  return {
+    draft,
+    setDraft: (next: string) => {
+      setDraftNow(next);
+      setRefusal(null);
+    },
+    /** Why Save is greyed, or `null` when it may send. */
+    unmet: check.unmet,
+    /** The line under the field: what is wrong with the draft, or the refusal. */
+    problem: check.problem ?? refusal,
+    sending,
+    /** "Remove name" is offered: the group has a name of its own. */
+    canRemove: groupHasOwnName(name),
+    save: () => {
+      if (!check.unmet) send(draft.trim());
+    },
+    remove: () => send(null),
+  };
 }

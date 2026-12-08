@@ -89,6 +89,15 @@ vi.mock("@/lib/chat/last-channel", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// The rename form (`useNameConversationForm`) reads the mutation from its own
+// module, so it is stubbed there as well as on the barrel.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useNameGroupConversation: () => ({
+    mutate: state.rename,
+    isPending: false,
+  }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -131,10 +140,6 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: state.pinToTop }),
     useLeaveChannel: () => ({ mutate: state.leave }),
-    useNameGroupConversation: () => ({
-      mutate: state.rename,
-      isPending: false,
-    }),
     useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
     ...newMessages,
     ...useNew,

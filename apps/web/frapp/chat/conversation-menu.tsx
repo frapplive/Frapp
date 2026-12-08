@@ -11,14 +11,8 @@ import {
   SlidersHorizontal,
   Users,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import {
-  groupHasOwnName,
-  groupNameCheck,
-  groupNameDraft,
-  nameGroupConversationFailure,
-  useNameGroupConversation,
-} from "@repo/hooks";
+import type { ReactNode } from "react";
+import { useNameConversationForm } from "@repo/hooks";
 import type { NotificationLevelOption } from "@repo/hooks/channel-notification-level";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
@@ -253,58 +247,30 @@ function NameConversationForm({
   name: string;
   onClose: () => void;
 }) {
-  const rename = useNameGroupConversation();
-  const [draft, setDraft] = useState(() => groupNameDraft(name));
-  const [refusal, setRefusal] = useState<string | null>(null);
-  // Which button sent it, so only that one spins.
-  const [sending, setSending] = useState<"save" | "remove" | null>(null);
-  const check = groupNameCheck(draft, name);
-
-  const send = (next: string | null) => {
-    if (rename.isPending) return;
-    setRefusal(null);
-    setSending(next === null ? "remove" : "save");
-    rename.mutate(
-      { id: channelId, name: next },
-      {
-        onSuccess: onClose,
-        onError: (error) => {
-          setSending(null);
-          setRefusal(nameGroupConversationFailure(error, next));
-        },
-      },
-    );
-  };
-
+  const form = useNameConversationForm({ channelId, name, onDone: onClose });
   return (
     <form
       className="fr:flex fr:flex-col fr:gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!check.unmet) send(draft.trim());
+        form.save();
       }}
     >
-      <Field
-        label={CONVERSATION_MENU_WORDS.nameField}
-        error={check.problem ?? refusal}
-      >
+      <Field label={CONVERSATION_MENU_WORDS.nameField} error={form.problem}>
         <TextField
           size="base"
-          value={draft}
+          value={form.draft}
           placeholder={CONVERSATION_MENU_WORDS.namePlaceholder}
           autoFocus
-          onChange={(event) => {
-            setDraft(event.target.value);
-            setRefusal(null);
-          }}
+          onChange={(event) => form.setDraft(event.target.value)}
         />
       </Field>
       <div className="fr:flex fr:items-center fr:gap-2">
-        {groupHasOwnName(name) ? (
+        {form.canRemove ? (
           <Button
             variant="quiet"
-            pending={sending === "remove"}
-            onClick={() => send(null)}
+            pending={form.sending === "remove"}
+            onClick={form.remove}
           >
             {CONVERSATION_MENU_WORDS.nameRemove}
           </Button>
@@ -316,8 +282,8 @@ function NameConversationForm({
         <Button
           type="submit"
           variant="main"
-          unmet={check.unmet}
-          pending={sending === "save"}
+          unmet={form.unmet}
+          pending={form.sending === "save"}
         >
           {CONVERSATION_MENU_WORDS.nameSave}
         </Button>

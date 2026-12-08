@@ -122,8 +122,8 @@ vi.mock("@tanstack/react-query", () => ({
     setQueryData: page.setQueryData,
   }),
 }));
-// `useNotificationLevel` reads these inside `@repo/hooks`, so they are
-// mocked where it imports them from.
+// `useNotificationLevel` and the rename form (`useNameConversationForm`) read
+// these inside `@repo/hooks`, so they are mocked where they import them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelNotificationPreferences: () => ({
@@ -134,6 +134,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     })),
   }),
   useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
+  useNameGroupConversation: () => ({ mutate: page.rename, isPending: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -161,7 +162,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSidebarPinsKnown: () => true,
   useSetChannelPinned: () => ({ mutate: page.pinToTop }),
   useLeaveChannel: () => ({ mutate: page.leave }),
-  useNameGroupConversation: () => ({ mutate: page.rename, isPending: false }),
   useViewerUserId: () => "u1",
   useForwardMessage: () => ({ mutateAsync: page.forward }),
 }));
