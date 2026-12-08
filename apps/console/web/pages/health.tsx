@@ -124,7 +124,7 @@ export function HealthPage() {
   return (
     <>
       <Header />
-      <div className="col">
+      <div className="col hp">
         <Failed failed={isError} />
         {said?.words ? (
           <p className={`note${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
@@ -171,7 +171,7 @@ export function UptimePage() {
   return (
     <>
       <Header />
-      <div className="col">
+      <div className="col hp">
         <Failed failed={isError} />
         <Section title="Uptime">
           {(data?.rows ?? []).map((row) => (
@@ -273,7 +273,7 @@ export function AgentsPage() {
   return (
     <>
       <Header />
-      <div className="col">
+      <div className="col hp">
         <Failed failed={isError} />
         <Section title="Accounts">
           {(data?.accounts ?? []).map((account) => (
