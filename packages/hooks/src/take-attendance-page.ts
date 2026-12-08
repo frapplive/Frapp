@@ -1,23 +1,21 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { dayDelta, formatClockShort } from "@repo/formatting";
+import { foldForSearch } from "./channel-members";
 import { memberLabel } from "./display-names";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventDetail,
 } from "./event-page";
-import {
-  fraternalOrderComparator,
-  usesFraternalOrder,
-  type FraternalOrderMember,
-} from "./fraternal-order";
+import { rollCallComparator, type FraternalOrderMember } from "./fraternal-order";
 import { useMembers } from "./use-members";
 import { useNow } from "./use-now";
 import { usePledgeClasses } from "./use-pledge-classes";
 import {
+  TAKE_ATTENDANCE_REFUSALS,
   takeAttendanceKeys,
   takeAttendanceRefusal,
   useAttendanceRoster,
@@ -29,6 +27,8 @@ import {
 } from "./use-take-attendance";
 import { useViewerUserId } from "./use-user";
 
+export { rollCallComparator } from "./fraternal-order";
+
 /**
  * Take / Edit attendance in the new look (cutover 3A7, #7006; boards
  * R3Attend, R3Phones' fourth phone, R15Calendar's "finding a name";
@@ -39,9 +39,8 @@ import { useViewerUserId } from "./use-user";
  * `/x/attendance?id=<id>` (`apps/mobile/frapp/events/take-attendance.tsx`).
  *
  * The list is the roster read (`useAttendanceRoster`), in the chapter's
- * fraternal order when it keeps one (#6526): class, then number, members
- * with no number last by name, as the Directory sorts
- * (`fraternal-order.ts`). A chapter with none reads by name.
+ * fraternal order when it keeps one (#6526), as the Directory sorts
+ * (`fraternal-order.ts` owns the rule). A chapter with none reads by name.
  *
  * A mark shows at once (roll call is a tap per person) and goes back if the
  * server refuses it; the write's own invalidation then re-reads what stands.
@@ -75,9 +74,8 @@ export const TAKE_ATTENDANCE_WORDS = {
   noneMarked: "Nobody is marked yet.",
   /** Why the screen has no list (`status: "closed"`). */
   closed: {
-    not_yours:
-      "Only whoever made this event, or an officer who can edit events, takes its attendance.",
-    not_open: "Attendance opens when check-in does.",
+    not_yours: TAKE_ATTENDANCE_REFUSALS["attendance.organizer_only"],
+    not_open: TAKE_ATTENDANCE_REFUSALS["attendance.mark.not_open"],
   },
   you: "You",
   /** The row's three choices, and what they are for a screen reader. */
@@ -242,44 +240,6 @@ function markOf(row: AttendanceRosterRow): TakeAttendanceMark | null {
     : null;
 }
 
-/**
- * The roll call's order (#6526): the chapter's fraternal order when it keeps
- * one, from the member list and the classes; otherwise by name. A member
- * the member list doesn't hold (they left) has no class or number, so they
- * sort with the unnumbered, by name.
- */
-export function rollCallComparator(
-  members: readonly (FraternalOrderMember & { user_id?: string | null })[] |
-    null,
-  classes: readonly { id: string }[] | null,
-): (a: AttendanceRosterRow, b: AttendanceRosterRow) => number {
-  const byName = (a: AttendanceRosterRow, b: AttendanceRosterRow) =>
-    memberLabel(a.display_name, a.user_id).localeCompare(
-      memberLabel(b.display_name, b.user_id),
-      undefined,
-      { sensitivity: "base" },
-    );
-  if (!members || !classes || !usesFraternalOrder(classes, members)) {
-    return byName;
-  }
-  const byId = new Map(
-    members
-      .filter((member) => !!member.user_id)
-      .map((member) => [member.user_id!, member]),
-  );
-  const compare = fraternalOrderComparator(classes);
-  const asMember = (row: AttendanceRosterRow): FraternalOrderMember => {
-    const member = byId.get(row.user_id);
-    return {
-      pledge_class_id: member?.pledge_class_id ?? null,
-      order_number: member?.order_number ?? null,
-      display_name: row.display_name,
-      user_id: row.user_id,
-    };
-  };
-  return (a, b) => compare(asMember(a), asMember(b));
-}
-
 /** The tally line from the list as it now stands, a mark just made included. */
 export function takeAttendanceTally(
   rows: readonly AttendanceRosterRow[],
@@ -310,7 +270,9 @@ export function takeAttendanceGroups(
   now: Date,
 ): TakeAttendanceGroups {
   const rows = roster.rows
-    .filter((row) => row.invited || row.status !== null)
+    // Someone the event no longer invites shows only while they hold a mark
+    // that can be cleared (Here, Late, Excused): an ABSENT can't be.
+    .filter((row) => row.invited || markOf(row) !== null)
     .slice()
     .sort(compare);
   const people = rows.map((row): TakeAttendancePerson => {
@@ -338,14 +300,6 @@ export function takeAttendanceGroups(
   };
 }
 
-/** Folds case and accents, so "jose" finds "José". */
-function folded(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLocaleLowerCase();
-}
-
 /**
  * Find a name (R15Calendar): one list of everyone whose name holds what was
  * typed, marked or not, in the roll call's order. `null` while nothing is
@@ -355,11 +309,11 @@ export function findTakeAttendanceNames(
   groups: Pick<TakeAttendanceGroups, "notMarked" | "marked" | "order">,
   query: string,
 ): TakeAttendancePerson[] | null {
-  const typed = folded(query.trim());
+  const typed = foldForSearch(query.trim());
   if (!typed) return null;
   const rank = new Map(groups.order.map((id, index) => [id, index]));
   return [...groups.notMarked, ...groups.marked]
-    .filter((person) => folded(person.fullName).includes(typed))
+    .filter((person) => foldForSearch(person.fullName).includes(typed))
     .sort(
       (a, b) => (rank.get(a.userId) ?? 0) - (rank.get(b.userId) ?? 0),
     );
@@ -395,6 +349,98 @@ export type TakeAttendancePage =
       markingAll: boolean;
     };
 
+type PendingMark = {
+  token: number;
+  change: Partial<AttendanceRosterRow>;
+  /** The row as the server answered it, once its write succeeded. */
+  done: Partial<AttendanceRosterRow> | null;
+};
+
+/**
+ * The marks the organizer has made that the list may not show yet. Each
+ * shows at once over the read; one that fails comes off (the row goes
+ * back); one that succeeds stays until every write in flight has settled,
+ * and is then written into the cache, so a refetch an earlier write started
+ * never moves a row back under the thumb. The refetch the last write starts
+ * (`useTakeAttendanceWrite`'s invalidation, which cancels any earlier one)
+ * then has the final word.
+ */
+function usePendingMarks(eventId: string) {
+  const queryClient = useQueryClient();
+  const entries = useRef(new Map<string, PendingMark>());
+  const inFlight = useRef(0);
+  const nextToken = useRef(1);
+  const [version, setVersion] = useState(0);
+  const key = takeAttendanceKeys.roster(eventId);
+
+  const settle = () => {
+    inFlight.current -= 1;
+    if (inFlight.current > 0) return;
+    const done = [...entries.current].filter(([, entry]) => entry.done);
+    if (done.length > 0) {
+      queryClient.setQueryData<AttendanceRoster>(key, (old) =>
+        old
+          ? {
+              ...old,
+              rows: old.rows.map((row) => {
+                const entry = entries.current.get(row.user_id);
+                return entry?.done ? { ...row, ...entry.done } : row;
+              }),
+            }
+          : old,
+      );
+    }
+    for (const [userId] of done) entries.current.delete(userId);
+  };
+
+  return useMemo(
+    () => ({
+      over(roster: AttendanceRoster): AttendanceRoster {
+        if (entries.current.size === 0) return roster;
+        return {
+          ...roster,
+          rows: roster.rows.map((row) => {
+            const entry = entries.current.get(row.user_id);
+            return entry ? { ...row, ...(entry.done ?? entry.change) } : row;
+          }),
+        };
+      },
+      start(userIds: readonly string[], change: Partial<AttendanceRosterRow>) {
+        const token = nextToken.current++;
+        for (const userId of userIds) {
+          entries.current.set(userId, { token, change, done: null });
+        }
+        inFlight.current += 1;
+        setVersion((value) => value + 1);
+        return token;
+      },
+      succeed(
+        token: number,
+        rows: ReadonlyMap<string, Partial<AttendanceRosterRow>>,
+      ) {
+        for (const [userId, entry] of entries.current) {
+          if (entry.token !== token) continue;
+          const row = rows.get(userId);
+          if (row) entry.done = row;
+          else entries.current.delete(userId);
+        }
+        settle();
+        setVersion((value) => value + 1);
+      },
+      fail(token: number) {
+        for (const [userId, entry] of entries.current) {
+          if (entry.token === token) entries.current.delete(userId);
+        }
+        settle();
+        setVersion((value) => value + 1);
+      },
+    }),
+    // A new object each time the marks change, so what reads it re-derives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [version, eventId],
+  );
+}
+
 /**
  * What the Take / Edit attendance screen draws for one event, and its two
  * writes. `report` shows a line in the app's own toast: a refused or failed
@@ -405,7 +451,6 @@ export function useTakeAttendancePage(
   report: (line: string) => void,
 ): TakeAttendancePage {
   const page = useEventPage(eventId);
-  const queryClient = useQueryClient();
   const viewerId = useViewerUserId();
   const now = new Date(useNow());
   const open =
@@ -417,6 +462,8 @@ export function useTakeAttendancePage(
   const classes = usePledgeClasses({ enabled: open });
   const setMark = useSetAttendanceMark();
   const markAll = useMarkAllHere();
+  const marks = usePendingMarks(eventId);
+  const [markingAll, setMarkingAll] = useState(false);
 
   const orderSettled =
     (members.data !== undefined || members.isError) &&
@@ -429,15 +476,22 @@ export function useTakeAttendancePage(
       ),
     [members.data, classes.data],
   );
+  // The list as the organizer has marked it: the read, with the marks still
+  // on their way laid over it, so a refetch an earlier mark started can't
+  // put back a row a later tap moved.
+  const shown = useMemo(
+    () => (roster.data ? marks.over(roster.data) : null),
+    [roster.data, marks],
+  );
   const minute = Math.floor(now.getTime() / 60_000);
   const groups = useMemo(
     () =>
-      roster.data
-        ? takeAttendanceGroups(roster.data, compare, viewerId, new Date(now))
+      shown
+        ? takeAttendanceGroups(shown, compare, viewerId, new Date(now))
         : null,
     // The lines' "just now" moves with the minute, not every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roster.data, compare, viewerId, minute],
+    [shown, compare, viewerId, minute],
   );
 
   if (page.status === "loading") return { status: "loading" };
@@ -450,7 +504,7 @@ export function useTakeAttendancePage(
       reason: page.canTakeAttendance ? "not_open" : "not_yours",
     };
   }
-  if (!roster.data) {
+  if (!roster.data || !shown) {
     if (roster.isError) {
       return {
         status: "error",
@@ -465,33 +519,13 @@ export function useTakeAttendancePage(
   // so the list never reshuffles under a thumb; a failed one reads by name.
   if (!orderSettled || !groups) return { status: "loading" };
 
-  const key = takeAttendanceKeys.roster(eventId);
-  const patchRow = (
-    userId: string,
-    change: Partial<AttendanceRosterRow>,
-  ) =>
-    queryClient.setQueryData<AttendanceRoster>(key, (old) =>
-      old
-        ? {
-            ...old,
-            rows: old.rows.map((row) =>
-              row.user_id === userId ? { ...row, ...change } : row,
-            ),
-          }
-        : old,
-    );
-
   const tap = (userId: string, tapped: TakeAttendanceMark) => {
-    const before = queryClient
-      .getQueryData<AttendanceRoster>(key)
-      ?.rows.find((row) => row.user_id === userId);
-    if (!before) return;
-    const status = nextMark(markOf(before), tapped);
+    const current = shown.rows.find((row) => row.user_id === userId);
+    if (!current) return;
+    const status = nextMark(markOf(current), tapped);
     // Someone the event no longer invites can only be cleared.
-    if (!before.invited && status !== null) return;
-    void queryClient.cancelQueries({ queryKey: key });
-    patchRow(
-      userId,
+    if (!current.invited && status !== null) return;
+    const change: Partial<AttendanceRosterRow> =
       status === null
         ? { status: null, marked_by: null, marked_by_name: null, marked_at: null }
         : {
@@ -499,87 +533,66 @@ export function useTakeAttendancePage(
             marked_by: viewerId,
             marked_by_name: null,
             marked_at: new Date().toISOString(),
-          },
-    );
-    setMark.mutate(
-      { eventId, userId, status },
-      {
-        onSuccess: (row) => patchRow(userId, row),
-        onError: (error) => {
-          patchRow(userId, {
-            status: before.status,
-            marked_by: before.marked_by,
-            marked_by_name: before.marked_by_name,
-            marked_at: before.marked_at,
-          });
-          report(
-            takeAttendanceRefusal(error) ?? TAKE_ATTENDANCE_WORDS.markFailed,
-          );
-        },
-      },
-    );
+          };
+    const token = marks.start([userId], change);
+    // `mutateAsync`, not `mutate`'s own callbacks: those run only for the
+    // latest call, so a tap that fails after a later one would never go back.
+    setMark
+      .mutateAsync({ eventId, userId, status })
+      .then((row) => marks.succeed(token, new Map([[userId, row]])))
+      .catch((error: unknown) => {
+        marks.fail(token);
+        report(takeAttendanceRefusal(error) ?? TAKE_ATTENDANCE_WORDS.markFailed);
+      });
   };
 
   const markAllHere = () => {
     const userIds = groups.markAllIds;
-    if (userIds.length === 0 || markAll.isPending) return;
-    const before = new Map(
-      (queryClient.getQueryData<AttendanceRoster>(key)?.rows ?? [])
-        .filter((row) => userIds.includes(row.user_id))
-        .map((row) => [row.user_id, row]),
-    );
-    void queryClient.cancelQueries({ queryKey: key });
-    const markedAt = new Date().toISOString();
-    for (const userId of userIds) {
-      patchRow(userId, {
-        status: "PRESENT",
-        marked_by: viewerId,
-        marked_by_name: null,
-        marked_at: markedAt,
-      });
-    }
-    markAll.mutate(
-      { eventId, userIds },
-      {
-        onSuccess: (result) => {
-          const left = [
-            result.already_marked > 0
-              ? TAKE_ATTENDANCE_WORDS.alreadyMarked(result.already_marked)
-              : null,
-            result.not_invited > 0
-              ? TAKE_ATTENDANCE_WORDS.notInvited(result.not_invited)
-              : null,
-          ].filter((part): part is string => !!part);
-          if (left.length > 0) report(left.join(" · "));
-        },
-        onError: (error) => {
-          for (const [userId, row] of before) {
-            patchRow(userId, {
-              status: row.status,
-              marked_by: row.marked_by,
-              marked_by_name: row.marked_by_name,
-              marked_at: row.marked_at,
-            });
-          }
-          report(
-            takeAttendanceRefusal(error) ?? TAKE_ATTENDANCE_WORDS.markAllFailed,
-          );
-        },
-      },
-    );
+    if (userIds.length === 0 || markingAll) return;
+    const change: Partial<AttendanceRosterRow> = {
+      status: "PRESENT",
+      marked_by: viewerId,
+      marked_by_name: null,
+      marked_at: new Date().toISOString(),
+    };
+    const token = marks.start(userIds, change);
+    setMarkingAll(true);
+    markAll
+      .mutateAsync({ eventId, userIds })
+      .then((result) => {
+        // Only who it marked keeps the Here; the rest are as the server has
+        // them, which the refetch after it reads.
+        marks.succeed(token, new Map(result.marked.map((id) => [id, change])));
+        const left = [
+          result.already_marked > 0
+            ? TAKE_ATTENDANCE_WORDS.alreadyMarked(result.already_marked)
+            : null,
+          result.not_invited > 0
+            ? TAKE_ATTENDANCE_WORDS.notInvited(result.not_invited)
+            : null,
+        ].filter((part): part is string => !!part);
+        if (left.length > 0) report(left.join(" · "));
+      })
+      .catch((error: unknown) => {
+        marks.fail(token);
+        report(
+          takeAttendanceRefusal(error) ?? TAKE_ATTENDANCE_WORDS.markAllFailed,
+        );
+      })
+      .finally(() => setMarkingAll(false));
   };
 
   return {
     status: "ready",
     event: page.event,
     title:
-      page.phase === "past" || roster.data.closed
+      page.phase === "past" || shown.closed
         ? TAKE_ATTENDANCE_WORDS.edit
         : TAKE_ATTENDANCE_WORDS.take,
     when: page.when,
     groups,
     tap,
     markAllHere,
-    markingAll: markAll.isPending,
+    markingAll,
   };
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { statusOf } from "@repo/api-sdk";
 import {
+  newFrappHandoff,
   selectOwnAttendance,
   useCheckIn,
   useMyAttendance,
@@ -274,9 +275,11 @@ function SignedInCheckIn({
   outcome: Outcome;
   onCheckIn: () => void;
 }) {
-  const preview = useNewFrappPreview();
-  const handOff = preview.data?.on === true;
-  const unread = preview.data === undefined && preview.isPending;
+  // The rule the phone's hand-off reads too (`newFrappHandoff`): a read
+  // paused offline, or failed, keeps this page.
+  const state = newFrappHandoff(useNewFrappPreview());
+  const handOff = state === "handoff";
+  const unread = state === "hold";
 
   useEffect(() => {
     if (!handOff) return;

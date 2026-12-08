@@ -602,6 +602,28 @@ describe("Check-in from the camera's link", () => {
       act(() => tree.unmount());
     });
 
+    it("keeps another chapter's code on today's screen, which offers the switch (#4767)", async () => {
+      fromOutside();
+      state.preview = { isPending: false, data: { allowed: true, on: true } };
+      // The event reads as missing in the active chapter.
+      state.useEvent = () => ({
+        data: undefined,
+        isPending: false,
+        isError: true,
+        error: { status: 404 },
+        isFetching: false,
+        fetchStatus: "idle",
+        refetch: vi.fn(),
+      });
+      state.otherChapter.chapter = { id: "chapter-b", name: "Beta Chapter" };
+      vi.mocked(router().replace).mockClear();
+      const tree = render();
+      await settle();
+      expect(router().replace).not.toHaveBeenCalled();
+      expect(screenText(tree)).toContain("This code is for Beta Chapter");
+      act(() => tree.unmount());
+    });
+
     it("never hands off today's own Scan code, even with the switch on", async () => {
       state.preview = { isPending: false, data: { allowed: true, on: true } };
       vi.mocked(router().replace).mockClear();

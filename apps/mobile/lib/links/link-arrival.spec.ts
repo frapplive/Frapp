@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   HANDED_OFF_PATHNAMES,
   arrivedByLink,
-  linkHandoffState,
   markLinkArrival,
   markTargetArrival,
 } from "./link-arrival";
@@ -76,29 +75,10 @@ describe("the link mark", () => {
     expect(arrivedByLink(undefined)).toBe(false);
     expect(arrivedByLink("calendar")).toBe(false);
   });
-});
 
-describe("what a legacy screen does with an arrival", () => {
-  it("keeps today's screen for today's own pushes, whatever the switch says", () => {
-    expect(
-      linkHandoffState(false, { isPending: false, data: { on: true } }),
-    ).toBe("show");
-  });
-
-  it("holds while the switch is unread, as on a cold start", () => {
-    expect(linkHandoffState(true, { isPending: true })).toBe("hold");
-  });
-
-  it("hands off once the switch answers on", () => {
-    expect(
-      linkHandoffState(true, { isPending: false, data: { on: true } }),
-    ).toBe("handoff");
-  });
-
-  it("falls back to today's screen when the switch is off or its read failed", () => {
-    expect(
-      linkHandoffState(true, { isPending: false, data: { on: false } }),
-    ).toBe("show");
-    expect(linkHandoffState(true, { isPending: false })).toBe("show");
+  it("puts one mark in place of a from= already there", () => {
+    expect(markLinkArrival("/event-details?id=e1&from=calendar")).toBe(
+      "/event-details?id=e1&from=link",
+    );
   });
 });

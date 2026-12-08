@@ -150,7 +150,7 @@ function EventPageBody({
       return (
         <>
           <EventHead page={page} />
-          {page.live ? (
+          {page.live || (page.phase === "live" && page.attendanceAction) ? (
             <LiveCard
               live={page.live}
               action={page.attendanceAction}
@@ -220,7 +220,8 @@ function LiveCard({
   action,
   onAttend,
 }: {
-  live: NonNullable<Ready["live"]>;
+  /** `null` while the organizer's list is still on its way, or failed. */
+  live: Ready["live"];
   action: string | null;
   onAttend: () => void;
 }) {
@@ -231,8 +232,10 @@ function LiveCard({
     >
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:gap-1.5">
         <Chip tone="ok">{EVENT_PAGE_WORDS.happeningNow}</Chip>
-        <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
-        {live.detail ? (
+        {live ? (
+          <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
+        ) : null}
+        {live?.detail ? (
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {live.detail}
           </p>

@@ -90,6 +90,43 @@ export function useNewFrappPreview(options?: { enabled?: boolean }) {
   });
 }
 
+/** A read as {@link newFrappHandoff} weighs it: TanStack Query's own fields. */
+type HandoffRead = {
+  isPending: boolean;
+  isError?: boolean;
+  fetchStatus: "fetching" | "paused" | "idle";
+  data?: unknown;
+};
+
+/**
+ * What one of today's screens does with an old link while the new Frapp may
+ * take it over (#7412; `spec/behavior/events.md` § Old event and check-in
+ * links), the one rule both apps' hand-offs read:
+ * - `handoff`: the switch answered on (and, with `target`, the thing the
+ *   new page opens read in the active chapter), so the new page takes it;
+ * - `hold`: draw nothing and send nothing while either read is on its way;
+ * - `show`: today's screen. The switch is off, or a read failed, or it is
+ *   paused offline, which would otherwise hold the screen until the
+ *   connection came back.
+ *
+ * `target` lets a phone hand-off wait for the event, so one in another of
+ * the member's chapters stays on today's screen, which offers the switch
+ * to that chapter (#4767).
+ */
+export function newFrappHandoff(
+  preview: HandoffRead & { data?: { on?: boolean } | undefined },
+  target?: HandoffRead,
+): "show" | "hold" | "handoff" {
+  const waiting = (read: HandoffRead) =>
+    read.data === undefined &&
+    read.isPending &&
+    !read.isError &&
+    read.fetchStatus !== "paused";
+  if (preview.data?.on !== true) return waiting(preview) ? "hold" : "show";
+  if (!target || target.data !== undefined) return "handoff";
+  return waiting(target) ? "hold" : "show";
+}
+
 /**
  * Turns the viewer's new Frapp preview on or off. Only an allowlisted account
  * can turn it on.

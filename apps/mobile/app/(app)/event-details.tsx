@@ -189,6 +189,7 @@ export default function EventDetailsRoute() {
   const id = firstParam(params.id);
   const held = useLinkHandoff(
     id ? eventPath(id, { excuse: firstParam(params.excuse) === "1" }) : null,
+    id ?? null,
     arrivedByLink(params.from),
   );
   if (!held) return <EventDetailsScreen />;

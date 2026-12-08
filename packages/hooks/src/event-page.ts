@@ -22,6 +22,10 @@ import {
   type EventTimingFields,
 } from "@repo/validation";
 import { rosterRowCame } from "./event-roster";
+import {
+  rollCallComparator,
+  type FraternalOrderMember,
+} from "./fraternal-order";
 import { seriesCadenceOf, type SeriesEventLike } from "./event-series";
 import { memberLabel } from "./display-names";
 import { selectOwnAttendance, useMyAttendance } from "./use-attendance";
@@ -40,6 +44,7 @@ import { useEventTypes } from "./use-event-types";
 import { useEvent, useEvents } from "./use-events";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { useNow } from "./use-now";
+import { usePledgeClasses } from "./use-pledge-classes";
 import { useAttendanceRoster } from "./use-take-attendance";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
@@ -411,13 +416,20 @@ export function useEventPage(eventId: string): EventPage {
   const mine = useMyEventExcuse(eventId, { enabled: !!event });
   const own = useMyAttendance(eventId, { enabled: !!event });
   const members = useMembers();
+  const classes = usePledgeClasses({ enabled: showsRoster });
   const invitees = useEventInvitees(
     (event ?? {}) as unknown as EventAttendanceFields,
   );
 
   const rosterPeople = useMemo<EventPagePerson[] | null>(() => {
     if (!roster.data) return null;
-    return roster.data.rows
+    // In the roll call's order, as Take attendance reads it (#6526).
+    const compare = rollCallComparator(
+      (members.data as FraternalOrderMember[] | undefined) ?? null,
+      (classes.data as { id: string }[] | undefined) ?? null,
+    );
+    return [...roster.data.rows]
+      .sort(compare)
       .map((row) => ({
         row,
         came: rosterRowCame({ status: row.status ?? "UNRECORDED" }),
@@ -430,7 +442,7 @@ export function useEventPage(eventId: string): EventPage {
         came,
         excused: row.status === "EXCUSED",
       }));
-  }, [roster.data]);
+  }, [roster.data, members.data, classes.data]);
 
   if (!event) {
     if (statusOf(read.error) === 404) return { status: "gone" };

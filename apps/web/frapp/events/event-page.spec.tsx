@@ -255,6 +255,21 @@ describe("the event page", () => {
     expect(screen.queryByText("Ben Carver")).toBeNull();
   });
 
+  it("keeps Take attendance while the organizer's list is still loading", async () => {
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: "Take attendance",
+      live: null,
+      people: null,
+    });
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Happening now")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Take attendance" }));
+    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+  });
+
   it("gives no attendance button to a member while it is on", () => {
     state.page = ready({
       phase: "live",

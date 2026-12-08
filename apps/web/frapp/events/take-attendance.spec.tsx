@@ -156,6 +156,21 @@ describe("Take attendance on web", () => {
     expect(state.tap).toHaveBeenCalledWith("Marcus Hale", "PRESENT");
   });
 
+  it("moves along a row's choices with the arrows without writing a mark", async () => {
+    state.page = ready();
+    const user = userEvent.setup();
+    render(<TakeAttendance eventId="e1" />);
+    const marcus = screen.getByRole("radiogroup", {
+      name: "Marcus Hale's attendance",
+    });
+    within(marcus).getByRole("radio", { name: "Here" }).focus();
+    await user.keyboard("{ArrowRight}{Home}{End}");
+    expect(state.tap).not.toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe("Excused");
+    await user.keyboard(" ");
+    expect(state.tap).toHaveBeenCalledWith("Marcus Hale", "EXCUSED");
+  });
+
   it("marks everyone unmarked here", async () => {
     state.page = ready();
     const user = userEvent.setup();

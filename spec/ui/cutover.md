@@ -508,7 +508,7 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), and Calendar's 3A6 an event's page (`/x/event`, #7005); every other page (the four places behind the chapter's page, your Settings,
+(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), and 3A7 its Take / Edit attendance (`/x/attendance`, #7006); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
@@ -572,7 +572,8 @@ Known limits until Stage 1:
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
   event's page and its Ask to be excused), and `day` on `/events` since 2026-12-08 (#7002: the new
-  Calendar lands on that day in Schedule); the hours, an edit and a new event stay on today's page.
+  Calendar lands on that day in Schedule), and `attend` on `/events` since 3A7 (#7006: Take / Edit
+  attendance over the event's page); the hours, an edit and a new event stay on today's page.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,

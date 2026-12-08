@@ -57,9 +57,18 @@ export function markLinkArrival(path: string): string {
   const query = queryAt === -1 ? "" : beforeHash.slice(queryAt + 1);
   if (!routeNameOf(base)) return path;
   const params = new URLSearchParams(query);
-  if (params.get(LINK_ARRIVAL_PARAM) === LINK_ARRIVAL_VALUE) return path;
+  if (params.getAll(LINK_ARRIVAL_PARAM).join() === LINK_ARRIVAL_VALUE) {
+    return path;
+  }
   const mark = `${LINK_ARRIVAL_PARAM}=${LINK_ARRIVAL_VALUE}`;
-  return `${base}?${query ? `${query}&` : ""}${mark}${hash}`;
+  if (!params.has(LINK_ARRIVAL_PARAM)) {
+    // Appended to the query as it came, so a code in it is sent untouched.
+    return `${base}?${query ? `${query}&` : ""}${mark}${hash}`;
+  }
+  // One mark in place of a `from` already there: a second one beside it
+  // would reach the route as a list, which it reads by its first.
+  params.set(LINK_ARRIVAL_PARAM, LINK_ARRIVAL_VALUE);
+  return `${base}?${params.toString()}${hash}`;
 }
 
 /** A tapped push's target with the link mark, when its route can hand off. */
@@ -77,23 +86,4 @@ export function markTargetArrival(
 export function arrivedByLink(raw: string | string[] | undefined): boolean {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return value === LINK_ARRIVAL_VALUE;
-}
-
-/**
- * What a legacy screen does with an arrival:
- * - `show`: today's screen (not from a link, the switch is off, or its read
- *   failed after the client's retries);
- * - `hold`: draw nothing and send nothing, while the switch is unread;
- * - `handoff`: the switch answered on, so the new page takes its place.
- */
-export type LinkHandoffState = "show" | "hold" | "handoff";
-
-export function linkHandoffState(
-  byLink: boolean,
-  preview: { isPending: boolean; data?: { on?: boolean } | undefined },
-): LinkHandoffState {
-  if (!byLink) return "show";
-  if (preview.data?.on === true) return "handoff";
-  if (preview.data === undefined && preview.isPending) return "hold";
-  return "show";
 }

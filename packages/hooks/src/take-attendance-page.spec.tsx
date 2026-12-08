@@ -140,7 +140,7 @@ describe("takeAttendanceGroups", () => {
     expect(groups.marked[0]!.fullName).toBe("Elias Brandt");
   });
 
-  it("shows someone no longer invited only while they hold a mark, and never in Mark all", () => {
+  it("shows someone no longer invited only while they hold a mark that can be cleared", () => {
     const groups = takeAttendanceGroups(
       {
         event_id: "e",
@@ -156,7 +156,9 @@ describe("takeAttendanceGroups", () => {
       VIEWER,
       NOW,
     );
-    expect(groups.total).toBe(2);
+    // Their Here can be cleared; an ABSENT can't, so it would be a dead row.
+    expect(groups.total).toBe(1);
+    expect(groups.notMarked).toEqual([]);
     expect(groups.markAllIds).toEqual([]);
     expect(groups.marked[0]!.invited).toBe(false);
   });
@@ -419,10 +421,13 @@ describe("useTakeAttendancePage", () => {
     const stub = client(put);
     const { result, queryClient } = render(stub);
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    queryClient.setQueryData<Roster>(takeAttendanceKeys.roster("e1"), {
-      ...roster,
-      rows: [row("a", "Amy", { status: "LATE" }), row("b", "Ben")],
+    await act(async () => {
+      queryClient.setQueryData<Roster>(takeAttendanceKeys.roster("e1"), {
+        ...roster,
+        rows: [row("a", "Amy", { status: "LATE" }), row("b", "Ben")],
+      });
     });
+    await waitFor(() => expect(markedIds(result.current)).toEqual(["a"]));
     act(() => {
       if (result.current.status === "ready") result.current.tap("a", "LATE");
     });
@@ -478,5 +483,150 @@ describe("useTakeAttendancePage", () => {
     await waitFor(() =>
       expect(report).toHaveBeenCalledWith("1 already had a mark, so kept it"),
     );
+  });
+
+  /**
+   * A fake server: the roster read answers what the writes so far left,
+   * and each write waits until the spec answers it, so specs can order
+   * answers as a slow network does.
+   */
+  function server(options: { members?: unknown[]; classes?: unknown[] } = {}) {
+    const rows = new Map(roster.rows.map((entry) => [entry.user_id, { ...entry }]));
+    const waiting: Array<{
+      userIds: string[];
+      status: Row["status"];
+      answer: (fail?: number) => Promise<void>;
+    }> = [];
+    const failed = (status: number) => ({
+      error: { statusCode: status, code: "server.error" },
+      response: { ok: false, status },
+    });
+    const wait = (userIds: string[], status: Row["status"], body: () => unknown) =>
+      new Promise((resolve) => {
+        waiting.push({
+          userIds,
+          status,
+          answer: async (fail?: number) => {
+            if (fail) return resolve(failed(fail));
+            for (const id of userIds) {
+              const entry = rows.get(id)!;
+              rows.set(id, { ...entry, status, marked_by: VIEWER });
+            }
+            resolve(ok(body()));
+          },
+        });
+      });
+    return {
+      waiting,
+      stub: {
+        GET: vi.fn(async (path: string) => {
+          if (path === "/v1/events/{eventId}/attendance/roster") {
+            return ok({ ...roster, rows: [...rows.values()] });
+          }
+          if (path === "/v1/members") return ok(options.members ?? []);
+          if (path === "/v1/pledge-classes") return ok(options.classes ?? []);
+          throw new Error(`unexpected ${path}`);
+        }),
+        PUT: vi.fn(
+          (_path: string, init: { params: { path: { userId: string } }; body: { status: Row["status"] } }) =>
+            wait([init.params.path.userId], init.body.status, () =>
+              rows.get(init.params.path.userId),
+            ),
+        ),
+        POST: vi.fn((_path: string, init: { body: { user_ids: string[] } }) =>
+          wait(init.body.user_ids, "PRESENT", () => ({
+            marked: init.body.user_ids,
+            already_marked: 0,
+            not_invited: 0,
+          })),
+        ),
+      },
+    };
+  }
+
+  const markedIds = (current: ReturnType<typeof useTakeAttendancePage>) =>
+    current.status === "ready"
+      ? current.groups.marked.map((person) => person.userId)
+      : null;
+
+  it("puts back an earlier tap that fails after a later one, and says why", async () => {
+    const fake = server();
+    const { result, report } = render(fake.stub as never);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => {
+      if (result.current.status === "ready") result.current.tap("a", "PRESENT");
+    });
+    act(() => {
+      if (result.current.status === "ready") result.current.tap("b", "PRESENT");
+    });
+    await waitFor(() => expect(fake.waiting).toHaveLength(2));
+    expect(markedIds(result.current)).toEqual(["a", "b"]);
+
+    // Amy's write fails with a 500 (no refetch follows one) while Ben's waits.
+    await act(async () => fake.waiting[0]!.answer(500));
+    await waitFor(() =>
+      expect(report).toHaveBeenCalledWith(TAKE_ATTENDANCE_WORDS.markFailed),
+    );
+    expect(markedIds(result.current)).toEqual(["b"]);
+
+    await act(async () => fake.waiting[1]!.answer());
+    await waitFor(() => expect(markedIds(result.current)).toEqual(["b"]));
+  });
+
+  it("keeps a later mark through the refetch an earlier one starts", async () => {
+    const fake = server();
+    const { result } = render(fake.stub as never);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => {
+      if (result.current.status === "ready") result.current.tap("a", "PRESENT");
+    });
+    act(() => {
+      if (result.current.status === "ready") result.current.tap("b", "LATE");
+    });
+    await waitFor(() => expect(fake.waiting).toHaveLength(2));
+
+    // Amy's write lands and refetches the list while Ben's is still out.
+    const reads = fake.stub.GET.mock.calls.length;
+    await act(async () => fake.waiting[0]!.answer());
+    await waitFor(() =>
+      expect(fake.stub.GET.mock.calls.length).toBeGreaterThan(reads),
+    );
+    expect(markedIds(result.current)).toEqual(["a", "b"]);
+
+    await act(async () => fake.waiting[1]!.answer());
+    await waitFor(() => expect(markedIds(result.current)).toEqual(["a", "b"]));
+  });
+
+  it("puts everyone back when Mark all here fails", async () => {
+    const fake = server();
+    const { result, report } = render(fake.stub as never);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    act(() => {
+      if (result.current.status === "ready") result.current.markAllHere();
+    });
+    await waitFor(() => expect(fake.waiting).toHaveLength(1));
+    expect(markedIds(result.current)).toEqual(["a", "b"]);
+    await act(async () => fake.waiting[0]!.answer(500));
+    await waitFor(() =>
+      expect(report).toHaveBeenCalledWith(TAKE_ATTENDANCE_WORDS.markAllFailed),
+    );
+    expect(markedIds(result.current)).toEqual([]);
+  });
+
+  it("reads in the chapter's fraternal order (#6526)", async () => {
+    const fake = server({
+      classes: [{ id: "c1" }],
+      members: [
+        { user_id: "a", display_name: "Amy", pledge_class_id: "c1", order_number: 2 },
+        { user_id: "b", display_name: "Ben", pledge_class_id: "c1", order_number: 1 },
+      ],
+    });
+    const { result } = render(fake.stub as never);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    if (result.current.status !== "ready") throw new Error("not ready");
+    expect(result.current.groups.notMarked.map((person) => person.userId)).toEqual([
+      "b",
+      "a",
+    ]);
   });
 });

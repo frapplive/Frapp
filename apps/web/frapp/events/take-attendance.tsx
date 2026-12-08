@@ -274,6 +274,9 @@ function MarkRow({
   }));
   return (
     <Row
+      // A narrow pane puts the three choices under the name, rather than
+      // squeezing the name away (the choices wrap once the name has less than 4rem).
+      className="fr:flex-wrap fr:gap-y-2 fr:[&>div:nth-child(2)]:basis-16"
       lead={
         <Face
           name={person.fullName}
@@ -297,6 +300,7 @@ function MarkRow({
           options={options}
           value={person.mark}
           onChange={(mark) => page.tap(person.userId, mark)}
+          clearable
         />
       }
     />

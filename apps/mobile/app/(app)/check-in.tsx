@@ -269,6 +269,7 @@ export default function CheckInRoute() {
   const id = firstParam(params.event ?? params.eventId)?.trim() || null;
   const held = useLinkHandoff(
     id ? eventPath(id) : null,
+    id,
     arrivedByLink(params.from),
   );
   return held ? null : <CheckInScreen />;
