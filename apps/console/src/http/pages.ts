@@ -98,7 +98,6 @@ export const TAB_ICON =
  */
 export const SECTIONS = [
   { path: "/queue", title: "Queue", icon: "queue" },
-  { path: "/issues", title: "Issues", icon: "issues" },
   { path: "/roadmap", title: "Roadmap", icon: "roadmap" },
   { path: "/pulls", title: "Pull requests", icon: "pulls" },
   { path: "/metrics", title: "Metrics", icon: "metrics" },

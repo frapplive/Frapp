@@ -54,20 +54,23 @@ const NEW = { title: "Long channel names push the header buttons off screen", te
 describe("whether the console may write", () => {
   it("offers New issue when GitHub granted the App write on issues", async () => {
     const { page } = await signedIn([issue(1)]);
-    expect((await page("/issues")).html).toContain('<a class="btn gh sm" href="/issues/new">');
+    // All issues (#7181) offers it: the Roadmap's tab says where it is and that it can be pressed.
+    expect(JSON.parse((await page("/roadmap/issues.json")).html).file).toEqual({ href: "/issues/new", can: true, why: "" });
     const form = await page("/issues/new");
     expect(form.status).toBe(200);
     expect(form.html).toContain('role="dialog"');
-    // What is behind the dialog takes no click and no key.
+    // What is behind the dialog takes no click and no key. It is drawn over the Roadmap, whose All issues tab Close and Cancel go back to (#7181).
     expect(form.html).toContain('<main class="pane" inert>');
+    expect(form.html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
+    expect(form.html).toContain('<a class="ib" href="/roadmap?tab=issues" aria-label="Close"');
+    expect(form.html).toContain('<a class="btn gh" href="/roadmap?tab=issues">Cancel</a>');
   });
 
   it("greys New issue and says why when the App only reads, and has no form to post", async () => {
     const { page, sent } = await signedIn([issue(1, { labelled: ["triage"] })], { issues: "read" });
-    const work = await page("/issues");
-    expect(work.html).toContain('aria-disabled="true" title="The console&#39;s GitHub App can read issues but not write them"');
-    expect(work.html).not.toContain('href="/issues/new"');
-    expect((await page("/issues/new")).location).toBe("/issues");
+    const work = JSON.parse((await page("/roadmap/issues.json")).html);
+    expect(work.file).toEqual({ href: "/issues/new", can: false, why: "The console's GitHub App can read issues but not write them" });
+    expect((await page("/issues/new")).location).toBe("/roadmap?tab=issues");
     const one = await page("/issues/1");
     expect(one.html).not.toContain("<textarea");
     expect(one.html).not.toContain("Move to Backlog");
@@ -76,7 +79,7 @@ describe("whether the console may write", () => {
 
   it("says the same when the console is not connected, and refuses a write outright", async () => {
     const { page, post } = await signedIn([issue(1)], undefined, false);
-    expect((await page("/issues")).html).toContain('title="The console is not connected to GitHub"');
+    expect(JSON.parse((await page("/roadmap/issues.json")).html).file.why).toBe("The console is not connected to GitHub");
     const refused = await post("/issues/new", NEW);
     expect(refused.status).toBe(403);
     expect(refused.text).toContain("not connected to GitHub");
@@ -88,8 +91,8 @@ describe("whether the console may write", () => {
     app.allowed = () => new Promise(() => {});
     expect(linesOf((await page("/health.json")).html)).toContain("GitHub App");
     const started = Date.now();
-    const work = await page("/issues");
-    expect(work.html).toContain('title="GitHub has not said what the console may do"');
+    const work = JSON.parse((await page("/roadmap/issues.json")).html);
+    expect(work.file.why).toBe("GitHub has not said what the console may do");
     expect((await page("/issues/1")).status).toBe(200);
     expect((await page("/health.json")).status).toBe(200);
     // The first view waited its second and a half; these three did not wait at all.

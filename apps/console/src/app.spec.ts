@@ -67,7 +67,8 @@ describe("GitHub sign-in", () => {
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
       "/agents": "Nothing waits on a person.",
-      "/issues": "Nothing has been copied from GitHub yet",
+      // All issues is a tab of the Roadmap, a React page (#7181): its read says it.
+      "/roadmap/issues.json": "Nothing has been copied from GitHub yet",
       "/pulls": "Nothing has been copied from GitHub yet",
       // Health's Overview is a React page (#7183): its read carries the release.
       "/health.json": "test-release",

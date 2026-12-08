@@ -12,6 +12,7 @@ import type { Session } from "../sessions.js";
 import { atLimit, recentNoReset, type AccountUsage, type UsageWindow } from "../usage.js";
 import { barsInline } from "./charts.js";
 import { agoInline, count, emptyRow, escapeHtml, face, post, section } from "./pages.js";
+import { plural } from "./text.js";
 
 export const LIMIT_PATH = "/settings/accounts/limit";
 export const LIMIT_CLEAR_PATH = "/settings/accounts/limit/clear";
@@ -34,7 +35,6 @@ export const USAGE_STYLES = `
 }
 `;
 
-const plural = (value: number, one: string, many = `${one}s`) => `${count(value)} ${value === 1 ? one : many}`;
 /** Hours as a page writes them: "1.5 h". */
 export const hours = (value: number) => `${value.toLocaleString("en-US", { maximumFractionDigits: 1 })} h`;
 
