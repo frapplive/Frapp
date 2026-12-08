@@ -35,6 +35,25 @@ export function isNewFrappPath(pathname: string): boolean {
   return pathname === "/x" || pathname.startsWith("/x/");
 }
 
+/**
+ * A legacy screen the new Frapp has replaced hands an account whose preview
+ * switch is on to the new one (`path`, a `/x/...` route), in its place, so
+ * a notification, a link or a check-in code opens the new screen (#7005:
+ * an event, and the check-in code, which the new Frapp doesn't take). `true`
+ * while it hands off: the legacy screen then draws nothing and acts on
+ * nothing. Read from the cached switch, so an account that isn't previewing
+ * (or whose switch hasn't answered yet) keeps today's screen.
+ */
+export function useNewFrappHandoff(path: string | null): boolean {
+  const router = useRouter();
+  const on = useNewFrappPreview().data?.on === true;
+  const handing = on && path !== null;
+  useEffect(() => {
+    if (handing && path) router.replace(asRoute(path));
+  }, [handing, path, router]);
+  return handing;
+}
+
 /** Whether this account is on the preview allowlist, so You draws the row. */
 export function useNewFrappAllowed(): boolean {
   return useNewFrappPreview().data?.allowed === true;

@@ -1,10 +1,15 @@
 import { router } from "expo-router";
-import { webAddressRow } from "@repo/validation";
+import { recordOfMentionHref, webAddressRow } from "@repo/validation";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { currentPathname } from "@/lib/current-pathname";
 import { webLinkTarget } from "@/lib/links/web-address-link";
 import { asRoute } from "@/lib/href";
-import { SHELL_PATHS, channelPath, threadPath } from "../shell/places";
+import {
+  SHELL_PATHS,
+  channelPath,
+  eventPath,
+  threadPath,
+} from "../shell/places";
 
 /**
  * The dashboard pages a conversation's link is on (`web-addresses.ts`): a
@@ -39,6 +44,21 @@ export function channelLinkPath(href: string): string | null {
 }
 
 /**
+ * Where an event's link leads in the new look (#7005): its own screen,
+ * `/x/event?id=…`, for a mention of the event (`recordMentionToken`, a
+ * chat card's Open event, a record pill) or a dashboard link to it
+ * (`/events?event=…`, with `excuse=1` kept). `null` for anything else.
+ */
+export function eventLinkPath(href: string): string | null {
+  const mention = recordOfMentionHref(href);
+  if (mention) return mention.kind === "event" ? eventPath(mention.id) : null;
+  const target = webLinkTarget(href);
+  if (target?.pathname !== "/event-details") return null;
+  const { id, excuse } = target.params ?? {};
+  return id ? eventPath(id, { excuse: excuse === "1" }) : null;
+}
+
+/**
  * Opens a link tapped in a message's words. A chat link stays in the app,
  * as Slack and Discord open their message links in place: it replaces the
  * conversation already in front, so a link followed from a channel doesn't
@@ -47,9 +67,15 @@ export function channelLinkPath(href: string): string | null {
  * `openMessageLink`, which re-checks the address before the OS has it: a
  * web page opens in the in-app browser and a `mailto:` in the mail app. A
  * dashboard page is a web page here, since the other pages have no screen
- * in the new look until their family is built.
+ * in the new look until their family is built. An event is the first that
+ * has (#7005): its link pushes its screen.
  */
 export function openBodyLink(href: string): void {
+  const event = eventLinkPath(href);
+  if (event) {
+    router.push(asRoute(event));
+    return;
+  }
   const path = channelLinkPath(href);
   if (!path) {
     void openMessageLink(href);

@@ -92,6 +92,8 @@ export const SHELL_PATHS = {
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
   channelPinned: "/x/channel-pinned",
+  /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
+  event: "/x/event",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -161,6 +163,22 @@ export function threadPath(channelId: string, rootId: string): string {
 /** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
 export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The event screen's names for its event and Ask to be excused. */
+export const EVENT_ID_PARAM = "id";
+export const EVENT_EXCUSE_PARAM = "excuse";
+
+/**
+ * The path of one event's screen, `/x/event?id=<id>` (#7005), with
+ * `excuse=1` to open Ask to be excused as it opens (a link's Can't make it).
+ */
+export function eventPath(
+  eventId: string,
+  options?: { excuse?: boolean },
+): string {
+  const path = `${SHELL_PATHS.event}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
+  return options?.excuse ? `${path}&${EVENT_EXCUSE_PARAM}=1` : path;
 }
 
 /** The path of a search inside one conversation (#6993). */

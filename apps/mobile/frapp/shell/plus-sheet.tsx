@@ -63,11 +63,14 @@ export function PlusSheet({
     };
   }, [open, userId, chapterId]);
 
+  // No codes in the new Frapp (Paul, 2026-12-06, #7005): attendance is the
+  // officer's Take attendance on the event's screen, so Host check-in is not
+  // one of its actions. Today's app keeps it until the flip.
   const available = availableNewActions({
     permissions,
     enabledModules: chapter?.enabled_modules,
     council,
-  });
+  }).filter((key) => key !== "hostCheckIn");
   const shown = resolveQuickActions(saved, available);
   const mayAsk = !council && can("ai:use", permissions);
 

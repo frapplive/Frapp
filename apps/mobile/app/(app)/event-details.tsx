@@ -105,6 +105,9 @@ import { EventMinutesRow } from "@/components/minutes/event-minutes-row";
 import { EventMeetingLists } from "@/components/events/event-agenda";
 import { EventFormGlyph } from "@/components/events/event-form-rows";
 import { useNotesLabel } from "@/lib/minutes/meetings-on";
+import { useNewFrappHandoff } from "@/components/new-frapp-row";
+import { eventPath } from "@/frapp/shell/places";
+import { firstParam } from "@/lib/route-params";
 import {
   ScrollRevealProvider,
   useScrollReveal,
@@ -168,7 +171,23 @@ import {
  * between items without closing it.
  */
 
-export default function EventDetailsScreen() {
+/**
+ * The new Frapp opens its own event screen (#7005): an account previewing it
+ * is handed there, the excuse mark kept.
+ */
+export default function EventDetailsRoute() {
+  const params = useLocalSearchParams<{
+    id?: string | string[];
+    excuse?: string | string[];
+  }>();
+  const id = firstParam(params.id);
+  const handing = useNewFrappHandoff(
+    id ? eventPath(id, { excuse: firstParam(params.excuse) === "1" }) : null,
+  );
+  return handing ? null : <EventDetailsScreen />;
+}
+
+function EventDetailsScreen() {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const requiredOf = useRequiredOfViewer();

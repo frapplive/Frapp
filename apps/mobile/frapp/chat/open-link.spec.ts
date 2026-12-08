@@ -92,10 +92,19 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
+  // Events are the first dashboard page the new look has a screen for.
+  it("pushes an event's screen for a link to it or a mention of it (#7005)", () => {
+    openBodyLink("https://app.frapp.live/events?event=e1");
+    expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e1");
+    openBodyLink("https://app.frapp.live/events?event=e1&excuse=1");
+    expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e1&excuse=1");
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
   it("opens every other link in the in-app browser, a dashboard page included", () => {
     for (const href of [
       "https://example.com/a",
-      "https://app.frapp.live/events?event=e1",
+      "https://app.frapp.live/documents?folder=f1",
     ]) {
       openBodyLink(href);
       expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
