@@ -110,4 +110,34 @@ describe("Speed for the app's API and web", () => {
     await storeRead(db, "web", "staging", NOW, null);
     expect(await why()).toBe("No requests in the last 24 hours.");
   });
+
+  it("offers the connect press only while the source's key is not stored, and only when one is given (the owner's)", async () => {
+    const db = await database();
+    const press = { label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false };
+    const action = async (connect?: () => (typeof press)[]) => (await appSpeed(db, "web", "staging", await speedReads(db), NOW, connect)).emptyAction;
+    expect(await action(() => [press])).toBeNull();
+    await storeRead(db, "web", "staging", NOW, "VERCEL_READ_TOKEN not stored");
+    expect(await action(() => [press])).toEqual(press);
+    expect(await action()).toBeNull();
+    await storeRead(db, "web", "staging", NOW, "Vercel answered HTTP 403");
+    expect(await action(() => [press])).toBeNull();
+    // Secret Manager not giving the fallback is a missing key too: connecting one on Health mends it.
+    await storeRead(db, "web", "staging", NOW, "Can't read VERCEL_READ_TOKEN: Secret Manager answered HTTP 403 for VERCEL_READ_TOKEN in frapp-console.");
+    expect(await action(() => [press])).toEqual(press);
+  });
+
+  it("says a source with figures from before its key went missing is not reading, over those figures, with the press", async () => {
+    const db = await database();
+    const press = { label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false };
+    await storeSummary(db, "web", "staging", "24h", [{ route: "/events", calls: 4, p50Ms: 120, p95Ms: 300, failed: 0 }], NOW);
+    await storeRead(db, "web", "staging", NOW, "VERCEL_READ_TOKEN not stored");
+    const data = await appSpeed(db, "web", "staging", await speedReads(db), NOW, () => [press]);
+    expect(data.bars.map((bar) => bar.label)).toEqual(["/events"]);
+    expect(data.empty).toBe("Not reading: VERCEL_READ_TOKEN not stored. These are the last figures read.");
+    expect(data.emptyAction).toEqual(press);
+    // Reading again: the figures alone.
+    await storeRead(db, "web", "staging", NOW, null);
+    const reading = await appSpeed(db, "web", "staging", await speedReads(db), NOW, () => [press]);
+    expect([reading.empty, reading.emptyAction]).toEqual([null, null]);
+  });
 });

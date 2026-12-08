@@ -1,5 +1,5 @@
 /**
- * Providers connected from the console (#7072): Sentry and PostHog.
+ * Providers connected from the console (#7072, #7401): Sentry, PostHog and Vercel.
  *
  * The owner pastes a key on Health (http/connect-http.ts). The console makes
  * one real read call with it, and keeps it only when that call passes. A
@@ -13,8 +13,9 @@
  * test call sends it to its provider's host alone and follows no redirect;
  * Sentry's reader (sentry.ts) then uses it as it uses Infisical's token.
  *
- * Env vars and Secret Manager (secrets.ts `loadSentrySecrets`) stay the
- * fallback: a key connected here is read first (main.ts `keepSentry`).
+ * Env vars and Secret Manager (secrets.ts `loadSentrySecrets`,
+ * `loadVercelToken`) stay the fallback: a key connected here is read first
+ * (main.ts `keepSentry`, `keepSpeed`).
  */
 
 import type { Actor } from "./audit.js";
@@ -22,8 +23,9 @@ import type { Db } from "./db.js";
 import { andList } from "./gaps.js";
 import { deriveKey, seal, unseal } from "./seal.js";
 import { SENTRY_API, SENTRY_ORG, SENTRY_PROJECTS, type SentrySecrets } from "./sentry.js";
+import { VERCEL_QUERY, vercelAnswer, vercelQueryBody } from "./speed.js";
 
-export const PROVIDERS = ["sentry", "posthog"] as const;
+export const PROVIDERS = ["sentry", "posthog", "vercel"] as const;
 export type Provider = (typeof PROVIDERS)[number];
 export const isProvider = (value: string): value is Provider => (PROVIDERS as readonly string[]).includes(value);
 
@@ -40,6 +42,14 @@ const SENTRY_TOKEN = /^(?:sntry[su]_[A-Za-z0-9+/=_-]{20,400}|[0-9a-f]{64})$/;
 const SENTRY_SECRET = /^[0-9a-f]{64}$/;
 /** A PostHog personal API key. */
 const POSTHOG_KEY = /^phx_[A-Za-z0-9]{20,200}$/;
+/** A Vercel access token. Loose on purpose: its format is not published, so a real token is never refused on shape, and the test call is the real check. */
+const VERCEL_TOKEN = /^[A-Za-z0-9_-]{20,200}$/;
+/**
+ * What a Vercel token is scoped to. Vercel's docs show a token scoped to one project (`vercel tokens create --project`),
+ * but not that such a token may call the observability query, so step 1 asks for the team, as the by-hand guide did.
+ * A 403 at the test names it too.
+ */
+export const VERCEL_SCOPE = "Team: Frapp";
 
 /** The key made from the App's private key that provider keys are sealed with: its own, apart from start tokens'. */
 export const connectionKey = (secret: string) => deriveKey(secret, "connection-key/v1");
@@ -76,7 +86,7 @@ export interface ConnectionStatus {
 export class NotConnected extends Error {}
 
 export const NO_SEAL_KEY = "A key can't be kept until the console is connected to GitHub.";
-export const PROVIDER_NAME: Record<Provider, string> = { sentry: "Sentry", posthog: "PostHog" };
+export const PROVIDER_NAME: Record<Provider, string> = { sentry: "Sentry", posthog: "PostHog", vercel: "Vercel" };
 
 /** The shape checks, said in words a person can act on. */
 export function checkInput(provider: Provider, input: ConnectionInput): ConnectionInput {
@@ -86,6 +96,10 @@ export function checkInput(provider: Provider, input: ConnectionInput): Connecti
     if (!SENTRY_TOKEN.test(key)) throw new NotConnected("That is not a Sentry token. An internal integration's token is 64 letters and digits; an auth token begins sntrys_ or sntryu_.");
     if (extra !== null && !SENTRY_SECRET.test(extra)) throw new NotConnected("That is not a Sentry client secret. It is 64 letters and digits, under the integration's Credentials.");
     return { key, extra, host: null };
+  }
+  if (provider === "vercel") {
+    if (!VERCEL_TOKEN.test(key)) throw new NotConnected("That is not a Vercel token. Copy the whole token Vercel showed once it was made: letters, digits, _ and -, with no spaces.");
+    return { key, extra: null, host: null };
   }
   if (!POSTHOG_KEY.test(key)) throw new NotConnected("That is not a PostHog personal API key. It begins phx_.");
   if (!input.host || !isPosthogHost(input.host)) throw new NotConnected("Pick the region your PostHog project is in.");
@@ -97,21 +111,29 @@ function refusedWords(provider: Provider, status: number): string {
   const name = PROVIDER_NAME[provider];
   if (status === 401) return `${name} did not take the key (HTTP 401). Check it was copied whole.`;
   if (status === 403 && provider === "posthog") return `PostHog refused the key. Give it ${andList(POSTHOG_SCOPES)}.`;
+  if (status === 403 && provider === "vercel") return "Vercel refused the token (HTTP 403). Make it again with its scope set to the Frapp team.";
   if (status === 403) return `${name} refused the key (HTTP 403). It is missing a permission listed in step 1.`;
   if (status === 429) return `${name} is limiting calls right now (HTTP 429). Try again in a minute.`;
   return `${name} answered HTTP ${status}.`;
 }
 
+/** Where each provider's test call goes, and how: a list for Sentry and PostHog, one observability query for Vercel. */
+function testRequest(provider: Provider, input: ConnectionInput, now: Date): { url: string; init: RequestInit } {
+  const headers = { Authorization: `Bearer ${input.key}`, Accept: "application/json" };
+  if (provider === "sentry") return { url: `${SENTRY_API}/organizations/${SENTRY_ORG}/projects/`, init: { headers } };
+  if (provider === "posthog") return { url: `https://${input.host}/api/projects/`, init: { headers } };
+  // The speed pass's first query (speed.ts `readVercel`), on production over the last hour: the same body, so a
+  // token that passes it reads speed, and an answer it can't read is said here, not after the token is kept.
+  const body = vercelQueryBody("vercel.function_invocation.count", "sum", ["route", "http_status"], "production", "1h", now);
+  return { url: VERCEL_QUERY, init: { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body } };
+}
+
 /** One real read call with the key. Only the provider's own host is called, and a redirect is refused. */
-export async function testCall(provider: Provider, input: ConnectionInput, fetchImpl: typeof fetch): Promise<Tested> {
-  const url = provider === "sentry" ? `${SENTRY_API}/organizations/${SENTRY_ORG}/projects/` : `https://${input.host}/api/projects/`;
+export async function testCall(provider: Provider, input: ConnectionInput, fetchImpl: typeof fetch, now = new Date()): Promise<Tested> {
+  const { url, init } = testRequest(provider, input, now);
   let response: Response;
   try {
-    response = await fetchImpl(url, {
-      redirect: "error",
-      headers: { Authorization: `Bearer ${input.key}`, Accept: "application/json" },
-      signal: AbortSignal.timeout(10_000),
-    });
+    response = await fetchImpl(url, { ...init, redirect: "error", signal: AbortSignal.timeout(10_000) });
   } catch (error) {
     // The cause's code says which (a timeout, a refused redirect, a name or proxy failure), never anything of the key.
     const cause = error instanceof Error ? ((error.cause as { code?: unknown } | undefined)?.code ?? error.name) : null;
@@ -128,6 +150,14 @@ export async function testCall(provider: Provider, input: ConnectionInput, fetch
     const missing = Object.keys(SENTRY_PROJECTS).filter((slug) => !slugs.includes(slug));
     if (missing.length) return { ok: false, reason: `Sentry took the key, but it can't see ${missing.join(", ")}. Give it Project Read on the ${SENTRY_ORG} organization.` };
     return { ok: true, found: `Sees ${Object.keys(SENTRY_PROJECTS).join(", ")}` };
+  }
+  if (provider === "vercel") {
+    try {
+      vercelAnswer(body);
+    } catch {
+      return { ok: false, reason: "Vercel took the token, but its answer had no rows. The console can't read web speed with it." };
+    }
+    return { ok: true, found: "Reads frapp-web" };
   }
   const results = (body as { results?: unknown } | null)?.results;
   const names = Array.isArray(results) ? results.map((project) => (project as { name?: unknown }).name).filter((name): name is string => typeof name === "string") : [];
@@ -204,7 +234,7 @@ export function createConnections({ db, key, fetchImpl = fetch, now = () => new 
       const sealing = key();
       if (!sealing) throw new NotConnected(NO_SEAL_KEY);
       const input = checkInput(provider, pasted);
-      const tested = await testCall(provider, input, fetchImpl);
+      const tested = await testCall(provider, input, fetchImpl, now());
       if (!tested.ok) return tested;
       const at = now();
       await db.query(
@@ -217,7 +247,7 @@ export function createConnections({ db, key, fetchImpl = fetch, now = () => new 
     async retest(provider) {
       const stored = await read(provider);
       if (!stored) return { ok: false, reason: `The stored ${PROVIDER_NAME[provider]} key can no longer be read. Store it again.` };
-      const tested = await testCall(provider, stored, fetchImpl);
+      const tested = await testCall(provider, stored, fetchImpl, now());
       if (tested.ok) await db.query("update console.provider_keys set tested_at = $2 where provider = $1", [provider, now()]);
       return tested;
     },
@@ -227,14 +257,31 @@ export function createConnections({ db, key, fetchImpl = fetch, now = () => new 
   };
 }
 
-/** Where Sentry's reader got its token: kept on Health, Infisical's fallback, or nowhere. */
-export type SentrySource = "console" | "infisical" | null;
+/** Where a reader got its key: kept on Health, Infisical's fallback, or nowhere. */
+export type KeySource = "console" | "infisical" | null;
+/** Where Sentry's reader got its token. */
+export type SentrySource = KeySource;
 
-/** What `keepSentry` (main.ts) does after a lookup: run on these values, keep the reader it has, or stop reading. */
-export type SentryLookup =
-  | { use: SentrySecrets; source: "console" | "infisical" }
-  | { keep: true; blocked: string }
-  | { stop: true; blocked: string | null };
+/** What a reader does after a lookup: run on these values, keep what it has, or stop reading. */
+export type KeyLookup<T> = { use: T; source: "console" | "infisical" } | { keep: true; blocked: string } | { stop: true; blocked: string | null };
+export type SentryLookup = KeyLookup<SentrySecrets>;
+
+/**
+ * Infisical's value, when nothing is kept on Health. When reading Infisical fails, the reader keeps running only if
+ * it was already running on Infisical's value; one running on a key that is no longer kept stops, so a Disconnect
+ * is never undone by Secret Manager being down.
+ */
+async function fallbackLookup<T>(fallback: () => Promise<T | null>, previous: KeySource): Promise<KeyLookup<T>> {
+  let found: T | null;
+  try {
+    found = await fallback();
+  } catch (error) {
+    // The reasons name a secret and what was wrong with it, never a value.
+    const blocked = (error instanceof Error ? error.message : String(error)).slice(0, 300);
+    return previous === "infisical" ? { keep: true, blocked } : { stop: true, blocked };
+  }
+  return found ? { use: found, source: "infisical" } : { stop: true, blocked: null };
+}
 
 /**
  * What the Sentry reader runs on (main.ts `keepSentry`): the key kept on
@@ -242,10 +289,7 @@ export type SentryLookup =
  *
  * - A kept key without a client secret takes Infisical's, when it can be
  *   read, so a webhook already set up keeps being accepted.
- * - With no kept key, Infisical's values. When reading Infisical fails, the
- *   reader keeps running only if it was already running on Infisical's
- *   token; one running on a key that is no longer kept stops, so a
- *   Disconnect is never undone by Secret Manager being down.
+ * - With no kept key, Infisical's values (`fallbackLookup`).
  */
 export async function sentryLookup(
   connections: Pick<Connections, "read">,
@@ -257,13 +301,15 @@ export async function sentryLookup(
     const clientSecret = kept.extra ?? (await fallback().catch(() => null))?.clientSecret ?? null;
     return { use: { apiToken: kept.key, clientSecret }, source: "console" };
   }
-  let found: SentrySecrets | null;
-  try {
-    found = await fallback();
-  } catch (error) {
-    // The reasons name a secret and what was wrong with it, never a value.
-    const blocked = (error instanceof Error ? error.message : String(error)).slice(0, 300);
-    return previous === "infisical" ? { keep: true, blocked } : { stop: true, blocked };
-  }
-  return found ? { use: found, source: "infisical" } : { stop: true, blocked: null };
+  return fallbackLookup(fallback, previous);
+}
+
+/**
+ * The token web speed is read with (main.ts `keepSpeed`): the one kept on Health first, then Infisical's
+ * `VERCEL_READ_TOKEN` (`fallbackLookup`), so a token stored by hand keeps working.
+ */
+export async function vercelLookup(connections: Pick<Connections, "read">, fallback: () => Promise<string | null>, previous: KeySource): Promise<KeyLookup<string>> {
+  const kept = await connections.read("vercel");
+  if (kept) return { use: kept.key, source: "console" };
+  return fallbackLookup(fallback, previous);
 }

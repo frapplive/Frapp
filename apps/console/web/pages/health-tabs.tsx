@@ -61,6 +61,11 @@ export function SpeedPage() {
               </dl>
             ) : null}
             {data.empty ? <p className="note">{data.empty}</p> : null}
+            {data.emptyAction ? (
+              <p>
+                <LinkButton to={data.emptyAction.href}>{data.emptyAction.label}</LinkButton>
+              </p>
+            ) : null}
             <Bars title="Median time, slowest first" bars={data.bars} goal={data.goalMs} goalLabel={data.goal} />
             {/* A line needs two points to be a line. */}
             {data.line.points.length > 1 ? (

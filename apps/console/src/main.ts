@@ -26,9 +26,9 @@ import { migrate, readMigrations } from "./migrate.js";
 import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, loadVercelToken } from "./secrets.js";
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, sealKey, sweepStarts } from "./starts.js";
-import { connectionKey, createConnections, sentryLookup, type SentrySource } from "./connections.js";
+import { connectionKey, createConnections, sentryLookup, vercelLookup, type KeySource, type SentrySource } from "./connections.js";
 import { sweepSessions } from "./sessions.js";
-import { pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
+import { oneAtATime, pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
 import { sweepStalls } from "./stalls.js";
 import { probePass, pruneUptime } from "./uptime.js";
 
@@ -172,7 +172,10 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // Where its token came from: connected on Health, or Infisical's fallback (#7072).
   let sentrySource: SentrySource = null;
   let sentryLookedAt = -Infinity;
-  // Sentry's key connected on Health is read before Infisical's.
+  // Where the speed reader's Vercel token came from (#7401), and a pass started now, once `keepSpeed` exists below.
+  let vercelSource: KeySource = null;
+  let speedNow: () => void = () => {};
+  // Sentry's and Vercel's keys connected on Health are read before Infisical's.
   const providerKeys = createConnections({ db, key: () => providerKey });
   const server = createServer(
     createApp({
@@ -194,10 +197,14 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentryBlocked: () => sentryBlocked,
       runQueue: true,
       sentrySource: () => sentrySource,
+      vercelSource: () => vercelSource,
       connectionKey: () => providerKey,
-      // A key kept or removed on Health is taken at the next minute's tick, not in five.
-      connectionsChanged: () => {
+      // A key kept or removed on Health is taken at the next minute's tick, not in five. A Vercel token also starts a
+      // speed pass now, so it shows "read just now" without waiting for the five-minute mark. Only Vercel's: a pass
+      // started on a Sentry change would still hold the token from before it until that minute's tick.
+      connectionsChanged: (provider) => {
         sentryLookedAt = -Infinity;
+        if (provider === "vercel") speedNow();
       },
     }),
   );
@@ -375,22 +382,35 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   nextUptime();
 
   // Speed data (speed.ts, #7111): every five minutes on the five-minute mark, read how fast the API (Sentry, with
-  // the token `keepSentry` holds) and the web app (Vercel) answer. The Vercel token is looked for on each pass, so
-  // storing it needs no restart; a refused look keeps the token held before. A pass still running skips the next.
+  // the token `keepSentry` holds) and the web app (Vercel) answer. The Vercel token is looked for on each pass: the
+  // one connected on Health first, then Infisical's `VERCEL_READ_TOKEN` (connections.ts `vercelLookup`), so storing
+  // either needs no restart. A refused look of Infisical keeps a token read from it before; one kept on Health and
+  // disconnected is let go. A pass still running skips the next.
   let vercelToken: string | null = null;
   let vercelBlocked: string | null = null;
-  let speedRunning = false;
-  const keepSpeed = async () => {
-    if (speedRunning) return;
-    speedRunning = true;
+  const speedOnce = async (): Promise<void> => {
     try {
       try {
-        const found = await loadVercelToken({ projectId: config.gcpProjectId, env });
-        if ((found !== null) !== (vercelToken !== null)) console.log(JSON.stringify({ event: found ? "vercel_token_stored" : "vercel_token_removed" }));
-        vercelToken = found;
-        vercelBlocked = null;
+        const next = await vercelLookup(providerKeys, () => loadVercelToken({ projectId: config.gcpProjectId, env }), vercelSource);
+        if ("use" in next) {
+          // Logged by where it came from, never a value.
+          if (vercelToken === null || next.source !== vercelSource) console.log(JSON.stringify({ event: "vercel_token_stored", source: next.source }));
+          vercelToken = next.use;
+          vercelSource = next.source;
+          vercelBlocked = null;
+        } else if ("keep" in next) {
+          // Infisical could not be read; the token read from it before is kept.
+          vercelBlocked = next.blocked.slice(0, 200);
+          console.error(JSON.stringify({ event: "vercel_token_blocked", reason: vercelBlocked }));
+        } else {
+          if (vercelToken !== null) console.log(JSON.stringify({ event: "vercel_token_removed" }));
+          vercelToken = null;
+          vercelSource = null;
+          vercelBlocked = next.blocked?.slice(0, 200) ?? null;
+          if (vercelBlocked) console.error(JSON.stringify({ event: "vercel_token_blocked", reason: vercelBlocked }));
+        }
       } catch (error) {
-        // The reason names the secret and the refusal, never a value. A token held before is kept.
+        // Reading the kept token failed (the database); the token held before is kept. The reason never holds a value.
         vercelBlocked = reason(error).slice(0, 200);
         console.error(JSON.stringify({ event: "vercel_token_blocked", reason: vercelBlocked }));
       }
@@ -399,10 +419,12 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       if (changed) announce(live, ["health"]);
     } catch (error) {
       console.error(JSON.stringify({ event: "speed_failed", reason: reason(error) }));
-    } finally {
-      speedRunning = false;
     }
   };
+  // The five-minute mark skips a pass while one runs; a Vercel key change asked for meanwhile runs once it ends.
+  const speedPasses = oneAtATime(speedOnce);
+  const keepSpeed = speedPasses.tick;
+  speedNow = speedPasses.now;
   // A little after the mark, so the window that just closed has reached the providers.
   const untilNextWindow = () => WINDOW_MS - (Date.now() % WINDOW_MS) + 30_000;
   const nextSpeed = () =>

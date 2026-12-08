@@ -9,6 +9,7 @@ import { shown } from "./testing/lines.js";
 const speedDataLine = (...args: Parameters<typeof speedDataLineData>) => shown(speedDataLineData(...args));
 import {
   lastWindow,
+  oneAtATime,
   pruneSpeed,
   readSentry,
   readVercel,
@@ -122,6 +123,10 @@ describe("reading Vercel", () => {
     expect(asked[0]?.url.toString()).toBe("https://api.vercel.com/v2/observability/query?teamId=team_j9XLIANou5EpvALrr4bM9Nee");
     expect(first).toMatchObject({ filter: `request_hostname eq '${WEB_HOSTS.staging}'`, groupBy: ["route", "http_status"], granularity: { minutes: 5 }, endTime: "2026-12-06T22:50:00.000Z", startTime: "2026-12-06T21:50:00.000Z" });
     expect(asked.every((one) => one.init.redirect === "error")).toBe(true);
+    // The body is the shared one the Connect dialog's test call sends too (connections.ts), byte for byte as before #7401.
+    expect(String(asked[0]?.init.body)).toBe(
+      '{"metric":"vercel.function_invocation.count","aggregation":"sum","scope":{"type":"project","ownerId":"team_j9XLIANou5EpvALrr4bM9Nee","projectIds":["prj_xkn32taKrJCgYRZoN6pZRfGfPT9T"]},"filter":"request_hostname eq \'app.staging.frapp.live\'","groupBy":["route","http_status"],"startTime":"2026-12-06T21:50:00.000Z","endTime":"2026-12-06T22:50:00.000Z","granularity":{"minutes":5},"limit":100}',
+    );
     expect(summary).toEqual(
       expect.arrayContaining([
         { route: "/", calls: 9, p50Ms: 41, p95Ms: 852, failed: 0 },
@@ -191,6 +196,10 @@ describe("a pass", () => {
     const html = speedDataLine(reads, NOW);
     expect(html).toContain('VERCEL_READ_TOKEN not stored');
     expect(html).toContain("[idle]");
+    // Each source whose key is not stored carries its press, when one is given (the owner's); none otherwise.
+    const press = (source: string) => [{ label: `Connect ${source}`, href: `/health/connect?provider=${source}&step=1`, outside: false }];
+    expect(speedDataLineData(reads, NOW, press).actions.map((action) => action.label)).toEqual(["Connect api", "Connect web"]);
+    expect(speedDataLineData(reads, NOW).actions).toEqual([]);
   });
 
   it("reads both sources only from sentry.io and api.vercel.com, and stores windows, summaries and the read", async () => {
@@ -247,6 +256,9 @@ describe("a pass", () => {
     const html = speedDataLine(reads, NOW);
     expect(html).toContain("[bad]");
     expect(html).toContain("API (Sentry) not reading");
+    // A key Secret Manager would not give is still mended by connecting one on Health: the web source carries its press.
+    const press = (source: string) => [{ label: `Connect ${source}`, href: `/health/connect?provider=${source}&step=1`, outside: false }];
+    expect(speedDataLineData(reads, NOW, press).actions.map((action) => action.label)).toEqual(["Connect api", "Connect web"]);
   });
 
   it("calls a store's failure the console's own, and keeps its error in the log only", async () => {
@@ -331,5 +343,45 @@ describe("the Vercel token", () => {
     expect(await loadVercelToken({ projectId: "p", env: {}, fetchImpl: secretManager(200) })).toBe("the-token");
     expect(await loadVercelToken({ projectId: "p", env: {}, fetchImpl: secretManager(404) })).toBeNull();
     await expect(loadVercelToken({ projectId: "p", env: {}, fetchImpl: secretManager(403) })).rejects.toThrow("Secret Manager answered HTTP 403 for VERCEL_READ_TOKEN");
+  });
+});
+
+describe("passes, one at a time", () => {
+  it("skips the mark while a pass runs, and runs once more for a key change asked for meanwhile", async () => {
+    let runs = 0;
+    let finish: () => void = () => {};
+    const passes = oneAtATime(
+      () =>
+        new Promise<void>((resolve) => {
+          runs += 1;
+          finish = resolve;
+        }),
+    );
+    const first = passes.tick();
+    expect(runs).toBe(1);
+    // The five-minute mark while it runs: skipped.
+    await passes.tick();
+    expect(runs).toBe(1);
+    // A Vercel key kept meanwhile (twice): one more pass, once the first ends.
+    passes.now();
+    passes.now();
+    expect(runs).toBe(1);
+    finish();
+    await first;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(runs).toBe(2);
+    finish();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Nothing running: a key change starts a pass at once.
+    passes.now();
+    expect(runs).toBe(3);
+    finish();
+  });
+
+  it("is started at once by a Vercel key change alone (main.ts)", () => {
+    // main.ts runs only on the machine, so its wiring is read as text, as restart.spec.ts reads its order.
+    const main = readFileSync(new URL("./main.ts", import.meta.url), "utf8");
+    expect(main).toMatch(/connectionsChanged: \(provider\) => \{\s*sentryLookedAt = -Infinity;\s*if \(provider === "vercel"\) speedNow\(\);/);
+    expect(main).toMatch(/speedNow = speedPasses\.now;/);
   });
 });

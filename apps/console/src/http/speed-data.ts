@@ -12,7 +12,8 @@
 
 import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
-import { keyNotStored, type SpeedRead } from "../speed.js";
+import { keyMissing, keyNotStored, type SpeedRead } from "../speed.js";
+import type { LineAction } from "../../web/routes.js";
 import type { Timings } from "../timing.js";
 import { speedHref, SPEED_ENVS, SPEED_SOURCES, type SpeedBar, type SpeedData, type SpeedEnv, type SpeedSource } from "../../web/routes.js";
 import { count, plural } from "./text.js";
@@ -66,20 +67,31 @@ export function consoleSpeed(read: ReturnType<Timings["read"]>): SpeedData {
     bars: read.slowest.map((row) => bar(row.path, row.path, row.medianMs, `worst ${ms(row.worstMs)} · ${plural(row.queries, "read")} a load · ${plural(row.loads, "load")}`)),
     line: { title: "Median page time over the console's last 500 loads", points: pointsOf(read.series.map((point) => ({ at: new Date(point.at), ms: point.medianMs }))) },
     empty: read.slowest.length ? null : "No pages timed since the console last started.",
+    emptyAction: null,
   };
 }
 
 /** Why an app source has nothing to draw, in the "Speed data" line's words (health-lines.ts `speedDataLine`). */
-function whyEmpty(reads: readonly SpeedRead[], source: Exclude<SpeedSource, "console">, env: SpeedEnv): string {
-  const read = reads.find((one) => one.source === source && one.env === env);
+function whyEmpty(read: SpeedRead | undefined): string {
   if (!read) return "Not read yet.";
   if (!read.ok && keyNotStored(read.reason)) return `Not reading: ${read.reason ?? ""}.`;
   if (!read.ok) return `Failing: ${read.reason ?? ""}`;
   return "No requests in the last 24 hours.";
 }
 
-/** Speed for the app's API or web in one environment: two queries, both on the collector's tables. */
-export async function appSpeed(db: Db, source: Exclude<SpeedSource, "console">, env: SpeedEnv, reads: readonly SpeedRead[], now: Date): Promise<SpeedData> {
+/**
+ * Speed for the app's API or web in one environment: two queries, both on the collector's tables. `connect` is the
+ * owner's press for a source whose key is missing ("Connect Vercel", #7401); nothing for anyone else. A source that
+ * read before its key went missing still has its last 24-hour figures, so it says it is not reading above them.
+ */
+export async function appSpeed(
+  db: Db,
+  source: Exclude<SpeedSource, "console">,
+  env: SpeedEnv,
+  reads: readonly SpeedRead[],
+  now: Date,
+  connect: (source: Exclude<SpeedSource, "console">) => readonly LineAction[] = () => [],
+): Promise<SpeedData> {
   const [routes, windows] = await Promise.all([
     db.query<{ route: string; calls: number; p50_ms: number; p95_ms: number | null }>(
       "select route, calls, p50_ms, p95_ms from console.speed_summaries where source = $1 and env = $2 and range = '24h' and p50_ms is not null order by p50_ms desc, route limit $3",
@@ -90,6 +102,8 @@ export async function appSpeed(db: Db, source: Exclude<SpeedSource, "console">, 
       [source, env, new Date(now.getTime() - 86_400_000)],
     ),
   ]);
+  const read = reads.find((one) => one.source === source && one.env === env);
+  const missing = Boolean(read && !read.ok && keyMissing(read.reason));
   return {
     ...switches(source, env),
     stats: [],
@@ -100,6 +114,7 @@ export async function appSpeed(db: Db, source: Exclude<SpeedSource, "console">, 
       title: `${SOURCE_WORD[source]} median in ${ENV_WORD[env]}, last 24 hours`,
       points: pointsOf(windows.rows.map((row) => ({ at: new Date(row.at), ms: Math.round(Number(row.ms)) }))),
     },
-    empty: routes.rows.length ? null : whyEmpty(reads, source, env),
+    empty: routes.rows.length ? (missing ? `${whyEmpty(read)} These are the last figures read.` : null) : whyEmpty(read),
+    emptyAction: missing ? (connect(source)[0] ?? null) : null,
   };
 }

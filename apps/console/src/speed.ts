@@ -53,6 +53,8 @@ const ROUTE_MOST = 200;
 export const KEY_NAMES: Record<Source, string> = { api: "SENTRY_API_TOKEN", web: "VERCEL_READ_TOKEN" };
 /** True for a read that did not happen because its key is not stored ("VERCEL_READ_TOKEN not stored"), not a refusal. */
 export const keyNotStored = (reason: string | null) => /^[A-Z_]+ not stored$/.test(reason ?? "");
+/** True for a read that did not happen for want of a key: not stored, or Secret Manager would not give it. Connecting one on Health mends either (#7401). */
+export const keyMissing = (reason: string | null) => keyNotStored(reason) || /^Can't read [A-Z_]+: /.test(reason ?? "");
 
 /** Sentry: the API's project id (frapp-api), as Sentry's events endpoint asks for it. */
 export const SENTRY_API_PROJECT = "4511001018040320";
@@ -62,7 +64,7 @@ const SENTRY_EVENTS = `https://sentry.io/api/0/organizations/${SENTRY_ORG}/event
 export const VERCEL_TEAM = "team_j9XLIANou5EpvALrr4bM9Nee";
 export const VERCEL_WEB_PROJECT = "prj_xkn32taKrJCgYRZoN6pZRfGfPT9T";
 export const WEB_HOSTS: Record<Env, string> = { staging: "app.staging.frapp.live", production: "app.frapp.live" };
-const VERCEL_QUERY = `https://api.vercel.com/v2/observability/query?teamId=${VERCEL_TEAM}`;
+export const VERCEL_QUERY = `https://api.vercel.com/v2/observability/query?teamId=${VERCEL_TEAM}`;
 /** Vercel's bucket per range: five minutes for the last hour (those are the chart's windows), coarser beyond. */
 const VERCEL_MINUTES: Record<Range, number> = { "1h": 5, "6h": 60, "24h": 60, "7d": 1440 };
 
@@ -212,20 +214,28 @@ function merged(counts: readonly VercelRow[], p50: readonly VercelRow[], p95: re
  * The web app's routes on Vercel over a range: its summary over the range and, per bucket, the same figures.
  * For "1h" the buckets are the chart's five-minute windows. Three reads: calls by route and status, p50, p95.
  */
-export async function readVercel(token: string, env: Env, range: Range, now: Date, fetchImpl: Fetch = fetch): Promise<{ summary: RouteSpeed[]; buckets: Map<string, RouteSpeed[]> }> {
+/**
+ * One observability query's body: a metric of the web project (frapp-web) on one environment's hostname, over a
+ * range ending on the five-minute mark at or before `now`. The Connect dialog's test call (connections.ts) sends
+ * the first of `readVercel`'s bodies, so a token that passes its test reads speed.
+ */
+export function vercelQueryBody(metric: string, aggregation: string, groupBy: readonly string[], env: Env, range: Range, now: Date): string {
   const end = new Date(Math.floor(now.getTime() / WINDOW_MS) * WINDOW_MS);
-  const body = (metric: string, aggregation: string, groupBy: string[]) =>
-    JSON.stringify({
-      metric,
-      aggregation,
-      scope: { type: "project", ownerId: VERCEL_TEAM, projectIds: [VERCEL_WEB_PROJECT] },
-      filter: `request_hostname eq '${WEB_HOSTS[env]}'`,
-      groupBy,
-      startTime: new Date(end.getTime() - RANGE_MS[range]).toISOString(),
-      endTime: end.toISOString(),
-      granularity: { minutes: VERCEL_MINUTES[range] },
-      limit: ASKED_ROWS,
-    });
+  return JSON.stringify({
+    metric,
+    aggregation,
+    scope: { type: "project", ownerId: VERCEL_TEAM, projectIds: [VERCEL_WEB_PROJECT] },
+    filter: `request_hostname eq '${WEB_HOSTS[env]}'`,
+    groupBy,
+    startTime: new Date(end.getTime() - RANGE_MS[range]).toISOString(),
+    endTime: end.toISOString(),
+    granularity: { minutes: VERCEL_MINUTES[range] },
+    limit: ASKED_ROWS,
+  });
+}
+
+export async function readVercel(token: string, env: Env, range: Range, now: Date, fetchImpl: Fetch = fetch): Promise<{ summary: RouteSpeed[]; buckets: Map<string, RouteSpeed[]> }> {
+  const body = (metric: string, aggregation: string, groupBy: string[]) => vercelQueryBody(metric, aggregation, groupBy, env, range, now);
   const post = (payload: string) =>
     ask<unknown>("Vercel", fetchImpl, VERCEL_QUERY, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: payload }).then(vercelAnswer);
   const counts = await post(body("vercel.function_invocation.count", "sum", ["route", "http_status"]));
@@ -385,6 +395,36 @@ export async function speedPass(db: Db, keys: SpeedKeys, { fetchImpl = fetch, no
     }
   }
   return changed;
+}
+
+/**
+ * Runs `run` one at a time (main.ts `keepSpeed`). `tick` is the five-minute mark: skipped while a pass runs.
+ * `now` is a Vercel key kept or removed on Health (#7401): it starts a pass at once, or, while one runs, one more
+ * once it ends, so the change is never left for the next mark. `run` catches its own errors.
+ */
+export function oneAtATime(run: () => Promise<void>): { tick(): Promise<void>; now(): void } {
+  let running = false;
+  let again = false;
+  const tick = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      await run();
+    } finally {
+      running = false;
+      if (again) {
+        again = false;
+        void tick();
+      }
+    }
+  };
+  return {
+    tick,
+    now() {
+      if (running) again = true;
+      else void tick();
+    },
+  };
 }
 
 // ── For Health ───────────────────────────────────────────────────────────────
