@@ -33,6 +33,7 @@ const lesson = (over: Partial<LessonData> = {}): LessonData => ({
   writer: { name: "Account B", agent: true, said: "wrote this for octo-owner, 2h ago" },
   doNext: "Close the realtime topic on unmount.",
   whatHappened: "A topic was left <open>.",
+  found: 1,
   verdicts: [{ held: false, standing: { symbol: "bad", word: "Did not hold" }, why: "The topic closed by itself.", detail: "Account C · #2 · 1h ago", at: "Dec 8, 2026" }],
   state: { word: "Disputed", detail: "Did not hold for 1" },
   from: { number: 7, title: "Chat drops", href: "/issues/7" },
@@ -138,6 +139,41 @@ describe("one lesson (#7404)", () => {
     await waitFor(() => expect(router.state.location.search).toBe(""));
   });
 
+  it("steps back off the moved form to the list it came from", async () => {
+    const { router } = await opened("/playbook", (path) => (path === "/playbook/4/moved" ? { status: 202, body: { notice: "Marked as moved into the repo" } } : undefined));
+    fireEvent.click(screen.getByRole("link", { name: /Close the realtime topic/ }));
+    await screen.findByRole("heading", { level: 1, name: "Lesson 4" });
+    fireEvent.click(screen.getByRole("button", { name: "More for lesson 4" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Mark as moved to the repo" }));
+    fireEvent.change(await screen.findByLabelText("Where it is in the repo"), { target: { value: "AGENTS.md" } });
+    fireEvent.click(screen.getByRole("button", { name: "Mark as moved" }));
+    await waitFor(() => expect(`${router.state.location.pathname}${router.state.location.search}`).toBe("/playbook/4"));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/playbook"));
+  });
+
+  it("offers a lesson ready for the repo the one thing it waits on, in its State box", async () => {
+    const { asked, reads } = await opened("/playbook", (path) => (path === "/playbook/4/moved" ? { status: 202, body: { notice: "Marked as moved into the repo" } } : undefined));
+    reads["/playbook/lessons/4.json"] = lesson({ standing: { symbol: "ok", word: "Ready for the repo" }, state: { word: "Ready for the repo", detail: "Held for 3" }, acts: ["rewrite", "retire"], waitsOn: "moved" });
+    fireEvent.click(screen.getByRole("link", { name: /Close the realtime topic/ }));
+    await screen.findByRole("heading", { level: 1, name: "Lesson 4" });
+    const state = screen.getByRole("region", { name: "State" });
+    expect(within(state).queryByRole("button", { name: "Retire" })).toBeNull();
+    fireEvent.change(within(state).getByLabelText("Where it is in the repo"), { target: { value: "AGENTS.md" } });
+    fireEvent.click(within(state).getByRole("button", { name: "Mark as moved" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Marked as moved into the repo");
+    expect(posts(asked)).toEqual(["POST /playbook/4/moved where=AGENTS.md"]);
+  });
+
+  it("opened from outside, Rewrite's Save gives way to the lesson, whose Back goes to the Playbook", async () => {
+    const { router } = await opened("/playbook/4/edit", (path) => (path === "/playbook/4/edit" ? { status: 202, body: { notice: "Lesson saved" } } : undefined));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await screen.findByRole("heading", { level: 1, name: "Lesson 4" });
+    expect((await screen.findByRole("status")).textContent).toBe("Lesson saved");
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/playbook"));
+  });
+
   it("says when there is no such lesson, with the way to the Playbook", async () => {
     await opened("/playbook/9", undefined, /Lesson 9/);
     expect(await screen.findByText(/The playbook has no lesson 9\./)).toBeTruthy();
@@ -166,7 +202,7 @@ describe("New lesson (#7404)", () => {
       if (path !== "/playbook/new") return undefined;
       if (refuse) return { status: 422, body: { problem: "Lesson 3 already says this under \"Next time\", so nothing was added." } };
       reads["/playbook/lessons/5.json"] = lesson({ id: 5 });
-      return { status: 201, body: { href: "/playbook/5" } };
+      return { status: 201, body: { href: "/playbook/5", notice: "Lesson added" } };
     });
     fireEvent.click(screen.getByRole("link", { name: /New lesson/ }));
     await screen.findByRole("heading", { level: 1, name: "New lesson" });

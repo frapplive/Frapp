@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { leave, postForm } from "../api.js";
+import { Failed } from "../kit/failed.js";
 import { Bars } from "../kit/bars.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chart } from "../kit/chart.js";
@@ -12,7 +13,7 @@ import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
 import { DEPLOYS_READ, errorsRead, speedRead, type DeploysData, type ErrorFiled, type ErrorsData, type SpeedData, type SwitchChoice } from "../routes.js";
-import { Failed, Header, useTitle } from "./health.js";
+import { Header, useTitle } from "./health.js";
 
 /**
  * Health › Speed, Errors and Deploys (#7184), under the same tab row as

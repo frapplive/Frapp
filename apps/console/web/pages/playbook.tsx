@@ -5,6 +5,8 @@ import { useLocation, useNavigate, useParams, useSearchParams } from "react-rout
 import { postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chip } from "../kit/chip.js";
+import { Failed } from "../kit/failed.js";
+import { FilterPanel, useFilterPanel, type FilterGroup } from "../kit/filter-panel.js";
 import { Face } from "../kit/face.js";
 import { Icon } from "../kit/icon.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
@@ -37,22 +39,33 @@ const said: { at: string; words: string } | { at: null } = { at: null };
 function sayOn(path: string, words: string) {
   Object.assign(said, { at: path, words });
 }
-/** The line a write left for this page, taken once. */
+/** The line a write left for this page, taken once: it is taken off the history entry too, so a reload or Back does not say it again. */
 function useSaid(path: string): string | null {
   const location = useLocation();
+  const navigate = useNavigate();
+  const carried = (location.state as { notice?: string } | null)?.notice ?? null;
   const [words] = useState(() => {
-    const carried = (location.state as { notice?: string } | null)?.notice ?? (said.at === path ? said.words : null);
+    const taken = carried ?? (said.at === path ? said.words : null);
     if (said.at === path) Object.assign(said, { at: null });
-    return carried;
+    return taken;
   });
+  useEffect(() => {
+    if (carried) void navigate(`${location.pathname}${location.search}`, { replace: true, state: isOutside(location) ? { outside: true } : null });
+  }, [carried, location, navigate]);
   return words;
 }
 
-/** Back: where the person came from inside the app, or `home` when they opened the page from outside it. */
+/**
+ * True when the page has nothing of the app's before it: opened from outside (a link, a new tab), or put in the place of
+ * a page that was (`state.outside`), since a replaced page gets a key of its own.
+ */
+const isOutside = (location: { key: string; state: unknown }) => location.key === "default" || Boolean((location.state as { outside?: boolean } | null)?.outside);
+
+/** Back: where the person came from inside the app, or `home` in the page's place when they opened it from outside. */
 function useBack(home: string) {
   const navigate = useNavigate();
   const location = useLocation();
-  return () => void (location.key === "default" ? navigate(home) : navigate(-1));
+  return () => void (isOutside(location) ? navigate(home, { replace: true, state: { outside: true } }) : navigate(-1));
 }
 
 /** A JSON write's answer, or the words for none. */
@@ -70,33 +83,23 @@ function Notice({ words, bad = false }: { words: string | null; bad?: boolean })
   );
 }
 
-const unread = <Notice words="The console did not answer. This page catches up by itself when it does." bad />;
-
 // ── The list ─────────────────────────────────────────────────────────────────
 
 /** The filter panel: the words to look for, then every area and tool as a chip that adds itself, or takes itself off when it is in force. */
-function FilterPanel({ view, data, id }: { view: PlaybookView; data: PlaybookData; id: string }) {
+function Filters({ view, data, id }: { view: PlaybookView; data: PlaybookData; id: string }) {
   const navigate = useNavigate();
   const [text, setText] = useState(view.text ?? "");
   const look = (event: FormEvent) => {
     event.preventDefault();
     void navigate(playbookHref(view, { q: text.trim() || null }));
   };
-  const group = (title: string, key: "area" | "tool", names: readonly string[]) =>
-    names.length ? (
-      <div className="fg">
-        <div className="lb">{title}</div>
-        <div className="chips">
-          {names.map((name) => (
-            <Chip key={name} to={playbookHref(view, { [key]: view[key] === name ? null : name })} on={view[key] === name}>
-              {key === "tool" ? <span className="mono">{name}</span> : name}
-            </Chip>
-          ))}
-        </div>
-      </div>
-    ) : null;
+  const group = (title: string, key: "area" | "tool", names: readonly string[]): FilterGroup => ({
+    title,
+    mono: key === "tool",
+    choices: names.map((name) => ({ label: name, href: playbookHref(view, { [key]: view[key] === name ? null : name }), on: view[key] === name })),
+  });
   return (
-    <div className="ivf" id={id} role="group" aria-label="Filter lessons">
+    <FilterPanel id={id} label="Filter lessons" groups={[group("Area", "area", data.areas), group("Tool or command", "tool", data.tools)]}>
       <form className="fg" role="search" onSubmit={look}>
         <label className="lb" htmlFor={`${id}-q`}>
           Words
@@ -106,9 +109,7 @@ function FilterPanel({ view, data, id }: { view: PlaybookView; data: PlaybookDat
           <input id={`${id}-q`} type="search" maxLength={120} autoComplete="off" value={text} onChange={(event) => setText(event.target.value)} />
         </span>
       </form>
-      {group("Area", "area", data.areas)}
-      {group("Tool or command", "tool", data.tools)}
-    </div>
+    </FilterPanel>
   );
 }
 
@@ -121,8 +122,7 @@ export function PlaybookPage() {
   const view = playbookView(search);
   const { data, isError } = useQuery(queryOf<PlaybookData>(playbookRead(search)));
   const filtered = Boolean(view.text || view.area || view.tool);
-  const [filtering, setFiltering] = useState(false);
-  const panel = useId();
+  const filter = useFilterPanel();
 
   useEffect(() => {
     document.title = `${data && view.shelf !== "in_use" ? `${data.title} · ` : ""}Playbook · Frapp Console`;
@@ -144,7 +144,7 @@ export function PlaybookPage() {
             New lesson
           </LinkButton>
           {data ? (
-            <button type="button" className={`btn gh${filtering ? " on" : ""}`} aria-expanded={filtering} aria-controls={panel} onClick={() => setFiltering((was) => !was)}>
+            <button type="button" className={`btn gh${filter.open ? " on" : ""}`} aria-expanded={filter.open} aria-controls={filter.id} onClick={filter.toggle}>
               <Icon name="filter" />
               Filter
             </button>
@@ -152,8 +152,8 @@ export function PlaybookPage() {
         </span>
       </PageHeader>
       <div className="col pbk">
-        {isError ? unread : null}
-        {filtering && data ? <FilterPanel key={view.text ?? ""} view={view} data={data} id={panel} /> : null}
+        <Failed failed={isError} />
+        {filter.open && data ? <Filters key={view.text ?? ""} view={view} data={data} id={filter.id} /> : null}
         {filtered ? (
           <div className="ivc">
             {view.text ? off("q", view.text) : null}
@@ -251,7 +251,8 @@ function MovedForm({ limit, open, busy, onMoved }: { limit: number; open: boolea
 export function LessonPage() {
   const client = useQueryClient();
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const [search] = useSearchParams();
   const read = lessonRead(pathname);
   const { data, isError, error } = useQuery(queryOf<LessonData>(read));
@@ -271,10 +272,11 @@ export function LessonPage() {
     setBusy(true);
     setLine(null);
     try {
-      const answer = await answerOf(await postForm(`${PLAYBOOK_PATH}/${id}/${what}`, fields));
+      const answer = await answerOf(await postForm(`${lessonHref(Number(id))}/${what}`, fields));
       setLine("problem" in answer ? { bad: true, words: answer.problem } : "notice" in answer ? { bad: false, words: answer.notice } : null);
-      // The form that asked for "Mark as moved" has done its work: its address goes, so Back does not open it again.
-      if (!("problem" in answer) && moving) void navigate(pathname, { replace: true });
+      // The form that asked for "Mark as moved" has done its work: Back steps off it to the lesson it was opened over, or,
+      // opened from outside, its address gives way to the lesson's, so Back does not open it again.
+      if (!("problem" in answer) && moving) void (isOutside(location) ? navigate(pathname, { replace: true, state: { outside: true } }) : navigate(-1));
     } catch {
       setLine({ bad: true, words: "Nothing was changed. The console did not answer." });
     }
@@ -315,9 +317,9 @@ export function LessonPage() {
             <p className="note">
               The playbook has no lesson {id}. <Link to={PLAYBOOK_PATH}>Open the Playbook</Link>
             </p>
-          ) : isError ? (
-            unread
-          ) : null}
+          ) : (
+            <Failed failed={isError} />
+          )}
         </div>
       </>
     );
@@ -327,7 +329,7 @@ export function LessonPage() {
     <>
       {header}
       <div className="col pbk">
-        {isError ? unread : null}
+        <Failed failed={isError} />
         <Notice words={line?.words ?? null} bad={line?.bad} />
         <div className="pbg">
           <div className="pbs">
@@ -340,7 +342,7 @@ export function LessonPage() {
             <TextBox title="What happened" text={data.whatHappened} />
             <section className="st" aria-label="What agents found">
               <h2 className="sec">
-                What agents found <span className="n">{data.verdicts.length}</span>
+                What agents found <span className="n">{data.found}</span>
               </h2>
               <div className="grp">
                 {data.verdicts.length ? (
@@ -526,6 +528,7 @@ function LessonForm({ start, limits, areas, tools, save, onSave, onCancel }: {
 export function NewLessonPage() {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const { data, isError } = useQuery(queryOf<PlaybookData>(playbookRead(new URLSearchParams())));
   const back = useBack(PLAYBOOK_PATH);
 
@@ -540,7 +543,7 @@ export function NewLessonPage() {
       if (!("href" in answer)) return "The lesson was not added. The console said nothing of where it is.";
       await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
       // The form gives way to the lesson it made: Back from the lesson goes where the form was opened from.
-      void navigate(answer.href, { replace: true, state: { notice: "again" in answer ? "Lesson already added" : "Lesson added" } });
+      void navigate(answer.href, { replace: true, state: { notice: "notice" in answer ? answer.notice : null, outside: isOutside(location) } });
       return null;
     } catch {
       return "Nothing was added. The console did not answer.";
@@ -556,7 +559,7 @@ export function NewLessonPage() {
         <h1>New lesson</h1>
       </header>
       <div className="col pbk">
-        {isError ? unread : null}
+        <Failed failed={isError} />
         {data ? <LessonForm start={EMPTY} limits={data.limits} areas={data.areas} tools={data.tools} save="Add lesson" onSave={save} onCancel={back} /> : null}
       </div>
     </>
@@ -570,7 +573,7 @@ export function LessonEditPage() {
   const location = useLocation();
   const { data, isError } = useQuery(queryOf<LessonData>(lessonRead(location.pathname)));
   const id = useParams().id ?? "";
-  const page = `${PLAYBOOK_PATH}/${id}`;
+  const page = lessonHref(Number(id));
   const back = useBack(page);
 
   useEffect(() => {
@@ -582,11 +585,11 @@ export function LessonEditPage() {
       const answer = await answerOf(await postForm(`${page}/edit`, { ...fields }));
       if ("problem" in answer) return answer.problem;
       await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
-      const words = "notice" in answer ? answer.notice : "Lesson saved";
+      const words = "notice" in answer ? answer.notice : null;
       // Opened from the lesson, the form steps back to it; opened from outside, it gives way to it.
-      if (location.key === "default") void navigate(page, { replace: true, state: { notice: words } });
+      if (isOutside(location)) void navigate(page, { replace: true, state: { notice: words, outside: true } });
       else {
-        sayOn(page, words);
+        if (words) sayOn(page, words);
         void navigate(-1);
       }
       return null;

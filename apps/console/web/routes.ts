@@ -883,7 +883,8 @@ export function lessonIn(path: string): number | null {
 /** One lesson's read, for its page and its Rewrite form. An address that names none reads lesson 0, which the server answers 404. */
 export function lessonRead(path: string): Read {
   const id = lessonIn(path) ?? 0;
-  return { key: ["playbook", "lesson", String(id)], url: `${PLAYBOOK_PATH}/lessons/${id}.json`, facts: ["playbook"] };
+  // Its From line is an issue or a pull request as the copy has it, whose title can change under it.
+  return { key: ["playbook", "lesson", String(id)], url: `${PLAYBOOK_PATH}/lessons/${id}.json`, facts: ["playbook", "issues", "pulls"] };
 }
 
 /** How a lesson stands, as a row and its page show it. Every word is the server's. */
@@ -946,6 +947,8 @@ export interface LessonData {
   writer: { name: string; agent: boolean; said: string };
   doNext: string;
   whatHappened: string;
+  /** How many agents said whether it held: the newest of their words are in `verdicts`. */
+  found: number;
   verdicts: readonly { held: boolean; standing: LessonStanding; why: string; detail: string; at: string }[];
   /** The State box: its standing's words, and the line under them ("Held for 2", where it is in the repo, who retired it). */
   state: { word: string; detail: string };
@@ -962,7 +965,7 @@ export interface LessonData {
 }
 
 /** What a lesson's write answers: where to go, what came of it, or why nothing was done. */
-export type LessonAnswer = { href: string } | { notice: string } | { problem: string } | { again: true; href: string };
+export type LessonAnswer = { href: string; notice: string } | { notice: string } | { problem: string } | { again: true; href: string };
 
 export interface MovedRoute {
   id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls" | "playbook" | "lesson-new" | "lesson" | "lesson-edit";

@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import { postForm } from "../api.js";
 import { Button } from "../kit/button.js";
+import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
@@ -131,11 +132,7 @@ export function PullsPage() {
         ) : null}
       </PageHeader>
       <div className="col">
-        {isError ? (
-          <p className="note bad" role="alert">
-            The console did not answer. This page catches up by itself when it does.
-          </p>
-        ) : null}
+        <Failed failed={isError} />
         {said ? (
           <p className={`note${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
             {said.words}

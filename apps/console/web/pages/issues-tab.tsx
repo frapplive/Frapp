@@ -1,8 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { Chip } from "../kit/chip.js";
+import { FilterPanel } from "../kit/filter-panel.js";
 import { Icon } from "../kit/icon.js";
 import { Menu } from "../kit/menu.js";
 import { Row } from "../kit/row.js";
@@ -57,25 +57,6 @@ function IssueSection({ section }: { section: IssueSectionData }) {
   );
 }
 
-/** The filter menu: every choice a chip whose address adds it, or takes it off when it is in force. */
-function FilterPanel({ data, id }: { data: IssuesData; id: string }) {
-  return (
-    <div className="ivf" id={id} role="group" aria-label={data.words.filterGroup}>
-      {data.menu.map((group) => (
-        <div className="fg" key={group.title}>
-          <div className="lb">{group.title}</div>
-          <div className="chips">
-            {group.choices.map((choice) => (
-              <Chip key={choice.href} to={choice.href} on={choice.on}>
-                {choice.label}
-              </Chip>
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** The buttons All issues adds to the Roadmap's top row: New issue (greyed, with its reason, when the console cannot file), Search issues and Filter. */
 export function IssuesButtons({ filtering, onFilter, panel }: { filtering: boolean; onFilter: () => void; panel: string }) {
@@ -110,12 +91,6 @@ export function IssuesButtons({ filtering, onFilter, panel }: { filtering: boole
   );
 }
 
-/** Whether the filter menu is open, and the id its button names: shared by the top row's button and the panel under it. */
-export function useFilterPanel() {
-  const [open, setOpen] = useState(false);
-  const id = useId();
-  return { open, toggle: () => setOpen((was) => !was), id };
-}
 
 /**
  * All issues (#7181): the Roadmap's fourth tab, the list that was Issues' own page. By hand and Triage as views with
@@ -142,7 +117,7 @@ export function IssuesTab({ filterOpen, filterId }: { filterOpen: boolean; filte
   }
   return (
     <>
-      {filterOpen ? <FilterPanel data={data} id={filterId} /> : null}
+      {filterOpen ? <FilterPanel id={filterId} label={data.words.filterGroup} groups={data.menu} /> : null}
       <nav className="ivv" aria-label="Issue views">
         {data.views.map((view) => (
           <Chip key={view.key} to={view.href} on={view.on}>

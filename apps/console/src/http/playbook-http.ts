@@ -152,6 +152,7 @@ export function lessonData(lesson: Lesson, said: readonly Verdict[], from: FromI
     writer: { name: lesson.label ?? lesson.login, agent: lesson.label !== null, said: `wrote this${lesson.label ? ` for ${lesson.login}` : ""}, ${agoInline(lesson.createdAt, now)}` },
     doNext: lesson.doNext,
     whatHappened: lesson.whatHappened,
+    found: lesson.confirmed + lesson.disputed,
     verdicts: said.map((verdict) => verdictOf(verdict, now)),
     state: {
       word: STANDING[lesson.standing].word,
@@ -232,9 +233,14 @@ export function createPlaybook(host: PlaybookHost) {
       }
       const reading = /^\/playbook\/lessons\/(\d{1,12})\.json$/.exec(path);
       if (!posting && reading) {
+        // Read first, so a lesson that is not there is a 404 and not a kept answer: one query even when the browser's copy still stands.
         const lesson = await readLesson(db, Number(reading[1]));
         if (!lesson) problem(404, "The playbook has no such lesson.");
-        else await host.keptJson(request, response, lessonRead(lessonHref(lesson.id)), "anyone", async () => lessonData(lesson, await verdicts(db, lesson.id), await fromOf(lesson), now()));
+        else
+          await host.keptJson(request, response, lessonRead(lessonHref(lesson.id)), "anyone", async () => {
+            const [said, from] = await Promise.all([verdicts(db, lesson.id), fromOf(lesson)]);
+            return lessonData(lesson, said, from, now());
+          });
         return true;
       }
       if (!posting) return false;
@@ -246,7 +252,7 @@ export function createPlaybook(host: PlaybookHost) {
           // Nothing was added, so what was typed stays in the form with where the same advice already is.
           if (already) throw new NotValid(`Lesson ${id} already says this under "Next time", so nothing was added. Open it from the list, or word this one's "Next time" differently.`);
           // Created, with where it is: the same form received again is sent there (once.ts), not run a second time.
-          host.send(response, 201, JSON.stringify({ href: lessonHref(id) } satisfies LessonAnswer), { Location: lessonHref(id) }, "application/json");
+          host.send(response, 201, JSON.stringify({ href: lessonHref(id), notice: NOTICES.lesson_added.done } satisfies LessonAnswer), { Location: lessonHref(id) }, "application/json");
         } catch (error) {
           if (!(error instanceof NotValid)) throw error;
           problem(422, wordsOf(error));
@@ -264,7 +270,10 @@ export function createPlaybook(host: PlaybookHost) {
       const form = await host.requireCsrf(request, session, MAX_LESSON_BYTES);
       try {
         const changed = await change(what, session, lesson, form);
-        json(response, 200, { notice: changed ? DONE[what].done : DONE[what].again } satisfies LessonAnswer);
+        // Moving and un-moving change nothing on a retired lesson (playbook.ts): that is a refusal, not "already".
+        if (!changed && (what === "moved" || what === "not-moved")) throw new NotValid("This lesson is retired. Bring it back first.");
+        // Accepted, with where it is: the same form received again is told it was done (once.ts), not run a second time.
+        host.send(response, 202, JSON.stringify({ notice: changed ? DONE[what].done : DONE[what].again } satisfies LessonAnswer), { Location: lessonHref(lesson.id) }, "application/json");
       } catch (error) {
         if (!(error instanceof NotValid)) throw error;
         problem(422, wordsOf(error));

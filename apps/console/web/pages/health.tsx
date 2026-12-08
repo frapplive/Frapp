@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
 import { getJson, postForm } from "../api.js";
+import { Failed } from "../kit/failed.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
@@ -28,14 +29,6 @@ export function useTitle(tab: string) {
 }
 
 export const Header = () => <PageHeader title="Health" tabs={HEALTH_TABS} />;
-
-/** Said when a read failed: the page keeps what it had, and says so. */
-export const Failed = ({ failed }: { failed: boolean }) =>
-  failed ? (
-    <p className="note bad" role="alert">
-      The console did not answer. This page catches up by itself when it does.
-    </p>
-  ) : null;
 
 /** A spend against its cap, drawn as a bar under the words: every length an attribute, so no style is written into the page. */
 function Meter({ meter }: { meter: NonNullable<HealthLine["meter"]> }) {

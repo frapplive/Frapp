@@ -354,7 +354,7 @@ describe("the playbook's reads and writes (#7404)", () => {
 
     const once = newOnce();
     const added = await write("/playbook/new", { doNext: "Do the thing.", whatHappened: "It happened.", area: "dx", tool: "check_in", issue: "#1" }, once);
-    expect(added).toEqual({ status: 201, location: "/playbook/1", body: { href: "/playbook/1" } });
+    expect(added).toEqual({ status: 201, location: "/playbook/1", body: { href: "/playbook/1", notice: "Lesson added" } });
     // The same form received again is sent where the first went, and adds nothing.
     expect((await write("/playbook/new", { doNext: "Do the thing.", whatHappened: "It happened.", area: "dx", tool: "check_in", issue: "#1" }, once)).body).toEqual({ again: true, href: "/playbook/1" });
     // A person's lesson has no connection: it is theirs.
@@ -406,7 +406,15 @@ describe("the playbook's reads and writes (#7404)", () => {
     const after = (await read<LessonData>(`/playbook/lessons/${id}.json`)).body;
     expect([after.state, after.waitsOn, after.acts]).toEqual([{ word: "In the repo", detail: "AGENTS.md, Gotchas (#7000)" }, null, ["rewrite", "not-moved", "retire"]]);
     expect((await read<PlaybookData>("/playbook.json?shelf=in_repo")).body.count).toBe(1);
-    expect((await write(`/playbook/${id}/not-moved`)).body).toEqual({ notice: "Marked as not moved" });
+    // The same form received again is told it was done, and changes nothing a second time.
+    const once = newOnce();
+    expect(await write(`/playbook/${id}/not-moved`, {}, once)).toMatchObject({ status: 202, body: { notice: "Marked as not moved" } });
+    expect((await write(`/playbook/${id}/not-moved`, {}, once)).body).toEqual({ again: true, href: `/playbook/${id}` });
     expect(await readLesson(db, id)).toMatchObject({ standing: "ready", graduatedTo: null });
+    const { rows } = await db.query("select 1 from console.audit_log where action = 'lesson_not_in_repo'");
+    expect(rows).toHaveLength(1);
+    // A retired lesson is not moved: that is said as a refusal, never as "already".
+    await write(`/playbook/${id}/retire`);
+    expect(await write(`/playbook/${id}/moved`, { where: "AGENTS.md" })).toMatchObject({ status: 422, body: { problem: "This lesson is retired. Bring it back first." } });
   });
 });
