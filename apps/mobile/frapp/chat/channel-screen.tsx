@@ -685,7 +685,7 @@ function Conversation({
       ) : chat.isLoading ||
         pagingOn ||
         (onlyDeletedLoaded && chat.isLoadingOlder) ? (
-        <Waiting />
+        <Waiting density={density} />
       ) : (
         <View style={styles.fill}>
           <EmptyLine line={CHANNEL_VIEW_WORDS.empty} />

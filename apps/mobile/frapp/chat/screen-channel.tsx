@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { syncLockedChannels } from "@repo/chat-core/density";
+import { syncLockedChannels, type ChatDensity } from "@repo/chat-core/density";
 import { useChannels } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, size } from "../theme";
@@ -133,9 +133,12 @@ export function ConversationFrame({
   );
 }
 
-/** A conversation while it loads: the message area, filled from the bottom. */
-export function Waiting() {
-  return <ConversationSkeleton />;
+/**
+ * A conversation while it loads: the message area, filled from the bottom,
+ * in the channel's density once the channel is known.
+ */
+export function Waiting({ density }: { density?: ChatDensity } = {}) {
+  return <ConversationSkeleton density={density} />;
 }
 
 const styles = StyleSheet.create({

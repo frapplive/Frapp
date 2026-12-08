@@ -1564,6 +1564,33 @@ describe("hydrateOutboxIntoCache — recorded notices (#1789)", () => {
     expect(row?._error).toMatch(/don't run this command again/i);
   });
 
+  it("marks a cache it made stale, so the channel's newest page is read over it (#7421)", async () => {
+    const kv = memoryStore();
+    persistNotice(recordedNotice(), kv);
+    const queryClient = new QueryClient();
+    await hydrateOutboxIntoCache(
+      buildCtx({ queryClient, outbox: stubOutbox(), kv }),
+      "chan-1",
+    );
+    expect(
+      queryClient.getQueryState(chatMessagesKey("chan-1"))?.isInvalidated,
+    ).toBe(true);
+  });
+
+  it("leaves a cache the channel's read made as it was read (#7421)", async () => {
+    const kv = memoryStore();
+    persistNotice(recordedNotice(), kv);
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(chatMessagesKey("chan-1"), emptyCache());
+    await hydrateOutboxIntoCache(
+      buildCtx({ queryClient, outbox: stubOutbox(), kv }),
+      "chan-1",
+    );
+    expect(
+      queryClient.getQueryState(chatMessagesKey("chan-1"))?.isInvalidated,
+    ).toBe(false);
+  });
+
   it("restores a Polls-refused row with the member's copy, even one persisted with the guard's sentence (#2993)", async () => {
     const queryClient = new QueryClient();
     const outbox = stubOutbox({

@@ -246,16 +246,23 @@ export function Timeline({
   // asks for older history: a conversation holding one new message drew
   // that message alone (#7421). Older pages are read until the list
   // fills or the history runs out, as a list scrolled to its top reads them.
-  // The caller's `loadOlder` may be a new function each render; the read
-  // runs when the rows or the history's state change, not on every render.
-  const loadOlderNow = useRef(loadOlder);
+  // The check runs when the rows or the history's state change, and when the
+  // list's size does (below), not on every render: the caller's `loadOlder`
+  // may be a new function each time.
+  const fillIfShort = useRef(() => {});
   useEffect(() => {
-    loadOlderNow.current = loadOlder;
+    fillIfShort.current = () => {
+      const node = scroller.current;
+      // A hidden pane (a conversation under its thread in a narrow window)
+      // lays nothing out. Its 0 of 0 is not a short list: reading on there
+      // would page the whole history in behind the thread.
+      if (!node || node.clientHeight === 0) return;
+      if (!hasOlder || isLoadingOlder || olderError) return;
+      if (node.scrollHeight <= node.clientHeight) loadOlder();
+    };
   });
   useEffect(() => {
-    const node = scroller.current;
-    if (!node || !hasOlder || isLoadingOlder || olderError) return;
-    if (node.scrollHeight <= node.clientHeight) loadOlderNow.current();
+    fillIfShort.current();
   }, [rows.length, hasOlder, isLoadingOlder, olderError]);
 
   // A jump's landing: once for each jump, and after the two effects above,
@@ -281,6 +288,8 @@ export function Timeline({
       if (atBottom.current) node.scrollTop = node.scrollHeight;
       before.current.height = node.scrollHeight;
       before.current.top = node.scrollTop;
+      // A pane shown again, or a taller window, may leave the rows short.
+      fillIfShort.current();
     });
     observer.observe(list);
     observer.observe(node);

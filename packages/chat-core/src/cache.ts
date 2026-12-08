@@ -864,10 +864,17 @@ export function writeConversationCache(
     made = true;
     return updater(emptyCache());
   });
-  if (made) {
-    void qc.invalidateQueries(
-      { queryKey: key, exact: true },
-      { cancelRefetch: false },
-    );
-  }
+  if (made) readOverMadeCache(qc, key);
+}
+
+/**
+ * Marks a conversation cache a write just made as stale, so its newest page
+ * is read over it (`writeConversationCache` says why). For a writer that
+ * makes the cache itself, as the outbox's does when it may make none.
+ */
+export function readOverMadeCache(qc: QueryClient, key: QueryKey): void {
+  void qc.invalidateQueries(
+    { queryKey: key, exact: true },
+    { cancelRefetch: false },
+  );
 }

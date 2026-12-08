@@ -295,6 +295,22 @@ export function Conversation({
 
   const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+
+  // A loaded window whose every message was deleted draws no rows, so no
+  // timeline is there to find the list short and read older ones: read them
+  // here, page by page, until a message to draw arrives or the history runs
+  // out, as the phone does (#7421).
+  const onlyDeletedLoaded =
+    rows.length === 0 && thread.heldCount === 0 && chat.messages.length > 0;
+  const pageForDrawable =
+    onlyDeletedLoaded &&
+    chat.hasOlder &&
+    !chat.isLoadingOlder &&
+    !chat.olderError;
+  const loadOlderForDrawable = chat.loadOlder;
+  useEffect(() => {
+    if (pageForDrawable) void loadOlderForDrawable();
+  }, [pageForDrawable, loadOlderForDrawable]);
   const byId = useMemo(
     () => new Map(chat.messages.map((message) => [message.id, message])),
     [chat.messages],
@@ -1110,7 +1126,8 @@ export function Conversation({
               }
             />
           </div>
-        ) : chat.isLoading && chat.messages.length === 0 ? (
+        ) : (chat.isLoading && chat.messages.length === 0) ||
+          (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
           <ConversationSkeleton />
         ) : rows.length === 0 && thread.heldCount === 0 ? (
           <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">

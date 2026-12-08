@@ -58,6 +58,7 @@ import {
   applyReactionInsert,
   emptyCache,
   patchLoadedCache,
+  readOverMadeCache,
   writeConversationCache,
   locateRow,
   markFailed,
@@ -1161,12 +1162,7 @@ export async function hydrateOutboxIntoCache(
   );
   // A cache made here holds only the member's own unsent rows, so the
   // channel's newest page is read over it (`writeConversationCache`).
-  if (made) {
-    void ctx.queryClient.invalidateQueries(
-      { queryKey: key, exact: true },
-      { cancelRefetch: false },
-    );
-  }
+  if (made) readOverMadeCache(ctx.queryClient, key);
 }
 
 /**
