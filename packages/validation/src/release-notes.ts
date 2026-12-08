@@ -137,6 +137,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
       "Your profile now has First name and Last name fields.",
       "A repeating event keeps naming its usual day when one meeting is moved, or a short month shifts it.",
       "Settings: a renamed chapter still sees its organization's own colors first when picking the accent.",
+      "Ask can put all-day, time TBD, tentative and on-the-calendar-only events on your calendar, up to ten at once.",
     ],
     web: [
       "A thread reply's reminder, link or notification now opens its thread at that reply.",
