@@ -102,9 +102,10 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // that builds the page makes it open them, empties its
   // LEGACY_ADDRESS_PARAMS entry and removes its line.
   "/x/events":
-    "Opens an event and its Ask to be excused since 3A6 (#7005). A day, " +
-    "the hours, a new event and an edit stay on today's page until " +
-    "3A3 to 3A9 (#6451) build Calendar and the new event form.",
+    "Calendar, served at /events, opens an event and its Ask to be excused " +
+    "since 3A6 (#7005), and lands on a day (`day`) since 3A3 (#7002). The " +
+    "hours, a new event and an edit stay on today's page until the rest of " +
+    "Stage 3A (#6451) builds them.",
   "/x/documents":
     "Resources' placeholder, served at /documents. A link to a folder or a " +
     "document stays on today's page until Stage 3C (#6453) builds this one.",

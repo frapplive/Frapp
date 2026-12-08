@@ -69,7 +69,9 @@ export function selectCalendarBirthdays(
 }
 
 /** "Dana Lowe's birthday", what a birthday item says on the grid and aloud. */
-export function calendarBirthdayLabel(item: CalendarBirthday): string {
+export function calendarBirthdayLabel(
+  item: Pick<CalendarBirthday, "title">,
+): string {
   return `${item.title}'s birthday`;
 }
 

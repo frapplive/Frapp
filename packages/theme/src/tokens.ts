@@ -477,6 +477,18 @@ export const size = {
   pickerList: 288,
   /** The button around a status symbol. */
   statusButton: 28,
+  /**
+   * Calendar's Schedule (R2Schedule): the day's name and date in a column
+   * before its rows, and the time before an event's name in each row.
+   */
+  dayColumn: 176,
+  timeColumn: 72,
+  /** The event type's colour down an event row's edge, and a month chip's. */
+  rail: 3,
+  /** One day of web's Month (R2Month), at its shortest. */
+  monthCell: 128,
+  /** A dot under a day of the phone's Month (R2Phones). */
+  monthDot: 4,
 } as const;
 
 export type SizeToken = keyof typeof size;

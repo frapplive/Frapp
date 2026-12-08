@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { statusOf, throwUnlessOk } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk";
@@ -200,6 +200,20 @@ export function useDecideEventExcuse() {
 export function useRequiredOfViewer(): (
   event: EventAttendanceFields,
 ) => boolean {
+  return useAttendanceOfViewer().required;
+}
+
+/**
+ * What an event asks of the viewer, from the same read as
+ * {@link useRequiredOfViewer}: `required` is that hook's answer, and
+ * `invited` is whether the event asks them at all, required or optional,
+ * which the Calendar's Mine shows (#7002). An alumnus the default alone
+ * invites is not invited, as the server holds them to nothing then.
+ */
+export function useAttendanceOfViewer(): {
+  required: (event: EventAttendanceFields) => boolean;
+  invited: (event: EventAttendanceFields) => boolean;
+} {
   const chapterId = useActiveChapterId();
   const chapters = useListChapters();
   const roles = useRoles();
@@ -217,13 +231,19 @@ export function useRequiredOfViewer(): (
   }, [roles.data, roleIds]);
   // Stable while the roles hold, so a list filter that depends on it
   // (the web Events page's) doesn't recompute on every render.
-  return useCallback(
-    (event: EventAttendanceFields) => {
+  return useMemo(() => {
+    const held = (event: EventAttendanceFields, invited: boolean) => {
       const attendance = eventAttendanceFor(event, roleIds, viewerId);
-      return attendance.status === "required" && (attendance.byRole || !alumni);
-    },
-    [roleIds, alumni, viewerId],
-  );
+      const asked = invited
+        ? attendance.status !== "not_invited"
+        : attendance.status === "required";
+      return asked && (attendance.byRole || !alumni);
+    };
+    return {
+      required: (event: EventAttendanceFields) => held(event, false),
+      invited: (event: EventAttendanceFields) => held(event, true),
+    };
+  }, [roleIds, alumni, viewerId]);
 }
 
 /** Who the excuse goes to, as the member reads it. */

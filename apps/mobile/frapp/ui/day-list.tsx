@@ -1,0 +1,209 @@
+import type { ReactNode } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  color,
+  eventTypeColor,
+  opacity,
+  radius,
+  size,
+  space,
+  text,
+} from "../theme";
+
+/**
+ * A list of days (R2Phones, R15Required), web's `ui/day-list.tsx` on the
+ * phone: each day's name and date on one line over its rows, as the boards
+ * draw a day ("Today  Thursday, December 3"), where web puts them in a
+ * column beside the rows.
+ */
+export function DaySection({
+  heading,
+  date,
+  above,
+  children,
+}: {
+  /** "Today", "Saturday". */
+  heading: string;
+  /** "Thursday, December 3", "December 5", or nothing. */
+  date?: string;
+  /** A quiet line above the rows: a birthday. */
+  above?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <Text
+        accessibilityRole="header"
+        style={styles.heading}
+        accessibilityLabel={date ? `${heading}, ${date}` : heading}
+      >
+        <Text style={styles.headingText}>{heading}</Text>
+        {date ? <Text style={styles.date}>{`  ${date}`}</Text> : null}
+      </Text>
+      {above}
+      {children}
+    </View>
+  );
+}
+
+/**
+ * One row of a day: the time, the thing's name over one meta line, and a
+ * trailing thing. An event wears its type's colour as a rail down the row's
+ * edge; a task leads with its circle (`lead`) instead.
+ */
+export function TimeRow({
+  time,
+  color: typeColor,
+  lead,
+  title,
+  meta,
+  trailing,
+  onOpen,
+  label,
+}: {
+  time?: string;
+  /** The event type's colour key; `null` draws the rail in the line's grey. */
+  color?: keyof typeof eventTypeColor | null;
+  lead?: ReactNode;
+  title: string;
+  meta?: string;
+  trailing?: ReactNode;
+  onOpen?: () => void;
+  label?: string;
+}) {
+  const named = label ?? (meta ? `${title}, ${meta}` : title);
+  const words = (
+    <>
+      {time !== undefined ? (
+        <>
+          <View
+            style={[
+              styles.rail,
+              {
+                backgroundColor: typeColor
+                  ? eventTypeColor[typeColor]
+                  : color.lineStrong,
+              },
+            ]}
+          />
+          <Text style={styles.time}>{time}</Text>
+        </>
+      ) : null}
+      {lead ? <View style={styles.lead}>{lead}</View> : null}
+      <View style={styles.words}>
+        <Text numberOfLines={1} style={styles.title}>
+          {title}
+        </Text>
+        {meta ? (
+          <Text numberOfLines={1} style={styles.meta}>
+            {meta}
+          </Text>
+        ) : null}
+      </View>
+    </>
+  );
+  return (
+    <View style={styles.row}>
+      {onOpen ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={named}
+          onPress={onOpen}
+          style={({ pressed }) => [styles.press, pressed && styles.pressed]}
+        >
+          {words}
+        </Pressable>
+      ) : (
+        <View style={styles.press} accessible accessibilityLabel={named}>
+          {words}
+        </View>
+      )}
+      {trailing ? (
+        onOpen ? (
+          // The row's press reaches to its edge, as `Row`'s does; a control
+          // inside takes its own. Not one accessible element, so that
+          // control stays reachable.
+          <Pressable
+            accessible={false}
+            onPress={onOpen}
+            style={({ pressed }) => [
+              styles.trailing,
+              pressed && styles.pressed,
+            ]}
+          >
+            {trailing}
+          </Pressable>
+        ) : (
+          <View style={styles.trailing}>{trailing}</View>
+        )
+      ) : null}
+    </View>
+  );
+}
+
+/** A task's circle: empty while it is open (R2Phones). */
+export function TaskCircle({ overdue = false }: { overdue?: boolean }) {
+  return (
+    <View
+      style={[
+        styles.circle,
+        { borderColor: overdue ? color.bad : color.controlMark },
+      ]}
+      accessibilityElementsHidden
+      importantForAccessibility="no"
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  section: { gap: space[2] },
+  // On the line a `Group` starts on (`screenInset`), as R2Phones draws it.
+  heading: { paddingHorizontal: size.screenInset },
+  headingText: { ...text("label", "semibold"), color: color.text },
+  date: { ...text("label"), color: color.textMuted },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    minHeight: size.rowLarge,
+    paddingRight: space[3.5],
+  },
+  press: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    paddingLeft: space[3.5],
+    paddingVertical: space[2],
+  },
+  pressed: { opacity: opacity.pressed },
+  rail: {
+    position: "absolute",
+    left: 0,
+    top: space[2],
+    bottom: space[2],
+    width: size.rail,
+    borderRadius: radius.full,
+  },
+  time: {
+    ...text("label", "semibold"),
+    color: color.text,
+    width: size.timeColumn,
+    fontVariant: ["tabular-nums"],
+  },
+  lead: { alignItems: "center" },
+  words: { flex: 1, minWidth: 0 },
+  title: { ...text("bodyLarge", "semibold"), color: color.text },
+  meta: { ...text("meta"), color: color.textMuted },
+  trailing: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: space[2],
+  },
+  circle: {
+    width: size.icon,
+    height: size.icon,
+    borderRadius: radius.full,
+    borderWidth: 2,
+  },
+});

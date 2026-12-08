@@ -234,6 +234,18 @@ A chip that states something is squared; one the person picked and can remove is
 The chapter's colour marks a chip that is on.
 `EventDot` is the dot in an event type's colour.
 
+### DayList
+
+`DaySection` and `TimeRow`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
+- On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
+- On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead. The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
+- What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
+
+### MonthGrid
+
+A month in seven columns (R2Month, #7003): each day its number, a chip per event with its type's colour on its edge, and one quiet line for what didn't fit and the tasks due (`monthCellSummary`).
+Today's number sits on the chapter's colour. The phone draws `MonthDots` instead (R2Phones): a dot per event in its type's colour and one plain dot for the day's tasks and birthdays, three at most (`monthDot`), and the chosen day's rows under the grid (`calendarDay`, the rule the dots are drawn from).
+
 ### MessageCard
 
 An event, a poll or a task posted in a conversation, drawn inside its message under the sender's line (R6Cards, #6450).
@@ -319,7 +331,8 @@ The screen draws what is open and its top bar inside it; the viewer owns the dim
 `Checkbox`, the boards' `.ck.sq`, first needed by the new tree's Terms page (#6447).
 - Its words are its label, and a link among them still opens.
 - Empty is a ring in `control-mark`; ticked is the main button's white with a dark tick, never the chapter's colour.
-- It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free. The phone has none yet; when it needs one, the name and the look are these.
+- It is the browser's own checkbox drawn by hand, so a keyboard and a screen reader get it for free.
+- On the phone it is the same look on a pressable row, words and all, first needed by Calendar's "Shown on Calendar" sheet (R2Phones, #7002).
 
 ### Switch
 

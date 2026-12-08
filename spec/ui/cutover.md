@@ -459,8 +459,9 @@ plus the way back to today's app at the foot of your menu, which goes with the s
 pixels it folds to a rail of symbols. Every one of those opens a page of
 the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
-`/settings`, `/whats-new`), and every page but the gallery, chat, Messages and Appearance
-(`/settings/appearance`, built 2026-12-06, #6720) is a placeholder that
+`/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
+2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Recruitment (#7360) and
+Appearance (`/settings/appearance`, built 2026-12-06, #6720) is a placeholder that
 says "Not built yet." until its stage builds it. Appearance is the one page there at an address today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
@@ -569,9 +570,10 @@ Known limits until Stage 1:
   2026-12-03 (#6450; `message` with the pilot's third slice, so a copied link, a search hit and a
   notification that names a message, a thread reply's among them, open the new chat at it), and
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
-  the address while it is, so Back closes it), and `event` and `excuse` on `/events` since 3A6
-  (#7005: an event's page and its Ask to be excused; a day, the hours, an edit and a new event stay
-  on today's page). What still stays on today's chat: `/chat?new=1` and the
+  the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
+  event's page and its Ask to be excused), and `day` on `/events` since 2026-12-08 (#7002: the new
+  Calendar lands on that day in Schedule); the hours, an edit and a new event stay on today's page.
+  What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
   which since that slice opens its conversation at the message it is about. Its search opened the

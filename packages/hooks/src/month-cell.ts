@@ -12,8 +12,10 @@ import type { CalendarItem } from "./calendar-tasks";
  * is cut to what fits; the selected day's list under the grid still has the
  * whole row.
  *
- * Shared (#7000) so the new tree's phone month (3A4) reads the same rule the
- * legacy month does; typed by the fields it reads, not by either app's row.
+ * Shared (#7000): the legacy phone month and the new web Month's cells
+ * (`apps/web/frapp/calendar/month-view.tsx`, #7003) read it. The new phone
+ * month draws dots instead and lists the chosen day under them. Typed by the
+ * fields it reads, not by either app's row.
  */
 
 /** What a cell reads of one event. */

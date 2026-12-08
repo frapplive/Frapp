@@ -1,7 +1,6 @@
-import { SHELL_PLACE_NAMES } from "@repo/validation";
-import { PlaceholderTab } from "@/frapp/shell/placeholder-tab";
+import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
 
-/** Calendar, until its stage of the cutover builds it. */
+/** Calendar, the second tab (Stage 3A, #6451: Schedule #7002, Month #7003). */
 export default function NewFrappCalendar() {
-  return <PlaceholderTab title={SHELL_PLACE_NAMES.calendar} />;
+  return <CalendarScreen />;
 }

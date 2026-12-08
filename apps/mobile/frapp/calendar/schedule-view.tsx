@@ -1,0 +1,189 @@
+import { StyleSheet, Text, View } from "react-native";
+import {
+  CALENDAR_WORDS,
+  calendarTaskAccessibleLabel,
+  useMemberDisplayNames,
+  type ScheduleDay,
+  type ScheduleRow,
+} from "@repo/hooks";
+import { recordMentionToken } from "@repo/validation";
+import { openBodyLink } from "../chat/open-link";
+import { color, size, space, text } from "../theme";
+import { Chip } from "../ui/chip";
+import { DaySection, TaskCircle, TimeRow } from "../ui/day-list";
+import { Face } from "../ui/face";
+import { Group } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
+import { Symbol } from "../ui/symbol";
+
+/**
+ * An event or a task opens its page as the chat cards open them
+ * (`event-card.tsx`, `task-card.tsx`): an event its new screen (3A6, #7005,
+ * `open-link.ts`), a task today's page in the in-app browser until the new
+ * one is built (3A8, #7007).
+ */
+function openEvent(id: string) {
+  openBodyLink(recordMentionToken("event", id));
+}
+
+function openTask(id: string) {
+  openBodyLink(recordMentionToken("task", id));
+}
+
+/** One row of a day, the phone's half of web's `ScheduleView` rows. */
+export function ScheduleRowView({ row }: { row: ScheduleRow }) {
+  if (row.kind === "event") {
+    return (
+      <TimeRow
+        time={row.time}
+        color={row.color}
+        title={row.event.name}
+        meta={row.meta}
+        onOpen={() => openEvent(row.event.id)}
+        trailing={
+          row.mark ? (
+            <StatusSymbol status={row.mark.status} word={row.mark.word} />
+          ) : row.required ? (
+            <Chip label={CALENDAR_WORDS.required} />
+          ) : undefined
+        }
+      />
+    );
+  }
+  if (row.kind === "task") {
+    const taskId =
+      row.task.kind === "mine"
+        ? row.task.taskId
+        : row.task.assignees[0]?.taskId;
+    return (
+      <TimeRow
+        lead={<TaskCircle overdue={row.task.state === "overdue"} />}
+        title={row.task.title}
+        meta={row.meta}
+        label={calendarTaskAccessibleLabel(row.task)}
+        onOpen={taskId ? () => openTask(taskId) : undefined}
+      />
+    );
+  }
+  return null;
+}
+
+/**
+ * One day: its birthdays as quiet lines, then its rows in one group, or a
+ * line saying there is nothing. Today carries the overdue row first.
+ */
+export function ScheduleDayView({
+  entry,
+  overdue,
+  onOverdue,
+  empty,
+}: {
+  entry: ScheduleDay;
+  overdue?: { count: number; line: string } | null;
+  onOverdue?: () => void;
+  /** What an empty day says, or nothing to leave it out. */
+  empty?: string;
+}) {
+  const names = useMemberDisplayNames();
+  const birthdays = entry.rows.filter((row) => row.kind === "birthday");
+  const rows = entry.rows.filter((row) => row.kind !== "birthday");
+  return (
+    <DaySection
+      heading={entry.heading}
+      date={entry.date}
+      above={birthdays.map((row) =>
+        row.kind === "birthday" ? (
+          <View key={row.key} style={styles.birthday}>
+            <Face
+              name={row.birthday.title}
+              src={names.avatarFor(row.birthday.userId)}
+              tint={names.avatarTintFor(row.birthday.userId)}
+              size="small"
+            />
+            <Text style={styles.birthdayWords}>
+              {CALENDAR_WORDS.birthday(row.birthday)}
+            </Text>
+          </View>
+        ) : null,
+      )}
+    >
+      {rows.length > 0 || overdue ? (
+        <Group>
+          {overdue ? (
+            <TimeRow
+              key="overdue"
+              title={CALENDAR_WORDS.overdue(overdue.count)}
+              meta={overdue.line}
+              onOpen={onOverdue}
+              trailing={<Symbol name="open" tint={color.textMuted} />}
+            />
+          ) : null}
+          {rows.map((row) => (
+            <ScheduleRowView key={row.key} row={row} />
+          ))}
+        </Group>
+      ) : birthdays.length === 0 && empty ? (
+        <Group>
+          <EmptyLine line={empty} />
+        </Group>
+      ) : null}
+    </DaySection>
+  );
+}
+
+/**
+ * Schedule on the phone (R2Phones, R15Required), web's
+ * `calendar/schedule-view.tsx`: the same days and rows from
+ * `useCalendarSchedule`, each day's name over its group.
+ */
+export function ScheduleView({
+  days,
+  earlier,
+  overdue,
+  required,
+  onOverdue,
+}: {
+  days: readonly ScheduleDay[];
+  earlier: readonly ScheduleDay[];
+  overdue: { count: number; line: string } | null;
+  required: boolean;
+  onOverdue: () => void;
+}) {
+  if (required && days.length === 0 && earlier.length === 0) {
+    return <EmptyLine line={CALENDAR_WORDS.nothingRequired} />;
+  }
+  return (
+    <View style={styles.days}>
+      {days.map((entry, index) => (
+        <ScheduleDayView
+          key={entry.day}
+          entry={entry}
+          overdue={index === 0 ? overdue : null}
+          onOverdue={onOverdue}
+          empty={index === 0 ? CALENDAR_WORDS.nothingToday : undefined}
+        />
+      ))}
+      {earlier.length > 0 ? (
+        <View style={styles.days}>
+          <SectionHeader title={CALENDAR_WORDS.earlier} />
+          {earlier.map((entry) => (
+            <ScheduleDayView key={entry.day} entry={entry} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  days: { gap: space[4] },
+  birthday: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[2.5],
+    paddingHorizontal: size.screenInset,
+  },
+  birthdayWords: { ...text("label"), color: color.textMuted },
+});

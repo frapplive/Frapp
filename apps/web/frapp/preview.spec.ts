@@ -100,6 +100,8 @@ describe("new Frapp preview routing", () => {
       // An event, and its Ask to be excused, on the new event page (#7005).
       ["/events?event=x", "/x/events"],
       ["/events?event=x&excuse=1", "/x/events"],
+      // A day in Calendar's Schedule (#7002).
+      ["/events?day=2026-12-06", "/x/events"],
       // A new message, which the new Messages writes itself (#6450).
       ["/messages?new=1", "/x/messages"],
       ["/messages?channel=x&new=1", "/x/messages"],
@@ -123,7 +125,6 @@ describe("new Frapp preview routing", () => {
       "/chat?new=1",
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
-      "/events?day=2026-12-06",
       "/events?event=x&edit=1",
       "/documents?folder=x",
       "/members?member=x",
@@ -229,7 +230,7 @@ describe("new Frapp preview routing", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
       "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
-      "/events": ["event", "excuse"],
+      "/events": ["event", "excuse", "day"],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");

@@ -128,7 +128,6 @@ import {
   notificationPath,
 } from "@/frapp/shell/places";
 import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
-import { PlaceholderTab } from "@/frapp/shell/placeholder-tab";
 import { ProfileTab } from "@/frapp/shell/profile-tab";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
@@ -630,14 +629,10 @@ describe("the phone's shell", () => {
   });
 
   describe("a page its stage hasn't built", () => {
-    it("draws a way back on a pushed page, and none on a tab", async () => {
+    it("draws a way back on a pushed page", async () => {
       await draw(<PlaceholderScreen title="Directory" />);
       expect(labels("button")).toEqual(["Back"]);
       expect(screenText(tree!)).toContain(PLACEHOLDER_LINE);
-      act(() => tree?.unmount());
-      await draw(<PlaceholderTab title="Messages" />);
-      expect(labels("button")).toEqual([]);
-      expect(screenText(tree!)).toContain("Messages");
     });
   });
 });

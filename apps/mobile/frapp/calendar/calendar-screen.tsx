@@ -1,0 +1,216 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
+import {
+  CALENDAR_WORDS,
+  calendarFilterCount,
+  useCalendarData,
+  useCalendarSchedule,
+  useNow,
+  type CalendarData,
+  type CalendarScope,
+  type CalendarViewKey,
+} from "@repo/hooks";
+import { SHELL_PLACE_NAMES } from "@repo/validation";
+import { color, size, space, text } from "../theme";
+import { Checkbox } from "../ui/checkbox";
+import { Chip, EventDot } from "../ui/chip";
+import { FilterButton } from "../ui/filter-button";
+import { Header } from "../ui/header";
+import { Screen } from "../ui/screen";
+import { Choice, ViewSwitch } from "../ui/segments";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { MonthView } from "./month-view";
+import { ScheduleView } from "./schedule-view";
+
+const VIEWS = [
+  { value: "schedule", label: CALENDAR_WORDS.schedule },
+  { value: "month", label: CALENDAR_WORDS.month },
+  { value: "tasks", label: CALENDAR_WORDS.tasks },
+] as const satisfies readonly { value: CalendarViewKey; label: string }[];
+
+const SCOPES = [
+  { value: "mine", label: CALENDAR_WORDS.mine },
+  { value: "chapter", label: CALENDAR_WORDS.chapter },
+] as const satisfies readonly { value: CalendarScope; label: string }[];
+
+/**
+ * "Shown on Calendar" (R2Phones, R15Required), web's
+ * `calendar/calendar-filters.tsx` in the phone's filter sheet: Mine or
+ * Whole chapter, Required only, the event types (the legend and the
+ * filter), then Tasks and Birthdays. Each takes effect as it is set.
+ */
+function CalendarFilterSheet({ data }: { data: CalendarData }) {
+  const { picks, setPicks, types } = data;
+  const toggleType = (id: string, on: boolean) => {
+    const hidden = new Set(picks.hiddenTypes);
+    if (on) hidden.delete(id);
+    else hidden.add(id);
+    setPicks({ hiddenTypes: hidden });
+  };
+  return (
+    <View style={styles.sheet}>
+      <Choice
+        label={CALENDAR_WORDS.scope}
+        options={SCOPES}
+        value={picks.scope}
+        onChange={(scope) => setPicks({ scope })}
+      />
+      <View style={styles.switchRow}>
+        <Text style={styles.switchWords}>{CALENDAR_WORDS.requiredOnly}</Text>
+        <Switch
+          label={CALENDAR_WORDS.requiredOnly}
+          checked={picks.required}
+          onCheckedChange={(required) => setPicks({ required })}
+        />
+      </View>
+      {types.length > 0 ? (
+        <View style={[styles.group, styles.ruled]}>
+          {types.map((type) => (
+            <Checkbox
+              key={type.id}
+              checked={!picks.hiddenTypes.has(type.id)}
+              onCheckedChange={(on) => toggleType(type.id, on)}
+              lead={type.color ? <EventDot type={type.color} /> : undefined}
+            >
+              {type.name}
+            </Checkbox>
+          ))}
+        </View>
+      ) : null}
+      <View style={[styles.group, styles.ruled]}>
+        <Checkbox
+          checked={picks.showTasks}
+          onCheckedChange={(showTasks) => setPicks({ showTasks })}
+        >
+          {CALENDAR_WORDS.showTasks}
+        </Checkbox>
+        <Checkbox
+          checked={picks.showBirthdays}
+          onCheckedChange={(showBirthdays) => setPicks({ showBirthdays })}
+        >
+          {CALENDAR_WORDS.showBirthdays}
+        </Checkbox>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * Calendar on the phone (R2Phones, R15Required; #7002, #7003), the second
+ * tab: web's `calendar/calendar-page.tsx`. Schedule, Month and Tasks under
+ * the title, the filter sheet beside it, and Required, while it is on, as a
+ * chip under the views that clears it. What each view lists is worked out
+ * once for both apps (`@repo/hooks/calendar-view`). Tasks is built in 3A5
+ * (#7004).
+ */
+export function CalendarScreen() {
+  const now = new Date(useNow());
+  const [view, setView] = useState<CalendarViewKey>("schedule");
+  const today = localIsoDate(now);
+  const [month, setMonth] = useState(today);
+  const [selected, setSelected] = useState(today);
+  const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
+  const schedule = useCalendarSchedule(data, now);
+
+  let body;
+  if (data.failed) {
+    body = (
+      <ErrorCard
+        title={CALENDAR_WORDS.cantLoad}
+        retrying={data.retrying}
+        onRetry={data.retry}
+      />
+    );
+  } else if (data.loading) {
+    body = (
+      <Skeleton label={CALENDAR_WORDS.loading}>
+        <SkeletonRow lead="none" size="large" />
+        <SkeletonRow lead="none" size="large" />
+        <SkeletonRow lead="none" size="large" />
+      </Skeleton>
+    );
+  } else if (view === "schedule") {
+    body = (
+      <ScheduleView
+        days={schedule.days}
+        earlier={schedule.earlier}
+        overdue={schedule.overdue}
+        required={data.picks.required}
+        onOverdue={() => setView("tasks")}
+      />
+    );
+  } else if (view === "month") {
+    body = (
+      <MonthView
+        data={data}
+        now={now}
+        month={month}
+        onMonth={setMonth}
+        selected={selected}
+        onSelect={setSelected}
+      />
+    );
+  } else {
+    body = <EmptyLine line={CALENDAR_WORDS.tasksSoon} />;
+  }
+
+  return (
+    <Screen
+      header={
+        <Header
+          title={SHELL_PLACE_NAMES.calendar}
+          filter={
+            <FilterButton
+              title={CALENDAR_WORDS.shown}
+              count={calendarFilterCount(data.picks)}
+            >
+              <CalendarFilterSheet data={data} />
+            </FilterButton>
+          }
+          views={
+            <ViewSwitch
+              label={CALENDAR_WORDS.views}
+              views={VIEWS}
+              value={view}
+              onChange={setView}
+            />
+          }
+        />
+      }
+    >
+      <View style={styles.body}>
+        {data.picks.required && view !== "tasks" ? (
+          <View style={styles.chip}>
+            <Chip
+              label={CALENDAR_WORDS.required}
+              onRemove={() => data.setPicks({ required: false })}
+              removeLabel={CALENDAR_WORDS.clearRequired}
+            />
+          </View>
+        ) : null}
+        {body}
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { gap: space[3] },
+  chip: { paddingHorizontal: size.screenInset },
+  sheet: { gap: space[3] },
+  switchRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space[3],
+  },
+  switchWords: { ...text("body"), color: color.text, flex: 1 },
+  group: { gap: space[0.5] },
+  ruled: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.line,
+    paddingTop: space[2],
+  },
+});

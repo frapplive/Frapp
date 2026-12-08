@@ -180,6 +180,11 @@
   --spacing-photo-alone: 320px;
   --spacing-picker-list: 288px;
   --spacing-status-button: 28px;
+  --spacing-day-column: 176px;
+  --spacing-time-column: 72px;
+  --spacing-rail: 3px;
+  --spacing-month-cell: 128px;
+  --spacing-month-dot: 4px;
   --spacing-emoji: 1.25em;
 
   /* Radius */

@@ -13,6 +13,7 @@ export * from "./autoplay-gifs";
 export * from "./calendar-birthdays";
 export * from "./calendar-tasks";
 export * from "./calendar-time-grid";
+export * from "./calendar-view";
 export * from "./channel-badge";
 export * from "./channel-jump";
 export * from "./channel-members";
