@@ -19,8 +19,13 @@ const state = vi.hoisted(() => ({
   retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
   reset: vi.fn<() => void>(),
   push: vi.fn<(path: string) => void>(),
+  rate: vi.fn<(rating: string) => void>(),
+  rating: null as "up" | "down" | null,
+  reason: null as string | null,
   turnOn: vi.fn<() => Promise<boolean>>(),
   notNow: vi.fn<() => Promise<void>>(),
+  report: vi.fn<(input: object) => Promise<{ already_reported: boolean }>>(),
+  signal: vi.fn<(askId: string, signal: string) => void>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -72,6 +77,16 @@ vi.mock("@repo/hooks", () => ({
     state.starterInput = input;
     return { mode: state.starterMode, starterShown: state.starterShown };
   },
+  useAskThumbs: () => ({
+    state: { rating: state.rating, reason: state.reason },
+    failed: false,
+    rate: state.rate,
+    giveReason: () => undefined,
+  }),
+  useAskSignal: () => state.signal,
+  useChannels: () => ({ data: [] }),
+  useFetchBackworkResource: () => async () => null,
+  selectDownloadUrl: () => null,
   useSmoothText: (text: string) => text,
   useFrappAiChoice: () => ({
     consent: state.consent,
@@ -81,6 +96,8 @@ vi.mock("@repo/hooks", () => ({
     notNow: state.notNow,
   }),
   errorCopy: () => "Something went wrong.",
+  useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
+  useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
 }));
 
 import { AskPage } from "./ask-page";
@@ -143,19 +160,25 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.suggestions = [];
     state.savedUntil = null;
     state.consent = { answer: "yes" };
+    state.rating = null;
+    state.reason = null;
     for (const mock of [
       state.ask,
       state.retry,
       state.reset,
       state.push,
+      state.rate,
       state.turnOn,
       state.notNow,
+      state.report,
+      state.signal,
       toast,
     ])
       mock.mockReset();
     state.ask.mockResolvedValue(undefined);
     state.retry.mockResolvedValue(undefined);
     state.turnOn.mockResolvedValue(true);
+    state.report.mockResolvedValue({ already_reported: false });
   });
 
   it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", () => {
@@ -252,13 +275,105 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(field()).toHaveValue("");
   });
 
-  it("draws a turn: the question and the answer's words (R11Answer)", () => {
+  it("draws an answer: the question, how long it thought, its marker, its source, and the quiet row (R11Answer)", async () => {
     state.exchanges = [turn()];
     render(<AskPage />);
     expect(
       screen.getByRole("heading", { level: 3, name: "what did i miss" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Formal moved to April 11.")).toBeInTheDocument();
+    expect(screen.getByText("Thought for 12 seconds")).toBeInTheDocument();
+    expect(screen.getByText(/Formal moved to April 11/)).toBeInTheDocument();
+    const sources = screen.getByRole("list", { name: "Sources" });
+    const chip = within(sources).getByRole("link");
+    expect(chip).toHaveAttribute("href", "/meetings/m1");
+    expect(
+      screen.getByRole("link", { name: "Source 1: Chapter" }),
+    ).toHaveAttribute("href", "/meetings/m1");
+    await userEvent.click(chip);
+    expect(state.signal).toHaveBeenCalledWith("ask-1", "source_opened");
+
+    await userEvent.click(screen.getByRole("button", { name: "Good answer" }));
+    expect(state.rate).toHaveBeenCalledWith("up");
+    expect(
+      screen.getByRole("button", { name: "Copy answer" }),
+    ).toBeInTheDocument();
+    // Report is not on the row: it is inside the answer's "...".
+    expect(screen.queryByRole("button", { name: /Report/ })).toBeNull();
+  });
+
+  it("puts Think harder and Report this in the answer's menu, and Report sends the answer", async () => {
+    state.exchanges = [turn()];
+    render(<AskPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for this answer" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Think harder" }),
+    );
+    expect(state.retry).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ effort: "more" }),
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for this answer" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Report this" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Report this answer",
+    });
+    expect(
+      within(dialog).getByText(/Sent with your report, encrypted/),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /What's wrong with it\?/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "It's wrong or made up" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Send report" }),
+    );
+    expect(state.report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: "ask_answer",
+        subjectId: "ask-1",
+        reason: "wrong",
+        receipt: "sealed",
+      }),
+    );
+  });
+
+  it("after a thumbs down asks why, then offers Report this on that reason", async () => {
+    state.exchanges = [turn()];
+    state.rating = "down";
+    state.reason = "wrong";
+    render(<AskPage />);
+    expect(screen.getByText("What went wrong?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "It's wrong" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Send this answer to the Frapp team",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Report this answer",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Send report" }),
+    );
+    expect(state.report).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "wrong" }),
+    );
+    // A report sent folds the reasons away to the thanks line.
+    expect(
+      await screen.findByText("Thanks for the feedback."),
+    ).toBeInTheDocument();
   });
 
   it("offers a new conversation once there is a turn, which clears the thread", async () => {
@@ -374,6 +489,28 @@ describe("New and Frapp Intelligence (3E4)", () => {
       "t1",
       expect.objectContaining({ effort: "more" }),
     );
+  });
+
+  it("draws the contact cards the server filled in", () => {
+    state.exchanges = [
+      turn({
+        answer: answer({
+          contacts: [
+            {
+              user_id: "u2",
+              name: "Tess Vaughn",
+              phone: "555-0100",
+              email: null,
+            },
+          ],
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    const card = screen.getByRole("region", { name: "Tess Vaughn" });
+    expect(
+      within(card).getByRole("link", { name: "555-0100" }),
+    ).toHaveAttribute("href", "tel:555-0100");
   });
 
   it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {

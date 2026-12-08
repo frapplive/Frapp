@@ -41,18 +41,27 @@ const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
 const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
 
 const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
-const MENTION_CLASS =
+export const MENTION_CLASS =
   "fr:rounded-bar fr:bg-transparent fr:font-semibold fr:text-accent-text";
-const CODE_CLASS =
+export const CODE_CLASS =
   "fr:rounded-mark fr:bg-fill-active fr:px-1 fr:py-0.5 fr:font-mono fr:text-meta";
-const CODE_BLOCK_CLASS =
+export const CODE_BLOCK_CLASS =
   "fr:inline-block fr:w-full fr:overflow-x-auto fr:rounded-tile fr:bg-fill-active fr:px-3 fr:py-2 fr:align-top fr:font-mono fr:text-meta fr:whitespace-pre";
 
-/** Lays the parsed body out the way the shared rules say (`layOutMessageBody`). */
-function rehypeMessageFlow({ source }: { source: string }) {
+/**
+ * Lays the parsed body out the way the shared rules say (`layOutMessageBody`).
+ * Ask's answer passes its own `allowed` (`frapp/ask/ask-markdown.tsx`).
+ */
+export function rehypeMessageFlow({
+  source,
+  allowed = ALLOWED,
+}: {
+  source: string;
+  allowed?: ReadonlySet<string>;
+}) {
   return (root: HastNode): void => {
     const { children, endsOnOwnLine } = layOutMessageBody(root.children ?? [], {
-      allowed: ALLOWED,
+      allowed,
       source,
     });
     if (endsOnOwnLine && children.length > 0) {

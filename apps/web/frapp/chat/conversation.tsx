@@ -119,6 +119,7 @@ import { MoreButton, MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { copyText as copyWords } from "../ui/copy";
 import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -563,7 +564,7 @@ export function Conversation({
               messageId: message.id,
               text: message.content,
             }),
-          copyText: () => copy(copyText ?? "", MESSAGE_MENU_WORDS.copied),
+          copyText: () => copyWords(copyText ?? "", MESSAGE_MENU_WORDS.copied),
           toggleSaved: () => toggleSaved(message.id),
           togglePinned: () =>
             void setPinned(message.id, !message.is_pinned).catch(
@@ -780,7 +781,7 @@ export function Conversation({
       edit: (id, text, root, picks) => editRow(id, text, root, picks),
       remove: (id, root) => deleteRow(id, root),
       setPinned: (id, pinned) => setPinned(id, pinned),
-      copy,
+      copy: copyWords,
       copyLink: (messageId) => copyLink(channelId, messageId),
       remind,
       remindPick: setReminding,
@@ -1291,22 +1292,8 @@ function JumpLine({
 
 /** Copies a message's link: it opens the conversation at that message. */
 function copyLink(channelId: string, messageId: string) {
-  copy(
+  copyWords(
     `${window.location.origin}${chatDeepLink({ channelId, messageId })}`,
     MESSAGE_MENU_WORDS.linkCopied,
   );
-}
-
-/** Copies words to the clipboard and says so, or says it couldn't. */
-function copy(text: string, done: string) {
-  void (async () => {
-    try {
-      // Inside the try: without a secure context `navigator.clipboard` is
-      // undefined, and the call throws before any promise exists.
-      await navigator.clipboard.writeText(text);
-      toast({ line: done });
-    } catch {
-      toast({ line: MESSAGE_MENU_WORDS.copyFailed });
-    }
-  })();
 }
