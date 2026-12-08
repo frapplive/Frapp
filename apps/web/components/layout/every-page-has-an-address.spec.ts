@@ -7,6 +7,7 @@ import {
   LEGACY_ADDRESS_PARAMS,
   NEW_ADDRESS_ROUTES,
   PREVIEW_ONLY_ROUTES,
+  PUBLIC_ROUTES,
   realPathFor,
 } from "@/frapp/preview.js";
 
@@ -138,6 +139,20 @@ const NEW_TREE_PREVIEW_ONLY: Readonly<Record<string, string>> = {
     "nothing with a back arrow or an X and holds no view worth a link.",
 };
 
+/**
+ * The new tree's public pages (3G9, #7422): a prospect's, opened with no
+ * account from a QR code or an email, never from inside the app, so they
+ * draw no back arrow and have no row in the member's address table, as
+ * today's `(public)` pages have none. `PUBLIC_ROUTES` (`frapp/preview.js`)
+ * serves them, and the two lists are held together.
+ */
+const NEW_TREE_PUBLIC: Readonly<Record<string, string>> = {
+  "/x/f/[slug]": "A chapter's interest form, served at /f/<slug>.",
+  "/x/withdraw": "The withdraw link's page, served at /withdraw.",
+  "/x/recruitment/confirm":
+    "The bid confirmation, served at /recruitment/confirm.",
+};
+
 const NEW_TREE_ROUTES = dashboardRoutes(
   path.resolve(__dirname, "../../app/(frapp)"),
 );
@@ -159,7 +174,9 @@ const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
 
 const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
   (route) =>
-    !(route in NEW_TREE_PREVIEW_ONLY) && !(route in NEW_TREE_NEW_ADDRESS),
+    !(route in NEW_TREE_PREVIEW_ONLY) &&
+    !(route in NEW_TREE_NEW_ADDRESS) &&
+    !(route in NEW_TREE_PUBLIC),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
 
@@ -186,6 +203,30 @@ describe("every new-tree page has an address", () => {
 
   it.each(Object.keys(NEW_TREE_OWES))("%s is still a page", (route) => {
     expect(NEW_TREE_ROUTES).toContain(route);
+  });
+
+  it("names public pages only the routing serves as public", () => {
+    // Both ways: a public route left with no page would have its rewrite
+    // send a previewer to a 404 in place of today's working page.
+    for (const prefix of PUBLIC_ROUTES) {
+      expect(
+        Object.keys(NEW_TREE_PUBLIC).some((route) => {
+          const address = realPathFor(route);
+          return address === prefix || address.startsWith(`${prefix}/`);
+        }),
+        prefix,
+      ).toBe(true);
+    }
+    for (const route of Object.keys(NEW_TREE_PUBLIC)) {
+      expect(NEW_TREE_ROUTES).toContain(route);
+      const address = realPathFor(route);
+      expect(
+        PUBLIC_ROUTES.some(
+          (prefix) => address === prefix || address.startsWith(`${prefix}/`),
+        ),
+        address,
+      ).toBe(true);
+    }
   });
 
   it("names the same preview-only pages the routing does", () => {

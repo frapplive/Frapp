@@ -96,6 +96,23 @@ describe("the member's set on web", () => {
   });
   afterEach(() => window.localStorage.removeItem(SHAPE_STORAGE_KEY));
 
+  it("reads no settings where nobody may be signed in, and draws this browser's copy", async () => {
+    // The public pages (#7422): a 401 here would go to the rejected-session
+    // check on a page a prospect opened with no account.
+    window.localStorage.setItem(SHAPE_STORAGE_KEY, "crisp");
+    const queries = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={queries}>
+        <FrappClientProvider client={{ GET, PATCH } as never}>
+          <ShapeStyle account={false} />
+        </FrappClientProvider>
+      </QueryClientProvider>,
+    );
+    await act(async () => {});
+    expect(GET).not.toHaveBeenCalled();
+    expect(style(container)).toBe(shapeCss("crisp"));
+  });
+
   it("draws this browser's copy first, so a tighter set doesn't flash Soft", () => {
     window.localStorage.setItem(SHAPE_STORAGE_KEY, "crisp");
     account = { shape: "crisp" };

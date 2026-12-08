@@ -8,6 +8,7 @@ import {
   type RushBidConfirmationPreview,
 } from "@repo/hooks";
 import { formatDay } from "@repo/formatting";
+import { RUSH_BID_CONFIRM_WORDS as WORDS } from "@repo/validation";
 import { AuthScreen } from "@/components/auth/auth-screen";
 import { Button } from "@/components/ui/button";
 import { ErrorState, SkeletonText } from "@/components/shared/async-states";
@@ -41,7 +42,7 @@ export function RushBidConfirm() {
 
   if (token === undefined) {
     return (
-      <AuthScreen title="Your bid">
+      <AuthScreen title={WORDS.loadingTitle}>
         <SkeletonText lines={2} />
       </AuthScreen>
     );
@@ -56,7 +57,7 @@ function ConfirmBid({ token }: { token: string }) {
 
   if (preview.isPending) {
     return (
-      <AuthScreen title="Your bid">
+      <AuthScreen title={WORDS.loadingTitle}>
         <SkeletonText lines={2} />
       </AuthScreen>
     );
@@ -64,10 +65,10 @@ function ConfirmBid({ token }: { token: string }) {
   if (preview.isError) {
     if (statusOf(preview.error) === 404) return <LinkGone />;
     return (
-      <AuthScreen title="Your bid">
+      <AuthScreen title={WORDS.loadingTitle}>
         <ErrorState
-          title="Couldn't open your bid"
-          description="Check your connection and try again."
+          title={WORDS.failedTitle}
+          description={WORDS.failedBody}
           onRetry={() => void preview.refetch()}
         />
       </AuthScreen>
@@ -82,9 +83,9 @@ function ConfirmBid({ token }: { token: string }) {
         confirm.mutate(token, {
           onError: (error) =>
             toastFailure({
-              title: "Couldn't confirm",
+              title: WORDS.confirmFailed,
               error,
-              fallback: "Try again in a moment.",
+              fallback: WORDS.confirmFailedBody,
             }),
         })
       }
@@ -105,16 +106,16 @@ function BidCard({
   pending: boolean;
   onConfirm: () => void;
 }) {
-  const title = `${bid.chapter_name}'s bid`;
+  const title = WORDS.title(bid.chapter_name);
   const expires = bid.expires_at ? formatDay(bid.expires_at) : null;
   if (bid.status === "confirmed") {
     return (
       <AuthScreen title={title}>
-        <p className="text-sm text-foreground">Accepted · confirmed by you</p>
+        <p className="text-sm text-foreground">{WORDS.confirmed}</p>
         <p className="text-sm text-muted-foreground">
           {bid.invite_sent
-            ? `${bid.chapter_name} emailed you an invite to join.`
-            : `${bid.chapter_name} will be in touch about joining.`}
+            ? WORDS.invited(bid.chapter_name)
+            : WORDS.inTouch(bid.chapter_name)}
         </p>
       </AuthScreen>
     );
@@ -123,7 +124,7 @@ function BidCard({
     return (
       <AuthScreen title={title}>
         <p className="text-sm text-muted-foreground">
-          {`This bid is closed, so there's nothing to confirm. If that's not right, ask ${bid.chapter_name}.`}
+          {WORDS.closed(bid.chapter_name)}
         </p>
       </AuthScreen>
     );
@@ -131,29 +132,22 @@ function BidCard({
   return (
     <AuthScreen title={title}>
       <p className="text-sm text-foreground">
-        {bid.recorded_by_name
-          ? `Recorded by ${bid.recorded_by_name}, waiting to be confirmed`
-          : "Waiting to be confirmed"}
+        {WORDS.waiting(bid.recorded_by_name ?? null)}
       </p>
       <div>
         <Button type="button" disabled={pending} onClick={onConfirm}>
-          Confirm I accepted
+          {WORDS.confirm}
         </Button>
       </div>
-      <p className="text-sm text-muted-foreground">
-        {`Didn't accept? Leave it.${expires ? ` The bid expires ${expires}.` : ""}`}
-      </p>
+      <p className="text-sm text-muted-foreground">{WORDS.leaveIt(expires)}</p>
     </AuthScreen>
   );
 }
 
-const LINK_GONE_LINE =
-  "If you already confirmed, you're all set. Otherwise the bid was answered or has expired. Ask the chapter if that's not right.";
-
 function LinkGone() {
   return (
-    <AuthScreen title="This link doesn't work any more">
-      <p className="text-sm text-muted-foreground">{LINK_GONE_LINE}</p>
+    <AuthScreen title={WORDS.goneTitle}>
+      <p className="text-sm text-muted-foreground">{WORDS.goneBody}</p>
     </AuthScreen>
   );
 }
