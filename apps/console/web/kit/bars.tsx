@@ -49,10 +49,10 @@ export function Bars({ title, bars: all, goal, goalLabel }: { title: string; bar
   const pointed = at === null ? undefined : bars[at];
   const tipLines = pointed ? [`${pointed.label} ${pointed.said}`, pointed.tip] : [];
   const tipW = tipWidth(tipLines, width);
-  const tipX = pointed ? Math.min(Math.max(x(pointed.ms) - tipW / 2, 0), width - tipW) : 0;
+  // Level with its own row at the right edge, clear of every row's name.
   const tipH = TIP_LINE * tipLines.length + 12;
-  // Under its row, or over it when that would run off the drawing.
-  const tipY = at === null ? 0 : top(at) + BAR_ROW + tipH > height ? Math.max(0, top(at) - tipH - 2) : top(at) + BAR_ROW - 4;
+  const tipX = Math.max(0, width - tipW);
+  const tipY = at === null ? 0 : Math.min(Math.max(0, top(at) + BAR_HEIGHT / 2 - tipH / 2), height - tipH);
 
   return (
     <figure className="chart bars">

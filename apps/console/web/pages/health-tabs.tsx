@@ -62,7 +62,8 @@ export function SpeedPage() {
             ) : null}
             {data.empty ? <p className="note">{data.empty}</p> : null}
             <Bars title="Median time, slowest first" bars={data.bars} goal={data.goalMs} goalLabel={data.goal} />
-            {data.line.points.length ? (
+            {/* A line needs two points to be a line. */}
+            {data.line.points.length > 1 ? (
               <section className="st" aria-label={data.line.title}>
                 <h2 className="sec">{data.line.title}</h2>
                 <Chart
