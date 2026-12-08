@@ -22,7 +22,7 @@ import { kindTitle, rowAsker, type MoveTo, type NotReleased, type Queue, type Qu
 import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
-import { canBeStarted, outOfUsage, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
+import { canBeStarted, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
 import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
 import { accountWhy, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";

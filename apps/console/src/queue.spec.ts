@@ -1003,7 +1003,7 @@ describe("what happens after a press (#7182)", () => {
     (await db.query<{ id: string | number; state: string; position: number }>("select id, state, position from console.agent_queue where requeued_from = $1", [start])).rows;
 
   it("hands a second press the first one's row or start, and never starts a second agent", async () => {
-    const { db, queue, plan, fired } = await desk();
+    const { db, plan, fired } = await desk();
     await setAtATime(db, { ...owner, owner: true }, 1, NOON);
     const first = startedId(await plan(1));
     // Running: a second press is handed that start, however long after (no ten-minute window).
