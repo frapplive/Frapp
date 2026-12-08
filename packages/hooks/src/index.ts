@@ -80,6 +80,7 @@ export * from "./resources-changed";
 export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";
+export * from "./rush-move";
 export * from "./rush-pipeline";
 export * from "./rush-work";
 export * from "./scheduled-message-times";

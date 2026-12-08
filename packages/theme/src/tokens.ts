@@ -460,6 +460,11 @@ export const size = {
   /** The list beside a conversation: Messages' direct conversations (R6DMs). */
   listPane: 340,
   /**
+   * A stage column on Recruitment's board at its narrowest (R14Board): six
+   * stages share the pane's width and the board scrolls sideways below it.
+   */
+  boardColumn: 168,
+  /**
    * The one pane beside a conversation: its members or a thread (R6Chat,
    * R6Thread), what the 1440 window leaves a 760 conversation.
    */
