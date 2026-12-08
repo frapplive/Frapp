@@ -153,7 +153,6 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .so{width:100%;border:0;background:none;text-align:left;font-weight:400}
 .so:hover{background:var(--held)}
 .so svg{color:var(--mut)}
-.wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
 .pl{--cols:16px 52px minmax(0,1fr) 120px 128px 132px 112px 120px 76px}
 .why{display:none}
 /* A Pull requests row with a "Fix conflicts" or "Fix checks" button (#7052): the row's link spans the grid and the button sits at the end of the
@@ -179,7 +178,6 @@ a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
 .chip.press .el{min-width:0}
 .tbx .chip.press{max-width:168px}
 a.chip.on{gap:6px}
-.iv .chip{gap:6px}.iv .n{font-weight:400;opacity:.75}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
 .btn.gh{background:transparent;color:#f5f5f5;border-color:rgba(255,255,255,.26)}
 .btn.sm{height:32px;padding:0 14px;font-size:13.5px}
@@ -376,8 +374,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .pl .x-on{display:none}
 }
 @media (max-width:1180px){
-  .wk{--cols:16px 52px minmax(0,1fr) 120px 96px}
-  .wk .x-epic,.wk .x-pr,.wk .x-ask{display:none}
   .pl{--cols:16px 52px minmax(0,1fr) 128px 132px 76px}
   .pl .x-on,.pl .x-ch,.pl .x-ask{display:none}
   .g21{grid-template-columns:minmax(0,1fr)}
@@ -419,8 +415,8 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .stp li:has(.on){flex:3}
   .stp a:not(.on) .el{display:none}
   .col{padding:2px 12px 16px}
-  .wk,.pl{--cols:16px 52px minmax(0,1fr)}
-  .wk .x-on,.wk .x-when,.pl .x-ck,.pl .x-rv,.pl .x-when{display:none}
+  .pl{--cols:16px 52px minmax(0,1fr)}
+  .pl .x-ck,.pl .x-rv,.pl .x-when{display:none}
   .pl .tb:not(.th){padding-top:6px;padding-bottom:6px}
   .pl .ttl{flex-direction:column;align-items:flex-start;gap:0}
   .pl .ttl>*{max-width:100%}

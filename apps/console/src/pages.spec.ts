@@ -261,7 +261,7 @@ describe("the pages' frame", () => {
     // A server page under Health (a key's dialog over its frame) marks Health.
     const html = await (await browser.get("/health/connect?provider=posthog")).text();
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
-    expect(html).toContain('<a class="rw" href="/issues">');
+    expect(html).toContain('<a class="rw" href="/roadmap">');
   });
 });
 

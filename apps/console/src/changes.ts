@@ -97,7 +97,8 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 const BY_PAGE: Record<string, readonly Area[]> = {
   // A pull request going green or merging changes what an agent's row says (facts.ts `stateSentence`).
   "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
-  "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
+  // An issue's page sits under the Roadmap, whose All issues tab is the list it came from (#7181).
+  "/roadmap": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
   "/pulls": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "errors", "issues", "pulls"],

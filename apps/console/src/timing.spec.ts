@@ -134,7 +134,7 @@ function timingOf(response: Response) {
 
 const PAGES = [
   "/inbox.json",
-  "/issues",
+  "/roadmap/issues.json",
   "/issues/1",
   "/pulls",
   "/agents",
@@ -160,7 +160,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/inbox.json": 29,
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
-  "/issues": 32,
+  // All issues' read (#7181): the board, the stuck claims and what GitHub grants, with no sidebar (the shell's own read has it). Measured 7.
+  "/roadmap/issues.json": 7,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
   "/issues/1": 45,
   "/pulls": 26,
@@ -346,7 +347,7 @@ describe("every answer carries its timing", () => {
   it("on a page, a piece of JSON, the agent door and a refusal, as numbers and fixed names only", async () => {
     const { browser, running } = await console_();
     const answers = [
-      await browser.get("/issues"),
+      await browser.get("/settings"),
       await browser.get("/find.json?q=Issue"),
       await browser.get("/agent/mcp"),
       await browser.get("/nowhere"),
@@ -365,10 +366,10 @@ describe("every answer carries its timing", () => {
 
   it("on the request's log line, with no cookie, token or query string", async () => {
     const { browser, running } = await console_();
-    await browser.get("/issues?q=sk-" + "a".repeat(30));
+    await browser.get("/roadmap/issues.json?q=sk-" + "a".repeat(30));
     const line = running.logs
       .map((one) => JSON.parse(one) as Record<string, unknown>)
-      .find((one) => one.event === "request" && one.path === "/issues");
+      .find((one) => one.event === "request" && one.path === "/roadmap/issues.json");
     expect(line).toMatchObject({
       method: "GET",
       status: 200,
@@ -383,7 +384,7 @@ describe("every answer carries its timing", () => {
 
   it("says a page fetched again by an open tab is a refetch, not a click", async () => {
     const { browser, running } = await console_();
-    await fetch(running.origin + "/issues", {
+    await fetch(running.origin + "/settings", {
       headers: {
         Cookie: [...browser.cookies]
           .map(([name, value]) => `${name}=${value}`)
@@ -393,7 +394,7 @@ describe("every answer carries its timing", () => {
     });
     const line = running.logs
       .map((one) => JSON.parse(one) as Record<string, unknown>)
-      .find((one) => one.event === "request" && one.path === "/issues");
+      .find((one) => one.event === "request" && one.path === "/settings");
     expect(line?.live).toBe(true);
   });
 });
@@ -633,17 +634,17 @@ describe("what #6947 changed", () => {
     await browser.signIn(OWNER);
     const seen = async () => new Date((await db.query<{ last_seen_at: Date }>("select last_seen_at from console.sessions")).rows[0]?.last_seen_at as Date).getTime();
     clock = new Date(NOON.getTime() + 30_000);
-    const within = timingOf(await browser.get("/issues"));
+    const within = timingOf(await browser.get("/settings"));
     expect(await seen()).toBe(NOON.getTime());
     expect(within.queries).toBeGreaterThan(0);
     expect(Number(/(\d+) waves/.exec(within.header)?.[1])).toBeGreaterThan(0);
     clock = new Date(NOON.getTime() + 61_000);
-    const after = timingOf(await browser.get("/issues"));
+    const after = timingOf(await browser.get("/settings"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await seen()).toBe(clock.getTime());
     // The write went out on its own: the page counted the same queries as a next one that makes no write.
     clock = new Date(NOON.getTime() + 62_000);
-    const steady = timingOf(await browser.get("/issues"));
+    const steady = timingOf(await browser.get("/settings"));
     expect(await seen()).toBe(NOON.getTime() + 61_000);
     expect(after.queries).toBe(steady.queries);
   });
