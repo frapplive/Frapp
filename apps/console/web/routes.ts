@@ -107,10 +107,10 @@ export interface QueueData {
 /** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
 export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
 
-/** Health's address (#7183). Its tabs are addresses under it; Overview, Uptime and Agents are React pages, the rest are still the server's. */
+/** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
 
-/** Health's tabs, in order, with where each lives. One list, so the server's tab pages and the React ones draw the same row. */
+/** Health's tabs, in order, with where each lives. One list, so the server's frame for the key dialogs (src/http/health-pages.ts) and the React pages draw the same row. */
 export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
 export const SPEED_PATH = `${HEALTH_PATH}/speed`;
 export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
@@ -223,6 +223,119 @@ export interface AgentsData {
     lost: string | null;
   }[];
 }
+
+/** Where Speed's bars come from: the console's own pages, or the app's API (Sentry) or web (Vercel) as the collector kept them (#7111). */
+export const SPEED_SOURCES = ["console", "api", "web"] as const;
+export type SpeedSource = (typeof SPEED_SOURCES)[number];
+export const SPEED_ENVS = ["staging", "production"] as const;
+export type SpeedEnv = (typeof SPEED_ENVS)[number];
+export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "console";
+export const speedEnv = (asked: string | null): SpeedEnv => SPEED_ENVS.find((env) => env === asked) ?? "staging";
+
+/** Speed's address for a source and an environment, without the parts that are the default. The console's pages have no environment. */
+export function speedHref(source: SpeedSource, env: SpeedEnv = "staging"): string {
+  const query = new URLSearchParams();
+  if (source !== "console") query.set("source", source);
+  if (source !== "console" && env !== "staging") query.set("env", env);
+  const search = query.toString();
+  return search ? `${SPEED_PATH}?${search}` : SPEED_PATH;
+}
+
+/** A switch's one choice: its words, where it leads, and whether it is the one shown. */
+export interface SwitchChoice {
+  label: string;
+  href: string;
+  on: boolean;
+}
+
+/** One bar on Speed: a page or a route, its median, and what pointing at it says. */
+export interface SpeedBar {
+  key: string;
+  label: string;
+  ms: number;
+  /** "412 ms": the median as the bar's end says it. */
+  said: string;
+  /** Over a second: drawn in the bad colour. */
+  bad: boolean;
+  /** What the tooltip says under the label ("worst 1,204 ms · 12 reads a load · 40 loads"). */
+  tip: string;
+}
+
+/** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */
+export interface SpeedData {
+  sources: readonly SwitchChoice[];
+  /** Staging and Production, for the app's sources; null for the console's own pages. */
+  envs: readonly SwitchChoice[] | null;
+  /** Small numbers above the bars: the database round trip and the event loop's delay, for the console's own pages. */
+  stats: readonly { label: string; value: string }[];
+  goalMs: number;
+  /** "Goal 300 ms". */
+  goal: string;
+  bars: readonly SpeedBar[];
+  /** The median over time, one point a window, oldest first, with what it covers ("Since the console last started"). */
+  line: { title: string; points: readonly { label: string; ms: number }[] };
+  /** Why there are no bars, when there are none. */
+  empty: string | null;
+}
+
+/** Speed's read for an address: its source, and its environment for the app's. Speed is announced with Health's own changes. */
+export function speedRead(search: URLSearchParams): Read {
+  const source = speedSource(search.get("source"));
+  const env = speedEnv(search.get("env"));
+  const query = source === "console" ? new URLSearchParams({ source }) : new URLSearchParams({ source, env });
+  return { key: ["health", "speed", source, source === "console" ? "" : env], url: `${SPEED_PATH}.json?${query}`, areas: ["health"] };
+}
+
+/** What an error's row ends with: the issue that holds it, the press that files it, or why it cannot be filed from here. */
+export type ErrorAction = { kind: "issue"; label: string; href: string } | { kind: "file"; label: string } | { kind: "words"; words: string; why: string };
+
+/** `GET /health/errors.json`: Sentry's new errors, newest first. Every word is the server's. */
+export interface ErrorsData {
+  /** Said instead of the rows: Sentry not connected, or no new errors. Null when there are rows. */
+  note: string | null;
+  total: number;
+  rows: readonly {
+    id: string;
+    symbol: StatusSymbol;
+    word: string;
+    title: string;
+    /** The error in Sentry: another site. */
+    href: string;
+    facts: string;
+    action: ErrorAction;
+  }[];
+  /** "Show all 12", while some are not shown; null otherwise. */
+  more: { label: string; href: string } | null;
+  /** Said under all of them when even "all" is not every one ("The newest 100"). */
+  tail: string | null;
+}
+
+/** What "File and plan it" tells the page: where the filed issue is, or why it was not filed. */
+export type ErrorFiled = { href: string } | { problem: string };
+
+/** Errors' read: the first few, or all of them with `?errors=all`. */
+export function errorsRead(search: URLSearchParams): Read {
+  const all = search.get("errors") === "all";
+  return { key: ["health", "errors", all ? "all" : "first"], url: `${ERRORS_PATH}.json${all ? "?errors=all" : ""}`, areas: ["errors"] };
+}
+
+/** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran. */
+export interface DeploysData {
+  envs: readonly {
+    key: string;
+    name: string;
+    deploys: readonly { id: string; symbol: StatusSymbol; word: string; sha: string; when: string; href: string; label: string }[];
+    /** Said when no deploy was found. */
+    none: string | null;
+  }[];
+  /** "12 commits waiting on main, not in production", or null for none or not counted. */
+  waiting: string | null;
+  synced: string;
+  /** Said while GitHub has never been read. */
+  unread: string | null;
+}
+
+export const DEPLOYS_READ: Read = { key: ["health", "deploys"], url: `${DEPLOYS_PATH}.json`, areas: ["health"] };
 
 /** Health's reads. Overview hears the console's own state, Sentry, the copy's incidents and the accounts; Uptime hears its checks. */
 export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, areas: ["health", "errors", "issues", "agents"] };
@@ -445,8 +558,8 @@ export const PULLS_READ: Read = { key: ["pulls"], url: `${PULLS_PATH}.json`, are
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
 export const ROADMAP_PATH = "/roadmap";
 
-/** The Roadmap's tabs, in their order. "Idle" keeps its old address, `?tab=quiet`. */
-export const ROADMAP_TABS = ["active", "quiet", "finished"] as const;
+/** The Roadmap's tabs, in their order. "Idle" keeps its old address, `?tab=quiet`; All issues is the list that was Issues' page (#7181). */
+export const ROADMAP_TABS = ["active", "quiet", "finished", "issues"] as const;
 export type RoadmapTab = (typeof ROADMAP_TABS)[number];
 export const roadmapTab = (asked: string | null): RoadmapTab => ROADMAP_TABS.find((tab) => tab === asked) ?? "active";
 
@@ -455,6 +568,7 @@ export const epicIn = (asked: string | null): number | null => (asked !== null &
 
 /** The Roadmap's address for a tab, "Show all", and the Stuck list (cut to an epic), without the parts that are the default. */
 export function roadmapHref({ tab = "active", all = false, stuck = false, epic = null }: { tab?: RoadmapTab; all?: boolean; stuck?: boolean; epic?: number | null }): string {
+  if (tab === "issues") return issuesHref({});
   const query = new URLSearchParams();
   if (tab !== "active") query.set("tab", tab);
   if (all && tab !== "finished") query.set("all", "1");
@@ -464,12 +578,53 @@ export function roadmapHref({ tab = "active", all = false, stuck = false, epic =
   return search ? `${ROADMAP_PATH}?${search}` : ROADMAP_PATH;
 }
 
+/** The All issues tab's filters, as its address names them. One list, so the address, the read and the server agree. */
+export const ISSUE_FILTER_KEYS = ["priority", "area", "epic", "asked", "on", "show"] as const;
+export type IssueFilterKey = (typeof ISSUE_FILTER_KEYS)[number];
+/** The filters an address carries, as text: what each means (a priority, a section) is the server's to judge (src/work.ts `parseFilter`). */
+export type IssueQuery = Partial<Record<IssueFilterKey, string>>;
+
+/** The filters in an address. An epic is a number or nothing; every other value is cut short, never guessed at. */
+export function issueQuery(search: URLSearchParams): IssueQuery {
+  const query: IssueQuery = {};
+  for (const key of ISSUE_FILTER_KEYS) {
+    const value = (search.get(key) ?? "").trim().slice(0, 60);
+    if (value && (key !== "epic" || /^\d{1,9}$/.test(value))) query[key] = value;
+  }
+  return query;
+}
+
+/** All issues' address with these filters, one part of them changed or dropped. */
+export function issuesHref(query: IssueQuery, change: Partial<Record<IssueFilterKey, string | null>> = {}): string {
+  const search = new URLSearchParams({ tab: "issues" });
+  for (const key of ISSUE_FILTER_KEYS) {
+    const value = key in change ? change[key] : query[key];
+    if (value) search.set(key, value);
+  }
+  return `${ROADMAP_PATH}?${search}`;
+}
+
+/** All issues' read for an address: its filters. The list shows what Issues' page listened to (src/changes.ts). */
+export function issuesRead(search: URLSearchParams): Read {
+  const query = issueQuery(search);
+  const text = new URLSearchParams(ISSUE_FILTER_KEYS.flatMap((key) => (query[key] ? [[key, query[key]] as [string, string]] : []))).toString();
+  return {
+    key: ["roadmap", "issues", text],
+    url: `${ROADMAP_PATH}/issues.json${text ? `?${text}` : ""}`,
+    // What a row shows: the copy's issues and pull requests, who is on one (an agent's claim), and what is stuck.
+    areas: ["issues", "pulls", "agents", "stalls"],
+  };
+}
+
+/** The Roadmap's read for an address: All issues' list on that tab, else the epics. */
+export const roadmapRead = (search: URLSearchParams): Read => (roadmapTab(search.get("tab")) === "issues" ? issuesRead(search) : epicsRead(search));
+
 /**
- * The Roadmap's read for an address: every epic or the first of each tab, and the epic the Stuck list is cut to. The tab
+ * The epics' read for an address: every epic or the first of each tab, and the epic the Stuck list is cut to. The tab
  * and whether the Stuck list is open are drawn from the same answer, so they are not in it. What it shows changes with
  * the copy's issues and pull requests, a stall, an agent and a plan.
  */
-export function roadmapRead(search: URLSearchParams): Read {
+export function epicsRead(search: URLSearchParams): Read {
   const all = search.get("all") === "1";
   // The Stuck list is worked out only while it is open: the tiles and chips count what is stuck from the saved rows.
   const stuck = search.get("show") === "stuck";
@@ -556,7 +711,8 @@ export interface RoadmapData {
   copied: boolean;
   notCopied: string;
   owner: boolean;
-  tabs: readonly { tab: RoadmapTab; word: string; count: number }[];
+  /** Each tab's word and, for the epics' tabs, how many it holds. All issues has no number. */
+  tabs: readonly { tab: RoadmapTab; word: string; count: number | null }[];
   legend: readonly { key: string; word: string }[];
   tiles: {
     /** Active epics, and how many things moved under them each of the last seven days. */
@@ -587,6 +743,67 @@ export interface RoadmapData {
   };
 }
 
+/** One issue in All issues, with every word its row shows. */
+export interface IssueRowData {
+  number: number;
+  title: string;
+  href: string;
+  symbol: StatusSymbol;
+  word: string;
+  /** Incident, Stuck, Urgent or High, By hand, Epic: in that order, only those that hold. */
+  chips: readonly { words: string; bad: boolean }[];
+  /** The epic it is under, or the word for none. */
+  epic: { words: string; none: boolean };
+  /** Who is on it: a person assigned, else the agent account that claimed it, else the words for no one. */
+  on: { words: string; none: boolean };
+  pull: { words: string; none: boolean };
+  askedBy: string;
+  changed: string;
+}
+
+/** One section of All issues: its rows, or its heading alone when it is held back to its count (Parked). */
+export interface IssueSectionData {
+  key: string;
+  word: string;
+  /** Its count, as the page says it ("1,234"). */
+  total: string;
+  rows: readonly IssueRowData[];
+  /** Said in place of rows when it has none. */
+  empty: string;
+  /** "Show all 40" (with its address), or "The first 200" (none) when the rows are cut short. */
+  more: { words: string; href: string | null } | null;
+  /** Its heading alone: held back to its count, with nothing drawn under it. */
+  headOnly: boolean;
+}
+
+/** `GET /roadmap/issues.json`: All issues for a filter (#7181), as Issues' page drew it. Every word comes from the server. */
+export interface IssuesData {
+  copied: boolean;
+  notCopied: string;
+  /** "Copied from GitHub 2 minutes ago". */
+  copiedAt: string;
+  /** New issue: its address, or why it is greyed. */
+  file: { href: string; can: boolean; why: string };
+  /** The words of the top row's buttons and of the filters' links. */
+  words: { newIssue: string; search: string; filter: string; filterGroup: string; clear: string; allSections: string; remove: string; more: string };
+  /** Where the tracker is on GitHub: filing there when the console cannot, and the whole list. */
+  github: readonly { label: string; href: string }[];
+  /** By hand and Triage, each with its number ("1,234"); pressing the one in force goes back to every section. */
+  views: readonly { key: string; word: string; count: string; on: boolean; href: string }[];
+  /** The filter menu's groups, each choice an address that adds it or, when it is in force, takes it off. */
+  menu: readonly { title: string; choices: readonly { label: string; on: boolean; href: string }[] }[];
+  /** The filters in force, each a chip whose address takes it off. */
+  chips: readonly { label: string; href: string }[];
+  /** Clear filters (keeping a section shown alone), and All sections; null when there is nothing to undo. */
+  clear: string | null;
+  allSections: string | null;
+  /** The columns' words, left to right after the state and number. */
+  columns: { issue: string; epic: string; on: string; pull: string; asked: string; changed: string };
+  /** With By hand shown: its rows, in place of the sections. */
+  byHand: IssueSectionData | null;
+  sections: readonly IssueSectionData[];
+}
+
 /** What a press on the Roadmap tells it: where to go, what came of it, or why nothing was done. */
 export type RoadmapAnswer = { href: string } | { notice: string } | { problem: string } | { again: true; href: string };
 
@@ -611,7 +828,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "roadmap" | "pulls";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -650,6 +867,9 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ },
   { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ },
+  { id: "health-speed", path: SPEED_PATH, read: speedRead },
+  { id: "health-errors", path: ERRORS_PATH, read: errorsRead },
+  { id: "health-deploys", path: DEPLOYS_PATH, read: () => DEPLOYS_READ },
   {
     id: "roadmap",
     path: ROADMAP_PATH,

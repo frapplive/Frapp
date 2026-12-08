@@ -19,6 +19,7 @@ import { readSidebar } from "./http/sidebar.js";
 import { announce } from "./changes.js";
 import { createLive, type Live } from "./live.js";
 import { holdsSecret } from "./secret-shapes.js";
+import type { SpeedData } from "../web/routes.js";
 import {
   OWNER,
   READ_ONLY,
@@ -133,16 +134,17 @@ function timingOf(response: Response) {
 
 const PAGES = [
   "/inbox.json",
-  "/issues",
+  "/roadmap/issues.json",
   "/issues/1",
   "/pulls",
   "/agents",
   "/health.json",
   "/health/uptime.json",
   "/health/agents.json",
-  "/health/speed",
-  "/health/errors",
-  "/health/deploys",
+  "/health/speed.json",
+  "/health/speed.json?source=api&env=staging",
+  "/health/errors.json",
+  "/health/deploys.json",
 ] as const;
 
 /**
@@ -158,7 +160,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/inbox.json": 29,
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
-  "/issues": 32,
+  // All issues' read (#7181): the board, the stuck claims and what GitHub grants, with no sidebar (the shell's own read has it). Measured 7.
+  "/roadmap/issues.json": 7,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
   "/issues/1": 45,
   "/pulls": 26,
@@ -168,17 +171,20 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // One more for the provider keys connected on Health (#7072, connections.ts `status`): one query on that table, read beside the others.
   // One more for the "Speed data" line (#7111, speed.ts `speedReads`).
   // Health split into tabs (#7183): the server page that was "/health" (35 with the sidebar) became Overview's read, which
-  // draws no sidebar, and the server tabs below, which each draw it with only their own reads. Measured, a JSON read's
-  // first load: Overview reads the session, the round trip, the sessions, the backups, the accounts, the uptime, the keys,
-  // the speed reads and the copied incidents (some kept from the pages above); Uptime the session and its one query;
-  // Agents the session, the accounts, the line and `accountFacts`' one query. Speed and Deploys are the sidebar and the
-  // session, reading only kept answers; Errors adds Sentry's errors and whether the console may file one.
+  // draws no sidebar. Measured, a JSON read's first load: Overview reads the session, the round trip, the sessions, the
+  // backups, the accounts, the uptime, the keys, the speed reads and the copied incidents (some kept from the pages
+  // above); Uptime the session and its one query; Agents the session, the accounts, the line and `accountFacts`' one query.
   "/health.json": 8,
   "/health/uptime.json": 2,
   "/health/agents.json": 4,
-  "/health/speed": 26,
-  "/health/errors": 28,
-  "/health/deploys": 26,
+  // Speed, Errors and Deploys became React reads too (#7184), with no sidebar. Measured, a first load: the console's own
+  // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
+  // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's
+  // errors with their count. Deploys reads the session alone: GitHub's answer is kept in memory.
+  "/health/speed.json": 1,
+  "/health/speed.json?source=api&env=staging": 4,
+  "/health/errors.json": 3,
+  "/health/deploys.json": 1,
 };
 
 describe("the meter", () => {
@@ -255,33 +261,41 @@ describe("the meter", () => {
 
   it("keeps the slowest pages with their median, worst and queries, and the database round trip", () => {
     let loop: { p99Ms: number; maxMs: number } | null = null;
-    const timings = createTimings({ most: 4, loop: () => loop });
+    let clock = 0;
+    const timings = createTimings({ most: 4, loop: () => loop, clock: () => clock });
     expect(timings.read()).toEqual({
       slowest: [],
-      requests: 0,
-      liveShare: null,
       roundTrip: null,
       loop: null,
+      series: [],
     });
     loop = { p99Ms: 1.5, maxMs: 30 };
-    const split = (waves: number, dbWallMs: number, otherMs: number) => ({ waves, dbWallMs, otherMs });
-    timings.record({ path: "/hub", ms: 10, queries: 4, ...split(2, 6, 4), live: false });
-    timings.record({ path: "/issues/:n", ms: 50, queries: 9, ...split(5, 40, 10), live: true });
-    timings.record({ path: "/issues/:n", ms: 30, queries: 9, ...split(4, 25, 5), live: false });
-    timings.record({ path: "/issues/:n", ms: 90, queries: 11, ...split(7, 80, 10), live: true });
-    timings.record({ path: "/hub", ms: 20, queries: 4, ...split(2, 12, 8), live: false }); // the first /hub is pushed out
+    timings.record({ path: "/hub", ms: 10, queries: 4 });
+    clock = 60_000;
+    timings.record({ path: "/issues/:n", ms: 50, queries: 9 });
+    clock = 290_000;
+    timings.record({ path: "/issues/:n", ms: 30, queries: 9 });
+    // A new five-minute window.
+    clock = 300_000;
+    timings.record({ path: "/issues/:n", ms: 90, queries: 11 });
+    clock = 610_000;
+    timings.record({ path: "/hub", ms: 20, queries: 4 }); // the first /hub is pushed out
     timings.roundTrip(3);
     timings.roundTrip(5);
     timings.roundTrip(40);
     expect(timings.read()).toEqual({
       slowest: [
-        { path: "/issues/:n", loads: 3, medianMs: 50, worstMs: 90, queries: 9, waves: 5, dbWallMs: 40, otherMs: 10 },
-        { path: "/hub", loads: 1, medianMs: 20, worstMs: 20, queries: 4, waves: 2, dbWallMs: 12, otherMs: 8 },
+        { path: "/issues/:n", loads: 3, medianMs: 50, worstMs: 90, queries: 9 },
+        { path: "/hub", loads: 1, medianMs: 20, worstMs: 20, queries: 4 },
       ],
-      requests: 4,
-      liveShare: 0.5,
-      roundTrip: { median: 5, latest: 40, samples: 3 },
+      roundTrip: 5,
       loop: { p99Ms: 1.5, maxMs: 30 },
+      // The median load per window, oldest first: the pushed-out /hub is in none.
+      series: [
+        { at: 0, medianMs: 40 },
+        { at: 300_000, medianMs: 90 },
+        { at: 600_000, medianMs: 20 },
+      ],
     });
   });
 
@@ -333,7 +347,7 @@ describe("every answer carries its timing", () => {
   it("on a page, a piece of JSON, the agent door and a refusal, as numbers and fixed names only", async () => {
     const { browser, running } = await console_();
     const answers = [
-      await browser.get("/issues"),
+      await browser.get("/settings"),
       await browser.get("/find.json?q=Issue"),
       await browser.get("/agent/mcp"),
       await browser.get("/nowhere"),
@@ -352,10 +366,10 @@ describe("every answer carries its timing", () => {
 
   it("on the request's log line, with no cookie, token or query string", async () => {
     const { browser, running } = await console_();
-    await browser.get("/issues?q=sk-" + "a".repeat(30));
+    await browser.get("/roadmap/issues.json?q=sk-" + "a".repeat(30));
     const line = running.logs
       .map((one) => JSON.parse(one) as Record<string, unknown>)
-      .find((one) => one.event === "request" && one.path === "/issues");
+      .find((one) => one.event === "request" && one.path === "/roadmap/issues.json");
     expect(line).toMatchObject({
       method: "GET",
       status: 200,
@@ -370,7 +384,7 @@ describe("every answer carries its timing", () => {
 
   it("says a page fetched again by an open tab is a refetch, not a click", async () => {
     const { browser, running } = await console_();
-    await fetch(running.origin + "/issues", {
+    await fetch(running.origin + "/settings", {
       headers: {
         Cookie: [...browser.cookies]
           .map(([name, value]) => `${name}=${value}`)
@@ -380,7 +394,7 @@ describe("every answer carries its timing", () => {
     });
     const line = running.logs
       .map((one) => JSON.parse(one) as Record<string, unknown>)
-      .find((one) => one.event === "request" && one.path === "/issues");
+      .find((one) => one.event === "request" && one.path === "/settings");
     expect(line?.live).toBe(true);
   });
 });
@@ -583,32 +597,32 @@ describe("what #6947 changed", () => {
   it("answers Health without waiting on GitHub for longer than the Hub does, and shows where the time went", async () => {
     const { browser, running } = await console_(OWNER, undefined, {
       github: { health: () => new Promise(() => {}) } as unknown as Github,
+      // Speed's read is worked out again on each look, so the second shows the loads after the first.
+      keptMs: 0,
     });
     const started = performance.now();
     // Overview's read (#7183) waits on GitHub no longer than the Hub did.
     const response = await browser.get("/health.json");
     expect(response.status).toBe(200);
     expect(performance.now() - started).toBeLessThan(2_500);
-    const html = await (await browser.get("/health/speed")).text();
-    expect(html).toContain("One database round trip");
-    // The pages a signed-in person loaded are in its table; a stranger's are not.
+    const speed = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
+    expect(speed.stats.map((stat) => stat.label)).toContain("Database round trip");
+    // The pages a signed-in person loaded are in its bars, their JSON reads too (#7184); a stranger's are not.
     await fetch(running.origin + "/strangers-words");
-    const again = await (await browser.get("/health/speed")).text();
-    expect(again).toMatch(/\/health\/speed<\/span><span class="mu sm va num">[\d.]+ ms median/);
-    // Each page row carries its split as data for the bars to draw, not as words.
-    expect(again).toMatch(/<div class="r d" data-waves="\d+" data-db-wall-ms="[\d.]+" data-other-ms="[\d.]+"><span class="lb mono el">\/health\/speed</);
-    expect(again).not.toContain("strangers-words");
-    expect(html).toMatch(/Speed/);
+    const again = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
+    expect(again.bars.map((bar) => bar.label)).toEqual(expect.arrayContaining(["/health.json", "/health/speed.json"]));
+    expect(again.bars.find((bar) => bar.label === "/health.json")?.said).toMatch(/^[\d.,]+ ms$/);
+    expect(again.bars.map((bar) => bar.label)).not.toContain("/strangers-words");
   });
 
-  it("carries the event loop's delay on Speed's first row, sampled round trip or not", async () => {
+  it("carries the event loop's delay above Speed's bars, sampled round trip or not", async () => {
     const db = await testDatabase();
     open.push(db);
     running = await start({ db, now: () => NOON, timings: createTimings({ loop: () => ({ p99Ms: 2.5, maxMs: 40 }) }) });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const html = await (await browser.get("/health/speed")).text();
-    expect(html).toMatch(/<div class="r( d)?" data-loop-p99-ms="2.5" data-loop-max-ms="40">/);
+    const speed = (await (await browser.get("/health/speed.json")).json()) as SpeedData;
+    expect(speed.stats).toContainEqual({ label: "Event loop delay", value: "2.5 ms at worst for 99%" });
   });
 
   it("counts the database waits a page makes, and leaves the once-a-minute session write out of the page", async () => {
@@ -620,17 +634,17 @@ describe("what #6947 changed", () => {
     await browser.signIn(OWNER);
     const seen = async () => new Date((await db.query<{ last_seen_at: Date }>("select last_seen_at from console.sessions")).rows[0]?.last_seen_at as Date).getTime();
     clock = new Date(NOON.getTime() + 30_000);
-    const within = timingOf(await browser.get("/issues"));
+    const within = timingOf(await browser.get("/settings"));
     expect(await seen()).toBe(NOON.getTime());
     expect(within.queries).toBeGreaterThan(0);
     expect(Number(/(\d+) waves/.exec(within.header)?.[1])).toBeGreaterThan(0);
     clock = new Date(NOON.getTime() + 61_000);
-    const after = timingOf(await browser.get("/issues"));
+    const after = timingOf(await browser.get("/settings"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await seen()).toBe(clock.getTime());
     // The write went out on its own: the page counted the same queries as a next one that makes no write.
     clock = new Date(NOON.getTime() + 62_000);
-    const steady = timingOf(await browser.get("/issues"));
+    const steady = timingOf(await browser.get("/settings"));
     expect(await seen()).toBe(NOON.getTime() + 61_000);
     expect(after.queries).toBe(steady.queries);
   });

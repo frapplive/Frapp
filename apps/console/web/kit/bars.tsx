@@ -1,0 +1,109 @@
+import { useState } from "react";
+
+import { BAR_ROW, BARS_EDGE, barsHeight, BARS_SHOWN } from "./chart-size.js";
+import { fit, TIP_LINE, tipWidth } from "./svg-text.js";
+import { useWidth } from "./use-width.js";
+
+/** One bar: its name, its number in milliseconds, how that number is said, and what pointing at it adds. */
+export interface Bar {
+  key: string;
+  label: string;
+  ms: number;
+  said: string;
+  /** Drawn in the bad colour. */
+  bad: boolean;
+  tip: string;
+}
+
+const BAR_HEIGHT = 16;
+const EDGE = { top: BARS_EDGE.top, bottom: BARS_EDGE.bottom, right: 64 };
+/** The names on the left, 12px mono: about this many pixels a letter, and at most this share of the width. */
+const NAME_EM = 7.2;
+const NAME_SHARE = 0.4;
+const NAME_MOST = 240;
+
+/**
+ * Horizontal bars, one per row, drawn as SVG at its box's real width (never a
+ * scaled viewBox), with every length an attribute (the content security
+ * policy allows no style written into a page). A dashed line marks the goal;
+ * a bar past `bad` is drawn in the bad colour. Pointing at a row, or tabbing
+ * to it, shows its name, its number and its `tip` in a tooltip. With no bars
+ * it is not drawn.
+ */
+export function Bars({ title, bars: all, goal, goalLabel }: { title: string; bars: readonly Bar[]; goal: number; goalLabel: string }) {
+  const [at, setAt] = useState<number | null>(null);
+  const [box, width] = useWidth<SVGSVGElement>();
+  const bars = all.slice(0, BARS_SHOWN);
+  if (bars.length === 0) return null;
+
+  const longest = Math.max(...bars.map((one) => one.label.length));
+  const nameRoom = Math.min(NAME_MOST, Math.max(80, Math.floor(width * NAME_SHARE)), Math.ceil(longest * NAME_EM) + 12);
+  const left = nameRoom;
+  const room = Math.max(40, width - left - EDGE.right);
+  const most = Math.max(goal * 1.25, ...bars.map((one) => one.ms));
+  const x = (ms: number) => left + (room * ms) / most;
+  const height = barsHeight(bars.length);
+  const top = (index: number) => EDGE.top + index * BAR_ROW;
+  const goalX = x(goal);
+
+  const pointed = at === null ? undefined : bars[at];
+  const tipLines = pointed ? [`${pointed.label} ${pointed.said}`, pointed.tip] : [];
+  const tipW = tipWidth(tipLines, width);
+  // Level with its own row at the right edge, clear of every row's name.
+  const tipH = TIP_LINE * tipLines.length + 12;
+  const tipX = Math.max(0, width - tipW);
+  const tipY = at === null ? 0 : Math.min(Math.max(0, top(at) + BAR_HEIGHT / 2 - tipH / 2), height - tipH);
+
+  return (
+    <figure className="chart bars">
+      <svg ref={box} className={`r${bars.length}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={title} onMouseLeave={() => setAt(null)}>
+        <line className="goal" x1={goalX} x2={goalX} y1={EDGE.top - 6} y2={height - EDGE.bottom} />
+        <text className="gl" x={goalX} y={EDGE.top - 10} textAnchor="middle">
+          {goalLabel}
+        </text>
+        {bars.map((one, index) => {
+          const name = fit(one.label, nameRoom - 12, NAME_EM);
+          const end = x(one.ms);
+          return (
+            <g key={one.key} className={`${one.bad ? "bad" : "k2"}${index === at ? " on" : ""}`}>
+              <text className="bn" x={0} y={top(index) + BAR_HEIGHT - 3}>
+                {name !== one.label ? <title>{one.label}</title> : null}
+                {name}
+              </text>
+              <rect className="br" x={left} y={top(index)} width={Math.max(2, end - left)} height={BAR_HEIGHT} rx={3} />
+              <text className="bv" x={end + 6} y={top(index) + BAR_HEIGHT - 3}>
+                {one.said}
+              </text>
+            </g>
+          );
+        })}
+        {bars.map((one, index) => (
+          <rect
+            key={one.key}
+            className="hit"
+            x={0}
+            y={top(index) - (BAR_ROW - BAR_HEIGHT) / 2}
+            width={width}
+            height={BAR_ROW}
+            tabIndex={0}
+            role="img"
+            aria-label={`${one.label}: ${one.said}, ${one.tip}`}
+            onMouseEnter={() => setAt(index)}
+            onFocus={() => setAt(index)}
+            onBlur={() => setAt(null)}
+          />
+        ))}
+        {pointed ? (
+          <g className="tip" transform={`translate(${tipX} ${tipY})`} aria-hidden="true">
+            <rect width={tipW} height={tipH} rx={8} />
+            {tipLines.map((line, order) => (
+              <text key={order} x={10} y={TIP_LINE * (order + 1) + 2} className={order === 0 ? "tb" : "th"}>
+                {fit(line, tipW - 20)}
+              </text>
+            ))}
+          </g>
+        ) : null}
+      </svg>
+    </figure>
+  );
+}

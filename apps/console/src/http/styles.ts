@@ -153,7 +153,6 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .so{width:100%;border:0;background:none;text-align:left;font-weight:400}
 .so:hover{background:var(--held)}
 .so svg{color:var(--mut)}
-.wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
 .bad{color:var(--bad)}.add{color:var(--ok)}.del{color:var(--bad)}
 .ttl{display:flex;align-items:center;gap:8px;min-width:0}
 .who{display:flex;align-items:center;gap:6px;min-width:0}
@@ -169,7 +168,6 @@ a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
 .chip.press{gap:6px;min-width:0;max-width:320px;padding-left:6px}
 .chip.press .el{min-width:0}
 a.chip.on{gap:6px}
-.iv .chip{gap:6px}.iv .n{font-weight:400;opacity:.75}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
 .btn.gh{background:transparent;color:#f5f5f5;border-color:rgba(255,255,255,.26)}
 .btn.sm{height:32px;padding:0 14px;font-size:13.5px}
@@ -362,8 +360,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .ctr{justify-content:center;padding-top:6px}
 
 @media (max-width:1180px){
-  .wk{--cols:16px 52px minmax(0,1fr) 120px 96px}
-  .wk .x-epic,.wk .x-pr,.wk .x-ask{display:none}
   .g21{grid-template-columns:minmax(0,1fr)}
   .lg{--cols:176px minmax(0,130px) minmax(0,1fr) 80px minmax(0,1fr)}
   .lg .x-ms{display:none}
@@ -403,8 +399,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .stp li:has(.on){flex:3}
   .stp a:not(.on) .el{display:none}
   .col{padding:2px 12px 16px}
-  .wk{--cols:16px 52px minmax(0,1fr)}
-  .wk .x-on,.wk .x-when{display:none}
   .sd .acts{padding:0;flex:1 1 100%;order:1}
   .sd .acts .fx{display:block}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}

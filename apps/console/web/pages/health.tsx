@@ -17,20 +17,20 @@ import { AGENTS_PATH, AGENTS_READ, HEALTH_PATH, HEALTH_READ, HEALTH_TABS, QUEUE_
  * each domain's state, the open incidents, the console's own lines, the
  * checks on main and the accounts that are not Ready. Uptime is each domain's
  * 30 days. Agents is every Claude account with its state. Speed, Errors and
- * Deploys are still the server's pages under the same tab row. Every word a
- * row says comes from the server.
+ * Deploys are in health-tabs.tsx (#7184). Every word a row says comes from
+ * the server.
  */
 
-function useTitle(tab: string) {
+export function useTitle(tab: string) {
   useEffect(() => {
     document.title = `${tab === "Overview" ? "Health" : `${tab} · Health`} · Frapp Console`;
   }, [tab]);
 }
 
-const Header = () => <PageHeader title="Health" tabs={HEALTH_TABS} />;
+export const Header = () => <PageHeader title="Health" tabs={HEALTH_TABS} />;
 
 /** Said when a read failed: the page keeps what it had, and says so. */
-const Failed = ({ failed }: { failed: boolean }) =>
+export const Failed = ({ failed }: { failed: boolean }) =>
   failed ? (
     <p className="note bad" role="alert">
       The console did not answer. This page catches up by itself when it does.

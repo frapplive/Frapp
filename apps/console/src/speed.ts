@@ -51,6 +51,8 @@ const ROUTE_MOST = 200;
 
 /** The secret names a person stores; Health names the missing one, never a value. */
 export const KEY_NAMES: Record<Source, string> = { api: "SENTRY_API_TOKEN", web: "VERCEL_READ_TOKEN" };
+/** True for a read that did not happen because its key is not stored ("VERCEL_READ_TOKEN not stored"), not a refusal. */
+export const keyNotStored = (reason: string | null) => /^[A-Z_]+ not stored$/.test(reason ?? "");
 
 /** Sentry: the API's project id (frapp-api), as Sentry's events endpoint asks for it. */
 export const SENTRY_API_PROJECT = "4511001018040320";

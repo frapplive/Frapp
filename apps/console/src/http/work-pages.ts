@@ -1,38 +1,35 @@
 /**
- * The Work pages, as drawn on the concept canvas (Work, Roadmap, Pulls and
- * Pull boards): the Issues, Roadmap and Pull requests places, the page for one
- * issue or pull request, and what Find found. Everything is read from the
+ * The Work pages, as drawn on the concept canvas (Work, Pulls and Pull
+ * boards): New issue, and the page for one issue or pull request. Issues'
+ * list is the Roadmap's All issues tab (#7181), and Pull requests is a React
+ * page (#7182). Everything is read from the
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
 import { KINDS, PRIORITIES, TEXT_MAX, TITLE_MAX } from "../github-act.js";
-import { githubUrl, REPOSITORY } from "../github.js";
+import { githubUrl } from "../github.js";
 import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
 import {
-  isPriority,
-  ROWS_ALONE,
   hrefOf,
   SECTIONS,
   STATE_LABELS,
-  type IssueBoard,
   type IssueChoices,
-  type IssueFilter,
-  type IssueRow,
   type Item,
   type Linked,
   type PullAt,
   type PullFacts,
   type PullState,
   type Readiness,
-  type Section,
   type WorkState,
 } from "../work.js";
 import { checksWords as checksSaid, conflictsOf, FIX_LABEL, fixingPhrase, openPullState, PULL_SYMBOL, PULL_WORD, START_WORD, STATE_SYMBOL, STATE_WORD, type FixJob } from "../facts.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
 import { fixSymbol, fixWords, type FixView } from "../fixes.js";
+import { NEW_ISSUE_PATH, PRIORITY_WORD } from "./issues-data.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
+import { issuesHref, ROADMAP_PATH } from "../../web/routes.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
 
 
@@ -41,11 +38,6 @@ export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
 export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPull ? PULL_WORD[linked.state as PullState] : STATE_WORD[linked.state as WorkState]);
 const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
 
-export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
-
-type Tab = "issues";
-/** Issues is a place of its own in the sidebar (#6861); the Roadmap (#7181) and Pull requests (#7182) are React pages. */
-const TAB_TITLE: Record<Tab, string> = { issues: "Issues" };
 
 /**
  * Whether the signed-in person can change GitHub from the console, and why
@@ -62,204 +54,8 @@ export interface Writing {
 export const problemRow = (problem: string) =>
   problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(problem)}</span></div></div>` : "";
 
-/** The one way into a new issue. Greyed, with the reason, while the console cannot write. */
-const newIssueButton = (write: Writing) =>
-  write.can
-    ? `<a class="btn gh sm" href="/issues/new">${icon("plus")}New issue</a>`
-    : `<span class="btn gh sm off" aria-disabled="true" title="${escapeHtml(write.why)}">${icon("plus")}New issue</span>`;
-
-/** The pane's top row on Issues and Roadmap: the name, and the round buttons each has. */
-export function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
-  const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
-  const more = menu(
-    `More for ${TAB_TITLE[current]}`,
-    icon("more", "dots"),
-    `<a class="mi" href="/health"><span class="fx">${escapeHtml(read)}</span><span class="fa sm">Health</span></a>` +
-      `<a class="mi" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("out")}New issue on GitHub</a>` +
-      `<a class="mi" href="https://github.com/${REPOSITORY}/issues" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
-  );
-  return heading(TAB_TITLE[current], `<span class="fx"></span>${buttons}${more}`);
-}
-
-export const findButton = (kind: "issues", label: string) =>
-  `<a class="ib" href="/find?kind=${kind}" data-find="${kind}" aria-label="${label}" title="${label}">${icon("find")}</a>`;
-
-/** Nothing copied yet: the one thing the page can say, and where to see why. */
-export const notCopied = () =>
-  section(
-    "Issues and pull requests",
-    `<div class="r">${status("idle", "Not copied yet")}<span class="fx">Nothing has been copied from GitHub yet</span><a class="btn gh sm" href="/health">Open Health</a></div>`,
-  );
-
-// ── Issues ───────────────────────────────────────────────────────────────────
-
-/** A filter's name in the address. */
-type FilterKey = "priority" | "area" | "epic" | "asked" | "on" | "show";
-
-/** The filter as the address spells it. */
-function filterQuery(filter: IssueFilter): Partial<Record<FilterKey, string>> {
-  return {
-    ...(filter.priority ? { priority: filter.priority } : {}),
-    ...(filter.area ? { area: filter.area } : {}),
-    ...(filter.epic !== undefined ? { epic: String(filter.epic) } : {}),
-    ...(filter.askedBy ? { asked: filter.askedBy } : {}),
-    ...(filter.onIt ? { on: filter.onIt } : {}),
-    ...(filter.show ? { show: filter.show } : {}),
-  };
-}
-
-/** `/issues` with the current filter, one part of it changed or dropped. */
-function workHref(filter: IssueFilter, change: Partial<Record<FilterKey, string | null>> = {}): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...filterQuery(filter), ...change })) if (value) query.set(key, value);
-  const text = query.toString();
-  return escapeHtml(text ? `/issues?${text}` : "/issues");
-}
-
-/** The filter the address asks for. Anything it does not recognise is dropped, not guessed at. */
-export function parseFilter(query: URLSearchParams): IssueFilter {
-  const text = (key: FilterKey) => (query.get(key) ?? "").trim().slice(0, 60);
-  const epic = /^\d{1,9}$/.test(text("epic")) ? Number(text("epic")) : undefined;
-  const show = text("show");
-  return {
-    ...(isPriority(text("priority")) ? { priority: text("priority") } : {}),
-    ...(text("area") ? { area: text("area") } : {}),
-    ...(epic !== undefined ? { epic } : {}),
-    ...(text("asked") ? { askedBy: text("asked") } : {}),
-    ...(text("on") ? { onIt: text("on") } : {}),
-    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : show === "by_hand" ? { show: "by_hand" as const } : {}),
-  };
-}
-
-function filterMenu(board: IssueBoard, filter: IssueFilter): string {
-  const choice = (key: FilterKey, value: string, label: string, current: string | undefined) =>
-    `<a class="chip${current === value ? " on" : ""}" href="${workHref(filter, { [key]: current === value ? null : value })}"${current === value ? ' aria-current="true"' : ""}>${escapeHtml(label)}</a>`;
-  const group = (title: string, chips: string) => (chips ? `<div class="fg"><div class="lb">${title}</div><div class="chips">${chips}</div></div>` : "");
-  return menu(
-    "Filter issues",
-    icon("filter"),
-    group(
-      "Priority",
-      Object.entries(PRIORITY_WORD)
-        .map(([value, label]) => choice("priority", value, label, filter.priority))
-        .join(""),
-    ) +
-      group("Area", board.choices.areas.map((area) => choice("area", area, area, filter.area)).join("")) +
-      group(
-        "Epic",
-        board.choices.epics.map((epic) => choice("epic", String(epic.number), epic.title, filter.epic === undefined ? undefined : String(filter.epic))).join(""),
-      ) +
-      group("Asked by", board.choices.askedBy.map((name) => choice("asked", name, name, filter.askedBy)).join("")) +
-      group(
-        "On it",
-        choice("on", "none", "No one yet", filter.onIt) + board.choices.onIt.map((login) => choice("on", login, login, filter.onIt)).join(""),
-      ),
-    { wide: true },
-  );
-}
-
-/** The filters in force, each a chip that takes itself off. */
-function filterChips(board: IssueBoard, filter: IssueFilter): string {
-  const chip = (key: FilterKey, label: string) =>
-    `<a class="chip on" href="${workHref(filter, { [key]: null })}" aria-label="Remove the filter ${escapeHtml(label)}">${escapeHtml(label)}<span aria-hidden="true">&#215;</span></a>`;
-  const chips =
-    (filter.priority ? chip("priority", PRIORITY_WORD[filter.priority] ?? filter.priority) : "") +
-    (filter.area ? chip("area", filter.area) : "") +
-    (filter.epic !== undefined ? chip("epic", board.epicTitle ?? `#${filter.epic}`) : "") +
-    (filter.askedBy ? chip("asked", `Asked by ${filter.askedBy}`) : "") +
-    (filter.onIt ? chip("on", filter.onIt === "none" ? "No one on it" : `On it: ${filter.onIt}`) : "");
-  if (!chips && !filter.show) return "";
-  const back = filter.show ? `<a href="${workHref(filter, { show: null })}">All sections</a>` : "";
-  const clear = chips ? `<a href="${workHref({ ...(filter.show ? { show: filter.show } : {}) })}">Clear filters</a>` : "";
-  return `<div class="mid fl">${chips}<span class="fx"></span>${clear}${back}</div>`;
-}
-
-/** Labels left off the Labels row: the state labels (the symbol says the state), `parked` and `human`, as before. A `claimed:` label is said by "On it". */
+/** Labels left off an issue's Labels row: the state labels (the symbol says the state), `parked` and `human`. A `claimed:` label is said by "On it". */
 const HIDDEN_LABELS: ReadonlySet<string> = new Set([...STATE_LABELS, "parked", "human"]);
-
-/** Who is on an issue: the person assigned, else the agent account that claimed it. */
-function onItCell(issue: IssueRow): string {
-  if (issue.assignees[0]) return person(issue.assignees[0], " x-on");
-  return issue.claimedBy ? account(issue.claimedBy, " x-on") : `<span class="fa x-on">No one yet</span>`;
-}
-
-function issueRow(issue: IssueRow, now: Date, stalled = false): string {
-  const chips =
-    (issue.incident ? `<span class="chip bad">Incident</span>` : "") +
-    // Held with no activity past the flag time (stalls.ts): its own page releases it.
-    (stalled ? `<span class="chip">${START_WORD.stuck}</span>` : "") +
-    (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
-    (issue.byHand ? `<span class="chip">By hand</span>` : "") +
-    (issue.isEpic ? `<span class="chip">Epic</span>` : "");
-  return (
-    `<a class="tb" href="/issues/${issue.number}">${status(STATE_SYMBOL[issue.state], STATE_WORD[issue.state])}` +
-    `<span class="mono mu">#${issue.number}</span>` +
-    `<span class="ttl"><span class="tt el">${escapeHtml(issue.title)}</span>${chips}</span>` +
-    `<span class="${issue.epic ? "mu" : "fa"} el x-epic">${issue.epic ? escapeHtml(issue.epic.title) : "None"}</span>` +
-    onItCell(issue) +
-    (issue.pull ? `<span class="mono x-pr">#${issue.pull}</span>` : `<span class="fa x-pr">None</span>`) +
-    person(issue.askedBy, " x-ask") +
-    `<span class="fa x-when">${escapeHtml(ago(issue.changedAt, now))}</span></a>`
-  );
-}
-
-const EMPTY: Record<Section, string> = {
-  in_review: "Nothing is in review.",
-  in_progress: "Nothing is in progress.",
-  backlog: "Nothing is waiting in the backlog.",
-  triage: "Nothing is waiting for triage.",
-  parked: "Nothing is parked.",
-};
-
-/**
- * Issues' two views, By hand and Triage, as links with their numbers (#7076): what waits on someone's hands, or on a
- * priority, is found here, and neither has a badge in the sidebar. The one in force is marked, and pressing it again
- * goes back to every section.
- */
-function viewLinks(board: IssueBoard, filter: IssueFilter): string {
-  const link = (show: "by_hand" | "triage", word: string) => {
-    const on = filter.show === show;
-    return `<a class="chip${on ? " on" : ""}" href="${workHref(filter, { show: on ? null : show })}"${on ? ' aria-current="true"' : ""}>${word} <span class="n">${count(board.views[show])}</span></a>`;
-  };
-  return `<nav class="mid fl iv" aria-label="Issue views">${link("by_hand", "By hand")}${link("triage", "Triage")}</nav>`;
-}
-
-function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date, stalled: ReadonlySet<number>): string {
-  if (!board.copied) return notCopied();
-  const hand = board.byHand;
-  const byHand = hand
-    ? `<section class="st"><div class="sec">By hand <span class="n">${count(hand.total)}</span>${hand.total > hand.rows.length ? `<span class="fa sm tail">The first ${ROWS_ALONE}</span>` : ""}</div>` +
-      `<div class="grp">${hand.rows.length ? hand.rows.map((row) => issueRow(row, now, stalled.has(row.number))).join("") : emptyRow("Nothing waits to be done by hand.")}</div></section>`
-    : "";
-  const sections = board.sections
-    .map(({ state, total, rows }) => {
-      const more =
-        total > rows.length && !filter.show
-          ? `<a href="${workHref(filter, { show: state })}">Show all ${count(total)}</a>`
-          : total > rows.length
-            ? `<span class="fa sm tail">The first ${ROWS_ALONE}</span>`
-            : "";
-      const head = `<div class="sec">${STATE_WORD[state]} <span class="n">${count(total)}</span>${more}</div>`;
-      // A section held back to its count (Parked, among the others) is its heading alone.
-      if (rows.length === 0 && total > 0) return `<section class="st">${head}</section>`;
-      return `<section class="st">${head}<div class="grp">${rows.length ? rows.map((row) => issueRow(row, now, stalled.has(row.number))).join("") : emptyRow(EMPTY[state])}</div></section>`;
-    })
-    .join("");
-  return (
-    viewLinks(board, filter) +
-    filterChips(board, filter) +
-    `<div class="wk stack">` +
-    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Issue</span><span class="x-epic">Epic</span><span class="x-on">On it</span><span class="x-pr">Pull request</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
-    byHand +
-    sections +
-    `</div>`
-  );
-}
-
-export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date, write: Writing, over = "", stalled: ReadonlySet<number> = new Set()): string {
-  const buttons = newIssueButton(write) + findButton("issues", "Search issues") + (board.copied ? filterMenu(board, filter) : "");
-  return shell("/issues", session, over ? "New issue" : "Issues", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now, stalled), over);
-}
 
 // ── A new issue ──────────────────────────────────────────────────────────────
 
@@ -286,20 +82,12 @@ const pick = (name: string, label: string, current: string, options: readonly (r
   `</select>`;
 
 /**
- * New issue, drawn over the issues it will join (the IssueNew board). It is
- * a page of its own, `/issues/new`, so it works without the script and a
- * refusal comes back with everything that was typed.
+ * New issue (the IssueNew board). It is a page of its own, `/issues/new`, so it works without the script and a refusal
+ * comes back with everything that was typed. Since the issues list became the Roadmap's All issues tab (#7181), it is
+ * drawn over the Roadmap's empty pane, and Close and Cancel go back to that tab.
  */
-export function newIssuePage(
-  session: Session,
-  board: IssueBoard,
-  now: Date,
-  write: Writing,
-  choices: IssueChoices,
-  asker: string,
-  form: IssueForm = EMPTY_FORM,
-  problem = "",
-): string {
+export function newIssuePage(session: Session, choices: IssueChoices, asker: string, form: IssueForm = EMPTY_FORM, problem = ""): string {
+  const back = escapeHtml(issuesHref({}));
   const picks =
     pick("where", "Where it goes", form.where, [
       ["triage", "Triage"],
@@ -314,9 +102,9 @@ export function newIssuePage(
     `<div class="dlg new" role="dialog" aria-modal="true" aria-labelledby="new-issue">` +
     post(
       session,
-      "/issues/new",
+      NEW_ISSUE_PATH,
       `<div class="hd"><h2 id="new-issue">New issue</h2><span class="fx"></span>` +
-        `<a class="ib" href="/issues" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
+        `<a class="ib" href="${back}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
         `<div class="dbd">${problemRow(problem)}` +
         `<input class="ti" name="title" type="text" required maxlength="${TITLE_MAX}" value="${escapeHtml(form.title)}" placeholder="Title" aria-label="Title" autocomplete="off" autofocus data-related>` +
         `<textarea class="ta" name="text" rows="7" maxlength="${TEXT_MAX}" placeholder="Description" aria-label="Description">${escapeHtml(form.text)}</textarea>` +
@@ -324,12 +112,12 @@ export function newIssuePage(
         `<div class="grp"><div class="r"><span class="mu k">Asked by</span>${person(asker, " fx")}</div>` +
         `<div class="r" id="related" hidden><span class="mu k">Looks related</span><span class="fx stack2"></span></div></div>` +
         `</div>` +
-        `<div class="ft"><span class="fx sm fa">Filed on GitHub by the console</span><a class="btn gh" href="/issues">Cancel</a>` +
+        `<div class="ft"><span class="fx sm fa">Filed on GitHub by the console</span><a class="btn gh" href="${back}">Cancel</a>` +
         `<button class="btn" type="submit">Create issue</button></div>`,
       " data-once",
     ) +
     `</div>`;
-  return issuesPage(session, board, {}, now, write, dialog);
+  return shell(ROADMAP_PATH, session, "New issue", heading("Roadmap"), "", dialog);
 }
 
 /** "12 done, 1 not planned": the closed issues under an epic, said apart because only the first is progress. */
@@ -362,6 +150,7 @@ function pressControl(session: Session, number: number, fix: Extract<NonNullable
     : `<span class="chip press" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></span>`;
   return fix.again && fix.job ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
 }
+
 
 // ── One issue or pull request ────────────────────────────────────────────────
 
@@ -716,7 +505,7 @@ export function itemPage(
   said: { draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null; fixes?: Fixes } = {},
 ): string {
   const acts: ItemActs = { session, write, ...said };
-  const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: "/issues", label: "Back to issues" };
+  const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: escapeHtml(issuesHref({})), label: "Back to issues" };
   // Closing is rare, so it lives in the menu and not on the page.
   const ending =
     !write.can || item.isPull
@@ -739,5 +528,5 @@ export function itemPage(
     // What the page is, first: one kind mark, with its number.
     (item.isPull ? kindMark("pulls", "Pull request", item.number) : item.children.length ? kindMark("roadmap", "Epic", item.number) : kindMark("issues", "Issue", item.number)) +
     `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="fx"></span>${more}`;
-  return shell(item.isPull ? "/pulls" : "/issues", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
+  return shell(item.isPull ? "/pulls" : ROADMAP_PATH, session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
 }

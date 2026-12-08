@@ -29,7 +29,7 @@ import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
+import { copiedAmong, find, hrefOf, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
 import { createRoadmapRoutes } from "./roadmap-http.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
 import { pressesOn } from "../presses.js";
@@ -40,10 +40,11 @@ import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
 import { pullsData } from "./pulls-data.js";
-import { AGENTS_PATH, AGENTS_READ, findKind, findRead, HEALTH_PATH, HEALTH_READ, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, roadmapHref, SHELL_READ, UPTIME_READ, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, roadmapHref, SHELL_READ, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
-import { overviewOf, uptimeData } from "./health-data.js";
-import { DEPLOYS_PATH, deploysSection, healthPage, SPEED_PATH, speedSection } from "./health-pages.js";
+import { deploysData, overviewOf, uptimeData } from "./health-data.js";
+import { healthFrame } from "./health-pages.js";
+import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
 import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
 
@@ -53,10 +54,8 @@ import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
   EMPTY_FORM,
-  issuesPage,
   itemPage,
   newIssuePage,
-  parseFilter,
   symbolOf,
   wordOf,
   type Comment,
@@ -67,18 +66,18 @@ import {
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
 import { createCardRoutes } from "./card-http.js";
-import { stallOf, stalledNow } from "../stalls.js";
+import { stallOf } from "../stalls.js";
 import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
-import { ERRORS_ALL, ERRORS_FIRST, ERRORS_PATH, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
+import { ERRORS_ALL, ERRORS_FIRST, ERRORS_PATH, errorsData, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 import { createConnections, type SentrySource } from "../connections.js";
 import { connectionLines } from "./connect-pages.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
-import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
+import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
 
@@ -168,7 +167,7 @@ const WORK_PATH = /^\/(?:issues|pulls\.json|find\.json)$|^\/issues\/(?:new|relat
  */
 export function movedFrom(path: string): string | null {
   if (path === "/needs-you" || path.startsWith("/needs-you/")) return `/inbox${path.slice("/needs-you".length)}`;
-  if (path === "/work") return "/issues";
+  if (path === "/work") return "/issues"; // then to the Roadmap's All issues tab
   if (path === "/work/roadmap") return "/roadmap";
   if (path === "/work/pulls") return "/pulls";
   if (path === "/work/new") return "/issues/new";
@@ -243,8 +242,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   accounts: AGENTS_PATH,
   errors: ERRORS_PATH,
   incidents: HEALTH_PATH,
-  by_hand: "/issues?show=by_hand",
-  triage: "/issues?show=triage",
+  by_hand: issuesHref({ show: "by_hand" }),
+  triage: issuesHref({ show: "triage" }),
 };
 /** Kinds renamed since a link to them was written: an old "Show all" still lands on its rows. */
 const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts", stalled: "stuck" };
@@ -351,8 +350,9 @@ export function createApp(options: AppOptions) {
     type = "text/html; charset=utf-8",
   ) {
     const meter = currentMeter();
-    // Read back by `handle` for Health's table: headers given to `writeHead` cannot be read with `getHeader`.
-    if (meter) meter.page = type.startsWith("text/html");
+    // Read back by `handle` for Health › Speed: headers given to `writeHead` cannot be read with `getHeader`.
+    // A React page's wait is its JSON read, so those count as pages too (#7184).
+    if (meter) meter.page = type.startsWith("text/html") || type.startsWith("application/json");
     const location = headers.Location;
     if (typeof location === "string") sentLocation.set(response, location);
     response.writeHead(status, { ...SECURITY_HEADERS, "Content-Type": type, ...(meter ? { "Server-Timing": serverTiming(meter) } : {}), ...headers });
@@ -597,19 +597,26 @@ export function createApp(options: AppOptions) {
   /** "File and plan it" on a new error: the issue that holds it, filed only when none does (sentry.ts `fileError`), and its page, where the start menu is. */
   async function fileErrorAct(request: IncomingMessage, response: ServerResponse, session: Session, sentryId: string) {
     await requireCsrf(request, session);
+    // Health › Errors presses it from React (#7184) and is told in JSON where the issue is, or why it was not filed.
+    const refuse = (status: number, problem: string) => {
+      if (!wantsJson(request)) throw new HttpError(status, problem);
+      json(response, status, { problem } satisfies ErrorFiled);
+    };
     const connected = options.copy?.() ?? null;
-    if (!connected) throw new HttpError(403, "The console is not connected to GitHub, so nothing can be filed from here.");
+    if (!connected) return refuse(403, "The console is not connected to GitHub, so nothing can be filed from here.");
     const asker: Asker = { githubId: session.githubId, login: session.login, name: await askerName(session) };
     try {
       const { number, filed } = await fileError(db, actsOf(connected.app), asker, sentryId);
       log(JSON.stringify({ event: filed ? "sentry_error_filed" : "sentry_error_linked", number }));
       // One already holding it was linked, not filed again: the line says so.
       const to = done(hrefOf({ isPull: false, number }), "error_filed", { n: number });
-      return redirect(response, filed ? to : again(to));
+      const href = filed ? to : again(to);
+      return wantsJson(request) ? json(response, 200, { href } satisfies ErrorFiled) : redirect(response, href);
     } catch (error) {
-      if (error instanceof NoSuchError) throw new HttpError(404, error.message);
-      if (error instanceof NotValid) throw new HttpError(422, error.message);
+      if (error instanceof NoSuchError) return refuse(404, error.message);
+      if (error instanceof NotValid) return refuse(422, error.message);
       log(JSON.stringify({ event: "write_failed", what: "sentry_error_filed", reason: (error as Error).message }));
+      if (wantsJson(request)) return json(response, 502, { problem: refusalWords(error) } satisfies ErrorFiled);
       return send(response, 502, messagePage("Not filed", refusalWords(error)));
     }
   }
@@ -715,7 +722,7 @@ export function createApp(options: AppOptions) {
     }
     // How a write ended, for a React page that a server write redirected to (notice.ts; Health › Overview after Disconnect).
     if (reading && path === "/notice.json") return json(response, 200, { notice: await noticeOf(db, url.searchParams) });
-    const healthRead = reading ? healthJson(request, response, found.session, path) : null;
+    const healthRead = reading ? healthJson(request, response, found.session, url) : null;
     if (healthRead) return healthRead;
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
@@ -762,15 +769,15 @@ export function createApp(options: AppOptions) {
     if (WORK_PATH.test(path)) return work(response, session, url);
     if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path === "/settings") return showSettings(response, session);
-    if (path === SPEED_PATH || path === ERRORS_PATH || path === DEPLOYS_PATH) return showHealthTab(response, session, url, path);
     throw new HttpError(404, "There is no such page.");
   }
 
   /** Each of Health's reads is kept until what it shows is announced as changed, and at most HEALTH_KEPT_MS. */
   const healthKept = <T>(key: string, areas: readonly Area[], read: () => Promise<T>) => cache.kept(`health:${key}`, { areas, maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) }, read);
 
-  /** Health's JSON reads (#7183, web/routes.ts): Overview, Uptime and Agents. Null when the path is none of them. */
-  function healthJson(request: IncomingMessage, response: ServerResponse, session: Session, path: string): Promise<void> | null {
+  /** Health's JSON reads (#7183, #7184, web/routes.ts): one for each tab. Null when the path is none of them. */
+  function healthJson(request: IncomingMessage, response: ServerResponse, session: Session, url: URL): Promise<void> | null {
+    const path = url.pathname;
     const kept = { areas: [] as Area[], maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) };
     const by = (read: Read) => ({ ...kept, areas: parseAreas(read.areas.join(",")) });
     const person = personFor(config, session);
@@ -784,6 +791,29 @@ export function createApp(options: AppOptions) {
         return agentsData(accounts, line, facts, now(), person.githubId);
       }, by(AGENTS_READ));
     }
+    if (path === `${SPEED_PATH}.json`) {
+      const read = speedRead(url.searchParams);
+      const source = speedSource(url.searchParams.get("source"));
+      const env = speedEnv(url.searchParams.get("env"));
+      // The console's own pages are read from memory; the app's from the collector's tables, with why a source has none.
+      return keptJson(request, response, read, "anyone", async () =>
+        source === "console" ? consoleSpeed(timings.read()) : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now()), by(read));
+    }
+    if (path === `${ERRORS_PATH}.json`) {
+      const read = errorsRead(url.searchParams);
+      const all = url.searchParams.get("errors") === "all";
+      const sentry = options.sentry?.() ?? null;
+      return keptJson(request, response, read, "anyone", async () => {
+        const [errors, write, state] = await Promise.all([
+          healthKept(`errors:${all}`, ["errors"], () => newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST)),
+          writing(),
+          sentry ? healthKept("sentry", ["errors", "health"], () => sentryState(db)) : null,
+        ]);
+        return errorsData(errors, write, now(), all, state !== null);
+      }, by(read));
+    }
+    // It waits on GitHub only briefly (`healthSoon`); a read that lands later announces "health", and the page reads again.
+    if (path === DEPLOYS_READ.url) return keptJson(request, response, DEPLOYS_READ, "anyone", async () => deploysData(await healthSoon(), now()), by(DEPLOYS_READ));
     return null;
   }
 
@@ -826,20 +856,6 @@ export function createApp(options: AppOptions) {
       healthLine("idle", "Count", "Signed-in sessions", String(sessions)),
     ];
     return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, now: now() });
-  }
-
-  /** Speed, Errors or Deploys: the Health tabs the server still draws. */
-  async function showHealthTab(response: ServerResponse, session: Viewer, url: URL, path: string) {
-    if (path === SPEED_PATH) return send(response, 200, healthPage(session, path, "Speed", speedSection(timings.read())));
-    if (path === DEPLOYS_PATH) return send(response, 200, healthPage(session, path, "Deploys", deploysSection(await healthSoon(), now())));
-    const sentry = options.sentry?.() ?? null;
-    const all = url.searchParams.get("errors") === "all";
-    const [errors, write, state] = await Promise.all([
-      healthKept(`errors:${all}`, ["errors"], () => newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST)),
-      writing(),
-      sentry ? healthKept("sentry", ["errors", "health"], () => sentryState(db)) : null,
-    ]);
-    return send(response, 200, healthPage(session, path, "Errors", errorsSection(session, errors, write, now(), all, state !== null)));
   }
 
   /** Settings: the session, who can sign in, starting agents, the stuck rule and the start queue. */
@@ -1115,8 +1131,8 @@ export function createApp(options: AppOptions) {
   const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
 
   const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
-    const [board, choices, asker, write] = await Promise.all([issueBoard(db), issueChoices(db), askerName(session), writing()]);
-    return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
+    const [choices, asker] = await Promise.all([issueChoices(db), askerName(session)]);
+    return send(response, status, newIssuePage(session, choices, asker, form, problem));
   };
 
   /** The Fix buttons of these pull requests, with what came of a press in the button's place (#7182, presses.ts). */
@@ -1175,7 +1191,7 @@ export function createApp(options: AppOptions) {
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     changed: () => options.connectionsChanged?.(),
     // The key dialogs open over Health's frame: its tab row, with the page behind left to the dialog.
-    showHealth: async (response, session, status, over) => send(response, status, healthPage(session, HEALTH_PATH, "Health", "", over)),
+    showHealth: async (response, session, status, over) => send(response, status, healthFrame(session, over)),
   });
 
   const startRoutes = createStartRoutes({
@@ -1230,6 +1246,7 @@ export function createApp(options: AppOptions) {
       return connected ? actsOf(connected.app) : null;
     },
     askerName,
+    filing: writing,
     log,
   });
 
@@ -1318,18 +1335,15 @@ export function createApp(options: AppOptions) {
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
     const moment = now();
-    if (path === "/issues") {
-      const filter = parseFilter(url.searchParams);
-      const [board, write, stalled] = await Promise.all([issueBoard(db, filter), writing(), stalledNow(db)]);
-      return send(response, 200, issuesPage(session, board, filter, moment, write, "", new Set(stalled.map((stall) => stall.number))));
-    }
+    // The issues list is the Roadmap's All issues tab (#7181): an old link lands there with its filters.
+    if (path === "/issues") return redirect(response, issuesHref(issueQuery(url.searchParams)));
     if (path === "/issues/related.json") {
       const results = (await related(db, (url.searchParams.get("title") ?? "").slice(0, 300))).map((one) => ({ number: one.number, title: one.title, href: hrefOf(one) }));
       return send(response, 200, JSON.stringify({ results }), {}, "application/json");
     }
     if (path === "/issues/new") {
       // Without the means to file one, the board says why on its greyed button.
-      if (!(await writing()).can) return redirect(response, "/issues");
+      if (!(await writing()).can) return redirect(response, issuesHref({}));
       return newIssue(response, session, 200);
     }
     if (path === PULLS_READ.url) {
@@ -1393,7 +1407,6 @@ export function createApp(options: AppOptions) {
     }
     // The request's split is read before the settle below: that write comes after the answer and is not the page's time.
     const fields = logFields(meter);
-    const split = walls(meter);
     // The form's one-time value, settled now that its work has ended, however the answer reached the browser, or did not.
     const claimed = claims.get(request);
     if (claimed) {
@@ -1403,14 +1416,15 @@ export function createApp(options: AppOptions) {
     }
     // The path only: a query string can carry a sign-in code.
     const path = (request.url ?? "/").split("?")[0] ?? "/";
-    // A page fetched again because something changed says so (script.ts), so Health can tell it from a click.
+    // A page fetched again because something changed says so (script.ts), so the log can tell it from a click.
     const live = request.headers["x-console-live"] === "1";
     const ms = Date.now() - started;
     log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...fields, ...(live ? { live } : {}) }));
-    // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
+    // Health › Speed is of pages and their JSON reads: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
-    if (meter.signedIn && meter.page && request.method === "GET" && !path.endsWith("/stream")) {
-      timings.record({ path: pathPattern(path), ms, queries: meter.queries, waves: meter.waves, dbWallMs: split.db, otherMs: split.other, live });
+    // A 304 is a JSON read the browser already held, answered before anything is read: not a load anyone waited on.
+    if (meter.signedIn && meter.page && request.method === "GET" && response.statusCode !== 304 && !path.endsWith("/stream")) {
+      timings.record({ path: pathPattern(path), ms, queries: meter.queries });
     }
   }
 

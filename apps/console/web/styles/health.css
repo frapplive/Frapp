@@ -1,4 +1,4 @@
-/* Health (web/pages/health.tsx): Overview's two columns, the console's lines, Uptime's strips and Agents' rows. */
+/* Health (web/pages/health.tsx, health-tabs.tsx): Overview's two columns, the console's lines, Uptime's strips, Agents' rows and Speed's switches. */
 .g21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
 .stack{display:flex;flex-direction:column;gap:18px;min-width:0}
 .hp .r .mt a{color:inherit;text-decoration:underline;text-decoration-color:var(--line2)}
@@ -21,6 +21,14 @@
 .ar .s{margin-top:2px}
 .ah{display:flex;flex-direction:column;align-items:flex-end;flex:none;text-align:right}
 .ahn{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+/* Speed (web/pages/health-tabs.tsx): its switches, and the two small numbers over the bars. */
+.hsws{display:flex;flex-wrap:wrap;gap:10px}
+.hsw{margin-left:0}
+.hst{display:flex;flex-wrap:wrap;gap:8px 28px;margin:0}
+.hst div{display:flex;flex-direction:column}
+.hst dt{font-size:12px;color:var(--mut2)}
+.hst dd{margin:0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+.hp .mono{font-family:var(--mono)}
 @media (max-width:900px){.g21{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:620px){
 .upr{grid-template-columns:16px minmax(0,1fr) auto;row-gap:6px}

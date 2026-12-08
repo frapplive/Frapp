@@ -1556,7 +1556,8 @@ describe("pages that update by themselves", () => {
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,gaps,plans,talk,issues,pulls,cards,stalls">');
-    expect(await (await browser.get("/issues")).text()).toContain('data-live-areas="issues,pulls,plans,talk,agents,stalls,cards,gaps"');
+    // Issues' list and Pull requests are React pages (#7181, #7182); an issue's own page is still the server's.
+    expect(await (await browser.get("/issues/6")).text()).toContain('<main class="pane" data-live-areas="');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
     expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
   });

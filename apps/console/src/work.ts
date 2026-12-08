@@ -12,6 +12,7 @@
 import type { Db } from "./db.js";
 import { blockedBy, blockersNamed, pullNow, pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
 import { once } from "./timing.js";
+import { issueQuery } from "../web/routes.js";
 
 // The states and their rules are facts.ts's; the shapes are passed on here, where the rows that carry them are read.
 export { STATE_LABEL };
@@ -206,6 +207,23 @@ export interface IssueFilter {
   onIt?: string;
   /** Show this section alone, at length; `by_hand` shows the open `[human]` issues instead, whatever their state (#7076). */
   show?: Section | "by_hand";
+}
+
+/**
+ * The filter an address asks for, read through web/routes.ts `issueQuery`, the one parser of its keys. What a value
+ * means is judged here: a priority that is not one, or a section that is not one, is dropped, not guessed at.
+ */
+export function parseFilter(search: URLSearchParams): IssueFilter {
+  const query = issueQuery(search);
+  const show = query.show ?? "";
+  return {
+    ...(query.priority && isPriority(query.priority) ? { priority: query.priority } : {}),
+    ...(query.area ? { area: query.area } : {}),
+    ...(query.epic ? { epic: Number(query.epic) } : {}),
+    ...(query.asked ? { askedBy: query.asked } : {}),
+    ...(query.on ? { onIt: query.on } : {}),
+    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : show === "by_hand" ? { show: "by_hand" as const } : {}),
+  };
 }
 
 export interface IssueBoard {
