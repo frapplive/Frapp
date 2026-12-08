@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DecoratedRow } from "@repo/chat-core/grouping";
 import type { ThreadRow } from "@repo/chat-core/blocks";
@@ -115,6 +115,7 @@ function draw(
       mark={MARK}
       onMarkRead={vi.fn()}
       hasOlder={false}
+      olderMayHoldCursor={false}
       isLoadingOlder={false}
       olderError={false}
       loadOlder={loadOlder}
@@ -176,6 +177,7 @@ describe("Timeline's New line", () => {
   it("pages back for the line when every loaded message is newer and there are older ones", () => {
     const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")], {
       hasOlder: true,
+      olderMayHoldCursor: true,
     });
     expect(rowUnderNewLine()).toBeNull();
     expect(loadOlder).toHaveBeenCalled();
@@ -185,6 +187,91 @@ describe("Timeline's New line", () => {
     const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")]);
     expect(rowUnderNewLine()).toContain("words of b");
     expect(loadOlder).not.toHaveBeenCalled();
+  });
+});
+
+describe("Timeline's older history (#7421)", () => {
+  // jsdom lays nothing out, so each test here gives every element the
+  // heights a list of its size would have on screen.
+  const spies: Array<{ mockRestore: () => void }> = [];
+  function layOut(clientHeight: number, scrollHeight: number) {
+    spies.push(
+      vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(clientHeight),
+      vi
+        .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+        .mockReturnValue(scrollHeight),
+    );
+  }
+  afterEach(() => {
+    for (const spy of spies.splice(0)) spy.mockRestore();
+  });
+
+  it("reads older history while the rows don't fill the list", () => {
+    layOut(600, 200);
+    const { loadOlder } = draw([message("c", "12:00")], {
+      hasOlder: true,
+      mark: null,
+    });
+    expect(loadOlder).toHaveBeenCalled();
+  });
+
+  it("reads nothing more once the rows fill the list", () => {
+    layOut(600, 2400);
+    const { loadOlder } = draw([message("c", "12:00")], {
+      hasOlder: true,
+      mark: null,
+    });
+    expect(loadOlder).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing in a hidden pane, which lays out no height at all", () => {
+    layOut(0, 0);
+    const { loadOlder } = draw([message("c", "12:00")], {
+      hasOlder: true,
+      mark: null,
+    });
+    expect(loadOlder).not.toHaveBeenCalled();
+  });
+
+  it("keeps reading older history once the read cursor is loaded, with the line in place", () => {
+    layOut(600, 200);
+    const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")], {
+      hasOlder: true,
+      olderMayHoldCursor: false,
+    });
+    expect(rowUnderNewLine()).toContain("words of b");
+    expect(loadOlder).toHaveBeenCalled();
+  });
+
+  it("pages back on a scroll to the top once the read cursor is loaded", () => {
+    layOut(600, 2400);
+    const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")], {
+      hasOlder: true,
+      olderMayHoldCursor: false,
+    });
+    expect(loadOlder).not.toHaveBeenCalled();
+    const list = screen.getByRole("list").parentElement as HTMLElement;
+    list.scrollTop = 0;
+    fireEvent.scroll(list);
+    expect(loadOlder).toHaveBeenCalled();
+  });
+
+  it("reads nothing while a read is out, after one failed, or with no history left", () => {
+    layOut(600, 200);
+    for (const props of [
+      { hasOlder: true, isLoadingOlder: true },
+      { hasOlder: true, olderError: true },
+      { hasOlder: false },
+    ]) {
+      const { loadOlder } = draw([message("c", "12:00")], {
+        mark: null,
+        ...props,
+      });
+      expect(loadOlder).not.toHaveBeenCalled();
+      cleanup();
+    }
   });
 });
 

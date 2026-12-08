@@ -93,8 +93,16 @@ function subscribe(onChange: () => void): () => void {
  * A pick is optimistic (`useUpdateUserSettings` draws it at once and takes
  * it back if the save fails), and a failed save says so.
  */
-export function useShape(): [ShapeSetName, (next: ShapeSetName) => void] {
-  const saved = useUserSettings().data?.shape;
+export function useShape({
+  account = true,
+}: {
+  /**
+   * False where nobody may be signed in (the public pages, #7422): the
+   * settings read is skipped and this browser's copy is the set.
+   */
+  account?: boolean;
+} = {}): [ShapeSetName, (next: ShapeSetName) => void] {
+  const saved = useUserSettings({ enabled: account }).data?.shape;
   const { mutate } = useUpdateUserSettings();
   // The server has no copy and draws Soft.
   const copy = useSyncExternalStore(subscribe, readCopy, () => null);
@@ -121,8 +129,8 @@ export function useShape(): [ShapeSetName, (next: ShapeSetName) => void] {
 }
 
 /** Mounted once in the new tree's root: the member's set over the tokens. */
-export function ShapeStyle() {
-  const [set] = useShape();
+export function ShapeStyle({ account = true }: { account?: boolean }) {
+  const [set] = useShape({ account });
   const css = shapeCss(set);
   return css ? <style data-shape="">{css}</style> : null;
 }

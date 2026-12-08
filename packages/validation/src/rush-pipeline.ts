@@ -459,3 +459,32 @@ export const RUSH_BID_RESCIND_REASON_MAX = 200;
 
 /** A recorded acceptance's state's words: "Waiting to confirm". */
 export const RUSH_BID_WAITING_TO_CONFIRM = "Waiting to confirm";
+
+/**
+ * The PNM's bid confirmation page behind the emailed link (#5973), in both
+ * trees' words until the flip deletes today's page. PNM-facing, so it says
+ * "bid" and the chapter's name, never the chapter's word for recruitment.
+ */
+export const RUSH_BID_CONFIRM_WORDS = {
+  loadingTitle: "Your bid",
+  failedTitle: "Couldn't open your bid",
+  failedBody: "Check your connection and try again.",
+  title: (chapter: string) => `${chapter}'s bid`,
+  confirmed: "Accepted · confirmed by you",
+  invited: (chapter: string) => `${chapter} emailed you an invite to join.`,
+  inTouch: (chapter: string) => `${chapter} will be in touch about joining.`,
+  closed: (chapter: string) =>
+    `This bid is closed, so there's nothing to confirm. If that's not right, ask ${chapter}.`,
+  waiting: (recordedBy: string | null) =>
+    recordedBy
+      ? `Recorded by ${recordedBy}, waiting to be confirmed`
+      : "Waiting to be confirmed",
+  confirm: "Confirm I accepted",
+  leaveIt: (expires: string | null) =>
+    `Didn't accept? Leave it.${expires ? ` The bid expires ${expires}.` : ""}`,
+  confirmFailed: "Couldn't confirm",
+  confirmFailedBody: "Try again in a moment.",
+  goneTitle: "This link doesn't work any more",
+  goneBody:
+    "If you already confirmed, you're all set. Otherwise the bid was answered or has expired. Ask the chapter if that's not right.",
+} as const;

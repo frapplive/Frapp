@@ -209,4 +209,22 @@ describe("apps/web/proxy.ts", () => {
       expect(PROTECTED_ROUTE_PREFIXES, route).toContain(route);
     }
   });
+
+  test("leaves the new app's public pages open to a signed-out prospect", async () => {
+    // 3G9 (#7422): a prospect opens the interest form, the withdraw link and
+    // the bid confirmation with no account. Gating them would send anyone
+    // the rewrite serves them to (a previewer whose session lapsed, and
+    // every prospect after the flip) to sign-in instead of the form.
+    const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
+    const { PUBLIC_ROUTES } = await import("../frapp/preview.js");
+    expect(PUBLIC_ROUTES.length).toBeGreaterThan(0);
+    for (const route of PUBLIC_ROUTES) {
+      expect(PROTECTED_ROUTE_PREFIXES, route).not.toContain(route);
+      for (const prefix of PROTECTED_ROUTE_PREFIXES) {
+        expect(route === prefix || route.startsWith(`${prefix}/`), route).toBe(
+          false,
+        );
+      }
+    }
+  });
 });

@@ -19,6 +19,11 @@ const state = vi.hoisted(() => ({
   setPinned: vi.fn(async () => undefined),
   invalidate: vi.fn(),
   toasts: [] as string[],
+  blocks: {
+    status: "ready" as string,
+    ids: new Set<string>(),
+    unblocked: new Set<string>(),
+  },
 }));
 
 vi.mock("react-native", async () => {
@@ -62,6 +67,8 @@ vi.mock("@repo/hooks", async () => {
       avatarFor: () => null,
       avatarTintFor: () => null,
     }),
+    useViewerUserId: () => "me",
+    useBlockedUserIds: () => state.blocks,
   };
 });
 vi.mock("@/frapp/ui/toast", async () => ({
@@ -119,6 +126,7 @@ describe("a conversation's pinned messages on the phone", () => {
     state.permissions = [];
     state.channel = { id: "c1", name: "general", type: "TEXT" };
     state.toasts = [];
+    state.blocks = { status: "ready", ids: new Set(), unblocked: new Set() };
     resetJumpRequests();
   });
   afterEach(() => {
@@ -161,6 +169,34 @@ describe("a conversation's pinned messages on the phone", () => {
     expect(text).toContain("pinned a");
     expect(text).toContain("pinned b");
     expect(text).toContain(SIDE_PANE_WORDS.pinnedOn("November 23"));
+  });
+
+  it("names who pinned it, you included, and draws today's line when no one is known (#7220)", async () => {
+    state.pins = [
+      pin("a", { pinned_by: "u3" }),
+      pin("b", { pinned_by: "me" }),
+      pin("c", { pinned_by: null }),
+    ];
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(
+      SIDE_PANE_WORDS.pinnedByOn("Person u3", "November 23"),
+    );
+    expect(text).toContain(SIDE_PANE_WORDS.pinnedByOn("you", "November 23"));
+    expect(text).toContain(SIDE_PANE_WORDS.pinnedOn("November 23"));
+  });
+
+  it("never names a pinner the viewer blocked", async () => {
+    state.pins = [pin("a", { pinned_by: "u3" })];
+    state.blocks = {
+      status: "ready",
+      ids: new Set(["u3"]),
+      unblocked: new Set(),
+    };
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(SIDE_PANE_WORDS.pinnedOn("November 23"));
+    expect(text).not.toContain("Person u3");
   });
 
   it("goes back to the conversation and its message, from a press or its menu", async () => {

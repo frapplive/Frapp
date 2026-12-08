@@ -68,13 +68,13 @@ import {
   applyReactionInsert,
   cacheFromPage,
   dropUnreadThrough,
-  emptyCache,
   holdsServerRow,
   mergeHeldPage,
   mergeServerRow,
   mergeSincePage,
   patchLoadedCache,
   removeMessage,
+  writeConversationCache,
 } from "./cache";
 import type { FrappApiClient } from "./chat-client";
 import {
@@ -2094,14 +2094,22 @@ class ChatRealtimeManager {
     }
   }
 
+  /**
+   * A live row or a backfill page for the timeline. Made when the timeline
+   * holds no cache (a first read in flight, or a cache cleared under a
+   * mounted conversation), and then marked for its newest page, so the
+   * rows that made it are never all the conversation draws
+   * (`writeConversationCache`).
+   */
   private patchCache(
     channelId: string,
     updater: (cache: ChannelCache) => ChannelCache,
   ): void {
     if (!this.ctx) return;
-    this.ctx.queryClient.setQueryData<ChannelCache>(
+    writeConversationCache(
+      this.ctx.queryClient,
       chatMessagesKey(channelId),
-      (prev) => updater(prev ?? emptyCache()),
+      updater,
     );
   }
 

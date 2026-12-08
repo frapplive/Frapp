@@ -11,6 +11,8 @@ import {
 } from './ask-conversation.service';
 import type { AskInput } from './ask.service';
 
+type AskAnswerShape = Extract<AskStreamEvent, { type: 'done' }>['answer'];
+
 jest.mock('../../../infrastructure/observability/report-swallowed', () => ({
   reportSwallowed: jest.fn(),
 }));
@@ -60,7 +62,12 @@ const input = (
 
 type Act = (input: ActInput) => Promise<ActOutcome>;
 
-function build(options: { act?: Act; events?: AskStreamEvent[] }) {
+function build(options: {
+  act?: Act;
+  events?: AskStreamEvent[];
+  saved?: { id: string; title: string } | null;
+  authors?: string[];
+}) {
   /** How far the answer lane got: the events it was asked for. */
   const reached: string[] = [];
   let ended = false;
@@ -85,6 +92,9 @@ function build(options: { act?: Act; events?: AskStreamEvent[] }) {
             if (given.mayGoOn && !(await given.mayGoOn())) return;
           }
           reached.push(event.type === 'status' ? event.step : event.type);
+          // As `AskService` does from its `keep`: whose messages were read.
+          if (event.type === 'done')
+            given.onChatAuthors?.(options.authors ?? []);
           yield event;
         }
       } finally {
@@ -97,9 +107,17 @@ function build(options: { act?: Act; events?: AskStreamEvent[] }) {
       options.act ?? (async () => PROPOSED),
     ),
   };
+  const history = {
+    save: jest.fn(async () =>
+      options.saved === undefined
+        ? { id: 'chat-1', title: 'Make a task for Jordan to book the bus' }
+        : options.saved,
+    ),
+  };
   const service = new AskConversationService(
     askService as never,
     actService as never,
+    history as never,
   );
   const run = async (over: Partial<AskConversationInput> = {}) => {
     const events: AskConversationEvent[] = [];
@@ -108,7 +126,14 @@ function build(options: { act?: Act; events?: AskStreamEvent[] }) {
     }
     return events;
   };
-  return { run, askService, actService, reached, ended: () => ended };
+  return {
+    run,
+    askService,
+    actService,
+    history,
+    reached,
+    ended: () => ended,
+  };
 }
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 20));
@@ -479,6 +504,81 @@ describe('AskConversationService', () => {
         events: [START, SEARCHING, card as never],
       });
       expect(await run()).toEqual([START, SEARCHING, card]);
+    });
+  });
+
+  describe('saving to History (#7363)', () => {
+    const NO_CARD = { status: 'no_action', available: [] } as ActOutcome;
+
+    it('saves nothing for a request that did not ask to', async () => {
+      const { run, history } = build({ act: async () => NO_CARD });
+      const events = await run();
+      expect(history.save).not.toHaveBeenCalled();
+      expect(shown(events)).not.toContain('conversation');
+    });
+
+    it('saves an answer with whose messages it read, and names the chat just before done', async () => {
+      const { run, history } = build({
+        act: async () => NO_CARD,
+        authors: ['author-1', 'author-2'],
+      });
+      const events = await run({ save: { conversationId: null } });
+      expect(shown(events).slice(-2)).toEqual(['conversation', 'done']);
+      expect(events.at(-2)).toEqual({
+        v,
+        type: 'conversation',
+        id: 'chat-1',
+        title: 'Make a task for Jordan to book the bus',
+      });
+      expect(history.save).toHaveBeenCalledWith({
+        owner: { userId: 'user-1', chapterId: 'chapter-a' },
+        conversationId: null,
+        question: 'Make a task for Jordan to book the bus',
+        outcome: { answer: (DONE as { answer: unknown }).answer },
+        chatAuthorIds: ['author-1', 'author-2'],
+        now: NOW,
+      });
+    });
+
+    it('saves a card by its suggestion, in the chat the client named', async () => {
+      const { run, history } = build({});
+      const events = await run({ save: { conversationId: 'chat-9' } });
+      expect(shown(events)).toEqual(['start', 'conversation', 'act']);
+      expect(history.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          conversationId: 'chat-9',
+          outcome: {
+            card: { status: 'proposed', suggestion_id: 'suggestion-1' },
+          },
+          chatAuthorIds: [],
+        }),
+      );
+    });
+
+    it('still ends the turn when the save does not happen', async () => {
+      const { run } = build({ act: async () => NO_CARD, saved: null });
+      const events = await run({ save: { conversationId: null } });
+      expect(shown(events).at(-1)).toBe('done');
+      expect(shown(events)).not.toContain('conversation');
+    });
+
+    it('does not save an answer that could not be given', async () => {
+      const unavailable: AskStreamEvent = {
+        v,
+        type: 'done',
+        answer: {
+          ...(DONE as { answer: AskAnswerShape }).answer,
+          status: 'unavailable',
+          reason: 'not_available',
+          text: '',
+        },
+      };
+      const { run, history } = build({
+        act: async () => NO_CARD,
+        events: [START, SEARCHING, unavailable],
+      });
+      await run({ save: { conversationId: null } });
+      expect(history.save).not.toHaveBeenCalled();
     });
   });
 });

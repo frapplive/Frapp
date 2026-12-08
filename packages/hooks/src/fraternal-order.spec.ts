@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   fraternalOrderComparator,
+  fraternalRank,
   usesFraternalOrder,
 } from "./fraternal-order";
 
@@ -112,5 +113,91 @@ describe("usesFraternalOrder", () => {
 
   test("true for a chapter that keeps only a chapter-wide number", () => {
     expect(usesFraternalOrder([], [member("A", null, 12)])).toBe(true);
+  });
+});
+
+describe("fraternalRank (#6529)", () => {
+  function ranked(
+    user_id: string,
+    pledge_class_id: string | null,
+    order_number: number | null,
+    is_alumni = false,
+  ) {
+    return {
+      user_id,
+      display_name: user_id,
+      pledge_class_id,
+      order_number,
+      is_alumni,
+    };
+  }
+
+  test("numbers actives 1..N across the whole chapter, oldest class first", () => {
+    const ranks = fraternalRank(
+      [
+        ranked("Beta 1", "beta", 1),
+        ranked("Alpha 2", "alpha", 2),
+        ranked("Alpha 1", "alpha", 1),
+        ranked("Beta 2", "beta", 2),
+      ],
+      CLASSES,
+    );
+    expect([...ranks]).toEqual([
+      ["Alpha 1", 1],
+      ["Alpha 2", 2],
+      ["Beta 1", 3],
+      ["Beta 2", 4],
+    ]);
+  });
+
+  test("alumni hold no place, and the places close up behind them", () => {
+    const ranks = fraternalRank(
+      [
+        ranked("Alpha 1", "alpha", 1, true),
+        ranked("Alpha 2", "alpha", 2),
+        ranked("Beta 1", "beta", 1),
+      ],
+      CLASSES,
+    );
+    expect(ranks.has("Alpha 1")).toBe(false);
+    expect(ranks.get("Alpha 2")).toBe(1);
+    expect(ranks.get("Beta 1")).toBe(2);
+  });
+
+  test("no class, or a class the list no longer holds, has no place", () => {
+    const ranks = fraternalRank(
+      [
+        ranked("No class", null, 1),
+        ranked("Deleted class", "gamma", 1),
+        ranked("Alpha 1", "alpha", 1),
+      ],
+      CLASSES,
+    );
+    expect([...ranks]).toEqual([["Alpha 1", 1]]);
+  });
+
+  test("a shared number in one class is placed by name; no place is shared", () => {
+    const ranks = fraternalRank(
+      [
+        ranked("Zed", "alpha", 1),
+        ranked("Abe", "alpha", 1),
+        ranked("Unnumbered", "alpha", null),
+      ],
+      CLASSES,
+    );
+    expect([...ranks]).toEqual([
+      ["Abe", 1],
+      ["Zed", 2],
+      ["Unnumbered", 3],
+    ]);
+  });
+
+  test("a member without a user id is skipped", () => {
+    expect(
+      fraternalRank(
+        [{ display_name: "x", pledge_class_id: "alpha", order_number: 1 }],
+        CLASSES,
+      ).size,
+    ).toBe(0);
   });
 });

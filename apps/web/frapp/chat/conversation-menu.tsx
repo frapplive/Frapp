@@ -6,11 +6,13 @@ import {
   ListStart,
   ListX,
   LogOut,
+  PenLine,
   Pin,
   SlidersHorizontal,
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useNameConversationForm } from "@repo/hooks";
 import type { NotificationLevelOption } from "@repo/hooks/channel-notification-level";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
@@ -26,6 +28,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 
 const LEVEL_ICONS: Record<ChannelNotificationPick, ReactNode> = {
@@ -51,6 +54,8 @@ export type ConversationMenuInput = {
   /** Pinned to the top of the member's list, `null` until their pins are read. */
   pinnedToTop: boolean | null;
   on: {
+    /** A group's first row: opens {@link NameConversationDialog}. */
+    name: () => void;
     people: () => void;
     pinned: () => void;
     notify: (level: ChannelNotificationPick) => void;
@@ -62,19 +67,26 @@ export type ConversationMenuInput = {
 
 /**
  * A direct conversation's own menu (R15Messages, "A group conversation"; a
- * one-to-one's is R6DMs' three dots): its people, its pinned messages, how
+ * one-to-one's is R6DMs' three dots): a group's name, its people, its
+ * pinned messages, how
  * it notifies you with what that is now, whether it sits at the top of your
  * list, then the way out under a line. A group is left, in red, because
  * nobody can be added back; a one-to-one is only hidden from your own list.
  *
- * The board's first row, "Name the conversation", isn't here yet. The API
- * for it is `PUT /v1/channels/{id}/name` (#6449: any member of the group;
- * null clears the name); the row is the Messages step's to add (#6450).
+ * A group's first row is "Name the conversation" (#7220), as iMessage and
+ * WhatsApp put a group's name first in its info. Any member of the group
+ * may (`PUT /v1/channels/{id}/name`). A one-to-one has no name of its own:
+ * each side reads the other's, so its menu has no such row.
  */
 export function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
   const { group, notify, on } = input;
   const rows: MenuEntry[] = [];
   if (group) {
+    rows.push({
+      label: CONVERSATION_MENU_WORDS.name,
+      icon: <PenLine />,
+      onSelect: on.name,
+    });
     rows.push({
       label: CONVERSATION_MENU_WORDS.people,
       icon: <Users />,
@@ -183,5 +195,99 @@ export function LeaveConversationDialog({
         </>
       }
     />
+  );
+}
+
+/**
+ * Names a group conversation, or takes its name off (#7220). It opens on the
+ * group's name, or empty for a group named for its people; Save stays off
+ * until there is a new name of 1 to 100 characters, and "Remove name" shows
+ * only when the group has a name of its own. The answer goes straight into
+ * this client's channel caches (`useNameGroupConversation`), so the header
+ * and the list change at once; nothing is pushed to the others, who see the
+ * name on their next read of the list.
+ */
+export function NameConversationDialog({
+  open,
+  channelId,
+  name,
+  onClose,
+}: {
+  open: boolean;
+  channelId: string;
+  /** The group's stored name: `group-dm-…` when it has none. */
+  name: string;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => (next ? undefined : onClose())}
+      title={CONVERSATION_MENU_WORDS.nameTitle}
+      line={CONVERSATION_MENU_WORDS.nameLine}
+    >
+      {/* Mounted while open, so each opening starts on the name it has now. */}
+      {open ? (
+        <NameConversationForm
+          channelId={channelId}
+          name={name}
+          onClose={onClose}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function NameConversationForm({
+  channelId,
+  name,
+  onClose,
+}: {
+  channelId: string;
+  name: string;
+  onClose: () => void;
+}) {
+  const form = useNameConversationForm({ channelId, name, onDone: onClose });
+  return (
+    <form
+      className="fr:flex fr:flex-col fr:gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        form.save();
+      }}
+    >
+      <Field label={CONVERSATION_MENU_WORDS.nameField} error={form.problem}>
+        <TextField
+          size="base"
+          value={form.draft}
+          placeholder={CONVERSATION_MENU_WORDS.namePlaceholder}
+          autoFocus
+          onChange={(event) => form.setDraft(event.target.value)}
+        />
+      </Field>
+      <div className="fr:flex fr:items-center fr:gap-2">
+        {form.canRemove ? (
+          <Button
+            variant="quiet"
+            pending={form.sending === "remove"}
+            onClick={form.remove}
+          >
+            {CONVERSATION_MENU_WORDS.nameRemove}
+          </Button>
+        ) : null}
+        <span className="fr:flex-1" />
+        <Button variant="quiet" onClick={onClose}>
+          {CONTROL_WORDS.cancel}
+        </Button>
+        <Button
+          type="submit"
+          variant="main"
+          unmet={form.unmet}
+          pending={form.sending === "save"}
+        >
+          {CONVERSATION_MENU_WORDS.nameSave}
+        </Button>
+      </div>
+    </form>
   );
 }

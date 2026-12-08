@@ -20,6 +20,7 @@ import {
   NEW_FRAPP_ROUTES,
   NEW_ADDRESS_ROUTES,
   PREVIEW_ONLY_ROUTES,
+  PUBLIC_ROUTES,
   RETURN_ADDRESS_PARAMS,
   currentAppAddress,
   currentAppPathFor,
@@ -54,7 +55,8 @@ describe("new Frapp preview routing", () => {
     ]);
     // The component gallery (#6445): no page of today's app sits at this
     // address, so it has no parameters to leave to one.
-    expect(newFrappRewrites().slice(-2)).toEqual([
+    const members = newFrappRewrites().slice(0, NEW_FRAPP_ROUTES.length * 2);
+    expect(members.slice(-2)).toEqual([
       {
         source: "/gallery",
         has: on,
@@ -73,11 +75,14 @@ describe("new Frapp preview routing", () => {
   // The shell (#6447): every row of the new sidebar and every menu of it
   // opens a page of the new tree, so each of those addresses is served from
   // /x with the switch on, by the same two rules.
-  it.each(NEW_FRAPP_ROUTES)("serves %s from /x by both rules", (route) => {
-    const sources = newFrappRewrites().map((rule) => rule.source);
-    expect(sources).toContain(route);
-    expect(sources).toContain(`${route}/:path+`);
-  });
+  it.each([...NEW_FRAPP_ROUTES, ...PUBLIC_ROUTES])(
+    "serves %s from /x by both rules",
+    (route) => {
+      const sources = newFrappRewrites().map((rule) => rule.source);
+      expect(sources).toContain(route);
+      expect(sources).toContain(`${route}/:path+`);
+    },
+  );
 
   // What Next's own router does with the rules, not what the rules look like:
   // `/messages/:path*` read as "everything under it" and still took every
@@ -117,6 +122,11 @@ describe("new Frapp preview routing", () => {
       // A page of Settings with its own address (#6720).
       ["/settings/appearance", "/x/settings/appearance"],
       ["/whats-new", "/x/whats-new"],
+      // Recruitment's public pages (3G9, #7422), signed out or in.
+      ["/f/sigma-spring", "/x/f/sigma-spring"],
+      ["/f/sigma-spring?src=quad", "/x/f/sigma-spring"],
+      ["/withdraw", "/x/withdraw"],
+      ["/recruitment/confirm", "/x/recruitment/confirm"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -162,15 +172,21 @@ describe("new Frapp preview routing", () => {
 
     // `/gallery` has no page in today's app, so "stays" there is a 404: the
     // gallery is preview only.
-    it.each(["/messages", "/messages/a", "/messages?channel=x", "/gallery"])(
-      "without the cookie, %s stays on today's page",
-      (address) => {
-        expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
-        expect(
-          servedFrom(newFrappRewrites(), address, `${NEW_FRAPP_COOKIE}=0`),
-        ).toBeNull();
-      },
-    );
+    it.each([
+      "/messages",
+      "/messages/a",
+      "/messages?channel=x",
+      "/gallery",
+      // Every real prospect keeps today's public pages until the flip.
+      "/f/sigma-spring",
+      "/withdraw",
+      "/recruitment/confirm",
+    ])("without the cookie, %s stays on today's page", (address) => {
+      expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
+      expect(
+        servedFrom(newFrappRewrites(), address, `${NEW_FRAPP_COOKIE}=0`),
+      ).toBeNull();
+    });
 
     it.each([
       ["/x", "/"],
@@ -285,6 +301,12 @@ describe("new Frapp preview routing", () => {
     ]).toEqual([...RETURN_ADDRESS_PARAMS["/chat"]]);
   });
 
+  it("keeps the public pages apart from the member's pages", () => {
+    for (const route of PUBLIC_ROUTES) {
+      expect(NEW_FRAPP_ROUTES).not.toContain(route);
+    }
+  });
+
   it("keeps only addresses the new app serves", () => {
     for (const route of Object.keys(LEGACY_ADDRESS_PARAMS)) {
       expect(NEW_FRAPP_ROUTES).toContain(route);
@@ -395,6 +417,14 @@ describe("leaving the preview", () => {
     expect(currentAppPathFor("/x/settings/appearance")).toBe("/preferences");
     expect(currentAppPathFor("/settings/appearance")).toBe("/preferences");
     expect(currentAppPathFor("/x/settings")).toBe("/settings");
+    // Settings' window (#6456): User's pages land on today's own settings,
+    // Chapter's on today's Chapter settings.
+    expect(currentAppPathFor("/x/settings/notifications")).toBe("/preferences");
+    expect(currentAppPathFor("/x/settings/chapter")).toBe("/settings");
+    expect(currentAppPathFor("/settings/chapter/points")).toBe("/settings");
+    expect(currentAppPathFor("/x/settings/chapter/points/more")).toBe(
+      "/settings/chapter/points/more",
+    );
     // A name every object has is not a page.
     expect(currentAppPathFor("/constructor")).toBe("/constructor");
   });

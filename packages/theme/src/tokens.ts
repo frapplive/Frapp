@@ -374,6 +374,13 @@ export const size = {
   askColumn: 620,
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
+  /**
+   * The Settings window (R12You): its list of pages beside the page, and
+   * the widest the page's groups grow, so a row's value stays near its
+   * label on a wide window.
+   */
+  settingsList: 296,
+  settingsPage: 788,
 
   /**
    * The phone's one left edge (Paul, 2026-12-03, #6706): the screen's
