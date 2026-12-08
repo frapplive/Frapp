@@ -3,20 +3,24 @@ import { statusOf } from "@repo/api-sdk";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { AppState } from "react-native";
-import { useUpdateTaskStatus, type TaskStatus } from "@repo/hooks";
+import {
+  useUpdateTaskStatus,
+  type TaskStatus,
+  checkboxSequence,
+  taskProofRefusal,
+} from "@repo/hooks";
 import { UNDO_WINDOW_MS } from "@/components/tasks/undo-bar";
 import {
   MARK_DONE_ALREADY_DONE,
   MarkDoneSheet,
   type CompletionProof,
 } from "@/components/tasks/mark-done-sheet";
-import { rowIsSentBack, type TaskRowModel } from "@/lib/tasks/board";
-import { checkboxSequence } from "@/lib/tasks/transitions";
 import {
-  taskProofRefusal,
-  taskStatusGateRefusal,
-} from "@/lib/tasks/status-refusal";
-import { markDoneAsks } from "@/lib/tasks/task-photos";
+  rowIsSentBack,
+  type TaskRowModel,
+  markDoneAsks,
+} from "@repo/hooks/task-page";
+import { taskStatusGateRefusal } from "@/lib/tasks/status-refusal";
 import { successHaptic } from "@/lib/haptics";
 
 /**
@@ -296,7 +300,6 @@ export function useTaskToggle(
     [findRow, marking],
   );
   const closeMarking = useCallback(() => setMarking(null), []);
-
 
   return {
     pendingId,

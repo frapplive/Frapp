@@ -203,8 +203,8 @@ the new tree is checked like any other file, because a shipped file can import i
   `hooks/`, everything under `app/` outside a `(frapp)` group, and the root `tailwind.config.*`.
 - Phone: `components/`, everything under `app/` outside a `(frapp)` group, and the look modules in
   `lib/`: `theme`, `navigation-theme`, `glass-paint`, `surfaces`, `chapter-branding`,
-  `activity/badge-hue`, `tasks/status-hue` and `onboarding/step-fade`. Each holds or hands out the
-  legacy theme's colours, sizes or motion.
+  `status-tone-hue` and `onboarding/step-fade`. Each holds or hands out the legacy theme's colours,
+  sizes or motion.
 - Both: all of `@repo/theme`, except `src/tokens.ts` and `src/frapp.css`, the new tree's tokens and the
   stylesheet generated from them ([#6444](https://github.com/frapplive/Frapp/issues/6444)). Another
   module of that package crosses only by being added to that list on purpose.
@@ -528,10 +528,11 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005) and 3A7 its Take / Edit
-attendance (`/x/attendance`, #7006), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), and 3F1 (#6456) your Settings
-and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at `/x/settings-page?page=<id>`);
-every other page (the four places behind the chapter's page but Chapter settings,
+(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
+attendance (`/x/attendance`, #7006) and 3A8 a task's page (`/x/task`, #7007), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), and 3F1 (#6456) your
+Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
+`/x/settings-page?page=<id>`); every other page (the four places behind the chapter's page but
+Chapter settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
@@ -554,7 +555,9 @@ place. Where each thing opens is one table,
 message's words there opens `/x/channel` on it, at the message it names (`frapp/chat/message-jump.ts`,
 #6993, by web's jump rules in `@repo/chat-core/jump`). An event's link or mention (a chat card's
 Open event, a record pill, `/events?event=…`) opens `/x/event` on it, except one for its editor, a
-day or the hours, which the new screen doesn't have yet (#7005). Every other link leaves the app as it does today, a web page
+day or the hours, which the new screen doesn't have yet (#7005). A task's link or mention (a chat
+card's Open task, a record pill, Activity's `?task=`, `?review=` or `?extension=`, `/events?task=…`)
+opens `/x/task` on it (#7007). Every other link leaves the app as it does today, a web page
 to the in-app browser and a `mailto:` to the mail app, a dashboard page included, until what it
 names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 and 4e).
 
@@ -594,11 +597,19 @@ Known limits until Stage 1:
   notification that names a message, a thread reply's among them, open the new chat at it), and
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
-  event's page and its Ask to be excused), and `day` on `/events` since 2026-12-08 (#7002: the new
+  event's page and its Ask to be excused), `day` on `/events` since 2026-12-08 (#7002: the new
   Calendar lands on that day in Schedule), `tab` and `part` on `/events` since 3B2 and 3B4 (#7280,
   #7287: a posted meeting's tab and a part of its minutes), `minutes` on `/events` since 3B6
-  (#7288: the one-page minutes editor), and `attend` on `/events` since 3A7 (#7006: Take / Edit
-  attendance over the event's page); the hours, an edit and a new event stay on today's page.
+  (#7288: the one-page minutes editor), `attend` on `/events` since 3A7 (#7006: Take / Edit
+  attendance over the event's page), `task` since 3A8 (#7007: a task's page), and `view` and
+  `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows); the hours, an edit and a new
+  event stay on today's page. Today's Activity, whose tasks Calendar now holds, is redirected rather
+  than served: with the switch on, `/activity?task=` (and `?review=`, `?extension=`) goes to
+  `/events?task=`, Everyone's and a group's (`?view=`, `?group=`) to
+  `/events?view=tasks&whose=chapter`, and bare `/activity` to `/events?view=tasks`, while a posting,
+  a feed item and New task (`?posting=`, `?item=`, `?new=1`) stay on Activity; without it, or marked
+  for today's app, `/events?task=` and `/events?view=tasks` go back to Activity
+  (`movedActivityRedirects`).
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,

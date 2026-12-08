@@ -607,7 +607,7 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
       />,
     );
     const pill = screen.getByRole("link", { name: /Ride list for formal/ });
-    expect(pill).toHaveAttribute("href", `/activity?task=${RIDE}`);
+    expect(pill).toHaveAttribute("href", `/events?task=${RIDE}`);
     expect(pill.textContent).toBe("Ride list for formal\u00a0· Cole\u00a0Hartman");
   });
 

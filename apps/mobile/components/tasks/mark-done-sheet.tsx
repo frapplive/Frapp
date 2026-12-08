@@ -2,7 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { TASK_ACTION_LABELS, useRequestTaskPhotoUploadUrl } from "@repo/hooks";
+import {
+  TASK_ACTION_LABELS,
+  useRequestTaskPhotoUploadUrl,
+  taskProofRefusal,
+} from "@repo/hooks";
 import {
   TASK_COMPLETION_NOTE_MAX,
   TASK_PROOF_LINK_MAX,
@@ -37,10 +41,7 @@ import {
   TASK_PHOTO_GATE_COPY,
   type PendingTaskPhoto,
 } from "@/lib/tasks/task-photos";
-import {
-  taskProofRefusal,
-  taskStatusGateRefusal,
-} from "@/lib/tasks/status-refusal";
+import { taskStatusGateRefusal } from "@/lib/tasks/status-refusal";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
 

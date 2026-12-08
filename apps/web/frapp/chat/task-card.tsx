@@ -21,7 +21,7 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { can, CHAT_CARD_WORDS, isModuleEnabled } from "@repo/validation";
-import { tasksTaskLink } from "@/lib/tasks/task-links";
+import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
@@ -212,7 +212,7 @@ export function TaskCard({
           </Button>
         ) : null}
         {onPage ? (
-          <CardLink href={tasksTaskLink(payload.task_id)}>
+          <CardLink href={taskPagePath(payload.task_id)}>
             {CHAT_CARD_WORDS.openTask}
           </CardLink>
         ) : null}

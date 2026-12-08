@@ -1,13 +1,15 @@
 /**
  * Up for grabs, a card on the phone's Activity (Paul, 2026-11-18, the Tasks
  * overhaul § 3): open tasks a member in the right set may claim, often for
- * points; the Tasks screen's head until #5948. Pure, so the card only composes; the reads and the optimistic
- * claim live in `@repo/hooks` (`use-open-tasks.ts`).
+ * points; the Tasks screen's head until #5948. The lines it and a posting's
+ * screen say, pure, so the surfaces only compose; the reads and the
+ * optimistic claim are `use-open-tasks.ts`. Imported by path
+ * (`@repo/hooks/open-task-lines`), not through the package's index.
  */
 
 import { statusOf } from "@repo/api-sdk";
 import { formatDueLabel, formatPoints } from "@repo/formatting";
-import type { OpenTask } from "@repo/hooks";
+import type { OpenTask } from "./use-open-tasks";
 import { openTaskScopeLabel, TASK_AUDIENCE_COPY } from "@repo/validation";
 
 /**

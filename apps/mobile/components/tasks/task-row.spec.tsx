@@ -22,7 +22,7 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 import { TaskRow } from "./task-row";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 
 /**
  * These pin the four rules that are cheapest to break by copying a neighbouring

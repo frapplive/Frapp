@@ -13,8 +13,11 @@ import {
   webAddressRow,
 } from "@repo/validation/web-addresses";
 import {
+  ACTIVITY_KEPT_PARAMS,
+  CHAPTER_TASK_PARAMS,
   CURRENT_APP_PARAM,
   LEARNED_ADDRESS_PARAMS,
+  MOVED_TASK_PARAMS,
   LEGACY_ADDRESS_PARAMS,
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
@@ -248,7 +251,18 @@ describe("new Frapp preview routing", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
       "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
-      "/events": ["event", "excuse", "day", "tab", "part", "minutes", "attend"],
+      "/events": [
+        "event",
+        "excuse",
+        "day",
+        "tab",
+        "part",
+        "minutes",
+        "attend",
+        "task",
+        "view",
+        "whose",
+      ],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
@@ -316,8 +330,13 @@ describe("new Frapp preview routing", () => {
   });
 
   it("sends /x back to the real URL without the cookie", () => {
-    // After the redirects for addresses only the new app has.
-    const own = Object.keys(NEW_ADDRESS_ROUTES).length * 3;
+    // After Activity's moved addresses and the redirects for addresses only
+    // the new app has.
+    const own =
+      MOVED_TASK_PARAMS.length +
+      CHAPTER_TASK_PARAMS.length +
+      5 +
+      Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
         source: "/x",
@@ -400,6 +419,133 @@ function servedFrom(
   }
   return null;
 }
+
+/**
+ * The whole address a redirect sends `address` to, its query included, as
+ * Next's router builds it: the source's query rides along.
+ */
+function redirectedTo(address: string, cookie: string): string | null {
+  const url = new URL(address, "http://frapp.test");
+  const query = Object.fromEntries(url.searchParams);
+  const request = { headers: { cookie } } as Parameters<typeof matchHas>[0];
+  for (const rule of newFrappRedirects() as readonly Rule[]) {
+    const params = getPathMatch(rule.source, {
+      strict: true,
+      removeUnnamedParams: true,
+    })(url.pathname);
+    if (!params) continue;
+    const matched = matchHas(
+      request,
+      query,
+      rule.has as RouteHas | undefined,
+      rule.missing as RouteHas | undefined,
+    );
+    if (!matched) continue;
+    const { parsedDestination } = prepareDestination({
+      appendParamsToQuery: false,
+      destination: rule.destination,
+      params: { ...params, ...matched },
+      query,
+    });
+    const search = new URLSearchParams(
+      parsedDestination.query as Record<string, string>,
+    );
+    return `${parsedDestination.pathname}?${search}`;
+  }
+  return null;
+}
+
+// Today's Activity, whose tasks Calendar now holds (#7004, #7007).
+describe("Activity's addresses in the new Calendar", () => {
+  const ON = `${NEW_FRAPP_COOKIE}=1`;
+
+  it("names only Activity's own parameters", () => {
+    for (const key of [
+      ...MOVED_TASK_PARAMS,
+      ...CHAPTER_TASK_PARAMS,
+      ...ACTIVITY_KEPT_PARAMS.filter((key) => key !== "new"),
+    ]) {
+      expect(Object.values(WEB_ADDRESS_PARAMS.activity)).toContain(key);
+    }
+    expect(ACTIVITY_KEPT_PARAMS).toContain(ONE_SHOT_ADDRESS_PARAMS.new);
+    expect(WEB_ADDRESS_PARAMS.events.task).toBe("task");
+    expect(WEB_ADDRESS_PARAMS.events.view).toBe("view");
+  });
+
+  it.each([
+    ["/activity?task=t1", "/events"],
+    ["/activity?review=t1", "/events"],
+    ["/activity?extension=t1", "/events"],
+  ])("with the cookie on, %s opens the task's page", (address, path) => {
+    const sent = redirectedTo(address, ON);
+    expect(sent).not.toBeNull();
+    const url = new URL(sent!, "http://frapp.test");
+    expect(url.pathname).toBe(path);
+    expect(url.searchParams.get("task")).toBe("t1");
+    // And the new Calendar serves it, not today's Events.
+    expect(servedFrom(newFrappRewrites(), sent!, ON)).toBe("/x/events");
+  });
+
+  it.each([
+    ["/activity", null],
+    ["/activity?view=everyone", "chapter"],
+    ["/activity?group=g1", "chapter"],
+  ])(
+    "with the cookie on, %s opens Calendar's Tasks view (whose: %s)",
+    (address, whose) => {
+      const sent = new URL(redirectedTo(address, ON)!, "http://frapp.test");
+      expect(sent.pathname).toBe("/events");
+      expect(sent.searchParams.get("view")).toBe("tasks");
+      expect(sent.searchParams.get("whose")).toBe(whose);
+      expect(
+        servedFrom(newFrappRewrites(), `${sent.pathname}${sent.search}`, ON),
+      ).toBe("/x/events");
+    },
+  );
+
+  it.each([
+    ["/activity?posting=p1", ON],
+    ["/activity?item=i1", ON],
+    // New task: the new form is 3A9's, so today's Activity writes it.
+    ["/activity?new=1", ON],
+    [`/activity?task=t1&${CURRENT_APP_PARAM}=0`, ON],
+    ["/activity?task=t1", ""],
+    ["/activity", ""],
+  ])("%s stays on today's Activity (cookie %j)", (address, cookie) => {
+    expect(redirectedTo(address, cookie)).toBeNull();
+  });
+
+  it("sends a task's new address to Activity where today's app answers", () => {
+    const sent = new URL(
+      redirectedTo("/events?task=t1", "")!,
+      "http://frapp.test",
+    );
+    expect(sent.pathname).toBe("/activity");
+    expect(sent.searchParams.get("task")).toBe("t1");
+    expect(redirectedTo("/events?task=t1", ON)).toBeNull();
+  });
+
+  it("sends a task or the Tasks view marked for today's app to Activity", () => {
+    const task = new URL(
+      redirectedTo(`/events?task=t1&${CURRENT_APP_PARAM}=0`, ON)!,
+      "http://frapp.test",
+    );
+    expect(task.pathname).toBe("/activity");
+    expect(task.searchParams.get("task")).toBe("t1");
+    // And Activity, marked so, stays on today's page.
+    expect(redirectedTo(`${task.pathname}${task.search}`, ON)).toBeNull();
+    for (const cookie of ["", ON]) {
+      const view = redirectedTo(
+        cookie
+          ? `/events?view=tasks&${CURRENT_APP_PARAM}=0`
+          : "/events?view=tasks",
+        cookie,
+      );
+      expect(new URL(view!, "http://frapp.test").pathname).toBe("/activity");
+    }
+    expect(redirectedTo("/events?view=tasks", ON)).toBeNull();
+  });
+});
 
 describe("leaving the preview", () => {
   it("lands on the same address, or the front door from a page today's app lacks", () => {

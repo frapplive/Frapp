@@ -51,9 +51,8 @@ import { openBodyLink } from "./open-link";
  * read is in. The assignee starts it and marks it done; an officer confirms
  * someone else's completion when it came with no proof. What takes more
  * than a tap (proof to add or to look at, a reason to send it back) opens
- * the task's page: the dashboard's, in the in-app browser (`openBodyLink`,
- * as `TaskPill` opens a task), since tasks have no screen in the new look
- * yet. Nothing is offered while Tasks is off for the chapter, and the
+ * the task's screen (`/x/task`, #7007, through `openBodyLink`, as
+ * `TaskPill` opens a task). Nothing is offered while Tasks is off for the chapter, and the
  * buttons wait for a sent message, the chapter, its subscription (task
  * changes are a paid feature, #841) and a connection.
  */

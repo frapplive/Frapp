@@ -12,7 +12,7 @@ import {
 } from "@repo/hooks";
 import { localIsoDate } from "@repo/formatting";
 import { eventWebHref } from "@repo/validation";
-import { tasksTaskLink } from "@/lib/tasks/task-links";
+import { taskPagePath } from "../tasks/task-paths";
 import { Chip } from "../ui/chip";
 import {
   DayGroup,
@@ -92,7 +92,7 @@ export function ScheduleView({
           lead={<TaskCircle overdue={row.task.state === "overdue"} />}
           title={row.task.title}
           meta={row.meta}
-          href={taskId ? tasksTaskLink(taskId) : undefined}
+          href={taskId ? taskPagePath(taskId) : undefined}
         />
       );
     }

@@ -8,7 +8,7 @@ import {
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { TASK_AUDIENCE_COPY, type OpenTaskWhoEdit } from "@repo/validation";
-import { claimLost } from "@/lib/tasks/open-tasks";
+import { claimLost } from "@repo/hooks/open-task-lines";
 
 const POSTING_FAILED = "That didn't go through. Try again.";
 

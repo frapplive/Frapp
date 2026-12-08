@@ -1,8 +1,4 @@
-import {
-  MAX_UPLOAD_LABEL,
-  TASK_PHOTOS_MAX,
-  type TaskProofKind,
-} from "@repo/validation";
+import { MAX_UPLOAD_LABEL, TASK_PHOTOS_MAX } from "@repo/validation";
 import {
   pickImages,
   type ImagesPickResult,
@@ -21,7 +17,7 @@ import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
  * from the library (several at once, up to what's left under
  * `TASK_PHOTOS_MAX`), gate each on the `task_photo` kind, and upload only on
  * the write that attaches them, so a photo dropped before Save leaves nothing
- * in the bucket. Web's twin is `apps/web/components/tasks/task-photo.tsx`,
+ * in the bucket. Web's twin is `packages/hooks/src/task-photo-upload.ts`,
  * whose words these match.
  */
 
@@ -110,27 +106,4 @@ export async function uploadTaskPhotos(
     photos: done,
     paths: done.map((photo) => photo.storagePath!),
   };
-}
-
-/** The task fields Mark done reads. */
-export interface MarkDoneTask {
-  proofKind: TaskProofKind;
-  /** It waits on its assignee after a send-back (Needs changes). */
-  sentBack: boolean;
-}
-
-/**
- * Whether Mark done opens its sheet first (#4635): the task asks for a photo
- * or a link, or an officer sent it back and it needs something new. Any other
- * task is marked done at once, as before.
- */
-export function markDoneAsks(task: MarkDoneTask): boolean {
-  return task.proofKind !== "none" || task.sentBack;
-}
-
-/** Mark done's label: "Mark done with a photo" on a task that asks for one. */
-export function markDoneLabel(base: string, proofKind: TaskProofKind): string {
-  if (proofKind === "photo") return `${base} with a photo`;
-  if (proofKind === "link") return `${base} with a link`;
-  return base;
 }

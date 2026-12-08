@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OpenTask } from "@repo/hooks";
+import type { OpenTask } from "./use-open-tasks";
 import {
   claimedLine,
   claimedTaskId,
@@ -7,7 +7,7 @@ import {
   openTaskLine,
   openTaskWho,
   selectOpenTasks,
-} from "./open-tasks";
+} from "./open-task-lines";
 
 /** Up for grabs on the Tasks screen (tasks.md § Up for grabs), apart from it. */
 const NOW = new Date(2026, 10, 18, 9, 0); // Wednesday, November 18

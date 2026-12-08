@@ -1,5 +1,5 @@
 import { dueEntryFields, dueTimePassed } from "@repo/formatting";
-import type { LiveTask, TaskEdit } from "@repo/hooks";
+import type { TaskEdit } from "@repo/hooks";
 import {
   TASK_REPEAT_NEEDS_DUE_DATE,
   TASK_TITLE_MAX_LENGTH,
@@ -15,7 +15,7 @@ import {
   sameFrappLinks,
 } from "@repo/validation";
 import { parsePointReward, storedDueOf, TASK_FORM_COPY } from "./create-task";
-import type { TaskRowModel } from "./board";
+import type { TaskRowModel } from "@repo/hooks/task-page";
 
 /**
  * The task screen's in-place edit (#5514), kept here where it is unit-tested
@@ -377,45 +377,4 @@ export function rowAfter(row: TaskRowModel, body: TaskEdit): TaskRowModel {
 /** The task's reference photos, the ones an edit keeps or removes. */
 export function referencePhotos(row: TaskRowModel): TaskRowModel["photos"] {
   return row.photos.filter((photo) => photo.kind === "reference");
-}
-
-/** What decides whether a task can be edited, from a row or a card's read. */
-export interface TaskEditFacts {
-  pointsAwarded: boolean;
-  confirmedAt: string | null;
-  assigneeId: string | null;
-}
-
-export function editFactsOfRow(row: TaskRowModel): TaskEditFacts {
-  return {
-    pointsAwarded: row.pointsAwarded,
-    confirmedAt: row.confirmedAt,
-    assigneeId: row.assigneeId,
-  };
-}
-
-/** A chat card's live task, as `taskEditable` reads it. */
-export function editFactsOfLive(live: LiveTask): TaskEditFacts {
-  return {
-    pointsAwarded: live.points_awarded,
-    confirmedAt: live.confirmed_at,
-    assigneeId: live.assignee_id ?? null,
-  };
-}
-
-/**
- * Who may edit a task in place (#5514), the task screen's rule and the chat
- * card's Edit gate alike, so the card never opens an edit the screen won't
- * draw: a `tasks:manage` holder, until the task is confirmed (paid, or
- * signed off), with an assignee (a task up for grabs has no assignee yet).
- * A task with no due date (#5761) is editable too: its Due field says so and
- * can give it one. The API refuses an edit once confirmed.
- */
-export function taskEditable(task: TaskEditFacts, canManage: boolean): boolean {
-  return (
-    canManage &&
-    !task.pointsAwarded &&
-    task.confirmedAt === null &&
-    task.assigneeId !== null
-  );
 }

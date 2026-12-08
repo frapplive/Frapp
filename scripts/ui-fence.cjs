@@ -52,8 +52,7 @@ const PHONE_LOOK_MODULES = [
   "glass-paint",
   "surfaces",
   "chapter-branding",
-  "activity/badge-hue",
-  "tasks/status-hue",
+  "status-tone-hue",
   "onboarding/step-fade",
 ];
 

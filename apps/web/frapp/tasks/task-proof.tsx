@@ -1,0 +1,235 @@
+"use client";
+
+import { ImagePlus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTaskPhotoUrl, type LiveTaskPhoto } from "@repo/hooks";
+import { taskPhotosProblem } from "@repo/hooks/task-photo-upload";
+import {
+  TASK_PAGE_WORDS,
+  type TaskPageHandedIn,
+} from "@repo/hooks/use-task-page";
+import {
+  acceptAttribute,
+  LINK_NOT_WORKING_CAPTION,
+  TASK_COMPLETION_NOTE_MAX,
+  TASK_PHOTOS_MAX,
+  type TaskProofKind,
+} from "@repo/validation";
+import { Button } from "../ui/button";
+import { Field, TextArea, TextField } from "../ui/field";
+import { cn } from "../ui/cn";
+import { IconButton } from "../ui/icon-button";
+
+/** What the assignee has put together for Mark done, before it sends. */
+export interface ProofDraft {
+  link: string;
+  note: string;
+  photos: File[];
+}
+
+export const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
+
+const PHOTO_SIZE_CLASSES = {
+  thumb: "fr:size-control fr:rounded-tile",
+  large: "fr:size-photo fr:rounded-tile",
+} as const;
+
+/** One stored photo; a quiet block while its link loads. */
+export function TaskPhoto({
+  taskId,
+  photo,
+  size,
+}: {
+  taskId: string;
+  photo: LiveTaskPhoto;
+  size: "thumb" | "large";
+}) {
+  const url = useTaskPhotoUrl(taskId, photo);
+  const photoClass = PHOTO_SIZE_CLASSES[size];
+  if (!url.data) {
+    return (
+      <span
+        aria-hidden="true"
+        className={cn("fr:block fr:bg-fill-active", photoClass)}
+      />
+    );
+  }
+  return (
+    // A signed link on the storage origin, not a Next image asset.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url.data} alt="" className={cn("fr:object-cover", photoClass)} />
+  );
+}
+
+/**
+ * What was handed in (R3Phones' "Jordan Ellis marked this done"): who and
+ * when, the photos, the link and the note that came with it.
+ */
+export function HandedIn({
+  taskId,
+  handedIn,
+}: {
+  taskId: string;
+  handedIn: TaskPageHandedIn;
+}) {
+  return (
+    <section
+      aria-label={handedIn.line}
+      className="fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
+    >
+      <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+        {handedIn.line}
+      </p>
+      {handedIn.note ? (
+        <p className="fr:m-0 fr:text-label fr:text-text">“{handedIn.note}”</p>
+      ) : null}
+      {handedIn.link?.opens ? (
+        <a
+          href={handedIn.link.opens}
+          target="_blank"
+          rel="noreferrer"
+          className="fr:text-label fr:font-semibold fr:text-accent-text"
+        >
+          {handedIn.link.text}
+        </a>
+      ) : handedIn.link ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">
+          {handedIn.link.text} · {LINK_NOT_WORKING_CAPTION}
+        </p>
+      ) : null}
+      {handedIn.photos.length > 0 ? (
+        <div className="fr:flex fr:flex-wrap fr:gap-2">
+          {handedIn.photos.map((photo) => (
+            <TaskPhoto
+              key={photo.id}
+              taskId={taskId}
+              photo={photo}
+              size="large"
+            />
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** A picked photo's preview, freed when it goes. */
+function PickedPhoto({ file, onRemove }: { file: File; onRemove: () => void }) {
+  const url = useMemo(() => URL.createObjectURL(file), [file]);
+  useEffect(() => () => URL.revokeObjectURL(url), [url]);
+  return (
+    <div className="fr:relative">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local preview */}
+      <img
+        src={url}
+        alt={file.name}
+        className="fr:size-control-large fr:rounded-tile fr:object-cover"
+      />
+      <IconButton
+        label={TASK_PAGE_WORDS.removePhoto}
+        size="small"
+        className="fr:absolute fr:-top-2 fr:-right-2"
+        onClick={onRemove}
+      >
+        <X aria-hidden="true" />
+      </IconButton>
+    </div>
+  );
+}
+
+/**
+ * The proof Mark done waits for (R3Phones' "Proof · A link is needed"): a
+ * link, photos, and on a task sent back a reply to the officer. Only what
+ * the task asks for is drawn; Mark done says what is still missing.
+ */
+export function ProofFields({
+  proofKind,
+  sentBack,
+  draft,
+  onChange,
+}: {
+  proofKind: TaskProofKind;
+  sentBack: boolean;
+  draft: ProofDraft;
+  onChange: (draft: ProofDraft) => void;
+}) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
+  const asksLink = proofKind === "link" || sentBack;
+  const asksPhotos = proofKind === "photo" || sentBack;
+  if (!asksLink && !asksPhotos) return null;
+  const room = TASK_PHOTOS_MAX - draft.photos.length;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-3">
+      {asksLink ? (
+        <Field label={TASK_PAGE_WORDS.linkLabel}>
+          <TextField
+            type="url"
+            inputMode="url"
+            value={draft.link}
+            placeholder={TASK_PAGE_WORDS.linkPlaceholder}
+            onChange={(event) =>
+              onChange({ ...draft, link: event.target.value })
+            }
+          />
+        </Field>
+      ) : null}
+      {asksPhotos ? (
+        <div className="fr:flex fr:flex-col fr:gap-2">
+          <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-3">
+            {draft.photos.map((file, index) => (
+              <PickedPhoto
+                key={`${file.name}-${index}`}
+                file={file}
+                onRemove={() =>
+                  onChange({
+                    ...draft,
+                    photos: draft.photos.filter((_, at) => at !== index),
+                  })
+                }
+              />
+            ))}
+            {room > 0 ? (
+              <Button size="small" onClick={() => picker.current?.click()}>
+                <ImagePlus aria-hidden="true" />
+                {TASK_PAGE_WORDS.addPhotos}
+              </Button>
+            ) : null}
+          </div>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            accept={acceptAttribute("task_photo")}
+            onChange={(event) => {
+              const picked = Array.from(event.target.files ?? []);
+              event.target.value = "";
+              const next = [...draft.photos, ...picked];
+              const wrong = taskPhotosProblem(next);
+              setPickProblem(wrong);
+              if (!wrong) onChange({ ...draft, photos: next });
+            }}
+          />
+          {pickProblem ? (
+            <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+              {pickProblem}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+      {sentBack ? (
+        <Field label={TASK_PAGE_WORDS.replyLabel}>
+          <TextArea
+            value={draft.note}
+            placeholder={TASK_PAGE_WORDS.replyPlaceholder}
+            maxLength={TASK_COMPLETION_NOTE_MAX}
+            onChange={(event) =>
+              onChange({ ...draft, note: event.target.value })
+            }
+          />
+        </Field>
+      ) : null}
+    </section>
+  );
+}

@@ -6,8 +6,6 @@ import type { PickedImage } from "@/lib/chat/attachment-upload";
 import { MODULE_REFUSAL_COPY } from "@/lib/module-refusal";
 import {
   TASK_PHOTO_GATE_COPY,
-  markDoneAsks,
-  markDoneLabel,
   photoRoom,
   pickTaskPhotos,
   uploadTaskPhotos,
@@ -18,23 +16,6 @@ const image = (name: string): PickedImage => ({
   filename: name,
   contentType: "image/jpeg",
   byteSize: 1024,
-});
-
-describe("markDoneAsks (#4635)", () => {
-  it("opens the sheet for a Photo or Link task, or a sent-back one", () => {
-    expect(markDoneAsks({ proofKind: "none", sentBack: false })).toBe(false);
-    expect(markDoneAsks({ proofKind: "photo", sentBack: false })).toBe(true);
-    expect(markDoneAsks({ proofKind: "link", sentBack: false })).toBe(true);
-    expect(markDoneAsks({ proofKind: "none", sentBack: true })).toBe(true);
-  });
-});
-
-describe("markDoneLabel", () => {
-  it("names what the task asks for, in web's words", () => {
-    expect(markDoneLabel("Mark done", "none")).toBe("Mark done");
-    expect(markDoneLabel("Mark done", "photo")).toBe("Mark done with a photo");
-    expect(markDoneLabel("Mark done", "link")).toBe("Mark done with a link");
-  });
 });
 
 describe("photoRoom", () => {

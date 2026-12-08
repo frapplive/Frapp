@@ -98,6 +98,8 @@ export const SHELL_PATHS = {
   minutesPart: "/x/minutes-part",
   /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
   minutes: "/x/minutes",
+  /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
+  task: "/x/task",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
   attendance: "/x/attendance",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
@@ -210,6 +212,20 @@ export const MINUTES_ID_PARAM = "id";
  */
 export function minutesPath(meetingId: string): string {
   return `${SHELL_PATHS.minutes}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
+}
+
+/** The address's name for the view Calendar opens on (`view=tasks`). */
+export const CALENDAR_VIEW_PARAM = "view";
+
+/** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
+export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
+
+/** The address's name for the task a task's screen shows. */
+export const TASK_ID_PARAM = "id";
+
+/** The path of one task's screen, `/x/task?id=<id>` (#7007). */
+export function taskPath(taskId: string): string {
+  return `${SHELL_PATHS.task}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
 }
 
 /**
