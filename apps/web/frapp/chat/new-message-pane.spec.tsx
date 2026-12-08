@@ -161,6 +161,24 @@ describe("who a new message is to", () => {
     ]);
   });
 
+  it("draws a person's title under their name, and the name alone without one (#7220)", () => {
+    page.roster.data = Object.entries(NAMES).map(([user_id, display_name]) => ({
+      user_id,
+      display_name,
+      // Brandon has a title, Devin's is null, and the rest come from a
+      // roster kept from before the field existed.
+      ...(display_name === "Brandon Yee" ? { title: "Events Chair" } : {}),
+      ...(display_name === "Devin Okafor" ? { title: null } : {}),
+    }));
+    open();
+    expect(options()).toEqual([
+      "Brandon YeeEvents Chair",
+      "Devin Okafor",
+      "Ravi Shah",
+      "Sam Whitlock",
+    ]);
+  });
+
   it("finds the conversation you already have first, then the people", async () => {
     open();
     await userEvent.type(to(), "sa");

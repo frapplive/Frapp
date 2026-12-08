@@ -126,7 +126,11 @@ import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import { CreatePane } from "./create-pane";
-import { conversationMenu, LeaveConversationDialog } from "./conversation-menu";
+import {
+  conversationMenu,
+  LeaveConversationDialog,
+  NameConversationDialog,
+} from "./conversation-menu";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
@@ -427,6 +431,7 @@ export function Conversation({
   }).mutate;
   const leave = useLeaveChannel().mutate;
   const [leaving, setLeaving] = useState(false);
+  const [naming, setNaming] = useState(false);
   const group = channel.type === "GROUP_DM";
   const leaveNow = () =>
     leave(channelId, {
@@ -944,6 +949,14 @@ export function Conversation({
         onClose={() => setLeaving(false)}
         onConfirm={leaveNow}
       />
+      {group ? (
+        <NameConversationDialog
+          open={naming}
+          channelId={channelId}
+          name={channel.name}
+          onClose={() => setNaming(false)}
+        />
+      ) : null}
       <MakeAlbumDialog
         channelId={channelId}
         burst={albumFrom}
@@ -1076,6 +1089,7 @@ export function Conversation({
                     notify,
                     pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
                     on: {
+                      name: () => setNaming(true),
                       people: showMembers,
                       // A row opens its pane; it never closes one.
                       pinned: () =>

@@ -48,6 +48,7 @@ export * from "./gone-record";
 export * from "./google-drive-line";
 export * from "./held-row-saves";
 export * from "./hide-conversation";
+export * from "./name-conversation";
 export * from "./invite-card";
 export * from "./invite-role-choices";
 export * from "./join-errors";
