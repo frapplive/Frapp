@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from "react";
 import { useTasks } from "@repo/hooks";
 import { records } from "@/lib/more/narrow";
-import { toTaskRow, type TaskRowModel } from "@/lib/tasks/board";
+import { toTaskRow, type TaskRowModel } from "@repo/hooks/task-page";
 
 /**
  * A task of the viewer's read (`GET /v1/tasks`) by id, as a row: the board's

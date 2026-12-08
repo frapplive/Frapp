@@ -19,10 +19,17 @@ import {
   useTask,
   useUpdateTaskStatus,
   viewerIsCardAssignee,
+  taskProofRefusal,
+  taskStatusTone,
 } from "@repo/hooks";
 import { can, isModuleEnabled } from "@repo/validation";
-import { taskStatusHue } from "@/lib/tasks/status-hue";
-import { editFactsOfLive, taskEditable } from "@/lib/tasks/task-edit";
+import { statusToneHue } from "@/lib/status-tone-hue";
+import {
+  editFactsOfLive,
+  taskEditable,
+  markDoneAsks,
+  markDoneLabel,
+} from "@repo/hooks/task-page";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import { MarkDoneSheet } from "@/components/tasks/mark-done-sheet";
 import {
@@ -34,10 +41,8 @@ import { TasksGlyph } from "@/components/tab-glyphs";
 import { StatusChip } from "@/components/status-chip";
 import {
   TASK_CONFIRM_FAILURE,
-  taskProofRefusal,
   taskStatusGateRefusal,
 } from "@/lib/tasks/status-refusal";
-import { markDoneAsks, markDoneLabel } from "@/lib/tasks/task-photos";
 import { useFrappTheme } from "@/lib/theme";
 import {
   CardActions,
@@ -189,7 +194,7 @@ export function TaskCard({
               live ? (
                 <StatusChip
                   label={taskStatusLabel(live)}
-                  hue={taskStatusHue(live, tokens)}
+                  hue={statusToneHue(taskStatusTone(live), tokens)}
                 />
               ) : null
             }

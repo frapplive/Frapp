@@ -720,7 +720,7 @@ describe("the task card", () => {
       screen
         .getByRole("link", { name: CHAT_CARD_WORDS.openTask })
         .getAttribute("href"),
-    ).toBe("/activity?task=t1");
+    ).toBe("/events?task=t1");
   });
 });
 

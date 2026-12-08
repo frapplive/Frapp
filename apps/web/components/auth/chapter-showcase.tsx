@@ -44,7 +44,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, CheckCircle2 } from "lucide-react";
-import { taskStatusLabel } from "@repo/hooks";
+import { taskStatusLabel, taskStatusTone } from "@repo/hooks";
 import type { TaskStatus } from "@repo/hooks";
 import {
   EventsGlyph,
@@ -56,7 +56,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { taskStatusKind } from "@/components/tasks/task-status";
 import {
   meterFillClassName,
   meterTrackDenseClassName,
@@ -262,7 +261,7 @@ function TaskCard({ t }: { t: number }) {
         {/* Keyed on the status so each change re-enters, which is the scene's one flourish. */}
         <Badge
           key={label}
-          variant={taskStatusKind({ status, points_awarded: confirmed })}
+          variant={taskStatusTone({ status, points_awarded: confirmed })}
           className="motion-safe:animate-count-up gap-1"
         >
           {confirmed ? <CheckCircle2 className="h-3.5 w-3.5" /> : null}

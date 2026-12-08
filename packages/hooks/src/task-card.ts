@@ -1,6 +1,10 @@
+import { codeOf, statusOf } from "@repo/api-sdk";
 import { formatDueLabel, formatDueOn, isDueOverdue } from "@repo/formatting";
 import {
+  copyForErrorCode,
   STATUS_LABELS,
+  TASK_PROOF_REQUIRED_CODE,
+  TASK_RESUBMIT_NEEDS_CHANGE_CODE,
   taskNeedsSignOff,
   taskSignedOffAutomatically,
   type TaskProofKind,
@@ -129,6 +133,50 @@ export function isSentBack(task: {
   return (
     !!task.sent_back_at && (task.stored_status ?? task.status) === "IN_PROGRESS"
   );
+}
+
+/**
+ * A task status's tone, named as web's `Badge` kinds so web hands it to its
+ * `Badge` as it is and the phone turns it into a status hue
+ * (`statusToneHue` in `apps/mobile/lib/status-tone-hue.ts`). A status
+ * colour, never the chapter accent (`components.md` §5).
+ */
+export type TaskStatusTone =
+  "outline" | "info" | "success" | "warning" | "destructive";
+
+/**
+ * The tone a task's status is drawn in, the same on every task surface of
+ * both apps (#4133):
+ *
+ * - sent back (Needs changes, #4635): warning, back with its assignee with
+ *   something to fix;
+ * - Overdue: destructive, the one a member has to act on;
+ * - Completed: success once the points are awarded, warning while it waits
+ *   on an officer's confirm, since nothing has been awarded yet;
+ * - In progress: info;
+ * - To do, or a status this build doesn't know: outline, quiet until someone
+ *   starts it.
+ *
+ * Pass `stored_status` and `sent_back_at` where the task carries them: without
+ * them a sent-back task reads as In progress.
+ */
+export function taskStatusTone(task: {
+  status: TaskStatus;
+  stored_status?: TaskStatus;
+  sent_back_at?: string | null;
+  points_awarded?: boolean | null;
+}): TaskStatusTone {
+  if (isSentBack(task)) return "warning";
+  switch (task.status) {
+    case "OVERDUE":
+      return "destructive";
+    case "COMPLETED":
+      return task.points_awarded ? "success" : "warning";
+    case "IN_PROGRESS":
+      return "info";
+    default:
+      return "outline";
+  }
 }
 
 /**
@@ -263,8 +311,8 @@ export function taskDueLine(
  *
  * Read against `TASK_STATUS_LABELS`, whose `Record<TaskStatus, …>` type makes
  * the compiler list every member, so a status added to the union can't be left
- * out of the guard. Shared so the s08 board (`apps/mobile/lib/tasks/
- * transitions.ts`) and both chat cards reject the same unknown values.
+ * out of the guard. Shared so the task ladder (`nextTapSequence`, below)
+ * and both chat cards reject the same unknown values.
  */
 export function isTaskStatus(value: unknown): value is TaskStatus {
   return (
@@ -602,4 +650,160 @@ export function readEditableCardTask(data: unknown): EditableCardTask | null {
     proof_kind: live.proof_kind,
     series: readTaskSeries(r.series),
   };
+}
+
+/*
+ * The task lifecycle ladder, as the *client* is allowed to walk it.
+ *
+ * Mirrors `VALID_ASSIGNEE_TRANSITIONS` in
+ * `apps/api/src/application/services/task.service.ts`, which is the authority.
+ * This copy exists only so a task surface can stop *offering* a tap it knows
+ * will 400; it never grants one — the server re-checks every PATCH and
+ * `useUpdateTaskStatus` rolls back on rejection.
+ *
+ * Two facts shape every caller.
+ *
+ * **There is no `TODO → COMPLETED` edge.** The server's table is
+ * `TODO → [IN_PROGRESS]`, `IN_PROGRESS → [COMPLETED]`, `COMPLETED → []`. A
+ * checkbox is drawn as a binary control (`canvas-screens.dc.html` s08), but
+ * completing a fresh task is genuinely two writes. Any "one tap, one PATCH"
+ * implementation collects a guaranteed 400 on every `TODO` row.
+ *
+ * **The ladder is keyed off `stored_status`, never `status`.** `OVERDUE` is
+ * synthesized at read time and collapses `TODO` and `IN_PROGRESS` into one
+ * indistinct value, so a client holding only `status` cannot tell which
+ * transition is legal — which is precisely why #1051 put `stored_status` on the
+ * wire. `useUpdateTaskStatus`'s `onMutate` patches both halves, so the value
+ * read here stays correct through an optimistic write.
+ */
+
+/**
+ * The full write sequence one tap should send, keyed by the stored status.
+ *
+ * **Not** a copy of the server's table — `TODO` maps to two writes because the
+ * server accepts only `IN_PROGRESS` from `TODO`, and a drawn checkbox means
+ * "done". This is the ladder that reaches the drawn outcome through transitions
+ * the server will actually take.
+ *
+ * `OVERDUE` has no rung of its own. The API derives it on read and never
+ * writes it, but the column allows it and older rows carry it, and a stored
+ * `OVERDUE` takes the `TODO` ladder: the server accepts `OVERDUE →
+ * IN_PROGRESS`, the move Start makes. `actionStatus` maps it, the rule every
+ * task surface keys its actions off (`spec/behavior/tasks.md`).
+ */
+const LADDER: Record<"TODO" | "IN_PROGRESS" | "COMPLETED", TaskStatus[]> = {
+  TODO: ["IN_PROGRESS", "COMPLETED"],
+  IN_PROGRESS: ["COMPLETED"],
+  COMPLETED: [],
+};
+
+/**
+ * Is this task still owed?
+ *
+ * The same predicate `selectNextTask` (`apps/mobile/components/chat/
+ * up-next-strip.tsx`) applies when it picks the UP NEXT row — "`COMPLETED`
+ * excluded, `OVERDUE` kept" — stated once here so the strip and the task rows
+ * cannot drift into two definitions of an open task. The strip picks one row
+ * and the rows render every one, so they share the rule rather than the
+ * selector.
+ */
+export function isOpenTask(storedStatus: string | null): boolean {
+  return storedStatus !== "COMPLETED";
+}
+
+/**
+ * The PATCH sequence one checkbox tap should send, in order.
+ *
+ * An empty array means **the row must not be pressable at all** — not that the
+ * handler should no-op. A control that silently swallows taps reads as
+ * broken; the caller drops its press entirely and marks the control disabled.
+ *
+ * Which rung is `actionStatus`'s answer, so the task rows and both chat task
+ * cards offer the same move on the same row. `displayStatus` is only consulted
+ * in the degraded branch: a row with no `stored_status` (a pre-#1051 API) is
+ * recoverable when the display value is itself a stored one, and
+ * unrecoverable when it is `OVERDUE`. There, offering either transition is a
+ * coin flip that 400s half the time, so the row goes inert instead.
+ */
+export function nextTapSequence(
+  storedStatus: string | null,
+  displayStatus: string | null,
+): TaskStatus[] {
+  // A stored value this module doesn't know is not the degraded branch:
+  // guessing from the display could offer a write the server refuses.
+  if (storedStatus !== null && !isTaskStatus(storedStatus)) return [];
+  const stored = storedStatus ?? undefined;
+  const status = isTaskStatus(displayStatus) ? displayStatus : stored;
+  if (status === undefined) return [];
+  const rung = actionStatus({ status, stored_status: stored });
+  return rung === undefined || rung === "OVERDUE" ? [] : LADDER[rung];
+}
+
+/**
+ * What a task row's checkbox sends, both ways: the ladder to done on an open
+ * task, and back to `IN_PROGRESS` on the viewer's own completion an officer
+ * hasn't confirmed (`canReopenOwnTask`), the way a checked reminder unchecks.
+ * Empty once confirmed: points have moved, and the server refuses the reopen.
+ * A task that needed no sign-off (no points, no proof; #4635) is Done as it
+ * is marked, signed off with nothing paid, so its box still unchecks; one an
+ * officer confirmed doesn't (`taskSignedOffAutomatically`).
+ *
+ * It reads the moves as the assignee's and takes no assignee argument: a
+ * caller offers the box only on the viewer's own task (Everyone's checks
+ * `assigneeId`, #5948; the task screen, `taskScreenControls`).
+ */
+export function checkboxSequence(row: {
+  storedStatus: string | null;
+  displayStatus: string | null;
+  pointsAwarded: boolean;
+  pointReward?: number | null;
+  /** Omitted reads as needing sign-off, the safe side. */
+  proofKind?: TaskProofKind;
+  completedAt?: string | null;
+  confirmedAt?: string | null;
+}): TaskStatus[] {
+  const stored = isTaskStatus(row.storedStatus) ? row.storedStatus : undefined;
+  if (
+    canReopenOwnTask({
+      stored,
+      pointsAwarded: row.pointsAwarded,
+      isAssignee: true,
+      signedOffAutomatically:
+        row.proofKind !== undefined &&
+        taskSignedOffAutomatically({
+          points_awarded: row.pointsAwarded,
+          completed_at: row.completedAt,
+          confirmed_at: row.confirmedAt,
+          point_reward: row.pointReward,
+          proof_kind: row.proofKind,
+        }),
+    })
+  ) {
+    return ["IN_PROGRESS"];
+  }
+  return nextTapSequence(row.storedStatus, row.displayStatus);
+}
+
+/**
+ * Was this Mark done refused for want of proof (`TASK_PROOF_REQUIRED_CODE`,
+ * #4565) or, on a task an officer sent back, of something new
+ * (`TASK_RESUBMIT_NEEDS_CHANGE_CODE`, #4635)? The line to show, or `null` for
+ * any other failure. Matched by the code, never the message, as an installed
+ * build must be, and said in the shared copy web shows (`copyForErrorCode`).
+ *
+ * The phone asks for proof before it sends (`taskMarkDoneCheck`), so this is the
+ * case where the task changed after it was read (an officer switched it to
+ * Photo, or sent it back). The board and the task card then open the Mark
+ * done sheet with this line in it, so the member adds what's missing there.
+ */
+export function taskProofRefusal(error: unknown): string | null {
+  if (statusOf(error) !== 400) return null;
+  const code = codeOf(error);
+  if (
+    code === TASK_PROOF_REQUIRED_CODE ||
+    code === TASK_RESUBMIT_NEEDS_CHANGE_CODE
+  ) {
+    return copyForErrorCode(code);
+  }
+  return null;
 }

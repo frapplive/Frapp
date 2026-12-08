@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { taskStatusLabel, type MemberAvatarTint } from "@repo/hooks";
+import {
+  taskStatusLabel,
+  taskStatusTone,
+  type MemberAvatarTint,
+} from "@repo/hooks";
 import { SignetTokens } from "@repo/theme/signet";
 import { MemberAvatar } from "@/components/member-avatar";
 import { StatusChip } from "@/components/status-chip";
@@ -12,9 +16,12 @@ import { TASK_AUDIENCE_COPY } from "@repo/validation";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
 import { GroupProgress } from "@/components/tasks/group-progress";
 import { initialsFor } from "@/lib/more/narrow";
-import type { TaskRowModel } from "@/lib/tasks/board";
-import { taskStatusHue } from "@/lib/tasks/status-hue";
-import { copyRemovable, rowStatus } from "@/lib/tasks/task-screen";
+import {
+  type TaskRowModel,
+  copyRemovable,
+  rowStatus,
+} from "@repo/hooks/task-page";
+import { statusToneHue } from "@/lib/status-tone-hue";
 import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
 
 /** Rows shown before "N more": a little and a lot (Paul, 2026-11-18). */
@@ -188,7 +195,10 @@ function CopyRow({
       <Text style={styles.name} numberOfLines={1}>
         {isViewer ? `${name} (you)` : name}
       </Text>
-      <StatusChip label={label} hue={taskStatusHue(status, tokens)} />
+      <StatusChip
+        label={label}
+        hue={statusToneHue(taskStatusTone(status), tokens)}
+      />
     </>
   );
   const rowStyle = [

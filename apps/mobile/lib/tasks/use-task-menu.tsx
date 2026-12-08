@@ -36,7 +36,16 @@ import {
 import { NewTaskSheet } from "@/components/tasks/new-task-sheet";
 import { UndoBar } from "@/components/tasks/undo-bar";
 import { alertFailure } from "@/lib/failure-alert";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import {
+  type TaskRowModel,
+  taskDeleteTarget,
+  type TaskDeleteScope,
+  groupCopies,
+  taskMenuKeys,
+  taskScreenControls,
+  type TaskMenuKey,
+  markDoneLabel,
+} from "@repo/hooks/task-page";
 import { useStartTask } from "@/lib/tasks/use-start-task";
 import { useTaskReview } from "@/lib/tasks/use-task-review";
 import { useAskForMoreTime } from "@/lib/tasks/use-ask-for-more-time";
@@ -46,16 +55,7 @@ import {
   taskDuplicateOf,
   type TaskPrefill,
 } from "@/lib/tasks/create-task";
-import {
-  confirmTaskDelete,
-  taskDeleteTarget,
-  type TaskDeleteScope,
-  groupCopies,
-  taskMenuKeys,
-  taskScreenControls,
-  type TaskMenuKey,
-} from "@/lib/tasks/task-screen";
-import { markDoneLabel } from "@/lib/tasks/task-photos";
+import { confirmTaskDelete } from "@/lib/tasks/task-screen";
 import {
   MarkDoneHost,
   useTaskToggle,

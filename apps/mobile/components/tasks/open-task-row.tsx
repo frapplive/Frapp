@@ -4,7 +4,7 @@ import { SignetTokens } from "@repo/theme/signet";
 import { TASK_AUDIENCE_COPY } from "@repo/validation";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { gutterBleed, PressableRow } from "@/components/list-section";
-import { openTaskLine } from "@/lib/tasks/open-tasks";
+import { openTaskLine } from "@repo/hooks/open-task-lines";
 import {
   itemMenuAccessibility,
   longPressOf,

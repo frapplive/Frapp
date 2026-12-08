@@ -10,7 +10,7 @@ import {
   sendBackDraftKey,
 } from "@/components/tasks/send-back-sheet";
 import { successHaptic } from "@/lib/haptics";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 import {
   TASK_CONFIRM_FAILURE,
   taskStatusGateRefusal,

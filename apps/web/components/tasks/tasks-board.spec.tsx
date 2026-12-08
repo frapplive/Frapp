@@ -192,6 +192,12 @@ const TASKS = [
 
 // The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
 vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
+// Photo uploads (`@repo/hooks/task-photo-upload`) read these at their own
+// paths, out of reach of the barrel's mock.
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
+  useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   // `actionStatus` stays real; only the data hooks are stubbed.
   ...(await importOriginal<typeof import("@repo/hooks")>()),

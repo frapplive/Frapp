@@ -2,8 +2,8 @@ import { useState, type ReactNode } from "react";
 import { AccessibilityInfo } from "react-native";
 import { useRequestTaskExtension } from "@repo/hooks";
 import { AskForMoreTimeSheet } from "@/components/tasks/ask-more-time-sheet";
-import type { TaskRowModel } from "@/lib/tasks/board";
-import { extensionAskedLine } from "@/lib/tasks/extension";
+import { type TaskRowModel } from "@repo/hooks/task-page";
+import { extensionAskedLine } from "@repo/hooks/task-more-time";
 
 export interface AskForMoreTime {
   /** Opens the Ask sheet on this task. */

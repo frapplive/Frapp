@@ -1,7 +1,9 @@
 import { useContext } from "react";
 import { StyleSheet, Text } from "react-native";
 import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
+import { recordMentionToken } from "@repo/validation";
 import { color, font } from "../theme";
+import { openBodyLink } from "./open-link";
 import { OnAccentContext } from "./on-accent";
 import { OverBackgroundContext } from "./over-background";
 
@@ -15,9 +17,8 @@ import { OverBackgroundContext } from "./over-background";
  *
  * It is a run inside the body's one `Text`, which takes a fill but no
  * padding, radius or symbol, so the fill alone sets it apart, as it does
- * code. It opens nothing yet: tasks have no screen in the new look until
- * their family is built, and a screen of today's app is never pushed over
- * the new shell.
+ * code. A task the reader can see opens its screen (`/x/task`, #7007),
+ * as web's pill opens its page; "a task" opens nothing.
  */
 export function TaskPill({ taskId }: { taskId: string }) {
   const read = useTaskMention(taskId);
@@ -28,6 +29,12 @@ export function TaskPill({ taskId }: { taskId: string }) {
   return (
     <Text
       testID="task-pill"
+      {...(shown.muted
+        ? null
+        : {
+            accessibilityRole: "link" as const,
+            onPress: () => openBodyLink(recordMentionToken("task", taskId)),
+          })}
       style={[
         styles.pill,
         (onAccent || overBackground) && styles.opaque,

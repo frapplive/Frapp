@@ -91,11 +91,13 @@ import {
   MarkDoneControl,
   TaskPhotoPicker,
   TaskProof,
-  taskPhotosProblem,
   uploadFailureMessage,
-  useUploadTaskPhotos,
   type CompletionProof,
 } from "./task-photo";
+import {
+  taskPhotosProblem,
+  useUploadTaskPhotos,
+} from "@repo/hooks/task-photo-upload";
 import { WhoPicker } from "./who-picker";
 import { useWhoDirectory } from "@repo/hooks/use-who-directory";
 import { peopleToAdd } from "@repo/hooks/task-who-picker";

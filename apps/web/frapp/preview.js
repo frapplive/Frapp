@@ -142,10 +142,96 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   "/chat": Object.freeze(["channel", "thread", "message"]),
   // Calendar's event page (3A6, #7005): an event, and the one-shot mark
   // that opens its Ask to be excused; and Calendar landing on a day in
-  // Schedule (3A3, #7002); and Take / Edit attendance over the event (3A7,
-  // #7006).
-  "/events": Object.freeze(["event", "excuse", "day", "attend"]),
+  // Schedule (3A3, #7002); Take / Edit attendance over the event (3A7,
+  // #7006); and a task's page and the Tasks view with whose tasks it shows
+  // (3A8 #7007, 3A5 #7004).
+  "/events": Object.freeze([
+    "event",
+    "excuse",
+    "day",
+    "attend",
+    "task",
+    "view",
+    "whose",
+  ]),
 });
+
+/**
+ * Today's Activity, whose job Calendar now does (3A5 #7004, 3A8 #7007):
+ * with the switch on, a link to a task there (`?task=`, a review's
+ * `?review=`, a request for more time's `?extension=`) opens the task's page
+ * in Calendar, Everyone's tasks (`?view=everyone`) or a group's copies
+ * (`?group=`) open Calendar's Tasks view on Whole chapter, and Activity
+ * itself the Tasks view on Mine. `/tasks` already sends everything on to
+ * `/activity`. A posting (`?posting=`), a feed item (`?item=`) and New
+ * task (`?new=1`, whose new form is 3A9's) are nothing Calendar does yet,
+ * so they stay on today's Activity.
+ * Plain keys, as `WEB_ADDRESS_PARAMS.activity` names them; `preview.spec.ts`
+ * keeps them equal.
+ */
+export const MOVED_TASK_PARAMS = Object.freeze(["task", "review", "extension"]);
+export const ACTIVITY_KEPT_PARAMS = Object.freeze(["posting", "item", "new"]);
+/** Activity's parameters that name the chapter's tasks, not the viewer's. */
+export const CHAPTER_TASK_PARAMS = Object.freeze(["view", "group"]);
+
+/** With the switch on, `/activity` addresses Calendar can open go there. */
+function movedActivityRedirects() {
+  const kept = [CURRENT_APP_PARAM, ...ACTIVITY_KEPT_PARAMS].map((key) => ({
+    type: "query",
+    key,
+  }));
+  return [
+    ...MOVED_TASK_PARAMS.map((key) => ({
+      source: "/activity",
+      has: [...ON, { type: "query", key, value: "(?<task>[^&]+)" }],
+      missing: kept,
+      destination: "/events?task=:task",
+      permanent: false,
+    })),
+    ...CHAPTER_TASK_PARAMS.map((key) => ({
+      source: "/activity",
+      has: [...ON, { type: "query", key }],
+      missing: kept,
+      destination: "/events?view=tasks&whose=chapter",
+      permanent: false,
+    })),
+    {
+      source: "/activity",
+      has: ON,
+      missing: kept,
+      destination: "/events?view=tasks",
+      permanent: false,
+    },
+    // And back: a task's page or the Tasks view opened where today's app
+    // answers (another browser, after leaving the preview, or the gate's
+    // way out marked for today's app) opens on Activity.
+    ...[
+      { missing: ON },
+      { has: [{ type: "query", key: CURRENT_APP_PARAM }] },
+    ].flatMap((today) => [
+      {
+        source: "/events",
+        has: [
+          ...(today.has ?? []),
+          { type: "query", key: "task", value: "(?<task>[^&]+)" },
+        ],
+        ...(today.missing ? { missing: today.missing } : {}),
+        destination: "/activity?task=:task",
+        permanent: false,
+      },
+      {
+        source: "/events",
+        has: [
+          ...(today.has ?? []),
+          { type: "query", key: "view", value: "tasks" },
+        ],
+        ...(today.missing ? { missing: today.missing } : {}),
+        destination: "/activity",
+        permanent: false,
+      },
+    ]),
+  ];
+}
 
 /**
  * Addresses that name something only today's page can open (a conversation,
@@ -247,6 +333,7 @@ function missingParams(route) {
  */
 export function newFrappRedirects() {
   return [
+    ...movedActivityRedirects(),
     // First, so `/x/settings/appearance` without the cookie isn't sent to an
     // address today's app has no page at.
     ...Object.entries(NEW_ADDRESS_ROUTES).flatMap(([address, lands]) => [

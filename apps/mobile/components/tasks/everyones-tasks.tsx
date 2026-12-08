@@ -25,11 +25,11 @@ import {
 } from "@/components/tasks/task-row";
 import { UndoBar } from "@/components/tasks/undo-bar";
 import { useListLayout } from "@/lib/list-layout";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 import {
   EVERYONES_TASK_LANES,
   selectEveryonesTasks,
   type EveryonesTaskLane,
-  type TaskRowModel,
 } from "@/lib/tasks/board";
 import { MarkDoneHost, useTaskToggle } from "@/lib/tasks/use-task-toggle";
 import { useTaskMenu } from "@/lib/tasks/use-task-menu";

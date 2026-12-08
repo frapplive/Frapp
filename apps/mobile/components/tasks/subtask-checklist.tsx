@@ -13,7 +13,7 @@ import {
 import { SignetTokens } from "@repo/theme/signet";
 import { fieldTypeRole, tint, typeRole, useFrappTheme } from "@/lib/theme";
 import { CheckGlyph } from "@/components/tasks/task-glyphs";
-import type { TaskRowSubtask } from "@/lib/tasks/board";
+import { type TaskRowSubtask } from "@repo/hooks/task-page";
 
 /**
  * A task's subtasks on its screen (#4003, #5492): the steps of the chore,

@@ -4,16 +4,14 @@ import {
   TASK_REPEAT_NEEDS_DUE_DATE,
   TASK_SERIES_SCOPE_COPY,
 } from "@repo/validation";
-import type { LiveTask, LiveTaskPhoto } from "@repo/hooks";
-import { toTaskRow, type TaskRowModel } from "./board";
+import type { LiveTaskPhoto } from "@repo/hooks";
+import { toTaskRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
   assigneeSave,
   descriptionSave,
   dueClearable,
   dueDraftOf,
   dueSave,
-  editFactsOfLive,
-  editFactsOfRow,
   attachmentsSave,
   fixedDeadlineSave,
   followerSave,
@@ -28,7 +26,6 @@ import {
   scopedEdit,
   seriesScopeOf,
   TASK_EDIT_COPY,
-  taskEditable,
   titleSave,
 } from "./task-edit";
 
@@ -343,43 +340,6 @@ describe("who may edit, and how far it reaches", () => {
       assignee_id: "u2",
     });
     expect(scopedEdit(row(), { title: "Mop" })).toEqual({ title: "Mop" });
-  });
-
-  it("is a tasks:manage holder's, until the task is confirmed", () => {
-    const can = (overrides: Record<string, unknown>, manage = true) =>
-      taskEditable(editFactsOfRow(row(overrides)), manage);
-    expect(can({})).toBe(true);
-    expect(can({}, false)).toBe(false);
-    expect(can({ points_awarded: true })).toBe(false);
-    expect(can({ confirmed_at: "2026-09-29T10:00:00.000Z" })).toBe(false);
-    // The fields need an assignee; a task with no due date (#5761) is
-    // editable, and its Due field can give it one.
-    expect(can({ due_date: null })).toBe(true);
-    expect(can({ assignee_id: null })).toBe(false);
-  });
-
-  it("reads a chat card's live task by the same rule", () => {
-    const live = {
-      points_awarded: false,
-      confirmed_at: null,
-      assignee_id: "u1" as string | undefined,
-      due: "2026-09-30" as string | undefined,
-    } as LiveTask;
-    expect(taskEditable(editFactsOfLive(live), true)).toBe(true);
-    // Up for grabs: no assignee yet, so nothing for the screen to edit.
-    expect(
-      taskEditable(editFactsOfLive({ ...live, assignee_id: undefined }), true),
-    ).toBe(false);
-    // Signed off as it was marked, with no points paid.
-    expect(
-      taskEditable(
-        editFactsOfLive({ ...live, confirmed_at: "2026-09-29T10:00:00Z" }),
-        true,
-      ),
-    ).toBe(false);
-    expect(taskEditable(editFactsOfLive({ ...live, due: null }), true)).toBe(
-      true,
-    );
   });
 });
 

@@ -10,6 +10,7 @@ import {
   type CalendarTask,
 } from "@repo/hooks";
 import type { RequiredEvent } from "@repo/hooks/use-activity-required-events";
+import type { TaskViewScope } from "@repo/hooks/calendar-task-view";
 import { CalendarPage } from "./calendar-page";
 
 /**
@@ -33,6 +34,10 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view", "events:create"] as string[],
   hold: null as string | null,
   scrolled: [] as (string | null)[],
+  tasks: [] as Record<string, unknown>[],
+  open: [] as Record<string, unknown>[],
+  claim: vi.fn(),
+  markDone: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -46,8 +51,42 @@ vi.mock("../ui/scroll-within", () => ({
   scrollWithin: (node: Element | null) =>
     state.scrolled.push(node ? node.id : null),
 }));
+// Tasks (#7004): the real sections, over the reads set per case.
+vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/calendar-task-view")>();
+  const { readTaskRows } = await import("@repo/hooks/task-page");
+  return {
+    ...real,
+    useCalendarTaskView: (scope: TaskViewScope) => {
+      const canManage = state.permissions.includes("tasks:manage");
+      return {
+        sections: real.calendarTaskView({
+          tasks: readTaskRows(state.tasks),
+          open: state.open as never,
+          scope,
+          viewerId: "me",
+          canManage,
+          nameOf: (id: string) => id,
+          now: NOW,
+        }),
+        canManage,
+        scopes: real.taskViewScopes(canManage),
+        loading: false,
+        failed: false,
+        retrying: false,
+        retry: vi.fn(),
+      };
+    },
+  };
+});
+vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
+  useTaskStatusMoves: () => ({ markDone: state.markDone, pending: false }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -159,6 +198,10 @@ beforeEach(() => {
   state.permissions = ["members:view", "events:create"];
   state.hold = null;
   state.scrolled = [];
+  state.tasks = [];
+  state.open = [];
+  state.claim.mockReset();
+  state.markDone.mockClear();
   Element.prototype.scrollTo = vi.fn();
 });
 
@@ -351,5 +394,174 @@ describe("states", () => {
     state.permissions = ["members:view"];
     draw();
     expect(screen.queryByRole("button", { name: "New event" })).toBeNull();
+  });
+});
+
+/** A task as `GET /v1/tasks` reads it. */
+function taskRead(
+  id: string,
+  title: string,
+  extra: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id,
+    title,
+    status: "TODO",
+    stored_status: "TODO",
+    due_date: day(2),
+    assignee_id: "me",
+    created_by: "officer",
+    points_awarded: false,
+    point_reward: null,
+    proof_kind: "none",
+    ...extra,
+  };
+}
+
+function posting(id: string, title: string, extra = {}) {
+  return {
+    id,
+    title,
+    status: "open",
+    scope: "chapter",
+    created_by: "officer",
+    due_date: day(3),
+    point_reward: 5,
+    viewer_can_claim: true,
+    ...extra,
+  };
+}
+
+describe("Tasks (#7004)", () => {
+  async function openTasks() {
+    draw();
+    await userEvent.click(screen.getByRole("tab", { name: "Tasks" }));
+  }
+
+  function headings() {
+    return screen
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+  }
+
+  it("opens on Tasks from an old Activity or Tasks link", () => {
+    state.params = new URLSearchParams({ view: "tasks" });
+    draw();
+    expect(
+      screen.getByRole("tab", { name: "Tasks", selected: true }),
+    ).toBeTruthy();
+  });
+
+  it("lists a member's own tasks by when they're due, and Up for grabs last", async () => {
+    state.tasks = [
+      taskRead("t-late", "Return the cash box", {
+        status: "OVERDUE",
+        due_date: day(-3),
+      }),
+      taskRead("t-week", "Submit your housing form"),
+      taskRead("t-other", "Someone else's", { assignee_id: "other" }),
+    ];
+    state.open = [posting("o-1", "Set up chairs")];
+    await openTasks();
+    expect(headings()).toEqual(["Overdue", "This week", "Up for grabs"]);
+    expect(
+      screen.getByRole("link", { name: "Return the cash box" }),
+    ).toHaveAttribute("href", "/events?task=t-late");
+    expect(screen.queryByText("Someone else's")).toBeNull();
+  });
+
+  it("ticks a task that asks for no proof, and leaves one that does to its page", async () => {
+    state.tasks = [
+      taskRead("t-plain", "Wipe the counters"),
+      taskRead("t-photo", "Wash the rags", { proof_kind: "photo" }),
+    ];
+    await openTasks();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Mark done: Wipe the counters" }),
+    );
+    expect(state.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-plain" }),
+      { photoPaths: [] },
+    );
+    expect(
+      screen.queryByRole("button", { name: "Mark done: Wash the rags" }),
+    ).toBeNull();
+  });
+
+  it("claims from Up for grabs, and opens what was claimed", async () => {
+    state.open = [posting("o-1", "Set up chairs")];
+    state.claim.mockImplementation(
+      (_id: string, options: { onSuccess: (data: unknown) => void }) =>
+        options.onSuccess({ id: "t-new" }),
+    );
+    await openTasks();
+    await userEvent.click(screen.getByRole("button", { name: "Claim" }));
+    expect(state.claim).toHaveBeenCalledWith("o-1", expect.anything());
+    expect(state.push).toHaveBeenCalledWith("/events?task=t-new");
+  });
+
+  it("shows a member only Up for grabs under Whole chapter, and no Given by you", async () => {
+    state.tasks = [taskRead("t-mine", "Mine")];
+    state.open = [
+      posting("o-1", "Set up chairs"),
+      posting("o-2", "Not for you", { viewer_can_claim: false }),
+    ];
+    await openTasks();
+    expect(screen.queryByRole("radio", { name: "Given by you" })).toBeNull();
+    await userEvent.click(screen.getByRole("radio", { name: "Whole chapter" }));
+    expect(headings()).toEqual(["Up for grabs"]);
+    expect(screen.getByText("Set up chairs")).toBeTruthy();
+    expect(screen.queryByText("Not for you")).toBeNull();
+    expect(screen.queryByText("Mine")).not.toBeNull(); // the chip, not a row
+    expect(screen.queryByRole("link", { name: "Mine" })).toBeNull();
+  });
+
+  it("puts what waits on an officer first, and folds a task given to many into one row", async () => {
+    state.permissions = ["members:view", "tasks:manage"];
+    state.tasks = [
+      taskRead("t-done", "Wash the rags", {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+        created_by: "me",
+      }),
+      ...["a", "b", "c"].map((who) =>
+        taskRead(`t-g-${who}`, "Housing form", {
+          assignee_id: who,
+          group_id: "g-1",
+          created_by: "me",
+          group: {
+            id: "g-1",
+            audience: "people",
+            target_id: null,
+            target_name: null,
+            total: 3,
+            done: 0,
+            confirmed: 0,
+          },
+        }),
+      ),
+    ];
+    await openTasks();
+    await userEvent.click(screen.getByRole("radio", { name: "Given by you" }));
+    expect(headings()).toEqual(["Waiting on you", "Open"]);
+    const waiting = screen.getByRole("link", { name: "Wash the rags" });
+    expect(waiting).toHaveAttribute("href", "/events?task=t-done");
+    expect(screen.getAllByRole("link", { name: "Housing form" })).toHaveLength(
+      1,
+    );
+    expect(screen.getByText(/3 people/)).toBeTruthy();
+  });
+
+  it("shows a few rows of a long section, and all of them on Show all", async () => {
+    state.tasks = Array.from({ length: 60 }, (_, index) =>
+      taskRead(`t-${index}`, `Task ${index}`),
+    );
+    await openTasks();
+    expect(screen.getAllByRole("listitem")).toHaveLength(8);
+    await userEvent.click(screen.getByRole("button", { name: "Show all 60" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(60);
   });
 });
