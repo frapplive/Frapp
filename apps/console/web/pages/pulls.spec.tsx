@@ -42,7 +42,7 @@ const DATA: PullsData = {
 const IN_LINE = { words: "In line: number 1. Every account is out of usage.", symbol: "wt" as const, href: "/queue?row=7", open: true };
 
 /** The page at an address, with a console that answers a Fix press with `said`. */
-async function opened(at = "/pulls", said: () => { status: number; body: FixAnswer } = () => ({ status: 200, body: { press: IN_LINE, already: false } })) {
+async function opened(at = "/pulls", said: () => { status: number; body: FixAnswer } = () => ({ status: 200, body: { press: IN_LINE, already: false, href: "/queue?row=7" } })) {
   const reads: Record<string, unknown> = { "/shell.json": SHELL, "/pulls.json": DATA };
   // A fix that started changes the next read as the console's does: the row ends with the chip.
   const asked = answer(reads, 200, (path) => {
@@ -118,7 +118,7 @@ describe("the Pull requests page (#7182)", () => {
   });
 
   it("says a second press was handed the fix already under way", async () => {
-    await opened("/pulls?tab=needs_fix", () => ({ status: 200, body: { press: IN_LINE, already: true } }));
+    await opened("/pulls?tab=needs_fix", () => ({ status: 200, body: { press: IN_LINE, already: true, href: "/queue?row=7" } }));
     fireEvent.click(screen.getByRole("button", { name: "Fix conflicts: #41" }));
     expect((await screen.findByRole("status")).textContent).toBe("A fix of #41 was already under way, so no second agent was started.");
   });

@@ -98,7 +98,6 @@ const BY_PAGE: Record<string, readonly Area[]> = {
   // A pull request going green or merging changes what an agent's row says (facts.ts `stateSentence`).
   "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
   "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
-  "/roadmap": ["issues", "pulls"],
   "/pulls": ["issues", "pulls", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "errors", "issues", "pulls"],

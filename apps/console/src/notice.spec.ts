@@ -243,7 +243,6 @@ describe("every POST route a person presses", () => {
     { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
     { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
-    { name: "park an epic on the Roadmap", path: "/roadmap/3/park", form: { back: "/roadmap?tab=quiet" }, code: "parked" },
     { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
     { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
     { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },
@@ -288,17 +287,26 @@ describe("every POST route a person presses", () => {
   });
 });
 
-describe("a start pressed on the Roadmap (#7068)", () => {
-  it("lands on its row of the Queue (#7179), through the confirm when an agent is live", async () => {
-    const { post } = await desk();
-    const started = await post("/issues/3/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap?tab=quiet" });
+describe("a start pressed on the Roadmap (#7068, #7181)", () => {
+  it("is told its row of the Queue (#7179), and why not when an agent is live; the issue's page still asks first", async () => {
+    const { post, browser, csrf } = await desk();
+    const asJson = async (path: string, form: Record<string, string>) => {
+      const response = await browser.post(path, { csrf, once: newOnce(), ...form }, { Origin: running?.origin ?? "", Accept: "application/json" });
+      return { status: response.status, body: (await response.json()) as { href?: string; problem?: string } };
+    };
+    // The Roadmap asks for JSON: told the row its start landed on, or, with an agent live on it, why nothing started.
+    const fromRoadmap = await asJson("/issues/3/start", { kind: "plan", account: "" });
+    expect([fromRoadmap.status, fromRoadmap.body.href]).toEqual([200, expect.stringMatching(/^\/queue\?row=\d+$/)]);
+    const live = await asJson("/issues/1/start", { kind: "plan", account: "" });
+    expect([live.status, live.body.problem]).toEqual([409, expect.stringContaining("Open #1 to start another.")]);
+    const started = await post("/issues/2/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect(started.status).toBe(303);
     expect(started.location).toMatch(/^\/queue\?row=\d+$/);
-    // An agent is live on #1: the issue's page asks first, and the start it sends again still carries where to come back to.
-    const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap" });
+    // An agent is live on #1: the issue's page asks first, and the start sent again goes ahead.
+    const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect(asked.status).toBe(409);
-    expect(asked.html).toContain('name="back" value="/roadmap"');
-    const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap", again: "1" });
+    expect(asked.html).toContain('name="again" value="1"');
+    const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, again: "1" });
     expect(confirmed.location).toMatch(/^\/queue\?row=\d+$/);
   });
 });

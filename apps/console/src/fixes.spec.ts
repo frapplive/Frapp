@@ -500,4 +500,26 @@ describe("the button on the pages", () => {
     expect(await chip()).toMatchObject({ symbol: "wt", words: expect.stringMatching(/^Not picked up in Account A, back in line, number 1\./) });
     expect(fake.fired).toHaveLength(1);
   });
+
+  it("answers the Roadmap's Stuck list in JSON: where the fix landed, or why not (#7181)", async () => {
+    const { db, browser, csrf, fired } = await app([issue(2), pullItem(41, "Fixes #2"), pullItem(43, "", { user: { login: "outsider" } })]);
+    await held(db, 41, "claude/41", { conflicts: false, failed: 1 });
+    await held(db, 43, "claude/43");
+    const starts = createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => NOON });
+    await connection(db, OWNER, "Account A");
+    await ready(db, starts, "Account A");
+    const asJson = async (path: string) => {
+      const response = await browser.post(path, { csrf, once: `once-${path}-${fired.length}` }, { Origin: running?.origin ?? "", Accept: "application/json" });
+      return { status: response.status, body: (await response.json()) as { href?: string; already?: boolean; problem?: string } };
+    };
+    const started = await asJson("/pulls/41/fix");
+    expect(started).toMatchObject({ status: 200, body: { href: expect.stringMatching(/^\/queue\?row=\d+$/), already: false } });
+    expect(fired).toHaveLength(1);
+    // A second press is handed the fix already under way (#7182): the same row, and nothing else started.
+    const again = await asJson("/pulls/41/fix");
+    expect(again).toMatchObject({ status: 200, body: { href: started.body.href, already: true } });
+    const outside = await asJson("/pulls/43/fix");
+    expect([outside.status, outside.body.problem]).toEqual([409, expect.stringContaining("outsider")]);
+    expect(fired).toHaveLength(1);
+  });
 });
