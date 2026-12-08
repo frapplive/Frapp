@@ -10,7 +10,11 @@ import {
   type AskOptions,
   useAskSignal,
 } from "@repo/hooks";
-import type { AiReportReason, AskSource } from "@repo/validation";
+import {
+  canOpenAskSource,
+  type AiReportReason,
+  type AskSource,
+} from "@repo/validation";
 import {
   useAiReport,
   type AiReportTarget,
@@ -26,9 +30,6 @@ import { askSourceOpening } from "@/lib/ask/source-route";
 import { asRoute, openHref } from "@/lib/href";
 import { selectDownloadUrl } from "@/lib/more/documents";
 import { notificationHref } from "@/lib/notifications/targets";
-
-/** Said under a turn whose source didn't open. */
-export const SOURCE_OPEN_FAILED = "That source didn't open. Try again.";
 
 const NO_CARDS_ENDED: Readonly<Record<string, AskCardEnd>> = {};
 
@@ -226,10 +227,6 @@ export function useAskSourceOpener(leave?: () => void): {
   const clearNotice = useCallback(() => setFailedOwner(null), []);
   return { open, openingKey, failedOwner, clearNotice };
 }
-
-/** Whether this build has a screen or a document for the source. */
-export const canOpenAskSource = (source: AskSource) =>
-  askSourceOpening(source) !== null;
 
 /** The answer's "Report this", for a member who may report (#4315). */
 function reportFor(

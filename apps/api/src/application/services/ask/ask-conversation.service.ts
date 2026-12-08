@@ -18,6 +18,11 @@ export interface AskConversationInput extends AskInput {
    * (`AskAnswer.proposals`). Read with `actions`, by the tool loop only.
    */
   answerCards?: boolean;
+  /**
+   * The client draws ten cards and the event shapes of #6099
+   * (`card_shapes`). Read with `answerCards`.
+   */
+  cardShapes?: boolean;
 }
 
 /** An outcome of the request lane that is shown as a card. */
@@ -99,7 +104,11 @@ export class AskConversationService {
     }
     if (askAgentEnabled()) {
       yield* this.askService.ask(
-        { ...input, cards: input.answerCards === true ? 'many' : 'one' },
+        {
+          ...input,
+          cards: input.answerCards === true ? 'many' : 'one',
+          cardShapes: input.answerCards === true && input.cardShapes === true,
+        },
         now,
       );
       return;

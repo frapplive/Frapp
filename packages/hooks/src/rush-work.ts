@@ -1,7 +1,10 @@
 import { statusOf } from "@repo/api-sdk";
-import { rushProspectCount } from "./rush-pipeline";
+import { localIsoDate } from "@repo/formatting";
+import { rushBidWaiting } from "./rush-bids";
+import { rushAddedByLine, rushProspectCount } from "./rush-pipeline";
 import type { RushContact, RushPipelineCandidate } from "./use-rush-pipeline";
 import {
+  RUSH_BID_WAITING_TO_CONFIRM,
   RUSH_CONTACT_KIND_PAST,
   formatRushDay,
   isRushCandidateStale,
@@ -255,3 +258,100 @@ export function rushOwnerProblem(error: unknown): string | null {
       return null;
   }
 }
+
+/**
+ * A board card's one status symbol (R14Board, #7360), the most pressing of
+ * what is true: a follow-up due, then gone quiet past the chapter's stale
+ * days, then an acceptance waiting to be confirmed. `null` with none, and on
+ * a closed prospect. One symbol, so a card never stacks badges.
+ */
+export type RushCardMark = {
+  kind: "due" | "stale" | "waiting";
+  /** Its word, on hover and for a screen reader. */
+  word: string;
+};
+
+export function rushCardMark(
+  candidate: Pick<
+    RushPipelineCandidate,
+    | "closed_reason"
+    | "bid_state"
+    | "created_at"
+    | "last_contact_on"
+    | "follow_up_on"
+    | "bid_acceptance_recorded_at"
+  >,
+  staleDays: number,
+  today: string,
+): RushCardMark | null {
+  const row = rushRowMark(candidate, staleDays, today);
+  if (row?.tone === "due") return { kind: "due", word: row.label };
+  if (row?.tone === "stale") return { kind: "stale", word: row.label };
+  if (rushBidWaiting(candidate)) {
+    return { kind: "waiting", word: RUSH_BID_WAITING_TO_CONFIRM };
+  }
+  return null;
+}
+
+/**
+ * A board card's quiet line, under the name (R14Board): an open bid's last
+ * day ("Open until Friday"), else the last logged contact ("Contacted
+ * yesterday"), else who added them ("Added by Finn Gallagher").
+ */
+export function rushCardLine(
+  candidate: Pick<
+    RushPipelineCandidate,
+    | "bid_state"
+    | "bid_expires_at"
+    | "bid_acceptance_recorded_at"
+    | "last_contact_on"
+    | "created_by_name"
+    | "origin"
+  >,
+  today: string,
+): string {
+  if (candidate.bid_state === "extended") {
+    if (rushBidWaiting(candidate)) return RUSH_BID_WAITING_TO_CONFIRM;
+    return candidate.bid_expires_at
+      ? `Open until ${rushDayInSentence(
+          localIsoDate(new Date(candidate.bid_expires_at)),
+          today,
+        )}`
+      : "Bid extended";
+  }
+  if (candidate.last_contact_on) {
+    return `Contacted ${rushDayInSentence(candidate.last_contact_on, today)}`;
+  }
+  return rushAddedByLine(candidate);
+}
+
+/**
+ * Recruitment's page words in the new look (R14Board, R15Empty, #7360):
+ * web's page now, and the phone's screens when 3G7 builds them, so both say
+ * the same thing.
+ */
+export const RUSH_BOARD_WORDS = {
+  board: "Board",
+  list: "List",
+  summary: "Summary",
+  signups: "Sign-ups",
+  views: "Recruitment views",
+  search: "Search prospects",
+  noOwner: "No owner",
+  open: "Open",
+  more: "More for",
+  prospect: "prospect",
+  rating: (average: string) => `Rated ${average} of 5`,
+  /** The header's count: "64 open · 23 closed". */
+  counts: (open: number, closed: number) =>
+    closed > 0 ? `${open} open · ${closed} closed` : `${open} open`,
+  none: "No prospects yet.",
+  addOne: "Add a prospect",
+  noMatch: "No prospects match.",
+  off: (term: string) => `${term} is off for this chapter.`,
+  cantSee: (term: string) =>
+    `Your role can't see the ${term.toLowerCase()} list.`,
+  cantLoad: "Couldn't load prospects",
+  cantOpen: (term: string) => `Couldn't open ${term}`,
+  loading: "Loading prospects",
+} as const;

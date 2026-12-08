@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
         initialStartAt?: string;
         initialEndAt?: string;
         initialRepeatRule?: string | null;
+        initialDated?: Record<string, unknown> | null;
+        initialTentative?: boolean;
         keptDraft?: string;
         onCreated?: (eventId: string) => Promise<void> | void;
       },
@@ -470,6 +472,56 @@ describe("AskProposal", () => {
         newEventId: "event-9",
       });
       expect(await screen.findByText(ACT_COPY.done_event)).toBeDefined();
+    });
+
+    // Paul's IFC email (#6099): an all-day, calendar-only date.
+    const dated = () =>
+      show({
+        ...base,
+        action: "create_event",
+        suggestion: suggestion("new_event", {
+          name: "Formal recruitment begins",
+          description: null,
+          location: null,
+          start_time: "2027-01-22T05:00:00.000Z",
+          end_time: "2027-01-25T05:00:00.000Z",
+          point_value: 0,
+          is_mandatory: false,
+          recurrence_rule: null,
+          timing: "all_day",
+          start_date: "2027-01-22",
+          end_date: "2027-01-24",
+          is_tentative: true,
+          calendar_only: true,
+          end_guessed: false,
+          time_zone: "America/New_York",
+          attendance: { calendarOnly: true, everyone: "optional", roles: {} },
+        }),
+      });
+
+    it("says a dated card's days, never its stored midnights (#6099)", async () => {
+      dated();
+      expect(
+        await screen.findByText("Friday, January 22 to Sunday, January 24"),
+      ).toBeDefined();
+      expect(screen.getByText(/All day · Tentative/)).toBeDefined();
+      expect(screen.queryByText(/12:00/)).toBeNull();
+    });
+
+    it("opens Edit on a dated card's days, tentative and on the calendar only (#6099)", async () => {
+      dated();
+      await userEvent.click(
+        await screen.findByRole("button", { name: ACT_COPY.edit }),
+      );
+      await screen.findByTestId("event-form");
+      const form = state.eventForm!;
+      expect(form.initialDated).toEqual({
+        timing: "all_day",
+        startDate: "2027-01-22",
+        endDate: "2027-01-24",
+        tentative: true,
+      });
+      expect(form.template).toMatchObject({ calendar_only: true });
     });
 
     it("folds the form back into the card and puts focus on Edit when it closes", async () => {

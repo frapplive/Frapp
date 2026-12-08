@@ -64,6 +64,21 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     },
   }),
 }));
+// The host's `useAiSurfaces` is imported by its own path and reads these
+// from inside the package, so they are stood in there too.
+vi.mock("@repo/hooks/use-ai", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai")>()),
+  useAiConsent: () => ({ data: null }),
+  aiAvailableFrom: () => true,
+  useAiChapterSettings: () => ({ data: { ask: true }, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({
+    data: who.permissions ? { permissions: who.permissions } : undefined,
+    isPending: who.permissions === undefined,
+  }),
+}));
 // The address bar: `push` and `replace` move it, and the page follows.
 const nav = vi.hoisted(() => {
   let pathname = "/events";

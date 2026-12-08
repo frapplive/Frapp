@@ -87,7 +87,7 @@ let failing: string | null = null;
 /** Set to a piece of SQL to make every query holding it take this long. */
 let slowed: { sql: string; ms: number } | null = null;
 
-async function console_(items: Stored[] = [issue(1)], granted: Granted | null = { issues: "write", pull_requests: "read" }, allowlist = [OWNER]) {
+async function console_(items: Stored[] = [issue(1)], granted: Granted | null = { issues: "write", pull_requests: "read" }, allowlist = [OWNER], keptMs = 0) {
   const real = await testDatabase();
   open.push(real);
   const db: Db = {
@@ -104,7 +104,7 @@ async function console_(items: Stored[] = [issue(1)], granted: Granted | null = 
   await db.query("update console.github_sync set last_read_at = $1", [NOON]);
   const github = fakeGithub(items, granted);
   const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
-  running = await start({ db, now: () => clock, allowlist, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+  running = await start({ db, now: () => clock, allowlist, keptMs, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
   running.providers.documents.set(CLAUDE_DOCUMENT, { client_id: CLAUDE_DOCUMENT, client_name: "Claude", redirect_uris: [CALLBACK], token_endpoint_auth_method: "none" });
   return { ...github, db, running };
 }
@@ -1523,6 +1523,20 @@ describe("pages that update by themselves", () => {
     expect((await call(client, "check_in", { issue: 6, state: "done" })).isError).toBe(false);
     expect(await live.next("changed", 300)).toBeNull();
     await live.close();
+  });
+
+  it("drops what the Inbox kept when an agent posts a plan, so the next load shows its card (#7177)", async () => {
+    await console_([issue(6)], undefined, [OWNER], 60_000);
+    const { client } = await connected();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const cards = async () => [...(await (await browser.get("/inbox")).text()).matchAll(/id="card-(\d+)"/g)].length;
+    expect(await cards()).toBe(0);
+    // Kept: a second load with nothing announced reads only the session and the accounts' marks.
+    const kept = await browser.get("/inbox");
+    expect(Number(/"(\d+) queries/.exec(kept.headers.get("server-timing") ?? "")?.[1])).toBeLessThanOrEqual(3);
+    expect((await call(client, "post_plan", { issue: 6, plan: "Change the one line." })).isError).toBe(false);
+    expect(await cards()).toBe(1);
   });
 
   it("marks a page fetched by address as live, and not one that sits under a dialog", async () => {

@@ -123,7 +123,7 @@ import { MarkScreensSeen } from "@/lib/notifications/mark-screens-seen";
 import { TasksPageSkeleton } from "@/components/tasks/tasks-skeleton";
 import { anyFilterRow, type FilterRow } from "@repo/hooks/filter-rows";
 import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
-import { useListLayout, type ListLayout } from "@/lib/list-layout";
+import { useListLayout, type ListLayout } from "@repo/hooks/list-layout";
 
 /** The notifications Everyone's shows the subject of: suggested tasks. */
 const SUGGESTION_SCREENS = ["ai_suggestions"] as const;

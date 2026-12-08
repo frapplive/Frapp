@@ -364,7 +364,7 @@ describe("the Metrics read kept by the server", () => {
   it("is kept a while, and read again once a journey is written", async () => {
     const db = await seeded();
     const live = createLive();
-    running = await start({ db, now: () => NOON, live });
+    running = await start({ db, now: () => NOON, live, keptMs: 60_000 });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const plans = async () => ((await (await browser.get("/metrics.json?days=7")).json()) as MetricsData).steps[0]?.count;

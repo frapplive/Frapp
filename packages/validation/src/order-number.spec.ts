@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MEMBER_ORDER_NUMBER_MAX } from "./field-limits";
-import {
-  ORDER_NUMBER_INVALID_MESSAGE,
-  parseOrderNumber,
-} from "./order-number";
+import { ORDER_NUMBER_INVALID_MESSAGE, parseOrderNumber } from "./order-number";
 
 describe("parseOrderNumber", () => {
   it("reads a whole number, and a blank as none", () => {

@@ -43,11 +43,6 @@ export interface ITaskExtensionRequestRepository {
     chapterId: string,
     taskId: string,
   ): Promise<TaskExtensionRequest[]>;
-  /** The newest request on each of the tasks given. */
-  latestForTasks(
-    chapterId: string,
-    taskIds: string[],
-  ): Promise<Map<string, TaskExtensionRequest>>;
   /** The chapter's waiting requests, oldest first. */
   listPending(
     chapterId: string,

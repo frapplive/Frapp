@@ -7,6 +7,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { Cards } from "../cards.js";
+import { areasForPage, type Area } from "../changes.js";
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { gap, grantGap, mayGrant } from "../gaps.js";
@@ -35,7 +36,12 @@ export interface CardHost {
   askerName(who: { githubId: number; login: string }): Promise<string>;
   /** An issue's own page, drawn again with what was not done: where "Release it" is pressed (#7076). */
   showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string }): Promise<void>;
+  /** The server's cache (fact-cache.ts): a read kept until something it shows is announced as changed. Left out, every read is fresh. */
+  kept?<T>(key: string, areas: readonly Area[], read: () => Promise<T>): Promise<T>;
 }
+
+/** What the Inbox shows changes with these (changes.ts `areasForPage`). */
+const INBOX_AREAS = areasForPage(CARDS_PATH);
 
 /** Where an answer may come back to besides the Inbox: one agent's page, by its own address and nothing else a form could name. */
 const cardBack = (asked: string | null) => (asked !== null && /^\/agents\/[A-Za-z0-9_-]{43}$/.test(asked) ? asked : null);
@@ -48,10 +54,15 @@ export function createCardRoutes(host: CardHost) {
 
   const showList = async (response: ServerResponse, session: Session, status: number, problem?: { card: number; words: string }, said?: string) => {
     const person = personFor(config, session);
-    // The same reads, with the same carded agents left out, as the sidebar's number (sidebar.ts), so the two agree.
-    const [open, answered, all] = await Promise.all([cards.open(CARDS_MOST, person), cards.answered(), person.owner ? null : cards.open()]);
+    const read = async () => {
+      // The same reads, with the same carded agents left out, as the sidebar's number (sidebar.ts), so the two agree.
+      const [open, answered, all] = await Promise.all([cards.open(CARDS_MOST, person), cards.answered(), person.owner ? null : cards.open()]);
+      const waiting = await waitingOn(db, person, now(), INBOX_KINDS, new Set(open.map((card) => card.issue)));
+      return { open, answered, all, waiting };
+    };
+    // Kept per person while nothing it shows changes; a page that answers a form reads fresh, since its write is announced only once it is answered.
+    const { open, answered, all, waiting } = status === 200 && !problem && !said && host.kept ? await host.kept(`inbox:${person.githubId}:${person.owner}`, INBOX_AREAS, read) : await read();
     const mine = new Set(open.map((card) => card.id));
-    const waiting = await waitingOn(db, person, now(), INBOX_KINDS, new Set(open.map((card) => card.issue)));
     // What was not done outside one card is the frame's notice line (notice.ts); a card's own refusal is said on the card.
     const viewer: Viewer = refusedFor(session, said);
     send(response, status, inboxPage(viewer, { open, answered, waiting, ...(all ? { others: all.filter((card) => !mine.has(card.id)) } : {}) }, { person, now: now(), problem }));

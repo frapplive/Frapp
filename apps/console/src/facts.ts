@@ -74,10 +74,24 @@ export function stateOf(row: { state: string; state_reason: string | null; label
   return "backlog";
 }
 
+/** The symbol each state is drawn with: the pages', and the one saved with it (item-now.ts). */
+export const STATE_SYMBOL: Record<WorkState, Symbol> = {
+  in_review: "wt",
+  // Held, not necessarily being worked on this minute: a still mark, never the spinner (#6950).
+  in_progress: "hand",
+  backlog: "idle",
+  triage: "dr",
+  parked: "off",
+  done: "ok",
+  dropped: "off",
+};
+
 // ── Pull request ─────────────────────────────────────────────────────────────
 
 /** How the copy's row of a pull request stands: an open one is ready for review or a draft; a closed one was merged or not. */
 export type PullState = "open" | "draft" | "merged" | "closed";
+
+export const PULL_SYMBOL: Record<PullState, Symbol> = { open: "wt", draft: "dr", merged: "mg", closed: "off" };
 
 export const PULL_WORD: Record<PullState, string> = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed, not merged" };
 

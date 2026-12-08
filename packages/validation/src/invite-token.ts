@@ -139,9 +139,7 @@ export function assertProductionApiOrigin(raw: string, label: string): URL {
 export function assertProductionSupabaseUrl(raw: string, label: string): URL {
   const expected = `https://${PRODUCTION_SUPABASE_PROJECT_REF}.supabase.co`;
   if (typeof raw !== "string" || raw.trim() === "") {
-    throw new Error(
-      `${label} must be ${expected} in production (got empty).`,
-    );
+    throw new Error(`${label} must be ${expected} in production (got empty).`);
   }
   let url: URL;
   try {
@@ -185,7 +183,9 @@ function isLoopbackHostname(hostname: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "::1";
 }
 
-export function extractInviteToken(raw: string | null | undefined): string | null {
+export function extractInviteToken(
+  raw: string | null | undefined,
+): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   if (trimmed.length === 0) return null;

@@ -1,5 +1,6 @@
 import {
   POINTS_ADJUSTMENT_MAX,
+  eventDatesProblem,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
 } from '@repo/validation';
@@ -193,10 +194,41 @@ const InviteArgs = z
   );
 
 const EventArgs = z.object({
-  name: words(200).describe("The event's name."),
-  date: day.describe('The day it is on.'),
-  start_time: time.describe('When it starts.'),
-  end_time: time.optional().describe('When it ends. Left out: an hour.'),
+  name: words(200).describe(
+    'The event\'s name, as the source names it. Never add "(unconfirmed)", "(tentative)" or "TBD" to it: tentative and timing say that.',
+  ),
+  date: day.describe('The day it is on: its first day when it runs several.'),
+  timing: z
+    .enum(['timed', 'all_day', 'time_tbd'])
+    .optional()
+    .describe(
+      'timed when the member or source gives a start time. all_day when it gives a day or days and no time (a deadline, a first day of classes, a week of events). time_tbd when it is on a day whose time is still to be set ("time TBA"). Never invent a time to make it timed. Left out: timed.',
+    ),
+  start_time: time
+    .optional()
+    .describe('When it starts: only for timed, and only a time that was said.'),
+  end_time: time
+    .optional()
+    .describe(
+      'When it ends, only when the member or source said. Left out: no end was given, and the card says so.',
+    ),
+  end_date: day
+    .optional()
+    .describe(
+      'With all_day: its last day, when it runs several days ("Dec 1 to Dec 3"). Left out: one day.',
+    ),
+  tentative: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when the source hedges ("possibility of", "may", "tentatively", "pending"): it might not happen.',
+    ),
+  calendar_only: z
+    .boolean()
+    .optional()
+    .describe(
+      'True when it is information for the calendar and nobody attends: a deadline, a date to know, a holiday, the first or last day of classes, something another group holds. Nobody checks in and it is worth no points. Never with required or optional in invite.',
+    ),
   location: words(500).optional(),
   details: words(2_000).optional(),
   invite: InviteArgs.optional(),
@@ -215,9 +247,60 @@ const EventArgs = z.object({
     .enum(ACT_REPEATS)
     .optional()
     .describe(
-      'How often it happens again, when the member said it repeats ("every Sunday" is weekly). Left out: once.',
+      'How often it happens again, when the member said it repeats ("every Sunday" is weekly). Only for a timed event. Left out: once.',
     ),
 });
+
+type EventArgsInput = z.infer<typeof EventArgs>;
+
+/**
+ * Why an event can't be proposed as asked (#6099), for the model to say,
+ * or null. Said before anything is looked up, in words written here.
+ */
+export function eventShapeRefusal(
+  args: EventArgsInput,
+  cardShapes = true,
+): string | null {
+  const timing = args.timing ?? 'timed';
+  if (
+    !cardShapes &&
+    (timing !== 'timed' || args.tentative || args.calendar_only)
+  ) {
+    // A build from before #6099 would draw the event's stored midnights as
+    // its times, and its Edit would make a timed event of them.
+    return "No card was made: this member's app can only show an event with a start time. Make a card only for an event whose start time the member or source gave, leaving out tentative and calendar_only, and tell the member in one sentence that updating the app lets Frapp add all-day, time TBD, tentative and calendar-only events.";
+  }
+  if (timing === 'timed' && !args.start_time) {
+    return 'No card was made: a timed event needs start_time. If the member or source gives no time, call again with timing all_day (no time at all) or time_tbd (a time still to be set). Never invent a time.';
+  }
+  if (timing !== 'timed' && args.repeats) {
+    return 'No card was made: only a timed event can repeat. Make one card for each day, or call again with a start_time and repeats.';
+  }
+  if (timing !== 'timed') {
+    // The event route's own rule, in its own words (#6098).
+    const problem = eventDatesProblem(
+      timing,
+      args.date,
+      timing === 'all_day' ? (args.end_date ?? null) : null,
+    );
+    if (problem) {
+      return `No card was made: ${problem} Call again with dates that fit, or ask the member in one sentence.`;
+    }
+  }
+  if (args.calendar_only && args.invite) {
+    const invite = args.invite;
+    const names = [
+      invite.required,
+      invite.optional,
+      invite.required_people,
+      invite.optional_people,
+    ].some((list) => (list?.length ?? 0) > 0);
+    if (names || invite.everyone_else !== 'optional') {
+      return 'No card was made: an event on the calendar only has nobody Required or Optional. Call again with invite naming only not_invited and not_invited_people, with everyone_else optional, or leave invite out; or leave calendar_only out if members attend.';
+    }
+  }
+  return null;
+}
 
 /** Every field of a plan, empty. An action reads the ones it needs. */
 /**
@@ -269,6 +352,7 @@ const EMPTY_PLAN: Omit<ActPlan, 'action'> = {
   invite: null,
   event_type: null,
   task: null,
+  event_shape: null,
 };
 
 interface Front<Args> {
@@ -281,7 +365,7 @@ interface Front<Args> {
    * holds, said before anything is looked up, or null to go on. In words
    * written here, never what the model sent.
    */
-  refuse?: (args: Args) => string | null;
+  refuse?: (args: Args, context: AgentToolContext) => string | null;
 }
 
 function front<Args>(shape: Front<Args>): Front<unknown> {
@@ -332,15 +416,23 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
   }),
   create_event: front<z.infer<typeof EventArgs>>({
     description:
-      'Prepare a card that puts one event, or a repeating series, on the chapter calendar, for the member to confirm. Use it only when the member asked for an event to be made and you have its name, day and start time; for a series, the day is its first meeting. Read chapter_roles with for_card event first, then set invite and event_type from what the event is. It changes nothing by itself.',
+      'Prepare a card that puts one event, or a repeating series, on the chapter calendar, for the member to confirm. Use it only when the member asked for an event to be made and you have its name and day; for a series, the day is its first meeting. Set only what the member or source says: no time given is all_day, a time still to be set is time_tbd, a hedge is tentative, information only is calendar_only, and no end given is no end_time. Call it once for each event. Read chapter_roles with for_card event first, then set invite and event_type from what the event is. It changes nothing by itself.',
     reading: 'Working out the event',
     input: EventArgs,
     plan: (args) => ({
       ...EMPTY_PLAN,
       title: args.name,
       date: args.date,
-      start_time: args.start_time,
-      end_time: args.end_time ?? null,
+      start_time:
+        (args.timing ?? 'timed') === 'timed' ? (args.start_time ?? null) : null,
+      end_time:
+        (args.timing ?? 'timed') === 'timed' ? (args.end_time ?? null) : null,
+      event_shape: {
+        timing: args.timing ?? 'timed',
+        end_date: args.timing === 'all_day' ? (args.end_date ?? null) : null,
+        tentative: args.tentative === true,
+        calendar_only: args.calendar_only === true,
+      },
       location: args.location ?? null,
       details: args.details ?? null,
       amount: args.points ?? null,
@@ -360,6 +452,8 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
         : null,
       event_type: args.event_type ?? null,
     }),
+    refuse: (args, context) =>
+      eventShapeRefusal(args, context.cardShapes === true),
   }),
 };
 
@@ -460,7 +554,7 @@ class ActProposeTool implements AgentProposeTool {
     args: unknown,
     context: AgentToolContext,
   ): Promise<AgentProposeResult> {
-    const refused = this.refuse?.(args) ?? null;
+    const refused = this.refuse?.(args, context) ?? null;
     if (refused !== null) {
       return { chapterId: context.chapterId, card: null, note: refused };
     }

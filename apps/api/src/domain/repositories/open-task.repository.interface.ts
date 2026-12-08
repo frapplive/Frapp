@@ -47,14 +47,6 @@ export interface IOpenTaskRepository {
   findByIds(chapterId: string, ids: string[]): Promise<OpenTask[]>;
   /** The chapter's open postings, oldest due first. */
   findOpen(chapterId: string): Promise<OpenTask[]>;
-  /**
-   * Which posting each of these tasks was claimed from, by task id. Tasks
-   * claimed from none are absent.
-   */
-  findClaimedFrom(
-    chapterId: string,
-    taskIds: string[],
-  ): Promise<Map<string, string>>;
   create(
     data: Omit<
       OpenTask,

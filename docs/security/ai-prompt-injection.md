@@ -418,8 +418,10 @@ channel, event or task is read with a tool, as the asker.
 >    difference: no model call guesses which member a name means, because the model that proposed
 >    the card may have read planted text, so no guess between members reaches it (`lookupOnly`,
 >    #6625; § C4 display names).
-> 4. **Bounded.** At most five cards a turn, one for a client that draws a card only in place of an
->    answer, made one at a time; a propose call counts against the turn's ten tool calls.
+> 4. **Bounded.** At most ten cards a turn (five for a client that doesn't send `card_shapes`, one
+>    for a client that draws a card only in place of an answer), made one at a time. Propose calls
+>    are bounded on their own, at the card cap plus two, and no longer count against the turn's ten
+>    reads (changed in #6099, 2026-12-07: a message listing ten dates lost cards to the reads).
 > 5. **The model is told the kind of outcome, never the card.** "A card is ready", or which detail
 >    is missing, in the server's words. And when a turn ends in cards with no answer a source backs,
 >    the member is shown the cards and none of the model's words (C6 is unchanged).

@@ -27,7 +27,7 @@ import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
 import { accountNeeds, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
-import { QUEUE_PATH, type QueueData } from "../../web/routes.js";
+import { QUEUE_PATH, QUEUE_READ, type QueueData, type Read } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { startFix } from "../fixes.js";
@@ -48,6 +48,10 @@ export interface StartHost {
   send(response: ServerResponse, status: number, body: string): void;
   /** Answers a React page's read or write as JSON. */
   json(response: ServerResponse, status: number, body: unknown): void;
+  /** A read of one issue's page kept until the issue or what its page shows changes (server.ts `ITEM_DROPS`). Left out, every read is fresh. */
+  keptForIssue?<T>(key: string, issue: number, read: () => Promise<T>): Promise<T>;
+  /** A JSON read kept until what it shows changes, answered 304 when the browser already holds it (server.ts `keptJson`). Left out, `json`. */
+  keptJson?(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
   /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
   wantsJson(request: IncomingMessage): boolean;
   redirect(response: ServerResponse, location: string): void;
@@ -243,8 +247,10 @@ export function createStartRoutes(host: StartHost) {
      * says what is happening now (issue-now.ts), read together so the starts
      * and the plan are read once.
      */
-    async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = [], stall: Stall | null = null): Promise<{ html: string; now: NowLine }> {
-      const [accounts, made, plan, inLine] = await Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number), queue.forIssue(found.number)]);
+    async forIssue(session: Session, found: Item, agents: readonly WorkingAgent[] = [], stall: Stall | null = null, keep = false): Promise<{ html: string; now: NowLine }> {
+      const read = () => Promise.all([starts.accounts(), starts.forIssue(found.number), starts.planFor(found.number), queue.forIssue(found.number)]);
+      // Kept with the rest of the issue's page when it is a load (server.ts `showItem`): a start, a plan or a queue row on it announces it.
+      const [accounts, made, plan, inLine] = keep && host.keptForIssue ? await host.keptForIssue(`issue-starts:${found.number}`, found.number, read) : await read();
       const owner = host.isOwner(session.githubId);
       const queued = inLine.map((row) => ({ row, cancel: owner || row.byGithubId === session.githubId }));
       const refusal = notStartable(found);
@@ -294,7 +300,9 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
       if (path === `${QUEUE_PATH}.json` && !posting) {
-        host.json(response, 200, await queueData(session));
+        // The owner's answer differs from anyone else's (who may move and remove which rows), so it is kept per person.
+        if (host.keptJson) await host.keptJson(request, response, QUEUE_READ, String(session.githubId), () => queueData(session));
+        else host.json(response, 200, await queueData(session));
         return true;
       }
       if (path === SETUP_PATH && !posting) {

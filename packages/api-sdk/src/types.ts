@@ -13600,6 +13600,12 @@ export interface components {
             roles: {
                 [key: string]: "required" | "optional" | "not_invited";
             };
+            /** @description On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`. */
+            calendarOnly?: boolean;
+            /** @description Members named one by one (#6304), by user id, with their own answer, which beats every role's. Absent reads as none. */
+            people?: {
+                [key: string]: "required" | "optional" | "not_invited";
+            };
         };
         NewEventSuggestionDto: {
             name: string;
@@ -13630,6 +13636,23 @@ export interface components {
             attendance_from: components["schemas"]["NewEventPointsFromDto"] | null;
             /** @description The repeat the series is made with (the `recurrence_rule` format of `POST /v1/events`), or null for one event. */
             recurrence_rule: string | null;
+            /**
+             * @description How it happens (#6099): `timed`, `all_day` or `time_tbd`, as `POST /v1/events` takes it. A dated one's `start_time` and `end_time` are the midnights around its days in `time_zone`; draw `start_date` and `end_date`. `timed` on a card made before it.
+             * @enum {string}
+             */
+            timing: "timed" | "all_day" | "time_tbd";
+            /** @description A dated event's first day, YYYY-MM-DD. Null when timed. */
+            start_date: string | null;
+            /** @description A dated event's last day, YYYY-MM-DD (its first for one day). Null when timed. */
+            end_date: string | null;
+            /** @description The source hedged: it might not happen. */
+            is_tentative: boolean;
+            /** @description On the calendar only: nobody attends and it is worth no points. `attendance.calendarOnly` agrees. */
+            calendar_only: boolean;
+            /** @description A timed event whose end nobody gave: `end_time` is an hour after the start, and the card says the end was not given. */
+            end_guessed: boolean;
+            /** @description The IANA zone a dated event's days are midnights in: the asking member's. Null on a card made before #6099. */
+            time_zone: string | null;
         };
         AiSuggestionDto: {
             /** Format: uuid */
@@ -17114,8 +17137,10 @@ export interface components {
             history?: components["schemas"]["AskHistoryTurnDto"][];
             /** @description True when the client can show a proposal card. Then, for a caller who also holds `ai:act` and `members:view`, words that ask for something to be done end the stream with a `proposal` event in place of `done`. Nothing is changed by it: the card is confirmed with `POST /v1/ai/suggestions/{id}/accept`. */
             actions?: boolean;
-            /** @description True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or up to five cards. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer. */
+            /** @description True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or cards alone: up to five, or up to `ASK_PROPOSALS_MAX` (ten) with `card_shapes`. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer. */
             answer_cards?: boolean;
+            /** @description True when the client, with `answer_cards`, draws up to ten cards and the event shapes of #6099 on an event card (`timing`, `start_date`, `end_date`, `is_tentative`, `calendar_only`, `end_guessed`). Without it a turn comes with at most five cards, which is all a build from before it parses, and every event card is timed. */
+            card_shapes?: boolean;
             /**
              * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.
              * @enum {string}
