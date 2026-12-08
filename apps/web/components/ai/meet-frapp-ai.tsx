@@ -1,14 +1,9 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useState, type ReactNode } from "react";
 import { Sparkles } from "lucide-react";
 import { errorCopy, useFrappAiChoice } from "@repo/hooks";
+import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { FRAPP_AI_COPY, joinNames, type FrappAiPoint } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import {
@@ -183,45 +178,15 @@ export function useAiConsentGate(): {
   consentDialog: ReactNode;
 } {
   const choice = useFrappAiChoice();
-  const { readConsent } = choice;
-  const [open, setOpen] = useState(false);
-  const settle = useRef<((ok: boolean) => void) | null>(null);
-
-  const finish = useCallback((ok: boolean) => {
-    setOpen(false);
-    settle.current?.(ok);
-    settle.current = null;
-  }, []);
-  // A host that goes away with the dialog up answers No, as the phone's
-  // gate does: nothing else would settle the promise for a caller that
-  // outlives it.
-  useEffect(
-    () => () => {
-      settle.current?.(false);
-      settle.current = null;
-    },
-    [],
+  const { ensureConsent, asking, answer } = useAiConsentPrompt(
+    choice.readConsent,
   );
-
-  const ensureConsent = useCallback(async (): Promise<boolean> => {
-    // A failed read is not a No: it throws, so the entry point can say it
-    // couldn't check rather than silently doing nothing.
-    const state = await readConsent();
-    if (!state) return false;
-    if (state.answer === "yes") return true;
-    // A second press while the dialog is up answers the first one's question.
-    settle.current?.(false);
-    return new Promise<boolean>((resolve) => {
-      settle.current = resolve;
-      setOpen(true);
-    });
-  }, [readConsent]);
 
   const consentDialog = choice.consent ? (
     <MeetFrappAiDialog
-      open={open}
-      onAnswered={finish}
-      onDismiss={() => finish(false)}
+      open={asking}
+      onAnswered={answer}
+      onDismiss={() => answer(false)}
     />
   ) : null;
 

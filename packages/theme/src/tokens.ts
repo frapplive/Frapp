@@ -366,6 +366,12 @@ export const size = {
    */
   search: 640,
   searchList: 456,
+  /**
+   * Frapp Intelligence's reading column (R11Start, R11Answer): the thread,
+   * the start view and the field under it, centred in the pane. In a pane
+   * narrower than it, it is the pane's width.
+   */
+  askColumn: 620,
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
 

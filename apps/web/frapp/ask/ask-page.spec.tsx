@@ -1,0 +1,357 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AskExchange } from "@repo/hooks";
+import type { AskAnswer, AskSuggestion } from "@repo/validation";
+
+const state = vi.hoisted(() => ({
+  access: "yes" as "yes" | "no" | "unknown",
+  exchanges: [] as AskExchange[],
+  working: false,
+  permissions: ["ai:use", "ai:act", "events:create", "members:view"],
+  suggestions: [] as AskSuggestion[],
+  savedUntil: null as string | null,
+  consent: { answer: "yes" } as { answer: string | null } | null,
+  ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
+  retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
+  reset: vi.fn<() => void>(),
+  push: vi.fn<(path: string) => void>(),
+  turnOn: vi.fn<() => Promise<boolean>>(),
+  notNow: vi.fn<() => Promise<void>>(),
+}));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push }),
+}));
+vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("./ask-host", () => ({
+  useAskHost: () => ({
+    access: state.access,
+    keptDraft: () => "",
+    keepDraft: () => undefined,
+  }),
+}));
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: {
+      permissions: state.permissions,
+      enabledModules: {},
+      kind: "chapter",
+    },
+  }),
+}));
+vi.mock("@repo/hooks", () => ({
+  ASK_STARTER_KEY_PREFIX: { web: "web" },
+  askStarterStore: () => ({ read: async () => "act", write: async () => {} }),
+  useAsk: () => ({
+    exchanges: state.exchanges,
+    working: state.working,
+    ask: state.ask,
+    retry: state.retry,
+    reset: state.reset,
+  }),
+  useAskStatus: () => ({
+    data: { saved_until: state.savedUntil },
+    refetch: async () => undefined,
+  }),
+  useAskSuggestions: () => ({ suggestions: state.suggestions }),
+  useActStatus: () => ({ data: ["task"] }),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
+  useViewerDisplayName: () => "Jordan",
+  useViewerUserId: () => "user-1",
+  useAskStarter: () => ({ mode: "greeting", starterShown: () => undefined }),
+  useSmoothText: (text: string) => text,
+  useFrappAiChoice: () => ({
+    consent: state.consent,
+    readConsent: async () => state.consent,
+    providers: ["Anthropic", "Google"],
+    turnOn: state.turnOn,
+    notNow: state.notNow,
+  }),
+  errorCopy: () => "Something went wrong.",
+}));
+
+import { AskPage } from "./ask-page";
+
+function answer(fields: Partial<AskAnswer> = {}): AskAnswer {
+  return {
+    status: "answered",
+    reason: null,
+    text: "Formal moved to April 11.",
+    citations: [{ source: 0, at: 25, quote: "moved to April 11" }],
+    sources: [
+      {
+        id: "s1",
+        kind: "minutes",
+        title: "Chapter",
+        detail: null,
+        date: "2026-11-15T00:00:00Z",
+        target: { type: "meeting", meeting_id: "m1" },
+      },
+    ],
+    left_out_messages: 0,
+    unverified_citations: 0,
+    truncated: false,
+    saved: false,
+    ask_id: "ask-1",
+    report_receipt: "sealed",
+    ...fields,
+  } as AskAnswer;
+}
+
+function turn(fields: Partial<AskExchange> = {}): AskExchange {
+  return {
+    id: "t1",
+    question: "what did i miss",
+    askId: "ask-1",
+    phase: "done",
+    step: null,
+    thoughtMs: 12_000,
+    preview: "",
+    answer: answer(),
+    proposal: null,
+    resolution: null,
+    failure: null,
+    ...fields,
+  } as AskExchange;
+}
+
+const field = () => screen.getByRole("textbox", { name: "What do you need?" });
+const send = () => screen.getByRole("button", { name: "Send" });
+
+describe("New and Frapp Intelligence (3E4)", () => {
+  beforeEach(() => {
+    state.access = "yes";
+    state.exchanges = [];
+    state.working = false;
+    state.permissions = ["ai:use", "ai:act", "events:create", "members:view"];
+    state.suggestions = [];
+    state.savedUntil = null;
+    state.consent = { answer: "yes" };
+    for (const mock of [
+      state.ask,
+      state.retry,
+      state.reset,
+      state.push,
+      state.turnOn,
+      state.notNow,
+      toast,
+    ])
+      mock.mockReset();
+    state.ask.mockResolvedValue(undefined);
+    state.retry.mockResolvedValue(undefined);
+    state.turnOn.mockResolvedValue(true);
+  });
+
+  it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", () => {
+    state.access = "no";
+    render(<AskPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("New");
+    expect(screen.getByText(/Jordan/)).toBeInTheDocument();
+    const starts = screen.getByRole("list", { name: "Start something new" });
+    expect(
+      within(starts).getByRole("link", { name: "New event" }),
+    ).toHaveAttribute("href", "/events?new=1");
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("holds the field's place while it isn't known whether the member has it", () => {
+    state.access = "unknown";
+    render(<AskPage />);
+    expect(
+      screen.getByRole("status", { name: "Loading Frapp Intelligence" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("opens on the greeting, the field, New's actions and the suggestions, with no new-conversation button yet (R11Start)", async () => {
+    state.suggestions = [
+      { text: "When and where is Chapter on Sunday?", request: false },
+      { text: "Make a task for me", request: true },
+    ] as AskSuggestion[];
+    render(<AskPage />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Frapp Intelligence",
+    );
+    expect(field()).toHaveFocus();
+    expect(screen.getByRole("link", { name: "New event" })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "New conversation" }),
+    ).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "When and where is Chapter on Sunday?",
+      }),
+    );
+    expect(state.ask).toHaveBeenCalledWith(
+      "When and where is Chapter on Sunday?",
+      expect.objectContaining({ suggested: true, actions: true }),
+    );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Make a task for me" }),
+    );
+    expect(state.ask).toHaveBeenLastCalledWith(
+      "Make a task for me",
+      expect.objectContaining({ suggested: false }),
+    );
+  });
+
+  it("sends what is typed on Enter, through the consent gate, and says when answers are saved", async () => {
+    state.savedUntil = "2026-12-20T00:00:00Z";
+    render(<AskPage />);
+    expect(
+      screen.getByText(/saved for the Frapp team until/),
+    ).toBeInTheDocument();
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    await userEvent.type(field(), "who owes hours{Enter}");
+    expect(state.ask).toHaveBeenCalledWith(
+      "who owes hours",
+      expect.objectContaining({
+        savedNoticeShown: true,
+        gate: expect.any(Function),
+      }),
+    );
+    expect(field()).toHaveValue("");
+  });
+
+  it("draws a turn: the question and the answer's words (R11Answer)", () => {
+    state.exchanges = [turn()];
+    render(<AskPage />);
+    expect(
+      screen.getByRole("heading", { level: 3, name: "what did i miss" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Formal moved to April 11.")).toBeInTheDocument();
+  });
+
+  it("offers a new conversation once there is a turn, which clears the thread", async () => {
+    state.exchanges = [turn()];
+    render(<AskPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "New conversation" }),
+    );
+    expect(state.reset).toHaveBeenCalled();
+  });
+
+  it("says Frapp is off for this member, with the way back to Meet Frapp Intelligence (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        thoughtMs: undefined,
+        answer: answer({
+          status: "unavailable",
+          reason: "consent_required",
+          ask_id: null,
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    expect(
+      screen.getByText("Turn on Frapp Intelligence to ask questions."),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Turn on Frapp Intelligence" }),
+    );
+    expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
+  });
+
+  it("says an allowance is used, and greys Send until it is back (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        thoughtMs: undefined,
+        answer: answer({
+          status: "unavailable",
+          reason: "member_limit",
+          ask_id: null,
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    expect(
+      screen.getByText(/You've reached today's limit for questions/, {
+        selector: "p",
+      }),
+    ).toBeInTheDocument();
+    await userEvent.type(field(), "again{Enter}");
+    expect(send()).toHaveAttribute("aria-disabled", "true");
+    expect(state.ask).not.toHaveBeenCalled();
+  });
+
+  it("offers Try again on a read that failed on Frapp's side (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        thoughtMs: undefined,
+        answer: answer({
+          status: "unavailable",
+          reason: "not_available",
+          ask_id: null,
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    expect(
+      screen.getByText(
+        "Frapp couldn't answer because of a problem on its end.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
+  });
+
+  it("says nothing was found, with Think harder (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({
+          status: "not_found",
+          text: "",
+          citations: [],
+          sources: [],
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    expect(
+      screen.getByText(
+        "I couldn't find that in your chapter's documents, minutes or records.",
+      ),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Think harder" }));
+    expect(state.retry).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ effort: "more" }),
+    );
+  });
+
+  it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {
+    state.consent = { answer: null };
+    render(<AskPage />);
+    await userEvent.type(field(), "hello{Enter}");
+    const gate = (
+      state.ask.mock.calls[0]?.[1] as { gate: () => Promise<boolean> }
+    ).gate;
+    let answered: Promise<boolean> = Promise.resolve(false);
+    await act(async () => {
+      answered = gate();
+    });
+    const dialog = await screen.findByRole("dialog", {
+      name: "Meet Frapp Intelligence",
+    });
+    expect(
+      within(dialog).getByRole("link", { name: "Privacy policy" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Continue" }),
+    );
+    expect(state.turnOn).toHaveBeenCalled();
+    await expect(answered).resolves.toBe(true);
+  });
+
+  it("closes back to chat", async () => {
+    render(<AskPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close Frapp Intelligence" }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/chat");
+  });
+});
