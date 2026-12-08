@@ -939,7 +939,10 @@ export const scrollbar = {
   width: 10,
   /** Clear space around the thumb, so the visible bar is `width - 2 × inset`. */
   inset: 2,
-  /** The thumb while its region is under the pointer or holds the focus. */
+  /**
+   * The thumb while its region is under the pointer or holds the focus; a
+   * composer that grows with its words shows it only under the pointer.
+   */
   thumb: "rgba(255, 255, 255, 0.18)",
   /** The thumb itself under the pointer, or dragged. */
   thumbHover: "rgba(255, 255, 255, 0.32)",

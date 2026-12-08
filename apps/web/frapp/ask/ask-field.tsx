@@ -70,6 +70,7 @@ export function AskField({
   const words = (
     <textarea
       ref={field}
+      data-grows
       rows={tall ? 2 : 1}
       value={value}
       maxLength={ASK_QUESTION_MAX_LENGTH}

@@ -410,7 +410,7 @@
     *:focus-within {
       scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
     }
-    textarea:not(:hover) {
+    textarea[data-grows]:not(:hover) {
       scrollbar-color: transparent transparent;
     }
   }
@@ -449,10 +449,16 @@
     background-color: rgba(255, 255, 255, 0.32);
   }
 
-  /* A text field holds the focus the whole time it is typed in, so its
-   * bar shows only under the pointer: typed words never sit beside a
-   * thumb. */
-  textarea:not(:hover)::-webkit-scrollbar-thumb {
+  /* A composer that grows with its words (`data-grows`) holds the focus
+   * the whole time it is typed in, so its bar shows only under the
+   * pointer, or while its thumb is dragged: typed words never sit beside
+   * a thumb. A fixed-height text area keeps the focus rule above, its
+   * one sign of lines out of view. */
+  textarea[data-grows]:not(:hover)::-webkit-scrollbar-thumb {
     background-color: transparent;
+  }
+
+  textarea[data-grows]::-webkit-scrollbar-thumb:active {
+    background-color: rgba(255, 255, 255, 0.32);
   }
 }
