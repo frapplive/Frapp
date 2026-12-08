@@ -433,6 +433,24 @@ describe("a thread on the phone", () => {
     expect(search()).toHaveLength(0);
   });
 
+  it("opens the emoji picker from the first message's chips' + too (#6967)", async () => {
+    state.thread = {
+      ...state.thread,
+      root: {
+        ...(state.thread.root as ChatMessage),
+        reactions: { "reaction:🎉": ["u1"] },
+      },
+    };
+    await draw();
+    await press(MESSAGE_MENU_WORDS.react);
+    const search = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === CHAT_PICKER_WORDS.searchEmoji,
+    );
+    expect(search).toHaveLength(1);
+  });
+
   it("shows who reacted to a reply, or the first message, on a chip's long-press (#6627)", async () => {
     const replies = state.thread.messages as ChatMessage[];
     replies[0] = { ...replies[0]!, reactions: { "reaction:👍": ["u1"] } };

@@ -28,9 +28,12 @@ export function useReactionPicker({
   node: ReactNode;
 } {
   const [pickingId, setPickingId] = useState<string | null>(null);
-  const picking = pickingId
-    ? (messages.find((message) => message.id === pickingId) ?? null)
-    : null;
+  // A message deleted while the sheet is open closes it, as the
+  // who-reacted sheet does: nothing reacts to a tombstone.
+  const found = pickingId
+    ? messages.find((message) => message.id === pickingId)
+    : undefined;
+  const picking = found && !found.is_deleted ? found : null;
 
   const reactWith = useCallback(
     (message: ChatMessage, emoji: string) => {

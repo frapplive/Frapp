@@ -82,6 +82,22 @@ describe("the reaction picker (#6967)", () => {
     expect(sheet().props.open).toBe(false);
   });
 
+  it("closes when its message is deleted while it is open", () => {
+    draw([message({})]);
+    open("m1");
+    expect(sheet().props.open).toBe(true);
+    act(() =>
+      tree!.update(
+        <Host
+          messages={[
+            { ...message({}), is_deleted: true } as unknown as ChatMessage,
+          ]}
+        />,
+      ),
+    );
+    expect(sheet().props.open).toBe(false);
+  });
+
   it("joins the chip already there in its spelling, and counts an add as a use", () => {
     // The chip holds the bare heart; the picker hands the spelling with
     // the variation selector.

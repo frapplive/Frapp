@@ -1147,6 +1147,12 @@ describe("a message on the phone, in the new look", () => {
         expect(addOf(pending.drawn)).toHaveLength(0);
         const bare = drawPicking(message("Dues"));
         expect(addOf(bare.drawn)).toHaveLength(0);
+        // Nor as an action on the row, for a screen reader.
+        const labels = (
+          (bare.drawn.root.findAllByProps({ accessible: true })[0]!.props
+            .accessibilityActions ?? []) as { label: string }[]
+        ).map((action) => action.label);
+        expect(labels).not.toContain(MESSAGE_MENU_WORDS.react);
       });
 
       it("leaves the + out where no screen hosts the picker", () => {
