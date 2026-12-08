@@ -165,6 +165,20 @@ export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
+/** Resources' name for the place it stands in (3C3, #7295). */
+export const RESOURCES_FOLDER_PARAM = "folder";
+
+/**
+ * The path of Resources standing in a place, `/x/resources?folder=<key>`,
+ * or the top with no key. A place is keyed as `buildResourceIndex` keys it
+ * (a folder's id, or `gap:<id>` for the "…" row), as web's `?folder=` is.
+ */
+export function resourcesPath(key: string | null): string {
+  return key
+    ? `${PLACE_PATHS.resources}?${RESOURCES_FOLDER_PARAM}=${encodeURIComponent(key)}`
+    : PLACE_PATHS.resources;
+}
+
 /** The event screen's names for its event and Ask to be excused. */
 export const EVENT_ID_PARAM = "id";
 export const EVENT_EXCUSE_PARAM = "excuse";
