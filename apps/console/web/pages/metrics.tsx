@@ -9,7 +9,7 @@ import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { metricsHref, metricsRead, type MetricsData } from "../routes.js";
+import { metricsHref, metricsRead, periodOf, type MetricsData } from "../routes.js";
 
 /** What the usage chart plots: its tab's words, and which numbers. */
 const SHOWS = [
@@ -38,9 +38,10 @@ export function MetricsPage() {
     document.title = "Metrics · Frapp Console";
   }, []);
 
-  const days = data?.days;
-  const account = data?.account ?? null;
-  // The address with one part changed, and the rest kept as the page shows it.
+  // The filters are the address's, so a link drawn while the next answer is on its way already keeps them.
+  const days = periodOf(search.get("days"));
+  const account = search.get("account") || null;
+  // The address with one part changed, and the rest kept.
   const here = (change: { days?: number; account?: string | null; drop?: string | null; show?: Show }) =>
     metricsHref({
       days: change.days ?? days,
@@ -68,7 +69,7 @@ export function MetricsPage() {
             <label className="fld pick">
               <span className="mu">Account</span>
               {/* A change of filter is an address, so Back undoes it; an open list belongs to the funnel it came from. */}
-              <select value={account ?? ""} onChange={(event) => void navigate(here({ account: event.target.value || null, drop: null }))}>
+              <select value={account && data.accounts.includes(account) ? account : ""} onChange={(event) => void navigate(here({ account: event.target.value || null, drop: null }))}>
                 <option value="">All</option>
                 {data.accounts.map((name) => (
                   <option key={name} value={name}>

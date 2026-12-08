@@ -96,11 +96,12 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find and Queue and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue"]);
+  it("knows Find, Queue and Metrics and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
-    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/issues/12", "/roadmap", "/inbox"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+    expect(movedRoute("/metrics")?.id).toBe("metrics");
+    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap", "/inbox"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });
 
   it("reads Find by its question and kind, and an unknown kind is all", () => {
