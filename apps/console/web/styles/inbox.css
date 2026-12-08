@@ -1,0 +1,82 @@
+/* The Inbox (web/pages/inbox.tsx, #7180): a card leads with its headline, larger than anything else on it; its answers are
+   the next thing down, as wide buttons; who asked and the plan's words sit smaller and lower. No colour of its own: the
+   recommended answer takes the accent every chosen thing has. */
+.cds{display:flex;flex-direction:column;gap:12px;min-width:0}
+.cd{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;scroll-margin-top:16px}
+.cd .ck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut2)}
+.cq{margin:0;font-size:19px;font-weight:600;line-height:26px;overflow-wrap:anywhere}
+.cd .mt{overflow-wrap:anywhere}
+.cf{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:4px 16px;margin:0;font-size:13.5px}
+.cf>div{display:contents}
+.cf dt{color:var(--mut2)}
+.cf dd{margin:0;min-width:0;display:flex;gap:6px;align-items:baseline}
+.cf a{color:inherit}
+.cf .add{color:var(--ok)}
+.cf .del{color:var(--bad)}
+.cc{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cr{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) 18px minmax(0,1fr);align-items:center;gap:10px;min-height:40px;padding:8px 12px;font-size:13.5px}
+.cr+.cr{border-top:1px solid var(--line)}
+.cw{color:var(--mut)}
+.cs{display:flex;align-items:center;gap:8px;min-width:0}
+.ca{display:grid;place-items:center;color:var(--mut2)}
+.ca svg{width:14px;height:14px}
+.cy{display:flex;flex-direction:column;gap:4px;margin:0;padding:0 0 0 18px;font-size:13.5px}
+.czs{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,170px));gap:8px}
+.cz{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid var(--line)}
+.cz .v{font-size:17px;line-height:22px;font-weight:600;font-variant-numeric:tabular-nums;color:#f5f5f5;overflow-wrap:anywhere}
+.cz .w{font-size:12px;color:var(--mut2)}
+.cop{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:44px;padding:10px 14px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#f5f5f5;font:inherit;text-align:left;cursor:pointer}
+.opt:hover{border-color:rgba(255,255,255,.4);background:var(--held)}
+.opt.rec{border-color:var(--acc-bd);background:var(--acc-bg)}
+.opt.rec:hover{border-color:var(--acc)}
+.opt:disabled{opacity:.45;cursor:default}
+.opt .ol{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:600}
+.opt .mt{max-width:100%}
+/* A press on its way: the answer it sent, as a status, never as a button. */
+.opt.sent{flex-direction:row;align-items:center;gap:10px;cursor:default;border-style:dashed}
+.cl{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
+.cl>details[open]{flex-basis:100%}
+.cl>details>summary{font-size:13.5px;font-weight:600;color:var(--acc);cursor:pointer}
+.cl>details[open]>summary{margin-bottom:10px}
+.cl>details>.md{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--pane)}
+.cel{display:flex;gap:8px;align-items:flex-end}
+.ta{font:inherit;font-size:14px;line-height:20px;width:100%;min-height:64px;padding:10px 12px;border-radius:12px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#f5f5f5;caret-color:var(--acc);outline:0;resize:vertical;display:block}
+.ta:focus-visible{border-color:rgba(255,255,255,.5)}
+.cd .note{padding:0}
+.r .tt a{color:inherit;font-weight:600}
+.r .tt a:hover{color:var(--acc)}
+.r>.btn{height:30px;padding:0 12px;font-size:13px}
+/* The foot: one quiet link to what was already answered. */
+.foot{font-size:13px;color:var(--mut2);padding:0 4px}
+.foot a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.foot a:hover{color:var(--acc)}
+/* The plan's words, as the console's own Markdown (src/http/markdown.ts) writes them. */
+.md{font-size:14px;line-height:21px;overflow-wrap:anywhere}
+.md>*{margin:0}
+.md>*+*{margin-top:10px}
+.md h3{font-size:16px;font-weight:600;line-height:22px}
+.md h4{font-size:14.5px;font-weight:600}
+.md h5,.md h6{font-size:13.5px;font-weight:600;color:var(--mut)}
+.md>h3:not(:first-child),.md>h4:not(:first-child){margin-top:18px}
+.md ul,.md ol{margin:0;padding-left:22px}
+.md li+li,.md li>ul,.md li>ol{margin-top:4px}
+.md code{font-family:var(--mono);font-size:12.5px;padding:1px 5px;border-radius:5px;background:rgba(255,255,255,.07)}
+.md pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.md pre code{padding:0;background:none}
+.md blockquote{margin:0;padding-left:12px;border-left:2px solid var(--line2);color:var(--mut)}
+.md hr{border:0;border-top:1px solid var(--line)}
+.md .tw{overflow:auto}
+.md table{border-collapse:collapse;font-size:13.5px}
+.md th,.md td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.md th{color:var(--mut);font-weight:600}
+.md a{color:var(--acc)}
+@media (max-width:820px){
+  .cd{padding:14px}
+  .cq{font-size:17px;line-height:23px}
+  .cop{grid-template-columns:minmax(0,1fr)}
+  .cel{flex-direction:column;align-items:stretch}
+  .cr{grid-template-columns:minmax(0,1fr) 18px minmax(0,1fr);row-gap:4px}
+  .cw{grid-column:1/-1}
+  .czs{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}
+}

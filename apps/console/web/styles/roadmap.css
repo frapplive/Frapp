@@ -1,0 +1,67 @@
+/* The Roadmap (web/pages/roadmap.tsx): its tiles, epic cards, idle rows and the Stuck list. */
+.rtg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.rtl{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.rtl .v{font-size:27px;font-weight:300;line-height:32px;font-variant-numeric:tabular-nums;color:#f5f5f5}
+.rtl .w{font-size:12px;font-weight:600;color:var(--mut2);text-transform:uppercase;letter-spacing:.04em}
+.rtl .btn{align-self:flex-start;height:30px;padding:0 12px;font-size:13px}
+/* A day's bars, at their real size. */
+.dbars{display:block;width:100%;height:36px;flex:none}
+.dbars .db{fill:var(--acc-solid);stroke:none}
+.dbars .db.z{fill:var(--line2)}
+.dbars .db:hover,.dbars .db:focus-visible{fill:var(--acc);outline:none}
+
+.ecg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ecd{display:flex;flex-direction:column;gap:10px;min-width:0;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.ech{display:flex;align-items:baseline;gap:8px;min-width:0}
+.ech .tt{font-size:15px;font-weight:600;color:#f5f5f5}
+.ech .tt:hover{color:var(--acc)}
+.ecm{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0;font-size:13px}
+.nw{white-space:nowrap}
+.fa{color:var(--mut2)}
+.sm{font-size:12.5px}
+.chip.bad{color:var(--bad);border-color:rgba(255,107,107,.4)}
+
+/* An epic's progress: one bar, its segments drawn as shares of its own width. */
+.sgb{display:block;width:100%;height:8px;border-radius:4px;overflow:hidden;flex:none}
+.sgb rect{stroke:none}
+.sgb.thin{height:4px}
+.sg-rest{fill:rgba(255,255,255,.08)}
+.sg-done{fill:#f5f5f5;background:#f5f5f5}
+.sg-review{fill:#5cc8f0;background:#5cc8f0}
+.sg-building{fill:#e7c86b;background:#e7c86b}
+.sg-ready{fill:#7fdc97;background:#7fdc97}
+.lg{display:inline-flex;gap:12px;margin-left:auto;margin-right:12px;font-size:12px;font-weight:500;color:var(--mut2)}
+.lg span{display:inline-flex;align-items:center;gap:5px}
+.lg i{display:inline-block;width:8px;height:8px;border-radius:2px}
+.sec .n{margin-left:6px;color:var(--mut2);font-variant-numeric:tabular-nums}
+.sec .fa{margin-left:10px;font-weight:500}
+.sec .tail,.sec .cls{margin-left:12px;color:var(--acc);font-weight:600}
+.sec .lg+.tail{margin-left:0}
+
+.rnx{display:flex;align-items:center;gap:10px;min-width:0;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px}
+.rnx .lb{font-size:12px;font-weight:600;color:var(--mut2);text-transform:uppercase;letter-spacing:.04em;flex:none}
+.rnxw{flex:1 1 auto;min-width:0}
+.rnx .btn{height:30px;padding:0 12px;font-size:13px;flex:none}
+.rnx a.mono{color:inherit}
+.rnx a.mono:hover{color:var(--acc)}
+
+.qr{align-items:flex-start;padding-top:10px;padding-bottom:10px}
+.qr .qm{display:flex;align-items:center;gap:10px;margin-top:6px;min-width:0;font-size:13px}
+.qr .qm .sgb{width:120px}
+.qr .qn{border-top:0;padding-top:6px}
+.qr>.btn{height:30px;padding:0 12px;font-size:13px;flex:none}
+.r.t{align-items:flex-start;padding-top:10px;padding-bottom:10px}
+.r.t>.sra,.r.t>.chip{flex:none;align-self:center}
+.sra{display:inline-flex;gap:8px}
+.sra .btn{height:30px;padding:0 12px;font-size:13px}
+.r .mt a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+@media (max-width:820px){
+  .rtg{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ecg{grid-template-columns:minmax(0,1fr)}
+  .lg{display:none}
+  .qr .qm .sgb{width:72px}
+  .r.t{flex-wrap:wrap}
+  .r.t>.sra{margin-left:28px}
+  .rnx{flex-wrap:wrap}
+}

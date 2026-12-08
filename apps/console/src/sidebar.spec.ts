@@ -53,7 +53,8 @@ const placesOf = (html: string) => [...sidebarOf(html).matchAll(/<a class="rw[^"
 describe("the sidebar", () => {
   it("lists Inbox, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
     const { browser } = await signedIn();
-    const html = await (await browser.get("/health")).text();
+    // A server tab under Health (#7183), which marks Health.
+    const html = await (await browser.get("/health/speed")).text();
     expect(placesOf(html)).toEqual(["/inbox", "/queue", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
@@ -114,7 +115,8 @@ describe("the sidebar", () => {
 
   it("marks the place a page belongs to", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/issues", "/roadmap", "/pulls", "/inbox"]) {
+    // The Inbox (#7180) and the Roadmap (#7181) are React pages, whose sidebar the browser draws (web/shell/sidebar.tsx).
+    for (const path of ["/issues", "/pulls"]) {
       const html = await (await browser.get(path)).text();
       expect([...sidebarOf(html).matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1]), path).toEqual([path]);
     }

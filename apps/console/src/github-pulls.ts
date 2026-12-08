@@ -270,11 +270,13 @@ export function createPullDetails({ db, app, now, log }: { db: Db; app: GithubAp
 
     await db.query(
       "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, mergeable_pending, auto_merge, " +
-        "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, item_updated_at, read_at) " +
-        "select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17, $18, $19 " +
+        "checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, item_updated_at, read_at, head_seen_at) " +
+        "select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::jsonb, $17, $18, $19, $19 " +
         // The item can go while GitHub is being asked.
         "where exists (select 1 from console.github_items where number = $1) " +
-        "on conflict (number) do update set head_sha = excluded.head_sha, head_ref = excluded.head_ref, base_ref = excluded.base_ref, additions = excluded.additions, " +
+        // When the head moved, the copy saw a push now (presses.ts reads it as a fix's "Pushed at"); the same head keeps the time it was first seen.
+        "on conflict (number) do update set head_seen_at = case when console.github_pulls.head_sha is distinct from excluded.head_sha then excluded.read_at else console.github_pulls.head_seen_at end, " +
+        "head_sha = excluded.head_sha, head_ref = excluded.head_ref, base_ref = excluded.base_ref, additions = excluded.additions, " +
         "deletions = excluded.deletions, changed_files = excluded.changed_files, mergeable = excluded.mergeable, mergeable_state = excluded.mergeable_state, " +
         "mergeable_pending = excluded.mergeable_pending, auto_merge = excluded.auto_merge, checks_total = excluded.checks_total, checks_passed = excluded.checks_passed, " +
         "checks_failed = excluded.checks_failed, checks_running = excluded.checks_running, failed_checks = excluded.failed_checks, review = excluded.review, " +

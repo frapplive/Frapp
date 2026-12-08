@@ -7,7 +7,7 @@ import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
-import { returnedNote } from "./http/card-pages.js";
+import { returnedWords } from "./http/inbox-data.js";
 import { setupDialog, startState } from "./http/start-pages.js";
 import { checkIn } from "./agent-door.js";
 import { accountNeeds, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
@@ -516,7 +516,7 @@ describe("an account that does not pick up starts (#7087)", () => {
     expect(await cards.get(card)).toMatchObject({ state: "open", answerOption: null, answeredBy: null, returned: { start: build, account: "Burner" } });
     // The card says what happened, and the start's row says it was never picked up, not that it never started.
     const reopened = await cards.get(card);
-    expect(reopened && textOf(returnedNote(reopened))).toContain(`Build ${build} never ran in Burner (no check-in in ${GIVE_BACK_MINUTES} min). The plan waits again.`);
+    expect(reopened && returnedWords(reopened)).toContain(`Build ${build} never ran in Burner (no check-in in ${GIVE_BACK_MINUTES} min). The plan waits again.`);
     const row = (await starts.forIssue(1)).find((one) => one.id === build);
     expect(row && startState(row, clock, true)).toMatchObject({ word: "Never picked up" });
     // It no longer counts against the hour, and a session that wakes now cannot build it.
@@ -753,14 +753,16 @@ describe("the tools for starting agents", () => {
       "Account A's agent is working, started just now, on #1. Ask the person you act for; if they want a second agent on it, send again: true.",
     );
     expect(fired).toHaveLength(1);
-    expect(await run("start_agent", "hub", { issue: 1, kind: "plan", again: true })).toMatchObject({ kind: "plan", issue: 1 });
-    expect(fired).toHaveLength(2);
+    // Sent again, a start of the same kind that still holds its slot is handed back, not doubled (#7182).
+    expect(await run("start_agent", "hub", { issue: 1, kind: "plan", again: true })).toMatchObject({ kind: "plan", issue: 1, already: true, status: "working" });
+    expect(fired).toHaveLength(1);
     // The live session itself asking is not its own conflict: it may hand its issue off.
     clock = new Date(NOON.getTime() + 22 * 60_000);
     await calling(db, await connection(db, OWNER, "Account A"), "x".repeat(43), 1);
     await expect(toolNamed("start_agent")?.run(context("x".repeat(43)), { issue: 1, kind: "plan" })).resolves.toBeTruthy();
-    // A same-kind start still on its way is refused as a second press, not asked about: again cannot get past it.
-    await expect(toolNamed("start_agent")?.run(context("hub"), { issue: 1, kind: "plan", again: true })).rejects.toThrow(/A plan was asked for on #1 in the last 10 minutes/);
+    // A same-kind start still holding its slot is handed back, not asked about: again cannot get past it.
+    expect(await run("start_agent", "hub", { issue: 1, kind: "plan", again: true })).toMatchObject({ already: true });
+    expect(fired).toHaveLength(1);
     // Quiet past LIVE_MINUTES (a stalled claim is quieter still), it is not live, and a start needs no again.
     clock = new Date(NOON.getTime() + 60 * 60_000);
     expect(await run("start_agent", "hub", { issue: 1, kind: "plan" })).toMatchObject({ kind: "plan", issue: 1 });
@@ -1058,7 +1060,8 @@ describe("the pages for starting agents", () => {
     expect(fields).toEqual({ kind: "plan", account: `${OWNER.id}:Account A`, again: "1" });
     const again = await post("/issues/5/start", fields as Record<string, string>);
     expect(again.status).toBe(303);
-    expect(fired).toHaveLength(2);
+    // A plan of its own that still holds its slot is what it lands on, not a second agent (#7182).
+    expect(fired).toHaveLength(1);
 
     // Silent past LIVE_MINUTES, it no longer spins, says how long it has been silent, and a start goes straight through.
     clock = new Date(NOON.getTime() + 35 * 60_000);

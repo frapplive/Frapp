@@ -55,7 +55,7 @@ export interface EpicCounts {
 
 /** The one thing to do next on an epic, in the order the Roadmap picks it. */
 export type NextStep =
-  /** Pull requests ready to land. */
+  /** Pull requests ready to merge. */
   | { kind: "queue"; pulls: number[] }
   /** A plan waits for a person's answer; `card` is its card in Inbox, when it has one. */
   | { kind: "review"; issue: number; card: number | null }
@@ -84,7 +84,7 @@ export interface EpicSummary {
   pulls: number;
   /**
    * What is stuck under it (stalls.ts `stuckNow`): its stuck claims, and the stuck pull requests that close an issue under it.
-   * The rows `/inbox/stalls?epic=N` lists.
+   * The rows the Roadmap's Stuck list lists at `?show=stuck&epic=N`.
    */
   stuck: number;
   /** How many things moved under it in the last `ACTIVE_DAYS`. */
@@ -109,9 +109,9 @@ export interface RoadmapTiles {
   movingDays: DayCount[];
   /** One account name per agent at work under an active epic. */
   agents: string[];
-  /** Pull requests ready to land under an active epic. */
+  /** Pull requests ready to merge under an active epic. */
   ready: number[];
-  /** Everything stuck, under whichever epic or none: `stuckNow`'s length, so it equals the rows of `/inbox/stalls`. */
+  /** Everything stuck, under whichever epic or none: `stuckNow`'s length, so it equals the rows of the Stuck list. */
   stuck: number;
 }
 
@@ -236,9 +236,9 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     db.query<{ issue: number }>("select distinct issue from console.agent_starts where issue is not null and kind in ('plan', 'build') and outcome <> 'failed' and created_at > $1", [
       new Date(now.getTime() - LIVE_MINUTES * 60_000),
     ]),
-    // The Stuck page reads the same list (timing.ts), so the tile, the chips and its rows cannot differ. Saved as it was worked
+    // The Stuck list reads the same list (timing.ts), so the tile, the chips and its rows cannot differ. Saved as it was worked
     // out when it changed (item-now.ts), it is one read, used only when the saved rows can be trusted and none could have
-    // turned stuck with the clock alone since; otherwise it is worked out here, as the Stuck page does.
+    // turned stuck with the clock alone since; otherwise it is worked out here, as the Stuck list does.
     saved
       ? saved().then(async (trusted): Promise<readonly StuckSaved[]> => (trusted ? ((await stuckSaved(db)) ?? stuckNow(db, now)) : stuckNow(db, now)))
       : stuckNow(db, now),

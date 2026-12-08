@@ -12,7 +12,8 @@ import { personFor, waitingOn } from "./home.js";
 import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
 import { INSTRUCTIONS } from "./tools.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { csrfOf, OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, testDatabase, textOf, type Browser, type Running } from "./testing/harness.js";
+import type { InboxData } from "../web/routes.js";
 
 /**
  * What an agent could not reach (#6884), end to end with the official MCP
@@ -83,6 +84,11 @@ const call = async (client: Client, name: string, args: Record<string, unknown> 
 
 const SENTRY = { kind: "connector", what: "Sentry", needed_for: "Reading the new errors for the issue.", could_go_on: false };
 
+/** What the React Inbox reads (#7180). */
+const inboxOf = async (browser: Browser) => (await (await browser.get("/inbox.json")).json()) as InboxData;
+/** "Granted" as the React Inbox presses it. */
+const grant = (browser: Browser, id: number, csrf: string) => browser.post(`/inbox/gaps/${id}/granted`, { csrf }, { Origin: (running as Running).origin, Accept: "application/json" });
+
 const signedIn = async (who = OWNER) => {
   const browser = (running as Running).browser();
   await browser.signIn(who);
@@ -111,13 +117,12 @@ describe("report_gap", () => {
     expect(tool.waiting[0]).toMatchObject({ kind: "gaps", total: 1 });
 
     const browser = await signedIn();
-    const page = await (await browser.get("/inbox")).text();
-    expect(textOf(page)).toContain("Account A cannot reach Sentry");
-    expect(textOf(page)).toContain("Needed for: Reading the new errors for the issue.");
-    expect(textOf(page)).toContain("Connect it in that account's claude.ai connector settings.");
-    expect(page).toContain('action="/inbox/gaps/1/granted"');
-    // The sidebar's "Inbox" counts it, read in the same request.
-    expect(page).toMatch(/href="\/inbox"[^>]*>.*?<span class="ct" title="1">1<\/span>/s);
+    const [row] = (await inboxOf(browser)).hands;
+    expect(row).toMatchObject({ key: "gap-1", title: "Account A cannot reach Sentry", href: "/issues/11", grant: 1, symbol: "bad", word: "Stopped by it" });
+    expect(row?.detail).toContain("Needed for: Reading the new errors for the issue.");
+    expect(row?.detail).toContain("Connect it in that account's claude.ai connector settings.");
+    // The sidebar's "Inbox" counts it.
+    expect(((await (await browser.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(1);
   });
 
   it("is one row however many sessions report it, with the count and the newest time", async () => {
@@ -197,13 +202,12 @@ describe("report_gap", () => {
     expect((await waitingOn(db, personFor(people, { githubId: OWNER.id, login: OWNER.login }), clock)).gaps.total).toBe(1);
     expect((await waitingOn(db, personFor(people, { githubId: OTHER.id, login: OTHER.login }), clock)).gaps.total).toBe(0);
     const person = await signedIn(OTHER);
-    const page = await (await person.get("/inbox")).text();
-    expect(page).not.toContain('action="/inbox/gaps/1/granted"');
-    expect((await person.post("/inbox/gaps/1/granted", { csrf: await person.csrf() })).status).toBe(403);
+    expect((await inboxOf(person)).hands).toEqual([]);
+    expect((await grant(person, 1, await person.csrf())).status).toBe(403);
     const owner = await signedIn(OWNER);
-    const ownerPage = await (await owner.get("/inbox")).text();
-    expect(ownerPage).toMatch(/href="\/inbox"[^>]*>.*?<span class="ct" title="1">1<\/span>/s);
-    expect((await owner.post("/inbox/gaps/1/granted", { csrf: csrfOf(ownerPage) })).status).toBe(303);
+    expect((await inboxOf(owner)).hands).toMatchObject([{ key: "gap-1", grant: 1 }]);
+    const granted = await grant(owner, 1, await owner.csrf());
+    expect([granted.status, await granted.json()]).toEqual([200, { notice: "Marked granted" }]);
     expect(await openGaps(db)).toHaveLength(0);
   });
 
@@ -271,17 +275,16 @@ describe("Granted", () => {
 
     // The Inbox lists only what waits on its reader (#7076), so the owner's does not show another person's gap.
     const owner = await signedIn(OWNER);
-    expect(await (await owner.get("/inbox")).text()).not.toContain('id="gap-1"');
+    expect((await inboxOf(owner)).hands).toEqual([]);
 
     const person = await signedIn(OTHER);
-    const page = await (await person.get("/inbox")).text();
-    // A row's action: on a phone it drops under the words (#6945).
-    expect(page).toMatch(/<div class="r t top ac" id="gap-1">[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/gaps\/1\/granted"/);
+    expect((await inboxOf(person)).hands).toMatchObject([{ key: "gap-1", grant: 1 }]);
     expect((await person.post("/inbox/gaps/1/granted", {})).status).toBe(403);
-    const granted = await person.post("/inbox/gaps/1/granted", { csrf: csrfOf(page) });
-    expect(granted.status).toBe(303);
+    // A form from a server page still works, and lands on Settings → Accounts, where gaps are listed too.
+    const granted = await person.post("/inbox/gaps/1/granted", { csrf: await person.csrf() });
+    expect([granted.status, granted.headers.get("location")]).toEqual([303, "/settings/accounts?done=granted"]);
     expect(await openGaps(db)).toHaveLength(0);
-    expect(textOf(await (await person.get("/inbox")).text())).not.toContain("cannot reach Sentry");
+    expect((await inboxOf(person)).hands).toEqual([]);
 
     clock = new Date(NOON.getTime() + 3_600_000);
     const again = await call(agent, "report_gap", SENTRY);
@@ -296,9 +299,9 @@ describe("Granted", () => {
     running = await start({ db, now: () => clock, allowlist: [OWNER, OTHER, third] });
     await call(await session(await account(db, "Account B", OTHER)), "report_gap", SENTRY);
     const browser = await signedIn(third);
-    const page = await (await browser.get("/inbox")).text();
-    expect(page).not.toContain('action="/inbox/gaps/1/granted"');
-    expect((await browser.post("/inbox/gaps/1/granted", { csrf: await browser.csrf() })).status).toBe(403);
+    expect((await inboxOf(browser)).hands).toEqual([]);
+    const refused = await grant(browser, 1, await browser.csrf());
+    expect([refused.status, await refused.json()]).toEqual([403, { problem: `${OTHER.login}, whose account it is, or the owner marks this granted.` }]);
     expect(await openGaps(db)).toHaveLength(1);
   });
 });
@@ -313,7 +316,7 @@ describe("the Agents page", () => {
     const page = textOf(await (await browser.get("/agents")).text());
     expect(page).toContain("Blocked: No Sentry connector");
     expect(page).not.toContain("Cannot reach");
-    expect(textOf(await (await browser.get("/inbox")).text()).split("Account A cannot reach Sentry")).toHaveLength(2);
+    expect((await inboxOf(browser)).hands.filter((hand) => hand.title === "Account A cannot reach Sentry")).toHaveLength(1);
   });
 });
 

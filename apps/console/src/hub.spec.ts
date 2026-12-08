@@ -4,7 +4,8 @@ import { withoutTexts } from "./agent-mcp.js";
 import type { Db } from "./db.js";
 import { NOT_RECORDED } from "./secret-shapes.js";
 import { message, postMessage, readChannel, readThread } from "./hub.js";
-import { issueAgents, silentLines } from "./http/start-pages.js";
+import { issueAgents } from "./http/start-pages.js";
+import { agentsData } from "./health.js";
 import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, reserveWith, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
 import { createQueue } from "./queue.js";
 import { OWNER, STRANGER, testDatabase, textOf } from "./testing/harness.js";
@@ -323,13 +324,14 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     const menu = (planRoom: number) => issueAgents(session as never, 6948, { refusal: null, accounts: [account(planRoom)], starts: [], plan: null, agents: [] }, NOON);
     expect(menu(0)).toMatch(/value="\d+:Account A" disabled>/);
     expect(menu(1)).not.toMatch(/value="\d+:Account A" disabled>/);
-    // Not picking up starts (#7087): greyed out and said so, and Health draws a line for it.
+    // Not picking up starts (#7087): greyed out and said so, and Health › Agents says it (#7183).
     const silent = { ...account(5), silentSince: NOON };
     const greyed = issueAgents(session as never, 6948, { refusal: null, accounts: [silent], starts: [], plan: null, agents: [] }, NOON);
     expect(greyed).toMatch(/value="\d+:Account A" disabled>/);
     expect(textOf(greyed)).toContain("Plan it in Account A (not picking up)");
-    expect(textOf(silentLines([silent, account(5)]))).toContain("Account A has not picked up a start since");
-    expect(silentLines([account(5), { ...silent, ready: false }])).toBe("");
+    const rows = agentsData([silent, account(5)], [], { limits: new Map(), lost: new Map() }, NOON).accounts;
+    expect(rows.map((row) => row.state)).toEqual(["not_picking_up", "ready"]);
+    expect(rows[0]?.word).toMatch(/^Not picking up since /);
   });
 
   it("keeps the last starts of an account's hour for Hub answers", async () => {

@@ -9,6 +9,8 @@ import { audit } from "./audit.js";
 import { backUpIfDue, backupName, bucketStore, directoryStore, exportDatabase, lastBackupAt, restoreDatabase, tablesBackedUp } from "./backup.js";
 import type { Db } from "./db.js";
 import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+import type { HealthData } from "../web/routes.js";
+
 
 const open: Db[] = [];
 const directories: string[] = [];
@@ -267,11 +269,12 @@ describe("the backups bucket", () => {
 
 describe("the Health page's backup line", () => {
   const NOON = new Date("2026-12-04T17:00:00Z");
-  const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const lineOf = (body: string) => (JSON.parse(body) as HealthData).console.lines.find((line) => line.label === "Last backup");
+  const textOf = (body: string) => `Last backup ${lineOf(body)?.value ?? ""}`;
   const health = async (r: Running) => {
     const browser = r.browser();
     await browser.signIn(OWNER);
-    return textOf(await (await browser.get("/health")).text());
+    return textOf(await (await browser.get("/health.json")).text());
   };
 
   it("says backups are off on a machine that keeps none", async () => {
@@ -284,17 +287,17 @@ describe("the Health page's backup line", () => {
     running = await start({ now: () => clock, backups: true });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const page = async () => (await browser.get("/health")).text();
+    const page = async () => (await browser.get("/health.json")).text();
     expect(textOf(await page())).toContain("Last backup None yet");
 
     await running.db.query("insert into console.audit_log (at, action) values ($1, 'backup')", [new Date("2026-12-04T05:10:00Z")]);
     let html = await page();
     expect(textOf(html)).toContain("Last backup December 4, 2026 at 12:10 AM Eastern");
-    expect(html).toMatch(/aria-label="Made"[^>]*><\/span><span class="lb">Last backup/);
+    expect(lineOf(html)).toMatchObject({ symbol: "ok", word: "Made" });
 
     clock = new Date("2026-12-06T05:00:00Z");
     await browser.signIn(OWNER);
     html = await page();
-    expect(html).toMatch(/aria-label="Late"[^>]*><\/span><span class="lb">Last backup/);
+    expect(lineOf(html)).toMatchObject({ symbol: "bad", word: "Late" });
   });
 });

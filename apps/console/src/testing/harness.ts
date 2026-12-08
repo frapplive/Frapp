@@ -211,7 +211,7 @@ export interface Running {
   stop(): Promise<void>;
 }
 
-interface Browser {
+export interface Browser {
   get(path: string, headers?: Record<string, string>): Promise<Response>;
   post(path: string, form: Record<string, string>, headers?: Record<string, string>): Promise<Response>;
   cookies: Map<string, string>;

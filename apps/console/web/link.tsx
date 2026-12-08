@@ -24,6 +24,7 @@ interface LinkProps {
   /** True on the link to the page being shown: it is drawn in gold, and said to a screen reader. */
   current?: boolean;
   title?: string;
+  id?: string | undefined;
   "aria-label"?: string;
 }
 

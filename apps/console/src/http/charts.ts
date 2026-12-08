@@ -1,7 +1,7 @@
 /**
  * The server pages' small charts (#6949), until those pages move to React
- * (#7174): a stat tile with its change and trend, a meter and a split meter,
- * a row's small bars over days, and an uptime strip. Each is inline SVG
+ * (#7174): a stat tile with its change and trend, a split meter, and a row's
+ * small bars over days. Each is inline SVG
  * built on the server from rows, so a page reads with no script, and each
  * returns a string. Every one is `role="img"` (or a group of them) with a
  * label stating its one fact; the row's bars also carry their rows as a
@@ -25,19 +25,10 @@ export const CHART_STYLES = `
 .lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mut)}
 .lg span{display:inline-flex;align-items:center;gap:6px}
 .lg i,.sw{display:inline-block;width:9px;height:9px;border-radius:3px;flex:none}
-.tl{display:flex;flex-direction:column;gap:2px;min-width:0;padding:12px 14px}
-.tl .v{font-size:28px;line-height:34px;font-weight:700;color:#f5f5f5;font-variant-numeric:tabular-nums}
-.tl .w{color:var(--mut);font-size:13px}
-.tl .dl{font-size:12px;font-weight:600;color:var(--mut)}
-.tl .dl.up{color:var(--ok)}.tl .dl.dn{color:var(--bad)}
-.tl svg{width:100%;height:24px;stroke:none;margin-top:4px}
 .va .mtr{margin-top:6px}
 .mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mtr svg{display:block;width:100%;height:6px;stroke:none}
 .mtr .pa{fill:var(--ok)}.mtr .pd{fill:var(--bad)}
-.ups{display:flex;gap:2px;height:22px;min-width:0}
-.ups .uc{flex:1 1 0;min-width:2px;border-radius:2px}
-.u0{background:var(--s0)}.u1{background:var(--ok)}.u2{background:var(--warn)}.u3{background:var(--bad)}
 `;
 
 /** "Dec 5", from 2026-12-05. */
@@ -79,45 +70,6 @@ function factOf(rows: readonly DayValue[], word: string): string {
   const sum = total(rows);
   if (!sum) return `No ${word} over ${rows.length} days`;
   return `${plain(sum)} ${word} over ${rows.length} days; most on ${peak(rows)}`;
-}
-
-/** The points of a line over days, inside a `wide` by `high` box. */
-function linePoints(rows: readonly DayValue[], top: number, wide: number, high: number): string {
-  const step = wide / Math.max(1, rows.length);
-  return rows.map((row, index) => `${((index + 0.5) * step).toFixed(2)},${(high - (Math.max(0, row.value) / top) * high).toFixed(2)}`).join(" ");
-}
-
-/** "+3", "−2" or "No change" against the period before, with its direction for colour; nothing when there was no period before to compare. */
-function deltaChip(delta: number, better: "up" | "down"): string {
-  if (!delta) return `<span class="dl">No change</span>`;
-  const good = (delta > 0) === (better === "up");
-  return `<span class="dl ${good ? "up" : "dn"}">${delta > 0 ? "+" : "−"}${plain(Math.abs(delta))} vs before</span>`;
-}
-
-/**
- * One number, its word, its change against the period before, and a small
- * line of its days. `better` says which way is good, for the change's colour.
- */
-export function statTile({ value, word, delta, better = "up", trend }: { value: string; word: string; delta?: number | null; better?: "up" | "down"; trend?: readonly number[] }): string {
-  const line =
-    trend && trend.length > 1 && trend.some((one) => one > 0)
-      ? `<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline class="ln" fill="none" stroke="var(--acc-solid)" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${linePoints(
-          trend.map((one, index) => ({ day: String(index), value: one })),
-          niceTop(Math.max(...trend)),
-          100,
-          22,
-        )}"/></svg>`
-      : "";
-  return `<div class="tl"><span class="v">${escapeHtml(value)}</span><span class="w">${escapeHtml(word)}</span>${delta === undefined || delta === null ? "" : deltaChip(delta, better)}${line}</div>`;
-}
-
-/** How much of a limit is used, as a bar from zero to the limit, gold until it is reached. `said` is the words a screen reader hears. */
-export function meter({ used, of, said }: { used: number; of: number; said: string }): string {
-  const share = of > 0 ? Math.min(1, Math.max(0, used / of)) : 0;
-  return (
-    `<span class="mtr" role="img" aria-label="${escapeHtml(said)}"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">` +
-    `<rect class="${share >= 1 ? "k4" : "k1"}" x="0" y="0" width="${(share * 100).toFixed(2)}" height="6"/></svg></span>`
-  );
 }
 
 /**
@@ -170,21 +122,4 @@ export function upClass(checks: number, ups: number): "u0" | "u1" | "u2" | "u3" 
   if (!checks) return "u0";
   const share = ups / checks;
   return share >= 0.999 ? "u1" : share >= 0.99 ? "u2" : "u3";
-}
-
-/**
- * Uptime over days (#7071): one cell a day, oldest first, coloured by the
- * share of checks that were up. Each cell says its day, share and checks in
- * its title and to a screen reader; `note` is added to each, for a target
- * whose rule needs saying ("the sign-in wall counts as up").
- */
-export function uptimeStrip(days: readonly { day: string; checks: number; ups: number }[], { name, note = "" }: { name: string; note?: string }): string {
-  const cells = days
-    .map((one) => {
-      const said = one.checks ? `${dayWord(one.day)}: ${upShare(one.ups / one.checks)} up, ${count(one.checks)} ${one.checks === 1 ? "check" : "checks"}` : `${dayWord(one.day)}: no data`;
-      const words = escapeHtml(note ? `${said}. ${note}` : said);
-      return `<span class="uc ${upClass(one.checks, one.ups)}" role="img" aria-label="${words}" title="${words}"></span>`;
-    })
-    .join("");
-  return `<div class="ups" role="group" aria-label="${escapeHtml(`${name}, uptime by day over ${days.length} days`)}">${cells}</div>`;
 }

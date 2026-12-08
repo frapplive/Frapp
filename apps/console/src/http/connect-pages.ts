@@ -1,6 +1,6 @@
 /**
  * Connecting Sentry and PostHog from Health (#7072, src/connections.ts): a
- * line for each under This console, with Connect, Replace and Disconnect for
+ * line for each among the console's own on Health › Overview, with Connect, Replace and Disconnect for
  * the owner, and the three-step dialog that opens over Health: make a key,
  * paste it, test it. A pasted key never comes back in a page.
  */
@@ -10,6 +10,8 @@ import { SENTRY_ORG, SENTRY_PROJECTS } from "../sentry.js";
 import type { Session } from "../sessions.js";
 import { agoInline, escapeHtml, post, status } from "./pages.js";
 import { refusal, smallDialog, stepList } from "./start-pages.js";
+import type { HealthLine, LineAction } from "../../web/routes.js";
+import { healthLine } from "./health-lines.js";
 
 export const CONNECT_PATH = "/health/connect";
 export const TEST_PATH = "/health/connect/test";
@@ -142,29 +144,26 @@ export function disconnectDialog(session: Session, provider: Provider, stored: C
   );
 }
 
-const line = (symbol: string, label: string, value: string, actions: string) =>
-  `<div class="r d">${symbol}<span class="lb">${label}</span><span class="mu sm va">${value}</span>${actions ? `<span class="ra">${actions}</span>` : ""}</div>`;
-
 /**
  * Health's lines for the keys (#7072): Sentry's key and PostHog. The owner
  * gets Connect, or Replace and Disconnect; everyone else reads the status.
  */
-export function connectionLines(stored: ReadonlyMap<Provider, ConnectionStatus>, sentrySource: SentrySource, owner: boolean, now: Date): string {
-  const button = (href: string, words: string) => (owner ? `<a class="btn gh sm" href="${escapeHtml(href)}">${words}</a>` : "");
-  const one = (provider: Provider, label: string, fallback: string | null) => {
+export function connectionLines(stored: ReadonlyMap<Provider, ConnectionStatus>, sentrySource: SentrySource, owner: boolean, now: Date): HealthLine[] {
+  const press = (href: string, label: string): LineAction[] => (owner ? [{ label, href, outside: false }] : []);
+  const one = (provider: Provider, label: string, fallback: string | null): HealthLine => {
     const kept = stored.get(provider);
     if (kept) {
-      const facts = `Key …${escapeHtml(kept.hint)}, by ${escapeHtml(kept.setBy)}, tested ${escapeHtml(agoInline(kept.testedAt, now))}`;
-      const actions = button(connectHref(provider, 2), "Replace") + button(disconnectHref(provider), "Disconnect");
-      if (kept.readable === null) return line(status("wt", "Waiting"), label, `Kept (key …${escapeHtml(kept.hint)}), opened once the console is connected to GitHub`, "");
+      const facts = `Key …${kept.hint}, by ${kept.setBy}, tested ${agoInline(kept.testedAt, now)}`;
+      const actions = [...press(connectHref(provider, 2), "Replace"), ...press(disconnectHref(provider), "Disconnect")];
+      if (kept.readable === null) return healthLine("wt", "Waiting", label, `Kept (key …${kept.hint}), opened once the console is connected to GitHub`);
       // An unreadable key leaves Sentry's reader on Infisical's token when there is one: said, so the line does not read as reading nothing.
       const meanwhile = provider === "sentry" && sentrySource === "infisical" ? " Reading Sentry with the token in Infisical meanwhile." : "";
       return kept.readable
-        ? line(status("ok", "Connected"), label, `Connected in the console: ${facts}`, actions)
-        : line(status("bad", "Unreadable"), label, `The kept key can no longer be read. Store it again.${meanwhile}`, actions);
+        ? healthLine("ok", "Connected", label, `Connected in the console: ${facts}`, { actions })
+        : healthLine("bad", "Unreadable", label, `The kept key can no longer be read. Store it again.${meanwhile}`, { actions });
     }
-    if (fallback) return line(status("ok", "Connected"), label, fallback, button(connectHref(provider), "Connect here"));
-    return line(status("idle", "Not connected"), label, "Not connected", button(connectHref(provider), "Connect"));
+    if (fallback) return healthLine("ok", "Connected", label, fallback, { actions: press(connectHref(provider), "Connect here") });
+    return healthLine("idle", "Not connected", label, "Not connected", { actions: press(connectHref(provider), "Connect") });
   };
-  return one("sentry", "Sentry key", sentrySource === "infisical" ? "From Infisical" : null) + one("posthog", "PostHog", null);
+  return [one("sentry", "Sentry key", sentrySource === "infisical" ? "From Infisical" : null), one("posthog", "PostHog", null)];
 }
