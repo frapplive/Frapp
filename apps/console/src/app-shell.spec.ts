@@ -152,6 +152,12 @@ describe("a React page's read (#7177)", () => {
     const tags = await Promise.all([SHELL_READ.url, QUEUE_READ.url].map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
     announce(live, ["playbook"]);
     for (const [index, path] of [SHELL_READ.url, QUEUE_READ.url].entries()) expect((await browser.get(path, { "If-None-Match": tags[index] ?? "" })).status, path).toBe(304);
+    // The Inbox is read again when what only its reader can do changes (#7180): a gap reported, an issue that is theirs by hand.
+    for (const area of ["gaps", "issues", "cards", "agents"] as const) {
+      const tag = (await browser.get(INBOX_READ.url)).headers.get("etag") ?? "";
+      announce(live, [area]);
+      expect((await browser.get(INBOX_READ.url, { "If-None-Match": tag })).status, area).toBe(200);
+    }
   });
 
   it("keeps one person's answer from another, and keeps nothing when the server keeps nothing", async () => {

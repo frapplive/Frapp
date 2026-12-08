@@ -3,7 +3,9 @@
  * wait on the reader, split into plans and other decisions, and the steps
  * only their hands can do, each with every word it shows. The agent page's
  * card (card-pages.ts `cardSection`) draws the same size tiles and the same
- * given-back line from here, so the two never say a card differently.
+ * given-back line from here. Its answers still say "Starts the build" where
+ * the Inbox says "Opens its Queue row", since a press there comes back to
+ * the agent's page; that card moves to React with the Agents page.
  */
 
 import type { WorkingAgent } from "../agent-talk.js";

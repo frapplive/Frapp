@@ -118,6 +118,22 @@ describe("the Inbox page (#7180)", () => {
     expect(within(plan).getByRole("button", { name: /Build it/ })).toBeTruthy();
   });
 
+  it("says a refusal at the top when the card it was about folds away, so the press never ends in silence", async () => {
+    const { reads } = await opened(INBOX, () => {
+      reads["/inbox.json"] = { ...INBOX, plans: [] };
+      return { status: 409, body: { problem: "A newer plan was posted on #7001, so nothing was started." } };
+    });
+    fireEvent.click(within(screen.getByRole("article", { name: "Outcome 1" })).getByRole("button", { name: /Build it/ }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Not done. A newer plan was posted on #7001, so nothing was started.");
+    expect(screen.queryByRole("article", { name: "Outcome 1" })).toBeNull();
+  });
+
+  it("gives each row its anchor, so a link from Settings lands on a gap, and draws a cut-off link without failing", async () => {
+    await opened(INBOX, undefined, "/inbox#%E0");
+    expect(document.getElementById("gap-4")?.textContent).toContain("Frapp Devs Admin cannot reach Sentry");
+    expect(document.getElementById("issue-22")).not.toBeNull();
+  });
+
   it("sends the person's own words, and a Granted press on a gap", async () => {
     const { asked } = await opened(INBOX, (path) => ({ status: 200, body: { notice: path.endsWith("/granted") ? "Marked granted" : "Answer sent" } }));
     const plan = screen.getByRole("article", { name: "Outcome 1" });

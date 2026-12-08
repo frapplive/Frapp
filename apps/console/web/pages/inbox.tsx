@@ -98,8 +98,9 @@ function CardView({ card, pressing, refused, onAnswer }: CardProps) {
       </dl>
       {card.changes.length ? (
         <ul className="cc" aria-label="What changes">
-          {card.changes.map((change) => (
-            <li className="cr" key={change.what}>
+          {card.changes.map((change, index) => (
+            // An agent's rows may repeat a label, and never move: their place is their key.
+            <li className="cr" key={index}>
               <span className="cw el">{change.what}</span>
               <Side side={change.now} />
               <span className="ca" role="img" aria-label="becomes">
@@ -112,8 +113,8 @@ function CardView({ card, pressing, refused, onAnswer }: CardProps) {
       ) : null}
       {card.youWillSee.length ? (
         <ul className="cy" aria-label="What you will see">
-          {card.youWillSee.map((line) => (
-            <li key={line}>{line}</li>
+          {card.youWillSee.map((line, index) => (
+            <li key={index}>{line}</li>
           ))}
         </ul>
       ) : null}
@@ -200,9 +201,11 @@ function Cards({ title, cards, ...rest }: { title: string; cards: readonly Inbox
 function Hand({ hand, onGrant, busy }: { hand: InboxHand; onGrant: (hand: InboxHand) => void; busy: boolean }) {
   const mark = <StatusMark symbol={hand.symbol} word={hand.word} />;
   const detail = `${hand.word} · ${hand.detail}`;
-  if (hand.grant === null) return <Row mark={mark} title={hand.title} detail={detail} {...(hand.href ? { to: hand.href } : {})} />;
+  // Its key is its anchor: Settings › Starting agents links a gap to `/inbox#gap-12`.
+  if (hand.grant === null) return <Row id={hand.key} mark={mark} title={hand.title} detail={detail} {...(hand.href ? { to: hand.href } : {})} />;
   return (
     <Row
+      id={hand.key}
       mark={mark}
       title={hand.href ? <Link to={hand.href}>{hand.title}</Link> : hand.title}
       detail={detail}
@@ -240,7 +243,13 @@ export function InboxPage() {
   // A link to one card (`/inbox#card-12`, from the Roadmap, the Queue or the Agents page) lands on that card.
   useEffect(() => {
     if (!ready || !hash) return;
-    const found = document.getElementById(decodeURIComponent(hash.slice(1)));
+    let id = hash.slice(1);
+    try {
+      id = decodeURIComponent(id);
+    } catch {
+      // A hand-edited or cut-off link: look for it as written, and draw the page either way.
+    }
+    const found = document.getElementById(id);
     // jsdom has no layout, so a spec has nothing to scroll.
     if (found && typeof found.scrollIntoView === "function") found.scrollIntoView({ block: "start" });
   }, [hash, ready]);
@@ -274,6 +283,11 @@ export function InboxPage() {
     if (said && "notice" in said) setNotice(said.notice);
     else setRefused({ card: card.id, words: said && "problem" in said ? said.problem : `The console answered ${status}.` });
     await reread();
+    // A refusal because the card is no longer open (a newer plan replaced it, or it was built meanwhile) folds the card
+    // away on the read: the reason is then said at the top of the page, so the press never ends in silence.
+    const now = client.getQueryData<InboxData>(INBOX_READ.key);
+    const words = said && "problem" in said ? said.problem : null;
+    if (words && now && ![...now.plans, ...now.decisions].some((one) => one.id === card.id)) setProblem(`Not done. ${words}`);
     setPressing(null);
   };
 
@@ -351,6 +365,11 @@ export function AnsweredPage() {
         {isError ? (
           <p className="note" role="alert">
             The console did not answer. Open the page again.
+          </p>
+        ) : null}
+        {data && data.total > data.cards.length ? (
+          <p className="note">
+            The newest {data.cards.length} of {data.total}.
           </p>
         ) : null}
         {data?.cards.length ? (

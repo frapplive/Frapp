@@ -21,6 +21,7 @@ import { newOnce } from "../once.js";
 import type { Notice } from "./notice.js";
 
 import { count, escapeHtml } from "./text.js";
+import { INBOX_PATH } from "../../web/routes.js";
 
 export { count, escapeHtml };
 
@@ -277,7 +278,7 @@ const LIVE_STATE =
  * The Inbox's address, and the Stuck page's (#7173): everything stuck, where the Roadmap's Stuck tile and chips lead,
  * and under it where "Release it" posts (card-http.ts). Here, below every page module, so none imports another for them.
  */
-export const CARDS_PATH = "/inbox";
+export const CARDS_PATH = INBOX_PATH;
 export const STALLS_PATH = `${CARDS_PATH}/stalls`;
 
 /** The Stuck page's address: everything stuck, or what is under one epic. */
