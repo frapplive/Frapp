@@ -7,6 +7,8 @@
 import { NEW_DAYS, READ_EVERY_MS, type SentryError, type SentryState } from "../sentry.js";
 import { agoInline, count, emptyRow, escapeHtml, post, section, status, writtenDate, type Symbol } from "./pages.js";
 import type { Session } from "../sessions.js";
+import type { HealthLine } from "../../web/routes.js";
+import { healthLine } from "./health-lines.js";
 
 /** Where a press files an error: `/errors/<Sentry's id>/file`. */
 export const FILE_ERROR_PATH = /^\/errors\/([0-9]{1,20})\/file$/;
@@ -14,8 +16,11 @@ export const FILE_ERROR_PATH = /^\/errors\/([0-9]{1,20})\/file$/;
 export const ERRORS_FIRST = 5;
 export const ERRORS_ALL = 100;
 
+/** Health's Errors tab (#7183). */
+export const ERRORS_PATH = "/health/errors";
+
 /** Where an error's row is on Health: on the page that lists them all, so the row is there whatever its place. */
-export const errorHref = (sentryId: string) => `/health?errors=all#error-${sentryId}`;
+export const errorHref = (sentryId: string) => `${ERRORS_PATH}?errors=all#error-${sentryId}`;
 
 /** An error's symbol and word by its level, the same on Health and on the Hub. */
 export const symbolOf = (error: Pick<SentryError, "level">): [Symbol, string] =>
@@ -61,7 +66,7 @@ export function errorsSection(session: Session, errors: { total: number; rows: S
     errors.total > rows.length
       ? all
         ? `<span class="fa sm tail">The newest ${count(rows.length)}</span>`
-        : `<a href="/health?errors=all#errors">Show all ${count(errors.total)}</a>`
+        : `<a href="${ERRORS_PATH}?errors=all#errors">Show all ${count(errors.total)}</a>`
       : "";
   const body = rows.length
     ? rows.map((error) => errorRow(session, error, write, now)).join("")
@@ -69,30 +74,25 @@ export function errorsSection(session: Session, errors: { total: number; rows: S
   return `<div id="errors">${section("New errors", body, { count: errors.total, ...(more ? { link: more } : {}) })}</div>`;
 }
 
-const line = (symbol: string, label: string, value: string) => `<div class="r d">${symbol}<span class="lb">${label}</span><span class="mu sm va">${value}</span></div>`;
-
 /** Health's "Sentry" lines: whether the console reads it, how current that is, and when Sentry last called. */
-export function sentryLines(state: SentryState | null, blocked: string | null, webhook: boolean, now: Date): string {
-  if (!state) {
-    return blocked ? line(status("bad", "Can't connect"), "Sentry", `Can't connect: ${escapeHtml(blocked)}`) : line(status("idle", "Not connected"), "Sentry", "Not connected");
-  }
-  const read = state.lastReadAt ? `read ${escapeHtml(agoInline(state.lastReadAt, now))}` : "not read yet";
+export function sentryLines(state: SentryState | null, blocked: string | null, webhook: boolean, now: Date): HealthLine[] {
+  if (!state) return [blocked ? healthLine("bad", "Can't connect", "Sentry", `Can't connect: ${blocked}`) : healthLine("idle", "Not connected", "Sentry", "Not connected")];
+  const read = state.lastReadAt ? `read ${agoInline(state.lastReadAt, now)}` : "not read yet";
   const failing = state.lastError !== null && state.lastErrorAt !== null && (!state.lastReadAt || state.lastErrorAt >= state.lastReadAt);
   // Three timed reads missed in a row is behind.
   const every = webhook ? READ_EVERY_MS.webhook : READ_EVERY_MS.timer;
   const behind = state.lastReadAt !== null && now.getTime() - state.lastReadAt.getTime() > 3 * every;
   const how = webhook ? "webhook, and a read every five minutes" : "a read every minute";
   const reading = failing
-    ? line(status("bad", "Failing"), "Sentry", `Failing: ${escapeHtml(state.lastError ?? "")} Last ${read}`)
+    ? healthLine("bad", "Failing", "Sentry", `Failing: ${state.lastError ?? ""} Last ${read}`)
     : !state.lastReadAt
-      ? line(status("run", "Starting"), "Sentry", "First read under way")
+      ? healthLine("run", "Starting", "Sentry", "First read under way")
       : behind
-        ? line(status("wt", "Behind"), "Sentry", `Behind: last ${read}`)
-        : line(status("ok", "Current"), "Sentry", `By ${how}, ${read}`);
-  const delivery = !webhook
-    ? ""
-    : state.lastDeliveryAt
-      ? line(status("ok", "Received"), "Last Sentry delivery", escapeHtml(writtenDate(state.lastDeliveryAt)))
-      : line(status("wt", "None yet"), "Last Sentry delivery", "None yet");
-  return reading + delivery;
+        ? healthLine("wt", "Behind", "Sentry", `Behind: last ${read}`)
+        : healthLine("ok", "Current", "Sentry", `By ${how}, ${read}`);
+  if (!webhook) return [reading];
+  const delivery = state.lastDeliveryAt
+    ? healthLine("ok", "Received", "Last Sentry delivery", writtenDate(state.lastDeliveryAt))
+    : healthLine("wt", "None yet", "Last Sentry delivery", "None yet");
+  return [reading, delivery];
 }

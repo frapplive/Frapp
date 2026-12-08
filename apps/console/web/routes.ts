@@ -107,6 +107,121 @@ export interface QueueData {
 /** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
 export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
 
+/** Health's address (#7183). Its tabs are addresses under it; Overview, Uptime and Agents are React pages, the rest are still the server's. */
+export const HEALTH_PATH = "/health";
+
+/** Health's tabs, in order, with where each lives. One list, so the server's tab pages and the React ones draw the same row. */
+export const HEALTH_TABS: readonly { label: string; to: string }[] = [
+  { label: "Overview", to: HEALTH_PATH },
+  { label: "Uptime", to: `${HEALTH_PATH}/uptime` },
+  { label: "Speed", to: `${HEALTH_PATH}/speed` },
+  { label: "Errors", to: `${HEALTH_PATH}/errors` },
+  { label: "Deploys", to: `${HEALTH_PATH}/deploys` },
+  { label: "Agents", to: `${HEALTH_PATH}/agents` },
+];
+
+/** A press or a link a line ends with. `outside` opens another site. */
+export interface LineAction {
+  label: string;
+  href: string;
+  outside: boolean;
+}
+
+/** One line of what the console knows of itself: its state, what it is, and what it says. */
+export interface HealthLine {
+  symbol: StatusSymbol;
+  word: string;
+  label: string;
+  value: string;
+  /** Where the value's words lead, when they do. */
+  href: string | null;
+  /** A share drawn as a bar under the value: the manager's spend against its cap. */
+  meter: { used: number; of: number; said: string } | null;
+  actions: readonly LineAction[];
+}
+
+/** What an incident's row ends with (#7059): the press, the words for an investigation under way or someone else's, the finding's link, or nothing. */
+export type IncidentAction = { kind: "press" } | { kind: "words"; words: string } | { kind: "link"; label: string; href: string } | null;
+
+/** `GET /health.json`: Overview. Every word is the server's. */
+export interface HealthData {
+  /** Each domain's state from its newest checks, in Uptime's order. */
+  domains: readonly { key: string; name: string; symbol: StatusSymbol; word: string; ms: string | null; href: string }[];
+  /** The open incidents, or null while GitHub has not been read. */
+  incidents:
+    | readonly {
+        number: number;
+        title: string;
+        href: string;
+        outside: boolean;
+        detail: string;
+        symbol: StatusSymbol;
+        word: string;
+        investigate: IncidentAction;
+      }[]
+    | null;
+  /** The console's own state, the worst of its lines', and the lines. */
+  console: { symbol: StatusSymbol; word: string; lines: readonly HealthLine[] };
+  /** The checks on main, or null when no run was found or GitHub was not read. */
+  checks: HealthLine | null;
+  /** One line for each account that is not Ready (Health › Agents has them all). */
+  accounts: readonly { label: string; symbol: StatusSymbol; word: string }[];
+  /** When GitHub was last read, and why the newest read failed when it did. */
+  synced: string;
+}
+
+/** `GET /health/uptime.json`: each domain's 30 days. */
+export interface UptimeData {
+  rows: readonly {
+    key: string;
+    name: string;
+    cadence: string;
+    symbol: StatusSymbol;
+    word: string;
+    /** "99.9%", or the words for no data. */
+    share: string;
+    /** The newest round trip, "212 ms"; null with none. */
+    ms: string | null;
+    /** What the target's rule needs said ("Vercel's sign-in wall answering counts as up"); null when nothing does. */
+    note: string | null;
+    /** Where the person who can put the row right goes, while it needs access: the `[human]` issue. */
+    fix: LineAction | null;
+    /** One cell a day, oldest first: its level (u0 no data, u1 99.9% or more, u2 99%, u3 less) and what it says. */
+    days: readonly { day: string; level: "u0" | "u1" | "u2" | "u3"; said: string }[];
+  }[];
+  /** The strip's two ends. */
+  from: string;
+  to: string;
+}
+
+/** `GET /health/agents.json`: one row per connected Claude account (src/health.ts writes every word). */
+export interface AgentsData {
+  accounts: readonly {
+    label: string;
+    person: string;
+    state: "ready" | "out_of_usage" | "not_picking_up" | "needs_setup";
+    symbol: StatusSymbol;
+    word: string;
+    source: string | null;
+    reason: string | null;
+    setup: LineAction | null;
+    hour: string;
+    hourWords: string;
+    /** When an account out of usage comes back, as ISO 8601: the row counts down to it. */
+    resetsAt: string | null;
+    nextTest: string | null;
+    waiting: string | null;
+    lost: string | null;
+  }[];
+}
+
+/** Health's reads. Overview hears the console's own state, Sentry, the copy's incidents and the accounts; Uptime hears its checks. */
+export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, areas: ["health", "errors", "issues", "agents"] };
+export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${HEALTH_PATH}/uptime.json`, areas: ["health"] };
+export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${HEALTH_PATH}/agents.json`, areas: ["agents", "plans"] };
+/** Health › Agents: the one home of the Claude accounts' rows (#7183). */
+export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
+
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const findKind = (asked: string | null): FindKind => FIND_KINDS.find((kind) => kind === asked) ?? "all";
@@ -128,7 +243,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue";
+  id: "find" | "queue" | "health" | "health-uptime" | "health-agents";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -149,6 +264,9 @@ export const ROUTES: readonly MovedRoute[] = [
     path: QUEUE_PATH,
     read: () => QUEUE_READ,
   },
+  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ },
+  { id: "health-uptime", path: `${HEALTH_PATH}/uptime`, read: () => UPTIME_READ },
+  { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ },
 ];
 
 const matches = (pattern: string, path: string) => {

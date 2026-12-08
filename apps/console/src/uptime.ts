@@ -1,7 +1,8 @@
 import { pruneBefore, type Db } from "./db.js";
+import { metadataToken } from "./secrets.js";
 
 /**
- * Uptime on Health (#7071): the console checks four services itself, keeps
+ * Uptime on Health (#7071, #7183): the console checks each domain itself, keeps
  * one row per check (migration 0026), and Health draws a status chip from
  * the newest checks and a 30-day strip from the days.
  *
@@ -20,30 +21,54 @@ type Rule =
   /** The API's readiness: 200 with JSON `status: "ok"`. */
   | "ready"
   /** A 2xx, or Vercel's sign-in wall (401): staging web sits behind Vercel Authentication (#1951), and the wall answering means the site does. */
-  | "behind-wall";
+  | "behind-wall"
+  /**
+   * Cloud Run's own word on a service, never a request to it (#7183): the service's latest revision is ready and
+   * serving traffic. Read from Google's control plane with the console's identity, so it never wakes a service that
+   * scales to zero.
+   */
+  | "serving";
 
 export interface Target {
+  /** What its rows are stored under. Kept when a target is renamed, so its days carry over. */
   key: string;
+  /** The domain it stands for, which is its name on Health. */
   name: string;
+  /** What is fetched: the domain's own address, or for `serving` the service in Cloud Run's admin API. */
   url: string;
   /** Checked every this many minutes. */
   every: number;
   rule: Rule;
 }
 
+/** The staging API's Cloud Run service (docs/ops/deployment/cloud-run.md), as Cloud Run's admin API names it. */
+export const STAGING_API_SERVICE = "https://run.googleapis.com/v2/projects/cs-project-6vw9f5xp/locations/us-east4/services/frapp-api";
+
 /**
- * The staging API is not checked. It scales to zero, Cloud Run bills the
- * ~15 minutes after every request, and any regular check keeps it billed all
- * day, which Paul ruled out (docs/ops/deployment/cloud-run.md § Why staging
- * sleeps). Whether to pay for it is his call (#7084). Web staging
- * is on Vercel and costs nothing to ask; it is checked every 15 minutes.
+ * Every domain Health shows, in its order. The staging API is never sent a request: it scales to zero, Cloud Run bills
+ * the ~15 minutes after every request, and a regular check would keep it billed all day (docs/ops/deployment/cloud-run.md
+ * § Why staging sleeps; Paul, 2026-12-07). Cloud Run is asked instead whether its latest revision is ready (`serving`),
+ * which needs `roles/run.viewer` on that one service for the console's identity. The staging sites are on Vercel behind
+ * its sign-in wall and cost nothing to ask; they are checked every 15 minutes.
  */
 export const TARGETS: readonly Target[] = [
-  { key: "console", name: "Console", url: "https://console.frapp.live/healthz", every: 1, rule: "answers" },
-  { key: "api", name: "API production", url: "https://api.frapp.live/health/ready", every: 1, rule: "ready" },
-  { key: "web", name: "Web production", url: "https://app.frapp.live/", every: 1, rule: "answers" },
-  { key: "web-staging", name: "Web staging", url: "https://app.staging.frapp.live/", every: 15, rule: "behind-wall" },
+  { key: "console", name: "console.frapp.live", url: "https://console.frapp.live/healthz", every: 1, rule: "answers" },
+  { key: "api", name: "api.frapp.live", url: "https://api.frapp.live/health/ready", every: 1, rule: "ready" },
+  { key: "web", name: "app.frapp.live", url: "https://app.frapp.live/", every: 1, rule: "answers" },
+  { key: "landing", name: "frapp.live", url: "https://frapp.live/", every: 1, rule: "answers" },
+  { key: "web-staging", name: "app.staging.frapp.live", url: "https://app.staging.frapp.live/", every: 15, rule: "behind-wall" },
+  { key: "landing-staging", name: "staging.frapp.live", url: "https://staging.frapp.live/", every: 15, rule: "behind-wall" },
+  { key: "api-staging", name: "api-staging.frapp.live", url: STAGING_API_SERVICE, every: 5, rule: "serving" },
 ];
+
+/**
+ * The `[human]` issue that holds the grant Cloud Run needs for the `serving` read (the one `gcloud` command, and how to
+ * see it worked). A row that needs access links to it.
+ */
+export const GRANT_ISSUE = 7380;
+
+/** A `serving` answer Google refused: the console's identity has no grant on the service yet. Not counted as up or down. */
+export const REFUSED = 403;
 
 /** A check that has not answered in this long is down. */
 export const TIMEOUT_MS = 10_000;
@@ -66,23 +91,36 @@ export interface Check {
 export function judged(rule: Rule, status: number, body: string): boolean {
   if (rule === "behind-wall" && status === 401) return true;
   if (status < 200 || status > 299) return false;
-  if (rule !== "ready") return true;
+  if (rule !== "ready" && rule !== "serving") return true;
   try {
-    return (JSON.parse(body) as { status?: unknown }).status === "ok";
+    const read = JSON.parse(body) as { status?: unknown; terminalCondition?: { state?: unknown }; latestReadyRevision?: unknown; latestCreatedRevision?: unknown };
+    if (rule === "ready") return read.status === "ok";
+    // Ready, and the revision serving is the newest made: a deploy that failed to become ready leaves the old one serving.
+    return read.terminalCondition?.state === "CONDITION_SUCCEEDED" && typeof read.latestReadyRevision === "string" && read.latestReadyRevision === read.latestCreatedRevision;
   } catch {
     return false;
   }
 }
 
+interface ProbeOptions {
+  fetchImpl?: typeof fetch;
+  now?: () => Date;
+  clock?: () => number;
+  /** The console's own Google token, for a `serving` target; made from the metadata server when not given. */
+  token?: () => Promise<string>;
+}
+
 /** One check of one target. Never throws: a timeout or a refused connection is a check that was down. */
-export async function probe(target: Target, { fetchImpl = fetch, now = () => new Date(), clock = () => performance.now() }: { fetchImpl?: typeof fetch; now?: () => Date; clock?: () => number } = {}): Promise<Check> {
+export async function probe(target: Target, { fetchImpl = fetch, now = () => new Date(), clock = () => performance.now(), token = () => metadataToken(fetchImpl) }: ProbeOptions = {}): Promise<Check> {
   const at = now();
   const began = clock();
   const took = () => Math.max(0, Math.round(clock() - began));
   try {
+    // Cloud Run is asked as the console itself; any other target is asked as a stranger would.
+    const authorization: Record<string, string> = target.rule === "serving" ? { Authorization: `Bearer ${await token()}` } : {};
     const response = await fetchImpl(target.url, {
       signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { "user-agent": "frapp-console-uptime" },
+      headers: { "user-agent": "frapp-console-uptime", ...authorization },
     });
     // The body is read only where the rule needs it, and always drained so the socket is let go.
     const body = await response.text();
@@ -102,7 +140,7 @@ export function dueAt(at: Date, targets: readonly Target[] = TARGETS): Target[] 
 }
 
 /** One pass: check every target due now, together, and store the rows. Returns what was stored. */
-export async function probePass(db: Db, options: { fetchImpl?: typeof fetch; now?: () => Date; clock?: () => number; targets?: readonly Target[] } = {}): Promise<Check[]> {
+export async function probePass(db: Db, options: ProbeOptions & { targets?: readonly Target[] } = {}): Promise<Check[]> {
   const now = options.now ?? (() => new Date());
   const due = dueAt(now(), options.targets);
   if (!due.length) return [];
@@ -119,17 +157,19 @@ export function pruneUptime(db: Db, now = new Date()): Promise<number> {
   return pruneBefore(db, "uptime_checks", new Date(now.getTime() - KEPT_DAYS * 86_400_000));
 }
 
-/** A chip's state: up, slow or one miss, down three in a row, or nothing recent to say. */
-export type ChipState = "up" | "warn" | "down" | "none";
+/** A domain's state: up, slow or one miss, down three in a row, nothing recent to say, or Google refused the console's read. */
+export type ChipState = "up" | "warn" | "down" | "none" | "access";
 
 /**
- * The chip from the newest checks, newest first: grey with none, or none in
- * three of the target's intervals; red when the last three all missed; amber
+ * The state from the newest checks, newest first: grey with none, or none in
+ * three of the target's intervals; "needs access" when the newest was a
+ * `serving` read Google refused; red when the last three all missed; amber
  * when the newest was slow or any of the last three missed; green otherwise.
  */
-export function chipState(newest: readonly Pick<Check, "at" | "up" | "ms">[], every: number, now: Date): ChipState {
+export function chipState(newest: readonly (Pick<Check, "at" | "up" | "ms"> & { status?: number | null })[], every: number, now: Date, rule: Rule = "answers"): ChipState {
   const latest = newest[0];
   if (!latest || now.getTime() - latest.at.getTime() > 3 * every * 60_000 + 60_000) return "none";
+  if (rule === "serving" && latest.status === REFUSED) return "access";
   const last3 = newest.slice(0, 3);
   if (last3.length === 3 && last3.every((one) => !one.up)) return "down";
   if (!latest.up || latest.ms > SLOW_MS || last3.some((one) => !one.up)) return "warn";
@@ -181,10 +221,11 @@ export async function uptimeView(db: Db, now = new Date(), targets: readonly Tar
   // One query (Health's query budget, timing.spec.ts): the day counts, then the last three checks of each target, read from the last day only.
   const { rows } = await db.query<{ kind: "d" | "n"; target: string; day: string | null; checks: string | number | null; ups: string | number | null; at: Date | string | null; up: boolean | null; ms: number | null; status: number | null }>(
     "select 'd' as kind, target, to_char(at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*) as checks, count(*) filter (where up) as ups, null::timestamptz as at, null::boolean as up, null::integer as ms, null::smallint as status " +
-      "from console.uptime_checks where at >= $1 group by target, 3 " +
+      "from console.uptime_checks where at >= $1 and not (status = $3 and target = any($4::text[])) group by target, 3 " +
       "union all " +
       "select 'n', target, null, null, null, at, up, ms, status from (select *, row_number() over (partition by target order by at desc) as n from console.uptime_checks where at >= $2) as recent where n <= 3",
-    [since, new Date(now.getTime() - 86_400_000)],
+    // A `serving` read Google refused says nothing of the service, so it is no day's check, up or down.
+    [since, new Date(now.getTime() - 86_400_000), REFUSED, targets.filter((target) => target.rule === "serving").map((target) => target.key)],
   );
   const counted: CountRow[] = rows.filter((row) => row.kind === "d").map((row) => ({ target: row.target, day: String(row.day), checks: Number(row.checks), ups: Number(row.ups) }));
   if (!cached) closedDays.set(db, { today, rows: counted.filter((row) => row.day < today) });
@@ -198,6 +239,6 @@ export async function uptimeView(db: Db, now = new Date(), targets: readonly Tar
     const recent: Check[] = newest
       .filter((row) => row.target === target.key)
       .map((row) => ({ target: row.target, at: new Date(row.at as Date), up: Boolean(row.up), ms: Number(row.ms), status: row.status === null ? null : Number(row.status) }));
-    return { target, chip: chipState(recent, target.every, now), latest: recent[0] ?? null, days: strip, share: checks ? ups / checks : null };
+    return { target, chip: chipState(recent, target.every, now, target.rule), latest: recent[0] ?? null, days: strip, share: checks ? ups / checks : null };
   });
 }

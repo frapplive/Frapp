@@ -34,12 +34,16 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, type PageData, type Viewer } from "./pages.js";
+import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { findKind, findRead, movedRoute, QUEUE_PATH, SHELL_READ, type FindData, type Read, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, findKind, findRead, HEALTH_PATH, HEALTH_READ, movedRoute, QUEUE_PATH, SHELL_READ, UPTIME_READ, type FindData, type HealthData, type Read, type ShellData } from "../../web/routes.js";
+import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
+import { overviewOf, uptimeData } from "./health-data.js";
+import { DEPLOYS_PATH, deploysSection, healthPage, SPEED_PATH, speedSection } from "./health-pages.js";
+import { accountFacts, agentsData } from "../health.js";
 import { metricsPage } from "./metrics-pages.js";
 import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
 
@@ -63,13 +67,12 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
-import { silentLines } from "./start-pages.js";
 import { createCardRoutes } from "./card-http.js";
 import { stallOf, stalledNow } from "../stalls.js";
 import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
-import { ERRORS_ALL, ERRORS_FIRST, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
+import { ERRORS_ALL, ERRORS_FIRST, ERRORS_PATH, errorsSection, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 import { createConnections, type SentrySource } from "../connections.js";
 import { connectionLines } from "./connect-pages.js";
 import { createConnectRoutes } from "./connect-http.js";
@@ -78,7 +81,7 @@ import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Clai
 import { again, done, refusedFor, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
-import { uptimeView } from "../uptime.js";
+import { GRANT_ISSUE, uptimeView } from "../uptime.js";
 
 export interface AppOptions {
   config: ConsoleConfig;
@@ -241,9 +244,10 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   gaps: "/inbox#gaps",
   // Every stuck claim is a row on the Stuck page, with Release (#7173).
   stuck: STALLS_PATH,
-  accounts: "/inbox#accounts",
-  errors: "/health",
-  incidents: "/health",
+  // Health › Agents is the accounts' one home (#7183).
+  accounts: AGENTS_PATH,
+  errors: ERRORS_PATH,
+  incidents: HEALTH_PATH,
   by_hand: "/issues?show=by_hand",
   triage: "/issues?show=triage",
 };
@@ -697,6 +701,8 @@ export function createApp(options: AppOptions) {
       // Its ETag follows the sidebar's own read, which every change but the playbook's or Health's drops.
       return keptJson(request, response, SHELL_READ, `${person.githubId}:${person.owner}`, () => shellData(found.session), SIDEBAR_KEPT_BY);
     }
+    const healthRead = reading ? healthJson(request, response, found.session, path) : null;
+    if (healthRead) return healthRead;
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
     // The Hub has no pages (#7179): its address and every path under it only redirect (below).
@@ -745,93 +751,99 @@ export function createApp(options: AppOptions) {
       const { metrics, byAccount } = await metricsNow(periodOf(url.searchParams.get("days")));
       return send(response, 200, metricsPage(session, metrics, byAccount, now()));
     }
-    if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
-    return showSection(response, session, url, path);
+    if (path === "/settings") return showSettings(response, session);
+    if (path === SPEED_PATH || path === ERRORS_PATH || path === DEPLOYS_PATH) return showHealthTab(response, session, url, path);
+    throw new HttpError(404, "There is no such page.");
   }
 
-  /** Health or Settings, with a dialog drawn over it when `over` holds one (connect-http.ts). */
-  async function showSection(response: ServerResponse, session: Viewer, url: URL, path: "/health" | "/settings", status = 200, over = "") {
-    const section = { path } as const;
-    // Health reads a fresh round trip each time it is opened, beside the ones sampled between, and counts the sessions fresh too: together.
-    const [reachable, sessions] = await Promise.all([databaseReachable(path === "/health"), countSessions(db, now())]);
-    const data: PageData = {
-      now: now(),
-      health: {
-        release: config.release,
-        databaseReachable: reachable,
-        databaseVerified,
-        startedAt,
-        sessions,
-        lastBackup: "off",
-        copy: null,
-        copyBlocked: null,
-        incidentsCopied: new Set(),
-        granted: null,
-        manager: null,
-      },
-    };
-    if (section.path === "/settings") {
-      data.connections = (await connections(db)).length;
-      data.startable = await starts.readyCount();
-      data.stalls = { settings: await stallSettings(db), owner: personFor(config, session).owner, atATime: await atATime(db) };
+  /** Each of Health's reads is kept until what it shows is announced as changed, and at most HEALTH_KEPT_MS. */
+  const healthKept = <T>(key: string, areas: readonly Area[], read: () => Promise<T>) => cache.kept(`health:${key}`, { areas, maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) }, read);
+
+  /** Health's JSON reads (#7183, web/routes.ts): Overview, Uptime and Agents. Null when the path is none of them. */
+  function healthJson(request: IncomingMessage, response: ServerResponse, session: Session, path: string): Promise<void> | null {
+    const kept = { areas: [] as Area[], maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) };
+    const by = (read: Read) => ({ ...kept, areas: parseAreas(read.areas.join(",")) });
+    const person = personFor(config, session);
+    // The owner's lines carry the keys' presses, so the owner's answer is kept apart from everyone else's.
+    if (path === HEALTH_READ.url) return keptJson(request, response, HEALTH_READ, String(person.owner), () => overviewData(session), by(HEALTH_READ));
+    if (path === UPTIME_READ.url) return keptJson(request, response, UPTIME_READ, "anyone", async () => uptimeData(await uptimeView(db, now()), now(), GRANT_ISSUE), by(UPTIME_READ));
+    if (path === AGENTS_READ.url) {
+      return keptJson(request, response, AGENTS_READ, "anyone", async () => {
+        const [accounts, line, facts] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now())]);
+        return agentsData(accounts, line, facts, now());
+      }, by(AGENTS_READ));
     }
-    // GitHub is read only for the page that shows it, and a slow or failing
-    // GitHub shows the last answer instead of holding the page.
-    if (section.path === "/health") {
-      // Health waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
-      // Everything else it shows is independent, so it is read together.
-      const connected = options.copy?.() ?? null;
-      const manager = options.manager?.() ?? { on: false, blocked: null };
-      const sentry = options.sentry?.() ?? null;
-      const all = url.searchParams.get("errors") === "all";
-      // Each of Health's own reads is kept until what it shows is announced as changed, and at most HEALTH_KEPT_MS.
-      const kept = <T>(key: string, areas: readonly Area[], read: () => Promise<T>) => cache.kept(`health:${key}`, { areas, maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) }, read);
-      const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime, keys, speed] = await Promise.all([
-        healthSoon(),
-        options.backups ? kept("backup", ["health"], () => lastBackupAt(db)) : ("off" as const),
-        connected ? kept("copy", ["health", "issues", "pulls"], () => copyState(db)) : null,
-        connected ? grantedSoon(connected.app) : null,
-        manager.on ? kept("spend", ["agents"], () => monthSpend(db, now())) : null,
-        sentry ? kept("sentry", ["errors", "health"], () => sentryState(db)) : null,
-        kept(`errors:${all}`, ["errors"], () => newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST)),
-        writing(),
-        kept("accounts", ["agents"], () => starts.accounts()),
-        kept("uptime", ["health"], () => uptimeView(db, now())),
-        kept("keys", ["health"], () => providerKeys.status()),
-        kept("speed", ["health"], () => speedReads(db)),
-      ]);
-      // A line for each account not picking up starts (#7087).
-      data.health.silent = silentLines(accounts);
-      data.repo = repo;
-      data.health.incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
-      // Every open incident the copy holds can be investigated from its row (#7059).
-      data.health.investigations = await investigateViews(db, [...data.health.incidentsCopied].map((number) => ({ number, incident: true, open: true })), now());
-      data.health.lastBackup = lastBackup;
-      data.health.copy = copied;
-      data.health.granted = granted;
-      if (!connected) data.health.copyBlocked = options.copyBlocked?.() ?? null;
-      data.health.manager = spend ? { on: true, blocked: manager.blocked, ...spend } : { on: false, blocked: manager.blocked };
-      data.health.sentry =
-        sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now()) +
-        connectionLines(keys, options.sentrySource?.() ?? null, personFor(config, session).owner, now());
-      data.health.errors = errorsSection(session, errors, write, now(), all, state !== null);
-      data.health.speed = timings.read();
-      data.health.uptime = uptime;
-      data.health.speedReads = speed;
-    }
-    return send(response, status, sectionPage(section.path, session, config, data, over));
+    return null;
+  }
+
+  /** `GET /health.json`: each domain's state, the open incidents, the console's own lines, the checks on main and the accounts that are not Ready. */
+  async function overviewData(session: Session): Promise<HealthData> {
+    const connected = options.copy?.() ?? null;
+    const manager = options.manager?.() ?? { on: false, blocked: null };
+    const sentry = options.sentry?.() ?? null;
+    // Health reads a fresh round trip each time it is opened, beside the ones sampled between, and counts the sessions fresh too.
+    // It waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
+    const [reachable, sessions, repo, lastBackup, copied, granted, spend, state, accounts, uptime, keys, speed] = await Promise.all([
+      databaseReachable(true),
+      countSessions(db, now()),
+      healthSoon(),
+      options.backups ? healthKept("backup", ["health"], () => lastBackupAt(db)) : ("off" as const),
+      connected ? healthKept("copy", ["health", "issues", "pulls"], () => copyState(db)) : null,
+      connected ? grantedSoon(connected.app) : null,
+      manager.on ? healthKept("spend", ["agents"], () => monthSpend(db, now())) : null,
+      sentry ? healthKept("sentry", ["errors", "health"], () => sentryState(db)) : null,
+      healthKept("accounts", ["agents"], () => starts.accounts()),
+      healthKept("uptime", ["health"], () => uptimeView(db, now())),
+      healthKept("keys", ["health"], () => providerKeys.status()),
+      healthKept("speed", ["health"], () => speedReads(db)),
+    ]);
+    const incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
+    // Every open incident the copy holds can be investigated from its row (#7059).
+    const investigations = await investigateViews(db, [...incidentsCopied].map((number) => ({ number, incident: true, open: true })), now());
+    const lines = [
+      healthLine("ok", "Running", "Release", shortSha(config.release)),
+      reachable ? healthLine("ok", "Reachable", "Database", "Reachable") : healthLine("bad", "Unreachable", "Database", "Unreachable"),
+      databaseVerified ? healthLine("ok", "Verified", "Database connection", "Encrypted, server verified") : healthLine("wt", "Not verified", "Database connection", "Encrypted, server not verified"),
+      healthLine("ok", "Running", "Running since", writtenDate(startedAt)),
+      backupLine(lastBackup, now()),
+      ...copyLines(copied, now(), connected ? null : (options.copyBlocked?.() ?? null)),
+      ...(connected ? [grantedLine(granted)] : []),
+      managerLine(spend ? { on: true, blocked: manager.blocked, ...spend } : { on: false, blocked: manager.blocked }),
+      ...sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now()),
+      ...connectionLines(keys, options.sentrySource?.() ?? null, personFor(config, session).owner, now()),
+      speedDataLine(speed, now()),
+      healthLine("idle", "Count", "Signed-in sessions", String(sessions)),
+    ];
+    return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, now: now() });
+  }
+
+  /** Speed, Errors or Deploys: the Health tabs the server still draws. */
+  async function showHealthTab(response: ServerResponse, session: Viewer, url: URL, path: string) {
+    if (path === SPEED_PATH) return send(response, 200, healthPage(session, path, "Speed", speedSection(timings.read())));
+    if (path === DEPLOYS_PATH) return send(response, 200, healthPage(session, path, "Deploys", deploysSection(await healthSoon(), now())));
+    const sentry = options.sentry?.() ?? null;
+    const all = url.searchParams.get("errors") === "all";
+    const [errors, write, state] = await Promise.all([
+      healthKept(`errors:${all}`, ["errors"], () => newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST)),
+      writing(),
+      sentry ? healthKept("sentry", ["errors", "health"], () => sentryState(db)) : null,
+    ]);
+    return send(response, 200, healthPage(session, path, "Errors", errorsSection(session, errors, write, now(), all, state !== null)));
+  }
+
+  /** Settings: the session, who can sign in, starting agents, the stuck rule and the start queue. */
+  async function settingsData(owner: boolean): Promise<SettingsData> {
+    const [connected, startable, settings, atOnce] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db)]);
+    return { connections: connected.length, startable, stalls: { settings, owner, atATime: atOnce } };
+  }
+
+  async function showSettings(response: ServerResponse, session: Viewer) {
+    return send(response, 200, settingsPage(session, config, await settingsData(personFor(config, session).owner)));
   }
 
   /** Settings drawn again with what was stored, and the reason a save was refused in the notice line. */
   async function settingsRefused(response: ServerResponse, session: Viewer, owner: boolean, error: NotValid | NotAllowed) {
-    const data: PageData = {
-      now: now(),
-      health: { release: config.release, databaseReachable: true, databaseVerified, startedAt, sessions: 0, lastBackup: "off", copy: null, copyBlocked: null, incidentsCopied: new Set(), granted: null, manager: null },
-      connections: (await connections(db)).length,
-      startable: await starts.readyCount(),
-      stalls: { settings: await stallSettings(db), owner, atATime: await atATime(db) },
-    };
-    return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", refusedFor(session, error.message), config, data));
+    return send(response, error instanceof NotAllowed ? 403 : 400, settingsPage(refusedFor(session, error.message), config, await settingsData(owner)));
   }
 
   /** The owner sets the stuck rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
@@ -1145,7 +1157,8 @@ export function createApp(options: AppOptions) {
     requireCsrf,
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     changed: () => options.connectionsChanged?.(),
-    showHealth: (response, session, status, over) => showSection(response, session, new URL("/health", config.publicUrl), "/health", status, over),
+    // The key dialogs open over Health's frame: its tab row, with the page behind left to the dialog.
+    showHealth: async (response, session, status, over) => send(response, status, healthPage(session, HEALTH_PATH, "Health", "", over)),
   });
 
   const startRoutes = createStartRoutes({
