@@ -3,6 +3,7 @@ import { toTaskRow } from "./task-page";
 import {
   markDoneProblem,
   personLine,
+  proofLinkShown,
   taskPageMeta,
   taskPagePerson,
   TASK_PAGE_WORDS,
@@ -156,5 +157,22 @@ describe("Mark done greyed until its proof is there", () => {
     expect(
       markDoneProblem({ proofKind: "none", sentBack: false }, draft),
     ).toBeNull();
+  });
+});
+
+describe("a stored proof link", () => {
+  it("opens one that works, by its domain", () => {
+    expect(proofLinkShown("https://docs.google.com/x")).toEqual({
+      text: "docs.google.com",
+      opens: "https://docs.google.com/x",
+    });
+  });
+
+  it("says one stored before the API checked them as its text, opening nothing", () => {
+    expect(proofLinkShown("drive.google.com/x")).toEqual({
+      text: "drive.google.com/x",
+      opens: null,
+    });
+    expect(proofLinkShown(null)).toBeNull();
   });
 });

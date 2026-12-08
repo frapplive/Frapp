@@ -118,7 +118,9 @@ export function CalendarScreen({
   const now = new Date(useNow());
   const [view, setView] = useState<CalendarViewKey>(initialView);
   const [taskScope, setTaskScope] = useState<TaskViewScope>("mine");
-  const taskView = useCalendarTaskView(taskScope);
+  const taskView = useCalendarTaskView(taskScope, {
+    enabled: view === "tasks",
+  });
   const today = localIsoDate(now);
   const [month, setMonth] = useState(today);
   const [selected, setSelected] = useState(today);

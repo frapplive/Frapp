@@ -98,16 +98,19 @@ function drawnLink(node: HastNode): BodyLink | null {
 }
 
 /**
- * A linked event's or document's pill as the link it opens (`RecordPill`):
- * the record's own address, named by its kind's word, never its name, which
- * the body doesn't hold. `null` for any other node, a task's pill included,
- * which opens nothing yet.
+ * A linked event's, document's or task's pill as the link it opens
+ * (`RecordPill`, `TaskPill`): the record's own address, named by its kind's
+ * word, never its name, which the body doesn't hold. `null` for any other
+ * node.
  */
 function pillLink(node: HastNode): BodyLink | null {
   if (!isElement(node, "data")) return null;
   const kind = node.properties?.["data-record-mention"];
   const id = node.properties?.value;
-  if ((kind !== "event" && kind !== "document") || typeof id !== "string") {
+  if (
+    (kind !== "event" && kind !== "document" && kind !== "task") ||
+    typeof id !== "string"
+  ) {
     return null;
   }
   return { text: textOf(node), href: recordMentionToken(kind, id) };

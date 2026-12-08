@@ -10,7 +10,7 @@ import {
 } from "@repo/hooks/use-task-page";
 import {
   acceptAttribute,
-  proofLinkDomain,
+  LINK_NOT_WORKING_CAPTION,
   TASK_COMPLETION_NOTE_MAX,
   TASK_PHOTOS_MAX,
   type TaskProofKind,
@@ -83,15 +83,19 @@ export function HandedIn({
       {handedIn.note ? (
         <p className="fr:m-0 fr:text-label fr:text-text">“{handedIn.note}”</p>
       ) : null}
-      {handedIn.link ? (
+      {handedIn.link?.opens ? (
         <a
-          href={handedIn.link}
+          href={handedIn.link.opens}
           target="_blank"
           rel="noreferrer"
           className="fr:text-label fr:font-semibold fr:text-accent-text"
         >
-          {proofLinkDomain(handedIn.link) ?? handedIn.link}
+          {handedIn.link.text}
         </a>
+      ) : handedIn.link ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">
+          {handedIn.link.text} · {LINK_NOT_WORKING_CAPTION}
+        </p>
       ) : null}
       {handedIn.photos.length > 0 ? (
         <div className="fr:flex fr:flex-wrap fr:gap-2">

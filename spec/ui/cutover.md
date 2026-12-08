@@ -575,13 +575,14 @@ Known limits until Stage 1:
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
   event's page and its Ask to be excused), `day` on `/events` since 2026-12-08 (#7002: the new
-  Calendar lands on that day in Schedule), and `task` and `view` on `/events` since 3A5 and 3A8
-  (#7004, #7007: a task's page, and the Tasks view); the hours, an edit and a new event stay on
+  Calendar lands on that day in Schedule), and `task` on `/events` since 3A8 (#7007: a task's
+  page), and `view` and `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows); the hours, an edit and a new event stay on
   today's page. Today's Activity, whose tasks Calendar now holds, is redirected rather than served:
-  with the switch on, `/activity?task=` (and `?review=`, `?extension=`) goes to `/events?task=`, and
-  bare `/activity` (or `?view=`, `?group=`) to `/events?view=tasks`, while a posting or a feed item
-  (`?posting=`, `?item=`) stays on Activity; without it, `/events?task=` goes back to Activity
-  (`movedActivityRedirects`).
+  with the switch on, `/activity?task=` (and `?review=`, `?extension=`) goes to `/events?task=`,
+  Everyone's and a group's (`?view=`, `?group=`) to `/events?view=tasks&whose=chapter`, and bare
+  `/activity` to `/events?view=tasks`, while a posting, a feed item and New task (`?posting=`,
+  `?item=`, `?new=1`) stay on Activity; without it, or marked for today's app, `/events?task=` and
+  `/events?view=tasks` go back to Activity (`movedActivityRedirects`).
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,

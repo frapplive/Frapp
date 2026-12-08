@@ -17,7 +17,7 @@ import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
  * from the library (several at once, up to what's left under
  * `TASK_PHOTOS_MAX`), gate each on the `task_photo` kind, and upload only on
  * the write that attaches them, so a photo dropped before Save leaves nothing
- * in the bucket. Web's twin is `apps/web/components/tasks/task-photo.tsx`,
+ * in the bucket. Web's twin is `packages/hooks/src/task-photo-upload.ts`,
  * whose words these match.
  */
 

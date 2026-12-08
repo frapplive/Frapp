@@ -9,6 +9,7 @@ import {
   useConfirmTask,
   useDeleteTask,
   useMemberDisplayNames,
+  useNow,
   useReleaseTask,
   useRemoveFromTaskGroup,
 } from "@repo/hooks";
@@ -22,6 +23,7 @@ import {
   type TaskPage as TaskPageData,
   type TaskPagePerson,
 } from "@repo/hooks/use-task-page";
+import { taskDeleteTarget } from "@repo/hooks/task-page";
 import { moreLabel, taskMarkDoneCheck } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -62,7 +64,7 @@ type Open =
   | { kind: "sendBack"; taskId: string; name: string }
   | { kind: "decline"; taskId: string; requestId: string; name: string }
   | { kind: "takeOff"; taskId: string; userId: string; name: string }
-  | { kind: "delete" }
+  | { kind: "delete"; everyone: boolean }
   | { kind: "askMore" }
   | null;
 
@@ -81,6 +83,7 @@ type Open =
 export function TaskPage({ taskId }: { taskId: string }) {
   const router = useRouter();
   const page = useTaskPage(taskId);
+  const nowMs = useNow();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [open, setOpen] = useState<Open>(null);
   const release = useReleaseTask();
@@ -126,7 +129,16 @@ export function TaskPage({ taskId }: { taskId: string }) {
         label: TASK_PAGE_WORDS.delete,
         icon: <Trash2 />,
         danger: true,
-        onSelect: () => setOpen({ kind: "delete" }),
+        onSelect: () => setOpen({ kind: "delete", everyone: false }),
+      });
+    }
+    // Every copy of a task given to many, last (`taskDeleteTarget`).
+    if (controls.deleteForEveryone) {
+      more.push({
+        label: TASK_PAGE_WORDS.deleteForEveryone,
+        icon: <Trash2 />,
+        danger: true,
+        onSelect: () => setOpen({ kind: "delete", everyone: true }),
       });
     }
   }
@@ -168,7 +180,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
           {open?.kind === "askMore" ? (
             <AskMoreTimeDialog
               task={ready.task}
-              now={new Date()}
+              now={new Date(nowMs)}
               open
               onOpenChange={(next) => (next ? null : setOpen(null))}
             />
@@ -205,22 +217,44 @@ export function TaskPage({ taskId }: { taskId: string }) {
           <ConfirmDialog
             open={open?.kind === "delete"}
             onOpenChange={(next) => (next ? null : setOpen(null))}
-            title={TASK_PAGE_WORDS.deleteTitle}
-            line={TASK_PAGE_WORDS.deleteBody}
-            commit={TASK_PAGE_WORDS.delete}
+            title={
+              open?.kind === "delete" && open.everyone
+                ? TASK_PAGE_WORDS.deleteForEveryoneTitle
+                : TASK_PAGE_WORDS.deleteTitle
+            }
+            line={
+              open?.kind === "delete" && open.everyone
+                ? TASK_PAGE_WORDS.deleteForEveryoneBody
+                : ready.task.groupId
+                  ? TASK_PAGE_WORDS.deleteOneBody
+                  : TASK_PAGE_WORDS.deleteBody
+            }
+            commit={
+              open?.kind === "delete" && open.everyone
+                ? TASK_PAGE_WORDS.deleteForEveryone
+                : TASK_PAGE_WORDS.delete
+            }
             pending={del.isPending}
             onConfirm={() =>
-              del.mutate(ready.task.id, {
-                onSuccess: () => {
-                  setOpen(null);
-                  toast({ line: TASK_PAGE_WORDS.deleted });
-                  back();
+              del.mutate(
+                taskDeleteTarget(
+                  ready.task.id,
+                  open?.kind === "delete" && open.everyone
+                    ? "group"
+                    : "instance",
+                ),
+                {
+                  onSuccess: () => {
+                    setOpen(null);
+                    toast({ line: TASK_PAGE_WORDS.deleted });
+                    back();
+                  },
+                  onError: (error) =>
+                    toast({
+                      line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                    }),
                 },
-                onError: (error) =>
-                  toast({
-                    line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
-                  }),
-              })
+              )
             }
           />
         </>
@@ -286,7 +320,7 @@ function TaskPageBody({
           {page.handedIn ? (
             <HandedIn taskId={page.task.id} handedIn={page.handedIn} />
           ) : null}
-          {page.mine ? (
+          {page.mine || page.controls.markDone ? (
             <MyMoves
               page={page}
               onAskMore={() => onOpen({ kind: "askMore" })}
@@ -362,7 +396,8 @@ function TaskHead({ page }: { page: Ready }) {
 /**
  * The assignee's own moves (R3Phones' member pages): the proof, then More
  * time and Mark done, Mark done greyed until its proof is there; or Mark
- * not done on their own completion an officer hasn't confirmed.
+ * not done on their own completion an officer hasn't confirmed. An officer
+ * marking a member's task done for them gets the same proof and Mark done.
  */
 function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
   const { task, controls } = page;

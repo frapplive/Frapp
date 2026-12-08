@@ -14,6 +14,7 @@ import {
 } from "@repo/validation/web-addresses";
 import {
   ACTIVITY_KEPT_PARAMS,
+  CHAPTER_TASK_PARAMS,
   CURRENT_APP_PARAM,
   LEARNED_ADDRESS_PARAMS,
   MOVED_TASK_PARAMS,
@@ -232,7 +233,7 @@ describe("new Frapp preview routing", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
       "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
-      "/events": ["event", "excuse", "day", "task", "view"],
+      "/events": ["event", "excuse", "day", "task", "view", "whose"],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
@@ -297,7 +298,10 @@ describe("new Frapp preview routing", () => {
     // After Activity's moved addresses and the redirects for addresses only
     // the new app has.
     const own =
-      MOVED_TASK_PARAMS.length + 2 + Object.keys(NEW_ADDRESS_ROUTES).length * 3;
+      MOVED_TASK_PARAMS.length +
+      CHAPTER_TASK_PARAMS.length +
+      5 +
+      Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
         source: "/x",
@@ -421,9 +425,14 @@ describe("Activity's addresses in the new Calendar", () => {
   const ON = `${NEW_FRAPP_COOKIE}=1`;
 
   it("names only Activity's own parameters", () => {
-    for (const key of [...MOVED_TASK_PARAMS, ...ACTIVITY_KEPT_PARAMS]) {
+    for (const key of [
+      ...MOVED_TASK_PARAMS,
+      ...CHAPTER_TASK_PARAMS,
+      ...ACTIVITY_KEPT_PARAMS.filter((key) => key !== "new"),
+    ]) {
       expect(Object.values(WEB_ADDRESS_PARAMS.activity)).toContain(key);
     }
+    expect(ACTIVITY_KEPT_PARAMS).toContain(ONE_SHOT_ADDRESS_PARAMS.new);
     expect(WEB_ADDRESS_PARAMS.events.task).toBe("task");
     expect(WEB_ADDRESS_PARAMS.events.view).toBe("view");
   });
@@ -442,18 +451,28 @@ describe("Activity's addresses in the new Calendar", () => {
     expect(servedFrom(newFrappRewrites(), sent!, ON)).toBe("/x/events");
   });
 
-  it.each(["/activity", "/activity?view=everyone", "/activity?group=g1"])(
-    "with the cookie on, %s opens Calendar's Tasks view",
-    (address) => {
+  it.each([
+    ["/activity", null],
+    ["/activity?view=everyone", "chapter"],
+    ["/activity?group=g1", "chapter"],
+  ])(
+    "with the cookie on, %s opens Calendar's Tasks view (whose: %s)",
+    (address, whose) => {
       const sent = new URL(redirectedTo(address, ON)!, "http://frapp.test");
       expect(sent.pathname).toBe("/events");
       expect(sent.searchParams.get("view")).toBe("tasks");
+      expect(sent.searchParams.get("whose")).toBe(whose);
+      expect(
+        servedFrom(newFrappRewrites(), `${sent.pathname}${sent.search}`, ON),
+      ).toBe("/x/events");
     },
   );
 
   it.each([
     ["/activity?posting=p1", ON],
     ["/activity?item=i1", ON],
+    // New task: the new form is 3A9's, so today's Activity writes it.
+    ["/activity?new=1", ON],
     [`/activity?task=t1&${CURRENT_APP_PARAM}=0`, ON],
     ["/activity?task=t1", ""],
     ["/activity", ""],
@@ -469,6 +488,27 @@ describe("Activity's addresses in the new Calendar", () => {
     expect(sent.pathname).toBe("/activity");
     expect(sent.searchParams.get("task")).toBe("t1");
     expect(redirectedTo("/events?task=t1", ON)).toBeNull();
+  });
+
+  it("sends a task or the Tasks view marked for today's app to Activity", () => {
+    const task = new URL(
+      redirectedTo(`/events?task=t1&${CURRENT_APP_PARAM}=0`, ON)!,
+      "http://frapp.test",
+    );
+    expect(task.pathname).toBe("/activity");
+    expect(task.searchParams.get("task")).toBe("t1");
+    // And Activity, marked so, stays on today's page.
+    expect(redirectedTo(`${task.pathname}${task.search}`, ON)).toBeNull();
+    for (const cookie of ["", ON]) {
+      const view = redirectedTo(
+        cookie
+          ? `/events?view=tasks&${CURRENT_APP_PARAM}=0`
+          : "/events?view=tasks",
+        cookie,
+      );
+      expect(new URL(view!, "http://frapp.test").pathname).toBe("/activity");
+    }
+    expect(redirectedTo("/events?view=tasks", ON)).toBeNull();
   });
 });
 

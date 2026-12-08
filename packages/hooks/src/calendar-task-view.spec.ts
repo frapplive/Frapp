@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { OpenTask } from "./use-open-tasks";
-import { calendarTaskView, taskViewScopes } from "./calendar-task-view";
+import {
+  calendarTaskView,
+  taskViewScopeOf,
+  taskViewScopes,
+} from "./calendar-task-view";
 import { readTaskRows } from "./task-page";
 
 // Thursday, December 3, at noon, from local parts.
@@ -178,5 +182,62 @@ describe("Calendar's Tasks view (#7004)", () => {
       true,
     );
     expect(sections.flatMap((s) => s.rows)).toHaveLength(60);
+  });
+
+  it("keeps the tick off a task sent back, which needs a change first", () => {
+    const rows = view("mine", [
+      read("back", {
+        status: "IN_PROGRESS",
+        stored_status: "IN_PROGRESS",
+        sent_back_at: new Date(2026, 11, 2).toISOString(),
+        sent_back_reason: "Wrong room",
+      }),
+    ]).flatMap((s) => s.rows);
+    expect(rows[0]).toMatchObject({ kind: "task", tick: null });
+  });
+
+  it("puts an ask for more time under Waiting on you", () => {
+    const sections = view(
+      "chapter",
+      [
+        read("asks", {
+          assignee_id: "sam",
+          extension: {
+            id: "x-1",
+            status: "pending",
+            reason: "Two exams",
+            to_due_date: day(6),
+            created_at: new Date(2026, 11, 2).toISOString(),
+          },
+        }),
+      ],
+      [],
+      true,
+    );
+    expect(sections[0]!.title).toBe("Waiting on you");
+    expect(sections[0]!.rows[0]).toMatchObject({ taskId: "asks" });
+  });
+
+  it("orders a timed task by its local day, not its UTC instant", () => {
+    // Due the evening of December 5 in California, already December 6 in
+    // UTC, and a task due by December 6: the evening one comes first.
+    const rows = view("mine", [
+      read("by-day", { due_date: "2026-12-06" }),
+      read("evening", {
+        due_date: "2026-12-05",
+        due_at: "2026-12-06T07:30:00.000Z",
+      }),
+    ]).flatMap((s) => s.rows);
+    expect(rows.map((r) => r.kind !== "open" && r.taskId)).toEqual([
+      "evening",
+      "by-day",
+    ]);
+  });
+
+  it("reads whose tasks an address names", () => {
+    expect(taskViewScopeOf("chapter")).toBe("chapter");
+    expect(taskViewScopeOf("given")).toBe("given");
+    expect(taskViewScopeOf("everyone")).toBe("mine");
+    expect(taskViewScopeOf(null)).toBe("mine");
   });
 });

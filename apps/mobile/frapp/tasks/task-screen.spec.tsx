@@ -67,6 +67,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     taskProofRefusal: card.taskProofRefusal,
     useChapterAccent: () => null,
+    useNow: () => new Date(2026, 11, 3, 12).getTime(),
     useCurrentChapter: () => ({ data: undefined }),
     useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
     useTaskPhotoUrl: () => ({ data: undefined, isError: false }),
@@ -298,6 +299,48 @@ describe("a task's screen on the phone", () => {
     });
     await act(async () => rows[0]!.props.onOpen());
     expect(state.pushed).toEqual(["/x/task?id=t-2"]);
+  });
+
+  it("lets an officer mark a member's open task done, and delete it for everyone", async () => {
+    state.page = ready(
+      { assignee_id: "sam", group_id: "g-1" },
+      {},
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    await press(TASK_PAGE_WORDS.markDone);
+    expect(state.markDone).toHaveBeenCalled();
+    expect(labelled(TASK_PAGE_WORDS.moreTime)).toHaveLength(0);
+    const header = tree!.root.find(
+      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
+    );
+    expect(
+      header.props.more.map((entry: { label?: string }) => entry.label),
+    ).toEqual(
+      expect.arrayContaining([
+        TASK_PAGE_WORDS.delete,
+        TASK_PAGE_WORDS.deleteForEveryone,
+      ]),
+    );
+  });
+
+  it("says a stored link that won't open as its text", async () => {
+    state.page = ready(
+      {},
+      {
+        handedIn: {
+          line: "You marked it done today",
+          photos: [],
+          link: { text: "drive.google.com/x", opens: null },
+          note: null,
+        },
+      },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain(
+      "drive.google.com/x · not a working link",
+    );
+    expect(labelled("drive.google.com/x")).toHaveLength(0);
   });
 
   it("says a task that is gone is gone", async () => {

@@ -53,6 +53,7 @@ export const WEB_ADDRESS_PARAMS = {
     // Tasks view. Today's app opens a task on Activity (`activity.task`).
     task: "task",
     view: "view",
+    whose: "whose",
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {
@@ -247,7 +248,9 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/activity",
         params: { [P.events.task]: "task" },
       },
-      { pathname: "/events" },
+      // The Tasks view and whose tasks it shows have no screen of their
+      // own on today's phone: Events.
+      { pathname: "/events", implied: [P.events.view, P.events.whose] },
     ],
   },
   {

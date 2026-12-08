@@ -10,6 +10,8 @@ import {
 import {
   can,
   memberLabel,
+  proofLinkDomain,
+  proofLinkOpens,
   TASK_EXTENSION_COPY,
   taskMarkDoneCheck,
   type TaskMarkDoneDraft,
@@ -109,6 +111,12 @@ export const TASK_PAGE_WORDS = {
   delete: "Delete task",
   deleteTitle: "Delete this task?",
   deleteBody: "It goes for whoever has it. This can't be undone.",
+  /** On one person's part of a task given to many. */
+  deleteOneBody: "Only this person's part goes. This can't be undone.",
+  deleteForEveryone: "Delete for everyone",
+  deleteForEveryoneTitle: "Delete this task for everyone?",
+  deleteForEveryoneBody:
+    "Everyone it went to loses it, done or not. This can't be undone.",
   cancel: "Cancel",
   sendBackTitle: "Send it back",
   sendBackLabel: "What needs to change?",
@@ -156,8 +164,23 @@ export interface TaskPagePerson {
 export interface TaskPageHandedIn {
   line: string;
   photos: LiveTaskPhoto[];
-  link: string | null;
+  /**
+   * The proof link: its domain and the address to open, or, for a link
+   * stored before the API checked them (#5882) that won't open, its own
+   * text with `opens: null`, said as not a working link
+   * (`spec/behavior/tasks.md` § Photos).
+   */
+  link: { text: string; opens: string | null } | null;
   note: string | null;
+}
+
+/** A stored proof link as the page draws it (`proofLinkOpens`). */
+export function proofLinkShown(link: string | null): TaskPageHandedIn["link"] {
+  const trimmed = link?.trim();
+  if (!trimmed) return null;
+  return proofLinkOpens(trimmed)
+    ? { text: proofLinkDomain(trimmed), opens: trimmed }
+    : { text: trimmed, opens: null };
 }
 
 export type TaskPage =
@@ -332,7 +355,12 @@ export function useTaskPage(taskId: string): TaskPage {
   const meeting = useMeeting(task?.meetingId ?? null);
 
   if (!task) {
-    if (statusOf(read.error) === 404) return { status: "gone" };
+    // Deleted (404), not the viewer's to read (403), or no task id at all
+    // (400): nothing a retry would change.
+    const status = statusOf(read.error);
+    if (status === 404 || status === 403 || status === 400) {
+      return { status: "gone" };
+    }
     if (read.isError) {
       return {
         status: "error",
@@ -429,7 +457,7 @@ export function useTaskPage(taskId: string): TaskPage {
       ? {
           line: handedLine,
           photos: task.photos.filter((photo) => photo.kind === "proof"),
-          link: task.proofLink,
+          link: proofLinkShown(task.proofLink),
           note: task.completionNote,
         }
       : null,

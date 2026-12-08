@@ -6,6 +6,7 @@ import {
   useApproveTaskExtension,
   useConfirmTask,
   useDeleteTask,
+  useNow,
   useReleaseTask,
   useRemoveFromTaskGroup,
   useRequestTaskPhotoUploadUrl,
@@ -22,7 +23,7 @@ import {
   type TaskPageHandedIn,
   type TaskPagePerson,
 } from "@repo/hooks/use-task-page";
-import { proofLinkDomain, taskMarkDoneCheck } from "@repo/validation";
+import { LINK_NOT_WORKING_CAPTION, taskMarkDoneCheck } from "@repo/validation";
 import {
   photoRoom,
   pickTaskPhotos,
@@ -30,6 +31,7 @@ import {
   uploadTaskPhotos,
   type PendingTaskPhoto,
 } from "@/lib/tasks/task-photos";
+import { taskDeleteTarget } from "@repo/hooks/task-page";
 import { asRoute } from "@/lib/href";
 import { CALENDAR_TASKS_PATH, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
@@ -63,7 +65,7 @@ type Open =
   | { kind: "sendBack"; taskId: string; name: string }
   | { kind: "decline"; taskId: string; requestId: string; name: string }
   | { kind: "takeOff"; taskId: string; userId: string; name: string }
-  | { kind: "delete" }
+  | { kind: "delete"; everyone: boolean }
   | { kind: "askMore" }
   | null;
 
@@ -93,6 +95,7 @@ const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
 export function TaskScreen({ taskId }: { taskId: string }) {
   const router = useRouter();
   const page = useTaskPage(taskId);
+  const nowMs = useNow();
   const [open, setOpen] = useState<Open>(null);
   const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);
   const release = useReleaseTask();
@@ -138,10 +141,20 @@ export function TaskScreen({ taskId }: { taskId: string }) {
         label: TASK_PAGE_WORDS.delete,
         icon: "delete",
         danger: true,
-        onSelect: () => setOpen({ kind: "delete" }),
+        onSelect: () => setOpen({ kind: "delete", everyone: false }),
+      });
+    }
+    // Every copy of a task given to many, last (`taskDeleteTarget`).
+    if (controls.deleteForEveryone) {
+      more.push({
+        label: TASK_PAGE_WORDS.deleteForEveryone,
+        icon: "delete",
+        danger: true,
+        onSelect: () => setOpen({ kind: "delete", everyone: true }),
       });
     }
   }
+  const everyone = open?.kind === "delete" && open.everyone;
 
   return (
     <Screen
@@ -195,7 +208,7 @@ export function TaskScreen({ taskId }: { taskId: string }) {
           {open?.kind === "askMore" ? (
             <AskMoreTimeSheet
               task={ready.task}
-              now={new Date()}
+              now={new Date(nowMs)}
               open
               onClose={close}
             />
@@ -228,19 +241,39 @@ export function TaskScreen({ taskId }: { taskId: string }) {
           <ConfirmStep
             open={open?.kind === "delete"}
             onClose={close}
-            title={TASK_PAGE_WORDS.deleteTitle}
-            line={TASK_PAGE_WORDS.deleteBody}
-            commit={TASK_PAGE_WORDS.delete}
+            title={
+              everyone
+                ? TASK_PAGE_WORDS.deleteForEveryoneTitle
+                : TASK_PAGE_WORDS.deleteTitle
+            }
+            line={
+              everyone
+                ? TASK_PAGE_WORDS.deleteForEveryoneBody
+                : ready.task.groupId
+                  ? TASK_PAGE_WORDS.deleteOneBody
+                  : TASK_PAGE_WORDS.deleteBody
+            }
+            commit={
+              everyone
+                ? TASK_PAGE_WORDS.deleteForEveryone
+                : TASK_PAGE_WORDS.delete
+            }
             pending={del.isPending}
             onConfirm={() =>
-              del.mutate(ready.task.id, {
-                onSuccess: () => {
-                  close();
-                  toast({ line: TASK_PAGE_WORDS.deleted });
-                  leave();
+              del.mutate(
+                taskDeleteTarget(
+                  ready.task.id,
+                  everyone ? "group" : "instance",
+                ),
+                {
+                  onSuccess: () => {
+                    close();
+                    toast({ line: TASK_PAGE_WORDS.deleted });
+                    leave();
+                  },
+                  onError: failed,
                 },
-                onError: failed,
-              })
+              )
             }
           />
         </>
@@ -308,7 +341,7 @@ function TaskScreenBody({
           {page.handedIn ? (
             <HandedIn taskId={page.task.id} handedIn={page.handedIn} />
           ) : null}
-          {page.mine && page.controls.markDone ? (
+          {page.controls.markDone ? (
             <ProofFields page={page} draft={draft} onChange={onDraft} />
           ) : null}
           {page.people ? (
@@ -390,13 +423,20 @@ function HandedIn({
       {handedIn.note ? (
         <Text style={styles.quote}>“{handedIn.note}”</Text>
       ) : null}
-      {handedIn.link ? (
+      {handedIn.link?.opens ? (
         <View style={styles.linkLine}>
           <LinkButton
-            label={proofLinkDomain(handedIn.link) ?? handedIn.link}
-            onPress={() => void Linking.openURL(handedIn.link!)}
+            label={handedIn.link.text}
+            onPress={() => {
+              const opens = handedIn.link?.opens;
+              if (opens) Linking.openURL(opens).catch(() => undefined);
+            }}
           />
         </View>
+      ) : handedIn.link ? (
+        <Text style={styles.meta}>
+          {handedIn.link.text} · {LINK_NOT_WORKING_CAPTION}
+        </Text>
       ) : null}
       {handedIn.photos.length > 0 ? (
         <View style={styles.photos}>
@@ -580,7 +620,7 @@ function TaskBar({
   const name = task.assigneeId
     ? (page.people?.rows.find((row) => row.taskId === task.id)?.name ?? "")
     : "";
-  if (page.mine && controls.markDone) {
+  if (controls.markDone && (page.mine || !page.extensionToDecide)) {
     return (
       <ActionBar
         options={

@@ -17,6 +17,7 @@ import {
   type TaskRowModel,
 } from "./task-page";
 import {
+  compareTasksByDue,
   taskDueBucket,
   TASK_DUE_BUCKET_LABELS,
   type TaskDueBucket,
@@ -134,10 +135,18 @@ function dueOf(row: TaskRowModel): string | null {
   return row.dueAt ?? row.dueDay;
 }
 
+/** Overdue first, then by day, then by time within it (`compareTasksByDue`). */
 function byDue(a: TaskRowModel, b: TaskRowModel): number {
-  const aDue = dueOf(a) ?? "￿";
-  const bDue = dueOf(b) ?? "￿";
-  return aDue.localeCompare(bDue) || a.title.localeCompare(b.title);
+  return compareTasksByDue(dueFields(a), dueFields(b));
+}
+
+function dueFields(row: TaskRowModel) {
+  return {
+    due_date: row.dueDay,
+    due_at: row.dueAt,
+    title: row.title,
+    status: rowStatus(row).status,
+  };
 }
 
 function bucketOf(row: TaskRowModel, now: Date): TaskDueBucket {
@@ -403,6 +412,13 @@ export function calendarTaskView(input: {
   return sections;
 }
 
+/** A scope named in an address (`?whose=`), else Mine. */
+export function taskViewScopeOf(
+  value: string | null | undefined,
+): TaskViewScope {
+  return value === "given" || value === "chapter" ? value : "mine";
+}
+
 /** The scopes the chip row offers this viewer. */
 export function taskViewScopes(
   canManage: boolean,
@@ -416,28 +432,48 @@ export function taskViewScopes(
   ];
 }
 
-/** The Tasks view's reads and its sections, for one scope. */
-export function useCalendarTaskView(scope: TaskViewScope) {
-  const now = new Date(useNow());
+/**
+ * The Tasks view's reads and its sections, for one scope. `enabled` is
+ * whether the view is shown: Calendar holds this hook on Schedule and Month
+ * too, where the open-tasks read and the sections would be work for
+ * nothing. `GET /v1/tasks` is Schedule's read as well, so it is shared.
+ */
+export function useCalendarTaskView(
+  scope: TaskViewScope,
+  { enabled = true }: { enabled?: boolean } = {},
+) {
+  const nowMs = useNow();
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
     readonly string[] | undefined;
   const canManage = can("tasks:manage", permissions);
   const tasksQuery = useTasks();
-  const openQuery = useOpenTasks();
+  const openQuery = useOpenTasks({ enabled });
   const { nameFor } = useMemberDisplayNames();
-  const tasks = useMemo(() => readTaskRows(tasksQuery.data), [tasksQuery.data]);
-  const nameOf = (userId: string) =>
-    memberLabel(nameFor(userId) ?? null, userId);
-  const sections = calendarTaskView({
-    tasks,
-    open: openQuery.data ?? [],
-    scope,
-    viewerId,
-    canManage,
-    nameOf,
-    now,
-  });
+  const sections = useMemo(
+    () =>
+      enabled
+        ? calendarTaskView({
+            tasks: readTaskRows(tasksQuery.data),
+            open: openQuery.data ?? [],
+            scope,
+            viewerId,
+            canManage,
+            nameOf: (userId) => memberLabel(nameFor(userId) ?? null, userId),
+            now: new Date(nowMs),
+          })
+        : [],
+    [
+      enabled,
+      tasksQuery.data,
+      openQuery.data,
+      scope,
+      viewerId,
+      canManage,
+      nameFor,
+      nowMs,
+    ],
+  );
   return {
     sections,
     canManage,

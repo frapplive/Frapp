@@ -69,27 +69,7 @@ import {
 } from "./task-review";
 import type { TaskExtensionSummary } from "./use-task-extensions";
 import type { TaskStatus } from "./use-tasks";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-/** Every record in `data`, or `[]` when it is not a list. */
-function records(data: unknown): Record<string, unknown>[] {
-  return Array.isArray(data) ? data.filter(isRecord) : [];
-}
-
-/** A non-empty string, or `null`. Empty is treated as absent throughout. */
-function str(row: Record<string, unknown>, key: string): string | null {
-  const raw = row[key];
-  return typeof raw === "string" && raw.trim().length > 0 ? raw : null;
-}
-
-/** A finite number, or `null`. Rejects `NaN`, which arithmetic would spread. */
-function num(row: Record<string, unknown>, key: string): number | null {
-  const raw = row[key];
-  return typeof raw === "number" && Number.isFinite(raw) ? raw : null;
-}
+import { num, records, str } from "./narrow";
 
 export interface TaskRowModel {
   id: string;

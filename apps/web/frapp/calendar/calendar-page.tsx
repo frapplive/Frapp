@@ -27,6 +27,7 @@ import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import {
+  taskViewScopeOf,
   useCalendarTaskView,
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
@@ -84,8 +85,14 @@ export function CalendarPage() {
   const [view, setView] = useState<CalendarViewKey>(
     tasksAsked ? "tasks" : "schedule",
   );
-  const [taskScope, setTaskScope] = useState<TaskViewScope>("mine");
-  const taskView = useCalendarTaskView(taskScope);
+  // `?whose=chapter` (Everyone's tasks or a group's, from an old link)
+  // opens Tasks on Whole chapter.
+  const [taskScope, setTaskScope] = useState<TaskViewScope>(() =>
+    taskViewScopeOf(params.get(WEB_ADDRESS_PARAMS.events.whose)),
+  );
+  const taskView = useCalendarTaskView(taskScope, {
+    enabled: view === "tasks",
+  });
   const [month, setMonth] = useState(() => day ?? localIsoDate(now));
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const permissions = useMyPermissions();

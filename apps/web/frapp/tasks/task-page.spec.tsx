@@ -33,6 +33,9 @@ const state = vi.hoisted(() => ({
   del: vi.fn(),
   release: vi.fn(),
   upload: vi.fn(() => Promise.resolve(["proof/1.jpg"])),
+  ask: vi.fn(() =>
+    Promise.resolve({ extension: { status: "pending" }, now_blocked: false }),
+  ),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -95,7 +98,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     mutateAsync: state.decline,
     isPending: false,
   }),
-  useRequestTaskExtension: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRequestTaskExtension: () => ({ mutateAsync: state.ask, isPending: false }),
   useRemoveFromTaskGroup: () => ({ mutate: state.remove, isPending: false }),
   useDeleteTask: () => ({ mutate: state.del, isPending: false }),
   useReleaseTask: () => ({ mutate: state.release, isPending: false }),
@@ -135,6 +138,7 @@ beforeEach(() => {
     state.del,
     state.release,
     state.upload,
+    state.ask,
   ]) {
     mock.mockClear();
   }
@@ -239,11 +243,45 @@ describe("a member's task", () => {
     expect(screen.getByRole("button", { name: "More time" })).toBeTruthy();
   });
 
-  it("says a task that is gone is gone", () => {
-    state.task = undefined;
-    state.taskError = { status: 404 };
+  it.each([404, 403, 400])(
+    "says a task it can't read (%i) is not available, with no Retry",
+    (status) => {
+      state.task = undefined;
+      state.taskError = { status };
+      draw();
+      expect(screen.getByText(/This task isn't available/)).toBeTruthy();
+      expect(
+        screen.queryByRole("button", { name: /Try again|Retry/ }),
+      ).toBeNull();
+    },
+  );
+
+  it("asks for more time with a new due and why", async () => {
     draw();
-    expect(screen.getByText(/This task isn't available/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "More time" }));
+    const dialog = screen.getByRole("dialog", { name: "Ask for more time" });
+    await userEvent.type(within(dialog).getByRole("textbox"), "Two exams");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Send" }));
+    expect(state.ask).toHaveBeenCalledWith({
+      id: "t-1",
+      body: { due_date: day(4), reason: "Two exams" },
+    });
+  });
+
+  it("says a stored link that won't open as its text, with nothing to press", () => {
+    state.task = taskRead({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: at(0, 9),
+      completed_by: "me",
+      proof_kind: "link",
+      proof_link: "drive.google.com/x",
+    });
+    draw();
+    expect(
+      screen.getByText("drive.google.com/x · not a working link"),
+    ).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /drive/ })).toBeNull();
   });
 });
 
@@ -391,6 +429,35 @@ describe("an officer's task given to many", () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "Sam Whitlock" }));
     expect(state.push).toHaveBeenCalledWith("/events?task=t-2");
+  });
+
+  it("deletes one person's part, or the task for everyone, from More", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "More for Submit your spring housing form",
+      }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Delete for everyone" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Delete this task for everyone?",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Delete for everyone" }),
+    );
+    expect(state.del).toHaveBeenCalledWith(
+      { id: "t-1", scope: "group" },
+      expect.anything(),
+    );
+  });
+
+  it("lets an officer mark a member's open task done for them", () => {
+    state.task = copies[1];
+    draw();
+    expect(screen.getByRole("button", { name: "Mark done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "More time" })).toBeNull();
   });
 
   it("keeps a history of what happened", () => {
