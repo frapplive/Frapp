@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
   type EventMinutes as EventMinutesData,
@@ -16,8 +16,9 @@ import {
   eventTypeColorKeyOrNull,
   type MinutesPart,
 } from "@repo/validation";
-import { minutesPartPath, minutesPath } from "../shell/places";
+import { attendancePath, minutesPartPath, minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
+import { ActionBar } from "../ui/action-bar";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -46,9 +47,12 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * Pushed at `/x/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
- * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
- * under the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯
- * for whoever may edit them, as web's, which opens the one-page editor
+ * Take attendance (3A7, #7006) is the action bar's one white button while
+ * it is on, beside who is here, and Edit attendance after it, beside who
+ * came (R3Phones, R7Phones), for whoever takes it; both push
+ * `/x/attendance` (`attendancePath`). Posted minutes add their tabs under
+ * the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯ for
+ * whoever may edit them, as web's, which opens the one-page editor
  * (`minutesPath`, #7288). Minutes not posted yet take the same slot
  * (`minutes-not-yet.tsx`, #7281); notes typed in its start card and not yet
  * stored make the way back ask first. Edit comes with the new event form
@@ -81,8 +85,31 @@ export function EventScreen({
     if (offer) setAsking(true);
   }
 
+  const attend =
+    page.status === "ready" && page.attendanceAction
+      ? {
+          label: page.attendanceAction,
+          summary: page.live
+            ? { title: page.live.title, meta: page.live.detail || undefined }
+            : page.cameLine
+              ? { title: page.cameLine }
+              : undefined,
+        }
+      : null;
+
   return (
     <Screen
+      bar={
+        attend ? (
+          <ActionBar
+            summary={attend.summary}
+            main={{
+              label: attend.label,
+              onPress: () => router.push(attendancePath(eventId)),
+            }}
+          />
+        ) : undefined
+      }
       header={
         <Header
           lead="back"

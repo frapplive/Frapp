@@ -142,6 +142,14 @@ const FIX = { lat: 42.73, lng: -73.68, accuracy_meters: 12 };
 const checkIn = vi.fn();
 
 const state = vi.hoisted(() => ({
+  /**
+   * The account's preview switch (#7412): off unless a spec says otherwise.
+   * Read only for an arrival from outside the app (`from=link`).
+   */
+  preview: { isPending: false, data: { allowed: false, on: false } } as {
+    isPending: boolean;
+    data?: { allowed: boolean; on: boolean };
+  },
   writeBlockedReason: null as string | null,
   successHaptic: vi.fn(),
   /** Stands in for `useEvent` when set; reset by the specs that set it. */
@@ -213,6 +221,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         ? state.useEvent(id)
         : { data: id === OTHER_EVENT.id ? OTHER_EVENT : EVENT },
     useMyAttendance: () => ({ refetch: async () => state.ownRow }),
+    useNewFrappPreview: () => state.preview,
     useCheckIn: () =>
       state.realCheckIn
         ? actual.useCheckIn()
@@ -527,6 +536,104 @@ async function onPlatform(os: "ios" | "android", body: () => Promise<void>) {
 
 describe("Check-in from the camera's link", () => {
   beforeEach(() => openedByLink());
+
+  // The new Frapp takes no codes (#7005, #7412): a code opened from outside
+  // the app by an account previewing it lands on the event's page.
+  describe("with the new Frapp's preview", () => {
+    /** The camera's link, marked by `+native-intent` as from outside. */
+    const fromOutside = () =>
+      vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({
+        event: "evt-1",
+        t: "tok-1",
+        from: "link",
+      });
+
+    afterEach(() => {
+      state.preview = {
+        isPending: false,
+        data: { allowed: false, on: false },
+      };
+    });
+
+    it("sends no code while the switch is unread on a cold start, then hands off when it answers on", async () => {
+      fromOutside();
+      state.preview = { isPending: true };
+      vi.mocked(router().replace).mockClear();
+      const tree = render();
+      await settle();
+      expect(checkIn).not.toHaveBeenCalled();
+      expect(screenText(tree)).toBe("");
+
+      // The switch answers late.
+      state.preview = { isPending: false, data: { allowed: true, on: true } };
+      rerender(tree);
+      await settle();
+      expect(router().replace).toHaveBeenCalledWith("/x/event?id=evt-1");
+      expect(checkIn).not.toHaveBeenCalled();
+      act(() => tree.unmount());
+    });
+
+    it("falls back to today's screen, and checks in, when the switch's read fails", async () => {
+      fromOutside();
+      state.preview = { isPending: true };
+      vi.mocked(router().replace).mockClear();
+      const tree = render();
+      await settle();
+      expect(checkIn).not.toHaveBeenCalled();
+
+      state.preview = { isPending: false };
+      rerender(tree);
+      await settle();
+      expect(router().replace).not.toHaveBeenCalled();
+      expect(checkIn).toHaveBeenCalledTimes(1);
+      expect(checkIn).toHaveBeenCalledWith(
+        expect.objectContaining({ eventId: "evt-1", token: "tok-1" }),
+      );
+      act(() => tree.unmount());
+    });
+
+    it("checks in on today's screen with the switch off", async () => {
+      fromOutside();
+      vi.mocked(router().replace).mockClear();
+      const tree = render();
+      await settle();
+      expect(router().replace).not.toHaveBeenCalled();
+      expect(checkIn).toHaveBeenCalledTimes(1);
+      act(() => tree.unmount());
+    });
+
+    it("keeps another chapter's code on today's screen, which offers the switch (#4767)", async () => {
+      fromOutside();
+      state.preview = { isPending: false, data: { allowed: true, on: true } };
+      // The event reads as missing in the active chapter.
+      state.useEvent = () => ({
+        data: undefined,
+        isPending: false,
+        isError: true,
+        error: { status: 404 },
+        isFetching: false,
+        fetchStatus: "idle",
+        refetch: vi.fn(),
+      });
+      state.otherChapter.chapter = { id: "chapter-b", name: "Beta Chapter" };
+      vi.mocked(router().replace).mockClear();
+      const tree = render();
+      await settle();
+      expect(router().replace).not.toHaveBeenCalled();
+      expect(screenText(tree)).toContain("This code is for Beta Chapter");
+      act(() => tree.unmount());
+    });
+
+    it("never hands off today's own Scan code, even with the switch on", async () => {
+      state.preview = { isPending: false, data: { allowed: true, on: true } };
+      vi.mocked(router().replace).mockClear();
+      const tree = render();
+      await settle();
+      expect(router().replace).not.toHaveBeenCalled();
+      expect(checkIn).toHaveBeenCalledTimes(1);
+      act(() => tree.unmount());
+    });
+  });
 
   it("sends the token and the phone's position once the event has loaded, and only once", async () => {
     const tree = render();

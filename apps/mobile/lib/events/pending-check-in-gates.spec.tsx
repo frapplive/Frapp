@@ -144,13 +144,15 @@ describe("a check-in link opened while signed out (#4767)", () => {
     act(() => tree.unmount());
   });
 
-  it("opens once signed in, instead of home", () => {
+  // Marked as a link (#7412): only a link sends a signed-out member here,
+  // so the check-in can hand off to the new Frapp's event page.
+  it("opens once signed in, instead of home, marked as a link", () => {
     rememberPendingCheckIn({ eventId: "event-1", token: "tok-1" });
     vi.mocked(usePathname).mockReturnValue("/sign-in");
     const tree = render(<AuthLayout />);
     expect(redirectTarget(tree)).toEqual({
       pathname: "/check-in",
-      params: { event: "event-1", t: "tok-1" },
+      params: { event: "event-1", t: "tok-1", from: "link" },
     });
     act(() => tree.unmount());
   });

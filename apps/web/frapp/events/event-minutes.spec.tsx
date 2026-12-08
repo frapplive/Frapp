@@ -93,6 +93,8 @@ const page: Ready = {
   askSubtitle: "Chapter · Sunday, November 29 · 6:48 PM",
   canEdit: false,
   canTakeAttendance: false,
+  attendanceAction: null,
+  cameLine: null,
   live: null,
   excuses: null,
   myExcuse: { kind: "none" },

@@ -528,7 +528,8 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), and 3F1 (#6456) your Settings
+(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005) and 3A7 its Take / Edit
+attendance (`/x/attendance`, #7006), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), and 3F1 (#6456) your Settings
 and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at `/x/settings-page?page=<id>`);
 every other page (the four places behind the chapter's page but Chapter settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
@@ -595,8 +596,9 @@ Known limits until Stage 1:
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
   event's page and its Ask to be excused), and `day` on `/events` since 2026-12-08 (#7002: the new
   Calendar lands on that day in Schedule), `tab` and `part` on `/events` since 3B2 and 3B4 (#7280,
-  #7287: a posted meeting's tab and a part of its minutes), and `minutes` on `/events` since 3B6
-  (#7288: the one-page minutes editor); the hours, an edit and a new event stay on today's page.
+  #7287: a posted meeting's tab and a part of its minutes), `minutes` on `/events` since 3B6
+  (#7288: the one-page minutes editor), and `attend` on `/events` since 3A7 (#7006: Take / Edit
+  attendance over the event's page); the hours, an edit and a new event stay on today's page.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,

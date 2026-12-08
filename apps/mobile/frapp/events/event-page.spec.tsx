@@ -87,6 +87,8 @@ function ready(overrides: Partial<Ready>): Ready {
     askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",
     canEdit: false,
     canTakeAttendance: false,
+    attendanceAction: null,
+    cameLine: null,
     live: null,
     excuses: null,
     myExcuse: { kind: "none" },
@@ -282,6 +284,7 @@ describe("an event's screen on the phone", () => {
     state.page = ready({
       phase: "live",
       canTakeAttendance: true,
+      attendanceAction: "Take attendance",
       required: false,
       live: { title: "1 of 3 here", detail: "Until 7:48 PM · 1 excused" },
       excuses: {
@@ -307,6 +310,9 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain(EVENT_PAGE_WORDS.happeningNow);
     expect(text).toContain("1 of 3 here");
     expect(text).toContain(EVENT_PAGE_WORDS.toDecide(1));
+    // Take attendance is the action bar's one white button (#7006).
+    await press(EVENT_PAGE_WORDS.takeAttendance);
+    expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
     await press(EVENT_PAGE_WORDS.approve);
     expect(state.decide).toHaveBeenCalledWith(
       { eventId: "e1", userId: "d", decision: "APPROVED" },
@@ -435,6 +441,28 @@ describe("an event's screen on the phone", () => {
     };
     await draw();
     expect(screenText(tree!)).toContain(MINUTES_PAGE_COPY.cantLoad);
+  });
+
+  it("gives a member no attendance button while it is on", async () => {
+    state.page = ready({
+      phase: "live",
+      live: { title: "You are not marked here yet", detail: "Until 7:48 PM" },
+    });
+    await draw();
+    expect(labelled(EVENT_PAGE_WORDS.takeAttendance)).toHaveLength(0);
+  });
+
+  it("gives whoever takes attendance Edit attendance after it, beside who came", async () => {
+    state.page = ready({
+      phase: "past",
+      canTakeAttendance: true,
+      attendanceAction: EVENT_PAGE_WORDS.editAttendance,
+      cameLine: "9 of 11 came",
+    });
+    await draw();
+    expect(screenText(tree!)).toContain("9 of 11 came");
+    await press(EVENT_PAGE_WORDS.editAttendance);
+    expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
   });
 
   it("says the event isn't available on a 404", async () => {

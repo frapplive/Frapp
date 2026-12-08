@@ -53,6 +53,8 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     hours: "hours",
     excuse: "excuse",
+    /** Take / Edit attendance over the event (3A7, #7006): `attend=1`. */
+    attend: "attend",
     // A posted meeting's tab (`&tab=notes`) and a part of its minutes open
     // on its own page (`&part=transcript`), #7280 and #7287.
     tab: "tab",

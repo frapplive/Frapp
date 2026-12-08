@@ -18,7 +18,7 @@ import {
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
-import { replaceAddress } from "@/lib/address/address";
+import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
@@ -39,6 +39,8 @@ import { EventPeople } from "./event-people";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
+/** Take / Edit attendance over the event (`?attend=1`, 3A7, #7006). */
+const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 
 /**
  * Today's editor (`?event=<id>&edit=1`), which stays on today's page until
@@ -60,12 +62,14 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * its people. What it says, and for whom, is `useEventPage`
  * (`@repo/hooks/event-page`), which the phone's screen reads too.
  *
- * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
- * under the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯
- * for whoever may edit them (R15: the event's Edit stays the event's), which
- * opens the one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit
- * opens today's editor (`?edit=1` stays on today's page) until 3A9 builds
- * the new form.
+ * Take attendance (3A7, #7006) is the live card's one white button, and
+ * Edit attendance the past card's, for whoever takes it; both open
+ * `?attend=1` over this page (`take-attendance.tsx`). Posted minutes add
+ * their tabs under the head (`event-minutes.tsx`, #7280), and "Edit
+ * minutes" to the ⋯ for whoever may edit them (R15: the event's Edit stays
+ * the event's), which opens the one-page editor (`/events?minutes=<id>`,
+ * 3B6, #7288). Edit opens today's editor (`?edit=1` stays on today's page)
+ * until 3A9 builds the new form.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -129,6 +133,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           page={page}
           minutes={minutes}
           onAsk={() => setAsking(true)}
+          onAttend={() => pushAddress({ [ATTEND_PARAM]: "1" })}
         />
       </PaneBody>
       {page.status === "ready" ? (
@@ -148,10 +153,12 @@ function EventPageBody({
   page,
   minutes,
   onAsk,
+  onAttend,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
   onAsk: () => void;
+  onAttend: () => void;
 }) {
   switch (page.status) {
     case "loading":
@@ -174,7 +181,19 @@ function EventPageBody({
             page={page}
             posted={minutes.status === "posted" ? minutes.postedLine : null}
           />
-          {page.live ? <LiveCard live={page.live} /> : null}
+          {page.live || (page.phase === "live" && page.attendanceAction) ? (
+            <LiveCard
+              live={page.live}
+              action={page.attendanceAction}
+              onAttend={onAttend}
+            />
+          ) : page.phase === "past" && page.attendanceAction ? (
+            <PastCard
+              came={page.cameLine}
+              action={page.attendanceAction}
+              onAttend={onAttend}
+            />
+          ) : null}
           <EventMinutes
             minutes={minutes}
             event={{
@@ -233,8 +252,20 @@ function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
   );
 }
 
-/** While it is on: Happening now, who is here, until when (R3Event). */
-function LiveCard({ live }: { live: NonNullable<Ready["live"]> }) {
+/**
+ * While it is on: Happening now, who is here, until when (R3Event), and for
+ * whoever takes attendance its one white button (R3Phones).
+ */
+function LiveCard({
+  live,
+  action,
+  onAttend,
+}: {
+  /** `null` while the organizer's list is still on its way, or failed. */
+  live: Ready["live"];
+  action: string | null;
+  onAttend: () => void;
+}) {
   return (
     <section
       aria-label={EVENT_PAGE_WORDS.happeningNow}
@@ -242,13 +273,48 @@ function LiveCard({ live }: { live: NonNullable<Ready["live"]> }) {
     >
       <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:gap-1.5">
         <Chip tone="ok">{EVENT_PAGE_WORDS.happeningNow}</Chip>
-        <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
-        {live.detail ? (
+        {live ? (
+          <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
+        ) : null}
+        {live?.detail ? (
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
             {live.detail}
           </p>
         ) : null}
       </div>
+      {action ? (
+        <Button variant="main" onClick={onAttend}>
+          {action}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
+/**
+ * After it, for whoever takes attendance: how many came, and Edit
+ * attendance as the one button (R7Phones' committee chair).
+ */
+function PastCard({
+  came,
+  action,
+  onAttend,
+}: {
+  came: string | null;
+  action: string;
+  onAttend: () => void;
+}) {
+  return (
+    <section
+      aria-label={action}
+      className="fr:flex fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
+    >
+      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-body fr:font-semibold fr:text-text">
+        {came}
+      </p>
+      <Button variant="main" onClick={onAttend}>
+        {action}
+      </Button>
     </section>
   );
 }
