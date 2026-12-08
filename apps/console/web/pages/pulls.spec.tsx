@@ -30,6 +30,7 @@ const CHANGES = row(42, { symbol: "bad", word: "Needs a fix", why: "Changes aske
 const DATA: PullsData = {
   copied: true,
   synced: "Copied from GitHub just now",
+  githubHref: "https://github.com/frapplive/Frapp/pulls",
   tabs: [
     { tab: "ready", label: "Ready to merge", count: 1, empty: "None is ready to merge.", rows: [row(40)] },
     { tab: "merge_queue", label: "Merge queue", count: 0, empty: "None is in the merge queue.", rows: [] },

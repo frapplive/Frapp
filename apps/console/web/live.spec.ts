@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { listen, RETRY_MS } from "./live.js";
 import { createClient, queryOf } from "./query.js";
-import { findRead, LIVE_AREAS, movedRoute, ROUTES, SHELL_READ } from "./routes.js";
+import { findRead, LIVE_AREAS, movedRoute, PULLS_READ, ROUTES, SHELL_READ } from "./routes.js";
 import { answer, liveStream } from "./testing/render.js";
 
 const FIND = findRead(new URLSearchParams("q=sign-in"));
@@ -106,6 +106,8 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/health")?.id).toBe("health");
     expect(movedRoute("/health/agents")?.id).toBe("health-agents");
     expect(movedRoute("/pulls")?.id).toBe("pulls");
+    // A press's chip moves when an agent or the line does, not only when a pull request changes (#7182).
+    expect(PULLS_READ.areas).toEqual(expect.arrayContaining(["pulls", "agents", "plans"]));
     // A pull request's own page and the Fix press stay the server's (#7182).
     for (const path of ["/pulls.json", "/pulls/12", "/pulls/12/fix"]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // The Stuck page, the Inbox's writes, Health's Speed, Errors and Deploys (#7183) and its key dialogs stay the server's.

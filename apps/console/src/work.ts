@@ -381,7 +381,7 @@ export const MERGED_DAYS = 7;
 
 export interface PullBoard {
   copied: boolean;
-  /** Every open pull request that is not a draft; `ready` on each says which of the three groups it is in. */
+  /** Every open pull request that is not a draft; `pullGroups` sorts them into the Pull requests page's tabs. */
   open: PullRow[];
   drafts: PullRow[];
   /** How many merged in the last `MERGED_DAYS` days (`list_pulls` says it). */

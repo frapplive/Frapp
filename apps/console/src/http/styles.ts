@@ -155,13 +155,6 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .so:hover{background:var(--held)}
 .so svg{color:var(--mut)}
 .wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
-/* A Pull requests row with a "Fix conflicts" or "Fix checks" button (#7052): the row's link spans the grid and the button sits at the end of the
-   title's column on a wide screen, under the title on a phone. A button can't sit inside the link. */
-.tbx{display:grid;grid-template-columns:var(--cols);column-gap:14px;align-items:center;padding:0 14px;border-top:1px solid var(--line)}
-.grp .tbx:first-child{border-top:0}
-.tbx>.tb{grid-column:1/-1;grid-row:1;margin:0 -14px;border-top:0}
-.tbx>.ra{grid-column:3;grid-row:1;justify-self:end;position:relative}
-.tbx .ttl{padding-right:176px}
 .bad{color:var(--bad)}.add{color:var(--ok)}.del{color:var(--bad)}
 .ttl{display:flex;align-items:center;gap:8px;min-width:0}
 .who{display:flex;align-items:center;gap:6px;min-width:0}
@@ -176,7 +169,6 @@ a.chip.on,button.chip.on{background:var(--acc-bg)}
 a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
 .chip.press{gap:6px;min-width:0;max-width:320px;padding-left:6px}
 .chip.press .el{min-width:0}
-.tbx .chip.press{max-width:168px}
 a.chip.on{gap:6px}
 .iv .chip{gap:6px}.iv .n{font-weight:400;opacity:.75}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
@@ -414,9 +406,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .col{padding:2px 12px 16px}
   .wk{--cols:16px 52px minmax(0,1fr)}
   .wk .x-on,.wk .x-when{display:none}
-  .tbx>.ra{grid-row:2;justify-self:start;padding-bottom:10px}
-  .tbx .ttl{padding-right:0}
-  .tbx .chip.press{max-width:100%}
   .sd .acts{padding:0;flex:1 1 100%;order:1}
   .sd .acts .fx{display:block}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}

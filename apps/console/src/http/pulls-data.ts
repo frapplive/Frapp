@@ -5,9 +5,9 @@
  * is now (fixes.ts `fixViews`, with what came of a press, presses.ts).
  */
 
-import { FIX_LABEL, FIXING_WORD, PULL_NOW_WORD, conflictsOf, pullNow, type FixJob, type PressNow, type PullNow } from "../facts.js";
-import type { FixView } from "../fixes.js";
-import { githubUrl } from "../github.js";
+import { FIX_LABEL, PULL_NOW_WORD, conflictsOf, pullNow, type FixJob, type PressNow, type PullNow } from "../facts.js";
+import { fixSymbol, fixWords, type FixView } from "../fixes.js";
+import { githubUrl, REPOSITORY } from "../github.js";
 import { hrefOf, PULL_GROUPS, pullGroups, type PullBoard, type PullFacts, type PullGroup, type PullRow } from "../work.js";
 import type { FixPress, PressChip, PullFix, PullsData, PullsRow, PullTab, StatusSymbol } from "../../web/routes.js";
 import { ago, agoInline } from "./pages.js";
@@ -38,9 +38,6 @@ export function checksWords(facts: PullFacts | null): PullsRow["checks"] {
 
 export const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
 
-/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. A press says itself, on its chip. */
-const busyWords = (fix: NonNullable<FixView> | null): string | null => (fix?.kind === "fixing" ? FIXING_WORD[fix.job] : fix?.kind === "on" ? fix.words : null);
-
 const press = (job: FixJob): FixPress => ({ label: FIX_LABEL[job], job });
 
 /** Part 1's status (facts.ts `PressNow`) as the chip draws it. */
@@ -49,7 +46,7 @@ export const chipOf = (said: PressNow): PressChip => ({ words: said.words, symbo
 /** What a row ends with: the button, or a press's chip with the button back beside it once the fix has ended. Work someone else is doing is said in the Review column instead. */
 function fixOf(fix: NonNullable<FixView> | null): PullFix {
   if (fix?.kind === "fix") return { kind: "button", press: press(fix.job) };
-  if (fix?.kind === "pressed") return { kind: "press", chip: chipOf(fix.press), again: fix.again ? press(fix.job) : null };
+  if (fix?.kind === "pressed") return { kind: "press", chip: chipOf(fix.press), again: fix.again && fix.job ? press(fix.job) : null };
   return null;
 }
 
@@ -57,7 +54,7 @@ function fixOf(fix: NonNullable<FixView> | null): PullFix {
 export function pullsRow(pull: PullRow, now: Date, fix: NonNullable<FixView> | null): PullsRow {
   const facts = pull.facts;
   const stands = pullNow(pull);
-  const busy = busyWords(fix);
+  const busy = fixWords(fix);
   const conflicts = facts !== null && conflictsOf(facts);
   // Changes asked for still leads, since it waits on a person whatever an agent does.
   const review: PullsRow["review"] =
@@ -71,12 +68,11 @@ export function pullsRow(pull: PullRow, now: Date, fix: NonNullable<FixView> | n
             ? { words: REVIEW_WORD.approved, tone: "" }
             : { words: facts ? (facts.review ? REVIEW_WORD.none : "Not read") : "", tone: "fa" };
   const reasons = busy ? [busy, ...stands.reasons.filter((reason) => reason === REVIEW_WORD.changes_requested)] : stands.reasons;
-  const mark: { symbol: StatusSymbol; word: string } =
-    fix?.kind === "pressed"
-      ? { symbol: fix.press.symbol, word: fix.press.words }
-      : fix?.kind === "fixing"
-        ? { symbol: "run", word: busy ?? "" }
-        : { symbol: PULL_NOW_SYMBOL[stands.state], word: PULL_NOW_WORD[stands.state] };
+  // A fix under way or a press's status draws its own symbol; otherwise the state's, named with the first reason it is not ready.
+  const busySymbol = fixSymbol(fix);
+  const mark: { symbol: StatusSymbol; word: string } = busySymbol
+    ? { symbol: busySymbol, word: fix?.kind === "pressed" ? fix.press.words : (busy ?? "") }
+    : { symbol: PULL_NOW_SYMBOL[stands.state], word: stands.reasons[0] ? `${PULL_NOW_WORD[stands.state]}: ${stands.reasons[0]}` : PULL_NOW_WORD[stands.state] };
   return {
     number: pull.number,
     title: pull.title,
@@ -99,6 +95,7 @@ export function pullsData(board: PullBoard, now: Date, fixes: ReadonlyMap<number
   const anyOpen = board.open.length + board.drafts.length > 0;
   return {
     copied: board.copied,
+    githubHref: `https://github.com/${REPOSITORY}/pulls`,
     synced: board.readAt ? `Copied from GitHub ${agoInline(board.readAt, now)}` : "Not copied from GitHub yet",
     tabs: PULL_GROUPS.map((group) => ({
       tab: TAB_OF[group],

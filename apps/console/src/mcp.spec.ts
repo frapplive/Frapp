@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { InboxData } from "../web/routes.js";
+import type { InboxData, PullsData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
@@ -684,6 +684,13 @@ describe("the tools", () => {
     expect(pulls.open?.[0]).not.toHaveProperty("draft");
     expect(pulls.open?.[1]?.merging).not.toHaveProperty("state");
     expect(pulls).not.toHaveProperty("drafts");
+    // The Pull requests page groups the same board the same way: its tabs are these groups (#7182, work.ts `pullGroups`).
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = (await (await browser.get("/pulls.json")).json()) as PullsData;
+    expect(page.tabs.map((tab) => tab.rows.map((row) => row.number))).toEqual(
+      (["ready_to_merge", "merge_queue", "needs_fix", "open"] as const).map((group) => (pulls[group] ?? []).map((row) => row.number)),
+    );
     expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
 
     await db.query("update console.github_pulls set in_queue = true where number = 40");

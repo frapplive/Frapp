@@ -28,9 +28,9 @@ import {
   type Section,
   type WorkState,
 } from "../work.js";
-import { checksWords as checksSaid, conflictsOf, FIX_LABEL, FIXING_WORD, fixingPhrase, openPullState, PULL_SYMBOL, PULL_WORD, START_WORD, STATE_SYMBOL, STATE_WORD, type FixJob } from "../facts.js";
+import { checksWords as checksSaid, conflictsOf, FIX_LABEL, fixingPhrase, openPullState, PULL_SYMBOL, PULL_WORD, START_WORD, STATE_SYMBOL, STATE_WORD, type FixJob } from "../facts.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
-import type { FixView } from "../fixes.js";
+import { fixSymbol, fixWords, type FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
@@ -43,9 +43,9 @@ const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolO
 
 export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
 
-type Tab = "issues" | "roadmap" | "pulls";
-/** Issues, Roadmap and Pull requests are each a place of their own in the sidebar (#6861). */
-const TAB_TITLE: Record<Tab, string> = { issues: "Issues", roadmap: "Roadmap", pulls: "Pull requests" };
+type Tab = "issues" | "roadmap";
+/** Issues and Roadmap are each a place of their own in the sidebar (#6861); Pull requests is a React page (web/pages/pulls.tsx). */
+const TAB_TITLE: Record<Tab, string> = { issues: "Issues", roadmap: "Roadmap" };
 
 /**
  * Whether the signed-in person can change GitHub from the console, and why
@@ -68,7 +68,7 @@ const newIssueButton = (write: Writing) =>
     ? `<a class="btn gh sm" href="/issues/new">${icon("plus")}New issue</a>`
     : `<span class="btn gh sm off" aria-disabled="true" title="${escapeHtml(write.why)}">${icon("plus")}New issue</span>`;
 
-/** The pane's top row on Issues, Roadmap and Pull requests: the name, and the round buttons each has. */
+/** The pane's top row on Issues and Roadmap: the name, and the round buttons each has. */
 export function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
   const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
   const more = menu(
@@ -76,12 +76,12 @@ export function workHeader(current: Tab, buttons: string, readAt: Date | null, n
     icon("more", "dots"),
     `<a class="mi" href="/health"><span class="fx">${escapeHtml(read)}</span><span class="fa sm">Health</span></a>` +
       `<a class="mi" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("out")}New issue on GitHub</a>` +
-      `<a class="mi" href="https://github.com/${REPOSITORY}/${current === "pulls" ? "pulls" : "issues"}" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
+      `<a class="mi" href="https://github.com/${REPOSITORY}/issues" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
   );
   return heading(TAB_TITLE[current], `<span class="fx"></span>${buttons}${more}`);
 }
 
-export const findButton = (kind: "issues" | "pulls", label: string) =>
+export const findButton = (kind: "issues", label: string) =>
   `<a class="ib" href="/find?kind=${kind}" data-find="${kind}" aria-label="${label}" title="${label}">${icon("find")}</a>`;
 
 /** Nothing copied yet: the one thing the page can say, and where to see why. */
@@ -351,12 +351,6 @@ export type Fixes = ReadonlyMap<number, NonNullable<FixView>>;
 const fixForm = (session: Session, number: number, job: FixJob, back: string) =>
   post(session, `/pulls/${number}/fix`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">${FIX_LABEL[job]}</button>`, " data-once");
 
-/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. A press's status says itself, on its chip. */
-const fixWords = (fix: NonNullable<FixView>) => (fix.kind === "fixing" ? FIXING_WORD[fix.job] : fix.kind === "on" ? fix.words : "");
-
-/** The symbol a fix view draws in place of the pull request's own: the work under way, or a press's status. Null for the rest. */
-const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (fix?.kind === "fixing" ? "run" : fix?.kind === "pressed" ? fix.press.symbol : null);
-
 /**
  * A press's status in the button's place (#7182): one chip that opens its Queue row or its agent, with the button back
  * beside it once the fix has ended. A second press is handed the same status (queue.ts `add`), never a second agent.
@@ -366,7 +360,7 @@ function pressControl(session: Session, number: number, fix: Extract<NonNullable
   const chip = fix.press.href
     ? `<a class="chip press" href="${escapeHtml(fix.press.href)}" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></a>`
     : `<span class="chip press" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></span>`;
-  return fix.again ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
+  return fix.again && fix.job ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
 }
 
 // ── One issue or pull request ────────────────────────────────────────────────
@@ -469,7 +463,7 @@ function mergeSection(item: Item, now: Date, acts: ItemActs): string {
   const fix = acts.fixes?.get(item.number) ?? null;
   const fixOn: "base" | "checks" | null = fix ? (fix.job === "fix_ci" ? "checks" : "base") : null;
   const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : fix?.kind === "pressed" ? pressControl(acts.session, item.number, fix, hrefOf(item)) : "";
-  const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
+  const busy = fixWords(fix) ?? "";
   const busyKind = fixSymbol(fix);
   const busySymbol = busyKind ? status(busyKind, fix?.kind === "pressed" ? fix.press.words : busy) : null;
   const failed = checks && checks.failed > 0 ? `: ${escapeHtml(checks.failedNames.join(", "))}${checks.failed > checks.failedNames.length ? " and more" : ""}` : "";
@@ -542,7 +536,7 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
       );
     }
     const fix = acts.fixes?.get(pull.number) ?? null;
-    const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
+    const busy = fixWords(fix) ?? "";
     const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : (fixSymbol(fix) ?? openPullState(pull).symbol);
     const words = pullFactsWords(pull, now) + (fix?.kind === "fixing" ? ` · ${fixingPhrase(fix.job)}` : busy ? ` · ${busy}` : "");
     if (fix?.kind === "pressed")

@@ -743,9 +743,9 @@ describe("the Pull requests tab and a pull request's page", () => {
     expect(row(40)?.changes?.added).toBe("+212");
     expect(row(41)).toMatchObject({ symbol: "wt", word: "Merge queue", review: { words: "None yet" } });
     // The symbol says which, and for one that needs a fix, why; a failure reads differently from a wait.
-    expect(row(42)).toMatchObject({ symbol: "bad", word: "Needs a fix", why: "1 of 30 checks failed", checks: { words: "1 of 30 failed", tone: "bad" }, changes: { added: "+1,074", removed: "\u221230" } });
+    expect(row(42)).toMatchObject({ symbol: "bad", word: "Needs a fix: 1 of 30 checks failed", why: "1 of 30 checks failed", checks: { words: "1 of 30 failed", tone: "bad" }, changes: { added: "+1,074", removed: "\u221230" } });
     expect(row(43)).toMatchObject({ symbol: "bad", why: "Conflicts with main", review: { words: "Conflicts with main", tone: "bad" } });
-    expect(row(44)).toMatchObject({ symbol: "wt", word: "Open", why: "Checks running, 21 of 30 passed", checks: { words: "21 of 30, running" } });
+    expect(row(44)).toMatchObject({ symbol: "wt", word: "Open: Checks running, 21 of 30 passed", why: "Checks running, 21 of 30 passed", checks: { words: "21 of 30, running" } });
     expect(row(45)).toMatchObject({ why: "Not read from GitHub yet", checks: { words: "", tone: "fa" }, changes: null });
     expect(row(46)).toMatchObject({ symbol: "dr", word: "Draft", checks: { words: "Not started" } });
     expect(row(47)).toBeUndefined();

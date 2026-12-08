@@ -11,7 +11,7 @@
  */
 
 import type { Db } from "./db.js";
-import { DEFAULT_FLAG_HOURS, fixingPhrase, isFixJob, isLive, jobOf, LIVE_MINUTES, type FixJob, type FixPull, type PressNow } from "./facts.js";
+import { DEFAULT_FLAG_HOURS, FIXING_WORD, fixingPhrase, isFixJob, isLive, jobOf, LIVE_MINUTES, type FixJob, type FixPull, type PressNow, type Symbol } from "./facts.js";
 import { NotStarted, type Placed, type QueueAsk } from "./starts.js";
 import { item, type PullFacts, type PullState } from "./work.js";
 
@@ -32,8 +32,15 @@ export type FixView =
   | { kind: "fix"; job: FixJob }
   | { kind: "fixing"; job: FixJob; account: string }
   | { kind: "on"; job: FixJob; words: string }
-  | { kind: "pressed"; job: FixJob; press: PressNow; again: boolean }
+  /** `job` is the one it needs now: null once a fix's push has cleared it, when the chip says Pushed and no button comes back. */
+  | { kind: "pressed"; job: FixJob | null; press: PressNow; again: boolean }
   | null;
+
+/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. A press says itself, on its chip. */
+export const fixWords = (fix: NonNullable<FixView> | null): string | null => (fix?.kind === "fixing" ? FIXING_WORD[fix.job] : fix?.kind === "on" ? fix.words : null);
+
+/** The symbol a fix view draws in place of the pull request's own: the work under way, or a press's status. Null for the rest. */
+export const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (fix?.kind === "fixing" ? "run" : fix?.kind === "pressed" ? fix.press.symbol : null);
 
 /**
  * Why a pull request gets no button however it stands: it closes a parked
@@ -156,7 +163,7 @@ export async function fixRefusal(db: Db, target: (FixPull & PullKey) | null, num
   const view = fixView(target, hold, live.get(number));
   if (view?.kind === "fixing") return { refusal: `${view.account}'s agent is already ${fixingPhrase(view.job)} on #${number}.`, fixing: view.job };
   if (view?.kind === "on") return { refusal: `${view.words}: #${number} is left to it.` };
-  if (!view) return { refusal: `#${number} closes a parked issue, which stays with its owner.` };
+  if (view?.kind !== "fix") return { refusal: `#${number} closes a parked issue, which stays with its owner.` };
   return { job: view.job };
 }
 
@@ -222,14 +229,14 @@ export async function startFix(
 export async function fixViews(db: Db, pulls: readonly (FixPull & PullKey)[], now: Date, presses?: ReadonlyMap<number, PressNow>): Promise<Map<number, NonNullable<FixView>>> {
   const needing = pulls.filter((pull) => jobOf(pull) !== null);
   const views = new Map<number, NonNullable<FixView>>();
-  if (!needing.length) return views;
-  const { held, live } = await fixFacts(db, needing, now);
-  for (const pull of needing) {
-    const view = fixView(pull, held.get(pull.number) ?? null, live.get(pull.number));
-    const press = presses?.get(pull.number);
+  const { held, live } = needing.length ? await fixFacts(db, needing, now) : { held: new Map<number, NonNullable<FixHold>>(), live: new Map<number, PullLive>() };
+  for (const pull of pulls) {
     const job = jobOf(pull);
-    // A press still open takes the button's place whatever else is true; one that has ended is said beside the button, which is back.
-    if (press && job && held.get(pull.number) !== "outside" && (press.open || view?.kind === "fix")) views.set(pull.number, { kind: "pressed", job, press, again: !press.open && view?.kind === "fix" });
+    const view = job ? fixView(pull, held.get(pull.number) ?? null, live.get(pull.number)) : null;
+    const press = presses?.get(pull.number);
+    // A press still open takes the button's place whatever else is true, even once its push has cleared what needed a
+    // fix (it then says Pushed until its start ends); one that has ended is said beside the button, which is back.
+    if (press && held.get(pull.number) !== "outside" && (press.open || view?.kind === "fix")) views.set(pull.number, { kind: "pressed", job, press, again: !press.open && view?.kind === "fix" });
     else if (view) views.set(pull.number, view);
   }
   return views;

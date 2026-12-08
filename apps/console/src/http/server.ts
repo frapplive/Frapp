@@ -33,7 +33,6 @@ import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as 
 import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
-import { jobOf } from "../facts.js";
 import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
 import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
@@ -1129,9 +1128,9 @@ export function createApp(options: AppOptions) {
 
   /** The Fix buttons of these pull requests, with what came of a press in the button's place (#7182, presses.ts). */
   const fixesWithPresses = async (pulls: Parameters<typeof fixViews>[1], at: Date) => {
-    // Only a pull request that needs a job has a Fix button to put a status in place of.
-    const needing = pulls.filter((pull) => jobOf(pull) !== null);
-    return fixViews(db, pulls, at, needing.length ? await pressesOn(db, needing.map((pull: PullKey) => ({ kind: "chore" as const, issue: pull.number })), at, () => starts.accounts()) : undefined);
+    // Every open one: a fix's chip stays after its push has cleared what needed it, saying Pushed until its start ends.
+    const open = pulls.filter((pull) => pull.state === "open");
+    return fixViews(db, pulls, at, open.length ? await pressesOn(db, open.map((pull: PullKey) => ({ kind: "chore" as const, issue: pull.number })), at, () => starts.accounts()) : undefined);
   };
   /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {

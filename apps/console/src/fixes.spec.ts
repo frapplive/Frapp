@@ -190,6 +190,13 @@ describe("who is on a pull request", () => {
       43: { kind: "on", job: "fix_conflicts", words: "Account A's agent is on it" },
       44: { kind: "fix", job: "fix_conflicts" },
     });
+
+    // A fix whose push cleared the conflict keeps its chip while its start is open, saying Pushed, with no button to come back (#7182).
+    const pushed = { state: "pushed" as const, words: "Pushed at 12:58", symbol: "ok" as const, href: "/agents/x", open: true };
+    const clean = await fixViews(db, [{ ...key(44), state: "open" as const, facts: facts({}) }], NOON, new Map([[44, pushed]]));
+    expect(clean.get(44)).toEqual({ kind: "pressed", job: null, press: pushed, again: false });
+    // Once it has ended, a pull request that needs nothing draws nothing.
+    expect((await fixViews(db, [{ ...key(44), state: "open" as const, facts: facts({}) }], NOON, new Map([[44, { ...pushed, open: false }]]))).has(44)).toBe(false);
   });
 
   it("keeps a fix under way past ten minutes while its own session is live on the pull request, and counts one Anthropic never answered but not one it refused", async () => {
@@ -407,6 +414,9 @@ describe("the button on the pages", () => {
     expect(await fixOf(41)).toEqual({ kind: "button", press: { label: "Fix checks", job: "fix_ci" } });
     expect(await fixOf(42)).toBeNull();
     expect(await fixOf(43)).toBeNull();
+    // A refused press from the React page is told why, in JSON, not handed the issue page.
+    const refused = await browser.post("/pulls/42/fix", { csrf }, { Origin: origin, Accept: "application/json" });
+    expect([refused.status, await refused.json()]).toEqual([409, { problem: "#42 is a draft." }]);
     expect((await read("/pulls/40")).html).toContain('action="/pulls/40/fix"');
     expect((await read("/issues/2")).html).toContain('action="/pulls/40/fix"');
 

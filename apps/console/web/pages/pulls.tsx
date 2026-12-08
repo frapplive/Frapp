@@ -102,11 +102,12 @@ export function PullsPage() {
     try {
       const response = await postForm(`/pulls/${row.number}/fix`, { back: "/pulls" });
       const body = (await response.json().catch(() => null)) as FixAnswer | null;
-      if (response.ok && body && "press" in body) {
+      // A 200 with no chip (the same press received twice, or its status not read) still placed the fix: the next read draws it.
+      if (response.ok) {
+        const chip = body && "press" in body ? body.press : null;
         await client.cancelQueries({ queryKey: PULLS_READ.key });
-        const chip = body.press;
         if (chip) client.setQueryData<PullsData>(PULLS_READ.key, (before) => (before ? withChip(before, row.number, chip) : before));
-        if (body.already) setSaid({ bad: false, words: `A fix of #${row.number} was already under way, so no second agent was started.` });
+        if (body && "already" in body && body.already) setSaid({ bad: false, words: `A fix of #${row.number} was already under way, so no second agent was started.` });
       } else {
         setSaid({ bad: true, words: `${press.label} was not started. ${body && "problem" in body ? body.problem : `The console answered ${response.status}.`}` });
       }
@@ -119,10 +120,15 @@ export function PullsPage() {
 
   return (
     <>
-      <PageHeader title="Pull requests" tabs={(data?.tabs ?? []).map((one) => ({ label: one.label, to: pullsHref(one.tab), count: one.count }))}>
+      <PageHeader title="Pull requests" current={pullsHref(current)} tabs={(data?.tabs ?? []).map((one) => ({ label: one.label, to: pullsHref(one.tab), count: one.count }))}>
         <Link to={findHref("", "pulls")} className="ib" aria-label="Search pull requests" title="Search pull requests">
           <Icon name="find" />
         </Link>
+        {data ? (
+          <a className="ib" href={data.githubHref} target="_blank" rel="noopener noreferrer" aria-label="Open the pull requests on GitHub" title="Open the pull requests on GitHub (new tab)">
+            <Icon name="out" />
+          </a>
+        ) : null}
       </PageHeader>
       <div className="col">
         {isError ? (

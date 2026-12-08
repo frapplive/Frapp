@@ -428,6 +428,8 @@ export interface PullsData {
   copied: boolean;
   /** "Copied from GitHub 3m ago", or that it never was. */
   synced: string;
+  /** The repository's pull requests on github.com. */
+  githubHref: string;
   tabs: readonly { tab: PullTab; label: string; count: number; empty: string; rows: readonly PullsRow[] }[];
 }
 

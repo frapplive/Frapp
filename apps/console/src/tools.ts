@@ -92,10 +92,8 @@ const linkedOf = (linked: Linked) => ({ number: linked.number, title: linked.tit
 
 /**
  * A pull request's way to a merge, as the copy last read it: the facts the
- * Pull requests page shows, and its one state (facts.ts `pullNow`). The page
- * still draws three groups (ready, in the merge queue, not ready) until it is
- * rebuilt (#7182): its "Not ready" is `needs_fix` and `open` here. Null for
- * one never read.
+ * Pull requests page shows, and its one state (facts.ts `pullNow`), which
+ * is also the page's tab (work.ts `pullGroups`). Null for one never read.
  */
 const mergingOf = (pull: { state: PullState; facts: PullFacts | null }, fix?: StuckFix) => {
   const { facts } = pull;

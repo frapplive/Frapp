@@ -401,7 +401,10 @@ export function createStartRoutes(host: StartHost) {
           // The React Pull requests page asks for JSON (#7182): it draws the chip that takes the button's place from this
           // answer, the same status its next read gives. A second press is handed the same chip (`already`), never a second agent.
           if (host.wantsJson(request)) {
-            const said = (await pressesOn(db, [{ kind: "chore", issue: number }], now(), () => starts.accounts())).get(number);
+            // The fix is placed: a failed read of its status leaves the chip to the page's next read, never a "not started".
+            const said = await pressesOn(db, [{ kind: "chore", issue: number }], now(), () => starts.accounts())
+              .then((presses) => presses.get(number))
+              .catch(() => undefined);
             const answer: FixAnswer = { press: said ? chipOf(said) : null, already: placed.already === true };
             host.json(response, 200, answer);
             return true;
