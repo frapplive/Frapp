@@ -47,6 +47,7 @@ import {
 } from "./frapp-link";
 import { PRODUCTION_APP_ORIGIN } from "./invite-token";
 import { WEB_ADDRESS_PARAMS } from "./web-addresses";
+import { escapeRegExp } from "./regexp";
 
 /** The path a task's address is served on (tasks folded into Activity, #5948). */
 export const TASK_MENTION_PATH = "/activity";
@@ -70,9 +71,6 @@ const ADDRESS: Record<RecordMentionKind, { path: string; param: string }> = {
 
 const UUID =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
-
-const escapeRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 const tokenPrefix = (kind: RecordMentionKind): string =>
   `${PRODUCTION_APP_ORIGIN}${ADDRESS[kind].path}?${ADDRESS[kind].param}=`;

@@ -2,6 +2,11 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
+import {
+  useEventMinutes,
+  type EventMinutes as EventMinutesData,
+} from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
@@ -10,6 +15,7 @@ import {
 import {
   EVENT_PAGE_COPY,
   eventWebHref,
+  MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import { pushAddress, replaceAddress } from "@/lib/address/address";
@@ -26,7 +32,10 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { EventAgenda } from "./event-agenda";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
+import { EventMinutes } from "./event-minutes";
+import { openMinutesEditor } from "./minutes-not-yet";
 import { EventPeople } from "./event-people";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
@@ -56,14 +65,18 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  *
  * Take attendance (3A7, #7006) is the live card's one white button, and
  * Edit attendance the past card's, for whoever takes it; both open
- * `?attend=1` over this page (`take-attendance.tsx`). The minutes tabs on a
- * past meeting are 3B's (#7280, #7286). Edit opens today's editor
- * (`?edit=1` stays on today's page) until 3A9 builds the new form.
+ * `?attend=1` over this page (`take-attendance.tsx`). Posted minutes add
+ * their tabs under the head (`event-minutes.tsx`, #7280), then the agenda
+ * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯ for whoever may
+ * edit them (R15: the event's Edit stays the event's), which opens the
+ * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens today's
+ * editor (`?edit=1` stays on today's page) until 3A9 builds the new form.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const page = useEventPage(eventId);
+  const minutes = useEventMinutes(eventId);
   const hold = usePaidWriteHold();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [asking, setAsking] = useState(false);
@@ -101,11 +114,25 @@ export function EventPage({ eventId }: { eventId: string }) {
             </Button>
           ) : undefined
         }
+        more={
+          page.status === "ready" &&
+          minutes.status === "posted" &&
+          minutes.canEdit
+            ? [
+                {
+                  label: MINUTES_PAGE_COPY.editMinutes,
+                  icon: <Pencil />,
+                  onSelect: () => openMinutesEditor(minutes.meeting.id),
+                },
+              ]
+            : undefined
+        }
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody>
         <EventPageBody
           page={page}
+          minutes={minutes}
           onAsk={() => setAsking(true)}
           onAttend={() => pushAddress({ [ATTEND_PARAM]: "1" })}
         />
@@ -125,10 +152,12 @@ export function EventPage({ eventId }: { eventId: string }) {
 
 function EventPageBody({
   page,
+  minutes,
   onAsk,
   onAttend,
 }: {
   page: EventPageData;
+  minutes: EventMinutesData;
   onAsk: () => void;
   onAttend: () => void;
 }) {
@@ -149,7 +178,10 @@ function EventPageBody({
     default:
       return (
         <>
-          <EventHead page={page} />
+          <EventHead
+            page={page}
+            posted={minutes.status === "posted" ? minutes.postedLine : null}
+          />
           {page.live || (page.phase === "live" && page.attendanceAction) ? (
             <LiveCard
               live={page.live}
@@ -163,6 +195,17 @@ function EventPageBody({
               onAttend={onAttend}
             />
           ) : null}
+          <EventMinutes
+            minutes={minutes}
+            event={{
+              id: page.event.id,
+              name: page.event.name,
+              start: page.event.start_time,
+            }}
+          />
+          {/* Keyed by meeting: a half-typed item, or a change still waiting
+              to save, must not carry over to another event. */}
+          <EventAgenda key={page.event.id} page={page} />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}
@@ -178,11 +221,13 @@ function EventPageBody({
 }
 
 /**
- * The type and Required, the name, when, and the quiet line (R3Event). The
- * name is the header's `h1` too, read aloud there, so here it is drawn only.
+ * The type and Required, the name, when, and the quiet line (R3Event), led
+ * by who posted the minutes once they are (R7Meeting). The name is the
+ * header's `h1` too, read aloud there, so here it is drawn only.
  */
-function EventHead({ page }: { page: Ready }) {
+function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
   const color = eventColorOf(page.type?.color ?? null);
+  const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
       {page.type || page.required ? (
@@ -204,8 +249,8 @@ function EventHead({ page }: { page: Ready }) {
           {page.when}
         </p>
       ) : null}
-      {page.meta ? (
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">{page.meta}</p>
+      {meta ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
       ) : null}
     </div>
   );

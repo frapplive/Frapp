@@ -1,3 +1,4 @@
+import { escapeRegExp } from "@repo/validation";
 import { clampBox, type Box, type BoxesByPage } from "./geometry";
 import type { PlacedText } from "./text-layer";
 
@@ -186,10 +187,6 @@ function charX(line: Line, at: number, items: readonly PlacedText[]): number | n
     return item.rect.x + (item.rect.width / Math.max(length, 1)) * ref.index;
   }
   return null;
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 /** A chapter member's full name, and the two words a line must hold to be worth testing. */

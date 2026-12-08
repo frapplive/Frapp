@@ -562,6 +562,52 @@ describe('EventService — agenda and attachments', () => {
     });
   });
 
+  describe('who added each item (#7283)', () => {
+    it("stamps a new event's agenda with its creator", async () => {
+      await service.create({
+        ...createBase,
+        created_by: 'u-creator',
+        agenda: [{ id: 'a1', text: 'Budget', done: false }],
+      });
+      expect(mockEventRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          agenda: [
+            { id: 'a1', text: 'Budget', done: false, added_by: 'u-creator' },
+          ],
+        }),
+      );
+    });
+
+    it('stamps an item a save adds with the saver, and keeps the stamps it holds', async () => {
+      mockEventRepo.findById.mockResolvedValue({
+        ...upcoming,
+        agenda: [{ id: 'a1', text: 'Budget', done: false, added_by: 'u-tess' }],
+      });
+      await service.update(
+        'evt-1',
+        'ch-1',
+        {
+          agenda: [
+            { id: 'a1', text: 'Budget', done: false, added_by: 'u-forged' },
+            { id: 'a2', text: 'Formal', done: false },
+          ],
+        },
+        'instance',
+        'u-saver',
+      );
+      expect(mockEventRepo.update).toHaveBeenCalledWith(
+        'evt-1',
+        'ch-1',
+        expect.objectContaining({
+          agenda: [
+            { id: 'a1', text: 'Budget', done: false, added_by: 'u-tess' },
+            { id: 'a2', text: 'Formal', done: false, added_by: 'u-saver' },
+          ],
+        }),
+      );
+    });
+  });
+
   describe('update', () => {
     it('writes an instance edit with the rest of the patch', async () => {
       await service.update('evt-1', 'ch-1', {

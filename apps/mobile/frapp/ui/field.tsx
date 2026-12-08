@@ -124,7 +124,7 @@ export type TextFieldProps = Omit<
  * words, so there it is the chapter's tint (white words stay legible on it)
  * and the caret and the handles take the colour.
  */
-function entryPaint(accent: ReturnType<typeof useAccent>) {
+export function entryPaint(accent: ReturnType<typeof useAccent>) {
   return {
     keyboardAppearance: "dark",
     placeholderTextColor: color.textFaint,

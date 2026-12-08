@@ -55,12 +55,18 @@ const FOCUSABLE =
 
 /** The classes that draw a focus mark: the white ring, or a field's edge. */
 const FOCUS_MARK = /fr:(after:)?focus(-visible)?:(after:)?(outline-focus|border-accent-text)/;
-/** A search field draws its mark on the pill around its input. */
+/**
+ * A search field draws its mark on the pill around its input; the bullet
+ * box on the box around its lines, two levels up.
+ */
 const FOCUS_WITHIN_MARK = /fr:focus-within:border-accent-text/;
 
 function marksFocus(node: HTMLElement): boolean {
   if (FOCUS_MARK.test(node.getAttribute("class") ?? "")) return true;
-  return FOCUS_WITHIN_MARK.test(node.parentElement?.getAttribute("class") ?? "");
+  for (let up = node.parentElement; up; up = up.parentElement) {
+    if (FOCUS_WITHIN_MARK.test(up.getAttribute("class") ?? "")) return true;
+  }
+  return false;
 }
 
 describe("every control is reachable and visibly focused", () => {

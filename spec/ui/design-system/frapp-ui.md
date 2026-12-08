@@ -178,6 +178,15 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The title and the meta line each stay on one line and truncate.
 - A row is never wrapped in a card (P3.6); a `Group` is the edge around a set of rows.
 
+### Sortable
+
+`Sortable` and `AddLine`: rows a person puts in order (#7283; R15Meetings' agenda), the same component on both apps.
+- Each row has a grip. A drag by it lifts the row and the rows it passes slide out of its way; on the phone a finger on the grip does it and the screen holds still meanwhile (`Screen`'s scroll lock).
+- The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
+- A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
+- `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button.
+- Unmovable, it is a list of wrapping rows: with a trailing action (Suggested's Add), or a lead (a recording's timed notes, each led by its time).
+
 ### Face
 
 Who or what a row is about.
@@ -325,6 +334,14 @@ The screen draws what is open and its top bar inside it; the viewer owns the dim
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). On the phone only a `TextField` and a `TextArea` say it on landing so far; the date, the time and the search field there don't read their `Field` yet ([#6906](https://github.com/frapplive/Frapp/issues/6906)).
 - No helper line under a control whose label already says it (P1.2).
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
+
+### BulletBox
+
+`BulletBox`, a box of bullets with one line a bullet, first needed by the minutes' In short and Announcements (R15Meetings, "Writing minutes by hand", [#7288](https://github.com/frapplive/Frapp/issues/7288)).
+- Enter splits the line at the caret into a new bullet under it; Backspace at the start of a line joins it to the one above. A pasted block of lines becomes a bullet each, its markers taken off.
+- Its value is the section's text, one bullet a line, blank ones dropped; the line rules are `@repo/validation`'s (`bulletSplit`, `bulletJoinUp`, `bulletLinesOf`, `bulletTextOf`), so both apps split and join the same way.
+- A long bullet wraps and its line grows; there is always one line to type in.
+- On the phone it is the same box and the same rules (`apps/mobile/frapp/ui/bullet-box.tsx`).
 
 ### Checkbox
 

@@ -1,4 +1,10 @@
-import { type ReactNode, useRef } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useRef,
+  useState,
+} from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { BlurTargetView } from "expo-blur";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,6 +13,18 @@ import { color, scrollbar, size, space } from "../theme";
 import { ANDROID_GLASS_BLURS, GlassBackdrop } from "./glass";
 import { useFloatingBarRoom } from "./glass-tab-bar";
 import { Wash } from "./wash";
+
+/**
+ * Holds the screen still while something on it is dragged (a `Sortable`
+ * row by its grip), so the finger moves the row, not the page. A screen
+ * outside `Screen` (a sheet, a spec) gets a lock that does nothing.
+ */
+const ScrollLock = createContext<(locked: boolean) => void>(() => {});
+
+/** Stop, and give back, the screen's scrolling: see `ScrollLock`. */
+export function useScrollLock(): (locked: boolean) => void {
+  return useContext(ScrollLock);
+}
 
 type ScreenProps = {
   /** The screen's `Header`. */
@@ -41,6 +59,7 @@ export function Screen({
   const insets = useSafeAreaInsets();
   const room = useFloatingBarRoom();
   const target = useRef<View | null>(null);
+  const [locked, setLocked] = useState(false);
   const blursTarget = Platform.OS === "android" && ANDROID_GLASS_BLURS;
   const content = (
     <ScrollView
@@ -52,6 +71,7 @@ export function Screen({
           paddingTop: insets.top + size.paneHeaderCompact,
         },
       ]}
+      scrollEnabled={!locked}
       keyboardShouldPersistTaps="handled"
       // The iPhone draws a black indicator for a light page (#6721).
       indicatorStyle={scrollbar.indicatorOnPhone}
@@ -60,7 +80,7 @@ export function Screen({
       // Android.
       automaticallyAdjustKeyboardInsets
     >
-      {children}
+      <ScrollLock.Provider value={setLocked}>{children}</ScrollLock.Provider>
     </ScrollView>
   );
   const lifted = (

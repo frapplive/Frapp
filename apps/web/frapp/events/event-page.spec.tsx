@@ -30,6 +30,20 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/address/address", () => ({
   replaceAddress: state.replace,
   pushAddress: state.pushAddress,
+  closeAddress: state.push,
+  pushAddressHref: state.push,
+}));
+vi.mock("@repo/hooks/minutes-not-yet", () => ({
+  useMinutesNotYet: () => ({ status: "hidden" }),
+}));
+// Minutes are `event-minutes.spec.tsx`'s; these events have none.
+vi.mock("@repo/hooks/event-minutes", () => ({
+  useEventMinutes: () => ({ status: "none" }),
+}));
+// The agenda is `event-agenda.spec.tsx`'s; these events draw none.
+vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
+  useEventAgenda: () => ({ visible: false }),
 }));
 vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),

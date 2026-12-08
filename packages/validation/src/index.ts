@@ -219,6 +219,10 @@ export * from "./minutes-edit";
 export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";
+// A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
+export * from "./minutes-not-yet";
+// A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
+export * from "./minutes-parts";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
@@ -300,6 +304,7 @@ export * from "./record-mention";
 // describe a series with. One source so the generated series and what the
 // Repeat controls promise cannot describe different meetings (#4488, #3662).
 export * from "./recurrence";
+export * from "./regexp";
 // What's new's cards: the area each change's glyph names, and the glance
 // the dialog and sheet show after an update (#5571).
 export * from "./release-note-areas";

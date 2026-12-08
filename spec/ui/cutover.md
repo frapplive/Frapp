@@ -530,7 +530,7 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
 (`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
-attendance (`/x/attendance`, #7006) and 3A8 a task's page (`/x/task`, #7007), 3C3 Resources
+attendance (`/x/attendance`, #7006) and 3A8 a task's page (`/x/task`, #7007), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`); every other page (the other places behind the chapter's page,
@@ -599,7 +599,9 @@ Known limits until Stage 1:
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
   event's page and its Ask to be excused), `day` on `/events` since 2026-12-08 (#7002: the new
-  Calendar lands on that day in Schedule), `attend` on `/events` since 3A7 (#7006: Take / Edit
+  Calendar lands on that day in Schedule), `tab` and `part` on `/events` since 3B2 and 3B4 (#7280,
+  #7287: a posted meeting's tab and a part of its minutes), `minutes` on `/events` since 3B6
+  (#7288: the one-page minutes editor), `attend` on `/events` since 3A7 (#7006: Take / Edit
   attendance over the event's page), `task` since 3A8 (#7007: a task's page), and `view` and
   `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows); the hours, an edit and a new
   event stay on today's page. Today's Activity, whose tasks Calendar now holds, is redirected rather

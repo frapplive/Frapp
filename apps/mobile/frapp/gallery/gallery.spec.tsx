@@ -57,6 +57,7 @@ describe("the gallery", () => {
       "Forms",
       [
         "Fields",
+        "Bullet box",
         "Search",
         "Pickers",
         "Date and time",

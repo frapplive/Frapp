@@ -1,5 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EventMinutes } from "@repo/hooks/event-minutes";
 import type { EventPage } from "@repo/hooks/event-page";
 
 /**
@@ -10,11 +11,12 @@ import type { EventPage } from "@repo/hooks/event-page";
  */
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as EventPage,
+  minutes: { status: "none" } as EventMinutes,
+  push: vi.fn(),
   send: vi.fn(),
   edit: vi.fn(),
   withdraw: vi.fn(),
   decide: vi.fn(),
-  push: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -28,12 +30,37 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+// The Minutes bar is `recording.spec.tsx`'s; it doesn't show here.
+vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
+  useMinutesBar: () => null,
+}));
+vi.mock("@repo/hooks/start-minutes", () => ({
+  MinutesStartError: class extends Error {},
+  useStartMinutes: () => ({ start: vi.fn(), isPending: false }),
+}));
+// The agenda is `event-agenda.spec.tsx`'s; these events draw none.
+vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
+  useEventAgenda: () => ({ visible: false }),
+}));
 vi.mock("@repo/hooks/event-page", async () => {
   const actual = await vi.importActual<typeof import("@repo/hooks/event-page")>(
     "@repo/hooks/event-page",
   );
   return { ...actual, useEventPage: () => state.page };
 });
+vi.mock("@repo/hooks/event-minutes", () => ({
+  useEventMinutes: () => state.minutes,
+}));
+// The slot for minutes not posted yet is `minutes-not-yet.spec.tsx`'s.
+vi.mock("@repo/hooks/minutes-not-yet", () => ({
+  useMinutesNotYet: () => ({ status: "hidden" }),
+  useMinutesStartCard: () => null,
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -56,7 +83,7 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
-import { EVENT_PAGE_COPY } from "@repo/validation";
+import { EVENT_PAGE_COPY, MINUTES_PAGE_COPY } from "@repo/validation";
 import { EventScreen } from "@/frapp/events/event-page";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
@@ -88,6 +115,74 @@ function ready(overrides: Partial<Ready>): Ready {
   };
 }
 
+type Posted = Extract<EventMinutes, { status: "posted" }>;
+
+/** Posted minutes as `useEventMinutes` answers them. Made-up words only. */
+function posted(overrides: Partial<Posted>): Posted {
+  return {
+    status: "posted",
+    meeting: { id: "m1", event_name: "Chapter" } as Posted["meeting"],
+    tabs: ["summary", "notes"],
+    postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
+    canEdit: false,
+    summary: {
+      yours: [
+        {
+          index: 0,
+          title: "Submit your spring housing form",
+          meta: "Due Thursday, December 3",
+          status: "todo",
+          taskId: null,
+        },
+        {
+          index: 1,
+          title: "Bring two folding tables",
+          meta: "Overdue",
+          status: "overdue",
+          taskId: "t1",
+        },
+      ],
+      inShort: {
+        heading: "In short",
+        lines: ["Formal moves to Saturday, February 20."],
+      },
+      comingUp: [
+        {
+          date: "2026-12-12",
+          day: "Saturday, December 12",
+          text: "Gift Exchange",
+          eventId: "e9",
+        },
+      ],
+    },
+    notes: {
+      decisions: [
+        {
+          title: "Three people on each kitchen crew",
+          vote: "Passed 31 to 5",
+          text: "Every member takes three or four nights.",
+        },
+        {
+          title: "Formal moves",
+          vote: "Passed, nobody against",
+          text: "The full text of the second.",
+        },
+        { title: "Third decision", vote: "", text: null },
+        { title: "Fourth decision", vote: "", text: null },
+        { title: "Fifth decision", vote: "", text: null },
+      ],
+      tabled: [
+        { text: "A second washer", from: "Tabled from Sunday, November 22" },
+      ],
+      parts: [
+        { part: "announcements", label: "Announcements", count: "12" },
+        { part: "transcript", label: "Transcript", count: null },
+      ],
+    },
+    ...overrides,
+  };
+}
+
 function person(id: string, came = false, excused = false) {
   return { userId: id, name: `Name ${id}`, avatarUrl: null, came, excused };
 }
@@ -97,6 +192,7 @@ describe("an event's screen on the phone", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.page = { status: "loading" };
+    state.minutes = { status: "none" };
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -254,6 +350,114 @@ describe("an event's screen on the phone", () => {
     expect(after).toContain("Name b");
     expect(after).not.toContain("Name a");
     expect(after).not.toContain("Name c");
+  });
+
+  it("draws no tabs when the meeting has no posted minutes", async () => {
+    state.page = ready({ phase: "past" });
+    await draw();
+    expect(screenText(tree!)).not.toContain("Summary");
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityRole === "tab"),
+    ).toHaveLength(0);
+  });
+
+  it("puts a posted meeting's Summary under the head, led by who posted", async () => {
+    state.page = ready({ phase: "past", meta: "43 of 50 came" });
+    state.minutes = posted({});
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(
+      "Minutes posted by Elias Brandt at 10:05 PM · 43 of 50 came",
+    );
+    const lines = text.split("\n");
+    const at = (line: string) => lines.indexOf(line);
+    expect(at("Yours from this meeting")).toBeGreaterThan(-1);
+    expect(at("Submit your spring housing form")).toBeGreaterThan(
+      at("Yours from this meeting"),
+    );
+    expect(at("In short")).toBeGreaterThan(
+      at("Submit your spring housing form"),
+    );
+    expect(text).toContain("Formal moves to Saturday, February 20.");
+    expect(at("Coming up")).toBeGreaterThan(at("In short"));
+    expect(text).toContain("Gift Exchange · On the calendar");
+    // A tracked date opens its event; Notes isn't drawn until picked.
+    await press("Saturday, December 12, Gift Exchange · On the calendar");
+    expect(state.push).toHaveBeenCalledWith("/x/event?id=e9");
+    expect(text).not.toContain("Decisions");
+    // A Yours row opens the task it became, and one with no task doesn't.
+    await press("Bring two folding tables, Overdue");
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: "/task-details",
+      params: { id: "t1" },
+    });
+    expect(
+      labelled("Submit your spring housing form, Due Thursday, December 3"),
+    ).toEqual([]);
+  });
+
+  it("opens Notes: the first decision open, three shown, then Show all", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    await draw();
+    const notes = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "tab" &&
+        String(node.props.accessibilityLabel ?? "").startsWith("Notes"),
+    );
+    await act(async () => notes.props.onPress());
+    let text = screenText(tree!);
+    expect(text).toContain("Decisions");
+    expect(text).toContain("Every member takes three or four nights.");
+    expect(text).toContain("Passed 31 to 5");
+    expect(text).not.toContain("Fifth decision");
+    expect(text).toContain("Tabled");
+    expect(text).toContain("Tabled from Sunday, November 22");
+    await press(MINUTES_PAGE_COPY.showAll(5));
+    text = screenText(tree!);
+    expect(text).toContain("Fifth decision");
+    // A decision opens in place.
+    expect(text).not.toContain("The full text of the second.");
+    await press("Formal moves, Passed, nobody against");
+    expect(screenText(tree!)).toContain("The full text of the second.");
+    // A part row pushes its own screen.
+    await press("Transcript");
+    expect(state.push).toHaveBeenCalledWith(
+      "/x/minutes-part?id=e1&part=transcript",
+    );
+  });
+
+  it("offers Edit minutes in the ⋯ only to whoever may edit them", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({ canEdit: false });
+    await draw();
+    expect(screenText(tree!)).not.toContain(MINUTES_PAGE_COPY.editMinutes);
+    act(() => tree!.unmount());
+    state.minutes = posted({ canEdit: true });
+    await draw();
+    const more = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        String(node.props.accessibilityLabel ?? "").startsWith("More"),
+    );
+    expect(more.length).toBeGreaterThan(0);
+    await act(async () =>
+      more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+    await press(MINUTES_PAGE_COPY.editMinutes);
+    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+  });
+
+  it("says the minutes couldn't load, in place of the tabs", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = {
+      status: "error",
+      error: new Error("offline"),
+      retrying: false,
+      retry: vi.fn(),
+    };
+    await draw();
+    expect(screenText(tree!)).toContain(MINUTES_PAGE_COPY.cantLoad);
   });
 
   it("gives a member no attendance button while it is on", async () => {

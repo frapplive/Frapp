@@ -2,17 +2,27 @@ import { useState } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
+  useEventMinutes,
+  type EventMinutes as EventMinutesData,
+} from "@repo/hooks/event-minutes";
+import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventPage as EventPageData,
 } from "@repo/hooks/event-page";
-import { EVENT_PAGE_COPY, eventTypeColorKeyOrNull } from "@repo/validation";
-import { attendancePath } from "../shell/places";
+import {
+  EVENT_PAGE_COPY,
+  MINUTES_PAGE_COPY,
+  eventTypeColorKeyOrNull,
+  type MinutesPart,
+} from "@repo/validation";
+import { attendancePath, minutesPartPath, minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
+import { useUnsavedGuard } from "../ui/unsaved-guard";
 import {
   EmptyLine,
   ErrorCard,
@@ -20,8 +30,11 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { EventAgenda } from "./event-agenda";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
+import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
+import { useMinutesBarElement } from "./minutes-bar";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -39,8 +52,16 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * Take attendance (3A7, #7006) is the action bar's one white button while
  * it is on, beside who is here, and Edit attendance after it, beside who
  * came (R3Phones, R7Phones), for whoever takes it; both push
- * `/x/attendance` (`attendancePath`). The minutes tabs are 3B's. Edit comes
- * with the new event form (3A9): the phone draws none until then.
+ * `/x/attendance` (`attendancePath`). While the meeting is on, a note-taker
+ * gets the Minutes bar instead (`minutes-bar.tsx`, #7282; R7Phones: "Minutes
+ * have one bar"). Posted minutes add their tabs under the head
+ * (`event-minutes.tsx`, #7280), then the agenda (`event-agenda.tsx`,
+ * #7283), and "Edit minutes" to the ⋯ for whoever may edit them, as web's,
+ * which opens the one-page editor (`minutesPath`, #7288). Minutes not posted
+ * yet take the same slot (`minutes-not-yet.tsx`, #7281); notes typed in its
+ * start card and not yet stored make the way back ask first. Edit comes with
+ * the new event form
+ * (3A9): the phone draws none until then.
  */
 export function EventScreen({
   eventId,
@@ -51,7 +72,10 @@ export function EventScreen({
 }) {
   const router = useRouter();
   const page = useEventPage(eventId);
+  const minutes = useEventMinutes(eventId);
   const [asking, setAsking] = useState(false);
+  const [notesUnsaved, setNotesUnsaved] = useState(false);
+  const guard = useUnsavedGuard({ changed: notesUnsaved });
   // The link's ask waits until the page knows whether one can be asked, then
   // opens once (state set while rendering, as React's "storing information
   // from previous renders" does, so it opens in the same paint).
@@ -65,6 +89,9 @@ export function EventScreen({
     setAskWaiting(false);
     if (offer) setAsking(true);
   }
+
+  // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
+  const minutesBar = useMinutesBarElement(page.status === "ready" ? page : null);
 
   const attend =
     page.status === "ready" && page.attendanceAction
@@ -81,7 +108,8 @@ export function EventScreen({
   return (
     <Screen
       bar={
-        attend ? (
+        minutesBar ??
+        (attend ? (
           <ActionBar
             summary={attend.summary}
             main={{
@@ -89,18 +117,39 @@ export function EventScreen({
               onPress: () => router.push(attendancePath(eventId)),
             }}
           />
-        ) : undefined
+        ) : undefined)
       }
       header={
         <Header
           lead="back"
           backTo={EVENT_PAGE_WORDS.back}
+          onLead={() => guard.attempt(() => router.back())}
           thing={page.status === "ready" ? page.event.name : undefined}
+          more={
+            page.status === "ready" &&
+            minutes.status === "posted" &&
+            minutes.canEdit
+              ? [
+                  {
+                    label: MINUTES_PAGE_COPY.editMinutes,
+                    icon: "edit",
+                    onSelect: () =>
+                      router.push(minutesPath(minutes.meeting.id)),
+                  },
+                ]
+              : undefined
+          }
         />
       }
     >
       <View style={styles.body}>
-        <EventScreenBody page={page} onAsk={() => setAsking(true)} />
+        <EventScreenBody
+          page={page}
+          minutes={minutes}
+          onAsk={() => setAsking(true)}
+          onOpenPart={(part) => router.push(minutesPartPath(eventId, part))}
+          onUnsavedNotes={setNotesUnsaved}
+        />
       </View>
       {page.status === "ready" ? (
         <AskExcuseSheet
@@ -111,16 +160,23 @@ export function EventScreen({
           onClose={() => setAsking(false)}
         />
       ) : null}
+      {guard.dialog}
     </Screen>
   );
 }
 
 function EventScreenBody({
   page,
+  minutes,
   onAsk,
+  onOpenPart,
+  onUnsavedNotes,
 }: {
   page: EventPageData;
+  minutes: EventMinutesData;
   onAsk: () => void;
+  onOpenPart: (part: MinutesPart) => void;
+  onUnsavedNotes: (unsaved: boolean) => void;
 }) {
   switch (page.status) {
     case "loading":
@@ -148,8 +204,23 @@ function EventScreenBody({
     default:
       return (
         <>
-          <EventHead page={page} />
+          <EventHead
+            page={page}
+            posted={minutes.status === "posted" ? minutes.postedLine : null}
+          />
           {page.live ? <LiveCard live={page.live} /> : null}
+          <EventMinutes
+            minutes={minutes}
+            event={{
+              id: page.event.id,
+              name: page.event.name,
+              start: page.event.start_time,
+            }}
+            onOpenPart={onOpenPart}
+            onUnsavedNotes={onUnsavedNotes}
+          />
+          {/* Keyed by meeting, as web's: nothing half-typed carries over. */}
+          <EventAgenda key={page.event.id} page={page} />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}
@@ -164,9 +235,13 @@ function EventScreenBody({
   }
 }
 
-/** The type and Required, the name, when, and the quiet line (R3Phones). */
-function EventHead({ page }: { page: Ready }) {
+/**
+ * The type and Required, the name, when, and the quiet line (R3Phones), led
+ * by who posted the minutes once they are (R7Phones 2).
+ */
+function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
+  const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <View style={[styles.inset, styles.head]}>
       {page.type || page.required ? (
@@ -184,7 +259,7 @@ function EventHead({ page }: { page: Ready }) {
         {page.event.name}
       </Text>
       {page.when ? <Text style={styles.when}>{page.when}</Text> : null}
-      {page.meta ? <Text style={styles.meta}>{page.meta}</Text> : null}
+      {meta ? <Text style={styles.meta}>{meta}</Text> : null}
     </View>
   );
 }

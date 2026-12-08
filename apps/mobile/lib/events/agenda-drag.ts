@@ -3,7 +3,7 @@
  * way (Paul 2026-11-19: "who thought arrows to move agenda items around was
  * smart?"). Rows wrap and some carry a "Tabled from" line, so each row's
  * place is measured (`onLayout`), not assumed a fixed height the way
- * Arrange channels' one-line rows are. Web's `use-sortable-list.ts` draws the
+ * Arrange channels' one-line rows are. Web's `frapp/ui/sortable-list.ts` draws the
  * same arithmetic on its measured rects.
  *
  * Worklets: the agenda's animated styles read them on the UI thread.

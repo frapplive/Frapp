@@ -199,6 +199,8 @@ describe('MinutesNextAgendaService (#5790)', () => {
         id: nextAgendaItemIdOf('sugg-1'),
         text: 'Plan 2 to 3 backup activities for each rush event in case it slows down.',
         done: false,
+        // Who sent it on added it (#7283).
+        added_by: OFFICER,
       },
     ]);
     expect(byId.get('evt-social')!.agenda).toEqual([]);

@@ -214,6 +214,10 @@
   --font-weight-medium: 500;
   --font-weight-semibold: 600;
   --font-weight-bold: 700;
+  --text-timer: 56px;
+  --text-timer--line-height: 64px;
+  --text-timer--font-weight: 300;
+  --text-timer--letter-spacing: -0.03em;
   --text-display-large: 32px;
   --text-display-large--line-height: 40px;
   --text-display-large--font-weight: 300;
@@ -275,6 +279,7 @@
 
   /* Opacity */
   --opacity-hidden: 0;
+  --opacity-shown: 1;
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;
   --opacity-pressed: 0.6;

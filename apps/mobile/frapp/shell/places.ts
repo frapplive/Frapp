@@ -94,6 +94,12 @@ export const SHELL_PATHS = {
   channelPinned: "/x/channel-pinned",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
   event: "/x/event",
+  /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
+  minutesPart: "/x/minutes-part",
+  /** Recording a meeting, pushed from its Minutes bar (#7282): `recordingPath`. */
+  recording: "/x/recording",
+  /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
+  minutes: "/x/minutes",
   /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
   task: "/x/task",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
@@ -199,6 +205,54 @@ export function eventPath(
 ): string {
   const path = `${SHELL_PATHS.event}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
   return options?.excuse ? `${path}&${EVENT_EXCUSE_PARAM}=1` : path;
+}
+
+/** The minutes part screen's name for which part, beside the event's `id`. */
+export const MINUTES_PART_PARAM = "part";
+
+/**
+ * The path of one part of an event's posted minutes,
+ * `/x/minutes-part?id=<event>&part=<part>` (#7287): Announcements,
+ * Discussion, the transcript, pushed from its Notes row.
+ */
+export function minutesPartPath(eventId: string, part: string): string {
+  return `${SHELL_PATHS.minutesPart}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
+}
+
+/** The recording screen's names for the minutes and their meeting. */
+export const RECORDING_MEETING_PARAM = "meeting";
+export const RECORDING_EVENT_PARAM = "event";
+/** Ask to record as the screen opens: the Minutes bar's Record. */
+export const RECORDING_START_PARAM = "record";
+
+/**
+ * The recording screen for one meeting's minutes (#7282):
+ * `/x/recording?meeting=<minutes>&event=<event>`, with `&record=1` when it
+ * should ask to record as it opens (the Minutes bar's Record) rather than
+ * show a recording already under way (the recording pill).
+ */
+export function recordingPath(
+  meetingId: string,
+  eventId: string | null,
+  options?: { record?: boolean },
+): string {
+  const parts = [
+    `${RECORDING_MEETING_PARAM}=${encodeURIComponent(meetingId)}`,
+    ...(eventId ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`] : []),
+    ...(options?.record ? [`${RECORDING_START_PARAM}=1`] : []),
+  ];
+  return `${SHELL_PATHS.recording}?${parts.join("&")}`;
+}
+
+/** The minutes editor's name for which minutes. */
+export const MINUTES_ID_PARAM = "id";
+
+/**
+ * The path of the one-page minutes editor, `/x/minutes?id=<minutes>`
+ * (#7288): a draft written by hand, or posted minutes' Edit minutes.
+ */
+export function minutesPath(meetingId: string): string {
+  return `${SHELL_PATHS.minutes}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
 }
 
 /** The address's name for the view Calendar opens on (`view=tasks`). */
