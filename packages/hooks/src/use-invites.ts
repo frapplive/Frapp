@@ -183,6 +183,36 @@ export function useChapterLinks(options?: { enabled?: boolean }) {
   });
 }
 
+/** `GET /v1/invites/invited`: the Directory's Invited list (#6454). */
+export type InvitedListResponse = components["schemas"]["InvitedListDto"];
+export type InvitedRow = components["schemas"]["InvitedRowDto"];
+
+/**
+ * The Directory's Invited list (R8Dir, R15Directory): `waiting` (still
+ * joinable, newest first, whose length is the Invited count) and `recent`
+ * (joined or ran out in the last 14 days). The server does the listing rules
+ * `listedInvites` does on the client for `GET /v1/invites`, and names who
+ * joined. Officers only: the API refuses a viewer without `members:invite`,
+ * so a screen enables it only for one. Under the `["invites", chapterId]`
+ * prefix, so every invite write refreshes it.
+ */
+export function useInvitedList(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    queryKey: ["invites", chapterId, "invited"],
+    queryFn: async ({ signal }): Promise<InvitedListResponse> => {
+      const { data, error } = await client.GET("/v1/invites/invited", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+    enabled: (options?.enabled ?? true) && !!chapterId,
+  });
+}
+
 /**
  * The line under the Chapter links label, on web's Invite members panel and
  * the phone's Invite members screen alike.

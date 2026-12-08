@@ -489,6 +489,46 @@ export function useUpdateMemberRoles() {
   });
 }
 
+export type GiveRoleResult = components["schemas"]["GiveRoleResultDto"];
+
+/**
+ * Give one role to several members at once (`POST /v1/members/give-role`,
+ * the Directory's bulk mode, R8Bulk). Each member is saved on its own, so the
+ * answer is one result per member, in the order asked: `given`,
+ * `already_held`, `refused` (with the reason a single save would have
+ * given) or `failed`. A partly refused batch still resolves; the caller
+ * reads the results. Refetches what a role change moves, as
+ * `useUpdateMemberRoles` does: both directory tabs, and the viewer's own
+ * permissions in case they gave themselves the role.
+ */
+export function useGiveRole() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["members", "give-role"],
+    mutationFn: async (body: {
+      role_id: string;
+      member_ids: string[];
+    }): Promise<GiveRoleResult[]> => {
+      const { data, error } = await client.POST("/v1/members/give-role", {
+        body,
+      });
+      if (error) throw error;
+      return data.results;
+    },
+    onSuccess: (results) => {
+      // Nothing written, nothing to re-read.
+      if (!results.some((result) => result.outcome === "given")) return;
+      queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
+      queryClient.invalidateQueries({ queryKey: ["alumni", chapterId] });
+      queryClient.invalidateQueries({
+        queryKey: myPermissionsQueryKey(chapterId),
+      });
+    },
+  });
+}
+
 /**
  * An officer fixes another member's name or graduation year (#4367,
  * `PATCH /v1/members/{id}/profile`). Offer it only where the profile read says

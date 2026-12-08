@@ -32,6 +32,7 @@ export * from "./chat-record-writes";
 export * from "./coming-up-tracking";
 export * from "./conversation-read-cursor";
 export * from "./desktop-downloads";
+export * from "./directory-list";
 export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";
