@@ -276,45 +276,40 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
         }
       />
       {list.rows.length > 0 ? (
-        <div
-          role="list"
-          className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:bg-raised"
-        >
-          {list.rows.map(({ suggestion, source }) => (
-            <div
-              key={suggestion.id}
-              role="listitem"
-              className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:border-t fr:border-line fr:py-2 fr:pr-2 fr:pl-control-inset fr:first:border-t-0"
-            >
-              <div className="fr:min-w-0 fr:flex-1">
-                <div className="fr:text-body fr:break-words fr:text-text">
-                  {suggestion.text}
-                </div>
-                {source ? (
-                  <div className="fr:text-meta fr:text-text-muted">{source}</div>
-                ) : null}
-              </div>
-              <Button
-                size="small"
-                aria-label={AGENDA_WORDS.suggestAddLabel(suggestion.text)}
-                unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
-                pending={list.busy === suggestion.id}
-                disabled={list.busy !== null && list.busy !== suggestion.id}
-                onClick={() => list.add(suggestion.id)}
-              >
-                {AGENDA_WORDS.suggestAdd}
-              </Button>
-              <IconButton
-                size="small"
-                label={AGENDA_WORDS.suggestDismissLabel(suggestion.text)}
-                disabled={list.busy !== null}
-                onClick={() => list.dismiss(suggestion.id)}
-              >
-                <X aria-hidden="true" />
-              </IconButton>
-            </div>
-          ))}
-        </div>
+        <Sortable
+          label={AGENDA_WORDS.suggested}
+          movable={false}
+          gripSpace={false}
+          onMove={() => {}}
+          rows={list.rows.map(({ suggestion, source }) => ({
+            key: suggestion.id,
+            label: suggestion.text,
+            title: suggestion.text,
+            meta: source ?? undefined,
+            trailing: (
+              <>
+                <Button
+                  size="small"
+                  aria-label={AGENDA_WORDS.suggestAddLabel(suggestion.text)}
+                  unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
+                  pending={list.busy === suggestion.id}
+                  disabled={list.busy !== null && list.busy !== suggestion.id}
+                  onClick={() => list.add(suggestion.id)}
+                >
+                  {AGENDA_WORDS.suggestAdd}
+                </Button>
+                <IconButton
+                  size="small"
+                  label={AGENDA_WORDS.suggestDismissLabel(suggestion.text)}
+                  disabled={list.busy !== null}
+                  onClick={() => list.dismiss(suggestion.id)}
+                >
+                  <X aria-hidden="true" />
+                </IconButton>
+              </>
+            ),
+          }))}
+        />
       ) : null}
       {list.writing ? (
         <p role="status" className="fr:m-0 fr:text-meta fr:text-text-muted">

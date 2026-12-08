@@ -53,6 +53,8 @@ export interface SortableRow {
   struck?: boolean;
   /** The row's menu, by its "..." and a right click. */
   menu?: readonly MenuEntry[];
+  /** At the trailing edge: the one action done most (Suggested's Add). */
+  trailing?: ReactNode;
   /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. */
   onIndent?: () => void;
   /** Ctrl/⌘ `[` on its grip. */
@@ -208,6 +210,11 @@ export function Sortable({
                   ) : null}
                 </div>
               </div>
+              {row.trailing ? (
+                <div className="fr:flex fr:shrink-0 fr:items-center fr:gap-1">
+                  {row.trailing}
+                </div>
+              ) : null}
               {row.menu && row.menu.length > 0 ? (
                 <RowMore label={row.label} entries={row.menu} />
               ) : null}

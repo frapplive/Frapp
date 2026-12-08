@@ -28,6 +28,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { EventAgenda } from "./event-agenda";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
@@ -46,7 +47,8 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
  * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
- * under the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯
+ * under the head (`event-minutes.tsx`, #7280), then the agenda
+ * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯
  * for whoever may edit them, as web's. Edit comes with the new event form
  * (3A9): the phone draws none until then.
  */
@@ -168,6 +170,8 @@ function EventScreenBody({
           />
           {page.live ? <LiveCard live={page.live} /> : null}
           <EventMinutes minutes={minutes} onOpenPart={onOpenPart} />
+          {/* Keyed by meeting, as web's: nothing half-typed carries over. */}
+          <EventAgenda key={page.event.id} page={page} />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}
