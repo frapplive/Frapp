@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { announce } from "./changes.js";
+import { announce, onAnnounce, type Change } from "./changes.js";
 import type { Db } from "./db.js";
 import { JOURNEY_END_WORD, JOURNEY_ENDS, JOURNEY_STAGE_WORD, JOURNEY_STAGES, PLAN_WORD } from "./facts.js";
 import { partOf } from "./github-copy.js";
@@ -393,6 +393,8 @@ describe("the journeys table", () => {
 
   it("is worked out again when a change names its issue, several changes together", async () => {
     const live = createLive();
+    const heard: Change[] = [];
+    onAnnounce(live, (change) => void heard.push(change));
     const keeper = keepJourneys({ db, live, log: () => {}, waitMs: 10 });
     try {
       const id = await plan(1, hoursAgo(1));
@@ -403,8 +405,13 @@ describe("the journeys table", () => {
       announce(live, ["pulls", "health"]);
       await expect.poll(() => journeyOfPlan(db, id), { timeout: 2_000 }).toMatchObject({ stage: "waiting_for_yes" });
       await queued(id, 1, "waiting");
+      // A pass that wrote a journey says so, for what reads journeys (Metrics); one that changed nothing is silent.
+      expect(heard.filter((change) => change.areas.includes("journeys"))).toHaveLength(1);
       await keeper.sweep();
       expect((await journey(id)).stage).toBe("in_line");
+      expect(heard.filter((change) => change.areas.includes("journeys"))).toHaveLength(2);
+      await keeper.sweep();
+      expect(heard.filter((change) => change.areas.includes("journeys"))).toHaveLength(2);
     } finally {
       keeper.stop();
     }

@@ -181,6 +181,74 @@ export type InboxAnswer = { href: string } | { notice: string } | { problem: str
 export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, areas: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
 export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, areas: ["cards"] };
 
+/** The Metrics page's address (#7185). Its read is the same address with `.json`. */
+export const METRICS_PATH = "/metrics";
+
+/** The periods Metrics offers, in days; the first time it opens, the middle one. */
+export const METRIC_PERIODS = [7, 14, 30] as const;
+export type MetricPeriod = (typeof METRIC_PERIODS)[number];
+export const METRIC_PERIOD_DEFAULT: MetricPeriod = 14;
+
+/** The period an address asks for, or the default for anything else. */
+export const periodOf = (asked: string | null): MetricPeriod => METRIC_PERIODS.find((days) => String(days) === asked) ?? METRIC_PERIOD_DEFAULT;
+
+/** A plan in a drop's list: its issue, and the one word for where it stands. */
+export interface MetricsPlan {
+  plan: number;
+  issue: number;
+  title: string | null;
+  word: string;
+  href: string;
+}
+
+/** Where some of a step's plans went instead of the next step: its reason, and those plans. */
+export interface MetricsDrop {
+  /** What `?drop=` names, with its step: `built.ended_without_pull:closed`. */
+  key: string;
+  word: string;
+  plans: readonly MetricsPlan[];
+}
+
+/** `GET /metrics.json`: one funnel and one usage chart for a period and an account. Every word a bar, a drop or a row says comes from the server. */
+export interface MetricsData {
+  days: MetricPeriod;
+  /** The filter's choices: each period in words ("7 days"), and every account seen in the period. */
+  periods: readonly { days: MetricPeriod; words: string }[];
+  account: string | null;
+  accounts: readonly string[];
+  /** The funnel, Plans to Merged; empty when no plan was posted in the period. Each step's drops are the plans that got no further. */
+  steps: readonly { key: string; word: string; count: number; drops: readonly MetricsDrop[] }[];
+  /** Hours at work and starts by day, one series per account; no series when nothing ran. */
+  usage: {
+    series: readonly string[];
+    points: readonly { label: string; hours: Readonly<Record<string, number>>; starts: Readonly<Record<string, number>> }[];
+  };
+}
+
+/** Metrics' address for a period, an account and an open drop, without the parts that are the default. */
+export function metricsHref({ days = METRIC_PERIOD_DEFAULT, account = null, drop = null, show = null }: { days?: number; account?: string | null; drop?: string | null; show?: string | null }): string {
+  const query = new URLSearchParams();
+  if (days !== METRIC_PERIOD_DEFAULT) query.set("days", String(days));
+  if (account) query.set("account", account);
+  if (show) query.set("show", show);
+  if (drop) query.set("drop", drop);
+  const search = query.toString();
+  return search ? `${METRICS_PATH}?${search}` : METRICS_PATH;
+}
+
+/**
+ * Metrics' read for an address: its period and account. A drop and the chart's tab are drawn from the same answer, so
+ * they are not in it. The funnel changes when a journey is written (src/journeys.ts announces "journeys" once it has
+ * caught up with a plan, card or pull request), and the usage chart when an agent starts or calls ("agents").
+ */
+export function metricsRead(search: URLSearchParams): Read {
+  const days = periodOf(search.get("days"));
+  const account = (search.get("account") ?? "").trim().slice(0, 100);
+  const query = new URLSearchParams({ days: String(days) });
+  if (account) query.set("account", account);
+  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, areas: ["journeys", "agents"] };
+}
+
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const findKind = (asked: string | null): FindKind => FIND_KINDS.find((kind) => kind === asked) ?? "all";
@@ -202,7 +270,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue" | "inbox" | "answered";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -222,6 +290,11 @@ export const ROUTES: readonly MovedRoute[] = [
     id: "queue",
     path: QUEUE_PATH,
     read: () => QUEUE_READ,
+  },
+  {
+    id: "metrics",
+    path: METRICS_PATH,
+    read: metricsRead,
   },
   {
     id: "inbox",
