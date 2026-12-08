@@ -12,6 +12,7 @@ import type { components } from "@repo/api-sdk/types";
 import {
   isChatMessageFlag,
   isDecodableThumbhash,
+  keptVideoSeconds,
   type ChatMessageFlag,
   videoEmbedOf,
   type VideoEmbed,
@@ -332,6 +333,13 @@ export interface ChatMessage {
    * the server stamped it (and on any import), which then draws as it did.
    */
   attachment_photos?: readonly AttachmentPhoto[];
+  /**
+   * Each video's display geometry and length, from
+   * `metadata.attachment_videos` (#3478), so a reader can draw each video's
+   * tile before the attachments read returns. A video is never an
+   * `attachment_photos` entry. `undefined` on a message with no video.
+   */
+  attachment_videos?: readonly AttachmentVideo[];
   /**
    * The GIF this message is (#4631), from `metadata.gif`, which only the
    * server writes, after holding its URL to the GIF provider's media host.
@@ -793,6 +801,7 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
     client_message_id: clientId,
     attachment_count: attachmentCount(row.metadata),
     ...attachmentPhotosField(row.metadata),
+    ...attachmentVideosField(row.metadata),
     ...gifField(row.metadata),
     mentions: mentionIds(row.mentions),
     thread_root_id: row.thread_root_id ?? null,
@@ -855,6 +864,9 @@ export function toRawRow(message: ChatMessage): RawChatMessage {
       attachment_count: message.attachment_count,
       ...(message.attachment_photos
         ? { attachment_photos: message.attachment_photos }
+        : {}),
+      ...(message.attachment_videos
+        ? { attachment_videos: message.attachment_videos }
         : {}),
       ...(message.gif ? { gif: message.gif } : {}),
     },
@@ -932,30 +944,75 @@ function photoEdge(value: unknown): number | null {
 function attachmentPhotosField(metadata: unknown): {
   attachment_photos?: AttachmentPhoto[];
 } {
-  if (!metadata || typeof metadata !== "object") return {};
-  const raw = (metadata as Record<string, unknown>)["attachment_photos"];
+  const photos = geometryEntries(metadata, "attachment_photos", photoGeometry);
+  return photos ? { attachment_photos: photos } : {};
+}
+
+/**
+ * One video's display geometry and length on a message
+ * (`metadata.attachment_videos`, #3478).
+ */
+export interface AttachmentVideo extends AttachmentPhoto {
+  /** Whole seconds, as the sender declared it; `null` when not recorded. */
+  seconds: number | null;
+}
+
+/**
+ * Reads `metadata.attachment_videos` the way {@link attachmentPhotosField}
+ * reads the photos: absent or malformed is no field, and each entry gets the
+ * API's own checks, with a length the API would not keep dropped
+ * (`keptVideoSeconds` in `@repo/validation`).
+ */
+function attachmentVideosField(metadata: unknown): {
+  attachment_videos?: AttachmentVideo[];
+} {
+  const videos = geometryEntries(metadata, "attachment_videos", (entry) => {
+    return {
+      ...photoGeometry(entry),
+      seconds: keptVideoSeconds(entry.seconds),
+    };
+  });
+  return videos ? { attachment_videos: videos } : {};
+}
+
+function photoGeometry(entry: Record<string, unknown>): AttachmentPhoto {
+  const { width, height, thumbhash } = entry;
+  const w = photoEdge(width);
+  const h = photoEdge(height);
+  const sized = w !== null && h !== null;
+  return {
+    width: sized ? w : null,
+    height: sized ? h : null,
+    thumbhash: isDecodableThumbhash(thumbhash) ? thumbhash : null,
+  };
+}
+
+/**
+ * A per-attachment list under `key`, or `null` when it is absent or one this
+ * can't trust: not a list, longer than `attachment_count`, a count past the
+ * API's 10, or holding an entry that is not an object.
+ */
+function geometryEntries<T>(
+  metadata: unknown,
+  key: string,
+  read: (entry: Record<string, unknown>) => T,
+): T[] | null {
+  if (!metadata || typeof metadata !== "object") return null;
+  const raw = (metadata as Record<string, unknown>)[key];
   const count = attachmentCount(metadata);
   if (
     !Array.isArray(raw) ||
     raw.length > count ||
     count > MAX_ATTACHMENTS_PER_MESSAGE
   ) {
-    return {};
+    return null;
   }
-  const photos: AttachmentPhoto[] = [];
+  const entries: T[] = [];
   for (const entry of raw) {
-    if (!entry || typeof entry !== "object") return {};
-    const { width, height, thumbhash } = entry as Record<string, unknown>;
-    const w = photoEdge(width);
-    const h = photoEdge(height);
-    const sized = w !== null && h !== null;
-    photos.push({
-      width: sized ? w : null,
-      height: sized ? h : null,
-      thumbhash: isDecodableThumbhash(thumbhash) ? thumbhash : null,
-    });
+    if (!entry || typeof entry !== "object") return null;
+    entries.push(read(entry as Record<string, unknown>));
   }
-  return { attachment_photos: photos };
+  return entries;
 }
 
 /**

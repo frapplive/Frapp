@@ -48,6 +48,7 @@ export class SupabaseChatMessageAttachmentRepository implements IChatMessageAtta
         height: row.height ?? null,
         thumbhash: row.thumbhash ?? null,
         preview_storage_path: row.preview_storage_path ?? null,
+        duration_seconds: row.duration_seconds ?? null,
         external_url: row.external_url ?? null,
       }),
     );

@@ -124,6 +124,7 @@ describe('ServiceEntryService', () => {
       deleteFiles: jest.fn().mockResolvedValue(undefined),
       listFiles: jest.fn().mockResolvedValue([]),
       listObjects: jest.fn().mockResolvedValue([]),
+      statObject: jest.fn(),
       listFolders: jest.fn().mockResolvedValue([]),
     };
 

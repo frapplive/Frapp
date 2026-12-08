@@ -231,6 +231,7 @@ describe('Chat hot path (e2e)', () => {
     deleteFile: jest.fn(),
     listFiles: jest.fn(),
     listObjects: jest.fn(),
+    statObject: jest.fn(),
     listFolders: jest.fn(),
     deleteFiles: jest.fn(),
   };

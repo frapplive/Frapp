@@ -626,9 +626,15 @@ export interface ChatMessageAttachment {
   /**
    * The smaller JPEG copy of a photo the sender uploaded next to it, always
    * `chatPreviewPathFor` of `storage_path` when set. Null when there is
-   * none: not a photo, a photo already small enough, or an older row.
+   * none: not a photo, a photo already small enough, or an older row. A
+   * video's first-frame image is stored and named the same way (#3478).
    */
   preview_storage_path: string | null;
+  /**
+   * A video's length in whole seconds, as its sender declared it (#3478): the
+   * API never opens the file. Null on every other file.
+   */
+  duration_seconds: number | null;
   /**
    * Source-system URL, reserved and **never populated by the Discord importer**.
    *

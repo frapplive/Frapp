@@ -108,6 +108,17 @@ export async function mintChapterUpload(
 }
 
 /**
+ * The token a signed upload link carries, for Storage's resumable route,
+ * which takes the token and the object's bucket and path instead of the link
+ * (a meeting's recording, a chat video). The link itself is not passed on.
+ */
+export function uploadTokenOf(signedUrl: string): string {
+  const token = new URL(signedUrl).searchParams.get('token');
+  if (!token) throw new Error('Signed upload link carries no token');
+  return token;
+}
+
+/**
  * The object key a chapter file is stored under: a fresh id under `prefix`
  * (trailing slash included), then the file's name made safe for a key. Every
  * upload URL above mints through this, and so does a Google Drive copy, which

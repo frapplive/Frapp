@@ -1,3 +1,5 @@
+import { isAllowedUploadMime } from "@repo/validation";
+
 /**
  * Which chat attachments draw as an image, for both clients (#2874).
  *
@@ -39,6 +41,23 @@ function baseType(contentType: string | null): string | null {
 export function isViewableImage(contentType: string | null): boolean {
   const base = baseType(contentType);
   return base !== null && VIEWABLE_IMAGE_EXTENSIONS.has(base);
+}
+
+/**
+ * True when an attachment's declared content type is a video a client plays
+ * in place (#3478): exactly what live chat accepts, the `video` upload kind,
+ * read from `@repo/validation` so the two can't drift. An imported archive
+ * also carries `avi` and `mkv`, which no browser and neither phone plays, so
+ * those stay file rows.
+ *
+ * A rendering choice, as {@link isViewableImage} is, and under the same rule:
+ * the type is the sender's word, so a client hands the URL only to a video
+ * element, which never runs a response as a document, and falls back to the
+ * file row when the element can't decode what it was given.
+ */
+export function isPlayableVideo(contentType: string | null): boolean {
+  const base = baseType(contentType);
+  return base !== null && isAllowedUploadMime("video", base);
 }
 
 /**
