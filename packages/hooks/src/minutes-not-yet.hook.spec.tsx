@@ -5,7 +5,7 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT } from "@repo/validation";
-import { useMinutesNotYet } from "./minutes-not-yet";
+import { useMinutesNotYet, useMinutesStartCard } from "./minutes-not-yet";
 
 const state = vi.hoisted(() => ({
   on: true,
@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   taking: [] as unknown[] | undefined,
   live: [] as unknown[] | undefined,
   request: null as Record<string, unknown> | null | undefined,
+  recording: null as Record<string, unknown> | null,
   mutate: vi.fn(),
 }));
 
@@ -45,6 +46,10 @@ vi.mock("./use-minutes-request", () => ({
     query(options.enabled === false ? undefined : state.request),
   useRequestMinutes: () => ({ isPending: false, mutateAsync: state.mutate }),
 }));
+vi.mock("./start-minutes", () => ({
+  MinutesStartError: class extends Error {},
+  useStartMinutes: () => ({ start: vi.fn(), isPending: false }),
+}));
 vi.mock("./use-meetings", () => ({
   useMeetings: () => query(state.list, state.listError),
   useMeeting: (id: string | null) => query(id ? state.meeting : undefined),
@@ -54,6 +59,7 @@ vi.mock("./use-meetings", () => ({
   useLiveMeetingRecordings: (options: { enabled?: boolean }) =>
     query(options.enabled === false ? undefined : state.live),
   useMeetingNotes: () => query(undefined),
+  useMeetingRecording: () => query(state.recording),
   useAddMeetingNoteTaker: () => ({ mutateAsync: vi.fn() }),
   useRequestMeetingDraft: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useSaveMeetingNotes: () => ({ mutateAsync: vi.fn() }),
@@ -72,6 +78,7 @@ beforeEach(() => {
   state.live = [];
   state.request = null;
   state.mutate = vi.fn();
+  state.recording = null;
 });
 
 describe("useMinutesNotYet", () => {
@@ -161,5 +168,27 @@ describe("useMinutesNotYet", () => {
   it("is hidden for a member with nothing to ask for", () => {
     state.permissions = [];
     expect(status()).toEqual({ status: "hidden" });
+  });
+});
+
+describe("useMinutesStartCard", () => {
+  const card = () =>
+    renderHook(() =>
+      useMinutesStartCard({
+        eventId: "e1",
+        eventName: "Chapter",
+        eventStart: "2026-11-29T23:48:00Z",
+        meetingId: "m1",
+        role: "author",
+      }),
+    ).result.current;
+
+  it("keeps Draft the minutes grey with no notes and no recording", () => {
+    expect(card().canDraft).toBe(false);
+  });
+
+  it("drafts from a recording that is written out, with no notes typed", () => {
+    state.recording = { status: "ready", transcript: "Elias: Next is crews." };
+    expect(card().canDraft).toBe(true);
   });
 });

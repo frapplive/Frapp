@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BulletBox } from "../ui/bullet-box";
 import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
@@ -11,8 +12,8 @@ import type { GallerySection } from "./gallery-sections";
 import { Sample, Samples } from "./gallery-kit";
 
 /**
- * The gallery's field set and pickers (#6445): text, area, search, date and
- * time, and the Picker. No native date, time or select anywhere.
+ * The gallery's field set and pickers (#6445): text, area, search, the
+ * bullet box (#7288), date and time, and the Picker. No native date, time or select anywhere.
  */
 const ROLES = [
   "President",
@@ -35,6 +36,9 @@ function Fields() {
   const [phoneLeft, setPhoneLeft] = useState(false);
   const [bio, setBio] = useState(
     "Sophomore from Rochester. I play intramural soccer and help run the recruitment dinners.",
+  );
+  const [points, setPoints] = useState(
+    "Formal moves to Saturday, February 20.\nKitchen crews go from two people to three in the spring.",
   );
   const [query, setQuery] = useState("");
   const [typed, setTyped] = useState("de");
@@ -78,6 +82,9 @@ function Fields() {
         <Field label="Bio">
           <TextArea value={bio} onChange={(event) => setBio(event.target.value)} />
         </Field>
+      </Sample>
+      <Sample stack label="BulletBox: Enter splits a line, Backspace at its start joins it up">
+        <BulletBox label="In short" value={points} onChange={setPoints} />
       </Sample>
       <div className="fr:grid fr:grid-cols-2 fr:gap-5">
         <Sample stack label="SearchField: empty">

@@ -393,6 +393,12 @@ export const EVENT_LINK_PARAM = "event";
 export function eventWebHref(eventId: string): string {
   return `${EVENT_LINK_PATH}?${EVENT_LINK_PARAM}=${encodeURIComponent(eventId)}`;
 }
+/** Minutes open in the new look's one-page editor in Calendar's place (#7288). */
+export const MINUTES_EDITOR_PARAM = "minutes";
+/** `/events?minutes=<id>`: those minutes in the one-page editor. */
+export function minutesEditorWebHref(meetingId: string): string {
+  return `${EVENT_LINK_PATH}?${MINUTES_EDITOR_PARAM}=${encodeURIComponent(meetingId)}`;
+}
 /** `/meetings/<id>` is that meeting's minutes on the web. */
 export const MINUTES_LINK_PATH_PREFIX = "/meetings/";
 

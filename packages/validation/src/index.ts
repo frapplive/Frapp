@@ -217,12 +217,13 @@ export * from "./minutes-edit";
 export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";
+// A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
+export * from "./minutes-not-yet";
 // A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
 export * from "./minutes-parts";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
-export * from "./minutes-not-yet";
 // Which tab of a posted meeting's page each part of its minutes sits in (#6452).
 export * from "./minutes-tabs";
 export * from "./minutes-tell";

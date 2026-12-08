@@ -44,11 +44,19 @@ export const MINUTES_NOT_YET_COPY = {
   open: "Open",
   /** A note-taker someone else added, on their own notes. */
   takingNotesFor: (author: string) => `Notes for ${author}'s minutes`,
+  /** The row's place while its reads answer, for a screen reader. */
+  loading: "Loading the minutes",
+  /** A drafting step's state, for a screen reader. */
+  stepDone: "Done",
+  stepNow: "Under way",
+  stepNext: "Next",
 } as const;
 
 /** The one-page editor's words (3B6). */
 export const MINUTES_PAGE_EDITOR_COPY = {
   draftBadge: "Draft · Only you can see it",
+  /** The head's type line, "Chapter meeting"; an Other type's own name stands alone. */
+  typeLine: (type: string) => `${type} meeting`,
   /** The phone's bar, under Draft. */
   draftShort: "Draft",
   savedAt: (time: string) => `Saved at ${time}`,
@@ -59,6 +67,9 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   save: "Save",
   cancel: "Cancel",
   writtenByYou: "Written by you",
+  writtenBy: (name: string) => `Written by ${name}`,
+  /** Who posted them, when it was the reader: "Minutes posted by you at 10:05 PM". */
+  you: "you",
   editedAt: (time: string) => `Edited at ${time}`,
   inShort: "In short",
   inShortPlaceholder: "A line every member reads first",
@@ -72,12 +83,18 @@ export const MINUTES_PAGE_EDITOR_COPY = {
   removeTask: (n: number) => `Remove task ${n}`,
   nobody: "Nobody",
   noDate: "No date",
+  /** A task's pickers and a decision's count, for a screen reader. */
+  who: "Who",
+  due: "Due",
+  vote: "Vote count",
   /** A decision with no count, in its vote picker (others read `minutesVoteOutcome`). */
   noCount: "No count",
   tabled: "Tabled",
   announcements: "Announcements",
   discussion: "Discussion",
   add: "Add",
+  /** An empty section's Add, for a screen reader: "Add to Tabled". */
+  addTo: (section: string) => `Add to ${section}`,
   tabledPlaceholder: "What was put off",
   removeTabled: (n: number) => `Remove tabled item ${n}`,
   announcementsPlaceholder: "One announcement a line",

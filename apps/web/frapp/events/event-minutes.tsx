@@ -10,6 +10,7 @@ import {
 } from "@repo/validation";
 import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { ErrorCard } from "../ui/states";
+import { MinutesNotYet, type MinutesEvent } from "./minutes-not-yet";
 import { MinutesTabs } from "./minutes-tabs";
 
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
@@ -24,10 +25,16 @@ const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
  * (`&tab=notes`, replaced as it moves) so Back and a shared link keep it,
  * and a Notes row pushes its part (`&part=announcements`), which
  * `events-place.tsx` opens on its own page (3B4). Every other state of the
- * minutes (none yet, a draft, being written) draws nothing here until 3B5
- * (#7281) gives it its row.
+ * minutes (none yet, a draft, being written) is the row or the start card
+ * `minutes-not-yet.tsx` draws (3B5, #7281).
  */
-export function EventMinutes({ minutes }: { minutes: EventMinutesData }) {
+export function EventMinutes({
+  minutes,
+  event,
+}: {
+  minutes: EventMinutesData;
+  event: MinutesEvent;
+}) {
   const params = useSearchParams();
   if (minutes.status === "error") {
     return (
@@ -39,7 +46,7 @@ export function EventMinutes({ minutes }: { minutes: EventMinutesData }) {
       />
     );
   }
-  if (minutes.status !== "posted") return null;
+  if (minutes.status !== "posted") return <MinutesNotYet event={event} />;
   const tab = minutesTabFromAddress(params.get(TAB_PARAM), minutes.tabs);
   if (!tab) return null;
   return (

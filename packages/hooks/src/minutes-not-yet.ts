@@ -32,6 +32,7 @@ import {
   useMeetingDraft,
   useMeetingNoteTaking,
   useMeetingNotes,
+  useMeetingRecording,
   useMeetings,
   useRequestMeetingDraft,
 } from "./use-meetings";
@@ -245,6 +246,13 @@ export function useMinutesStartCard({
   const notesRead = useMeetingNotes(givenId);
   const draftRead = useMeetingDraft(meetingId, { enabled: role === "author" });
   const meetingRead = useMeeting(role === "author" ? meetingId : null);
+  // An uploaded recording, written out, is enough to draft from with no
+  // notes typed (`minutesDraftSource`: "the recording").
+  const recordingRead = useMeetingRecording(meetingId, {
+    enabled: role === "author",
+  });
+  const recordingReady =
+    recordingRead.data?.status === "ready" && !!recordingRead.data.transcript;
   const initial = notesRead.data?.mine.notes ?? draftRead.data?.notes ?? "";
   const autosave = useNotesAutosave(meetingId, initial);
   const [seeded, setSeeded] = useState(!givenId);
@@ -310,13 +318,13 @@ export function useMinutesStartCard({
     },
     canDraft:
       role === "author" &&
-      autosave.text.trim().length > 0 &&
+      (autosave.text.trim().length > 0 || recordingReady) &&
       draftState?.blocked !== "chapter_off" &&
       !drafting,
     drafting,
     draft: async () => {
       const text = autosave.text.trim();
-      if (!text) {
+      if (!text && !recordingReady) {
         setProblem(MEETING_NOTES_COPY.empty);
         return;
       }
@@ -337,7 +345,7 @@ export function useMinutesStartCard({
         await requestDraft.mutateAsync({
           id,
           body: {
-            notes: text,
+            ...(text ? { notes: text } : {}),
             expected_updated_at: fresh.updated_at,
             meeting_date: meetingLocalDay(eventStart),
           },
