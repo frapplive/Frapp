@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  transcriptTurns,
   MAX_MEETING_RECORDING_BYTES,
   MAX_MEETING_RECORDING_SECONDS,
   MEETING_RECORDER_COPY,
@@ -9,10 +8,6 @@ import {
   MEETING_RECORDER_KEEP_DAYS,
   MEETING_RECORDER_NOTICE,
   MEETING_RECORDER_STOP_FREE_BYTES,
-  meetingRecorderBytes,
-  meetingRecorderClock,
-  meetingRecorderSeconds,
-  meetingRecorderSpaceNeeded,
   MEETING_RECORDING_ACCEPT,
   MEETING_RECORDING_FAILURES,
   MEETING_RECORDING_FAILURE_COPY,
@@ -21,9 +16,16 @@ import {
   MEETING_RECORDING_NOTIFICATION,
   formatMeetingTranscript,
   isMeetingRecordingFailure,
+  meetingRecorderBytes,
+  meetingRecorderClock,
+  meetingRecorderSeconds,
+  meetingRecorderSpaceNeeded,
   meetingRecordingExtension,
   meetingRecordingLengthLabel,
   meetingRecordingMimeType,
+  recordingLengthInWords,
+  recordingSpeakersLabel,
+  transcriptTurns,
 } from "./meeting-recording";
 import { MEETING_NOTES_MAX_LENGTH } from "./meeting-draft";
 
@@ -260,5 +262,18 @@ describe("transcriptTurns", () => {
       { speaker: null, text: "Applause" },
       { speaker: "Speaker 2", text: "Dues: $40." },
     ]);
+  });
+});
+
+describe("a recording's length and speakers, inside a sentence", () => {
+  it("writes the length in lower case", () => {
+    expect(recordingLengthInWords(72 * 60)).toBe("1 hour 12 minutes");
+  });
+
+  it("counts the speakers, or says nothing when none were counted", () => {
+    expect(recordingSpeakersLabel(null)).toBe("");
+    expect(recordingSpeakersLabel(0)).toBe("");
+    expect(recordingSpeakersLabel(1)).toBe(", one speaker");
+    expect(recordingSpeakersLabel(4)).toBe(", 4 speakers");
   });
 });

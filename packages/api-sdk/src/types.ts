@@ -5951,23 +5951,6 @@ export interface paths {
         patch: operations["ChapterDocumentController_updateType_v1"];
         trace?: never;
     };
-    "/v1/documents/previews": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Inline preview links for up to 100 documents at once */
-        get: operations["ChapterDocumentController_previewUrls_v1"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/v1/documents/folders": {
         parameters: {
             query?: never;
@@ -6809,6 +6792,26 @@ export interface paths {
          * @description Idempotent. `spec/behavior/activity.md` § Snooze.
          */
         delete: operations["ActivityController_unsnooze_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/activity/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the sign-up links posted in one channel
+         * @description A channel’s own Links list (#5809, `spec/behavior/activity.md` § Links): every sign-up link still showing in the channel, newest first, at most 100, with no 30-day window (the index holds messages from about 2026-10-12 on). Unlike Activity’s `links`, it keeps the caller’s own links, the ones they marked Done or Hidden (with `state`), and links in a channel an officer left out of Activity. It leaves out links an officer removed and links from members the caller blocked. `unread` is always false and `snoozed_until` always null here: those are Activity’s, so a client takes a row’s dot from `GET /v1/activity`. 404 for a channel the caller can’t read, as for one that doesn’t exist.
+         */
+        get: operations["ActivityController_listChannelLinks_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -7845,7 +7848,7 @@ export interface paths {
         put?: never;
         /**
          * Propose fields for one of the caller's drafts from its redacted text
-         * @description Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB, or a draft already marked `unreadable`, answers `unreadable` without its file being read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.
+         * @description Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB answers `unreadable` without being downloaded. A draft is answered once: one an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.
          */
         post: operations["BackworkFillController_fill_v1"];
         delete?: never;
@@ -8880,7 +8883,7 @@ export interface components {
             /** @description Process uptime in seconds */
             uptime: number;
             /**
-             * @description Deployed git SHA from RENDER_GIT_COMMIT: Render sets it on a git-backed service, and the image build stamps it on an image-backed one. Omitted when unset so local and CI do not invent a SHA.
+             * @description Deployed git SHA from DEPLOYED_GIT_COMMIT: the deploy job stamps it into the image and sets it on each Cloud Run revision. Omitted when unset so local and CI do not invent a SHA.
              * @example 0ca478e9105105ff7013834615eee81499813d0e
              */
             commit?: string;
@@ -8932,6 +8935,10 @@ export interface components {
         UpdateUserDto: {
             /** @description The member's name as their chapters see it. Trimmed; it may not be blank. */
             display_name?: string;
+            /** @description First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename. */
+            first_name?: string;
+            /** @description Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does. */
+            last_name?: string | null;
             /** @description An empty string clears it. */
             bio?: string;
             graduation_year?: number | null;
@@ -9154,6 +9161,8 @@ export interface components {
             needs_president?: boolean;
             /** @description Signed URL for the chapter logo, or null when none is set or signing failed. Computed, not a column. */
             logo_url: string | null;
+            /** @description The chapter's organization as the national directory names it (`chapter_directory.org_name`), or null for a chapter not created from the directory or when the lookup failed. Keys the organization's colors in the accent pickers, which the chapter's own name stops doing once it is renamed (#3372). Computed, not a column. */
+            org_name: string | null;
         };
         UpdateChapterDto: {
             /** @description The chapter's name. Trimmed; at least 3 characters. Omit it to leave it as stored. */
@@ -11035,6 +11044,10 @@ export interface components {
             updated_at: string;
             display_name: string;
             avatar_url: string | null;
+            /** @description First name (2026-12-07): everything but the last word of `display_name` unless the member set it. */
+            first_name: string | null;
+            /** @description Last name (2026-12-07): the last word of `display_name` unless the member set it; null for a one-word name. */
+            last_name: string | null;
             bio: string | null;
             graduation_year: number | null;
             major: string | null;
@@ -11538,6 +11551,8 @@ export interface components {
             check_in_zone_name: string | null;
             /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
             check_in_opens_minutes: number;
+            /** @description The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none. */
+            client_message_id?: string | null;
             /**
              * Format: uuid
              * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
@@ -11612,6 +11627,8 @@ export interface components {
             check_in_zone_name: string | null;
             /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
             check_in_opens_minutes: number;
+            /** @description The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none. */
+            client_message_id?: string | null;
             /**
              * Format: uuid
              * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
@@ -11702,7 +11719,7 @@ export interface components {
             event_type_id?: string | null;
             /** @description When set with `client_message_id`, posts an interactive event card to this chat channel after the event is created (the `/event` slash command). Omit for dashboard creates. Rejected with a 400 when the event keeps anyone out (`others_invited` false, including its default when `required_role_ids` is non-empty, or a non-empty `excluded_role_ids`), on this key or `client_message_id` alone — the card is broadcast to every reader of the channel, so a create cannot both limit its audience and post one. (`PATCH` can still limit the audience of an event whose card already posted; that card is left as-is.) */
             channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. */
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one. */
             client_message_id?: string;
         };
         CreateEventResponseDto: {
@@ -11766,6 +11783,8 @@ export interface components {
             check_in_zone_name: string | null;
             /** @description Minutes before start_time that check-in opens; it closes 15 minutes after end_time. */
             check_in_opens_minutes: number;
+            /** @description The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none. */
+            client_message_id?: string | null;
             /**
              * Format: uuid
              * @description The chapter's event type this was made as, or null. Cleared when the type is deleted.
@@ -12662,6 +12681,8 @@ export interface components {
             duration_minutes: number;
             description: string;
             proof_path: string | null;
+            /** @description The idempotency key of the `POST /v1/service-entries` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none. */
+            client_message_id?: string | null;
             /** @enum {string} */
             status: "PENDING" | "APPROVED" | "REJECTED";
             /** Format: uuid */
@@ -12711,7 +12732,7 @@ export interface components {
             proof_path?: string;
             /** @description When set with `client_message_id`, posts a read-only hours card to this chat channel after the entry is created (the `/hours log` slash command). Omit for dashboard creates. The one-liner cannot attach proof (the Service hours form in the chat composer can) — when `wf_hours_receipt` is on, this route still 400s without `proof_path`. */
             channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Not a server-side dedupe key for the entry: a replay without `proof_path` creates a duplicate entry (one with it returns the entry already saved, see `proof_path`). The card itself is deduplicated on it. */
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the entry, it answers with the entry already made and writes nothing new, posting no chat card again (`card_posted` absent); on an entry another member made it answers `409`. A retry after a lost answer must reuse it; a new entry needs a new one. A resend with `proof_path` and no key is still matched on the path (see `proof_path`). */
             client_message_id?: string;
         };
         CreateServiceEntryResponseDto: {
@@ -12726,6 +12747,8 @@ export interface components {
             duration_minutes: number;
             description: string;
             proof_path: string | null;
+            /** @description The idempotency key of the `POST /v1/service-entries` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none. */
+            client_message_id?: string | null;
             /** @enum {string} */
             status: "PENDING" | "APPROVED" | "REJECTED";
             /** Format: uuid */
@@ -12926,7 +12949,7 @@ export interface components {
             recurrence_rule?: string;
             /** @description When set with `client_message_id`, posts an interactive task card to this chat channel after the task is created (the `/task` slash command). Omit for dashboard creates. */
             channel_id?: string;
-            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. */
+            /** @description Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the task, it answers with the task already made and writes nothing new, posting no chat card again (`card_posted` absent); on a task another member made it answers `409`. A retry after a lost answer must reuse it; a new task needs a new one. A task for everyone refuses it. */
             client_message_id?: string;
         };
         TaskPhotoDto: {
@@ -13027,6 +13050,8 @@ export interface components {
             attachments: components["schemas"]["FrappLinkDto"][];
             /** @description A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee. */
             fixed_deadline: boolean;
+            /** @description The idempotency key of the `POST /v1/tasks` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none. */
+            client_message_id?: string | null;
             /** @description Counted chat reminders (#6485): each `+` mention of the task that pinged its assignee, at most one per sender per hour. Every task read carries it; shown as "Reminded N times", hidden at 0. */
             reminder_count?: number;
             /** Format: date-time */
@@ -13575,6 +13600,12 @@ export interface components {
             roles: {
                 [key: string]: "required" | "optional" | "not_invited";
             };
+            /** @description On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`. */
+            calendarOnly?: boolean;
+            /** @description Members named one by one (#6304), by user id, with their own answer, which beats every role's. Absent reads as none. */
+            people?: {
+                [key: string]: "required" | "optional" | "not_invited";
+            };
         };
         NewEventSuggestionDto: {
             name: string;
@@ -13605,6 +13636,23 @@ export interface components {
             attendance_from: components["schemas"]["NewEventPointsFromDto"] | null;
             /** @description The repeat the series is made with (the `recurrence_rule` format of `POST /v1/events`), or null for one event. */
             recurrence_rule: string | null;
+            /**
+             * @description How it happens (#6099): `timed`, `all_day` or `time_tbd`, as `POST /v1/events` takes it. A dated one's `start_time` and `end_time` are the midnights around its days in `time_zone`; draw `start_date` and `end_date`. `timed` on a card made before it.
+             * @enum {string}
+             */
+            timing: "timed" | "all_day" | "time_tbd";
+            /** @description A dated event's first day, YYYY-MM-DD. Null when timed. */
+            start_date: string | null;
+            /** @description A dated event's last day, YYYY-MM-DD (its first for one day). Null when timed. */
+            end_date: string | null;
+            /** @description The source hedged: it might not happen. */
+            is_tentative: boolean;
+            /** @description On the calendar only: nobody attends and it is worth no points. `attendance.calendarOnly` agrees. */
+            calendar_only: boolean;
+            /** @description A timed event whose end nobody gave: `end_time` is an hour after the start, and the card says the end was not given. */
+            end_guessed: boolean;
+            /** @description The IANA zone a dated event's days are midnights in: the asking member's. Null on a card made before #6099. */
+            time_zone: string | null;
         };
         AiSuggestionDto: {
             /** Format: uuid */
@@ -15154,11 +15202,6 @@ export interface components {
             /** @description New display position */
             sort_order?: number;
         };
-        DocumentPreviewUrlDto: {
-            id: string;
-            /** @description Inline signed URL, valid for an hour */
-            url: string;
-        };
         DocumentFolderDto: {
             id: string;
             chapter_id: string;
@@ -16363,6 +16406,59 @@ export interface components {
              */
             until: string;
         };
+        ChannelLinkDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The link as posted. Opens outside Frapp. */
+            url: string;
+            /**
+             * @description The link’s host, lower-cased and without `www.`.
+             * @example docs.google.com
+             */
+            host: string;
+            /**
+             * @description The linked page’s own name (a form’s or sheet’s title), read in the background after the link was posted. Null when the page had none worth showing (a private file’s sign-in page, or a page that names only the product) or has not been read yet: title the row by its kind instead.
+             * @example 5K volunteer shifts
+             */
+            title: string | null;
+            /**
+             * Format: uuid
+             * @description The chat message it was posted in, for “Open in chat”.
+             */
+            message_id: string;
+            /**
+             * Format: uuid
+             * @description Set when the message is a thread reply, which the channel’s timeline doesn’t show: “Open in chat” opens this thread.
+             */
+            thread_root_id: string | null;
+            /** Format: uuid */
+            channel_id: string;
+            /** @description The channel’s name. A direct message’s is server-generated, so label those from `channel_type`. */
+            channel_name: string;
+            /** @enum {string} */
+            channel_type: "PUBLIC" | "PRIVATE" | "ROLE_GATED" | "DM" | "GROUP_DM";
+            /**
+             * Format: uuid
+             * @description Null for an imported author with no Frapp account.
+             */
+            posted_by: string | null;
+            /** @description Empty when the poster cannot be resolved. */
+            posted_by_name: string;
+            /** Format: date-time */
+            posted_at: string;
+            /** @description Whether the caller hasn’t opened it from Activity since it was posted (`POST /v1/activity/reads`). Always false while `unread_since` is null. */
+            unread: boolean;
+            /**
+             * Format: date-time
+             * @description Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`.
+             */
+            snoozed_until: string | null;
+            /**
+             * @description The caller’s Done or Hide on it (`PUT /v1/activity/links/{id}/state`); null when they marked neither. Such a link is still listed here, marked, though it has left their Activity.
+             * @enum {string|null}
+             */
+            state: "done" | "hidden" | null;
+        };
         SetActivityLinkStateDto: {
             /**
              * @description `done`: the caller filled it in. `hidden`: not chapter business for them. Either takes it off their own list only.
@@ -16894,7 +16990,7 @@ export interface components {
             /** @description True when the build named in X-Client-Version is below this deployment's minimum for its platform. The app then shows a blocking update screen. False whenever the header is missing, malformed, or names an unknown platform, and whenever no minimum is set. */
             update_required: boolean;
             /**
-             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform.
+             * @description Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.
              * @example https://apps.apple.com/app/id6812025642
              */
             update_url: string | null;
@@ -17041,8 +17137,10 @@ export interface components {
             history?: components["schemas"]["AskHistoryTurnDto"][];
             /** @description True when the client can show a proposal card. Then, for a caller who also holds `ai:act` and `members:view`, words that ask for something to be done end the stream with a `proposal` event in place of `done`. Nothing is changed by it: the card is confirmed with `POST /v1/ai/suggestions/{id}/accept`. */
             actions?: boolean;
-            /** @description True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or up to five cards. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer. */
+            /** @description True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or cards alone: up to five, or up to `ASK_PROPOSALS_MAX` (ten) with `card_shapes`. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer. */
             answer_cards?: boolean;
+            /** @description True when the client, with `answer_cards`, draws up to ten cards and the event shapes of #6099 on an event card (`timing`, `start_date`, `end_date`, `is_tentative`, `calendar_only`, `end_guessed`). Without it a turn comes with at most five cards, which is all a build from before it parses, and every event card is timed. */
+            card_shapes?: boolean;
             /**
              * @description Where the member asked from: Ask’s own screen (`ask`, the default), or `@Frapp` typed in a chat composer and answered to the asker alone (`chat_private`). It is counted and changes nothing about the answer. A question from `chat_private` is never kept in the beta diagnostics window, whatever `saved_notice_shown` says, because a channel shows no notice. No door writes to a channel: this route never posts a message.
              * @enum {string}
@@ -17299,11 +17397,11 @@ export interface components {
         };
         BackworkDraftFillResponseDto: {
             /**
-             * @description `filled`: fields were set. `nothing_found`: the file was read and nothing new could be told. `unreadable`: too little text to read (likely a scan) or too large to open. The rest leave the draft unchanged: `not_redacted` (uploaded as-is, so its file is never read), `not_checked` (saved without its pages being looked at, so it waits for the uploader to check it), `refused` (the provider declined), `unavailable` (a spend cap, `reason` says which), `invalid_output` (try again).
+             * @description `filled`: fields were set. `nothing_found`: the file was read and nothing new could be told. `unreadable`: too little text to read (likely a scan) or too large to open. A draft an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. The rest leave the draft unchanged: `not_redacted` (uploaded as-is, so its file is never read), `not_checked` (saved without its pages being looked at, so it waits for the uploader to check it), `refused` (the provider declined), `unavailable` (a spend cap, `reason` says which), `invalid_output` (try again).
              * @enum {string}
              */
             status: "filled" | "nothing_found" | "unreadable" | "not_redacted" | "not_checked" | "refused" | "unavailable" | "invalid_output";
-            /** @description The fields this fill set. Absent when the draft is unchanged. */
+            /** @description The fields this fill set: empty when an earlier fill had already answered the draft. Absent when the draft is unchanged. */
             filled?: string[];
             /** @description The draft as it now stands. `draft_fields.ai_filled` lists the fields an AI fill set that nobody has edited since. */
             draft?: {
@@ -31600,37 +31698,6 @@ export interface operations {
             };
         };
     };
-    ChapterDocumentController_previewUrls_v1: {
-        parameters: {
-            query: {
-                /** @description Document ids, at most 100: the parameter repeated, or one comma-separated value */
-                ids: string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DocumentPreviewUrlDto"][];
-                };
-            };
-            /** @description Error */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponseDto"];
-                };
-            };
-        };
-    };
     ChapterDocumentController_listFolders_v1: {
         parameters: {
             query?: never;
@@ -33475,6 +33542,44 @@ export interface operations {
         requestBody?: never;
         responses: {
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ActivityController_listChannelLinks_v1: {
+        parameters: {
+            query: {
+                /** @description The channel whose links to list. */
+                channel_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelLinkDto"][];
+                };
+            };
+            /** @description No such channel, or one the caller can’t read. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

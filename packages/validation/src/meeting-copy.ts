@@ -625,3 +625,14 @@ export const MEETING_NOTE_TAKERS_COPY = {
   /** Why Post is dimmed on minutes with no meeting. */
   postNeedsMeeting: "Link a meeting first",
 } as const;
+
+/** Where a note-taker's save-as-you-type stands. */
+export type NotesSaveStatus = "idle" | "saving" | "saved" | "failed";
+
+/** The one line under a notes box saying whether they are saved. */
+export function notesSaveStatusLine(status: NotesSaveStatus): string | null {
+  if (status === "saving") return MEETING_NOTE_TAKERS_COPY.saving;
+  if (status === "saved") return MEETING_NOTE_TAKERS_COPY.saved;
+  if (status === "failed") return MEETING_NOTE_TAKERS_COPY.saveFailed;
+  return null;
+}

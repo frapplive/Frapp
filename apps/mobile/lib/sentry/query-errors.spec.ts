@@ -61,7 +61,7 @@ describe("mobile query-error reporting", () => {
         "react-query",
         "query",
         "channel-notification-preferences",
-        "4xx",
+        "400",
         "chapter.context.required",
         "client-contract",
       ],
@@ -69,7 +69,7 @@ describe("mobile query-error reporting", () => {
     });
     expect(captureException.mock.calls[1]![1]).toMatchObject({
       level: "warning",
-      fingerprint: ["react-query", "query", "event-details", "4xx"],
+      fingerprint: ["react-query", "query", "event-details", "404"],
     });
   });
 
@@ -82,7 +82,7 @@ describe("mobile query-error reporting", () => {
     expect((error as Error).message).toBe('query "members" answered 503');
     expect(context).toEqual({
       level: "warning",
-      fingerprint: ["react-query", "query", "members", "5xx"],
+      fingerprint: ["react-query", "query", "members", "503"],
       tags: expect.objectContaining({ request_id: REQUEST_ID }),
     });
     expect(JSON.stringify(context)).not.toContain("chapter-1");
@@ -192,7 +192,7 @@ describe("mobile query-error reporting", () => {
     await observer.mutate().catch(() => undefined);
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException.mock.calls[0]![1]).toMatchObject({
-      fingerprint: ["react-query", "mutation", "unkeyed", "5xx"],
+      fingerprint: ["react-query", "mutation", "unkeyed", "500"],
     });
   });
 
@@ -205,7 +205,7 @@ describe("mobile query-error reporting", () => {
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException.mock.calls[0]![1]).toMatchObject({
       level: "warning",
-      fingerprint: ["react-query", "query", "client-policy", "5xx"],
+      fingerprint: ["react-query", "query", "client-policy", "502"],
     });
   });
 });

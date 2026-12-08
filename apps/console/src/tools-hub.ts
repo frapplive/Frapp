@@ -30,7 +30,7 @@ const shown = (one: HubMessage) => ({
  * by the tool with these words, not by the schema's generic limit, so the
  * agent moves the rest to details and sends it again.
  */
-export const answerTooLong = (length: number) =>
+const answerTooLong = (length: number) =>
   `text is ${length} characters; the most is ${ANSWER_MOST}. Keep the answer itself in text, in at most three sentences, and move the rest (lists, steps, what you read) to details, then send it again.`;
 const threadOf = (thread: Thread) => ({ ...shown(thread), replies: thread.replies.map(shown) });
 

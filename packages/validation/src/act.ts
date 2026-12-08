@@ -7,6 +7,13 @@ import {
   POINTS_ADJUSTMENT_MAX,
   POINTS_REASON_MAX_LENGTH,
 } from "./field-limits";
+import {
+  EVENT_ALL_DAY_LABEL,
+  EVENT_TENTATIVE_LABEL,
+  EVENT_TIME_TBD_LABEL,
+  eventDayNumber,
+  type EventTiming,
+} from "./event-timing";
 import { proposedTaskRepeatLine } from "./repeat-draft";
 import { TASK_NO_DUE_DATE_LABEL } from "./task-due";
 import { TASK_FOLLOWER_COPY } from "./task-follower";
@@ -348,16 +355,92 @@ export function actPointsDoneLine(
 }
 
 /**
+ * The shape of a proposed event beyond its instants (#6099): all day or
+ * time TBD on its days, tentative, or a timed one whose end nobody gave.
+ * Every field is optional, so a card made before them reads as timed.
+ */
+export interface ActEventShape {
+  timing?: EventTiming | null;
+  /** A dated event's first day, `YYYY-MM-DD`. */
+  start_date?: string | null;
+  /** An all-day event's last day, `YYYY-MM-DD`; its first for one day. */
+  end_date?: string | null;
+  is_tentative?: boolean | null;
+  /**
+   * A timed event the source gave no end for: the card shows the hour after
+   * the start as Frapp's guess, labelled, never as if it had been said.
+   */
+  end_guessed?: boolean | null;
+}
+
+/** Said after a guessed end, so it never reads as one the source gave. */
+export const ACT_END_GUESSED_LABEL = "end not given, an hour shown";
+
+/** A day as a calendar day, whatever the reader's zone: noon UTC. */
+function calendarDay(day: string | null | undefined): Date | null {
+  if (eventDayNumber(day) === null) return null;
+  const at = new Date(`${day}T12:00:00.000Z`);
+  return Number.isNaN(at.getTime()) ? null : at;
+}
+
+/**
+ * A dated proposal's days and words, or null for a timed one: "Monday,
+ * December 1" or "Monday, December 1 to Wednesday, December 3", over "All
+ * day" or "Time TBD".
+ */
+function datedWhen(shape: ActEventShape | undefined): {
+  first: Date;
+  date: string;
+  times: string;
+} | null {
+  if (!shape?.timing || shape.timing === "timed") return null;
+  const first = calendarDay(shape.start_date);
+  if (!first) return null;
+  const format = (at: Date) =>
+    new Intl.DateTimeFormat("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    }).format(at);
+  const last =
+    shape.timing === "all_day" && shape.end_date !== shape.start_date
+      ? calendarDay(shape.end_date)
+      : null;
+  return {
+    first,
+    date: last ? `${format(first)} to ${format(last)}` : format(first),
+    times:
+      shape.timing === "all_day" ? EVENT_ALL_DAY_LABEL : EVENT_TIME_TBD_LABEL,
+  };
+}
+
+/** "9 to 10 PM" with what the card must also say after it. */
+function withShape(times: string, shape: ActEventShape | undefined): string {
+  const after = [
+    shape?.end_guessed && (!shape.timing || shape.timing === "timed")
+      ? ACT_END_GUESSED_LABEL
+      : null,
+    shape?.is_tentative ? EVENT_TENTATIVE_LABEL : null,
+  ].filter(Boolean);
+  return after.length === 0 ? times : `${times} · ${after.join(" · ")}`;
+}
+
+/**
  * When a proposed event is, written out in full ("Tuesday, November 17,
  * 7:00 PM to 8:00 PM"): the card is what the officer confirms, so nothing in
  * it is abbreviated. An end on another day names that day too. Empty when
- * the start cannot be read.
+ * the start cannot be read. A dated one (#6099) reads its days ("Monday,
+ * December 1, All day"), and a tentative one or a guessed end says so.
  */
 export function actWhenLine(
   start: string,
   end: string,
   timeZone?: string,
+  shape?: ActEventShape,
 ): string {
+  const dated = datedWhen(shape);
+  if (dated) return withShape(`${dated.date}, ${dated.times}`, shape);
   const from = new Date(start);
   const to = new Date(end);
   if (Number.isNaN(from.getTime())) return "";
@@ -374,23 +457,42 @@ export function actWhenLine(
     ...zone,
   });
   const opens = `${day.format(from)}, ${time.format(from)}`;
-  if (Number.isNaN(to.getTime())) return opens;
-  return day.format(from) === day.format(to)
-    ? `${opens} to ${time.format(to)}`
-    : `${opens} to ${day.format(to)}, ${time.format(to)}`;
+  if (Number.isNaN(to.getTime())) return withShape(opens, shape);
+  return withShape(
+    day.format(from) === day.format(to)
+      ? `${opens} to ${time.format(to)}`
+      : `${opens} to ${day.format(to)}, ${time.format(to)}`,
+    shape,
+  );
 }
 
 /**
  * A proposed event's date as the card draws it (#5148): a small tile with
  * the weekday and the day of the month, then the whole date, then the
  * times. An end on another day names that day ("9:00 PM to 1:00 AM
- * Saturday"). Null when the start cannot be read.
+ * Saturday"). Null when the start cannot be read. A dated one (#6099)
+ * shows its days and "All day" or "Time TBD" in place of times, and a
+ * tentative one or a guessed end says so after them.
  */
 export function actWhenParts(
   start: string,
   end: string,
   timeZone?: string,
+  shape?: ActEventShape,
 ): { weekday: string; day: string; date: string; times: string } | null {
+  const dated = datedWhen(shape);
+  if (dated) {
+    const utc = (options: Intl.DateTimeFormatOptions) =>
+      new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" }).format(
+        dated.first,
+      );
+    return {
+      weekday: utc({ weekday: "short" }).toUpperCase(),
+      day: utc({ day: "numeric" }),
+      date: dated.date,
+      times: withShape(dated.times, shape),
+    };
+  }
   const from = new Date(start);
   if (Number.isNaN(from.getTime())) return null;
   const to = new Date(end);
@@ -418,7 +520,7 @@ export function actWhenParts(
     weekday: format({ weekday: "short" }, from).toUpperCase(),
     day: format({ day: "numeric" }, from),
     date,
-    times,
+    times: withShape(times, shape),
   };
 }
 

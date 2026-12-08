@@ -11,6 +11,7 @@ import {
   settle,
   sourcesInPrompt,
   verifyMinutesDraft,
+  versionVote,
   type MinutesDraftRequest,
   type MinutesSource,
   type MinutesRosterMember,
@@ -84,7 +85,7 @@ describe('buildMinutesDraftPrompt', () => {
   it('carries the notes whole, between markers, and reads them back', () => {
     const prompt = buildMinutesDraftPrompt(request());
     expect(notesInPrompt(prompt.messages[0].content)).toBe(NOTES);
-    expect(prompt.promptVersion).toBe('minutes-draft@v15');
+    expect(prompt.promptVersion).toBe('minutes-draft@v16');
   });
 
   it('says the day of the week, so "by Wednesday" resolves', () => {
@@ -1163,8 +1164,8 @@ describe('several sources (#4935)', () => {
   ) => ({
     source,
     quote,
-    text: `Approved a DJ for formal, ${f} to ${a}.`,
-    vote: { for: f, against: a, abstain: 0 },
+    // No vote field on a version: the count rides in its text's marker.
+    text: `Approved a DJ for formal, ${f} to ${a}. (vote ${f}-${a}-0)`,
     owner: null,
     due_date: null,
   });
@@ -1299,7 +1300,6 @@ describe('several sources (#4935)', () => {
                   'Caleb will email the 6 by Wednesday',
                   '2026-10-21',
                 ),
-                vote: null,
                 source: 'S2',
               },
               {
@@ -1309,7 +1309,6 @@ describe('several sources (#4935)', () => {
                   'Priya will email the 6 by Wednesday',
                   '2026-10-21',
                 ),
-                vote: null,
                 source: 'S1',
               },
             ],
@@ -1463,5 +1462,36 @@ describe('several sources (#4935)', () => {
     ).messages[0];
     expect(notesInPrompt(content)).toContain('Motion passed 22-5');
     expect(content.match(/<source /g)).toHaveLength(1);
+  });
+});
+
+describe('versionVote (a contested decision version has no vote field)', () => {
+  it.each([
+    [
+      'Approved a DJ for formal. (vote 21-6-0)',
+      'Approved a DJ for formal.',
+      { for: 21, against: 6, abstain: 0 },
+    ],
+    [
+      'Passed the budget (vote 22-5-1)',
+      'Passed the budget',
+      { for: 22, against: 5, abstain: 1 },
+    ],
+    [
+      'Passed the budget (Vote 22-5)',
+      'Passed the budget',
+      { for: 22, against: 5, abstain: 0 },
+    ],
+  ])('reads the marker on "%s"', (text, rest, vote) => {
+    expect(versionVote(text)).toEqual({ text: rest, vote });
+  });
+
+  it.each([
+    'Approved 2-3 kegs, passed 21 to 6.',
+    'Moved the retreat to Feb 14-15, passed 22-5',
+    'Approved 10 to 12 volunteers for setup.',
+    'Approved formal (vote 22-5) on Friday.',
+  ])('reads no count outside a closing marker in "%s"', (text) => {
+    expect(versionVote(text)).toEqual({ text, vote: null });
   });
 });

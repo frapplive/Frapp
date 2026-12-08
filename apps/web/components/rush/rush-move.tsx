@@ -2,10 +2,10 @@
 
 import { useId, useState } from "react";
 import {
-  useMoveRushStage,
+  RUSH_MOVE_WORDS,
+  useRushMoveRequest,
   type RushManualClosedReason,
-  type RushPipelineCandidate,
-  type RushStage,
+  type RushMoveAsking,
 } from "@repo/hooks";
 import {
   RUSH_CLOSED_REASON_LABELS,
@@ -29,81 +29,36 @@ import {
 import { Label } from "@/components/ui/label";
 import { toastFailure } from "@/lib/failure-toast";
 
-type Asking = {
-  candidate: RushPipelineCandidate;
-  /** The Closed stages the prospect could land in: one, or a pick. */
-  stages: RushStage[];
-};
+type Asking = RushMoveAsking;
 
 /**
- * Moving a prospect between stages (`rush:add`), from a drag on the board,
- * a card's Move to menu or the panel's stage picker: one path, so all three
- * ask the same question.
- *
- * A Closed stage needs one of the four reasons a member picks by hand
- * (`spec/behavior/rush.md` § Stages), so a move there asks first,
- * the way Pipedrive and HubSpot ask why a deal was lost before it leaves the
- * board. Cancelling leaves the prospect where they were: nothing is sent
- * until a reason is picked. When the move could land in more than one Closed
- * stage (a drop on the board's folded Closed column), the same question asks
- * which. The board moves the card at once and puts it back if the server
- * refuses (`useMoveRushStage`).
+ * Moving a prospect between stages, from a drag on the board, a card's Move
+ * to menu or the panel's stage picker: one path, so all three ask the same
+ * question. The rules are `useRushMoveRequest`'s (`@repo/hooks/rush-move`),
+ * which the new tree's board reads too; this draws today's question.
  */
 export function useRushMove() {
-  const move = useMoveRushStage();
-  const [asking, setAsking] = useState<Asking | null>(null);
-
-  function send(
-    candidate: RushPipelineCandidate,
-    stage: string,
-    closedReason?: RushManualClosedReason,
-  ) {
-    move.mutate(
-      { candidateId: candidate.id, stage, closedReason },
-      {
-        onError: (error) =>
-          toastFailure({
-            title: `Couldn't move ${candidate.display_name}`,
-            error,
-            fallback: "Retry in a moment.",
-          }),
-      },
-    );
-  }
-
-  /**
-   * Move `candidate` into one of `stages`: one stage for a column or a pick,
-   * every visible Closed stage for the folded Closed column. Moving to where
-   * they already are does nothing.
-   */
-  function request(
-    candidate: RushPipelineCandidate,
-    stages: readonly RushStage[],
-  ) {
-    const choices = stages.filter((stage) => stage.key !== candidate.stage);
-    const first = choices[0];
-    if (!first) return;
-    if (first.category === "closed") {
-      setAsking({ candidate, stages: choices });
-      return;
-    }
-    send(candidate, first.key);
-  }
+  const mover = useRushMoveRequest({
+    onError: (candidate, error) =>
+      toastFailure({
+        title: RUSH_MOVE_WORDS.failed(candidate.display_name),
+        error,
+        fallback: "Retry in a moment.",
+      }),
+  });
+  const { asking } = mover;
 
   const dialog = (
     <ClosedReasonDialog
       // A new question opens on no answer.
       key={asking ? `${asking.candidate.id}:${asking.stages[0]?.key}` : "none"}
       asking={asking}
-      onCancel={() => setAsking(null)}
-      onConfirm={(stage, reason) => {
-        if (asking) send(asking.candidate, stage, reason);
-        setAsking(null);
-      }}
+      onCancel={mover.cancel}
+      onConfirm={mover.confirm}
     />
   );
 
-  return { request, dialog };
+  return { request: mover.request, dialog };
 }
 
 /**
@@ -129,9 +84,9 @@ export function ClosedReasonDialog({
   const stage = asksStage ? picked : (stages[0]?.key ?? "");
   const stageLabel = stages.find((s) => s.key === stage)?.label;
   const missing = !stage
-    ? "Pick a stage first"
+    ? RUSH_MOVE_WORDS.pickStageFirst
     : !reason
-      ? "Pick a reason first"
+      ? RUSH_MOVE_WORDS.pickReasonFirst
       : null;
 
   return (
@@ -151,17 +106,17 @@ export function ClosedReasonDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              {asking
-                ? `Why is ${asking.candidate.display_name} closed?`
-                : "Why is this prospect closed?"}
+              {RUSH_MOVE_WORDS.question(
+                asking?.candidate.display_name ?? null,
+              )}
             </DialogTitle>
           </DialogHeader>
           {asksStage ? (
             <div className="grid gap-1.5">
-              <Label htmlFor={stageId}>Stage</Label>
+              <Label htmlFor={stageId}>{RUSH_MOVE_WORDS.stage}</Label>
               <Select value={picked} onValueChange={setPicked}>
-                <SelectTrigger id={stageId} aria-label="Stage">
-                  <SelectValue placeholder="Pick a stage" />
+                <SelectTrigger id={stageId} aria-label={RUSH_MOVE_WORDS.stage}>
+                  <SelectValue placeholder={RUSH_MOVE_WORDS.pickStage} />
                 </SelectTrigger>
                 <SelectContent>
                   {stages.map((option) => (
@@ -174,15 +129,15 @@ export function ClosedReasonDialog({
             </div>
           ) : null}
           <div className="grid gap-1.5">
-            <Label htmlFor={reasonId}>Reason</Label>
+            <Label htmlFor={reasonId}>{RUSH_MOVE_WORDS.reason}</Label>
             <Select
               value={reason}
               onValueChange={(next) =>
                 setReason(next as RushManualClosedReason)
               }
             >
-              <SelectTrigger id={reasonId} aria-label="Reason">
-                <SelectValue placeholder="Pick a reason" />
+              <SelectTrigger id={reasonId} aria-label={RUSH_MOVE_WORDS.reason}>
+                <SelectValue placeholder={RUSH_MOVE_WORDS.pickReason} />
               </SelectTrigger>
               <SelectContent>
                 {RUSH_MANUAL_CLOSED_REASONS.map((option) => (
@@ -208,9 +163,7 @@ export function ClosedReasonDialog({
               disabled={missing !== null}
               title={missing ?? undefined}
             >
-              {stageLabel && stageLabel !== "Closed"
-                ? `Move to ${stageLabel}`
-                : "Close prospect"}
+              {RUSH_MOVE_WORDS.commit(stageLabel)}
             </Button>
           </DialogFooter>
         </form>

@@ -104,6 +104,11 @@ export function closedBy(body: string | null | undefined): number[] {
   return found;
 }
 
+/** The issues a pull request says it does a part of: "Part of #12", the line a build that finishes only one step writes. */
+export function partOf(body: string | null | undefined): number[] {
+  return [...new Set([...(body ?? "").matchAll(/\bpart of\s+#(\d+)/gi)].map((match) => Number(match[1])))];
+}
+
 /** One of GitHub's issues as a row. Throws on a payload without the fields a row cannot do without. */
 export function toRow(issue: GithubIssue): ItemRow {
   if (!Number.isInteger(issue.number) || typeof issue.title !== "string" || !issue.created_at || !issue.updated_at) {

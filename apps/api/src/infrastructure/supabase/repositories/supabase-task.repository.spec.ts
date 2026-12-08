@@ -842,13 +842,22 @@ describe('SupabaseTaskRepository — task photos (#4635)', () => {
           latest_due_at: '2026-11-17T00:00:00.000Z',
           next_due_date: '2026-11-17',
           fixed_deadline: true,
+          client_message_id: 'key-1',
         }),
       );
       expect(harness.rpcCalls[0].args).toMatchObject({
         p_chapter_id: CHAPTER_B,
         // The template's fixed deadline, which each copy takes (#6096).
         p_fixed_deadline: true,
+        // The create's key, kept on the first copy (#3984).
+        p_client_message_id: 'key-1',
       });
+    });
+
+    it('findByClientMessageId reads only the chapter row (#3984)', async () => {
+      await harness.expectTenantScoped(CHAPTER_B, () =>
+        repo.findByClientMessageId(CHAPTER_B, 'key-1'),
+      );
     });
 
     it('findSeries reads only the chapter series', async () => {

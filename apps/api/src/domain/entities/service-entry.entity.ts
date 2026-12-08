@@ -36,6 +36,13 @@ export interface ServiceEntry {
   duration_minutes: number;
   description: string;
   proof_path: string | null;
+  /**
+   * The idempotency key of the `POST /v1/service-entries` that made this row (#3984):
+   * a repeat of that create, same chapter and same key, answers with this row
+   * and writes nothing new. `null` on every create that sent none. Optional
+   * only because a row built in code before its insert has none.
+   */
+  client_message_id?: string | null;
   status: ServiceEntryStatus;
   reviewed_by: string | null;
   review_comment: string | null;

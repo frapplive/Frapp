@@ -19,11 +19,10 @@ import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
-import { createQueue } from "../queue.js";
+import { createQueue, runQueueOn } from "../queue.js";
+import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
-import { CHANNELS } from "../hub.js";
-import { HUB_ENABLED } from "../hub-switch.js";
 import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
@@ -37,8 +36,8 @@ import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, section
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
-import { appShell, waitingStarts, type WebAssets } from "./app-shell.js";
-import { findKind, movedRoute, SHELL_READ, type FindData, type ShellData } from "../../web/routes.js";
+import { appShell, type WebAssets } from "./app-shell.js";
+import { findKind, movedRoute, QUEUE_PATH, SHELL_READ, type FindData, type ShellData } from "../../web/routes.js";
 import { metricsPage } from "./metrics-pages.js";
 import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
 
@@ -64,8 +63,6 @@ import {
 import { createStartRoutes } from "./start-http.js";
 import { silentLines } from "./start-pages.js";
 import { createCardRoutes } from "./card-http.js";
-import { createHubRoutes } from "./hub-http.js";
-import { hubChannelPath } from "./hub-pages.js";
 import { stallOf, stalledNow } from "../stalls.js";
 import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
@@ -134,8 +131,6 @@ export interface AppOptions {
   roundTripEveryMs?: number;
   /** The React pages' bundle (app-shell.ts), read from the build at boot. Without it a moved route says the build has no pages. */
   web?: WebAssets | null;
-  /** Whether the console has a Hub (hub-switch.ts `HUB_ENABLED`, the default, which the running console uses). A spec of the Hub's own pages passes true. */
-  hub?: boolean;
 }
 
 /**
@@ -227,8 +222,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   merge: "/inbox#merge",
   agents: "/inbox#agents",
   gaps: "/inbox#gaps",
-  // Every stalled claim is a row on the Stuck page, with Release (#7173).
-  stalled: STALLS_PATH,
+  // Every stuck claim is a row on the Stuck page, with Release (#7173).
+  stuck: STALLS_PATH,
   accounts: "/inbox#accounts",
   errors: "/health",
   incidents: "/health",
@@ -236,7 +231,7 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   triage: "/issues?show=triage",
 };
 /** Kinds renamed since a link to them was written: an old "Show all" still lands on its rows. */
-const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts" };
+const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts", stalled: "stuck" };
 const shownAt = (show: string | null) => {
   const kind = WAITING_KINDS.find((one) => one === show) ?? (show ? RENAMED[show] : undefined);
   return kind ? SHOWN_AT[kind] : null;
@@ -298,7 +293,6 @@ export function createApp(options: AppOptions) {
   const github = options.github ?? createGithub({ fetchImpl, now, loaded: () => announce(live, ["health"]) });
   const startedAt = now();
   const font = options.font ?? null;
-  const hub = options.hub ?? HUB_ENABLED;
   const web = options.web ?? null;
   // Named by their content's hash, so a browser keeps them for good; only the signed-in are sent them, like every page.
   const webFiles = new Map(web ? [[web.script.path, { body: web.script.body, type: "text/javascript; charset=utf-8" }], [web.style.path, { body: web.style.body, type: "text/css; charset=utf-8" }]] : []);
@@ -352,6 +346,10 @@ export function createApp(options: AppOptions) {
 
   /** Where an answer sent the person, for the form's one-time value (once.ts): headers given to `writeHead` cannot be read back. */
   const sentLocation = new WeakMap<ServerResponse, string>();
+  /** An answer in JSON: a React page's read, or its write. */
+  const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
+  /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
+  const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
   /** The one-time value a request's form claimed (once.ts), settled by `handle` once the request's work has ended. */
   const claims = new WeakMap<IncomingMessage, Claimed>();
 
@@ -665,21 +663,21 @@ export function createApp(options: AppOptions) {
     if (reading && path === SHELL_READ.url) return send(response, 200, JSON.stringify(await shellData(found.session)), {}, "application/json");
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
-    // While the console has no Hub (#7172), its address and every path under it only redirect (below).
-    const hubIsOff = !hub && (path === "/hub" || path.startsWith("/hub/"));
-    const drawsNoSidebar = hubIsOff || path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
+    // The Hub has no pages (#7179): its address and every path under it only redirect (below).
+    const hubIsGone = path === "/hub" || path.startsWith("/hub/");
+    const drawsNoSidebar = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
     // What draws a page, a piece of one, or a stream's rows also draws accounts' marks: the connected accounts' names are
     // read for it (marks.ts). A stream is in this so that the call log, reconnecting after a restart, draws the right ones.
-    const drawsNoMarks = hubIsOff || path === "/" || path === "/auth/logout" || path.endsWith(".json");
+    const drawsNoMarks = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json");
     const [read] = await Promise.all([drawsNoSidebar ? undefined : sidebar(found.session), drawsNoMarks ? undefined : accountNames(db).then(setAccountMarks)]);
     // How the last write ended, when the address says (notice.ts): drawn by the frame of the page it landed on.
     const notice = reading && url.searchParams.has("done") && !drawsNoSidebar ? await noticeOf(db, url.searchParams) : null;
     const session: Viewer = { ...found.session, ...(read ? { sidebar: read } : {}), ...(notice ? { notice } : {}) };
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
-    // Nothing is read from the request and nothing is written: an old link, or a page left open on the Hub, lands on the Inbox.
-    // The old landing's "Show all" links (`/hub?show=triage`) still go where that kind lives.
-    if (hubIsOff) return redirect(response, (reading && path === "/hub" ? shownAt(url.searchParams.get("show")) : null) ?? CARDS_PATH);
+    // Nothing is read from the request and nothing is written: an old link, or a page left open on the Hub, lands on the Queue,
+    // which has the Hub's place in the sidebar. The old landing's "Show all" links (`/hub?show=triage`) still go where that kind lives.
+    if (hubIsGone) return redirect(response, (reading && path === "/hub" ? shownAt(url.searchParams.get("show")) : null) ?? QUEUE_PATH);
     if (method === "POST" && path !== "/auth/logout") {
       response.once("finish", () => {
         if (response.statusCode < 400) announce(live, AREAS);
@@ -689,7 +687,6 @@ export function createApp(options: AppOptions) {
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
-    if (hub && (await hubRoutes.signedIn(request, response, url, session))) return;
     if (await connectRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
@@ -704,9 +701,8 @@ export function createApp(options: AppOptions) {
       await audit(db, "sign_out", session);
       return redirect(response, "/", [clear(SESSION_COOKIE)]);
     }
-    // The Hub is the #dev channel (#6948). The old landing's "Show all" links (`/?show=triage`, `/hub?show=triage`) go where that kind now lives.
-    // The console opens on the Hub while it has one, and on the Inbox while it has none (#7172).
-    if (path === "/" || path === "/hub") return redirect(response, shownAt(url.searchParams.get("show")) ?? (path === "/" ? (hub ? "/hub" : CARDS_PATH) : hubChannelPath(CHANNELS[0] as string)));
+    // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
+    if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
     if (WORK_PATH.test(path)) return work(response, session, url);
     if (path === "/metrics") {
       const { metrics, byAccount } = await metricsNow(periodOf(url.searchParams.get("days")));
@@ -798,7 +794,7 @@ export function createApp(options: AppOptions) {
     return send(response, error instanceof NotAllowed ? 403 : 400, sectionPage("/settings", refusedFor(session, error.message), config, data));
   }
 
-  /** The owner sets the stalled-claim rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
+  /** The owner sets the stuck rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
   async function saveStallSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
     const form = await requireCsrf(request, session);
     const person = personFor(config, session);
@@ -970,7 +966,7 @@ export function createApp(options: AppOptions) {
     return acts;
   };
 
-  const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now, hub });
+  const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
   /**
    * The sidebar, kept per person for a few seconds and dropped the moment
    * anything it shows is announced as changed (below). Every page and every
@@ -985,7 +981,7 @@ export function createApp(options: AppOptions) {
     const at = performance.now();
     const kept = sidebarsKept.get(key);
     if (kept && at - kept.at < sidebarKeptMs) return kept.read;
-    const read = readSidebar({ db, cards, hub }, person, now());
+    const read = readSidebar({ db, cards }, person, now());
     if (sidebarKeptMs > 0) {
       sidebarsKept.set(key, { at, read });
       // A read that failed is asked again by the next page.
@@ -996,12 +992,11 @@ export function createApp(options: AppOptions) {
 
   /** `GET /shell.json`: what the React sidebar shows (web/shell/sidebar.tsx), from the same kept read as the server pages' sidebar. */
   async function shellData(session: Session): Promise<ShellData> {
-    const [read, waiting] = await Promise.all([sidebar(session), waitingStarts(db)]);
+    const read = await sidebar(session);
     return {
       login: session.login,
       inbox: read.inbox,
-      // Starts waiting for a slot: not a build still waiting for its yes, and not a held row.
-      queue: waiting,
+      queue: read.queue,
       pulls: read.pulls,
       incident: read.incident ?? false,
       agents: read.agents.map(({ id, label, on, words, symbol, needsPerson }) => ({ id, label, on, words, symbol, needsPerson })),
@@ -1011,14 +1006,21 @@ export function createApp(options: AppOptions) {
 
   const live = options.live ?? createLive({ log });
   // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
-  const queue = createQueue({ db, starts, now, log, hub, changed: () => announce(live, ["agents", "plans"]) });
+  const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
   const cards = createCards({ db, queue, now });
   if (options.runQueue) {
-    // The runner: every minute, and whenever an agent or a pull request changes (a check-in done, a merge), so a slot that frees is filled.
-    setInterval(() => queue.nudge(), 60_000).unref();
-    onAnnounce(live, (change) => {
-      if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
-    });
+    runQueueOn(queue, live);
+    // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
+    // without a press. The test's check-in announces "agents", which nudges the queue above.
+    setInterval(
+      () =>
+        void sendDueTests({ db, starts, now: now(), log, allowed: (githubId) => config.allowlist.some((account) => account.id === githubId) })
+          .then((made) => {
+            if (made.length) announce(live, ["agents"]);
+          })
+          .catch((error: unknown) => log(JSON.stringify({ event: "wake_tests_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }))),
+      WAKE_TICK_MS,
+    ).unref();
   }
   // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
   // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
@@ -1070,7 +1072,7 @@ export function createApp(options: AppOptions) {
       found.comments > 0 ? (response.req.method === "GET" ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
       writing(),
       found.isPull ? null : stallOf(db, found.number),
-      // "Fix conflicts" / "Fix CI" (#7052): on a pull request's own page, and on an issue's pull request strip.
+      // "Fix conflicts" / "Fix checks" (#7052): on a pull request's own page, and on an issue's pull request strip.
       found.isPull
         ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
         : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
@@ -1108,31 +1110,16 @@ export function createApp(options: AppOptions) {
     db,
     starts,
     queue,
+    cards,
     now,
     send,
+    json,
+    wantsJson,
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     showRoadmap: (response, session, status, back, problem) => showRoadmap(response, session, status, parseRoadmapView(new URL(back, "http://console").searchParams), problem),
-  });
-
-  const hubRoutes = createHubRoutes({
-    db,
-    starts,
-    queue,
-    now,
-    send,
-    redirect,
-    requireCsrf,
-    people: () => config.allowlist.map((account) => account.login),
-    // "agents" too: the sidebar's Hub row turns while the person's own answer start is on its way (#7024), and every page's sidebar listens for agents.
-    changed: () => announce(live, ["talk", "agents"]),
-    readMoved: (githubId) => {
-      sidebarsKept.delete(`${githubId}:true`);
-      sidebarsKept.delete(`${githubId}:false`);
-    },
-    log,
   });
 
   const cardRoutes = createCardRoutes({
@@ -1285,7 +1272,7 @@ export function createApp(options: AppOptions) {
     if (path === ROADMAP_PATH) return showRoadmap(response, session, 200, parseRoadmapView(url.searchParams));
     if (path === "/pulls") {
       const board = await pullBoard(db, moment);
-      // Which open pull requests draw "Fix conflicts" or "Fix CI", and which are being fixed (#7052).
+      // Which open pull requests draw "Fix conflicts" or "Fix checks", and which are being fixed (#7052).
       const fixes = await fixViews(db, board.open.map(fixPullOf), moment);
       return send(response, 200, pullsPage(session, board, moment, fixes));
     }
@@ -1321,13 +1308,11 @@ export function createApp(options: AppOptions) {
       if (response.headersSent) {
         response.destroy();
       } else if (error instanceof Replayed) {
-        // The same form again: where the first one went, saying it was already done. The Hub's composer asks for JSON.
-        if ((request.headers.accept ?? "").includes("application/json")) {
-          const id = /#m(\d{1,12})$/.exec(error.location)?.[1];
-          send(response, 200, JSON.stringify({ again: true, href: error.location, ...(id ? { id: Number(id) } : {}) }), {}, "application/json");
-        } else redirect(response, again(error.location));
+        // The same form again: where the first one went, saying it was already done. A React page's write asks for JSON.
+        if (wantsJson(request)) json(response, 200, { again: true, href: error.location });
+        else redirect(response, again(error.location));
       } else if (error instanceof StillWorking || error instanceof OutcomeUnknown) {
-        if ((request.headers.accept ?? "").includes("application/json")) send(response, 409, JSON.stringify({ problem: error.message }), {}, "application/json");
+        if (wantsJson(request)) json(response, 409, { problem: error.message });
         else send(response, 409, messagePage(error instanceof StillWorking ? "Already sent" : "Sent before", error.message));
       } else if (error instanceof HttpError) {
         send(response, error.status, messagePage(error.status === 404 ? "Not found" : "Not allowed", error.message));

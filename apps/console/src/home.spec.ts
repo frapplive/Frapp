@@ -286,10 +286,9 @@ describe("an account that needs its person (#6879)", () => {
 });
 
 describe("the old Hub landing (#6948)", () => {
-  /** `hub: true` is the console with its Hub on; left out, it is off, as the console runs while hub-switch.ts `HUB_ENABLED` is false (#7172). */
-  async function signedIn(items: Stored[], account = OWNER, hub = false) {
+  async function signedIn(items: Stored[], account = OWNER) {
     const db = await copied(items);
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER], hub });
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, OTHER] });
     const browser = running.browser();
     const first = await browser.signIn(account);
     const page = async (path: string) => {
@@ -300,20 +299,7 @@ describe("the old Hub landing (#6948)", () => {
     return { db, page, first };
   }
 
-  it("is gone: with the Hub on, signing in lands on the Hub, which is the #dev channel, with none of the landing's lists", async () => {
-    const { db, page, first } = await signedIn(TRACKER, OWNER, true);
-    expect(first.headers.get("location")).toBe("/");
-    expect((await page("/")).location).toBe("/hub");
-    expect((await page("/hub")).location).toBe("/hub/dev");
-    await agent(db, OWNER, "a", "blocked", 5, 33);
-    const hub = await page("/hub/dev");
-    expect(hub.status).toBe(200);
-    expect(hub.html).toMatch(/<a class="rw on" href="\/hub" aria-current="page">/);
-    expect(hub.html).toContain('placeholder="Message #dev"');
-    for (const absent of ["For you", "Agents now", "All of Health", "Pull requests to merge", "Back to the Hub", "Everything for you"]) expect(hub.text).not.toContain(absent);
-  });
-
-  it("is gone: with the Hub off (#7172), signing in lands on the Inbox, with none of the landing's lists", async () => {
+  it("is gone: signing in lands on the Inbox, with none of the landing's lists", async () => {
     const { page, first } = await signedIn(TRACKER);
     expect(first.headers.get("location")).toBe("/");
     expect((await page("/")).location).toBe("/inbox");
@@ -324,8 +310,8 @@ describe("the old Hub landing (#6948)", () => {
     for (const absent of ["Agents now", "All of Health", "Back to the Hub", "Everything for you"]) expect(inbox.text).not.toContain(absent);
   });
 
-  it.each([false, true])("sends each old Show all link where that kind lives now (Hub on: %s)", async (hub) => {
-    const { page } = await signedIn(TRACKER, OWNER, hub);
+  it("sends each old Show all link where that kind lives now", async () => {
+    const { page } = await signedIn(TRACKER);
     const expected: Record<string, string> = {
       merge: "/inbox#merge",
       agents: "/inbox#agents",
@@ -344,7 +330,9 @@ describe("the old Hub landing (#6948)", () => {
       expect((await page(`/hub?show=${kind}`)).location).toBe(where);
       expect((await page(`/?show=${kind}`)).location).toBe(where);
     }
-    expect((await page("/hub?show=<script>")).location).toBe(hub ? "/hub/dev" : "/inbox");
+    // The Hub's own address has no page: it goes to the Queue, which has its place in the sidebar (#7179).
+    expect((await page("/hub?show=<script>")).location).toBe("/queue");
+    expect((await page("/?show=<script>")).location).toBe("/inbox");
   });
 
   it("counts in the Inbox only what waits on the reader alone, and draws exactly the rows it counts (#7076)", async () => {
@@ -361,7 +349,7 @@ describe("the old Hub landing (#6948)", () => {
     // The agent is drawn as the Agents page draws it (agent-view-pages.ts `agentRow`).
     expect(inbox.html).toMatch(/<section class="st" id="agents">[\s\S]*?<a class="r t ag" href="\/agents\/a">/);
     // Incidents, by hand, triage and stalled claims live elsewhere now.
-    for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stalled"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
+    for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stuck"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
     for (const absent of ["Check on a phone", "Something odd", "Staging is drifting"]) expect(inbox.text).not.toContain(absent);
     // The blocked agent's account has no start address, so it is a third row, under Accounts (#6879).
     expect(inbox.html).toContain('<section class="st" id="accounts">');
@@ -412,7 +400,7 @@ describe("the old Hub landing (#6948)", () => {
     await started(db, "Account G", 15, "started");
     const needs = await page("/inbox");
     expect(needs.html).toContain('<section class="st" id="accounts">');
-    // One row each, the flag's sentence first, then the account; the setup's order decides which flag (starts.ts `accountFlag`).
+    // One row each, the flag's sentence first, then the account; the setup's order decides which flag (facts.ts `accountFlag`).
     expect(needs.text).toContain("Accounts 5");
     expect(needs.text).toContain("Saved prompt is out of date Account B · has not reported a version");
     expect(needs.text).toContain("Set up starting Account C");

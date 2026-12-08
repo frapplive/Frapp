@@ -12,13 +12,15 @@ import { answerOf, CHANGE_STATES, describePlanCard, planCard, planFacts, started
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, isLimited, isSilent, NotStarted, notStartable, promptFields, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
+import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, NotStarted, notStartable, promptFields, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
-import { FIX_LABEL } from "./fix-jobs.js";
+import { accountState, canBeStarted, FIX_LABEL, JOURNEY_ENDS, JOURNEY_STAGES } from "./facts.js";
 import { startFix } from "./fixes.js";
 import { investigatesIt, startInvestigation } from "./investigations.js";
+import { journeyAnswer, journeyOfPlan, JOURNEYS_MOST, listJourneys } from "./journeys.js";
+import { standingWords } from "./plan-standing.js";
 import type { Placed, Queue } from "./queue.js";
 import { atATime } from "./settings.js";
 
@@ -53,15 +55,33 @@ const placedFields = (placed: Placed, caller: { githubId: number }) =>
         person: placed.started.accountLogin,
         ...(placed.started.sessionUrl && placed.started.accountGithubId === caller.githubId ? { session_url: placed.started.sessionUrl } : {}),
       }
-    : { waiting: true, queue_row: placed.row, place: placed.place, ...(placed.reason ? { why: placed.reason } : {}) };
+    : { waiting: true, ...(placed.already ? { already: true } : {}), queue_row: placed.row, place: placed.place, ...(placed.reason ? { why: placed.reason } : {}) };
 
 /** What a waiting start's `next` says. */
 const WAITING_NEXT = "It waits in the start queue and starts on its own when a slot frees; queue_list shows its place. Send nothing again.";
+/** The same for a row that waits after an issue still open (#7353): it has no place until that is done. */
+const AFTER_NEXT = "It waits in the start queue until the issue it waits after is closed or a pull request closing it merged, then for a free slot; it starts on its own. Send nothing again.";
+/** The same for a build that was in line before this call (#7187): the yes had been given, so nothing new was queued. */
+const ALREADY_NEXT = "This plan's build was already in the start queue, so nothing new was added and nothing about its row was changed (not its account, and not what it waits after): it starts on its own when a slot frees. Send nothing again.";
+const waitingNext = (placed: Placed) => (placed.state === "waiting" && placed.already ? ALREADY_NEXT : placed.state === "waiting" && placed.place === null ? AFTER_NEXT : WAITING_NEXT);
+
+/** An account's one state as a tool says it, with the time or the step that goes with it. */
+const accountStateFields = (account: Account, now: Date) => {
+  const now_ = accountState(account, now);
+  return {
+    state: now_.state,
+    ...(now_.state === "out_of_usage" ? { until: now_.until.toISOString() } : {}),
+    ...(now_.state === "not_picking_up" ? { since: now_.since.toISOString() } : {}),
+    ...(now_.state === "needs_setup" ? { step: now_.step } : {}),
+  };
+};
 
 const accountOf = (account: Account, usage: AccountUsage, now: Date) => ({
   name: account.label,
   person: account.login,
-  can_be_started: account.ready && !isLimited(account, now) && !isSilent(account),
+  // One state, in the glossary's words (facts.ts `accountState`): ready, out_of_usage (until), not_picking_up (since), needs_setup (step).
+  ...accountStateFields(account, now),
+  can_be_started: canBeStarted(account, now),
   // Not picking up starts (#7087): when the oldest start it never took was made; null while it picks them up.
   silent_since: account.silentSince?.toISOString() ?? null,
   working_on: account.working,
@@ -99,7 +119,7 @@ function cardNote(card: Card, state: Plan["state"]): string {
   if (startedTheBuild(card)) return "This answer is the yes that started the build: the option picked is part of it.";
   const { picked, text } = answerOf(card);
   if (!picked && !text) return "The yes was given from the issue's page or by start_agent, with no option picked.";
-  if (state !== "built") return "This answer started nothing. The plan still waits for a yes.";
+  if (state !== "built") return "This answer started nothing, and the plan no longer waits for a yes. It can still be built from its issue's page or with start_agent.";
   return text
     ? "These words were typed before the yes, which was given later from the issue's page or by start_agent. They held the plan then: read them as what the person wanted changed, and build the plan with that in mind."
     : "This option held the plan. The yes was given later, from the issue's page or by start_agent: the option is not part of it.";
@@ -110,10 +130,10 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "list_accounts",
     title: "The Claude accounts and what each is doing",
     description:
-      `The Claude accounts connected to the console: whether an agent can be started in each, which issues its agents have said they are working on, and how many more starts it takes this hour (the most is ${STARTS_AN_HOUR}${ANSWER_RESERVE > 0 ? `, of which the last ${ANSWER_RESERVE} are kept for Hub answers, so plan_room_this_hour is what a plan or build may use` : "; plan_room_this_hour is what a plan or build may use"}). ` +
+      `The Claude accounts connected to the console: the state of each (ready, out_of_usage with until, not_picking_up with since, or needs_setup with its step), whether an agent can be started in it, which issues its agents have said they are working on, and how many more starts it takes this hour (the most is ${STARTS_AN_HOUR}${ANSWER_RESERVE > 0 ? `, of which the last ${ANSWER_RESERVE} are kept for Hub answers, so plan_room_this_hour is what a plan or build may use` : "; plan_room_this_hour is what a plan or build may use"}). ` +
       "Each also has the work the console saw in it today and in the last 7 days (starts, sessions, tool calls, hours at work) and when it last hit its usage limit: to pick an account yourself, take one that is not at its limit and has done the least lately. " +
       "Each says whether its task runs the current saved prompt (prompt_current), the version its newest start reported (prompt_version, null when none has) and the current one; an old prompt still plans and builds, but its person should paste the new one. " +
-      "Also the plans waiting for a yes, each with its number for get_plan and start_agent.",
+      'Also the plans not yet built (plans_waiting), each with its number for get_plan and start_agent, whether it still waits for a person\'s yes (waits_for_a_yes) and where it stands: "Plan N waits for a yes", "Build queued, place N", "Build held in the queue", "Build starting", or "Closed, no build" when its card was answered with something that builds nothing. Only one that waits for a yes is waiting on a person.',
     writes: false,
     input: {},
     async run(context) {
@@ -121,7 +141,16 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       const [accounts, plans, usage] = await Promise.all([desk.accounts(), desk.plansWaiting(), accountUsage(context.db, context.now)]);
       return {
         accounts: accounts.map((account) => accountOf(account, usageOf(usage, account, context.now), context.now)),
-        plans_waiting: plans.map((plan) => ({ plan: plan.id, issue: plan.issue, title: plan.title, by: plan.byLabel, posted: plan.postedAt.toISOString() })),
+        // Not yet built is not the same as waiting for a yes (#7187): each says where it stands, by the rule the pages read.
+        plans_waiting: plans.map((plan) => ({
+          plan: plan.id,
+          issue: plan.issue,
+          title: plan.title,
+          by: plan.byLabel,
+          posted: plan.postedAt.toISOString(),
+          waits_for_a_yes: plan.standing.kind === "waits",
+          stands: standingWords(plan.id, plan.standing).words,
+        })),
       };
     },
   }),
@@ -132,7 +161,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". ' +
       `Leave "account" out to let the console choose: ${ACCOUNT_ORDER.join(", ")} first, then an account that checked in within the hour; one at its usage limit or not picking up starts (silent_since in list_accounts) is passed over; named, the start waits in the start queue until that account can take it (queue_list shows it). When fewer agents are running than the console's "At a time" allows, it starts now; otherwise it waits in line and starts on its own (the answer then says waiting and its place). ` +
-      'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stalled claim is not live.',
+      'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stuck claim is not live.',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -186,7 +215,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         kind: args.kind,
         issue: args.issue,
         ...(warnings.length ? { warnings } : {}),
-        next: !started ? WAITING_NEXT : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
+        next: !started ? waitingNext(placed) : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
     },
   }),
@@ -197,7 +226,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
       'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
-      "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can cancel a waiting row with Cancel on Starting agents or the issue's page; reordering and holding are not built yet. Call it only when the person you act for asked for it.",
+      "A build added here is that plan's yes: its card in the Inbox closes as answered by the person you act for, and a build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
+      "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can take a waiting row out of the line with Remove on the Queue page or Cancel on the issue's page. Only the owner reorders the line, on the Queue page; holding a row is not built. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -224,22 +254,33 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         by: { githubId: context.caller.githubId, login: context.caller.login },
         agent: { connectionId: context.caller.connectionId, label: context.caller.label, session: context.session?.id ?? null },
       });
-      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.after ? { after: args.after } : {}), next: placed.state === "waiting" ? WAITING_NEXT : "Started now: a slot was free." };
+      // A build that was already in line keeps the row it had: this call's "after" was not applied to it, so it is not said back.
+      const already = placed.state === "waiting" && placed.already === true;
+      return { ...placedFields(placed, context.caller), kind: args.kind, issue: args.issue, ...(args.after && !already ? { after: args.after } : {}), next: placed.state === "waiting" ? waitingNext(placed) : "Started now: a slot was free." };
     },
   }),
   tool({
     name: "queue_list",
     title: "The start queue",
     description:
-      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place, kind, issue, state and why it waits. needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
+      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place (null for a row that waits after an issue still open: it waits on that, not on a slot, #7353), kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and nobody released it from the Queue page (#7353), and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
     writes: false,
     input: {},
     async run(context) {
       const queue = queueOf(context);
-      const [line, running, cap] = await Promise.all([queue.line(), queue.running(), atATime(context.db)]);
+      const [line, running, cap] = await Promise.all([queue.line(), queue.runningStarts(), atATime(context.db)]);
       return {
-        running,
+        running: running.length,
         at_a_time: cap,
+        running_starts: running.map((one) => ({
+          start: one.start,
+          kind: kindWord(one.kind),
+          ...(one.issue !== null ? { issue: one.issue } : {}),
+          account: one.account,
+          started: one.startedAt.toISOString(),
+          why: one.why,
+          ...(one.session ? { tied_by: one.session.tiedBy } : {}),
+        })),
         line: line.map((row) => ({
           place: row.place,
           row: row.id,
@@ -262,7 +303,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     keyed: true,
     title: "Fix a pull request's conflicts or failed checks",
     description:
-      'Start an agent on an open pull request that conflicts with its base or has failed checks, the same as a person pressing "Fix conflicts" or "Fix CI" on it (#7052). There is no plan and no card: it merges main and settles the conflicts, or triages and fixes the failed checks, or both (conflicts first), pushes, waits for green, and queues the pull request only when the person you act for opened it. ' +
+      'Start an agent on an open pull request that conflicts with its base or has failed checks, the same as a person pressing "Fix conflicts" or "Fix checks" on it (#7052). There is no plan and no card: it merges main and settles the conflicts, or triages and fixes the failed checks, or both (conflicts first), pushes, waits for green, and queues the pull request only when the person you act for opened it. ' +
       "Call it only when the person you act for asked for it: it pushes to the branch, and a page's press is that person's own yes. " +
       "Refused for a draft, a merged or closed pull request, one that neither conflicts nor has failed checks (or whose only other blocker is changes asked for), one opened by someone with no Claude connection to the console (an outside pull request's code is not run), one that closes a parked issue, one another agent is live on (your own session does not count), and a second fix on it within ten minutes. The account is the one whose agent worked on its branch when it has room, else the one the console would choose.",
     writes: true,
@@ -332,7 +373,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           label: { type: "string", description: "The words on the button, 40 characters at most.", max: 200 },
           effect: { type: "string", description: "One sentence on what happens if this is picked.", max: 1000 },
           recommended: { type: "boolean", description: "True for the one option you recommend.", optional: true },
-          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan; at least one option must be. False, or left out, starts nothing and the plan stays waiting. The card shows a person which options start the build.", optional: true },
+          builds: { type: "boolean", description: "True when picking this is the yes that starts the build of this plan; at least one option must be. False, or left out, starts nothing: the plan then reads \"Closed, no build\" and waits on nobody, though it can still be built from its issue's page. The card shows a person which options start the build.", optional: true },
         },
       },
       recommended_because: { type: "string", description: "One line on why the recommended option is the one you recommend. Needed with options.", max: 1000, optional: true },
@@ -419,7 +460,29 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         state: plan.state,
         text: plan.body,
         ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
+        // What became of it since (journeys.ts); null for a plan posted moments ago, before its journey was worked out.
+        journey: await journeyOfPlan(context.db, plan.id).then((journey) => (journey ? journeyAnswer(journey) : null)),
       };
+    },
+  }),
+  tool({
+    name: "list_journeys",
+    title: "What became of each plan",
+    description:
+      `Every plan's journey, newest plan first (at most ${JOURNEYS_MOST}): when it was approved and by whom, each build start in whatever account it ran, its pull requests ("Fixes", "Part of", or the build's own branch for a stacked one), and where it stands: ` +
+      `${JOURNEY_STAGES.join(", ")}, or, once it stopped short of a merge, an end: ${JOURNEY_ENDS.join(", ")}. A rebuild after a dead account is the same journey. ` +
+      'Give "end" to list, for example, every plan whose build ended without a pull request; "none" keeps the ones still going.',
+    writes: false,
+    input: {
+      stage: { type: "string", description: "Only journeys at this stage.", enum: JOURNEY_STAGES, optional: true },
+      end: { type: "string", description: 'Only journeys that ended this way, or "none" for the ones still going.', enum: [...JOURNEY_ENDS, "none"] as const, optional: true },
+      since: { type: "string", description: "Only plans posted at or after this time, ISO 8601 (2026-12-01T00:00:00Z).", max: 40, optional: true },
+    },
+    async run(context, args) {
+      const since = args.since === undefined ? undefined : new Date(args.since);
+      if (since && Number.isNaN(since.getTime())) throw new NotValid(`"since" is not a time: ${args.since}. Give it as ISO 8601, such as 2026-12-01T00:00:00Z.`);
+      const journeys = await listJourneys(context.db, { stage: args.stage, end: args.end, since });
+      return { journeys: journeys.map(journeyAnswer), most: JOURNEYS_MOST };
     },
   }),
   tool({

@@ -9,8 +9,8 @@ import { isEveryoneRole } from "./everyone-role";
  * A role ranks by, in turn:
  *
  * 1. Holding the wildcard `*` (the President's role), above everything,
- *    wherever it sits, as the API's rank rules have it
- *    (`apps/api/src/domain/utils/role-rank.ts`).
+ *    wherever it sits, as the rank rules have it
+ *    (`./rank-reach.ts`).
  * 2. Its tier's `position` (1 is highest). A role outside every tier, or
  *    naming a tier the chapter no longer has, ranks below every tier.
  * 3. Outside the tiers only, a system role (Alumni, the Everyone role) above

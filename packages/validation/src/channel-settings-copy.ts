@@ -30,7 +30,7 @@ export const CHANNEL_SETTINGS_COPY = {
   defaultChannel: "Chapter default channel",
   defaultChannelLine: "Chat opens here when a member has no last channel.",
   leaveOutOfActivity: "Leave out of Activity",
-  leaveOutOfActivityLine: "Its sign-up links stay off Activity.",
+  leaveOutOfActivityLine: "Its sign-up links never show as new.",
   defaultsFootnote: "A member's own notification level always wins.",
   /** A channel's album (#6438): its group and its switch. */
   photos: "Photos",

@@ -27,7 +27,9 @@ import {
   askLeftOutLine,
   askOffersThinkHarder,
   askPostedSourceTitle,
+  askSourceBackworkId,
   askSourceChip,
+  askSourceIsMessage,
   askUnavailableLine,
   askUnavailableOffersRetry,
   type AskAnswer,
@@ -51,11 +53,7 @@ import { askPlainWords, type AskMarker } from "@repo/chat-core/ask-markdown";
 import { AskAnswerCards, AskProposal } from "@/components/ask/ask-proposal";
 import { AskSteps } from "@/components/ask/ask-steps";
 import { prefersReducedMotion } from "@/components/chat/use-rail-flip";
-import {
-  askSourceBackworkId,
-  askSourceHref,
-  askSourceIsMessage,
-} from "@/components/ask/ask-source-link";
+import { askSourceHref } from "@/components/ask/ask-source-link";
 import { useAskBackworkDownload } from "@/components/ask/use-ask-backwork-download";
 import { ReportAiButton } from "@/components/ai/report-ai";
 import {

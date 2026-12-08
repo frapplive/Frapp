@@ -15,7 +15,7 @@ import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
 import { NotStarted } from "../starts.js";
 import { clock } from "../day.js";
-import { outOfUsageNow, releaseOne, stuckRows, underEpic } from "../stalls.js";
+import { outOfUsageNow, releaseOne, stuckNow, underEpic } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { CARDS_PATH, inboxPage, stallsPage, STALLS_PATH } from "./card-pages.js";
 import { again, done, refusedFor } from "./notice.js";
@@ -36,6 +36,9 @@ export interface CardHost {
   /** An issue's own page, drawn again with what was not done: where "Release it" is pressed (#7076). */
   showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string }): Promise<void>;
 }
+
+/** Where an answer may come back to besides the Inbox: one agent's page, by its own address and nothing else a form could name. */
+const cardBack = (asked: string | null) => (asked !== null && /^\/agents\/[A-Za-z0-9_-]{43}$/.test(asked) ? asked : null);
 
 /** More cards than could wait on one person at once; the sidebar counts these. */
 export const CARDS_MOST = 500;
@@ -62,7 +65,7 @@ export function createCardRoutes(host: CardHost) {
       epic === undefined ? null : underEpic(db, epic),
       epic === undefined ? null : db.query<{ title: string }>("select title from console.github_items where number = $1 and not is_pull", [epic]),
     ]);
-    const [rows, usage] = await Promise.all([stuckRows(db, under), outOfUsageNow(db, moment, under)]);
+    const [rows, usage] = await Promise.all([stuckNow(db, moment, under), outOfUsageNow(db, moment, under)]);
     const data = { rows, usage, epic: epic === undefined ? null : { number: epic, title: named?.rows[0]?.title ?? null } };
     send(response, status, stallsPage(refusedFor(session, problem), data, moment));
   };
@@ -100,7 +103,7 @@ export function createCardRoutes(host: CardHost) {
         redirect(response, done(CARDS_PATH, "granted"));
         return true;
       }
-      // "Release it" on a stalled claim (stalls.ts), pressed on the issue's own page (#7076) or on the Stuck page (#7173):
+      // "Release it" on a stuck claim (stalls.ts), pressed on the issue's own page (#7076) or on the Stuck page (#7173):
       // anyone signed in gives it back to the board now, and the person lands back on the page the press was made on (the
       // Stuck page when the form's `back` is that page's own address, the issue's otherwise), with what was not done said there.
       const releasing = /^\/(?:inbox|needs-you)\/stalls\/(\d{1,9})\/release$/.exec(path);
@@ -123,7 +126,7 @@ export function createCardRoutes(host: CardHost) {
         const asker: Asker = { githubId: session.githubId, login: session.login, name: await host.askerName(session) };
         let released: boolean;
         try {
-          // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it is no longer stalled.
+          // False when it was no longer held: somebody took it up, or released it, meanwhile. Either way it is no longer stuck.
           released = await releaseOne(db, acts, asker, number, now());
         } catch (error) {
           if (error instanceof NotAllowed || error instanceof NotValid) await refuse(409, error.message);
@@ -144,6 +147,9 @@ export function createCardRoutes(host: CardHost) {
       if (!answering || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const id = Number(answering[1]);
+      // A card answered on its agent's page (#7187) comes back to that page; any other press, to the Inbox. A press that
+      // was refused is drawn in the Inbox either way, where the card and what was not done about it are.
+      const home = cardBack(form.get("back")) ?? CARDS_PATH;
       const option = form.get("option");
       const person = personFor(config, session);
       let answered: Awaited<ReturnType<Cards["answer"]>>;
@@ -152,10 +158,11 @@ export function createCardRoutes(host: CardHost) {
         answered = await cards.answer(id, option !== null ? { option: Number(option) - 1 } : { text: form.get("text") ?? "" }, { githubId: person.githubId, login: person.login, owner: person.owner });
       } catch (error) {
         if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
-        // What was refused is said on the card itself, which is still open.
+        // What was refused is said on the card itself, which is still open, and in the frame's notice line, which stays
+        // until it is closed (#7187): the card may be far down the page, and a press must never end in silence.
         const problem = { card: id, words: error.message };
         const status = error instanceof NotStarted && error.failed ? 502 : error instanceof NotAllowed ? 403 : 409;
-        await showList(response, session, status, problem);
+        await showList(response, session, status, problem, error.message);
         return true;
       }
       // A press on a card whose plan was replaced meanwhile did nothing, and the person is told: the newer plan's card is the one to answer.
@@ -163,10 +170,15 @@ export function createCardRoutes(host: CardHost) {
         await showList(response, session, 409, undefined, `A newer plan was posted on #${answered.card.issue}, so nothing was started. Its card is the one to answer.`);
         return true;
       }
-      // Answered, or already answered by an earlier press: either way the card has folded away, and the line says which.
-      // A yes with no free slot is in the start queue (#7018), and the line says so.
-      const to = answered.queued ? done(CARDS_PATH, "queued", { n: answered.card.issue }) : done(CARDS_PATH, "answered");
-      redirect(response, answered.done ? to : again(to));
+      // Answered, or already answered by an earlier press: either way the card has folded away, and the line says what
+      // came of it (#7187): the build it started, its build's place in the start queue (#7018) with a link to its row,
+      // "already in line" when that build was queued before this press, or that the answer was kept.
+      const to = answered.started
+        ? done(home, "started", { start: answered.started.id })
+        : answered.queued
+          ? done(home, "in_line", { row: answered.queued.row })
+          : done(home, "answered");
+      redirect(response, answered.done && !answered.queued?.already ? to : again(to));
       return true;
     },
   };

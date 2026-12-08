@@ -6,7 +6,7 @@
  * from its oldest issue, so 48 epics filled the whole track and none said
  * what to do. This reads the same tree, and beside it the pull requests that
  * close an issue in it, the agents checked in on one, the plans waiting and
- * the stalled claims, all from the console's own tables: nothing here asks
+ * what is stuck (stalls.ts `stuckNow`), all from the console's own tables: nothing here asks
  * GitHub anything.
  *
  * An epic is active when, in the last `ACTIVE_DAYS`, an issue under it
@@ -16,14 +16,14 @@
  * has parked is on neither list.
  */
 
-import { LIVE_MINUTES } from "./agent-state.js";
 import { AGENTS_SEEN_HOURS } from "./agent-talk.js";
 import type { Db } from "./db.js";
+import { LIVE_MINUTES, pullNow, pullStateOf, stateOf, type WorkState } from "./facts.js";
 import { dayIn, dayStartsFor } from "./day.js";
-import { once } from "./timing.js";
-import { stalledNow } from "./stalls.js";
+import { STANDING_COLUMNS, STANDING_JOIN, standingOf, waitsForYes, type StandingRecord } from "./plan-standing.js";
+import { stuckNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
-import { FACT_COLUMNS, factsOf, isByHand, isPriority, plainTitle, readinessOf, stateOf, type FactRecord, type Label, type WorkState } from "./work.js";
+import { FACT_COLUMNS, factsOf, isByHand, isPriority, plainTitle, type FactRecord, type Label } from "./work.js";
 
 /** How far back something has to have moved for its epic to be active. */
 export const ACTIVE_DAYS = 7;
@@ -58,7 +58,7 @@ export type NextStep =
   | { kind: "queue"; pulls: number[] }
   /** A plan waits for a person's answer; `card` is its card in Inbox, when it has one. */
   | { kind: "review"; issue: number; card: number | null }
-  /** A pull request something has to be done to before it can land (`readinessOf` says it is stopped): a conflict, a failed check, changes asked for. */
+  /** A pull request that needs a fix before it can land (facts.ts `pullNow`): a conflict, a failed check, changes asked for. */
   | { kind: "fix"; pull: number; why: string }
   /** The first issue ready to start: nobody on it, no plan waiting, not held. */
   | { kind: "start"; issue: number; title: string }
@@ -77,8 +77,8 @@ export interface EpicSummary {
   /** Open pull requests that close an issue under it. */
   pulls: number;
   /**
-   * Claims under it flagged as stalled (stalls.ts `stalledNow`), and nothing else (#7173): the rows `/inbox/stalls?epic=N`
-   * lists. A pull request stopped from landing is the Next row's Fix, not this.
+   * What is stuck under it (stalls.ts `stuckNow`): its stuck claims, and the stuck pull requests that close an issue under it.
+   * The rows `/inbox/stalls?epic=N` lists.
    */
   stuck: number;
   /** How many things moved under it in the last `ACTIVE_DAYS`. */
@@ -105,7 +105,7 @@ export interface RoadmapTiles {
   agents: string[];
   /** Pull requests ready to land under an active epic. */
   ready: number[];
-  /** Every claim flagged as stalled, under whichever epic or none: `stalledNow`'s size, so it equals the rows of `/inbox/stalls` (#7173). */
+  /** Everything stuck, under whichever epic or none: `stuckNow`'s length, so it equals the rows of `/inbox/stalls`. */
   stuck: number;
 }
 
@@ -157,7 +157,7 @@ interface Pull {
   closes: number[];
   times: Date[];
   ready: boolean;
-  /** Why it has to be fixed before it can land (readinessOf's first reason); null when nothing has to be. */
+  /** Why it has to be fixed before it can land (the first reason of facts.ts `pullNow`); null when nothing has to be. */
   broken: string | null;
 }
 
@@ -167,11 +167,10 @@ const OVER = new Set(["done", "limit_hit"]);
 
 const pullOf = (record: PullRecord): Pull => {
   const open = record.state === "open";
-  const facts = factsOf(record);
-  const readiness = open && !record.draft ? readinessOf(facts) : null;
-  const ready = readiness?.state === "ready";
-  // The same verdict the Pull requests page draws in red, in its words.
-  const broken = readiness?.stopped ? `#${record.number}: ${readiness.reasons[0] ?? "Stopped"}` : null;
+  // The one state of the pull request (facts.ts `pullNow`).
+  const stands = pullNow({ state: pullStateOf(record), facts: factsOf(record) });
+  const ready = stands.state === "ready_to_merge";
+  const broken = stands.state === "needs_fix" ? `#${record.number}: ${stands.reasons[0] ?? "Stopped"}` : null;
   // Opening and a merge also change `updated_at`: the same moment is one event, not two.
   const times = [...new Set([record.created_at, record.updated_at, record.merged_at].filter((at): at is Date | string => at !== null).map((at) => new Date(at).getTime()))].map((at) => new Date(at));
   return {
@@ -207,17 +206,17 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
         "where s.working_on is not null and s.last_seen_at > $1",
       [reach],
     ),
-    db.query<{ issue: number; card: string | number | null }>(
-      "select distinct on (p.issue) p.issue, c.id as card from console.agent_plans p " +
-        "left join console.agent_cards c on c.plan_id = p.id and c.state = 'open' where p.state = 'waiting' order by p.issue, p.posted_at desc, c.id desc",
+    db.query<StandingRecord & { issue: number; card: string | number | null }>(
+      `select distinct on (p.issue) p.issue, c.id as card, ${STANDING_COLUMNS} from console.agent_plans p ` +
+        `left join console.agent_cards c on c.plan_id = p.id and c.state = 'open' ${STANDING_JOIN}where p.state = 'waiting' order by p.issue, p.posted_at desc, c.id desc`,
     ),
     // A plan or build start made in the last LIVE_MINUTES, not failed, whose session may not have checked in yet: the issue
     // is taken, as the issue page's live line (issue-now.ts) and the start route's second-press refusal say.
     db.query<{ issue: number }>("select distinct issue from console.agent_starts where issue is not null and kind in ('plan', 'build') and outcome <> 'failed' and created_at > $1", [
       new Date(now.getTime() - LIVE_MINUTES * 60_000),
     ]),
-    // The sidebar and the Inbox read the same stalls in one request (timing.ts).
-    once("stalledNow", () => stalledNow(db)),
+    // The Stuck page reads the same list (timing.ts), so the tile, the chips and its rows cannot differ.
+    stuckNow(db, now),
   ]);
 
   const byNumber = new Map(rows.map((row) => [row.number, row]));
@@ -244,8 +243,10 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
     if (list) list.push(session);
     else sessionsOn.set(session.working_on, [session]);
   }
-  const plans = new Map(planRows.map((row) => [Number(row.issue), row.card === null ? null : Number(row.card)]));
-  const stalled = new Set(stalls.map((stall) => stall.number));
+  // Every plan not yet built keeps its issue from being offered as free; only one that still waits for a yes is a review (plan-standing.ts).
+  const plans = new Map(planRows.map((row) => [Number(row.issue), { card: row.card === null ? null : Number(row.card), waits: waitsForYes(standingOf(row)) }]));
+  const stalled = new Set(stalls.flatMap((one) => (one.kind === "claim" ? [one.number] : [])));
+  const stuckPulls = stalls.flatMap((one) => (one.kind === "pull" ? [one] : []));
   const starting = new Set(startRows.map((row) => Number(row.issue)));
 
   const starts = dayStartsFor(now, SPARK_DAYS);
@@ -290,8 +291,8 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
       const on = live.filter((session) => new Date(session.last_seen_at).getTime() > seenSince);
       for (const session of on) agents.push(session.label);
       if (stalled.has(row.number)) stuck += 1;
-      const plan = plans.has(row.number) && row.state === "open" ? plans.get(row.number) ?? null : undefined;
-      if (plan !== undefined) reviews.push({ issue: row.number, card: plan, priority: priorityOf(labels) });
+      const plan = row.state === "open" ? plans.get(row.number) : undefined;
+      if (plan?.waits) reviews.push({ issue: row.number, card: plan.card, priority: priorityOf(labels) });
 
       // Only issues with nothing under them are steps; an epic inside an epic is counted through its own.
       if (childrenOf.has(row.number)) continue;
@@ -321,6 +322,9 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
     const ready = open.filter((pull) => pull.ready).map((pull) => pull.number).sort((a, b) => a - b);
     const broken = open.filter((pull) => pull.broken !== null).sort((a, b) => a.number - b.number);
     for (const pull of pulls.values()) times.push(...pull.times);
+    // A stuck pull request counts under each epic it closes an issue of, once.
+    const numbers = new Set(rowsUnder.map((row) => row.number));
+    stuck += stuckPulls.filter((pull) => pull.closes.some((issue) => numbers.has(issue))).length;
 
     const byPriority = <T extends { priority: string; n: number }>(a: T, b: T) => a.priority.localeCompare(b.priority) || a.n - b.n;
     const review = reviews.map((one) => ({ ...one, n: one.issue })).sort(byPriority)[0];

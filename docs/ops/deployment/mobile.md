@@ -904,15 +904,17 @@ runtime moves it back too. Anything it can't prove is stranded, such as a build 
 record, it lets through. It applies only where the platform has an install link, only to Frapp
 Staging (native builds name their app in `X-Client-App`, so an `e2e` or `preview` build of the store
 app talking to staging is left alone; a binary too old to send it is taken for Frapp Staging), and
-a hand-set `MOBILE_MIN_VERSION_*` in Infisical `staging` still applies where it is higher. Today it
-blocks nothing yet:
+a hand-set `MOBILE_MIN_VERSION_*` in Infisical `staging` still applies where it is higher. Neither
+blocks a platform whose `MOBILE_UPDATE_URL_*` staging leaves unset, because Frapp Staging's install
+links live only there (never in code, 2026-12-07). Per platform:
 
 - **iOS** builds are not recorded: a new build reaches the public link only once it is added to
   the external group, which CI can't see, so iOS keeps the hand-set minimum until Paul decides how
   CI learns it ([#6622](https://github.com/frapplive/Frapp/issues/6622)).
-- **Android** builds are recorded, but Frapp Staging has no Android install link yet (`installUrls`
-  in `packages/validation/src/native-app.ts`), and a block with nowhere to go would strand the
-  member, so the floor takes effect once the link is set.
+- **Android** builds are recorded. A block with nowhere to go would strand the member, so the floor
+  takes effect only while staging sets `MOBILE_UPDATE_URL_ANDROID`, Play's internal-testing join
+  link ([`ENV_REFERENCE.md`](../../internal/environment/ENV_REFERENCE.md#references--framework-specific-names);
+  never in code, 2026-12-07).
 
 Known limits: a staging binary's native crashes are not symbolicated in Sentry, because a local
 build can't read the Secret EAS variable the upload needs; and a native change takes about an hour

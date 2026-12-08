@@ -32,6 +32,8 @@ import { EditProfileSheet, type EditProfileField } from "./edit-profile-sheet";
 
 const PROFILE: ViewerProfile = {
   displayName: "Alex Rivera",
+  firstName: "Alex",
+  lastName: "Rivera",
   initials: "AR",
   email: "alex@example.test",
   phone: null,
@@ -169,7 +171,7 @@ describe("EditProfileSheet (#3387)", () => {
   it("opens on the profile, with Save off until something changes", () => {
     const tree = render();
 
-    expect(input(tree, "Name").props.value).toBe("Alex Rivera");
+    expect(input(tree, "First name").props.value).toBe("Alex");
     expect(input(tree, "Major").props.value).toBe("");
     expect(input(tree, "Graduation year").props.value).toBe("2027");
     expect(input(tree, "City").props.value).toBe("Troy, NY");
@@ -184,7 +186,7 @@ describe("EditProfileSheet (#3387)", () => {
       Object.assign({}, ...[input(tree, label).props.style].flat(Infinity));
 
     // A lineHeight on a single-line iOS field draws the text below center.
-    expect(style("Name")).not.toHaveProperty("lineHeight");
+    expect(style("First name")).not.toHaveProperty("lineHeight");
     expect(style("City")).not.toHaveProperty("lineHeight");
     // The bio wraps, so it keeps body's leading and starts at the top.
     expect(style("Bio").lineHeight).toBe(25);
@@ -243,7 +245,7 @@ describe("EditProfileSheet (#3387)", () => {
   it("refuses a blank name once Save is pressed, and sends nothing", () => {
     const tree = render();
 
-    type(tree, "Name", "  ");
+    type(tree, "First name", "  ");
     // Still being typed: no error yet (components.md, "When an error shows").
     expect(screenText(tree)).not.toContain("Your name can't be empty.");
     // And Save stays pressable, so pressing it can say why: a greyed Save
@@ -446,7 +448,7 @@ describe("EditProfileSheet (#3387)", () => {
 
   it("shows a name the chapter locks read-only, saying who sets it (#5801)", () => {
     const tree = render({ ...PROFILE, nameLocked: true });
-    expect(input(tree, "Name").props.editable).toBe(false);
+    expect(input(tree, "First name").props.editable).toBe(false);
     expect(input(tree, "City").props.editable).toBe(true);
     expect(screenText(tree)).toContain("Your chapter's officers set names.");
   });
@@ -488,7 +490,12 @@ describe("EditProfileSheet (#3387)", () => {
   // `display_name` defaults to '' and reads back as unset, so a member who
   // never set a name opens Edit on a blank Name field.
   it("keeps Save off over a stored blank name until something is typed", () => {
-    const tree = render({ ...PROFILE, displayName: null });
+    const tree = render({
+      ...PROFILE,
+      displayName: null,
+      firstName: null,
+      lastName: null,
+    });
 
     expect(saveButton(tree).props.disabled).toBe(true);
   });
@@ -539,9 +546,14 @@ describe("EditProfileSheet (#3387)", () => {
   });
 
   it("opens on a blank name without calling it an error", () => {
-    const tree = render({ ...PROFILE, displayName: null });
+    const tree = render({
+      ...PROFILE,
+      displayName: null,
+      firstName: null,
+      lastName: null,
+    });
 
-    expect(input(tree, "Name").props.value).toBe("");
+    expect(input(tree, "First name").props.value).toBe("");
     expect(screenText(tree)).not.toContain("Your name can't be empty.");
     type(tree, "Company", "Acme");
     expect(screenText(tree)).not.toContain("Your name can't be empty.");
@@ -612,7 +624,7 @@ describe("EditProfileSheet (#3387)", () => {
   it("drops the draft and its refusal when the sheet is swiped away", () => {
     const tree = render();
 
-    type(tree, "Name", "");
+    type(tree, "First name", "");
     type(tree, "Company", "Acme");
     act(() => {
       saveButton(tree).props.onPress();
@@ -622,7 +634,7 @@ describe("EditProfileSheet (#3387)", () => {
       modal(tree).props.onDismiss();
     });
 
-    expect(input(tree, "Name").props.value).toBe("Alex Rivera");
+    expect(input(tree, "First name").props.value).toBe("Alex");
     expect(input(tree, "Company").props.value).toBe("");
     expect(screenText(tree)).not.toContain("Your name can't be empty.");
     expect(saveButton(tree).props.disabled).toBe(true);
@@ -918,13 +930,13 @@ describe("EditProfileSheet opens at a field (#5280)", () => {
   });
 
   it("leaves a field near the top where it is, so the header stays in view", () => {
-    const tree = renderAt("displayName");
+    const tree = renderAt("firstName");
     laidOut(tree, 600, 1400);
-    placed(tree, "Name", 72);
+    placed(tree, "First name", 72);
 
     settleOpen(tree);
     expect(scrollTo).not.toHaveBeenCalled();
-    expect(focus.get("Name")).toHaveBeenCalledTimes(1);
+    expect(focus.get("First name")).toHaveBeenCalledTimes(1);
   });
 
   it("never scrolls past the end of the content", () => {

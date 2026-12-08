@@ -13,6 +13,7 @@ import type {
 } from '#domain/repositories/event.repository.interface';
 import { Event } from '#domain/entities/event.entity';
 import type { EventExcuse } from '#domain/entities/event-excuse.entity';
+import { createKeyCollision } from '../create-key-collision';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { fetchCountedPages } from '../supabase.utils';
 
@@ -112,8 +113,31 @@ export class SupabaseEventRepository implements IEventRepository {
       .select()
       .single();
 
-    if (error) throw new SupabaseQueryError(error);
+    if (error) {
+      throw (
+        createKeyCollision(
+          error,
+          'events',
+          data.chapter_id,
+          data.client_message_id,
+        ) ?? new SupabaseQueryError(error)
+      );
+    }
     return created;
+  }
+
+  async findByClientMessageId(
+    chapterId: string,
+    clientMessageId: string,
+  ): Promise<Event | null> {
+    const { data, error } = await this.supabase
+      .from('events')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('client_message_id', clientMessageId)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? null;
   }
 
   /**

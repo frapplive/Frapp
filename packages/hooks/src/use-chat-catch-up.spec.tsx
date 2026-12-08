@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { CHAT_CATCH_UP_COPY, type ChatCatchUp } from "@repo/validation";
 import { aiConsentKey } from "./use-ai";
-import { useChatCatchUp, useChatCatchUpAvailable } from "./use-chat-catch-up";
+import { useChatCatchUp } from "./use-chat-catch-up";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 
 const SUMMARY: ChatCatchUp = {
@@ -161,56 +161,5 @@ describe("useChatCatchUp", () => {
     await act(async () => first?.(ok(SUMMARY)));
 
     expect(result.current.current?.summary?.messages_read).toBe(7);
-  });
-});
-
-describe("useChatCatchUpAvailable", () => {
-  const consent = { sheet: { version: 2 }, answer: null };
-  const client = (settings: unknown, permissions: string[]) => ({
-    GET: vi.fn((path: string) => {
-      if (path === "/v1/ai/consent") return Promise.resolve(ok(consent));
-      if (path === "/v1/ai/settings") return Promise.resolve(ok(settings));
-      return Promise.resolve(ok({ permissions }));
-    }),
-  });
-  const on = { ask: true, meeting_notes: false, chat_source: true };
-
-  it("is true only with AI on, both switches on and ai:use held", async () => {
-    const { result } = renderHook(
-      () => useChatCatchUpAvailable(),
-      harness(client(on, ["ai:use"])),
-    );
-    expect(result.current).toBe(false);
-    await waitFor(() => expect(result.current).toBe(true));
-  });
-
-  it.each([
-    ["chat is not a source", { ...on, chat_source: false }, ["ai:use"]],
-    ["Ask is off", { ...on, ask: false }, ["ai:use"]],
-    ["the member lacks ai:use", on, ["members:view"]],
-  ])("stays false when %s", async (_name, settings, permissions) => {
-    const api = client(settings, permissions);
-    const { result } = renderHook(
-      () => useChatCatchUpAvailable(),
-      harness(api),
-    );
-    await waitFor(() => expect(api.GET).toHaveBeenCalledTimes(3));
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(result.current).toBe(false);
-  });
-
-  it("stays false on a server with no AI", async () => {
-    const api = {
-      GET: vi.fn().mockResolvedValue(
-        refusedWith({ statusCode: 404, code: "ai.not_available" }),
-      ),
-    };
-    const { result } = renderHook(
-      () => useChatCatchUpAvailable(),
-      harness(api),
-    );
-    await waitFor(() => expect(api.GET).toHaveBeenCalled());
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(result.current).toBe(false);
   });
 });

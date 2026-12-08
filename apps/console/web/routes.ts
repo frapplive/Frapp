@@ -52,6 +52,61 @@ export interface FindData {
   results: readonly { number: number; title: string; pull: boolean; word: string; symbol: StatusSymbol; href: string }[];
 }
 
+/** The Queue page's address (#7179). Its read is the same address with `.json`. */
+export const QUEUE_PATH = "/queue";
+
+/** `GET /queue.json`: the starts that hold a slot, and the line under them. Every word a tile or a row says comes from the server. */
+export interface QueueData {
+  /** How many agents run at once: the Settings page's "At a time". One tile per slot. */
+  atATime: number;
+  /** True for the owner, who alone reorders the line. */
+  owner: boolean;
+  running: readonly {
+    start: number;
+    /** The row of the line it was started from: what `?row=` names. */
+    row: number | null;
+    kind: string;
+    issue: number | null;
+    title: string | null;
+    issueHref: string | null;
+    account: string;
+    words: string;
+    symbol: StatusSymbol;
+    /** One line saying why it is stuck or paused; null for a tile doing what it should (#7353). */
+    reason: string | null;
+    /** What this reader may press on it: Release on a stuck tile, for its asker or the owner. Never on one that is working. */
+    actions: readonly "release"[];
+    /** When its session last called the console, as ISO 8601; null while none has. */
+    lastSeenAt: string | null;
+    /** Its agent's page, once a session is tied to it; null until then. */
+    agentHref: string | null;
+  }[];
+  line: readonly {
+    id: number;
+    kind: string;
+    issue: number | null;
+    title: string | null;
+    /** The account named, or the words for none named. */
+    account: string;
+    by: string;
+    words: string;
+    symbol: StatusSymbol;
+    mayMove: boolean;
+    mayRemove: boolean;
+    /** The owner's "Start now", in the row's ⋮ menu: on a row that waits, never on a hold or a yes still owed (#7353). */
+    mayStartNow: boolean;
+    /** What "Start now" asks first when the row waits on an issue that has not closed; null when it starts at once. */
+    confirm: string | null;
+    /** "Build it" on a build waiting for its plan's yes, for whoever may answer that plan's card (#7353). */
+    mayBuild: boolean;
+    /** Its issue's page, or its card in the Inbox while it waits for a yes. */
+    href: string | null;
+  }[];
+}
+
+/** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
+export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
+
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const findKind = (asked: string | null): FindKind => FIND_KINDS.find((kind) => kind === asked) ?? "all";
@@ -73,7 +128,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find";
+  id: "find" | "queue";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -88,6 +143,11 @@ export const ROUTES: readonly MovedRoute[] = [
     id: "find",
     path: "/find",
     read: findRead,
+  },
+  {
+    id: "queue",
+    path: QUEUE_PATH,
+    read: () => QUEUE_READ,
   },
 ];
 

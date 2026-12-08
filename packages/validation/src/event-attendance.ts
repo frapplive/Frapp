@@ -484,6 +484,26 @@ export function attendanceFromEvent(
   return { everyone, roles, people: peopleFromEvent(event, false) };
 }
 
+/**
+ * A draft turned On the calendar only (#6098, #6099): nobody attends, so
+ * everyone it reaches is `optional` (the invited default) and only Not
+ * invited is kept, of roles and of people named one by one.
+ */
+export function attendanceOnCalendarOnly(
+  draft: EventAttendanceDraft,
+): EventAttendanceDraft {
+  const leftOut = (entries: Record<string, EventAttendanceStatus>) =>
+    Object.fromEntries(
+      Object.entries(entries).filter(([, status]) => status === "not_invited"),
+    );
+  return {
+    calendarOnly: true,
+    everyone: "optional",
+    roles: leftOut(draft.roles),
+    people: leftOut(draft.people ?? {}),
+  };
+}
+
 /** A fresh event's rule: everyone invited, nobody required. */
 export function emptyAttendanceDraft(): EventAttendanceDraft {
   return { everyone: "optional", roles: {}, people: {} };

@@ -51,6 +51,14 @@ export interface IServiceEntryRepository {
    */
   create(data: Partial<ServiceEntry>): Promise<ServiceEntry>;
   /**
+   * The entry the create carrying this idempotency key made in the chapter,
+   * or null (#3984).
+   */
+  findByClientMessageId(
+    chapterId: string,
+    clientMessageId: string,
+  ): Promise<ServiceEntry | null>;
+  /**
    * The entry in the chapter whose proof is the file at this path, or null.
    * The oldest one if entries from before a proof path was one entry's alone
    * still share it.

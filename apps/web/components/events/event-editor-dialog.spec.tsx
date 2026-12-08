@@ -167,8 +167,8 @@ function fillRequiredFields() {
 
 // Which label the notes field takes follows the meetings module (#4934).
 const meetingsState = vi.hoisted(() => ({ on: false }));
-vi.mock("@/components/meetings/event-minutes", () => ({
-  useMeetingsModuleOn: () => meetingsState.on,
+vi.mock("@repo/hooks/chapter-gates", () => ({
+  useMeetingsOn: () => meetingsState.on,
 }));
 
 describe("EventEditorDialog form shape and attendance by role", () => {

@@ -4,6 +4,7 @@ import {
   DEFAULT_REPORT_INTERVAL_MS,
   MAX_REMEMBERED_RATE_KEYS,
   QUERY_KEY_PLACEHOLDER,
+  RETRIES_RATE_LIMIT_META,
   type QueryErrorReport,
   type QueryErrorReporterOptions,
 } from "./query-errors";
@@ -38,9 +39,13 @@ function harness(overrides: Partial<QueryErrorReporterOptions> = {}) {
       queryKey: readonly unknown[] = ["members", CHAPTER_ID],
       queryHash?: string,
     ) => reporter.onQueryError(error, { queryKey, queryHash }),
-    mutation: (error: unknown, mutationKey?: readonly unknown[]) =>
+    mutation: (
+      error: unknown,
+      mutationKey?: readonly unknown[],
+      meta?: Record<string, unknown>,
+    ) =>
       reporter.onMutationError(error, { body: "member text" }, undefined, {
-        options: { mutationKey },
+        options: { mutationKey, meta },
       }),
   };
 }
@@ -76,7 +81,7 @@ describe("createQueryErrorReporter", () => {
         "react-query",
         "query",
         "members",
-        "5xx",
+        "503",
         "DEGRADED",
       ]);
       expect(report!.tags).toEqual({
@@ -132,7 +137,7 @@ describe("createQueryErrorReporter", () => {
         "react-query",
         "query",
         "tasks",
-        "4xx",
+        "400",
         "chapter.context.required",
         "client-contract",
       ]);
@@ -154,7 +159,7 @@ describe("createQueryErrorReporter", () => {
         "react-query",
         "mutation",
         "events",
-        "4xx",
+        "400",
         "request.validation_failed",
         "client-contract",
       ]);
@@ -245,6 +250,22 @@ describe("createQueryErrorReporter", () => {
   });
 
   describe("what is not reported", () => {
+    it("skips a 429 from a mutation whose caller waits and sends it again (#5939)", () => {
+      const h = harness();
+      const retried = { [RETRIES_RATE_LIMIT_META]: true };
+      h.mutation(apiBody(429), ["documents", "upload-urls"], retried);
+      expect(h.reports).toHaveLength(0);
+
+      // Only the 429: any other failure of that mutation is still reported,
+      // and a mutation without the flag still reports its 429.
+      h.mutation(apiBody(500), ["documents", "upload-urls"], retried);
+      h.mutation(apiBody(429), ["documents", "move"]);
+      expect(h.reports.map((r) => r.fingerprint.join(" "))).toEqual([
+        "react-query mutation documents 500",
+        "react-query mutation documents 429",
+      ]);
+    });
+
     it("skips a 401 and a 403, and reports the 4xx answers around them", () => {
       const h = harness();
       h.query(apiBody(401));
@@ -253,7 +274,7 @@ describe("createQueryErrorReporter", () => {
 
       h.query(apiBody(404));
       expect(h.reports).toHaveLength(1);
-      expect(h.reports[0]!.fingerprint).toContain("4xx");
+      expect(h.reports[0]!.fingerprint).toContain("404");
     });
 
     it("skips a failure with no status while offline", () => {
@@ -458,7 +479,7 @@ describe("createQueryErrorReporter", () => {
   describe("the key root", () => {
     it("names an unkeyed or oddly keyed query `unkeyed`", () => {
       const h = harness();
-      // One per interval, since the three share a fingerprint.
+      // Spaced an interval apart, so each reports whatever its status.
       h.query(apiBody(500), [42, "members"]);
       h.advance(DEFAULT_REPORT_INTERVAL_MS);
       h.query(apiBody(502), ["Jamie Rivera's chapter"]);
@@ -476,8 +497,8 @@ describe("createQueryErrorReporter", () => {
       h.mutation(apiBody(409), ["chapter-config", CHAPTER_ID, "patch"]);
       h.mutation(apiBody(409));
       expect(h.reports.map((r) => r.fingerprint)).toEqual([
-        ["react-query", "mutation", "chapter-config", "4xx"],
-        ["react-query", "mutation", "unkeyed", "4xx"],
+        ["react-query", "mutation", "chapter-config", "409"],
+        ["react-query", "mutation", "unkeyed", "409"],
       ]);
       expect(h.reports[1]!.error.message).toBe('mutation "unkeyed" answered 409');
       expect(JSON.stringify(h.reports.map((r) => r.tags))).not.toContain("member text");
@@ -493,7 +514,7 @@ describe("createQueryErrorReporter", () => {
         expect(report.tags).not.toHaveProperty("request_id");
         expect(report.tags).not.toHaveProperty("error_code");
       }
-      expect(h.reports[0]!.fingerprint).toEqual(["react-query", "query", "members", "5xx"]);
+      expect(h.reports[0]!.fingerprint).toEqual(["react-query", "query", "members", "500"]);
     });
   });
 
@@ -501,7 +522,7 @@ describe("createQueryErrorReporter", () => {
     it("reports one fingerprint once per interval", () => {
       const h = harness();
       h.query(apiBody(500));
-      h.query(apiBody(503));
+      h.query(apiBody(500));
       h.advance(DEFAULT_REPORT_INTERVAL_MS - 1);
       h.query(apiBody(500));
       expect(h.reports).toHaveLength(1);
@@ -519,12 +540,23 @@ describe("createQueryErrorReporter", () => {
       h.mutation(apiBody(500), ["members"]);
       h.query(new TypeError("Failed to fetch"));
       expect(h.reports.map((r) => r.fingerprint.join(" "))).toEqual([
-        "react-query query members 5xx",
-        "react-query query members 4xx",
-        "react-query query tasks 5xx",
-        "react-query mutation members 5xx",
+        "react-query query members 500",
+        "react-query query members 404",
+        "react-query query tasks 500",
+        "react-query mutation members 500",
         "react-query query network",
       ]);
+    });
+
+    it("keeps a 404 and a 429 under one root apart (#5939)", () => {
+      const h = harness();
+      h.mutation(apiBody(404), ["channels"]);
+      h.mutation(apiBody(429), ["channels"]);
+      expect(h.reports.map((r) => r.fingerprint.join(" "))).toEqual([
+        "react-query mutation channels 404",
+        "react-query mutation channels 429",
+      ]);
+      expect(h.reports.map((r) => r.tags.status_class)).toEqual(["4xx", "4xx"]);
     });
 
     it("honours a configured interval", () => {

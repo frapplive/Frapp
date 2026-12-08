@@ -1,9 +1,8 @@
-import { act, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const viewer = vi.hoisted(() => ({ id: "viewer-1" as string | null }));
-vi.mock("@repo/hooks", () => ({ useViewerUserId: () => viewer.id }));
+vi.mock("./use-user", () => ({ useViewerUserId: () => viewer.id }));
 
 import {
   listLayoutStorageKey,
@@ -11,7 +10,7 @@ import {
   readListLayout,
   resetListLayoutForTests,
   writeListLayout,
-} from "@/lib/list-layout";
+} from "./list-layout";
 
 afterEach(() => {
   window.localStorage.clear();
@@ -72,24 +71,22 @@ function Probe() {
 
 describe("useListLayout", () => {
   it("opens on the screen's default, and remembers Grid once picked", async () => {
-    const user = userEvent.setup();
     const { unmount } = render(<Probe />);
-    expect(screen.getByRole("button")).toHaveTextContent("list");
+    expect(screen.getByRole("button").textContent).toBe("list");
 
-    await user.click(screen.getByRole("button"));
-    expect(screen.getByRole("button")).toHaveTextContent("grid");
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("button").textContent).toBe("grid");
     unmount();
 
     render(<Probe />);
-    expect(screen.getByRole("button")).toHaveTextContent("grid");
+    expect(screen.getByRole("button").textContent).toBe("grid");
   });
 
   it("switches while the viewer's id hasn't loaded", async () => {
     viewer.id = null;
-    const user = userEvent.setup();
     render(<Probe />);
-    await user.click(screen.getByRole("button"));
-    expect(screen.getByRole("button")).toHaveTextContent("grid");
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("button").textContent).toBe("grid");
   });
 
   it("follows a pick made in another tab", () => {
@@ -101,6 +98,6 @@ describe("useListLayout", () => {
       );
       window.dispatchEvent(new StorageEvent("storage"));
     });
-    expect(screen.getByRole("button")).toHaveTextContent("grid");
+    expect(screen.getByRole("button").textContent).toBe("grid");
   });
 });

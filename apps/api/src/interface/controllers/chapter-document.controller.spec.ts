@@ -295,7 +295,6 @@ describe('ChapterDocumentController', () => {
       'list',
       'any',
       'listTypes',
-      'previewUrls',
       'listFolders',
       'listStars',
       'getOne',

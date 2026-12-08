@@ -498,7 +498,7 @@ export function runSentrySourcemapUpload(
   stripSourceMapFiles(plan.distDir);
   log(
     `uploaded API source maps to ${plan.org}/${plan.project}` +
-      (plan.release ? ` release ${plan.release}` : ' (no RENDER_GIT_COMMIT)'),
+      (plan.release ? ` release ${plan.release}` : ' (no DEPLOYED_GIT_COMMIT)'),
   );
   return 'uploaded';
 }

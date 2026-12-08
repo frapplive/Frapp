@@ -19955,59 +19955,6 @@
         ]
       }
     },
-    "/v1/documents/previews": {
-      "get": {
-        "operationId": "ChapterDocumentController_previewUrls_v1",
-        "parameters": [
-          {
-            "name": "ids",
-            "required": true,
-            "in": "query",
-            "description": "Document ids, at most 100: the parameter repeated, or one comma-separated value",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DocumentPreviewUrlDto"
-                  }
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponseDto"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "Inline preview links for up to 100 documents at once",
-        "tags": [
-          "Documents"
-        ]
-      }
-    },
     "/v1/documents/folders": {
       "get": {
         "operationId": "ChapterDocumentController_listFolders_v1",
@@ -22856,6 +22803,61 @@
           }
         ],
         "summary": "Bring a snoozed item back on the caller’s Activity now",
+        "tags": [
+          "Activity"
+        ]
+      }
+    },
+    "/v1/activity/links": {
+      "get": {
+        "description": "A channel’s own Links list (#5809, `spec/behavior/activity.md` § Links): every sign-up link still showing in the channel, newest first, at most 100, with no 30-day window (the index holds messages from about 2026-10-12 on). Unlike Activity’s `links`, it keeps the caller’s own links, the ones they marked Done or Hidden (with `state`), and links in a channel an officer left out of Activity. It leaves out links an officer removed and links from members the caller blocked. `unread` is always false and `snoozed_until` always null here: those are Activity’s, so a client takes a row’s dot from `GET /v1/activity`. 404 for a channel the caller can’t read, as for one that doesn’t exist.",
+        "operationId": "ActivityController_listChannelLinks_v1",
+        "parameters": [
+          {
+            "name": "channel_id",
+            "required": true,
+            "in": "query",
+            "description": "The channel whose links to list.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ChannelLinkDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such channel, or one the caller can’t read."
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the sign-up links posted in one channel",
         "tags": [
           "Activity"
         ]
@@ -25922,7 +25924,7 @@
     },
     "/v1/backwork/drafts/{id}/fill": {
       "post": {
-        "description": "Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB, or a draft already marked `unreadable`, answers `unreadable` without its file being read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.",
+        "description": "Reads only a redacted draft's stored file, the flattened copy whose text layer holds only the words outside its redaction boxes, and never its file name. A draft uploaded as-is answers `not_redacted`, and one saved with suggested boxes its uploader has not checked yet answers `not_checked`; neither is read. Sets only fields the draft does not have yet; the uploader checks every value before publishing. A file over 25 MB answers `unreadable` without being downloaded. A draft is answered once: one an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. One fill at a time per draft: a second while one runs answers 409. 10 requests a minute per member; the AI spend caps bound the model cost.",
         "operationId": "BackworkFillController_fill_v1",
         "parameters": [
           {
@@ -29195,7 +29197,7 @@
           },
           "commit": {
             "type": "string",
-            "description": "Deployed git SHA from RENDER_GIT_COMMIT: Render sets it on a git-backed service, and the image build stamps it on an image-backed one. Omitted when unset so local and CI do not invent a SHA.",
+            "description": "Deployed git SHA from DEPLOYED_GIT_COMMIT: the deploy job stamps it into the image and sets it on each Cloud Run revision. Omitted when unset so local and CI do not invent a SHA.",
             "example": "0ca478e9105105ff7013834615eee81499813d0e",
             "pattern": "^[0-9a-fA-F]{7,40}$"
           }
@@ -29302,6 +29304,17 @@
           "display_name": {
             "type": "string",
             "description": "The member's name as their chapters see it. Trimmed; it may not be blank.",
+            "maxLength": 100
+          },
+          "first_name": {
+            "type": "string",
+            "description": "First name (2026-12-07). Trimmed; it may not be blank. Sent with or without `last_name`, it sets `display_name` to the two joined with a space, which a chapter's name lock judges like any rename.",
+            "maxLength": 100
+          },
+          "last_name": {
+            "type": "string",
+            "description": "Last name (2026-12-07). Trimmed; null or an empty string clears it. Sets `display_name` as `first_name` does.",
+            "nullable": true,
             "maxLength": 100
           },
           "bio": {
@@ -29862,6 +29875,11 @@
             "type": "string",
             "nullable": true,
             "description": "Signed URL for the chapter logo, or null when none is set or signing failed. Computed, not a column."
+          },
+          "org_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "The chapter's organization as the national directory names it (`chapter_directory.org_name`), or null for a chapter not created from the directory or when the lookup failed. Keys the organization's colors in the accent pickers, which the chapter's own name stops doing once it is renamed (#3372). Computed, not a column."
           }
         },
         "required": [
@@ -29875,7 +29893,8 @@
           "donation_url",
           "created_at",
           "updated_at",
-          "logo_url"
+          "logo_url",
+          "org_name"
         ]
       },
       "UpdateChapterDto": {
@@ -35048,6 +35067,16 @@
             "type": "string",
             "nullable": true
           },
+          "first_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "First name (2026-12-07): everything but the last word of `display_name` unless the member set it."
+          },
+          "last_name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Last name (2026-12-07): the last word of `display_name` unless the member set it; null for a one-word name."
+          },
           "bio": {
             "type": "string",
             "nullable": true
@@ -35159,6 +35188,8 @@
           "updated_at",
           "display_name",
           "avatar_url",
+          "first_name",
+          "last_name",
           "bio",
           "graduation_year",
           "major",
@@ -36459,6 +36490,11 @@
             "maximum": 120,
             "description": "Minutes before start_time that check-in opens; it closes 15 minutes after end_time."
           },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
+          },
           "event_type_id": {
             "type": "string",
             "format": "uuid",
@@ -36684,6 +36720,11 @@
             "minimum": 0,
             "maximum": 120,
             "description": "Minutes before start_time that check-in opens; it closes 15 minutes after end_time."
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "event_type_id": {
             "type": "string",
@@ -36920,7 +36961,7 @@
           },
           "client_message_id": {
             "type": "string",
-            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field."
+            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Rejected with a 400 when the event keeps anyone out, even without `channel_id` — see that field. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the event, it answers with the event already made and writes nothing new, posting no chat card again (`card_posted` absent); on an event another member made it answers `409`. A retry after a lost answer must reuse it; a new event needs a new one."
           }
         },
         "required": [
@@ -37098,6 +37139,11 @@
             "minimum": 0,
             "maximum": 120,
             "description": "Minutes before start_time that check-in opens; it closes 15 minutes after end_time."
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/events` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "event_type_id": {
             "type": "string",
@@ -39755,6 +39801,11 @@
             "type": "string",
             "nullable": true
           },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/service-entries` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -39886,7 +39937,7 @@
           },
           "client_message_id": {
             "type": "string",
-            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Not a server-side dedupe key for the entry: a replay without `proof_path` creates a duplicate entry (one with it returns the entry already saved, see `proof_path`). The card itself is deduplicated on it."
+            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the entry, it answers with the entry already made and writes nothing new, posting no chat card again (`card_posted` absent); on an entry another member made it answers `409`. A retry after a lost answer must reuse it; a new entry needs a new one. A resend with `proof_path` and no key is still matched on the path (see `proof_path`)."
           }
         },
         "required": [
@@ -39923,6 +39974,11 @@
           "proof_path": {
             "type": "string",
             "nullable": true
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/service-entries` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "status": {
             "type": "string",
@@ -40393,7 +40449,7 @@
           },
           "client_message_id": {
             "type": "string",
-            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`."
+            "description": "Client-generated idempotency key for the chat card, reconciling the optimistic loading placeholder. Required alongside `channel_id`. Also the idempotency key of the create itself (#3984): sent again in the same chapter by the member who made the task, it answers with the task already made and writes nothing new, posting no chat card again (`card_posted` absent); on a task another member made it answers `409`. A retry after a lost answer must reuse it; a new task needs a new one. A task for everyone refuses it."
           }
         },
         "required": [
@@ -40600,6 +40656,11 @@
           "fixed_deadline": {
             "type": "boolean",
             "description": "A fixed deadline (#6096): never eligible for an extension, and shown more urgent to its assignee."
+          },
+          "client_message_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "The idempotency key of the `POST /v1/tasks` that made this row (#3984): sending that create again with this key answers with this row and writes nothing new. `null` when the create sent none."
           },
           "reminder_count": {
             "type": "number",
@@ -42023,6 +42084,22 @@
               ]
             },
             "description": "Each role (by id) set apart from `everyone`, with its status. A tier is listed as its roles."
+          },
+          "calendarOnly": {
+            "type": "boolean",
+            "description": "On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`."
+          },
+          "people": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "required",
+                "optional",
+                "not_invited"
+              ]
+            },
+            "description": "Members named one by one (#6304), by user id, with their own answer, which beats every role's. Absent reads as none."
           }
         },
         "required": [
@@ -42111,6 +42188,42 @@
             "type": "string",
             "nullable": true,
             "description": "The repeat the series is made with (the `recurrence_rule` format of `POST /v1/events`), or null for one event."
+          },
+          "timing": {
+            "type": "string",
+            "enum": [
+              "timed",
+              "all_day",
+              "time_tbd"
+            ],
+            "description": "How it happens (#6099): `timed`, `all_day` or `time_tbd`, as `POST /v1/events` takes it. A dated one's `start_time` and `end_time` are the midnights around its days in `time_zone`; draw `start_date` and `end_date`. `timed` on a card made before it."
+          },
+          "start_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "A dated event's first day, YYYY-MM-DD. Null when timed."
+          },
+          "end_date": {
+            "type": "string",
+            "nullable": true,
+            "description": "A dated event's last day, YYYY-MM-DD (its first for one day). Null when timed."
+          },
+          "is_tentative": {
+            "type": "boolean",
+            "description": "The source hedged: it might not happen."
+          },
+          "calendar_only": {
+            "type": "boolean",
+            "description": "On the calendar only: nobody attends and it is worth no points. `attendance.calendarOnly` agrees."
+          },
+          "end_guessed": {
+            "type": "boolean",
+            "description": "A timed event whose end nobody gave: `end_time` is an hour after the start, and the card says the end was not given."
+          },
+          "time_zone": {
+            "type": "string",
+            "nullable": true,
+            "description": "The IANA zone a dated event's days are midnights in: the asking member's. Null on a card made before #6099."
           }
         },
         "required": [
@@ -42127,7 +42240,14 @@
           "attendance_line",
           "invitees_line",
           "attendance_from",
-          "recurrence_rule"
+          "recurrence_rule",
+          "timing",
+          "start_date",
+          "end_date",
+          "is_tentative",
+          "calendar_only",
+          "end_guessed",
+          "time_zone"
         ]
       },
       "AiSuggestionDto": {
@@ -46627,22 +46747,6 @@
           }
         }
       },
-      "DocumentPreviewUrlDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "url": {
-            "type": "string",
-            "description": "Inline signed URL, valid for an hour"
-          }
-        },
-        "required": [
-          "id",
-          "url"
-        ]
-      },
       "DocumentFolderDto": {
         "type": "object",
         "properties": {
@@ -49805,6 +49909,109 @@
           "until"
         ]
       },
+      "ChannelLinkDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "url": {
+            "type": "string",
+            "description": "The link as posted. Opens outside Frapp."
+          },
+          "host": {
+            "type": "string",
+            "description": "The link’s host, lower-cased and without `www.`.",
+            "example": "docs.google.com"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "The linked page’s own name (a form’s or sheet’s title), read in the background after the link was posted. Null when the page had none worth showing (a private file’s sign-in page, or a page that names only the product) or has not been read yet: title the row by its kind instead.",
+            "example": "5K volunteer shifts"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The chat message it was posted in, for “Open in chat”."
+          },
+          "thread_root_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Set when the message is a thread reply, which the channel’s timeline doesn’t show: “Open in chat” opens this thread."
+          },
+          "channel_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "channel_name": {
+            "type": "string",
+            "description": "The channel’s name. A direct message’s is server-generated, so label those from `channel_type`."
+          },
+          "channel_type": {
+            "type": "string",
+            "enum": [
+              "PUBLIC",
+              "PRIVATE",
+              "ROLE_GATED",
+              "DM",
+              "GROUP_DM"
+            ]
+          },
+          "posted_by": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Null for an imported author with no Frapp account."
+          },
+          "posted_by_name": {
+            "type": "string",
+            "description": "Empty when the poster cannot be resolved."
+          },
+          "posted_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "unread": {
+            "type": "boolean",
+            "description": "Whether the caller hasn’t opened it from Activity since it was posted (`POST /v1/activity/reads`). Always false while `unread_since` is null."
+          },
+          "snoozed_until": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "Until when the caller snoozed it (`PUT /v1/activity/snoozes`), while the snooze lasts; null when it isn’t snoozed. A snoozed row is not counted in `needs_you_count`; a client lists it apart and brings it back at that time, unread unless opened since. Always null in `made_by_you`."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "done",
+              "hidden"
+            ],
+            "nullable": true,
+            "description": "The caller’s Done or Hide on it (`PUT /v1/activity/links/{id}/state`); null when they marked neither. Such a link is still listed here, marked, though it has left their Activity."
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "host",
+          "title",
+          "message_id",
+          "thread_root_id",
+          "channel_id",
+          "channel_name",
+          "channel_type",
+          "posted_by",
+          "posted_by_name",
+          "posted_at",
+          "unread",
+          "snoozed_until",
+          "state"
+        ]
+      },
       "SetActivityLinkStateDto": {
         "type": "object",
         "properties": {
@@ -51214,7 +51421,7 @@
           "update_url": {
             "type": "string",
             "nullable": true,
-            "description": "Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform.",
+            "description": "Where the update screen sends the member: the store listing, or a per-platform override such as a TestFlight link. Null when the header does not name a known platform, or when the app has no link for it (Frapp Staging with its staging setting unset); update_required is then false.",
             "example": "https://apps.apple.com/app/id6812025642"
           }
         },
@@ -51507,7 +51714,7 @@
             "type": "number",
             "description": "How many cards that turn came with. A count only: the server writes the line that stands for them, so a follow-up is read knowing cards are already in front of the member.",
             "minimum": 1,
-            "maximum": 5
+            "maximum": 10
           }
         },
         "required": [
@@ -51562,7 +51769,11 @@
           },
           "answer_cards": {
             "type": "boolean",
-            "description": "True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or up to five cards. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer."
+            "description": "True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or cards alone: up to five, or up to `ASK_PROPOSALS_MAX` (ten) with `card_shapes`. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer."
+          },
+          "card_shapes": {
+            "type": "boolean",
+            "description": "True when the client, with `answer_cards`, draws up to ten cards and the event shapes of #6099 on an event card (`timing`, `start_date`, `end_date`, `is_tentative`, `calendar_only`, `end_guessed`). Without it a turn comes with at most five cards, which is all a build from before it parses, and every event card is timed."
           },
           "door": {
             "type": "string",
@@ -52238,10 +52449,10 @@
               "unavailable",
               "invalid_output"
             ],
-            "description": "`filled`: fields were set. `nothing_found`: the file was read and nothing new could be told. `unreadable`: too little text to read (likely a scan) or too large to open. The rest leave the draft unchanged: `not_redacted` (uploaded as-is, so its file is never read), `not_checked` (saved without its pages being looked at, so it waits for the uploader to check it), `refused` (the provider declined), `unavailable` (a spend cap, `reason` says which), `invalid_output` (try again)."
+            "description": "`filled`: fields were set. `nothing_found`: the file was read and nothing new could be told. `unreadable`: too little text to read (likely a scan) or too large to open. A draft an earlier fill already answered (`draft_fields.ai_fill` set) gets that outcome again, with `filled` empty, and nothing is read. The rest leave the draft unchanged: `not_redacted` (uploaded as-is, so its file is never read), `not_checked` (saved without its pages being looked at, so it waits for the uploader to check it), `refused` (the provider declined), `unavailable` (a spend cap, `reason` says which), `invalid_output` (try again)."
           },
           "filled": {
-            "description": "The fields this fill set. Absent when the draft is unchanged.",
+            "description": "The fields this fill set: empty when an earlier fill had already answered the draft. Absent when the draft is unchanged.",
             "type": "array",
             "items": {
               "type": "string"

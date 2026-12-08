@@ -1,21 +1,22 @@
 /**
- * The Roadmap (#7068): Active, Quiet and Finished epics as tabs; four tiles
+ * The Roadmap (#7068): Active, Idle and Finished epics as tabs; four tiles
  * across the active ones; then a card for each active epic with its progress
  * as one segmented bar, its finished issues a day as a small bar chart, who
- * is on it, and the one thing to do next on it as a button. Quiet epics are
+ * is on it, and the one thing to do next on it as a button. Idle epics are
  * compact rows with the same Next button and, for the owner, Park.
  *
- * Stuck means one thing here (#7173): a claim flagged as stalled (stalls.ts
- * `stalledNow`). The tile counts every one and each epic's chip those under
- * it, and both open the Stuck page (card-pages.ts `stallsPage`), which lists
- * the same rows with Release. The Agents page's "Stuck" group is a rule of
- * its own (agent-state.ts).
+ * Stuck means one thing (facts.ts `stuckOf`): an agent with no activity for
+ * the flag time, or a pull request with a conflict or failed checks and
+ * nobody on it. The tile counts every one and each epic's chip those under
+ * it (stalls.ts `stuckNow`), and both open the Stuck page (card-pages.ts
+ * `stallsPage`), which lists the same rows.
  *
  * Drawn on the server as every page is (no script needed): each button is a
  * form or a link, so the press feedback and the one-send guard in script.ts
  * (#7022) apply to it as to any other.
  */
 
+import { START_WORD } from "../facts.js";
 import { githubUrl } from "../github.js";
 import type { EpicCounts, EpicSummary, NextStep, Roadmap } from "../roadmap.js";
 import type { Viewer } from "./pages.js";
@@ -28,7 +29,8 @@ export const ROADMAP_PATH = "/roadmap";
 
 export const ROADMAP_TABS = ["active", "quiet", "finished"] as const;
 export type RoadmapTab = (typeof ROADMAP_TABS)[number];
-const TAB_WORD: Record<RoadmapTab, string> = { active: "Active", quiet: "Quiet", finished: "Finished" };
+// "Idle" is an epic nothing moved under in a week; the tab keeps its address, `?tab=quiet`.
+const TAB_WORD: Record<RoadmapTab, string> = { active: "Active", quiet: "Idle", finished: "Finished" };
 
 /** Which tab, and whether every card or row was asked for. */
 export interface RoadmapView {
@@ -104,8 +106,8 @@ function agentsChip(agents: readonly string[]): string {
 }
 
 const pullsChip = (pulls: number) => (pulls > 0 ? `<span class="chip">${count(pulls)} ${pulls === 1 ? "pull request" : "pull requests"}</span>` : "");
-/** How many claims under the epic are stalled, opening the Stuck page cut to that epic: the chip's number is that page's row count. */
-const stuckChip = (epic: number, stuck: number) => (stuck > 0 ? `<a class="chip bad" href="${stallsHref(epic)}">${count(stuck)} stuck</a>` : "");
+/** How much under the epic is stuck (stalls.ts `stuckNow`), opening the Stuck page cut to that epic: the chip's number is that page's row count. */
+const stuckChip = (epic: number, stuck: number) => (stuck > 0 ? `<a class="chip bad" href="${stallsHref(epic)}">${count(stuck)} ${START_WORD.stuck.toLowerCase()}</a>` : "");
 
 /** The Next row's words and its one button. A start is a form; the rest are links. */
 function nextAction(viewer: Viewer, next: NextStep, back: string): { words: string; button: string } {
@@ -179,7 +181,7 @@ function quietRow(viewer: Viewer, epic: EpicSummary, back: string, now: Date, ca
       )
     : "";
   return (
-    `<div class="r qr ac">${status("idle", "Quiet")}` +
+    `<div class="r qr ac">${status("idle", TAB_WORD.quiet)}` +
     `<div class="bx"><div class="tt el"><a href="/issues/${epic.number}">${escapeHtml(epic.title)}</a> <span class="mono fa">#${epic.number}</span></div>` +
     `<div class="qm">${segmentBar(epic.counts, true)}<span class="fa sm nw">${idleWords(epic.lastMovedAt, now)}</span>${stuckChip(epic.number, epic.stuck)}</div></div>` +
     `<div class="ra">${button}${park}</div></div>`
@@ -198,8 +200,8 @@ function tiles(map: Roadmap): string {
     `<div class="grp">${statTile({ value: count(t.moving), word: "Epics moving", trend: t.movingDays.map((day) => day.value) })}</div>` +
     tile(t.agents.length, "Agents on them", names.length ? `<span class="avs">${names.slice(0, 4).map((name) => face(name, true, true, true)).join("")}</span>` : "") +
     tile(t.ready.length, "Ready to land", t.ready.length ? `<a class="btn gh sm" href="/pulls">Queue all</a>` : "") +
-    // "See", not "Fix": the page lists the stuck agents, and each row has its own press.
-    tile(t.stuck, "Stuck", t.stuck ? `<a class="btn gh sm" href="${stallsHref()}" aria-label="See what is stuck">See</a>` : "") +
+    // "See", not "Fix": the page lists what is stuck, and each row says its own fix.
+    tile(t.stuck, START_WORD.stuck, t.stuck ? `<a class="btn gh sm" href="${stallsHref()}" aria-label="See what is stuck">See</a>` : "") +
     `</div>`
   );
 }
@@ -224,8 +226,8 @@ function body(viewer: Viewer, map: Roadmap, view: RoadmapView, now: Date, canPar
   const back = roadmapHref(view);
   if (view.tab === "quiet") {
     return (
-      `<section class="st"><div class="sec">Quiet <span class="n">${count(map.quietTotal)}</span><span class="fa sm">Nothing moved in a week</span>${showAll(view, map.quiet.length, map.quietTotal)}</div>` +
-      `<div class="grp">${map.quiet.length ? map.quiet.map((epic) => quietRow(viewer, epic, back, now, canPark)).join("") : emptyRow("No epic is quiet.")}</div></section>`
+      `<section class="st"><div class="sec">${TAB_WORD.quiet} <span class="n">${count(map.quietTotal)}</span><span class="fa sm">Nothing moved in a week</span>${showAll(view, map.quiet.length, map.quietTotal)}</div>` +
+      `<div class="grp">${map.quiet.length ? map.quiet.map((epic) => quietRow(viewer, epic, back, now, canPark)).join("") : emptyRow("No epic is idle.")}</div></section>`
     );
   }
   if (view.tab === "finished") {

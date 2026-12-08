@@ -9,8 +9,10 @@
  * option that `builds` is the yes to that plan's words: picking it starts
  * the build through the start queue (queue.ts) and `starts.start`, with the guards that has for every
  * build (one plan's words, a replaced plan refused, the session that asked
- * refused). Any other answer starts nothing, and the plan stays waiting on
- * its issue. The build reads what was picked, and any words typed, with its
+ * refused). A yes for a plan whose build is already in the queue is not an
+ * error (#7187): the card closes as answered, and nothing new is queued. Any
+ * other answer starts nothing: the plan can still be built from its issue's
+ * page, and its build row no longer waits for a yes (plan-standing.ts). The build reads what was picked, and any words typed, with its
  * plan (`get_plan`).
  *
  * Who answers: the person whose Claude account asked, or the owner. Never
@@ -20,6 +22,7 @@
 import { audit, type Actor } from "./audit.js";
 import type { Db } from "./db.js";
 import { clean as withoutControls, NotAllowed, NotValid } from "./github-act.js";
+import { buildInLine, NO_BUILD_REASON } from "./plan-standing.js";
 import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, notStartable, type PlanCard } from "./starts.js";
@@ -262,8 +265,11 @@ interface Answered {
   card: Card;
   /** The build the answer started, when it started one. */
   started: { id: number; account: string } | null;
-  /** The build the answer put in the start queue, when no slot was free (#7018): it starts on its own when one frees. */
-  queued: { row: number; place: number } | null;
+  /**
+   * The build the answer put in the start queue, when no slot was free (#7018): it starts on its own when one frees.
+   * `already` when that build was in line before this press (#7187): the yes had been given, and nothing new was queued.
+   */
+  queued: { row: number; place: number | null; already?: true } | null;
 }
 
 export interface Cards {
@@ -279,6 +285,17 @@ export interface Cards {
 
 /** Whether `person` may answer a card: it is their own account's, or they are the owner. */
 export const mayAnswer = (card: Pick<Card, "byGithubId">, person: Pick<Answerer, "githubId" | "owner">) => person.owner || person.githubId === card.byGithubId;
+
+/**
+ * The option a one-press yes picks (the Queue's "Build it", #7353): the recommended option when it builds, else the only one
+ * that builds. Null when several build and none is recommended: that choice is made on the card itself.
+ */
+export function buildOption(card: Pick<Card, "options">): number | null {
+  const building = card.options.flatMap((option, index) => (option.builds ? [{ option, index }] : []));
+  const recommended = building.find((one) => one.option.recommended);
+  if (recommended) return recommended.index;
+  return building.length === 1 ? (building[0]?.index ?? null) : null;
+}
 
 /** True when the card's own answer was the yes that started its plan's build: an option that builds was picked on it. */
 export const startedTheBuild = (card: Pick<Card, "answerOption" | "options" | "planId">) => card.planId !== null && card.answerOption !== null && card.options[card.answerOption]?.builds === true;
@@ -420,7 +437,11 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
         "update console.agent_cards set state = 'answered', answer_option = $2, answer_text = $3, answered_by_github_id = $4, answered_by_login = $5, answered_at = $6 where id = $1 and state = 'open' returning id",
         [id, option, text, by.githubId, by.login, at],
       );
-      if (!rows.length) return { done: false, card: (await get(id)) ?? card, started: null, queued: null };
+      if (!rows.length) {
+        // A second press on a card already answered: when its plan's build is in line, the press is told where (#7187).
+        const inLine = builds && card.planId !== null ? await buildInLine(db, card.planId) : null;
+        return { done: false, card: (await get(id)) ?? card, started: null, queued: inLine ? { ...inLine, already: true } : null };
+      }
 
       let started: Answered["started"] = null;
       let queued: Answered["queued"] = null;
@@ -439,7 +460,7 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
           });
           // A yes with no free slot waits in the start queue (#7018): the card stays answered, and the build starts when a slot frees.
           if (placed.state === "started") started = { id: placed.started.id, account: placed.started.account };
-          else queued = { row: placed.row, place: placed.place };
+          else queued = { row: placed.row, place: placed.place, ...(placed.already ? { already: true as const } : {}) };
         } catch (error) {
           // No build was started by this press, so its answer is taken back, and whoever pressed is told why. The card
           // is open again only while its plan still waits. A plan replaced meanwhile withdraws it, and one built
@@ -453,6 +474,11 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
           );
           throw error;
         }
+      }
+      // An answer that starts no build (#7187) leaves none waiting for a yes: the plan's own row goes from the line. A later
+      // yes from the issue's page or start_agent still builds it, with a row of its own (queue.ts `enter`).
+      if (!builds && card.planId !== null) {
+        await db.query("update console.agent_queue set state = 'removed', reason = $2, changed_at = $3 where plan_id = $1 and kind = 'build' and state = 'needs_yes'", [card.planId, NO_BUILD_REASON, at]);
       }
       await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
       return { done: true, card: (await get(id)) ?? card, started, queued };

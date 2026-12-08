@@ -118,11 +118,12 @@ async function plan(db: Db, issueNumber: number, bySession: string, at: Date): P
   return { plan: id, card: Number(cards[0]?.id) };
 }
 
-function fakeFire() {
+/** Anthropic's answer to a fire: a `session_…` pair here, while production answers with `cse_…` ones (queue.spec.ts). */
+function fakeFire(answer = { sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" }) {
   const fired: { url: string; token: string; text: string }[] = [];
   const fire: Fire = (url, token, text) => {
     fired.push({ url, token, text });
-    return Promise.resolve({ ok: true, sessionId: "session_01", sessionUrl: "https://claude.ai/code/session_01" });
+    return Promise.resolve({ ok: true, ...answer });
   };
   return { fire, fired };
 }
@@ -251,9 +252,9 @@ describe("a press", () => {
 });
 
 describe("the tools, and the exception for an incident", () => {
-  async function desk(items: Stored[] = [incidentItem(20), issue(2)]) {
+  async function desk(items: Stored[] = [incidentItem(20), issue(2)], answer?: Parameters<typeof fakeFire>[0]) {
     const db = await copied(items);
-    const { fire, fired } = fakeFire();
+    const { fire, fired } = fakeFire(answer);
     const starts = createStarts({ db, fire, key: () => KEY, now: () => NOON });
     const connectionId = await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
@@ -319,6 +320,46 @@ describe("the tools, and the exception for an incident", () => {
     expect(posted).toMatchObject({ issue: 20, state: "waiting" });
     // Its row now reads Finding ready.
     expect(Object.fromEntries(await investigateViews(db, keys(20), NOON))).toEqual({ 20: { kind: "finding", plan: posted.plan, card: expect.any(Number) } });
+  });
+
+  it("binds the session Anthropic started when the start's id is cse_… and the agent's link is session_… (#7355)", async () => {
+    const { db, run, refused } = await desk(undefined, { sessionId: "cse_7", sessionUrl: "https://claude.ai/code/cse_7" });
+    const connectionId = Number((await db.query<{ id: string | number }>("select id from console.agent_connections limit 1")).rows[0]?.id);
+    await session(db, connectionId, "c".repeat(43), null);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_ASK' where id = $1", ["c".repeat(43)]);
+    const answer = await run("investigate", "c".repeat(43), { issue: 20 });
+    // The asking session still may not take it, nor may that Claude session after its MCP connection starts over.
+    expect(await refused("get_start", "c".repeat(43), { start: answer.start, prompt_version: 1 })).toMatch(/asked for by this session/);
+    await session(db, connectionId, "d".repeat(43), 20);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_ASK' where id = $1", ["d".repeat(43)]);
+    expect(await refused("get_start", "d".repeat(43), { start: answer.start, prompt_version: 1 })).toMatch(/asked for by this session/);
+    // The agent checks in with its own link, which names no cse_… id, and then takes the start.
+    await session(db, connectionId, SESSION_I, 20);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_ABC' where id = $1", [SESSION_I]);
+    const steps = await run("get_start", SESSION_I, { start: answer.start, prompt_version: 1 });
+    expect(steps).toMatchObject({ start: answer.start, kind: "investigate", steps: START_STEPS.investigate, issue: 20 });
+    const { rows } = await db.query<{ bound_session: string }>("select bound_session from console.agent_starts where id = $1", [answer.start]);
+    expect(rows[0]?.bound_session).toBe(SESSION_I);
+    // A second session after it is refused; the bound one posts its finding.
+    expect(await refused("get_start", "z".repeat(43), { start: answer.start, prompt_version: 1 })).toMatch(/already taken by another session/);
+    // The same Claude session after a reconnect (a new console session, the same link) takes it back and posts its finding.
+    await session(db, connectionId, "e".repeat(43), 20);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_ABC' where id = $1", ["e".repeat(43)]);
+    await run("get_start", "e".repeat(43), { start: answer.start, prompt_version: 1 });
+    expect(await refused("post_plan", SESSION_I, FINDING)).toMatch(/live alert/);
+    expect(await run("post_plan", "e".repeat(43), FINDING)).toMatchObject({ issue: 20, state: "waiting" });
+  });
+
+  it("compares the start's page before its id: a cse_… id with a session_… page refuses a session linked to another (#7355)", async () => {
+    const { db, run, refused } = await desk(undefined, { sessionId: "cse_7", sessionUrl: "https://claude.ai/code/session_7" });
+    const connectionId = Number((await db.query<{ id: string | number }>("select id from console.agent_connections limit 1")).rows[0]?.id);
+    const answer = await run("investigate", "c".repeat(43), { issue: 20 });
+    await session(db, connectionId, "w".repeat(43), 20);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_99' where id = $1", ["w".repeat(43)]);
+    expect(await refused("get_start", "w".repeat(43), { start: answer.start, prompt_version: 1 })).toMatch(/belongs to another Claude session/);
+    await session(db, connectionId, SESSION_I, 20);
+    await db.query("update console.agent_sessions set session_link = 'https://claude.ai/code/session_7' where id = $1", [SESSION_I]);
+    expect(await run("get_start", SESSION_I, { start: answer.start, prompt_version: 1 })).toMatchObject({ kind: "investigate", issue: 20 });
   });
 
   it("lets an agent live on the incident investigate it, but not take the start itself; and posts a finding that builds nothing", async () => {

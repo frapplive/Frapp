@@ -44,7 +44,11 @@ import {
   holderRank,
   roleRank,
 } from '#domain/utils/role-rank';
-import type { User, UserSharedBirthday } from '#domain/entities/user.entity';
+import type {
+  User,
+  UserProfileCorrection,
+  UserSharedBirthday,
+} from '#domain/entities/user.entity';
 import {
   SystemPermissions,
   SystemRoleKeys,
@@ -89,6 +93,9 @@ export interface MemberProfile {
   created_at: string;
   updated_at: string;
   display_name: string;
+  /** `users.first_name` / `last_name` (2026-12-07); last is null for a one-word name. */
+  first_name: string | null;
+  last_name: string | null;
   avatar_url: string | null;
   bio: string | null;
   graduation_year: number | null;
@@ -179,10 +186,7 @@ export interface MemberProfile {
  * city, company) is the member's own. `spec/behavior/members.md` § Profiles
  * (Officer corrections).
  */
-export interface MemberProfileCorrection {
-  display_name?: string;
-  graduation_year?: number | null;
-}
+export type MemberProfileCorrection = UserProfileCorrection;
 
 export type MemberSummary = MemberProfile;
 
@@ -1059,7 +1063,8 @@ export class MemberService {
    * An officer fixes another member's name or graduation year (#4367): a
    * typo'd name, or the class year a new member never filled in. Writes the
    * member's `users` row, which is why {@link profileEditRefusal} limits it to
-   * members of this chapter alone, and records the old and new values in the
+   * members of this chapter alone (re-checked at the write, under the row's
+   * lock, #4484), and records the old and new values in the
    * chapter audit log. A field left out is unchanged; an unchanged value
    * writes nothing.
    */
@@ -1107,7 +1112,24 @@ export class MemberService {
     }
 
     if (Object.keys(patch).length > 0) {
-      await this.userRepo.update(user.id, patch);
+      // The refusal above read memberships before this write; an invite to
+      // another chapter redeemed in between would let this chapter rename
+      // someone that chapter now shows. The RPC re-checks under the row's
+      // lock and writes in the same transaction (#4484).
+      const outcome = await this.userRepo.correctSingleChapterProfile(
+        user.id,
+        chapterId,
+        patch,
+      );
+      if (outcome === 'other_chapter') {
+        throw new ForbiddenException(IN_ANOTHER_CHAPTER_REFUSAL);
+      }
+      if (outcome === 'not_member') {
+        throw new NotFoundException('Member not found');
+      }
+      if (outcome === 'missing') {
+        throw new NotFoundException('User not found');
+      }
       await this.auditLogService.record({
         chapterId,
         actorUserId,
@@ -1542,6 +1564,8 @@ export class MemberService {
       is_alumni:
         alumniRoleId !== null && member.role_ids.includes(alumniRoleId),
       display_name: user.display_name,
+      first_name: user.first_name ?? null,
+      last_name: user.last_name ?? null,
       avatar_url: user.avatar_url,
       bio: user.bio,
       graduation_year: user.graduation_year,

@@ -54,18 +54,6 @@ export const STORE_LISTING_URLS: Readonly<Record<NativePlatform, string>> = {
   android: `https://play.google.com/store/apps/details?id=${NATIVE_APP_ID}`,
 };
 
-/**
- * Frapp Staging's TestFlight public link: App Store Connect → Frapp Staging →
- * TestFlight → the external group "Tau Nu Fiji" → Public Link (made
- * 2026-11-19). Anyone can open it without being added by Apple ID. It is
- * public, and it lives here rather than in each environment's settings so
- * the staging API's update screen and the staging web's Get the app button
- * can't fall back to the store app's listing (#6487: until 2026-12-01 they
- * did, because the setting was never filled).
- */
-export const STAGING_TESTFLIGHT_URL =
-  "https://testflight.apple.com/join/9GW4bxcS";
-
 /** The store app, which runs against production. */
 export const PRODUCTION_NATIVE_APP: NativeApp = Object.freeze({
   id: NATIVE_APP_ID,
@@ -83,9 +71,12 @@ export const STAGING_NATIVE_APP: NativeApp = Object.freeze({
   id: "live.frapp.mobile.staging",
   scheme: "frapp-staging",
   name: "Frapp Staging",
-  // Play's tester link for the staging package isn't recorded anywhere yet
-  // (#6487), so Android has none rather than a guessed one.
-  installUrls: Object.freeze({ ios: STAGING_TESTFLIGHT_URL, android: null }),
+  // No links in this public repository (Paul, 2026-12-07): Frapp Staging's
+  // TestFlight and Play tester links are staging settings
+  // (`MOBILE_UPDATE_URL_IOS` / `MOBILE_UPDATE_URL_ANDROID` in staging's
+  // Infisical). Null here still keeps a staging page or update screen from
+  // falling back to the store app's listing.
+  installUrls: Object.freeze({ ios: null, android: null }),
 });
 
 /**

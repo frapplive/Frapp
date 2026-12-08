@@ -27,6 +27,7 @@ export {
   stripAuthority,
 } from "./sentry-scrubbing";
 export { sentryDataCollection } from "./sentry-data-collection";
+export { postgrestSpanTarget } from "./postgrest-shape";
 export type {
   ScrubbableEvent,
   SentryPseudonymizer,
@@ -84,6 +85,7 @@ export {
 } from "./api-error-codes";
 export {
   createQueryErrorReporter,
+  RETRIES_RATE_LIMIT_META,
 } from "./query-errors";
 export { createReportOnce } from "./report-once";
 export {

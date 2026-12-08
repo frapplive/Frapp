@@ -88,8 +88,16 @@ describe("draftPicksIn", () => {
   });
 
   it("keeps two copies with one title, each its own task, in the order picked", () => {
-    const first = { kind: "task" as const, id: "copy-1", label: "+Clean kitchen" };
-    const second = { kind: "task" as const, id: "copy-2", label: "+Clean kitchen" };
+    const first = {
+      kind: "task" as const,
+      id: "copy-1",
+      label: "+Clean kitchen",
+    };
+    const second = {
+      kind: "task" as const,
+      id: "copy-2",
+      label: "+Clean kitchen",
+    };
     const body = "+Clean kitchen and +Clean kitchen";
     const kept = draftPicksIn(body, { people: [], links: [first, second] });
     expect(kept.links).toEqual([first, second]);
@@ -101,8 +109,16 @@ describe("draftPicksIn", () => {
 
   it("keeps the newest picks of a label that stands fewer times than it was picked", () => {
     // Picked, erased, picked again as the other copy: the second stands.
-    const first = { kind: "task" as const, id: "copy-1", label: "+Clean kitchen" };
-    const second = { kind: "task" as const, id: "copy-2", label: "+Clean kitchen" };
+    const first = {
+      kind: "task" as const,
+      id: "copy-1",
+      label: "+Clean kitchen",
+    };
+    const second = {
+      kind: "task" as const,
+      id: "copy-2",
+      label: "+Clean kitchen",
+    };
     expect(
       draftPicksIn("+Clean kitchen", { people: [], links: [first, second] })
         .links,
@@ -128,7 +144,10 @@ describe("a stored draft", () => {
   it("is written as its words and only the picks they still hold", () => {
     expect(
       storedDraftRecord("+Book the venue", { people: [RILEY], links: [VENUE] }),
-    ).toEqual({ body: "+Book the venue", picks: { people: [], links: [VENUE] } });
+    ).toEqual({
+      body: "+Book the venue",
+      picks: { people: [], links: [VENUE] },
+    });
   });
 
   it("is written without a picks field when nothing is picked", () => {
@@ -179,8 +198,9 @@ describe("the phone's task picks, as links", () => {
   });
 
   it("writes task picks back as links, keeping the people and other kinds", () => {
-    expect(
-      withTaskPicks({ people: [RILEY], links: [EVENT] }, [TASK]),
-    ).toEqual({ people: [RILEY], links: [EVENT, VENUE] });
+    expect(withTaskPicks({ people: [RILEY], links: [EVENT] }, [TASK])).toEqual({
+      people: [RILEY],
+      links: [EVENT, VENUE],
+    });
   });
 });

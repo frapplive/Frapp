@@ -38,6 +38,8 @@ export * from "./ask-greeting";
 // A Frapp Intelligence answer posted to a channel (#4713).
 export * from "./ask-post";
 export * from "./ask-source-chip";
+// Which Ask sources open, the same on web and the phone (#6455).
+export * from "./ask-source-open";
 // Ask's working state as a list of steps (#5427).
 export * from "./ask-steps";
 export * from "./backwork";
@@ -211,11 +213,15 @@ export * from "./message-link";
 export * from "./message-text";
 // The minutes' section editor, shared by the web and the phone (#4412).
 export * from "./minutes-edit";
+// What Edit details on minutes sends to the meeting's event (#5562).
+export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
+// Which tab of a posted meeting's page each part of its minutes sits in (#6452).
+export * from "./minutes-tabs";
 export * from "./minutes-tell";
 // Which meetings on the calendar need minutes, and the next one coming.
 export * from "./minutes-to-write";
@@ -223,6 +229,7 @@ export * from "./module-enablement";
 export * from "./module-refusal";
 export * from "./module-settings-copy";
 export * from "./name-lock";
+export * from "./name-parts";
 // The native app's identifiers, store listings and invite hand-off (#4002),
 // shared so web's invite hand-off (`AppHandoff`), the API's update-screen
 // default and the app-link files name one app. See ./native-app.
@@ -279,7 +286,11 @@ export * from "./point-category";
 export * from "./point-history";
 export * from "./profile-copy";
 export * from "./profile-correction";
+export * from "./profile-draft";
 export * from "./push-action-categories";
+// The rank rules (who reaches which role and tier), enforced by the API and
+// predicted by both apps from this one copy (#5881).
+export * from "./rank-reach";
 // Mentioning a record in chat with `+`: every kind's token and picks (#6843).
 export * from "./record-mention";
 // Event recurrence: the repeat-rule format the DTOs validate against, the

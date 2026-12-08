@@ -315,7 +315,11 @@ describe("a task for a tier (#5473)", () => {
 });
 
 describe("a new Who for a task up for grabs (#6302)", () => {
-  const posting = { scope: "role", scope_id: "role-phil", scope_user_ids: null };
+  const posting = {
+    scope: "role",
+    scope_id: "role-phil",
+    scope_user_ids: null,
+  };
 
   it("hands it to one person, a people set of one included", () => {
     expect(openTaskWhoEdit(posting, { kind: "person", userId: "sam" })).toEqual(
@@ -331,7 +335,10 @@ describe("a new Who for a task up for grabs (#6302)", () => {
 
   it("changes who may claim it for a set under Someone takes it", () => {
     expect(
-      openTaskWhoEdit(posting, { kind: "someone", target: { kind: "chapter" } }),
+      openTaskWhoEdit(posting, {
+        kind: "someone",
+        target: { kind: "chapter" },
+      }),
     ).toEqual({ kind: "scope", claimScope: {} });
     expect(
       openTaskWhoEdit(posting, {

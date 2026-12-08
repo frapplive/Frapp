@@ -1,8 +1,8 @@
 /**
  * The routes for starting agents (src/starts.ts): Settings, Starting agents,
  * the setup that opens over it for one account, replacing and removing a
- * stored start address, and the Start control on an
- * issue's page. Every one needs a signed-in person, and every change checks
+ * stored start address, the Start control on an
+ * issue's page, and the Queue page's read and its writes (web/pages/queue.tsx). Every one needs a signed-in person, and every change checks
  * the form's token first.
  */
 
@@ -18,10 +18,16 @@ import type { Viewer } from "./pages.js";
 import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import type { Queue } from "../queue.js";
+import { kindTitle, rowAsker, type MoveTo, type NotReleased, type Queue, type QueueRow, type Released, type RunningStart, type StartedNow } from "../queue.js";
+import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
+import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
-import { isLimited, isSilent, NotStarted, notStartable, START_KINDS, type StartKind, type Starts } from "../starts.js";
-import { item as readItem, type Item } from "../work.js";
+import { canBeStarted, outOfUsage, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
+import { clock } from "../day.js";
+import { stallSettings } from "../settings.js";
+import { accountNeeds, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { hrefOf, item as readItem, type Item } from "../work.js";
+import { QUEUE_PATH, type QueueData } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { startFix } from "../fixes.js";
@@ -36,8 +42,14 @@ export interface StartHost {
   starts: Starts;
   /** The start queue every start but a test goes through (queue.ts, #7018). */
   queue: Queue;
+  /** The plans' cards: the Queue's "Build it" answers one exactly as the Inbox does (#7353). */
+  cards: Pick<Cards, "get" | "open" | "answer">;
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
+  /** Answers a React page's read or write as JSON. */
+  json(response: ServerResponse, status: number, body: unknown): void;
+  /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
+  wantsJson(request: IncomingMessage): boolean;
   redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
   /** Shows an issue's page with a sentence saying what was not done, or with a start it asks about first. */
@@ -46,6 +58,64 @@ export interface StartHost {
   isOwner(githubId: number): boolean;
   /** Shows the Roadmap view `back` names (one `isRoadmapBack` allows) with a sentence saying what was not done (#7068). */
   showRoadmap(response: ServerResponse, session: Session, status: number, back: string, problem: string): Promise<void>;
+}
+
+/**
+ * Why an account would not pick up a start now, as its own flag says it (starts.ts `accountNeeds`): what a start that never
+ * reached the console says on its tile (#7353). Null when the account shows no reason.
+ */
+export function accountWhy(account: Account, at: Date): string | null {
+  if (outOfUsage(account, at) && account.limitUntil) return `${account.label} is out of usage until ${clock(account.limitUntil)}.`;
+  const flag = accountNeeds(account, { at, facts: account });
+  if (!flag) return null;
+  const words = flag.words.endsWith(".") ? flag.words : `${flag.words}.`;
+  return words.startsWith(account.label) ? words : `${account.label}: ${words}`;
+}
+
+/** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
+export function tileOf(start: RunningStart, accounts: readonly Account[], flagHours: number, at: Date) {
+  const account = accounts.find((one) => one.githubId === start.accountGithubId && one.label === start.account);
+  return queueTileOf({ sentAt: start.startedAt, session: start.session, limitUntil: start.limitUntil, accountWhy: account ? accountWhy(account, at) : null, flagHours }, at, clock);
+}
+
+/** Why a release freed nothing, as the Queue page says it. */
+const RELEASE_REFUSED: Record<NotReleased["refused"], string> = {
+  not_holding: "That start no longer holds a slot.",
+  not_allowed: "Only the person who asked for a start, or the owner, releases it.",
+  not_stuck: "Only a stuck start is released: this one is not stuck.",
+};
+
+/** What a release says it kept (#7353): "Released start 370. Kept branch claude/x and PR #7319. …". */
+export function releasedWords(released: Released): string {
+  const kept =
+    released.branch && released.pull !== null
+      ? `Kept branch ${released.branch} and PR #${released.pull}.`
+      : released.branch
+        ? `Kept branch ${released.branch}; it has no pull request.`
+        : released.pull !== null
+          ? `Kept PR #${released.pull}.`
+          : "It had no branch or pull request yet.";
+  return `Released start ${released.start}. ${kept} Its slot is free; if its session calls again, it carries on.`;
+}
+
+/** Why "Start now" did nothing, as the Queue page says it. */
+const START_NOW_REFUSED = {
+  not_allowed: "Only the owner starts a row now.",
+  not_waiting: "That start is no longer waiting in line.",
+} as const;
+
+/** What "Start now" did (#7353): "Started #7177.", or that it is first in line and why it still waits. */
+export function startedNowWords(said: Extract<StartedNow, { started: number } | { top: true }>): string {
+  const name = said.issue === null ? "the row" : `#${said.issue}`;
+  if ("started" in said) return `Started ${name}.`;
+  return said.reason ? `${name.charAt(0).toUpperCase()}${name.slice(1)} is now first in line. ${said.reason}` : `No free slot, so ${name} is now first in line and starts when one frees.`;
+}
+
+/** The card a build row's "Build it" answers, and the option it picks: only while the row waits for that yes and this reader may give it. */
+export function buildPress(row: Pick<QueueRow, "state">, card: Card | null, reader: { githubId: number; owner: boolean }): { card: Card; option: number } | null {
+  if (row.state !== "needs_yes" || !card || card.state !== "open" || !mayAnswer(card, reader)) return null;
+  const option = buildOption(card);
+  return option === null ? null : { card, option };
 }
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
@@ -68,16 +138,13 @@ export function createStartRoutes(host: StartHost) {
     const setup = shown.setup;
     const address = shown.address;
     // The setup's last step shows this person's newest test in that account; asked beside the page's own reads.
-    const [accounts, made, lastTest, gaps, reach, usage, line, running, cap] = await Promise.all([
+    const [accounts, made, lastTest, gaps, reach, usage] = await Promise.all([
       starts.accounts(),
       starts.recent(),
       setup ? starts.lastTest(session, setup.label) : null,
       openGaps(db),
       reachOf(db),
       accountUsage(db, now()),
-      queue.line(),
-      queue.running(),
-      atATime(db),
     ]);
     const canStore = starts.canStore();
     const account = setup ? accounts.find((one) => one.githubId === session.githubId && one.label === setup.label) : undefined;
@@ -108,8 +175,67 @@ export function createStartRoutes(host: StartHost) {
         : "";
     // What was refused outside a dialog is said in the frame's notice line; a dialog says its own.
     const viewer: Viewer = refusedFor(session, problem);
-    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, reader: { githubId: session.githubId, owner: host.isOwner(session.githubId) }, queue: { line, running, atATime: cap } }, over));
+    send(response, status, accountsPage(viewer, { accounts, starts: made, canStore, now: now(), gaps, reach, usage, reader: { githubId: session.githubId, owner: host.isOwner(session.githubId) } }, over));
   };
+
+  /**
+   * `GET /queue.json`: the starts that hold a slot and the line under them, with every word the page shows
+   * (#7179). Nothing a row says is typed in the browser.
+   */
+  async function queueData(session: Session): Promise<QueueData> {
+    const at = now();
+    const owner = host.isOwner(session.githubId);
+    const [running, line, cap, accounts, stall] = await Promise.all([queue.runningStarts(), queue.line(), atATime(db), starts.accounts(), stallSettings(db)]);
+    const reader = { githubId: session.githubId, owner };
+    // The open cards this reader may answer, read once, so a build that waits for a yes offers "Build it" to whoever may give it.
+    const cardsOf = line.some((row) => row.state === "needs_yes" && row.card !== null) ? new Map((await host.cards.open(500, reader)).map((card) => [card.id, card])) : new Map<number, Card>();
+    const issueHref = (kind: AnyKind, issue: number | null) => (issue === null ? null : hrefOf({ isPull: kind === "chore", number: issue }));
+    return {
+      atATime: cap,
+      owner,
+      running: running.map((start) => {
+        const said = tileOf(start, accounts, stall.flagHours, at);
+        return {
+          start: start.start,
+          row: start.row,
+          kind: kindTitle(start.kind),
+          issue: start.issue,
+          title: start.title,
+          issueHref: issueHref(start.kind, start.issue),
+          account: start.account,
+          words: said.words,
+          symbol: said.symbol,
+          reason: said.reason,
+          // Release is the asker's or the owner's, as cancelling a row in line is.
+          actions: owner || start.byGithubId === session.githubId ? said.actions : [],
+          lastSeenAt: start.session ? start.session.lastSeenAt.toISOString() : null,
+          agentHref: start.session ? `/agents/${start.session.id}` : null,
+        };
+      }),
+      line: line.map((row) => {
+        const mayStartNow = owner && row.state === "waiting";
+        return {
+          id: row.id,
+          kind: kindTitle(row.kind),
+          issue: row.issue,
+          title: row.title,
+          account: row.account ?? "Console chooses",
+          by: rowAsker(row),
+          words: queueRowLine(row),
+          symbol: row.state === "starting" ? ("run" as const) : ("wt" as const),
+          // A row being started this second is the runner's: it can be neither moved nor removed.
+          mayMove: owner && row.state !== "starting",
+          mayRemove: (owner || row.byGithubId === session.githubId) && row.state !== "starting",
+          // Start now is the owner's, on a row that waits: not on a hold, a yes still owed, or one already starting (#7353).
+          mayStartNow,
+          confirm: mayStartNow ? startNowConfirm(row) : null,
+          mayBuild: buildPress(row, row.card !== null ? (cardsOf.get(row.card) ?? null) : null, reader) !== null,
+          // A build still waiting for its yes is answered on its card, in the Inbox.
+          href: row.state === "needs_yes" ? (row.card !== null ? `${CARDS_PATH}#card-${row.card}` : CARDS_PATH) : issueHref(row.kind, row.issue),
+        };
+      }),
+    };
+  }
 
   return {
     /**
@@ -131,7 +257,7 @@ export function createStartRoutes(host: StartHost) {
       const investigate = incident ? investigateView({ number: found.number, incident, open: true }, (await incidentFacts(db, [found.number], at)).get(found.number)) : null;
       // Before a press, what each account that could be started is said to lack for this issue (gaps.ts), once per connector. A warning,
       // never a refusal: read once for every account, and a failure to read it shows the page without it.
-      const ready = accounts.filter((account) => account.ready && !isLimited(account, at) && !isSilent(account));
+      const ready = accounts.filter((account) => canBeStarted(account, at));
       const warnings =
         refusal || !ready.length
           ? []
@@ -146,7 +272,7 @@ export function createStartRoutes(host: StartHost) {
           pulls: found.pulls,
           live,
           // On an incident the finding is the plan that matters, and only while its card is open (`investigate` below).
-          plan: plan && !incident ? { id: plan.id, card: plan.card } : null,
+          plan: plan && !incident ? { id: plan.id, card: plan.card, standing: plan.standing } : null,
           stall,
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
@@ -165,6 +291,10 @@ export function createStartRoutes(host: StartHost) {
 
       if (path === ACCOUNTS_PATH && !posting) {
         await showAccounts(response, session, 200);
+        return true;
+      }
+      if (path === `${QUEUE_PATH}.json` && !posting) {
+        host.json(response, 200, await queueData(session));
         return true;
       }
       if (path === SETUP_PATH && !posting) {
@@ -257,7 +387,7 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      // "Fix conflicts" / "Fix CI" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
+      // "Fix conflicts" / "Fix checks" on a pull request (#7052): the press is the yes, so there is no plan and no confirm.
       const fixing = posting ? /^\/pulls\/(\d{1,9})\/fix$/.exec(path) : null;
       if (fixing) {
         const form = await host.requireCsrf(request, session);
@@ -297,14 +427,83 @@ export function createStartRoutes(host: StartHost) {
         return true;
       }
 
-      // Cancel on a start waiting in line (#7018): its asker's, or the owner's.
+      // Cancel on a start waiting in line (#7018): its asker's, or the owner's. The Queue page asks for JSON; an issue's page sends a form.
       const cancelling = posting ? /^\/queue\/(\d{1,12})\/cancel$/.exec(path) : null;
       if (cancelling) {
         const form = await host.requireCsrf(request, session);
         const asked = form.get("back") ?? "";
-        const back = /^\/issues\/\d{1,9}$/.test(asked) ? asked : ACCOUNTS_PATH;
+        const back = /^\/issues\/\d{1,9}$/.test(asked) ? asked : QUEUE_PATH;
         const removed = await queue.cancel(Number(cancelling[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) });
-        redirect(response, removed ? done(back, "queue_cancelled") : doneAgain(done(back, "queue_cancelled")));
+        if (host.wantsJson(request)) host.json(response, removed ? 200 : 409, removed ? { ok: true } : { problem: "That start is no longer waiting in line." });
+        else redirect(response, removed ? done(back, "queue_cancelled") : doneAgain(done(back, "queue_cancelled")));
+        return true;
+      }
+
+      // Release on a stuck tile (#7353): frees the slot its start holds, keeping its branch and pull request. The asker's or the owner's.
+      const releasing = posting ? /^\/queue\/start\/(\d{1,12})\/release$/.exec(path) : null;
+      if (releasing) {
+        await host.requireCsrf(request, session);
+        const [accounts, stall] = await Promise.all([starts.accounts(), stallSettings(db)]);
+        // The tile's own rule decides whether it is stuck, on the start as `release` reads it, so the page and this answer cannot disagree.
+        const released = await queue.release(Number(releasing[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, (holding) =>
+          tileOf(holding, accounts, stall.flagHours, now()).actions.includes("release"),
+        );
+        if ("refused" in released) host.json(response, released.refused === "not_allowed" ? 403 : 409, { problem: RELEASE_REFUSED[released.refused] });
+        else host.json(response, 200, { ok: true, notice: releasedWords(released) });
+        return true;
+      }
+
+      // The owner's "Start now" on a waiting row (#7353): it drops its `after`, goes first, and the line runs.
+      const startingNow = posting ? /^\/queue\/(\d{1,12})\/start-now$/.exec(path) : null;
+      if (startingNow) {
+        const form = await host.requireCsrf(request, session);
+        const said = await queue.startNow(Number(startingNow[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, form.get("again") === "1");
+        if (!("refused" in said)) host.json(response, 200, { ok: true, notice: startedNowWords(said) });
+        else if (said.refused === "after_unmet") host.json(response, 409, { problem: startNowConfirm(said.row) ?? START_NOW_REFUSED.not_waiting, confirm: true });
+        else if (said.refused === "not_started") host.json(response, 409, { problem: said.reason });
+        else host.json(response, said.refused === "not_allowed" ? 403 : 409, { problem: START_NOW_REFUSED[said.refused] });
+        return true;
+      }
+
+      // "Build it" on a build that waits for a yes (#7353): the same answer on its plan's card the Inbox gives, so the yes,
+      // its audit and every refusal are the Inbox's own.
+      const building = posting ? /^\/queue\/(\d{1,12})\/build$/.exec(path) : null;
+      if (building) {
+        await host.requireCsrf(request, session);
+        const owner = host.isOwner(session.githubId);
+        const row = (await queue.line()).find((one) => one.id === Number(building[1]));
+        const press = row && row.card !== null ? buildPress(row, await host.cards.get(row.card), { githubId: session.githubId, owner }) : null;
+        if (!row || !press) {
+          host.json(response, 409, { problem: "That build no longer waits for a yes you can give here. Its card in the Inbox says where it stands." });
+          return true;
+        }
+        let answered: Awaited<ReturnType<Cards["answer"]>>;
+        try {
+          answered = await host.cards.answer(press.card.id, { option: press.option }, { githubId: session.githubId, login: session.login, owner });
+        } catch (error) {
+          if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
+          host.json(response, error instanceof NotStarted && error.failed ? 502 : error instanceof NotAllowed ? 403 : 409, { problem: error.message });
+          return true;
+        }
+        const number = press.card.issue;
+        if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
+        else if (answered.started) host.json(response, 200, { ok: true, notice: `Build started on #${number}.` });
+        else if (answered.queued?.already) host.json(response, 200, { ok: true, notice: `The build on #${number} was already in line.` });
+        else if (answered.queued) host.json(response, 200, { ok: true, notice: `${standingWords(press.card.planId ?? 0, { kind: "queued", row: answered.queued.row, place: answered.queued.place }).words}.` });
+        else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });
+        return true;
+      }
+
+      // The owner moves a row of the line (#7179): to the top, to the end, or right above another row.
+      const moving = posting ? /^\/queue\/(\d{1,12})\/move$/.exec(path) : null;
+      if (moving) {
+        const form = await host.requireCsrf(request, session);
+        const before = /^\d{1,12}$/.test(form.get("before") ?? "") ? Number(form.get("before")) : null;
+        const to: MoveTo | null = form.get("to") === "top" ? { top: true } : form.get("to") === "end" ? { end: true } : form.get("to") === "before" && before !== null ? { before } : null;
+        if (!to) host.json(response, 400, { problem: "That is not a place in the line." });
+        else if (!host.isOwner(session.githubId)) host.json(response, 403, { problem: "Only the owner reorders the line." });
+        else if (await queue.move(Number(moving[1]), to, { githubId: session.githubId, login: session.login, owner: true })) host.json(response, 200, { ok: true });
+        else host.json(response, 409, { problem: "That start is no longer waiting in line where it was." });
         return true;
       }
 
@@ -338,7 +537,9 @@ export function createStartRoutes(host: StartHost) {
         }
         // Through the start queue (#7018): it starts now when a slot is free, else waits in line, and the line says so.
         const placed = await queue.add({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
-        redirect(response, placed.state === "started" ? done(back ?? `/issues/${found.number}`, "started", { start: placed.started.id }) : done(back ?? `/issues/${found.number}`, "queued", { n: found.number }));
+        // It lands on its own row of the Queue, running or waiting (#7179), from an issue's page and from the Roadmap alike.
+        // A build asked for again on the plan whose build is already in line is not refused (#7187): it lands on that row.
+        redirect(response, `${QUEUE_PATH}?row=${placed.row}`);
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
         if (back) await host.showRoadmap(response, session, error.failed ? 502 : 409, back, error.message);

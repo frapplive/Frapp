@@ -24,7 +24,7 @@ export type RushCandidateView = components["schemas"]["RushCandidateViewDto"];
  * keeping the last read, and an expected miss is neither retried nor
  * reported. Any other failure still throws, including `ChapterGuard`'s
  * `chapter.context.mismatch`, which clears once the token catches up with a
- * chapter switch and keeps its retry.
+ * chapter switch and keeps its error line.
  */
 export function useRushCandidate(id: string | undefined) {
   const client = useFrappClient();

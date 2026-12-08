@@ -117,6 +117,20 @@ describe("OwnCustomFieldsSection (#581)", () => {
     expect(mocks.toast).toHaveBeenCalledWith({ title: "Details saved" });
   });
 
+  it("lets a stray space follow a value another device saved (#3392)", () => {
+    const { rerender } = render(<OwnCustomFieldsSection enabled />);
+    fireEvent.change(screen.getByLabelText("Allergies"), {
+      target: { value: "Peanuts " },
+    });
+
+    mocks.query.data = FIELDS.map((f) =>
+      f.field_id === "allergy" ? { ...f, value: "Shellfish" } : f,
+    );
+    rerender(<OwnCustomFieldsSection enabled />);
+
+    expect(screen.getByLabelText("Allergies")).toHaveValue("Shellfish");
+  });
+
   it("doesn't re-send a stored phone it shows formatted", async () => {
     mocks.query.data = FIELDS.map((f) =>
       f.field_id === "ec" ? { ...f, value: "+15185550142" } : f,

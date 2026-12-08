@@ -379,6 +379,7 @@ describe("the Ask hooks", () => {
         question: "Give Jordan points",
         actions: true,
         answer_cards: true,
+        card_shapes: true,
       });
       const [turn] = result.current.exchanges;
       expect(turn).toMatchObject({
@@ -467,6 +468,7 @@ describe("the Ask hooks", () => {
         question: "Give 5 points to everyone who came",
         actions: true,
         answer_cards: true,
+        card_shapes: true,
         history: [
           {
             question: "When and where is Formal on Friday?",

@@ -2,9 +2,11 @@ import * as caughtFailure from '../../infrastructure/observability/report-caught
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import {
   TASK_PROOF_LINK_INVALID_MESSAGE,
   TASK_REPEAT_NEEDS_DUE_DATE,
@@ -168,6 +170,7 @@ describe('TaskService', () => {
   beforeEach(async () => {
     mockTaskRepo = {
       findById: jest.fn(),
+      findByClientMessageId: jest.fn().mockResolvedValue(null),
       recordReminder: jest.fn().mockResolvedValue(false),
       findByIds: jest.fn().mockResolvedValue([]),
       findByChapter: jest.fn(),
@@ -2424,6 +2427,15 @@ describe('TaskService', () => {
       });
     });
 
+    it('puts the idempotency key on the first copy through the series write (#3984)', async () => {
+      const key = '11111111-1111-4111-8111-111111111111';
+      await create({ client_message_id: key });
+
+      expect(mockTaskRepo.createSeries).toHaveBeenCalledWith(
+        expect.objectContaining({ client_message_id: key }),
+      );
+    });
+
     it('writes the series and its first copy, with its checklist, in one call', async () => {
       const result = await create();
 
@@ -2671,6 +2683,92 @@ describe('TaskService', () => {
         attachments: [held],
       });
       expect(mockTaskRepo.updateUnconfirmed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create with an idempotency key (#3984)', () => {
+    const KEY = '11111111-1111-4111-8111-111111111111';
+    const keyedInput: CreateTaskInput = {
+      chapter_id: 'ch-1',
+      title: 'Test Task',
+      assignee_id: 'user-1',
+      created_by: 'admin-1',
+      due_date: '2099-03-15',
+      client_message_id: KEY,
+    };
+
+    it('writes the key on the task it makes', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.create.mockResolvedValue(baseTask);
+
+      await service.create(keyedInput);
+
+      expect(mockTaskRepo.findByClientMessageId).toHaveBeenCalledWith(
+        'ch-1',
+        KEY,
+      );
+      expect(mockTaskRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ client_message_id: KEY }),
+      );
+    });
+
+    it('answers a repeat with the task it made, writing, telling and posting nothing', async () => {
+      const made = { ...baseTask, client_message_id: KEY };
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.findByClientMessageId.mockResolvedValue(made);
+
+      const result = await service.create({
+        ...keyedInput,
+        channel_id: 'channel-1',
+      });
+
+      // No `card_posted`: the repeat may name another channel than the first.
+      expect(result).toEqual({ ...made, photos: [], followed_by_name: null });
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+      expect(mockTaskRepo.create).not.toHaveBeenCalled();
+      expect(mockTaskRepo.createSeries).not.toHaveBeenCalled();
+      expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a malformed request whose key is already used', async () => {
+      mockTaskRepo.findByClientMessageId.mockResolvedValue({
+        ...baseTask,
+        client_message_id: KEY,
+      });
+
+      await expect(
+        service.create({ ...keyedInput, audience: 'everyone' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTaskRepo.findByClientMessageId).not.toHaveBeenCalled();
+    });
+
+    it('refuses a key on a task someone else made with a 409', async () => {
+      mockTaskRepo.findByClientMessageId.mockResolvedValue({
+        ...baseTask,
+        created_by: 'someone-else',
+        client_message_id: KEY,
+      });
+
+      await expect(service.create(keyedInput)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockTaskRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('answers the loser of a race for one key with the winner', async () => {
+      const made = { ...baseTask, id: 'task-winner', client_message_id: KEY };
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.findByClientMessageId
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(made);
+      mockTaskRepo.create.mockRejectedValue(
+        new CreateKeyTakenError('tasks', 'ch-1', KEY),
+      );
+
+      const result = await service.create(keyedInput);
+
+      expect(result.id).toBe('task-winner');
+      expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
     });
   });
 

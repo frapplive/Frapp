@@ -8,6 +8,15 @@
 export const DOCUMENT_FOLDER_PATH_SEPARATOR = " / ";
 
 /**
+ * What stands for the middle of a synced folder's path too long to name
+ * whole ("Chapter files / … / 2025 / Flyers", `folderPath` in the API's
+ * sync). No folder is named by it alone, so Resources draws the folders
+ * named past it as one "…" row (`@repo/hooks/resources-browse`). One
+ * constant, as the separator is, so the sync and the screens can't drift.
+ */
+export const DOCUMENT_FOLDER_PATH_ELLIPSIS = "…";
+
+/**
  * A Documents folder name's longest length, its whole path included
  * ("Chapter files / Rush / 2024"): what the API's folder routes accept, what
  * Drive sync shortens a deep path to, and what a folder made inside another
