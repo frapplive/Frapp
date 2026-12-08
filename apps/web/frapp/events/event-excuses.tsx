@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   useDecideEventExcuse,
+  useMemberDisplayNames,
   useEditEventExcuse,
   useSendEventExcuse,
   useWithdrawEventExcuse,
@@ -36,6 +37,7 @@ export function EventExcuses({
   excuses: { rows: EventPageExcuse[]; toDecide: number };
 }) {
   const decide = useDecideEventExcuse();
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
   const [deciding, setDeciding] = useState<string | null>(null);
 
   function onDecide(row: EventPageExcuse, decision: "APPROVED" | "DECLINED") {
@@ -66,7 +68,13 @@ export function EventExcuses({
         {excuses.rows.map((row) => (
           <Row
             key={row.userId}
-            lead={<Face name={row.name} />}
+            lead={
+              <Face
+                name={row.name}
+                src={avatarFor(row.userId)}
+                tint={avatarTintFor(row.userId)}
+              />
+            }
             title={row.name}
             meta={row.meta}
             trailing={
