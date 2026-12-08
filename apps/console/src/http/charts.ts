@@ -1,7 +1,7 @@
 /**
  * The server pages' small charts (#6949), until those pages move to React
- * (#7174): a stat tile with its change and trend, a meter and a split meter,
- * a row's small bars over days, and an uptime strip. Each is inline SVG
+ * (#7174): a stat tile with its change and trend, a split meter, and a row's
+ * small bars over days. Each is inline SVG
  * built on the server from rows, so a page reads with no script, and each
  * returns a string. Every one is `role="img"` (or a group of them) with a
  * label stating its one fact; the row's bars also carry their rows as a
@@ -35,9 +35,6 @@ export const CHART_STYLES = `
 .mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mtr svg{display:block;width:100%;height:6px;stroke:none}
 .mtr .pa{fill:var(--ok)}.mtr .pd{fill:var(--bad)}
-.ups{display:flex;gap:2px;height:22px;min-width:0}
-.ups .uc{flex:1 1 0;min-width:2px;border-radius:2px}
-.u0{background:var(--s0)}.u1{background:var(--ok)}.u2{background:var(--warn)}.u3{background:var(--bad)}
 `;
 
 /** "Dec 5", from 2026-12-05. */
@@ -111,15 +108,6 @@ export function statTile({ value, word, delta, better = "up", trend }: { value: 
   return `<div class="tl"><span class="v">${escapeHtml(value)}</span><span class="w">${escapeHtml(word)}</span>${delta === undefined || delta === null ? "" : deltaChip(delta, better)}${line}</div>`;
 }
 
-/** How much of a limit is used, as a bar from zero to the limit, gold until it is reached. `said` is the words a screen reader hears. */
-export function meter({ used, of, said }: { used: number; of: number; said: string }): string {
-  const share = of > 0 ? Math.min(1, Math.max(0, used / of)) : 0;
-  return (
-    `<span class="mtr" role="img" aria-label="${escapeHtml(said)}"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">` +
-    `<rect class="${share >= 1 ? "k4" : "k1"}" x="0" y="0" width="${(share * 100).toFixed(2)}" height="6"/></svg></span>`
-  );
-}
-
 /**
  * A meter split in two, lines added and lines taken out (a plan's card,
  * #7054), in the colours their numbers are written in. Its fact is said in
@@ -170,21 +158,4 @@ export function upClass(checks: number, ups: number): "u0" | "u1" | "u2" | "u3" 
   if (!checks) return "u0";
   const share = ups / checks;
   return share >= 0.999 ? "u1" : share >= 0.99 ? "u2" : "u3";
-}
-
-/**
- * Uptime over days (#7071): one cell a day, oldest first, coloured by the
- * share of checks that were up. Each cell says its day, share and checks in
- * its title and to a screen reader; `note` is added to each, for a target
- * whose rule needs saying ("the sign-in wall counts as up").
- */
-export function uptimeStrip(days: readonly { day: string; checks: number; ups: number }[], { name, note = "" }: { name: string; note?: string }): string {
-  const cells = days
-    .map((one) => {
-      const said = one.checks ? `${dayWord(one.day)}: ${upShare(one.ups / one.checks)} up, ${count(one.checks)} ${one.checks === 1 ? "check" : "checks"}` : `${dayWord(one.day)}: no data`;
-      const words = escapeHtml(note ? `${said}. ${note}` : said);
-      return `<span class="uc ${upClass(one.checks, one.ups)}" role="img" aria-label="${words}" title="${words}"></span>`;
-    })
-    .join("");
-  return `<div class="ups" role="group" aria-label="${escapeHtml(`${name}, uptime by day over ${days.length} days`)}">${cells}</div>`;
 }

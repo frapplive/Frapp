@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { checkInput, connectionKey, createConnections, NotConnected, sentryLookup, testCall, type ConnectionInput } from "./connections.js";
 import type { Db } from "./db.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
+import type { HealthData } from "../web/routes.js";
 
 /** Made-up keys in the providers' shapes, built here so the repository's secret scan does not take them for real ones. */
 const SENTRY_KEY = "c0ffee42".repeat(8);
@@ -201,17 +202,21 @@ async function console_(options: { key?: Buffer | null; source?: "console" | "in
   return { db, fake, as, changed: () => changed };
 }
 
+/** Overview's lines as "label value presses" text, from a read of /health.json (#7183: Health's lines are data). */
+const linesOf = (body: string) =>
+  (JSON.parse(body) as HealthData).console.lines.map((line) => [line.label, line.value, ...line.actions.map((action) => action.label)].join(" ")).join(" · ");
+
 describe("connecting from Health", () => {
   it("shows Sentry's key and PostHog with Connect for the owner, and the status alone for anyone else", async () => {
     const { as } = await console_();
     const owner = await as(OWNER);
-    const health = await owner.page("/health");
-    expect(health.text).toMatch(/Sentry key Not connected Connect/);
-    expect(health.text).toMatch(/PostHog Not connected Connect/);
-    expect(health.html).toContain('href="/health/connect?provider=posthog"');
+    const health = await owner.page("/health.json");
+    expect(linesOf(health.html)).toMatch(/Sentry key Not connected Connect/);
+    expect(linesOf(health.html)).toMatch(/PostHog Not connected Connect/);
+    expect(health.html).toContain('"href":"/health/connect?provider=posthog"');
     const other = await as(STRANGER);
-    const theirs = await other.page("/health");
-    expect(theirs.text).toMatch(/PostHog Not connected/);
+    const theirs = await other.page("/health.json");
+    expect(linesOf(theirs.html)).toMatch(/PostHog Not connected/);
     expect(theirs.html).not.toContain("/health/connect");
     expect((await other.page("/health/connect?provider=sentry")).location).toBe("/health");
   });
@@ -246,8 +251,8 @@ describe("connecting from Health", () => {
     expect(again.text).toMatch(/Sees frapp-api, frapp-web, frapp-mobile/);
     expect(fake.calls).toHaveLength(3);
 
-    const health = await owner.page("/health");
-    expect(health.text).toMatch(new RegExp(`Sentry key Connected in the console: Key …${SENTRY_KEY.slice(-4)}, by ${OWNER.login}, tested just now Replace Disconnect`));
+    const health = await owner.page("/health.json");
+    expect(linesOf(health.html)).toMatch(new RegExp(`Sentry key Connected in the console: Key …${SENTRY_KEY.slice(-4)}, by ${OWNER.login}, tested just now Replace Disconnect`));
     const audit = (await db.query<{ action: string; detail: unknown }>("select action, detail from console.audit_log where action like 'connection_%'")).rows;
     expect(audit).toEqual([{ action: "connection_set", detail: { provider: "sentry", hint: SENTRY_KEY.slice(-4) } }]);
 
@@ -274,7 +279,7 @@ describe("connecting from Health", () => {
     const kept = await owner.post("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "eu.posthog.com" });
     expect(kept.status).toBe(303);
     expect(fake.calls[0]?.url).toBe("https://eu.posthog.com/api/projects/");
-    expect((await owner.page("/health")).text).toMatch(/PostHog Connected in the console/);
+    expect(linesOf((await owner.page("/health.json")).html)).toMatch(/PostHog Connected in the console/);
     // Another host than PostHog's two is never called.
     const elsewhere = await owner.post("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "evil.example.com" });
     expect(elsewhere.text).toMatch(/Pick the region/);
@@ -292,9 +297,9 @@ describe("connecting from Health", () => {
 
   it("says when Sentry is read with Infisical's token, and offers to connect a key here", async () => {
     const { as } = await console_({ source: "infisical" });
-    const health = await (await as(OWNER)).page("/health");
-    expect(health.text).toMatch(/Sentry key From Infisical Connect here/);
-    expect(health.text).toMatch(/PostHog Not connected Connect/);
+    const health = await (await as(OWNER)).page("/health.json");
+    expect(linesOf(health.html)).toMatch(/Sentry key From Infisical Connect here/);
+    expect(linesOf(health.html)).toMatch(/PostHog Not connected Connect/);
   });
 
   it("refuses anyone but the owner, and keeps nothing", async () => {

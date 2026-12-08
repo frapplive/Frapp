@@ -115,20 +115,6 @@ function startRow(
   );
 }
 
-/**
- * Health's line for each Claude account not picking up starts (#7087, facts.ts `notPickingUp`), linking to its row on Starting
- * agents. Drawn as pages.ts draws its own "This console" lines.
- */
-export const silentLines = (accounts: readonly Account[]) =>
-  accounts
-    .filter((account) => account.ready && notPickingUp(account))
-    .map(
-      (account) =>
-        `<div class="r d">${status("wt", "Not picking up starts")}<span class="lb">${escapeHtml(account.label)}</span>` +
-        `<span class="mu sm va"><a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(silentWords(account))}</a></span></div>`,
-    )
-    .join("");
-
 /** Said wherever a token would be stored, while the console holds no key to seal one with. */
 const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
 

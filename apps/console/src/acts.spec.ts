@@ -6,6 +6,7 @@ import { createGithubCopy, storeItems } from "./github-copy.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { issueChoices, related } from "./work.js";
+import type { HealthData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -18,6 +19,9 @@ afterEach(async () => {
 });
 
 /** A signed-in browser on a console whose copy holds these items and whose App can write (or is granted what `granted` says). */
+/** Overview's console lines as "label value" text (#7183: Health's lines are data in /health.json). */
+const linesOf = (body: string) => (JSON.parse(body) as HealthData).console.lines.map((line) => `${line.label} ${line.value}`).join(" · ");
+
 async function signedIn(items: Stored[], granted?: Granted | null, connected = true, name?: string) {
   const db = await testDatabase();
   open.push(db);
@@ -81,22 +85,22 @@ describe("whether the console may write", () => {
     const { page, app } = await signedIn([issue(1)]);
     // GitHub is asked and never answers.
     app.allowed = () => new Promise(() => {});
-    expect((await page("/health")).text).toContain("GitHub App");
+    expect(linesOf((await page("/health.json")).html)).toContain("GitHub App");
     const started = Date.now();
     const work = await page("/issues");
     expect(work.html).toContain('title="GitHub has not said what the console may do"');
     expect((await page("/issues/1")).status).toBe(200);
-    expect((await page("/health")).status).toBe(200);
+    expect((await page("/health.json")).status).toBe(200);
     // The first view waited its second and a half; these three did not wait at all.
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it("shows on Health what GitHub granted", async () => {
     const write = await signedIn([issue(1)]);
-    expect((await write.page("/health")).text).toContain("GitHub App Reads the repository, writes issues");
+    expect(linesOf((await write.page("/health.json")).html)).toContain("GitHub App Reads the repository, writes issues");
     await running?.stop();
     const read = await signedIn([issue(1)], { issues: "read" });
-    expect((await read.page("/health")).text).toContain("GitHub App Reads the repository. Not allowed to write issues");
+    expect(linesOf((await read.page("/health.json")).html)).toContain("GitHub App Reads the repository. Not allowed to write issues");
   });
 });
 

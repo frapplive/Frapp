@@ -421,10 +421,18 @@ export function createStartRoutes(host: StartHost) {
         try {
           const placed = await startInvestigation(db, queue, number, session, now());
           const location = placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number });
-          // A press handed the investigation already under way (#7182) says "Already", and started nothing.
-          redirect(response, placed.already ? doneAgain(location) : location);
+          // Health's Overview is a React page and asks for JSON (#7183): it says the outcome itself and reads its rows again.
+          // A press handed the investigation already under way (#7182) says so, and started nothing.
+          if (host.wantsJson(request)) {
+            const words = placed.already ? `An investigation of #${number} is already under way.` : placed.state === "started" ? `Investigation of #${number} started.` : `Investigation of #${number} is waiting in the queue.`;
+            host.json(response, 200, { notice: words });
+          } else redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
+          if (host.wantsJson(request)) {
+            host.json(response, error.failed ? 502 : 409, { problem: error.message });
+            return true;
+          }
           const found = await readItem(db, number);
           if (!found) return false;
           await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });

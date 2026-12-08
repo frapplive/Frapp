@@ -192,8 +192,10 @@ export const ACCOUNT_ORDER: readonly string[] = ["Frapp Devs Admin"];
 
 /** "Burner Account has not picked up a start since December 6 at 11:20 AM.": the one sentence for a silent account, in the owner's time zone as every page writes it. */
 export const silentWords = (account: Pick<Account, "label" | "silentSince">) =>
-  `${account.label} has not picked up a start since ${account.silentSince ? SINCE.format(account.silentSince) : "a while"}.`;
+  `${account.label} has not picked up a start since ${account.silentSince ? atWords(account.silentSince) : "a while"}.`;
 const SINCE = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: ZONE });
+/** "December 6 at 11:20 AM", in the owner's time zone: how an account's times are written (silentWords, Health › Agents). */
+export const atWords = (date: Date) => SINCE.format(date);
 /** A start older than this says nothing about whether the account picks them up now: its task may have been fixed since without a start to show it. */
 const SILENT_HOURS = 24;
 
