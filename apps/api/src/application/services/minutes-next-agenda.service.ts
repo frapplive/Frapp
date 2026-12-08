@@ -323,6 +323,8 @@ export class MinutesNextAgendaService implements OnModuleInit {
       id: item.agendaItemId,
       text: item.text,
       done: false,
+      // The officer who sent it on put it on the agenda (#7283).
+      added_by: userId,
     };
     try {
       await this.events.appendAgendaItem(next.id, chapterId, agendaItem);

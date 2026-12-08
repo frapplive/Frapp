@@ -1,4 +1,8 @@
-import { keepAgendaServerFields, normalizeAgenda } from './event-input';
+import {
+  keepAgendaServerFields,
+  normalizeAgenda,
+  stampAgendaAddedBy,
+} from './event-input';
 
 const FROM = {
   meeting_id: '0a000000-0000-4000-8000-0000000005a1',
@@ -117,5 +121,66 @@ describe('the agenda outline on a save (#6478)', () => {
       { id: 'a', text: 'First', done: false },
       { id: 'n', text: 'Late', done: false, section: 'new_business' },
     ]);
+  });
+});
+
+/**
+ * Who added an item (#7283) is the server's, like `tabled_from`: stamped on
+ * an item id it hasn't stored, kept by id on every later save, and never
+ * taken from what a client sends.
+ */
+describe('added_by on a save (#7283)', () => {
+  const stored = [
+    { id: 'a', text: 'Budget', done: false, added_by: 'user-tess' },
+    { id: 'b', text: 'Rush', done: false },
+  ];
+
+  it('stamps a new item with the saver', () => {
+    const sent = normalizeAgenda([
+      { id: 'a', text: 'Budget', done: false },
+      { id: 'c', text: 'Formal', done: false },
+    ]);
+    expect(
+      keepAgendaServerFields(sent ?? [], stored, true, false, 'user-me'),
+    ).toEqual([
+      { id: 'a', text: 'Budget', done: false, added_by: 'user-tess' },
+      { id: 'c', text: 'Formal', done: false, added_by: 'user-me' },
+    ]);
+  });
+
+  it('keeps the stored stamp when a save drops or forges it', () => {
+    const sent = normalizeAgenda([
+      { id: 'a', text: 'Budget', done: true, added_by: 'user-forged' },
+      { id: 'b', text: 'Rush', done: false, added_by: 'user-forged' },
+    ]);
+    expect(
+      keepAgendaServerFields(sent ?? [], stored, true, false, 'user-me'),
+    ).toEqual([
+      { id: 'a', text: 'Budget', done: true, added_by: 'user-tess' },
+      // An item from before the stamp has none, and gets none on a save.
+      { id: 'b', text: 'Rush', done: false },
+    ]);
+  });
+
+  it('leaves a new item unstamped when the save names nobody', () => {
+    expect(
+      keepAgendaServerFields(
+        [{ id: 'c', text: 'Formal', done: false }],
+        stored,
+        true,
+      ),
+    ).toEqual([{ id: 'c', text: 'Formal', done: false }]);
+  });
+
+  it("stamps a new event's agenda with its creator", () => {
+    expect(
+      stampAgendaAddedBy(
+        normalizeAgenda([{ id: 'a', text: 'Budget', done: false }]) ?? [],
+        'user-me',
+      ),
+    ).toEqual([{ id: 'a', text: 'Budget', done: false, added_by: 'user-me' }]);
+    expect(
+      stampAgendaAddedBy([{ id: 'a', text: 'Budget', done: false }], null),
+    ).toEqual([{ id: 'a', text: 'Budget', done: false }]);
   });
 });

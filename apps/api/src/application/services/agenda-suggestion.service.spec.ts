@@ -336,6 +336,7 @@ describe('AgendaSuggestionService', () => {
         id: agendaItemIdOf(sent.id),
         text: 'Plan backup activities for rush',
         done: false,
+        added_by: OFFICER,
       },
     ]);
     expect(repo.rows.find((row) => row.id === sent.id)?.status).toBe('added');
@@ -443,6 +444,8 @@ describe('AgendaSuggestionService', () => {
         id: agendaItemIdOf(suggestion.id),
         text: 'Formal budget',
         done: false,
+        // The officer who pressed Add (#7283).
+        added_by: OFFICER,
         tabled_from: {
           meeting_id: 'm-last',
           start_time: '2026-11-18T00:00:00.000Z',

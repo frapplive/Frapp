@@ -11453,6 +11453,8 @@ export interface components {
             done: boolean;
             /** @description Set on an item added from an earlier meeting’s Tabled list (#5534): the agenda shows "Tabled from {day}". Read-only: a save keeps the stored value for the same item id and ignores this field. */
             tabled_from?: components["schemas"]["EventAgendaTabledFromDto"] | null;
+            /** @description Who put the item on the agenda, a user id (#7283): the agenda shows "Added by {name}". Read-only: the API stamps it on an item id it has not stored before, a save keeps the stored value for the same item id, and whatever is sent is ignored. */
+            added_by?: string | null;
             /** @description A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */
             indented?: boolean;
             /** @description Marked tabled during the meeting, in place of being checked off (#6478). The meeting’s minutes list it under Tabled. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id. */

@@ -61,6 +61,7 @@ import {
   peopleUpdate,
   type PeopleLists,
   keepAgendaServerFields,
+  stampAgendaAddedBy,
   normalizeAgenda,
   normalizeCheckInZone,
 } from './event-input';
@@ -547,7 +548,10 @@ export class EventService {
     // foreign key's 500.
     await this.eventTypes.assertBelongs(input.event_type_id, input.chapter_id);
     await this.assertPeopleAreMembers(input.chapter_id, people);
-    const agenda = normalizeAgenda(input.agenda) ?? [];
+    const agenda = stampAgendaAddedBy(
+      normalizeAgenda(input.agenda) ?? [],
+      input.created_by,
+    );
     const attachments =
       (await this.attachmentsFor(input.attachments, input.chapter_id)) ?? [];
 
@@ -905,6 +909,7 @@ export class EventService {
         existing.agenda,
         outlineSent === true,
         agendaCheckOffOpen(input.start_time ?? existing.start_time, new Date()),
+        actorId,
       );
       // Judged on the list as it will be stored, so a build that drops the
       // outline isn't read as moving an item out of New business.
