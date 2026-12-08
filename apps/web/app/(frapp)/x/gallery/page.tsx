@@ -9,6 +9,12 @@ export const metadata: Metadata = { title: "Gallery" };
  * account previewing the new app, and to nobody else; it is the design
  * system's workbench, not a member's page, so no sidebar row leads to it.
  */
-export default function NewFrappGalleryPage() {
-  return <Gallery />;
+export default async function NewFrappGalleryPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ sheet?: string | string[] }>;
+}) {
+  // `?sheet=<screen>` opens Stage 3H's batch sheet instead (#7423).
+  const { sheet } = await searchParams;
+  return <Gallery sheet={typeof sheet === "string" ? sheet : undefined} />;
 }

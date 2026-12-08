@@ -11,6 +11,7 @@ import {
 import {
   dmChannelIdOf,
   memberLabel,
+  memberTitle,
   messageableMembers,
   newMessagePeopleNote,
   otherMemberId,
@@ -413,6 +414,12 @@ export function NewMessagePane({
               option.kind === "person"
                 ? nameOf(option.member.user_id)
                 : conversationTitle(option.channel, viewerId, byId);
+            // A person's title under their name, as R15Messages draws
+            // "Events Chair"; the name alone when they have none.
+            const role =
+              option.kind === "person" ? memberTitle(option.member) : null;
+            // A second line, a last message or a title, takes the taller row.
+            const twoLines = option.kind === "conversation" || role !== null;
             return (
               <div
                 key={option.id}
@@ -433,9 +440,7 @@ export function NewMessagePane({
                   onClick={() => choose(option)}
                   className={cn(
                     "fr:flex fr:w-full fr:cursor-pointer fr:items-center fr:gap-3 fr:rounded-control fr:border-0 fr:px-2.5 fr:text-left fr:text-text fr:hover:bg-fill-hover",
-                    option.kind === "conversation"
-                      ? "fr:min-h-row"
-                      : "fr:min-h-row-compact",
+                    twoLines ? "fr:min-h-row" : "fr:min-h-row-compact",
                     OPTION_CLASSES[look],
                   )}
                 >
@@ -456,6 +461,10 @@ export function NewMessagePane({
                     {option.kind === "conversation" ? (
                       <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
                         <EmojiText text={previewOf(option.channel)} />
+                      </span>
+                    ) : role ? (
+                      <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
+                        <EmojiText text={role} />
                       </span>
                     ) : null}
                   </span>

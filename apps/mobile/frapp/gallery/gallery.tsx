@@ -40,6 +40,13 @@ export function Gallery() {
       onSelect: () => setLinked((before) => !before),
     },
     {
+      // Stage 3H's batch sheet (#7423): the screens no board draws.
+      label: "3H sheet",
+      icon: "open",
+      onSelect: () =>
+        router.push({ pathname: SHELL_PATHS.gallery, params: { sheet: "index" } }),
+    },
+    {
       label: "Show a toast",
       icon: "notifications",
       onSelect: () => toast({ line: "Moved to Minutes" }),

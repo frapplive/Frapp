@@ -20,10 +20,16 @@ export function ChapterMark({
   name,
   branding,
   logoUrl,
+  text,
   size = "base",
   className,
 }: {
   name: string | null | undefined;
+  /**
+   * The letters, where the caller already has the chapter's resolved mark
+   * (the public interest form's `mark_text`) rather than its branding.
+   */
+  text?: string | null;
   branding?: Record<string, unknown> | null;
   logoUrl?: string | null;
   size?: keyof typeof MARK_SIZE_CLASSES;
@@ -51,7 +57,7 @@ export function ChapterMark({
           className="fr:size-full fr:object-cover"
         />
       ) : (
-        mark.text
+        (text ?? mark.text)
       )}
     </span>
   );

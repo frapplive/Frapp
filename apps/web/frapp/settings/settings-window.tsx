@@ -1,0 +1,357 @@
+"use client";
+
+import * as RadixDialog from "@radix-ui/react-dialog";
+import { ChevronRight, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Fragment, useMemo, useState, type ComponentType } from "react";
+import {
+  SETTINGS_WINDOW_WORDS,
+  chapterSettingsPages,
+  searchSettingsPages,
+  settingWebPath,
+  settingsMatchCount,
+  settingsPageBySlug,
+  settingsPageSections,
+  settingsPagePath,
+  useCurrentChapter,
+  useCurrentUser,
+  useSettingsPages,
+  type SettingEntry,
+  type SettingsArea,
+  type SettingsMatchGroup,
+  type SettingsPage,
+  type SettingsPageId,
+  type SettingsPagesContext,
+} from "@repo/hooks";
+import { SHELL_WORDS } from "@repo/validation";
+import { CHAT_PATH } from "../shell/pages";
+import { cn } from "../ui/cn";
+import { SCRIM_CLASS } from "../ui/dialog";
+import { SearchField } from "../ui/field";
+import { FOCUS_CLASS } from "../ui/focus";
+import { IconButton } from "../ui/icon-button";
+import { useLayerHost } from "../ui/layer-host";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+
+/**
+ * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
+ * R12Chair, R12Search): one large window over the shell, the list of pages
+ * on the left in two groups, User and Chapter, and the open page on the
+ * right. Your menu opens it at User and the chapter's name at Chapter
+ * (Paul, 2026-11-30). The list holds only the pages the viewer can change
+ * something on (`settingsPagesFor`), so a member sees five and an exec
+ * nineteen; a chair whose Chapter group is one page opens straight to it.
+ *
+ * Search settings sits over the list and draws its matches where the page
+ * would be, under the two groups' names, each with where it lives.
+ *
+ * A page whose new look isn't built yet lists its settings, each opening
+ * today's page lit at it (`settingWebPath`), as the shell treats every place
+ * it doesn't have yet; each step of 3F swaps its pages in.
+ */
+
+/**
+ * The pages built in the new look, by their id: each step of 3F adds its
+ * own, with its id in `BUILT_SETTINGS_PAGES` (`@repo/hooks`), which the
+ * window's spec holds this to. Every other page is a `PendingPage`.
+ */
+export const BUILT_PAGE_VIEWS: Partial<
+  Record<SettingsPageId, ComponentType<{ context: SettingsPagesContext }>>
+> = {};
+
+/**
+ * Where a setting opens: today's page, lit at it, until its page is built
+ * here. The window lists only what web can open (`platform: "web"`), so
+ * every entry it draws has one.
+ */
+function settingHref(entry: SettingEntry): string | undefined {
+  return settingWebPath(entry) ?? undefined;
+}
+
+const LIST_ROW_CLASSES = {
+  current: "fr:bg-held fr:text-accent-text",
+  rest: "fr:bg-transparent fr:text-text fr:hover:bg-fill-hover",
+} as const;
+
+/** The page a door or an address opens, among the ones this viewer has. */
+export function openedPage(
+  pages: readonly SettingsPage[],
+  area: SettingsArea,
+  slug: string | undefined,
+): SettingsPage | undefined {
+  if (slug)
+    return pages.find((page) => page.area === area && page.slug === slug);
+  const inArea = pages.filter((page) => page.area === area);
+  // The chapter's door for someone with no Chapter page lands on their own.
+  return inArea[0] ?? pages[0];
+}
+
+export function SettingsWindow({
+  area,
+  slug,
+}: {
+  /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
+  area: SettingsArea;
+  /** The page's address in its group; without one, the group's first page. */
+  slug?: string;
+}) {
+  const host = useLayerHost();
+  const router = useRouter();
+  const { pages, context, ready } = useSettingsPages("web");
+  const [typed, setTyped] = useState("");
+  const userName =
+    (useCurrentUser().data as { display_name?: string | null } | undefined)
+      ?.display_name ?? "";
+  const chapterName =
+    (useCurrentChapter().data as { name?: string | null } | undefined)?.name ??
+    "";
+
+  // Until the grants and the AI read answer, the list isn't known yet.
+  const loading = !ready;
+  const page = loading ? undefined : openedPage(pages, area, slug);
+  // An address of a page this viewer has no setting on.
+  const notYours = !loading && !page && !!settingsPageBySlug(area, slug);
+  const close = () => router.push(CHAT_PATH);
+  const found = useMemo(
+    () => (typed ? searchSettingsPages(typed, context) : null),
+    [typed, context],
+  );
+  const title = found
+    ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
+    : (page ?? (notYours ? settingsPageBySlug(area, slug) : undefined))?.title;
+
+  return (
+    <RadixDialog.Root open onOpenChange={(open) => !open && close()}>
+      <RadixDialog.Portal container={host}>
+        <RadixDialog.Overlay className={SCRIM_CLASS} />
+        <RadixDialog.Content
+          aria-describedby={undefined}
+          className="fr:fixed fr:inset-10 fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
+        >
+          <RadixDialog.Title className="fr:sr-only">
+            {SHELL_WORDS.settings}
+          </RadixDialog.Title>
+          <nav
+            aria-label={SHELL_WORDS.settings}
+            className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:gap-1 fr:overflow-y-auto fr:border-r fr:border-line fr:p-3"
+          >
+            <SearchField
+              value={typed}
+              onChange={setTyped}
+              placeholder={SETTINGS_WINDOW_WORDS.search}
+              size="base"
+              className="fr:mb-2"
+            />
+            <PageList
+              pages={pages}
+              current={typed ? undefined : page}
+              userName={userName}
+              chapterName={chapterName}
+              onOpen={(next) => {
+                setTyped("");
+                router.push(settingsPagePath(next));
+              }}
+            />
+          </nav>
+          <section className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad">
+            <div className="fr:flex fr:items-start fr:gap-3">
+              <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light">
+                {title}
+              </h1>
+              <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
+                <X aria-hidden="true" />
+              </IconButton>
+            </div>
+            <div className="fr:mt-4 fr:max-w-settings-page">
+              {found ? (
+                <SearchResults found={found} />
+              ) : loading ? (
+                <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
+                  <Group>
+                    <SkeletonRow lead="none" />
+                    <SkeletonRow lead="none" />
+                    <SkeletonRow lead="none" />
+                  </Group>
+                </Skeleton>
+              ) : page ? (
+                <OpenPage page={page} context={context} />
+              ) : (
+                <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+              )}
+            </div>
+          </section>
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  );
+}
+
+/**
+ * The list: User and its owner's name, then Chapter and the chapter's name,
+ * with a thin break between the Chapter group's clusters (R12You).
+ */
+function PageList({
+  pages,
+  current,
+  userName,
+  chapterName,
+  onOpen,
+}: {
+  pages: readonly SettingsPage[];
+  current: SettingsPage | undefined;
+  userName: string;
+  chapterName: string;
+  onOpen: (page: SettingsPage) => void;
+}) {
+  const groups = [
+    {
+      area: "personal" as const,
+      owner: userName,
+      pages: pages.filter((page) => page.area === "personal"),
+    },
+    {
+      area: "chapter" as const,
+      owner: chapterName,
+      pages: chapterSettingsPages(pages),
+    },
+  ].filter((group) => group.pages.length > 0);
+  return groups.map((group) => (
+    <div
+      key={group.area}
+      role="group"
+      aria-labelledby={`settings-${group.area}`}
+    >
+      <p
+        id={`settings-${group.area}`}
+        className="fr:m-0 fr:flex fr:items-baseline fr:gap-2 fr:px-3 fr:pt-2 fr:pb-1 fr:text-label fr:font-semibold"
+      >
+        {SETTINGS_WINDOW_WORDS.groups[group.area]}
+        {group.owner ? (
+          <span className="fr:truncate fr:font-regular fr:text-text-faint">
+            {group.owner}
+          </span>
+        ) : null}
+      </p>
+      {group.pages.map((page, index) => {
+        const breaks =
+          index > 0 && page.cluster !== group.pages[index - 1]!.cluster;
+        const here = page.id === current?.id;
+        return (
+          <Fragment key={page.id}>
+            {breaks ? (
+              <hr className="fr:mx-3 fr:my-2 fr:border-0 fr:border-t fr:border-line" />
+            ) : null}
+            <button
+              type="button"
+              aria-current={here ? "page" : undefined}
+              onClick={() => onOpen(page)}
+              className={cn(
+                "fr:flex fr:h-nav-row-dense fr:w-full fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body",
+                here ? LIST_ROW_CLASSES.current : LIST_ROW_CLASSES.rest,
+                FOCUS_CLASS,
+              )}
+            >
+              <span className="fr:truncate">{page.title}</span>
+            </button>
+          </Fragment>
+        );
+      })}
+    </div>
+  ));
+}
+
+/** A setting as a row that opens where it lives. */
+function SettingRow({ entry, meta }: { entry: SettingEntry; meta?: string }) {
+  return (
+    <Row
+      title={entry.label}
+      meta={meta}
+      href={settingHref(entry)}
+      trailing={
+        <ChevronRight
+          aria-hidden="true"
+          className="fr:size-icon-small fr:text-text-faint"
+        />
+      }
+    />
+  );
+}
+
+/** A page: its new look once its step has built it, else its settings. */
+function OpenPage({
+  page,
+  context,
+}: {
+  page: SettingsPage;
+  context: SettingsPagesContext;
+}) {
+  const Built = BUILT_PAGE_VIEWS[page.id];
+  return Built ? (
+    <Built context={context} />
+  ) : (
+    <PendingPage page={page} context={context} />
+  );
+}
+
+/**
+ * A page not yet built in the new look: its settings, grouped by tab on a
+ * feature page, each opening today's page lit at it.
+ */
+function PendingPage({
+  page,
+  context,
+}: {
+  page: SettingsPage;
+  context: SettingsPagesContext;
+}) {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">
+        {SETTINGS_WINDOW_WORDS.pending}
+      </p>
+      {settingsPageSections(page, context).map((section) => (
+        <div
+          key={section.tab ?? "page"}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
+          {section.title ? <SectionHeader title={section.title} /> : null}
+          <Group>
+            {section.entries.map((entry) => (
+              <SettingRow key={entry.id} entry={entry} />
+            ))}
+          </Group>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Search settings, typed (R12Search): the matches under User and Chapter,
+ * each with where it lives; the count is the window's title.
+ */
+function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
+  if (found.length === 0) {
+    return <EmptyLine>{SETTINGS_WINDOW_WORDS.none}</EmptyLine>;
+  }
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      {found.map(({ area, matches }) => (
+        <div key={area} className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
+          <Group>
+            {matches.map((match) => (
+              <SettingRow
+                key={match.entry.id}
+                entry={match.entry}
+                meta={match.hint}
+              />
+            ))}
+          </Group>
+        </div>
+      ))}
+    </div>
+  );
+}

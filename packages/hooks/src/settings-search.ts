@@ -10,9 +10,16 @@ import { MODULE_SETTINGS } from "./module-settings";
 /**
  * Settings search: one list of every setting a member can change, with the
  * words people use for it, read by the search field on both settings pages
- * (web's Chapter settings and Settings, the phone's Chapter settings and
- * Settings) and by web's Find dialog and the phone's Search screen, which list
- * the matches as their Settings group (`find-results.ts`).
+ * (today's: web's Chapter settings and Settings, the phone's Chapter settings
+ * and Settings; the new tree's: web's Settings window and the phone's two
+ * lists, through `settings-pages.ts`) and by web's Find dialog and the phone's
+ * Search screen, which list the matches as their Settings group
+ * (`find-results.ts`).
+ *
+ * **Every entry has a home** in the new Settings (cutover 3F, #6456): one of
+ * its nineteen pages and, on a feature page, its tab. `settings-pages.ts`
+ * holds the pages and decides who has which from these entries, and
+ * `settings-registry.spec.ts` holds every stored setting key to an entry.
  *
  * **Why an index, not the rail.** Typing "donate" has to find the Donation link
  * field inside the Chapter page, and "rush" the Recruitment page, so the
@@ -41,6 +48,48 @@ import { MODULE_SETTINGS } from "./module-settings";
 
 export type SettingsArea = "chapter" | "personal";
 
+/*
+ * The new Settings' pages and tabs (3F, #6456), named here so every entry
+ * can say where it lives (`home`); the pages themselves, their words and
+ * who has which are `settings-pages.ts`.
+ */
+export type UserSettingsPageId =
+  "notifications" | "chat" | "linked-apps" | "intelligence" | "account";
+
+export type ChapterSettingsPageId =
+  | "chapter-profile"
+  | "semester"
+  | "billing"
+  | "roles"
+  | "members"
+  | "chapter-chat"
+  | "calendar"
+  | "points-and-hours"
+  | "meetings"
+  | "resources"
+  | "recruitment"
+  | "chapter-intelligence"
+  | "logs"
+  | "reports";
+
+export type SettingsPageId = UserSettingsPageId | ChapterSettingsPageId;
+
+/** A feature page's tabs: one per module it holds (R12Chapter). */
+export type SettingsTabId =
+  | "chat"
+  | "announcements"
+  | "polls"
+  | "events"
+  | "tasks"
+  | "points"
+  | "service"
+  | "study"
+  | "documents"
+  | "backwork";
+
+/** Where a setting lives: its page, and its tab on a feature page. */
+export type SettingHome = { page: SettingsPageId; tab?: SettingsTabId };
+
 export type SettingPhoneScreen =
   | "/chapter-settings"
   | "/chapter-mark"
@@ -65,6 +114,12 @@ export type SettingEntry = {
   section: string;
   /** Other words for it: synonyms, what it does, what people call it. */
   keywords: readonly string[];
+  /**
+   * Where it lives in the new Settings (3F, #6456): one of the nineteen
+   * pages, and the tab on a feature page (`settings-pages.ts`). Every entry
+   * has one, so no setting is left without a page.
+   */
+  home: SettingHome;
   /** Every one is needed to change it; `"president"` is the wildcard holder. */
   requires?: readonly string[] | "president";
   /** Listed only while this module is on (and not off for the beta). */
@@ -140,6 +195,35 @@ const MODULE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   dues: ["payments", "fees", "money", "late fee", "payment plan"],
 };
 
+/**
+ * Where each module's page sits in the new Settings (3F, #6456): the seven
+ * feature pages named for a place in the sidebar, a tab per module, and
+ * Reports and Plan and billing for the two that are no place (R12Map).
+ */
+const MODULE_HOMES: Readonly<Record<string, SettingHome>> = {
+  chat: { page: "chapter-chat", tab: "chat" },
+  announcements: { page: "chapter-chat", tab: "announcements" },
+  polls: { page: "chapter-chat", tab: "polls" },
+  events: { page: "calendar", tab: "events" },
+  tasks: { page: "calendar", tab: "tasks" },
+  points: { page: "points-and-hours", tab: "points" },
+  hours: { page: "points-and-hours", tab: "service" },
+  geofences: { page: "points-and-hours", tab: "study" },
+  meetings: { page: "meetings" },
+  documents: { page: "resources", tab: "documents" },
+  backwork: { page: "resources", tab: "backwork" },
+  reports: { page: "reports" },
+  rush: { page: "recruitment" },
+  dues: { page: "billing" },
+};
+
+/** A module's home; a module this table doesn't name fails loudly. */
+function moduleSettingsHome(moduleKey: string): SettingHome {
+  const home = MODULE_HOMES[moduleKey];
+  if (!home) throw new Error(`${moduleKey} has no page in Settings`);
+  return home;
+}
+
 /** The module pages of Chapter settings, in rail order. */
 const MODULE_WORDS = MODULE_SETTINGS.map((module) => ({
   key: module.key,
@@ -165,6 +249,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chapter name",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["name", "rename", "organization name", "fraternity", "sorority"],
     requires: CONFIG,
     web: { page: "org", anchor: "chapter-name" },
@@ -179,6 +264,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "University",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["school", "college", "campus"],
     requires: CONFIG,
     web: { page: "org", anchor: "chapter-university" },
@@ -193,6 +279,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Donation link",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: [
       "donate",
       "donations",
@@ -215,6 +302,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Logo",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["crest", "image", "picture", "icon", "emblem", "chapter mark"],
     requires: CONFIG,
     web: {
@@ -233,6 +321,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Short name",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["nickname", "abbreviation", "chapter mark"],
     requires: CONFIG,
     web: {
@@ -251,6 +340,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Accent color",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["color", "colour", "theme", "brand", "branding", "tint"],
     requires: CONFIG,
     web: { page: "org", anchor: "settings-accent", params: { page: "accent" } },
@@ -263,6 +353,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chat background",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["wallpaper", "background", "chat theme", "pattern"],
     requires: CONFIG,
     web: { page: "chat", params: { page: "background" } },
@@ -273,6 +364,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Greek letters",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["letters", "symbols"],
     requires: CONFIG,
     web: { page: "org", anchor: "greek-letters", params: { page: "identity" } },
@@ -287,6 +379,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chapter designation",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["chapter letters", "which chapter"],
     requires: CONFIG,
     web: { page: "org", anchor: "designation", params: { page: "identity" } },
@@ -301,6 +394,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "School (short)",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["school abbreviation", "university short name"],
     requires: CONFIG,
     web: { page: "org", anchor: "school-short", params: { page: "identity" } },
@@ -315,6 +409,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Founded year",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["founding", "founded", "established", "charter", "since"],
     requires: CONFIG,
     web: { page: "org", anchor: "founded-year", params: { page: "identity" } },
@@ -329,6 +424,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Organization type",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: [
       "archetype",
       "fraternity",
@@ -357,6 +453,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Vocabulary",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["words", "terms", "terminology", "naming", "language"],
     requires: CONFIG,
     web: {
@@ -375,6 +472,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Recruitment process",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["rush", "intake", "vocabulary"],
     requires: CONFIG,
     web: {
@@ -393,6 +491,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "New member term",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: [
       "pledge",
       "new member",
@@ -418,6 +517,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Cohort label",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["pledge class", "line", "class", "cohort", "vocabulary"],
     requires: CONFIG,
     web: { page: "org", anchor: "vocab-class", params: { page: "vocabulary" } },
@@ -432,6 +532,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Member order number",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: [
       "roll number",
       "bond number",
@@ -453,6 +554,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Role tier",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-profile" },
     keywords: ["tier", "rank", "officer level", "vocabulary"],
     requires: CONFIG,
     web: { page: "org", anchor: "vocab-tier", params: { page: "vocabulary" } },
@@ -467,6 +569,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Birthday posts",
     area: "chapter",
     section: "Chapter",
+    home: { page: "chapter-chat", tab: "chat" },
     keywords: ["birthday", "birthdays", "celebrate", "birthday channel"],
     requires: CONFIG,
     web: { page: "org", anchor: "birthday-channel" },
@@ -481,6 +584,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Members can change their own name",
     area: "chapter",
     section: "Chapter",
+    home: { page: "members" },
     keywords: [
       "name",
       "names",
@@ -501,6 +605,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Start a new semester",
     area: "chapter",
     section: "Semester",
+    home: { page: "semester" },
     keywords: [
       "rollover",
       "new term",
@@ -517,6 +622,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Usage analytics",
     area: "chapter",
     section: "Privacy",
+    home: { page: "reports" },
     keywords: ["analytics", "tracking", "telemetry", "privacy", "opt out"],
     requires: CONFIG,
     web: { page: "privacy", anchor: "settings-privacy" },
@@ -530,6 +636,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Logs",
     area: "chapter",
     section: "Logs",
+    home: { page: "logs" },
     keywords: ["audit", "audit log", "history", "changes", "who changed"],
     requires: CHAPTER_LOGS_PERMISSIONS,
     web: { page: "logs" },
@@ -540,6 +647,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "AI features",
     area: "chapter",
     section: "AI",
+    home: { page: "chapter-intelligence" },
     keywords: [
       "ai",
       "ask frapp",
@@ -561,6 +669,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Plan",
     area: "chapter",
     section: "Plan and billing",
+    home: { page: "billing" },
     keywords: [
       "subscription",
       "upgrade",
@@ -578,6 +687,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chapter invoices",
     area: "chapter",
     section: "Plan and billing",
+    home: { page: "billing" },
     keywords: ["receipts", "billing history", "payments", "invoice"],
     // Viewing alone changes nothing there, and search lists what can change.
     requires: ["billing:view", "billing:manage"],
@@ -595,6 +705,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Cancel or close the chapter",
     area: "chapter",
     section: "Plan and billing",
+    home: { page: "billing" },
     keywords: [
       "cancel subscription",
       "delete chapter",
@@ -611,6 +722,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Roles",
     area: "chapter",
     section: "Roles",
+    home: { page: "roles" },
     keywords: [
       "role",
       "positions",
@@ -633,6 +745,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "New role",
     area: "chapter",
     section: "Roles",
+    home: { page: "roles" },
     keywords: ["create role", "add role", "make a role", "new position"],
     requires: ["roles:manage"],
     web: { page: "roles" },
@@ -643,6 +756,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Default invite role",
     area: "chapter",
     section: "Roles",
+    home: { page: "members" },
     keywords: [
       "invite",
       "new members join as",
@@ -657,6 +771,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Transfer presidency",
     area: "chapter",
     section: "Roles",
+    home: { page: "roles" },
     keywords: ["president", "hand over", "successor", "new president"],
     requires: "president",
     web: { page: "roles", anchor: "settings-transfer-presidency" },
@@ -666,6 +781,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Pledge class",
     area: "chapter",
     section: "Pledge class",
+    home: { page: "members" },
     keywords: [
       "line",
       "class",
@@ -686,6 +802,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Member fields",
     area: "chapter",
     section: "Member fields",
+    home: { page: "members" },
     keywords: [
       "custom fields",
       "profile fields",
@@ -715,6 +832,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
         : [...module.keywords, ...MODULE_SWITCH_WORDS],
       requires: CONFIG,
       betaModule: module.key,
+      home: moduleSettingsHome(module.key),
       web: alwaysOn
         ? { page: module.key }
         : { page: module.key, anchor: `settings-module-${module.key}-switch` },
@@ -732,6 +850,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Channels",
     area: "chapter",
     section: "Chat",
+    home: { page: "chapter-chat", tab: "chat" },
     keywords: [
       "chat admin",
       "create channel",
@@ -751,6 +870,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "New channel",
     area: "chapter",
     section: "Chat",
+    home: { page: "chapter-chat", tab: "chat" },
     keywords: ["create channel", "add channel", "make a channel"],
     requires: ["channels:create", "channels:manage"],
     web: { page: "chat", params: { page: "chat-admin" } },
@@ -761,6 +881,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Discord import",
     area: "chapter",
     section: "Chat",
+    home: { page: "chapter-chat", tab: "chat" },
     keywords: ["discord", "import", "migrate", "history", "archive"],
     requires: ["channels:manage"],
     web: { page: "chat", params: { tool: "discord-import" } },
@@ -770,6 +891,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Service hours rules",
     area: "chapter",
     section: "Service hours",
+    home: { page: "points-and-hours", tab: "service" },
     keywords: [
       "minutes per point",
       "hours to points",
@@ -793,6 +915,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Service hours goal",
     area: "chapter",
     section: "Service hours",
+    home: { page: "points-and-hours", tab: "service" },
     keywords: ["goal", "target", "requirement", "minimum", "quota"],
     requires: CONFIG,
     betaModule: "hours",
@@ -812,6 +935,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Study hours goal",
     area: "chapter",
     section: "Service hours",
+    home: { page: "points-and-hours", tab: "study" },
     keywords: ["goal", "target", "requirement", "study hours", "weekly"],
     requires: CONFIG,
     betaModule: "hours",
@@ -831,6 +955,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Study zones",
     area: "chapter",
     section: "Study zones",
+    home: { page: "points-and-hours", tab: "study" },
     keywords: ["geofence", "map", "library", "study area", "location"],
     requires: ["geofences:manage"],
     module: "geofences",
@@ -845,6 +970,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Points rules",
     area: "chapter",
     section: "Points",
+    home: { page: "points-and-hours", tab: "points" },
     keywords: ["limits", "cap", "maximum", "max points", "daily limit"],
     requires: CONFIG,
     betaModule: "points",
@@ -860,6 +986,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Points goal",
     area: "chapter",
     section: "Points",
+    home: { page: "points-and-hours", tab: "points" },
     keywords: ["goal", "target", "requirement", "minimum", "quota"],
     requires: CONFIG,
     betaModule: "points",
@@ -879,6 +1006,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Sections in the minutes",
     area: "chapter",
     section: "Meetings",
+    home: { page: "meetings" },
     keywords: ["minutes template", "agenda", "officer reports", "minutes"],
     // `MeetingController` carries `members:view` on its class, and both
     // clients draw the sections only with it (#5634).
@@ -901,6 +1029,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Export reports",
     area: "chapter",
     section: "Reports",
+    home: { page: "reports" },
     keywords: ["csv", "spreadsheet", "download", "attendance report"],
     requires: ["reports:export"],
     module: "reports",
@@ -911,6 +1040,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Dues amounts",
     area: "chapter",
     section: "Dues",
+    home: { page: "billing" },
     keywords: [
       "fees",
       "cost",
@@ -933,6 +1063,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Push notifications",
     area: "personal",
     section: "Notifications",
+    home: { page: "notifications" },
     keywords: ["notifications", "alerts", "notify", "sounds"],
     phone: { screen: "/preferences", page: "notifications", anchor: "push" },
   },
@@ -941,6 +1072,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Quiet hours",
     area: "personal",
     section: "Notifications",
+    home: { page: "notifications" },
     keywords: ["do not disturb", "dnd", "sleep", "mute", "silence", "night"],
     web: { page: "notifications", anchor: "quiet-hours" },
     phone: {
@@ -954,6 +1086,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Chat messages",
     area: "personal",
     section: "Notifications",
+    home: { page: "notifications" },
     keywords: [
       "chat notifications",
       "mentions only",
@@ -973,6 +1106,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Chapter notifications",
     area: "personal",
     section: "Notifications",
+    home: { page: "notifications" },
     keywords: [
       "notifications",
       "alerts",
@@ -995,6 +1129,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Nudges on Activity",
     area: "personal",
     section: "Notifications",
+    home: { page: "notifications" },
     keywords: ["nudges", "reminders", "activity card"],
     phone: { screen: "/preferences", page: "notifications", anchor: "nudges" },
   },
@@ -1003,6 +1138,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Chat density",
     area: "personal",
     section: "Chat",
+    home: { page: "chat" },
     keywords: ["compact", "cozy", "spacing", "layout", "dense", "appearance"],
     web: { page: "chat", anchor: "chat-density" },
     phone: { screen: "/preferences", page: "chat", anchor: "chat-density" },
@@ -1012,6 +1148,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Play GIFs automatically",
     area: "personal",
     section: "Chat",
+    home: { page: "chat" },
     keywords: ["gif", "animation", "autoplay", "motion", "animated"],
     web: { page: "chat", anchor: "autoplay-gifs" },
     phone: { screen: "/preferences", page: "chat", anchor: "autoplay-gifs" },
@@ -1021,6 +1158,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Read receipts",
     area: "personal",
     section: "Chat",
+    home: { page: "chat" },
     keywords: ["seen", "read status", "privacy"],
     web: { page: "chat", anchor: "read-receipts" },
     phone: { screen: "/preferences", page: "chat", anchor: "read-receipts" },
@@ -1030,6 +1168,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Linked apps",
     area: "personal",
     section: "Linked apps",
+    home: { page: "linked-apps" },
     keywords: ["discord", "google", "connect", "integrations", "link account"],
     web: { page: "apps", anchor: "linked-apps" },
     phone: { screen: "/preferences", page: "apps", anchor: "linked-apps" },
@@ -1039,6 +1178,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Calendar apps",
     area: "personal",
     section: "Linked apps",
+    home: { page: "linked-apps" },
     keywords: [
       "calendar",
       "google calendar",
@@ -1057,6 +1197,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Frapp Intelligence",
     area: "personal",
     section: "Frapp Intelligence",
+    home: { page: "intelligence" },
     keywords: ["ai", "ask frapp", "assistant", "consent"],
     needsAi: true,
     web: { page: "ai", anchor: "ai" },
@@ -1067,6 +1208,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Sign in",
     area: "personal",
     section: "Account",
+    home: { page: "account" },
     keywords: ["password", "email", "google sign in", "apple sign in", "login"],
     web: { page: "account", anchor: "account" },
     phone: { screen: "/preferences", page: "account", anchor: "sign-in" },
@@ -1076,6 +1218,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Sign out",
     area: "personal",
     section: "Account",
+    home: { page: "account" },
     keywords: ["log out", "logout", "sign off"],
     web: { page: "account", anchor: "account" },
     phone: { screen: "/preferences", page: "account", anchor: "sign-out" },
@@ -1085,6 +1228,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Delete account",
     area: "personal",
     section: "Account",
+    home: { page: "account" },
     keywords: ["remove account", "close account", "deactivate", "erase data"],
     web: { page: "account", anchor: "account" },
     phone: {
@@ -1098,6 +1242,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Blocked members",
     area: "personal",
     section: "Blocked members",
+    home: { page: "chat" },
     keywords: ["block", "unblock", "blocked users"],
     web: { page: "blocked", anchor: "blocked-members" },
     phone: { screen: "/preferences", anchor: "blocked" },
@@ -1107,6 +1252,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "My invoices",
     area: "personal",
     section: "My invoices",
+    home: { page: "account" },
     keywords: ["dues", "pay", "payments", "bills", "receipts"],
     betaModule: "dues",
     web: { page: "invoices", anchor: "my-invoices" },
@@ -1140,8 +1286,12 @@ export function settingEntryById(
 export type SettingsSearchContext = {
   /** The viewer's grants; nothing chapter-side is listed while unknown. */
   permissions: readonly string[] | null | undefined;
-  /** Which platform is asking: web lists only what web can open. */
-  platform: "web" | "phone";
+  /**
+   * Which platform is asking: web lists only what web can open. Left out,
+   * whether the viewer can change it anywhere (the new Settings' pages,
+   * `settings-pages.ts`).
+   */
+  platform?: "web" | "phone";
   /** Whether the server has AI (`aiAvailableFrom`), `true` only. */
   aiAvailable?: boolean;
   /** A module's switch; undefined while unresolved, which lists nothing gated. */
@@ -1282,7 +1432,11 @@ export function scoreSetting(entry: SettingEntry, query: string): number {
 
 export type SettingMatch = {
   entry: SettingEntry;
-  /** `"Chapter settings · Roles"`: where it lives, as the pages name it. */
+  /**
+   * Where it lives: `"Chapter settings · Roles"` from today's pages
+   * (`settingHint`), or `"Points and hours · Service hours"` where the new
+   * tree names it by its home (`withHomeHints` in `settings-pages.ts`).
+   */
   hint: string;
   /** False on the phone for a setting only the web dashboard changes. */
   opensHere: boolean;
@@ -1316,9 +1470,11 @@ export function searchSettings(
       opensHere:
         ctx.platform === "web"
           ? !!entry.web
-          : !!settingPhoneTarget(entry, {
-              chapterFeatures: ctx.chapterFeatures,
-            }),
+          : ctx.platform === "phone"
+            ? !!settingPhoneTarget(entry, {
+                chapterFeatures: ctx.chapterFeatures,
+              })
+            : true,
     }));
 }
 

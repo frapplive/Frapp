@@ -12,6 +12,7 @@ import { GALLERY_DEFAULT_SECTIONS } from "./gallery-defaults";
 import { GALLERY_FIELD_SECTIONS } from "./gallery-fields";
 import { PEOPLE } from "./gallery-kit";
 import { GALLERY_SECTIONS } from "./gallery-sections";
+import { Sheet, SheetIndex } from "./sheet/sheet";
 
 /**
  * The new Frapp's component gallery (cutover Stage 1.2, #6445): every web
@@ -29,11 +30,22 @@ const SECTIONS = [
   ...GALLERY_FIELD_SECTIONS,
   ...GALLERY_SECTIONS.slice(10),
   ...GALLERY_DEFAULT_SECTIONS,
+  {
+    // Stage 3H's batch sheet (#7423): the screens no board draws, each
+    // opened whole at `?sheet=<screen>`.
+    name: "3H sheet",
+    body: <SheetIndex />,
+  },
 ];
 
 type Width = "full" | "beside";
 
-export function Gallery() {
+export function Gallery({ sheet }: { sheet?: string }) {
+  if (sheet !== undefined) return <Sheet screen={sheet} />;
+  return <Components />;
+}
+
+function Components() {
   const [width, setWidth] = useState<Width>("full");
   const [query, setQuery] = useState("");
   const wanted = query.trim().toLowerCase();

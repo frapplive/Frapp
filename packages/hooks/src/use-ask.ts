@@ -340,6 +340,10 @@ function applyToTurn(
   switch (event.type) {
     case "step":
       return exchange;
+    // The chat the turn was saved in (#7363). Nothing sends `save_history`
+    // yet; the Ask page that does (3E4) reads it.
+    case "conversation":
+      return exchange;
     case "start":
       return { ...exchange, askId: event.ask_id };
     case "status":

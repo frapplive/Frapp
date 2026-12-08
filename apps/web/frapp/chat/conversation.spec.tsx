@@ -34,6 +34,7 @@ import {
 import {
   ALBUM_OFFER_WORDS,
   albumMadeLine,
+  CHANNEL_VIEW_WORDS,
   CONTROL_WORDS,
   COMPOSER_WORDS,
   CONVERSATION_MENU_WORDS,
@@ -77,12 +78,18 @@ const page = vi.hoisted(() => ({
   composer: null as Record<string, unknown> | null,
   toast: vi.fn(),
   leave: vi.fn(),
+  rename: vi.fn(),
   setLevel: vi.fn(),
   pinToTop: vi.fn(),
   pinnedIds: new Set<string>(),
   form: "wide" as "wide" | "narrow",
   permissions: [] as string[],
   messages: [] as unknown[],
+  hasOlder: false,
+  loadOlder: (() => undefined) as (...args: unknown[]) => unknown,
+  /** Whether the block list draws the loaded messages (deleted ones it doesn't). */
+  drawn: true,
+  mark: null as null | { lastReadAt: string; count: number },
   kit: null as unknown,
   threadTools: null as unknown,
   edit: vi.fn(async () => undefined),
@@ -95,7 +102,11 @@ const page = vi.hoisted(() => ({
   closePoll: vi.fn(async () => undefined),
   modules: {} as Record<string, boolean>,
   sendPoll: vi.fn(async () => ({ ok: true as const })),
-  timeline: null as null | { landing: unknown; jumping: boolean },
+  timeline: null as null | {
+    landing: unknown;
+    jumping: boolean;
+    hasOlder?: boolean;
+  },
   forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
     async () => ({}),
   ),
@@ -121,8 +132,8 @@ vi.mock("@tanstack/react-query", () => ({
     setQueryData: page.setQueryData,
   }),
 }));
-// `useNotificationLevel` reads these inside `@repo/hooks`, so they are
-// mocked where it imports them from.
+// `useNotificationLevel` and the rename form (`useNameConversationForm`) read
+// these inside `@repo/hooks`, so they are mocked where they import them from.
 vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useChannelNotificationPreferences: () => ({
@@ -133,6 +144,7 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     })),
   }),
   useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
+  useNameGroupConversation: () => ({ mutate: page.rename, isPending: false }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -232,10 +244,10 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
     messages: page.messages,
     isLoading: false,
     loadError: null,
-    hasOlder: false,
+    hasOlder: page.hasOlder,
     isLoadingOlder: false,
     olderError: false,
-    loadOlder: vi.fn(async () => "start"),
+    loadOlder: page.loadOlder,
     loadNewer: vi.fn(async () => 0),
     connection: "connected",
     draft: "",
@@ -263,7 +275,9 @@ vi.mock("@/lib/chat/use-chat-channel", () => ({
 vi.mock("@/lib/chat/use-thread-block-list", () => ({
   useThreadBlockList: (messages: ChatMessage[]) => ({
     thread: {
-      rows: messages.map((message) => ({ message, visibility: "visible" })),
+      rows: page.drawn
+        ? messages.map((message) => ({ message, visibility: "visible" }))
+        : [],
       heldCount: 0,
     },
     blockState: {
@@ -284,7 +298,7 @@ vi.mock("../shell/use-window-form", () => ({
 }));
 vi.mock("./read-cursor", () => ({
   useReadCursor: () => ({ markRead: vi.fn(), markUnread: vi.fn() }),
-  useOpenMark: () => null,
+  useOpenMark: () => page.mark,
   useReceipt: () => null,
 }));
 vi.mock("../ui/toast", () => ({
@@ -308,10 +322,15 @@ vi.mock("./timeline", () => ({
     kit: unknown;
     landing: unknown;
     jumping: boolean;
+    hasOlder: boolean;
     footer?: ReactNode;
   }) => {
     page.kit = props.kit;
-    page.timeline = { landing: props.landing, jumping: props.jumping };
+    page.timeline = {
+      landing: props.landing,
+      jumping: props.jumping,
+      hasOlder: props.hasOlder,
+    };
     return <div data-testid="timeline">{props.footer}</div>;
   },
 }));
@@ -414,12 +433,17 @@ beforeEach(() => {
   );
   page.toast = vi.fn();
   page.leave = vi.fn();
+  page.rename = vi.fn();
   page.setLevel = vi.fn();
   page.pinToTop = vi.fn();
   page.pinnedIds = new Set();
   page.form = "wide";
   page.permissions = [];
   page.messages = [message("m1"), message("m2")];
+  page.hasOlder = false;
+  page.loadOlder = vi.fn(async () => "start");
+  page.drawn = true;
+  page.mark = null;
   page.kit = null;
   page.threadTools = null;
   page.act = vi.fn(async () => undefined);
@@ -482,10 +506,11 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       .getAllByRole("menuitem")
       .map((row) => row.textContent);
 
-  it("lists a group's people, pins, notifications and place in the list, then Leave", async () => {
+  it("lists a group's name, people, pins, notifications and place in the list, then Leave", async () => {
     render(<Conversation channel={GROUP} />);
     const menu = await open();
     expect(rows(menu)).toEqual([
+      CONVERSATION_MENU_WORDS.name,
       CONVERSATION_MENU_WORDS.people,
       CONVERSATION_MENU_WORDS.pinnedMessages,
       // What it is set to now, beside the row.
@@ -493,6 +518,65 @@ describe("a direct conversation's three dots (R15Messages)", () => {
       CONVERSATION_MENU_WORDS.pinToTop,
       CONVERSATION_MENU_WORDS.leave,
     ]);
+  });
+
+  it("names a group from its first row, the field empty for a group named for its people (#7220)", async () => {
+    render(<Conversation channel={{ ...GROUP, name: "group-dm-1" }} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.name,
+      }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: CONVERSATION_MENU_WORDS.nameTitle,
+    });
+    const field = within(dialog).getByRole("textbox", {
+      name: CONVERSATION_MENU_WORDS.nameField,
+    });
+    expect(field).toHaveValue("");
+    // A group with no name of its own has none to remove.
+    expect(
+      within(dialog).queryByRole("button", {
+        name: CONVERSATION_MENU_WORDS.nameRemove,
+      }),
+    ).toBeNull();
+    await userEvent.type(field, "  Formal crew ");
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: CONVERSATION_MENU_WORDS.nameSave,
+      }),
+    );
+    expect(page.rename).toHaveBeenCalledWith(
+      { id: "g1", name: "Formal crew" },
+      expect.anything(),
+    );
+  });
+
+  it("takes a group's name off, and says a refusal as a sentence", async () => {
+    render(<Conversation channel={{ ...GROUP, name: "Formal crew" }} />);
+    await userEvent.click(
+      within(await open()).getByRole("menuitem", {
+        name: CONVERSATION_MENU_WORDS.name,
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("textbox")).toHaveValue("Formal crew");
+    await userEvent.click(
+      within(dialog).getByRole("button", {
+        name: CONVERSATION_MENU_WORDS.nameRemove,
+      }),
+    );
+    expect(page.rename).toHaveBeenCalledWith(
+      { id: "g1", name: null },
+      expect.anything(),
+    );
+    const sent = page.rename.mock.calls[0]![1] as {
+      onError: (error: unknown) => void;
+    };
+    act(() => sent.onError({ statusCode: 403 }));
+    expect(
+      within(dialog).getByText(CONVERSATION_MENU_WORDS.nameLeft),
+    ).toBeInTheDocument();
   });
 
   it("opens the people and the pinned list beside the conversation", async () => {
@@ -740,6 +824,32 @@ describe("in a narrow window", () => {
     view.rerender(<Conversation channel={CHANNEL} />);
     expect(pane()).toBeNull();
     expect(page.timeline).toMatchObject({ landing: { id: "m2" } });
+  });
+});
+
+describe("older history (#7421)", () => {
+  it("lets the timeline page back past the read cursor for as long as older messages remain", () => {
+    page.hasOlder = true;
+    // Read up to after the loaded messages: the cursor is already loaded.
+    page.mark = { lastReadAt: "2026-11-28T20:00:00Z", count: 0 };
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.timeline).toMatchObject({ hasOlder: true });
+    expect(page.loadOlder).not.toHaveBeenCalled();
+  });
+
+  it("reads older messages when every loaded one was deleted, and waits for them", () => {
+    page.hasOlder = true;
+    page.drawn = false;
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.loadOlder).toHaveBeenCalled();
+    expect(screen.queryByText(CHANNEL_VIEW_WORDS.empty)).toBeNull();
+  });
+
+  it("says the conversation is empty when every message was deleted and none are older", () => {
+    page.drawn = false;
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.loadOlder).not.toHaveBeenCalled();
+    expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
   });
 });
 

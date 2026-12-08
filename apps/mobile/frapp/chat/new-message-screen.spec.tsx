@@ -270,6 +270,26 @@ describe("a new message on the phone", () => {
       expect(screenText(tree!)).toContain(NEW_MESSAGE_WORDS.people);
     });
 
+    it("draws a person's title under their name, and the name alone without one (#7220)", async () => {
+      state.roster.data = Object.entries(NAMES).map(
+        ([user_id, display_name]) => ({
+          user_id,
+          display_name,
+          // Ava has a title, Maya's is null, and the rest come from a roster
+          // kept from before the field existed.
+          ...(display_name === "Ava Stone" ? { title: "Events Chair" } : {}),
+          ...(display_name === "Maya Chen" ? { title: null } : {}),
+        }),
+      );
+      await draw();
+      expect(rows()).toEqual([
+        "Ava Stone, Events Chair",
+        "Jordan Ellis",
+        "Maya Chen",
+        "Noah Park",
+      ]);
+    });
+
     it("finds the conversation you already have first, then the people", async () => {
       await draw();
       await type("jordan");

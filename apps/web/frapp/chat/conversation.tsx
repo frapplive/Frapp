@@ -118,7 +118,8 @@ import { IconButton } from "../ui/icon-button";
 import { MoreButton, MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { ConversationSkeleton } from "./conversation-skeleton";
 import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -126,7 +127,11 @@ import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
 import { Composer, ComposerClosed, type ComposerCreate } from "./composer";
 import { useKeptCreateKinds } from "@repo/hooks/create-drafts";
 import { CreatePane } from "./create-pane";
-import { conversationMenu, LeaveConversationDialog } from "./conversation-menu";
+import {
+  conversationMenu,
+  LeaveConversationDialog,
+  NameConversationDialog,
+} from "./conversation-menu";
 import { DeleteMessageDialog } from "./delete-dialog";
 import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
@@ -294,6 +299,22 @@ export function Conversation({
 
   const { thread, blockState } = useThreadBlockList(chat.messages, viewerId);
   const rows = useMemo(() => decorateThread(thread.rows), [thread.rows]);
+
+  // A loaded window whose every message was deleted draws no rows, so no
+  // timeline is there to find the list short and read older ones: read them
+  // here, page by page, until a message to draw arrives or the history runs
+  // out, as the phone does (#7421).
+  const onlyDeletedLoaded =
+    rows.length === 0 && thread.heldCount === 0 && chat.messages.length > 0;
+  const pageForDrawable =
+    onlyDeletedLoaded &&
+    chat.hasOlder &&
+    !chat.isLoadingOlder &&
+    !chat.olderError;
+  const loadOlderForDrawable = chat.loadOlder;
+  useEffect(() => {
+    if (pageForDrawable) void loadOlderForDrawable();
+  }, [pageForDrawable, loadOlderForDrawable]);
   const byId = useMemo(
     () => new Map(chat.messages.map((message) => [message.id, message])),
     [chat.messages],
@@ -427,6 +448,7 @@ export function Conversation({
   }).mutate;
   const leave = useLeaveChannel().mutate;
   const [leaving, setLeaving] = useState(false);
+  const [naming, setNaming] = useState(false);
   const group = channel.type === "GROUP_DM";
   const leaveNow = () =>
     leave(channelId, {
@@ -944,6 +966,14 @@ export function Conversation({
         onClose={() => setLeaving(false)}
         onConfirm={leaveNow}
       />
+      {group ? (
+        <NameConversationDialog
+          open={naming}
+          channelId={channelId}
+          name={channel.name}
+          onClose={() => setNaming(false)}
+        />
+      ) : null}
       <MakeAlbumDialog
         channelId={channelId}
         burst={albumFrom}
@@ -1076,6 +1106,7 @@ export function Conversation({
                     notify,
                     pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
                     on: {
+                      name: () => setNaming(true),
                       people: showMembers,
                       // A row opens its pane; it never closes one.
                       pinned: () =>
@@ -1109,15 +1140,9 @@ export function Conversation({
               }
             />
           </div>
-        ) : chat.isLoading && chat.messages.length === 0 ? (
-          <Skeleton
-            label={CHANNEL_VIEW_WORDS.loading}
-            className="fr:flex-1 fr:justify-end fr:px-pane-pad fr:pb-4"
-          >
-            <SkeletonRow lead="person" />
-            <SkeletonRow lead="person" width="long" />
-            <SkeletonRow lead="person" width="short" />
-          </Skeleton>
+        ) : (chat.isLoading && chat.messages.length === 0) ||
+          (onlyDeletedLoaded && chat.hasOlder && !chat.olderError) ? (
+          <ConversationSkeleton />
         ) : rows.length === 0 && thread.heldCount === 0 ? (
           <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
             <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
@@ -1131,9 +1156,11 @@ export function Conversation({
             kit={kit}
             mark={mark}
             onMarkRead={markRead}
+            hasOlder={chat.hasOlder}
             // A window whose read messages were all deleted since still holds
-            // the cursor: never page history for it (today's guard).
-            hasOlder={
+            // the cursor: the "New" line never pages history for it (today's
+            // guard). Scrolling up still pages on.
+            olderMayHoldCursor={
               chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
             }
             isLoadingOlder={chat.isLoadingOlder}

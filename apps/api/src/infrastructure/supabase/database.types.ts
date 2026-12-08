@@ -13,6 +13,8 @@ import type {
   AiSuggestion,
   AiSuggestionChange,
   ApiWake,
+  AskConversationRow,
+  AskConversationTurnRow,
   AskDiagnosticsExchange,
   AskDiagnosticsWindow,
   AskFeedbackRow,
@@ -243,6 +245,8 @@ export interface Database {
       activity_layouts: TableDefinition<ActivityLayout>;
       activity_recap_pushes: TableDefinition<ActivityRecapPush>;
       activity_unread_starts: TableDefinition<ActivityUnreadStart>;
+      ai_ask_conversation_turns: TableDefinition<AskConversationTurnRow>;
+      ai_ask_conversations: TableDefinition<AskConversationRow>;
       ai_ask_feedback: TableDefinition<AskFeedbackRow>;
       ai_ask_trace_steps: TableDefinition<AskTraceStepRow>;
       ai_ask_traces: TableDefinition<AskTraceRow>;

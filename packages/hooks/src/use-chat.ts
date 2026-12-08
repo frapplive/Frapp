@@ -833,6 +833,50 @@ export function useLeaveChannel() {
   });
 }
 
+/**
+ * `PUT /v1/channels/{id}/name`: name a group conversation, or send `null` to
+ * go back to one named for its people (#7219; #7220's "Name the
+ * conversation"). Any current member may.
+ *
+ * `chat_channels` is not in the Realtime publication, so nothing is pushed:
+ * the answer, which is what `GET /v1/channels/{id}` answers, is written into
+ * this client's own channel caches (the list and the channel's own read), so
+ * the header and the list change without a reload. Other members see the new
+ * name on their next list read.
+ */
+export function useNameGroupConversation() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["channels", "name-group-conversation"],
+    mutationFn: async ({ id, name }: { id: string; name: string | null }) => {
+      const { data, error } = await client.PUT("/v1/channels/{id}/name", {
+        params: { path: { id } },
+        body: { name },
+      });
+      if (error) throw error;
+      return data;
+    },
+    onSuccess: (data, { id }) => {
+      const name = (data as { name?: unknown } | undefined)?.name;
+      if (typeof name !== "string") {
+        void queryClient.invalidateQueries({ queryKey: CHANNEL_LIST_KEY });
+        return;
+      }
+      queryClient.setQueryData(CHANNEL_LIST_KEY, (list: unknown) =>
+        Array.isArray(list)
+          ? list.map((row: { id?: unknown }) =>
+              row?.id === id ? { ...row, name } : row,
+            )
+          : list,
+      );
+      queryClient.setQueryData(["channels", id], (channel: unknown) =>
+        channel && typeof channel === "object" ? { ...channel, name } : channel,
+      );
+    },
+  });
+}
+
 export function useUnpinMessage() {
   const client = useFrappClient();
   const queryClient = useQueryClient();

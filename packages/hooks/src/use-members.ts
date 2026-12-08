@@ -489,6 +489,54 @@ export function useUpdateMemberRoles() {
   });
 }
 
+export type GiveRoleResult = components["schemas"]["GiveRoleResultDto"];
+
+/**
+ * Give one role to several members at once (`POST /v1/members/give-role`,
+ * the Directory's bulk mode, R8Bulk). Each member is saved on its own, so the
+ * answer is one result per member, in the order asked: `given`,
+ * `already_held`, `refused` (with the reason a single save would have
+ * given) or `failed`. A partly refused batch still resolves; the caller
+ * reads the results.
+ *
+ * Both directory tabs are re-read however it ends, as `useUpdateMemberRoles`
+ * does: a member given Alumni moves tabs, and a refusal or a 409 usually
+ * means the cached rows are stale (roles moved, a member was removed), so a
+ * retry mustn't be built from them (#4830). The viewer's permissions are
+ * re-read when someone was given it, in case it was the viewer, and the
+ * chapter's roles on an error, which a role deleted meanwhile answers.
+ */
+export function useGiveRole() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
+  return useMutation({
+    mutationKey: ["members", "give-role"],
+    mutationFn: async (body: {
+      role_id: string;
+      member_ids: string[];
+    }): Promise<GiveRoleResult[]> => {
+      const { data, error } = await client.POST("/v1/members/give-role", {
+        body,
+      });
+      if (error) throw error;
+      return data.results;
+    },
+    onSettled: (results, error) => {
+      queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
+      queryClient.invalidateQueries({ queryKey: ["alumni", chapterId] });
+      if (results?.some((result) => result.outcome === "given")) {
+        queryClient.invalidateQueries({
+          queryKey: myPermissionsQueryKey(chapterId),
+        });
+      }
+      if (error) {
+        queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
+      }
+    },
+  });
+}
+
 /**
  * An officer fixes another member's name or graduation year (#4367,
  * `PATCH /v1/members/{id}/profile`). Offer it only where the profile read says
