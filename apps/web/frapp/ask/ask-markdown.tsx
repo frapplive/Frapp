@@ -15,9 +15,8 @@ import {
 import { remarkDepthCap, skipsMarkdownParse } from "@repo/chat-core/markdown";
 import type { AskCitation, AskEntity } from "@repo/validation";
 import {
-  CODE_BLOCK_CLASS,
-  CODE_CLASS,
   MENTION_CLASS,
+  WORD_ELEMENTS,
   rehypeMessageFlow,
 } from "../chat/message-body";
 import { chatAddress } from "../shell/open-channel";
@@ -77,15 +76,7 @@ function Entity({ children, ...props }: { children?: ReactNode } & object) {
 }
 
 const COMPONENTS: Components = {
-  p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
-  code: ({ children }) => (
-    <code
-      className={/\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS}
-    >
-      {children}
-    </code>
-  ),
-  pre: ({ children }) => <>{children}</>,
+  ...WORD_ELEMENTS,
   sup: (props) => <Marker {...props} />,
   span: (props) => <Entity {...props} />,
 };

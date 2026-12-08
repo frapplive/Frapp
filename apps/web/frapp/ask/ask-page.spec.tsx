@@ -28,11 +28,13 @@ const state = vi.hoisted(() => ({
   signal: vi.fn<(askId: string, signal: string) => void>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
+const copyText = vi.hoisted(() => vi.fn());
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
 }));
 vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("../ui/copy", () => ({ copyText }));
 vi.mock("./ask-host", () => ({
   useAskHost: () => ({
     access: state.access,
@@ -85,7 +87,9 @@ vi.mock("@repo/hooks", () => ({
   }),
   useAskSignal: () => state.signal,
   useChannels: () => ({ data: [] }),
-  useFetchBackworkResource: () => async () => null,
+  useFetchBackworkResource: () => async () => {
+    throw new Error("gone");
+  },
   selectDownloadUrl: () => null,
   useSmoothText: (text: string) => text,
   useFrappAiChoice: () => ({
@@ -173,6 +177,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
       state.report,
       state.signal,
       toast,
+      copyText,
     ])
       mock.mockReset();
     state.ask.mockResolvedValue(undefined);
@@ -374,6 +379,94 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(
       await screen.findByText("Thanks for the feedback."),
     ).toBeInTheDocument();
+  });
+
+  it("copies the answer's words without their markdown", async () => {
+    state.exchanges = [
+      turn({ answer: answer({ text: "Formal is **April 11**." }) }),
+    ];
+    render(<AskPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Copy answer" }));
+    expect(copyText).toHaveBeenCalledWith("Formal is April 11.", "Copied");
+  });
+
+  it("says so when a backwork file it found won't download", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    state.exchanges = [
+      turn({
+        answer: answer({
+          sources: [
+            {
+              id: "s1",
+              kind: "backwork",
+              title: "Exam 2",
+              detail: null,
+              date: null,
+              target: { type: "backwork", backwork_id: "b1" },
+            },
+          ],
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    const sources = screen.getByRole("list", { name: "Sources" });
+    await userEvent.click(within(sources).getByRole("button"));
+    expect(toast).toHaveBeenCalledWith({
+      line: "That source didn't open. Try again.",
+    });
+    opened.mockRestore();
+  });
+
+  it("rates and reports a couldn't-find-that answer too", () => {
+    state.exchanges = [
+      turn({
+        answer: answer({
+          status: "not_found",
+          text: "",
+          citations: [],
+          sources: [],
+        }),
+      }),
+    ];
+    render(<AskPage />);
+    expect(
+      screen.getByRole("button", { name: "Bad answer" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "More for this answer" }),
+    ).toBeInTheDocument();
+  });
+
+  it("still asks why after a thumbs down when the answer was reported from its menu", async () => {
+    state.exchanges = [turn()];
+    const view = render(<AskPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for this answer" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Report this" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Report this answer",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /What's wrong with it\?/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Something else" }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Send report" }),
+    );
+    state.rating = "down";
+    view.rerender(<AskPage />);
+    expect(screen.getByText("What went wrong?")).toBeInTheDocument();
+    // Already reported: no second offer to send it.
+    expect(
+      screen.queryByRole("button", {
+        name: "Send this answer to the Frapp team",
+      }),
+    ).toBeNull();
   });
 
   it("offers a new conversation once there is a turn, which clears the thread", async () => {

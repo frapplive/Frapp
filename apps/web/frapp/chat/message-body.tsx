@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { isSafeHref } from "@repo/chat-core/links";
 import {
@@ -43,9 +43,9 @@ const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
 const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
 export const MENTION_CLASS =
   "fr:rounded-bar fr:bg-transparent fr:font-semibold fr:text-accent-text";
-export const CODE_CLASS =
+const CODE_CLASS =
   "fr:rounded-mark fr:bg-fill-active fr:px-1 fr:py-0.5 fr:font-mono fr:text-meta";
-export const CODE_BLOCK_CLASS =
+const CODE_BLOCK_CLASS =
   "fr:inline-block fr:w-full fr:overflow-x-auto fr:rounded-tile fr:bg-fill-active fr:px-3 fr:py-2 fr:align-top fr:font-mono fr:text-meta fr:whitespace-pre";
 
 /**
@@ -83,6 +83,24 @@ function EmojiElement({
   return emoji ? <Emoji emoji={emoji} /> : <>{children}</>;
 }
 
+/**
+ * How a paragraph and code draw in a message's words, shared with an Ask
+ * answer (`frapp/ask/ask-markdown.tsx`) so the two read alike. A fenced
+ * block and inline code both arrive as `code`; only a block holds a line
+ * break, and its `pre` adds nothing.
+ */
+export const WORD_ELEMENTS: Components = {
+  p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
+  code: ({ children }) => (
+    <code
+      className={/\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS}
+    >
+      {children}
+    </code>
+  ),
+  pre: ({ children }) => <>{children}</>,
+};
+
 export const MessageBody = memo(function MessageBody({
   content,
   chips,
@@ -112,7 +130,7 @@ export const MessageBody = memo(function MessageBody({
       allowedElements={RENDERED}
       unwrapDisallowed
       components={{
-        p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
+        ...WORD_ELEMENTS,
         // Only `remarkRecordMentions` makes a `data`: a mentioned record's
         // pill, its kind in `data-record-mention`.
         data: ({ value, children, ...rest }) => {
@@ -146,20 +164,10 @@ export const MessageBody = memo(function MessageBody({
           ) : (
             <>{children}</>
           ),
-        code: ({ children }) => (
-          <code
-            className={
-              /\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS
-            }
-          >
-            {children}
-          </code>
-        ),
         mark: ({ className, children }) => (
           <mark className={className}>{children}</mark>
         ),
         [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
-        pre: ({ children }) => <>{children}</>,
       }}
     >
       {flatten ? "" : content}

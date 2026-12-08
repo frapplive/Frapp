@@ -4,19 +4,24 @@ import {
   type AskSource,
   type AskSourcePage,
 } from "@repo/validation";
-import { PAGE_PATHS, PLACE_PATHS } from "../shell/pages";
+import {
+  POINTS_STANDINGS_HREF,
+  standingHref,
+} from "@/lib/standing/standing-doors";
+import { PLACE_PATHS } from "../shell/pages";
 
 /**
  * Where each live-data source opens in the new app. Dues has no page: it is
  * off for the beta (`askSourceOpenTarget` says so for both apps). A member's
- * points are on their own profile; the standings are the Directory's; their
  * tasks are Calendar's Tasks.
  */
 const PAGE_PATHS_BY_SOURCE: Record<AskSourcePage, string | null> = {
   members: PLACE_PATHS.directory,
   events: PLACE_PATHS.calendar,
-  points: PAGE_PATHS.profile,
-  standings: PLACE_PATHS.directory,
+  // Your own points panel, and the Directory ranked by points: addresses
+  // today's pages open (`LEGACY_ADDRESS_PARAMS`) until the new ones learn them.
+  points: standingHref("points"),
+  standings: POINTS_STANDINGS_HREF,
   dues: null,
   tasks: PLACE_PATHS.calendar,
 };

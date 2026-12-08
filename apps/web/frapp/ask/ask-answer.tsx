@@ -19,7 +19,9 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ComponentPropsWithRef,
   type ReactNode,
+  type Ref,
 } from "react";
 import {
   useAskSignal,
@@ -320,7 +322,8 @@ function AnswerBody({
     );
   }
   if (answer.status === "not_found") {
-    // R15Ask: the app's own sentence, with Think harder under it.
+    // R15Ask: the app's own sentence, with Think harder under it, then the
+    // quiet row: a "couldn't find that" can be rated and reported too.
     return (
       <div className="fr:flex fr:flex-col fr:items-start fr:gap-2">
         <p className="fr:m-0 fr:text-body fr:text-text">{ASK_COPY.not_found}</p>
@@ -329,6 +332,14 @@ function AnswerBody({
           <Button size="small" pending={busy} onClick={onThinkHarder}>
             {ASK_EFFORT_COPY.action}
           </Button>
+        ) : null}
+        {askId ? (
+          <AnswerActions
+            key={askId}
+            askId={askId}
+            answer={answer}
+            busy={busy}
+          />
         ) : null}
       </div>
     );
@@ -443,7 +454,102 @@ function AnswerText({ answer }: { answer: AskAnswer }) {
 
 /** A marker's look: a small squared number after the sentence it backs. */
 const MARKER_CLASS =
-  "fr:mx-0.5 fr:inline-flex fr:h-4.5 fr:min-w-4.5 fr:items-center fr:justify-center fr:rounded-mark fr:bg-fill-active fr:px-1 fr:align-text-top fr:text-small fr:font-semibold fr:text-text-muted fr:no-underline";
+  "fr:mx-0.5 fr:inline-flex fr:h-4.5 fr:min-w-4.5 fr:items-center fr:justify-center fr:rounded-mark fr:border-0 fr:bg-fill-active fr:px-1 fr:align-text-top fr:text-small fr:font-semibold fr:text-text-muted fr:no-underline";
+
+/** A source chip's look. */
+const SOURCE_CHIP_CLASS =
+  "fr:inline-flex fr:h-chip fr:max-w-full fr:items-center fr:gap-1.5 fr:rounded-chip fr:border fr:border-line-strong fr:bg-transparent fr:pr-2.5 fr:pl-1.5 fr:text-meta fr:text-text fr:no-underline";
+
+/**
+ * How one source opens, the one rule its marker and its chip both follow: a
+ * backwork file downloads, a source with a page opens it as a link that
+ * counts `source_opened`, and any other is plain text. `children` is drawn
+ * with whether a download is being fetched. Any other props (a `HoverWord`'s
+ * ref and handlers) go on the element itself.
+ */
+function SourceOpener({
+  source,
+  label,
+  className,
+  pressClassName,
+  children,
+  ...rest
+}: Omit<ComponentPropsWithRef<"button">, "children" | "className"> & {
+  source: AskSource;
+  /** Its accessible name: "Source 2: Chapter, Minutes, November 15". */
+  label: string;
+  className: string;
+  /** Added when it opens something. */
+  pressClassName: string;
+  children: (pending: boolean) => ReactNode;
+}) {
+  const opened = useContext(SourceOpened);
+  const fetchResource = useFetchBackworkResource();
+  const [pending, setPending] = useState(false);
+  const href = askSourceHref(source);
+  const backworkId = askSourceBackworkId(source);
+  const pressableClass = cn(className, pressClassName, FOCUS_CLASS);
+  if (backworkId) {
+    // The answer never carries a link: a press asks for a fresh signed one,
+    // so the member's access is checked again at that moment. The tab is
+    // opened inside the press, before the fetch, so a popup blocker lets it
+    // through; it is closed again if the file can't be had.
+    return (
+      <button
+        type="button"
+        {...rest}
+        className={cn(pressableClass, "fr:cursor-pointer")}
+        aria-label={`${label}. Download`}
+        aria-busy={pending}
+        onClick={() => {
+          if (pending) return;
+          opened?.();
+          setPending(true);
+          const tab = window.open("", "_blank");
+          void fetchResource(backworkId)
+            .then((resource) => {
+              const url = selectDownloadUrl(resource);
+              if (!url || !tab) throw new Error("No download URL returned.");
+              tab.opener = null;
+              tab.location.href = url;
+            })
+            .catch(() => {
+              tab?.close();
+              toast({ line: ASK_SOURCE_OPEN_FAILED });
+            })
+            .finally(() => setPending(false));
+        }}
+      >
+        {children(pending)}
+      </button>
+    );
+  }
+  const { ref, ...props } = rest;
+  if (href) {
+    return (
+      <Link
+        {...(props as ComponentPropsWithRef<"a">)}
+        ref={ref as unknown as Ref<HTMLAnchorElement>}
+        href={href}
+        className={pressableClass}
+        aria-label={label}
+        onClick={() => opened?.()}
+      >
+        {children(false)}
+      </Link>
+    );
+  }
+  return (
+    <span
+      {...(props as ComponentPropsWithRef<"span">)}
+      ref={ref as unknown as Ref<HTMLSpanElement>}
+      className={className}
+      aria-label={label}
+    >
+      {children(false)}
+    </span>
+  );
+}
 
 function CitationMarker({
   number,
@@ -454,163 +560,67 @@ function CitationMarker({
   source: AskSource | undefined;
   quote: string;
 }) {
-  const opened = useContext(SourceOpened);
   if (!source) return null;
-  const href = askSourceHref(source);
-  const backworkId = askSourceBackworkId(source);
   const { name } = askSourceChip(source);
-  const label = `Source ${number}: ${name}`;
   // The words found in the source, on hover, so the claim can be checked.
-  const word = quote ? `${name}: "${quote}"` : name;
-  const openMarkerClass = cn(MARKER_CLASS, "fr:hover:text-text", FOCUS_CLASS);
-  let mark;
-  if (backworkId) {
-    mark = (
-      <BackworkDownload
-        backworkId={backworkId}
-        onStart={opened}
-        className={cn(openMarkerClass, "fr:cursor-pointer fr:border-0")}
-        label={`${label}. Download`}
+  return (
+    <HoverWord word={quote ? `${name}: "${quote}"` : name}>
+      <SourceOpener
+        source={source}
+        label={`Source ${number}: ${name}`}
+        className={MARKER_CLASS}
+        pressClassName="fr:hover:text-text"
       >
         {() => number}
-      </BackworkDownload>
-    );
-  } else if (!href) {
-    mark = (
-      <span className={MARKER_CLASS} aria-label={label}>
-        {number}
-      </span>
-    );
-  } else {
-    mark = (
-      <Link
-        href={href}
-        className={openMarkerClass}
-        aria-label={label}
-        onClick={() => opened?.()}
-      >
-        {number}
-      </Link>
-    );
-  }
-  return <HoverWord word={word}>{mark}</HoverWord>;
+      </SourceOpener>
+    </HoverWord>
+  );
 }
-
-/** A source chip's look; one that opens adds its press. */
-const SOURCE_CHIP_CLASS =
-  "fr:inline-flex fr:h-chip fr:max-w-full fr:items-center fr:gap-1.5 fr:rounded-chip fr:border fr:border-line-strong fr:pr-2.5 fr:pl-1.5 fr:text-meta fr:text-text fr:no-underline";
 
 /**
  * One source as a chip (R11Answer): the number its markers carry, its name
  * and when it is from. What kind of source it is goes in its accessible
- * name and tooltip, so a long thread stays short.
+ * name, so a long thread stays short.
  */
 function SourceChip({ number, source }: { number: number; source: AskSource }) {
-  const opened = useContext(SourceOpened);
-  const href = askSourceHref(source);
-  const backworkId = askSourceBackworkId(source);
   const { name: words, when, meta } = askSourceChip(source);
-  const name = [`Source ${number}: ${words}`, meta].filter(Boolean).join(", ");
-  const openChipClass = cn(
-    SOURCE_CHIP_CLASS,
-    "fr:cursor-pointer fr:bg-transparent fr:transition-colors fr:hover:bg-fill-hover",
-    FOCUS_CLASS,
-  );
-  const body = (pending: boolean) => (
-    <>
-      <span
-        aria-hidden="true"
-        className="fr:shrink-0 fr:rounded-bar fr:bg-fill-active fr:px-1 fr:text-small fr:font-semibold fr:text-text-muted fr:tabular-nums"
-      >
-        {number}
-      </span>
-      <span className="fr:min-w-0 fr:truncate fr:font-semibold">{words}</span>
-      {when ? (
-        <span className="fr:shrink-0 fr:text-text-muted">{when}</span>
-      ) : null}
-      {backworkId ? (
-        // Dimmed in place while its link is fetched: no spinner (P4.2).
-        <Download
-          aria-hidden="true"
-          className={cn(
-            "fr:size-icon-small fr:shrink-0",
-            pending ? "fr:text-text-off" : "fr:text-text-muted",
-          )}
-        />
-      ) : null}
-    </>
-  );
+  const backwork = askSourceBackworkId(source) !== null;
   return (
     <li className="fr:max-w-full fr:min-w-0">
-      {backworkId ? (
-        <BackworkDownload
-          backworkId={backworkId}
-          onStart={opened}
-          className={openChipClass}
-          label={`${name}. Download`}
-        >
-          {body}
-        </BackworkDownload>
-      ) : href ? (
-        <Link
-          href={href}
-          aria-label={name}
-          onClick={() => opened?.()}
-          className={openChipClass}
-        >
-          {body(false)}
-        </Link>
-      ) : (
-        <span className={SOURCE_CHIP_CLASS} aria-label={name}>
-          {body(false)}
-        </span>
-      )}
+      <SourceOpener
+        source={source}
+        label={[`Source ${number}: ${words}`, meta].filter(Boolean).join(", ")}
+        className={SOURCE_CHIP_CLASS}
+        pressClassName="fr:transition-colors fr:hover:bg-fill-hover"
+      >
+        {(pending) => (
+          <>
+            <span
+              aria-hidden="true"
+              className="fr:shrink-0 fr:rounded-bar fr:bg-fill-active fr:px-1 fr:text-small fr:font-semibold fr:text-text-muted fr:tabular-nums"
+            >
+              {number}
+            </span>
+            <span className="fr:min-w-0 fr:truncate fr:font-semibold">
+              {words}
+            </span>
+            {when ? (
+              <span className="fr:shrink-0 fr:text-text-muted">{when}</span>
+            ) : null}
+            {backwork ? (
+              // Dimmed in place while its link is fetched: no spinner (P4.2).
+              <Download
+                aria-hidden="true"
+                className={cn(
+                  "fr:size-icon-small fr:shrink-0",
+                  pending ? "fr:text-text-off" : "fr:text-text-muted",
+                )}
+              />
+            ) : null}
+          </>
+        )}
+      </SourceOpener>
     </li>
-  );
-}
-
-/**
- * A backwork file Frapp found, as a button that downloads it: a chip or a
- * marker. The answer never carries a link; a press asks for a fresh signed
- * one, so the member's access is checked again at that moment.
- */
-function BackworkDownload({
-  backworkId,
-  onStart,
-  className,
-  label,
-  children,
-}: {
-  backworkId: string;
-  onStart: (() => void) | null;
-  className: string;
-  label: string;
-  children: (pending: boolean) => ReactNode;
-}) {
-  const fetchResource = useFetchBackworkResource();
-  const [pending, setPending] = useState(false);
-  return (
-    <button
-      type="button"
-      className={className}
-      aria-label={label}
-      aria-busy={pending}
-      onClick={() => {
-        if (pending) return;
-        onStart?.();
-        setPending(true);
-        void fetchResource(backworkId)
-          .then((resource) => {
-            const url = selectDownloadUrl(resource);
-            if (!url) throw new Error("No download URL returned.");
-            window.open(url, "_blank", "noopener");
-          })
-          .catch(() => toast({ line: ASK_SOURCE_OPEN_FAILED }))
-          .finally(() => setPending(false));
-      }}
-    >
-      {children(pending)}
-    </button>
   );
 }
 
@@ -715,8 +725,11 @@ function AnswerActions({
   const [reporting, setReporting] = useState<{
     reason: AiReportReason | null;
   } | null>(null);
+  // Reported by either way in; the offer under a thumbs down only folds the
+  // reasons away when the report was sent from it, or on "Not now".
   const [reported, setReported] = useState(false);
-  const [offerDismissed, setOfferDismissed] = useState(false);
+  const [offerDone, setOfferDone] = useState(false);
+  const [fromOffer, setFromOffer] = useState(false);
   const rating = thumbs.state.rating;
   const more: MenuEntry[] = [
     ...(onThinkHarder
@@ -733,7 +746,10 @@ function AnswerActions({
       label: reported ? AI_REPORT_COPY.reported : AI_REPORT_COPY.action,
       icon: <Flag />,
       disabled: reported,
-      onSelect: () => setReporting({ reason: null }),
+      onSelect: () => {
+        setFromOffer(false);
+        setReporting({ reason: null });
+      },
     },
   ];
   return (
@@ -768,7 +784,7 @@ function AnswerActions({
               label={ASK_FEEDBACK_COPY.down}
               aria-pressed={rating === "down"}
               onClick={() => {
-                setOfferDismissed(false);
+                setOfferDone(false);
                 thumbs.rate("down");
               }}
             >
@@ -789,8 +805,8 @@ function AnswerActions({
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ASK_FEEDBACK_COPY.thanks}
         </p>
-      ) : rating === "down" && (reported || offerDismissed) ? (
-        // "Not now", or a report sent, folds the reasons away.
+      ) : rating === "down" && offerDone ? (
+        // "Not now", or a report sent from the offer, folds the reasons away.
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {ASK_FEEDBACK_COPY.thanks}
         </p>
@@ -810,26 +826,30 @@ function AnswerActions({
               </Chip>
             ))}
           </div>
-          {/* Only when a report would keep the answer: it came with its receipt. */}
-          {thumbs.state.reason && answer.report_receipt ? (
+          {/* Only when a report would keep the answer (it came with its
+              receipt), and not once it is reported. */}
+          {answer.report_receipt && !reported ? (
             <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
               <p className="fr:m-0 fr:text-meta fr:text-text-muted">
                 {ASK_FEEDBACK_COPY.send.line}
               </p>
               <Button
                 size="small"
-                onClick={() =>
+                onClick={() => {
+                  setFromOffer(true);
                   setReporting({
-                    reason: askFeedbackReportReason(thumbs.state.reason),
-                  })
-                }
+                    reason: thumbs.state.reason
+                      ? askFeedbackReportReason(thumbs.state.reason)
+                      : null,
+                  });
+                }}
               >
                 {ASK_FEEDBACK_COPY.send.action}
               </Button>
               <Button
                 size="small"
                 variant="quiet"
-                onClick={() => setOfferDismissed(true)}
+                onClick={() => setOfferDone(true)}
               >
                 {ASK_FEEDBACK_COPY.send.dismiss}
               </Button>
@@ -843,7 +863,10 @@ function AnswerActions({
           receipt={answer.report_receipt ?? null}
           initialReason={reporting.reason}
           onClose={() => setReporting(null)}
-          onReported={() => setReported(true)}
+          onReported={() => {
+            setReported(true);
+            if (fromOffer) setOfferDone(true);
+          }}
         />
       ) : null}
     </div>
