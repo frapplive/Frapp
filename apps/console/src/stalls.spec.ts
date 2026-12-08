@@ -228,6 +228,19 @@ describe("the hourly pass", () => {
     });
   });
 
+  it("does not let an ask card whose agent carries on hide that agent going quiet (#6887)", async () => {
+    const db = await copied([quietIssue(1, ["in-progress", "P2"]), quietIssue(2, ["in-progress", "P2"])]);
+    await session(db, "Account A", 1, QUIET);
+    await session(db, "Account A", 2, QUIET);
+    const options = JSON.stringify([{ label: "One", effect: "a", recommended: true, builds: false }, { label: "Two", effect: "b", recommended: false, builds: false }]);
+    // 1: the agent stopped to wait for its answer. 2: it said it carries on meanwhile.
+    for (const [issue, carryOn] of [[1, false], [2, true]] as const) {
+      await db.query("insert into console.agent_cards (issue, by_github_id, by_login, by_label, question, options, reason, carry_on, created_at) values ($1, $2, $3, 'Account A', 'Which?', $4::jsonb, 'Because', $5, $6)", [issue, OWNER.id, OWNER.login, options, carryOn, QUIET]);
+    }
+    const waits = Object.fromEntries((await stallCandidates(db)).map((one) => [one.number, one.waitsOn]));
+    expect(waits).toEqual({ 1: "a decision card that waits for an answer", 2: null });
+  });
+
   it("never stalls an incident, a parked issue, one done by hand, or one nobody claimed", async () => {
     const items = [
       quietIssue(1, ["in-progress", "P1", "incident"]),

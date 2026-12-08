@@ -373,6 +373,8 @@ export interface InboxCard {
   reason: string;
   /** Said when a build of it never checked in and the plan waits again (#7087); null otherwise. */
   returned: string | null;
+  /** Said on an `ask` card whose agent carries on with the recommended answer until a person picks (#6887); null otherwise. */
+  carryOn: string | null;
   pull: { number: number; href: string; added: number | null; removed: number | null } | null;
   changes: readonly { what: string; now: ChangeSide; after: ChangeSide }[];
   youWillSee: readonly string[];

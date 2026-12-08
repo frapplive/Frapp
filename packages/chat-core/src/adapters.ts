@@ -52,6 +52,8 @@ export interface OutboxAttachment {
   height?: number | null;
   thumbhash?: string | null;
   previewStoragePath?: string | null;
+  /** A video's length in whole seconds (#3478). */
+  durationSeconds?: number | null;
 }
 
 /**
@@ -69,6 +71,7 @@ export function attachmentRequestBody(attachment: OutboxAttachment) {
     height: attachment.height ?? undefined,
     thumbhash: attachment.thumbhash ?? undefined,
     preview_storage_path: attachment.previewStoragePath ?? undefined,
+    duration_seconds: attachment.durationSeconds ?? undefined,
   };
 }
 

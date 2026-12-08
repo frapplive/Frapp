@@ -166,6 +166,32 @@ describe("notes", () => {
 });
 
 describe("messages and the inbox", () => {
+  it("hands the answer to an ask card back to the session that asked, on its next check_in, and the call log keeps none of the answer's words (#6887)", async () => {
+    const { db } = await console_();
+    const a = await agent(db, "Account A");
+    const hub = await session(a.token);
+    const asked = await call(a.client, "ask", {
+      issue: 12,
+      question: "Keep the old route?",
+      options: [
+        { label: "Keep it", effect: "Keeps the old route for a week.", recommended: true },
+        { label: "Drop it", effect: "Removes the old route now." },
+      ],
+      recommended_because: "Nothing links to it yet.",
+    });
+    expect(asked.value).toMatchObject({ card: expect.any(Number), number: 12, state: "open" });
+    expect((await call(hub.client, "answer_card", { card: asked.value?.card, text: "Drop it; the word quince marks this answer." })).value).toMatchObject({ changed: true });
+    // Any call is told an answer waits; check_in hands it, once.
+    expect((await call(a.client, "get_issue", { number: 11, comments: false })).inbox).toMatchObject({ answered_cards: 1 });
+    const checked = await call(a.client, "check_in", { issue: 12, state: "working" });
+    expect(checked.inbox).toMatchObject({ answered_cards: [{ card: asked.value?.card, text: "Drop it; the word quince marks this answer.", picked: null }] });
+    expect((await call(a.client, "check_in", { issue: 12, state: "working" })).inbox).toBeNull();
+    expect((await call(hub.client, "check_in", { issue: 12, state: "working" })).inbox).toBeNull();
+    // The answer handed on check_in rides outside the logged answer, so no other call's row holds its words.
+    const { rows } = await db.query<Record<string, unknown>>("select * from console.agent_calls where tool <> 'answer_card'");
+    expect(JSON.stringify(rows)).not.toContain("quince");
+  });
+
   it("hands a message to the agent on an issue with the answer to its next call, whatever it calls, until it is read", async () => {
     const { db } = await console_();
     const a = await agent(db, "Account A");

@@ -1284,7 +1284,7 @@ export class ChatService {
     const input = { ...sent, content: withoutObjectReplacement(sent.content) };
     // Validated before anything else, because the emptiness rule below depends
     // on it: a message that is nothing but a file is a real message.
-    const attachments = this.attachments.validateAttachmentInputs(
+    let attachments = this.attachments.validateAttachmentInputs(
       input.attachments ?? [],
       input.chapter_id,
       input.channel_id,
@@ -1451,6 +1451,9 @@ export class ChatService {
     }
 
     // Last before the insert, so a send that is refused above costs no read.
+    // The stored files first: one refused for its size is never read back,
+    // and a preview copy it drops is neither stripped nor stored.
+    attachments = await this.attachments.checkStoredFiles(attachments);
     await this.attachments.stripPhotoMetadata(attachments);
 
     let message: ChatMessage;
@@ -1473,7 +1476,8 @@ export class ChatService {
         // attachments. Without it a file-only message renders as an empty bubble
         // for everyone except its sender. `attachment_photos` rides beside it
         // for the same reason: each photo's size, so a reader draws its box
-        // before the attachments read returns (#3879).
+        // before the attachments read returns (#3879), and
+        // `attachment_videos` beside that on a message with a video (#3478).
         // Both keys are the server's: a client's own copies are dropped, so a
         // text message can't claim files, or photo boxes, it doesn't have.
         metadata: {
@@ -2730,8 +2734,8 @@ function withPicks(
 
 /**
  * A send's own `metadata`, without the keys only the server stamps.
- * `attachment_count` and `attachment_photos` describe the attachment rows, so
- * they come from `attachmentMetadataOf`, never the client: a forged count
+ * `attachment_count`, `attachment_photos` and `attachment_videos` describe the
+ * attachment rows, so they come from `attachmentMetadataOf`, never the client: a forged count
  * drew a placeholder per claimed file on every reader (#3879 review).
  */
 function clientMetadata(
@@ -2740,6 +2744,7 @@ function clientMetadata(
   const own = { ...(metadata ?? {}) };
   delete own.attachment_count;
   delete own.attachment_photos;
+  delete own.attachment_videos;
   // The server's own too (#4631): a GIF's URL is checked against the
   // provider's media host on the way in, so a client can't write one here.
   delete own.gif;

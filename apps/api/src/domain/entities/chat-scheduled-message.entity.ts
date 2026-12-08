@@ -30,6 +30,7 @@ export interface ChatScheduledAttachment {
   height?: number | null;
   thumbhash?: string | null;
   preview_storage_path?: string | null;
+  duration_seconds?: number | null;
 }
 
 export interface ChatScheduledMessage {

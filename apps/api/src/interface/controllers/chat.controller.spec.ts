@@ -763,11 +763,56 @@ describe('ChatController', () => {
         undefined,
         false,
         false,
+        undefined,
       );
       expect(result).toEqual({
         upload_url: 'https://storage.example/put',
         storage_path: 'chapters/ch-1/chat/chan-1/msg-1/photo.png',
         message_id: 'msg-1',
+      });
+    });
+
+    it("passes a video's length through and maps its resumable target onto the wire (#3478)", async () => {
+      const resumable = {
+        bucket: 'chat',
+        path: 'chapters/ch-1/chat/chan-1/msg-1/clip.mp4',
+        token: 'signed-token',
+      };
+      (attachments.requestChatUploadUrl as jest.Mock).mockResolvedValue({
+        signedUrl: 'https://storage.example/put',
+        storagePath: resumable.path,
+        messageId: 'msg-1',
+        resumable,
+      });
+
+      const result = await controller.requestUploadUrl(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        {
+          filename: 'clip.mp4',
+          content_type: 'video/mp4',
+          size_bytes: 4_000_000,
+          duration_seconds: 42,
+        },
+      );
+
+      expect(attachments.requestChatUploadUrl).toHaveBeenCalledWith(
+        'chan-1',
+        'ch-1',
+        'user-1',
+        'clip.mp4',
+        'video/mp4',
+        4_000_000,
+        false,
+        false,
+        42,
+      );
+      expect(result).toEqual({
+        upload_url: 'https://storage.example/put',
+        storage_path: resumable.path,
+        message_id: 'msg-1',
+        resumable,
       });
     });
 
@@ -797,6 +842,7 @@ describe('ChatController', () => {
         undefined,
         true,
         false,
+        undefined,
       );
       expect(result).toEqual({
         upload_url: 'https://storage.example/put',

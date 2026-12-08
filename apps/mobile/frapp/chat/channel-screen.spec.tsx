@@ -327,6 +327,7 @@ import {
   MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   moreLabel,
+  REACTORS_WORDS,
   REMINDER_WORDS,
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
@@ -343,6 +344,7 @@ import {
   REPORT_SENT_TITLE,
 } from "@repo/chat-core/report-copy";
 import { PHONE_QUICK_ROW } from "@/lib/chat/emoji-choices";
+import { SEE_WHO_REACTED_A11Y_LABEL } from "@/lib/chat/see-reactions";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -907,6 +909,100 @@ describe("a channel on the phone", () => {
     expect(state.chat.unreact).toHaveBeenCalledWith(reacted.id, "🎉");
   });
 
+  it("shows who reacted on a chip's long-press, on that emoji's tab (#6627)", async () => {
+    const reacted = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+      reactions: { "reaction:👍": ["u1"], "reaction:🎉": ["u2"] },
+    } as Partial<ChatMessage>);
+    state.chat = { ...state.chat, messages: [reacted] };
+    await draw();
+    expect(screenText(tree!)).not.toContain(REACTORS_WORDS.title);
+    // The row offers it to a screen reader, now that the screen hosts it.
+    const row = tree!.root.findAll(
+      (node) =>
+        Array.isArray(node.props.accessibilityActions) &&
+        (node.props.accessibilityActions as { label: string }[]).some(
+          (action) => action.label === SEE_WHO_REACTED_A11Y_LABEL,
+        ),
+    );
+    expect(row.length).toBeGreaterThan(0);
+    const chip = pressables().find(
+      (node) =>
+        node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "🎉"),
+    );
+    await act(async () => chip!.props.onLongPress());
+    expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
+    const lit = pressables().find(
+      (node) =>
+        node.props.accessibilityState?.selected === true &&
+        node.props.accessibilityLabel === REACTORS_WORDS.tab("🎉", 1),
+    );
+    expect(lit).toBeDefined();
+  });
+
+  it("names who reacted from the chapter's names, never a member the viewer blocked", async () => {
+    state.blockState = { ...state.blockState, ids: new Set(["u3"]) };
+    try {
+      state.chat = {
+        ...state.chat,
+        messages: [
+          message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+            reactions: { "reaction:👍": ["u3", "u1", "u2"] },
+          } as Partial<ChatMessage>),
+        ],
+      };
+      await draw();
+      const chip = pressables().find(
+        (node) =>
+          node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(2, "👍"),
+      );
+      await act(async () => chip!.props.onLongPress());
+      const listed = tree!.root
+        .findAll(
+          (node) =>
+            typeof node.props.testID === "string" &&
+            node.props.testID.startsWith("reactor-row-"),
+        )
+        .map((node) => node.props.testID as string);
+      expect(listed).toEqual(["reactor-row-u2", "reactor-row-u1"]);
+      const text = screenText(tree!);
+      expect(text).toContain(REACTORS_WORDS.you);
+      expect(text).toContain("Jordan Ellis");
+      expect(text).not.toContain("Ava Stone");
+    } finally {
+      state.blockState = { ...state.blockState, ids: new Set() };
+    }
+  });
+
+  it("opens who reacted even where the member can't react", async () => {
+    state.channels = [
+      { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
+    ];
+    state.chat = {
+      ...state.chat,
+      messages: [
+        message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+          reactions: { "reaction:👍": ["u1"] },
+        } as Partial<ChatMessage>),
+      ],
+    };
+    await draw();
+    const chip = pressables().find(
+      (node) =>
+        node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
+    )!;
+    // The tap is held still; the long-press and the spoken action aren't.
+    expect(chip.props.disabled).toBe(false);
+    expect(chip.props.onPress).toBeUndefined();
+    expect(chip.props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () =>
+      chip.props.onAccessibilityAction({
+        nativeEvent: { actionName: "see-reactions" },
+      }),
+    );
+    expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
+    expect(state.chat.react).not.toHaveBeenCalled();
+  });
+
   it("holds the reactions still in a channel the member can't post in", async () => {
     state.channels = [
       { id: "ch1", name: "announcements", type: "TEXT", can_post: false },
@@ -924,7 +1020,8 @@ describe("a channel on the phone", () => {
       (node) =>
         node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
     );
-    expect(chip?.props.disabled).toBe(true);
+    expect(chip?.props.onPress).toBeUndefined();
+    expect(chip?.props.accessibilityState).toMatchObject({ disabled: true });
   });
 
   it("says when a reaction didn't go through, once", async () => {
