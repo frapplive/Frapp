@@ -39,9 +39,8 @@ import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSett
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { findKind, findRead, movedRoute, QUEUE_PATH, SHELL_READ, type FindData, type Read, type ShellData } from "../../web/routes.js";
-import { metricsPage } from "./metrics-pages.js";
-import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
+import { findKind, findRead, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, SHELL_READ, type FindData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
+import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
 
 /** How long Metrics reuses a period's numbers. */
 const METRICS_FRESH_MS = 30_000;
@@ -615,13 +614,27 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  // Metrics redraws whenever an agent works (every page listens for "agents"), and its numbers are counts by the day: one read per
-  // period serves them for a while, whatever is announced.
-  function metricsNow(period: Period): Promise<{ metrics: Metrics; byAccount: ByAccount }> {
-    return cache.kept(`metrics:${period}`, { areas: [], maxMs: METRICS_FRESH_MS }, async () => {
-      const [metrics, byAccount] = await Promise.all([readMetrics(db, period, now()), readByAccount(db, period, now())]);
-      return { metrics, byAccount };
+  // Metrics is read again whenever an agent works or a plan moves, and its numbers are counts over days: one read per
+  // period serves every account for a while, and the filter is applied to it. A journey written moves the funnel, so
+  // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh.
+  async function metricsData(url: URL): Promise<MetricsData> {
+    const days = periodOf(url.searchParams.get("days"));
+    const kept = await cache.kept(`metrics:${days}`, { areas: ["journeys"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
+      const [funnel, usage] = await Promise.all([readFunnel(db, days, now()), readUsage(db, days, now())]);
+      return { funnel, usage };
     });
+    const accounts = accountsIn(kept.funnel, kept.usage);
+    // An account the period never saw is "All": the filter cannot pick it, and an empty page would say nothing.
+    const asked = (url.searchParams.get("account") ?? "").trim();
+    const account = accounts.includes(asked) ? asked : null;
+    return {
+      days,
+      periods: METRIC_PERIODS.map((period) => ({ days: period, words: `${period} days` })),
+      account,
+      accounts,
+      steps: funnelOf(kept.funnel, account),
+      usage: usageFor(kept.usage, account),
+    };
   }
 
   async function route(request: IncomingMessage, response: ServerResponse) {
@@ -741,10 +754,7 @@ export function createApp(options: AppOptions) {
     // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
     if (WORK_PATH.test(path)) return work(response, session, url);
-    if (path === "/metrics") {
-      const { metrics, byAccount } = await metricsNow(periodOf(url.searchParams.get("days")));
-      return send(response, 200, metricsPage(session, metrics, byAccount, now()));
-    }
+    if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
     return showSection(response, session, url, path);
   }
