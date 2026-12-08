@@ -33,9 +33,12 @@ import {
   formatPointsChip,
   isDueUrgent,
 } from "@/lib/tasks/format";
-import { rowIsSentBack, type TaskRowModel } from "@/lib/tasks/board";
-import { markDoneLabel } from "@/lib/tasks/task-photos";
-import { rowGroupLabel } from "@/lib/tasks/task-screen";
+import {
+  rowIsSentBack,
+  type TaskRowModel,
+  markDoneLabel,
+  rowGroupLabel,
+} from "@repo/hooks/task-page";
 
 /**
  * One row of the s08 board — `canvas-screens.dc.html:282-324`.
@@ -68,7 +71,7 @@ import { rowGroupLabel } from "@/lib/tasks/task-screen";
  *
  * Canvas draws two boxes — empty and gold-filled — because it draws a *moment*,
  * not a lifecycle. The server has three assignee-reachable states, and
- * completing a fresh task is two writes (`lib/tasks/transitions.ts`). Between
+ * completing a fresh task is two writes (`checkboxSequence` in `@repo/hooks/task-card`). Between
  * them the row sits at `IN_PROGRESS`, and reusing the empty box there would make
  * the member's first tap look like it did nothing.
  *

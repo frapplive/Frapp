@@ -43,6 +43,11 @@ does the nearest job, which is where leaving the preview from it lands (`/prefer
 Appearance), and where the address itself is sent whenever today's app would answer it (no cookie, or
 marked for today's app), so it is never a 404. The address table lists only pages that draw today, so such a page has no row in
 `WEB_ADDRESSES` until the flip; the address walk names it with what the flip owes.
+Since 3F1 ([#6456](https://github.com/frapplive/Frapp/issues/6456)) a key may hold a `:page` segment, as
+a Next.js redirect does: the Settings window's pages are `/settings/:page` (User's, landing on
+`/preferences`) and `/settings/chapter/:page` (Chapter's, landing on `/settings`), with
+`/settings/chapter` itself. The first key that fits wins, so `/settings/chapter` is listed before
+`/settings/:page`; `preview.spec.ts` holds the landings.
 
 ### The new tree's own root
 
@@ -198,8 +203,8 @@ the new tree is checked like any other file, because a shipped file can import i
   `hooks/`, everything under `app/` outside a `(frapp)` group, and the root `tailwind.config.*`.
 - Phone: `components/`, everything under `app/` outside a `(frapp)` group, and the look modules in
   `lib/`: `theme`, `navigation-theme`, `glass-paint`, `surfaces`, `chapter-branding`,
-  `activity/badge-hue`, `tasks/status-hue` and `onboarding/step-fade`. Each holds or hands out the
-  legacy theme's colours, sizes or motion.
+  `status-tone-hue` and `onboarding/step-fade`. Each holds or hands out the legacy theme's colours,
+  sizes or motion.
 - Both: all of `@repo/theme`, except `src/tokens.ts` and `src/frapp.css`, the new tree's tokens and the
   stylesheet generated from them ([#6444](https://github.com/frapplive/Frapp/issues/6444)). Another
   module of that package crosses only by being added to that list on purpose.
@@ -460,9 +465,11 @@ pixels it folds to a rail of symbols. Every one of those opens a page of
 the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
-2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Recruitment (#7360) and
-Appearance (`/settings/appearance`, built 2026-12-06, #6720) is a placeholder that
-says "Not built yet." until its stage builds it. Appearance is the one page there at an address today's
+2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Recruitment (#7360),
+Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
+`/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
+settings, each opening today's page) is a placeholder that
+says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
 opened the chat placeholder, and the shell, not the address, kept which channel.
@@ -494,6 +501,19 @@ address table. The address walk exempts it as preview only (`NEW_TREE_PREVIEW_ON
 with what the flip owes. Leaving the preview from it lands on today's front door, since the same
 address would be a 404 there. The flip PR decides whether it stays as an internal page.
 
+Since 3G9 ([#7422](https://github.com/frapplive/Frapp/issues/7422)) web also has the new tree's
+**public pages**, which a prospect opens with no account: a chapter's interest form at `/f/<slug>`,
+the withdraw link's page at `/withdraw` and the bid confirmation at `/recruitment/confirm`. They live
+in their own route group inside `(frapp)`, `app/(frapp)/(public)/x/<route>/page.tsx`, under a layout
+of their own (`app/(frapp)/(public)/x/layout.tsx`: the new tree's root and stylesheet, with no
+preview gate, no app gate and no shell, and its own `error.tsx` with no shell). Being inside
+`(frapp)`, the fence holds them as the new tree's. They join through `PUBLIC_ROUTES` in
+`frapp/preview.js`, not `NEW_FRAPP_ROUTES`: rewritten the same way, with the cookie on, but held
+ungated by `tests/proxy.spec.ts` and kept out of the shell's table and the member's address table
+(`NEW_TREE_PUBLIC` in the address walk, `NEW_TREE_OWES` in the way-back walk). Until the flip only a
+previewing browser sees them in the new look; signing out clears the cookie, so a tester checks
+them signed in. Every prospect keeps today's `(public)` pages until the flip.
+
 **On the phone, since the shell's phone half ([#6447](https://github.com/frapplive/Frapp/issues/6447)),**
 the switch shows the whole shell there too, and no tab opens today's app. The new routes are one
 stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x/chat`, where the
@@ -508,7 +528,11 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), and 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287); every other page (the four places behind the chapter's page, your Settings,
+(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
+attendance (`/x/attendance`, #7006) and 3A8 a task's page (`/x/task`, #7007), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), and 3F1 (#6456) your
+Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
+`/x/settings-page?page=<id>`); every other page (the four places behind the chapter's page but
+Chapter settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
@@ -531,7 +555,9 @@ place. Where each thing opens is one table,
 message's words there opens `/x/channel` on it, at the message it names (`frapp/chat/message-jump.ts`,
 #6993, by web's jump rules in `@repo/chat-core/jump`). An event's link or mention (a chat card's
 Open event, a record pill, `/events?event=…`) opens `/x/event` on it, except one for its editor, a
-day or the hours, which the new screen doesn't have yet (#7005). Every other link leaves the app as it does today, a web page
+day or the hours, which the new screen doesn't have yet (#7005). A task's link or mention (a chat
+card's Open task, a record pill, Activity's `?task=`, `?review=` or `?extension=`, `/events?task=…`)
+opens `/x/task` on it (#7007). Every other link leaves the app as it does today, a web page
 to the in-app browser and a `mailto:` to the mail app, a dashboard page included, until what it
 names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 and 4e).
 
@@ -571,8 +597,19 @@ Known limits until Stage 1:
   notification that names a message, a thread reply's among them, open the new chat at it), and
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
-  event's page and its Ask to be excused), and `day` on `/events` since 2026-12-08 (#7002: the new
-  Calendar lands on that day in Schedule); the hours, an edit and a new event stay on today's page.
+  event's page and its Ask to be excused), `day` on `/events` since 2026-12-08 (#7002: the new
+  Calendar lands on that day in Schedule), `tab` and `part` on `/events` since 3B2 and 3B4 (#7280,
+  #7287: a posted meeting's tab and a part of its minutes), `minutes` on `/events` since 3B6
+  (#7288: the one-page minutes editor), `attend` on `/events` since 3A7 (#7006: Take / Edit
+  attendance over the event's page), `task` since 3A8 (#7007: a task's page), and `view` and
+  `whose` since 3A5 (#7004: the Tasks view, and whose tasks it shows); the hours, an edit and a new
+  event stay on today's page. Today's Activity, whose tasks Calendar now holds, is redirected rather
+  than served: with the switch on, `/activity?task=` (and `?review=`, `?extension=`) goes to
+  `/events?task=`, Everyone's and a group's (`?view=`, `?group=`) to
+  `/events?view=tasks&whose=chapter`, and bare `/activity` to `/events?view=tasks`, while a posting,
+  a feed item and New task (`?posting=`, `?item=`, `?new=1`) stay on Activity; without it, or marked
+  for today's app, `/events?task=` and `/events?view=tasks` go back to Activity
+  (`movedActivityRedirects`).
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
@@ -637,8 +674,11 @@ deleted every legacy component and the Signet theme, and a migration that droppe
 
 On Paul's go. Everything that decides which app a member gets changes here, and nothing else:
 
-1. Each route moves out from under `x/`: web `app/(frapp)/x/<route>` to `app/(frapp)/<route>`, phone
-   `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or its tab.
+1. Each route moves out from under `x/`: web `app/(frapp)/x/<route>` to `app/(frapp)/<route>`, and
+   the public pages' `app/(frapp)/(public)/x/<route>` to `app/(frapp)/(public)/<route>` (their
+   legacy files are today's `app/(public)/f`, `app/(public)/withdraw` and
+   `app/(auth)/recruitment/confirm`); phone `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or
+   its tab.
 2. The legacy route file at each of those addresses goes in this PR, because two pages can't answer
    one address: on web the legacy page under `app/` with its own `layout.tsx` and `loading.tsx`, on
    the phone the screen file the new one takes the place of. Only the route files go; the components

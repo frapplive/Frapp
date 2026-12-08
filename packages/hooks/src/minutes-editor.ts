@@ -1,0 +1,354 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { codeOf, statusOf } from "@repo/api-sdk";
+import {
+  BLANK_MINUTES_ROW,
+  MINUTES_AUTOSAVE_MS,
+  cleanMeetingContent,
+  minutesEditDraftOf,
+  sameMinutesDraft,
+  type MeetingContent,
+  type MinutesEditDraft,
+} from "@repo/validation";
+import {
+  useMeeting,
+  usePostMeeting,
+  useUpdateMeeting,
+  type MeetingMinutes,
+} from "./use-meetings";
+
+/**
+ * The one-page minutes editor's state (cutover 3B6, #7288; R15Meetings,
+ * "Writing minutes by hand" and "Editing a posted set"), shared by web
+ * (`apps/web/frapp/minutes/minutes-editor.tsx`) and the phone
+ * (`apps/mobile/frapp/minutes/minutes-editor.tsx`) so the two save, post and
+ * refuse a stale save the same way.
+ *
+ * - A draft saves itself once typing rests (`MINUTES_AUTOSAVE_MS`) and says
+ *   when it last saved; Post saves first and a failure keeps every word.
+ * - Posted minutes keep Cancel and Save: an edit there changes what members
+ *   already read.
+ * - Every save names the version it was read from. A refusal
+ *   (`meeting.stale`) keeps the typing on screen and sets `stale`, so the
+ *   page says someone else saved and offers Load their version
+ *   (`spec/behavior/meetings.md` § Two people editing).
+ *
+ * Toasts and leave guards are the apps' own: this answers what happened.
+ */
+
+export type MinutesEditorFailure =
+  | { kind: "save"; error: unknown }
+  | { kind: "post"; error: unknown }
+  | { kind: "load"; error: unknown };
+
+export interface MinutesEditor {
+  meeting: MeetingMinutes;
+  isDraft: boolean;
+  draft: MinutesEditDraft;
+  /** Typed and not yet stored. */
+  dirty: boolean;
+  /** Someone else saved since this page read them. */
+  stale: boolean;
+  saving: boolean;
+  posting: boolean;
+  /** When the last save landed in this visit, for "Saved at 9:41 PM". */
+  savedAt: Date | null;
+  /** The last save, post or reload that failed, for the page to say so. */
+  failure: MinutesEditorFailure | null;
+  /** Change the words; a draft saves itself once typing rests. */
+  edit: (patch: Partial<MeetingContent>) => void;
+  /** Add a blank row to a list, at its foot. */
+  addRow: (list: "decisions" | "action_items" | "tabled") => void;
+  /** Store what is on screen; the stored minutes, or null when it didn't land. */
+  save: () => Promise<MeetingMinutes | null>;
+  /** Save, then post. True once posted. */
+  post: () => Promise<boolean>;
+  /** Posted minutes' Cancel: put the words back as stored. */
+  revert: () => void;
+  /** Read the stored version again and show it, dropping the typing. */
+  loadTheirs: () => Promise<boolean>;
+  clearFailure: () => void;
+}
+
+export type MinutesEditorRead =
+  | { status: "loading" }
+  | { status: "gone" }
+  /**
+   * Minutes this member may read but not change (`can_edit` false), opened
+   * by their address: the page says so rather than offering a form the
+   * server would refuse (`meetings.md` § Permissions).
+   */
+  | { status: "readOnly"; meeting: MeetingMinutes }
+  | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
+  | ({ status: "ready" } & MinutesEditor);
+
+/** The minutes by id, and the editor over them once they are read. */
+export function useMinutesEditor(meetingId: string): MinutesEditorRead {
+  const read = useMeeting(meetingId);
+  const editable = read.data?.can_edit ? read.data : null;
+  const editor = useMinutesEditorOver(editable, () => read.refetch());
+  if (read.data && !read.data.can_edit) {
+    return { status: "readOnly", meeting: read.data };
+  }
+  if (editor) return { status: "ready", ...editor };
+  if (read.isError) {
+    if (statusOf(read.error) === 404) {
+      return { status: "gone" };
+    }
+    return {
+      status: "error",
+      error: read.error,
+      retrying: read.isFetching,
+      retry: () => void read.refetch(),
+    };
+  }
+  return { status: "loading" };
+}
+
+/**
+ * The editor over minutes already read. Exported for a page that has them
+ * in hand; null until they are.
+ */
+export function useMinutesEditorOver(
+  meeting: MeetingMinutes | null,
+  reload: () => Promise<{ data?: MeetingMinutes | undefined }>,
+): MinutesEditor | null {
+  const update = useUpdateMeeting();
+  const postMutation = usePostMeeting();
+  const [base, setBase] = useState<MinutesEditDraft | null>(() =>
+    meeting ? minutesEditDraftOf(meeting) : null,
+  );
+  const [draft, setDraft] = useState<MinutesEditDraft | null>(base);
+  // The version `base` was read from. Every save and post names it.
+  const [loadedAt, setLoadedAt] = useState<string | null>(
+    meeting?.updated_at ?? null,
+  );
+  const [stale, setStale] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState<Date | null>(null);
+  const [failure, setFailure] = useState<MinutesEditorFailure | null>(null);
+
+  // The minutes arrived after the first render: start from them.
+  if (meeting && (!base || !draft || !loadedAt)) {
+    const fresh = minutesEditDraftOf(meeting);
+    setBase(fresh);
+    setDraft(fresh);
+    setLoadedAt(meeting.updated_at);
+  }
+
+  const dirty = !!draft && !!base && !sameMinutesDraft(draft, base);
+  const isDraft = meeting?.status === "draft";
+
+  // The latest of each, for saves that finish after more typing.
+  const draftRef = useRef(draft);
+  const baseRef = useRef(base);
+  const loadedAtRef = useRef(loadedAt);
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+    baseRef.current = base;
+    loadedAtRef.current = loadedAt;
+  });
+  // One save at a time, so two never race on one version.
+  const inFlight = useRef<Promise<MeetingMinutes | null> | null>(null);
+  const meetingRef = useRef(meeting);
+  useLayoutEffect(() => {
+    meetingRef.current = meeting;
+  });
+
+  /** Show `next` as stored. Render-safe: the refs follow in layout. */
+  function show(next: MeetingMinutes) {
+    const fresh = minutesEditDraftOf(next);
+    setBase(fresh);
+    setDraft(fresh);
+    setLoadedAt(next.updated_at);
+  }
+
+  /** The same from a handler, which may save again before the next render. */
+  function adopt(next: MeetingMinutes) {
+    baseRef.current = minutesEditDraftOf(next);
+    loadedAtRef.current = next.updated_at;
+    show(next);
+  }
+
+  // A newer version arrived with nothing typed: show it. With typing on
+  // screen, keep the typing and let the next save be refused as stale.
+  if (
+    meeting &&
+    loadedAt &&
+    Date.parse(meeting.updated_at) > Date.parse(loadedAt) &&
+    !dirty &&
+    !posting &&
+    !saving
+  ) {
+    show(meeting);
+  }
+
+  async function save(): Promise<MeetingMinutes | null> {
+    while (inFlight.current) await inFlight.current;
+    const current = meetingRef.current;
+    const sent = draftRef.current;
+    const sentBase = baseRef.current;
+    if (!current || !sent || !sentBase || !loadedAtRef.current) return null;
+    if (sameMinutesDraft(sent, sentBase)) {
+      return { ...current, updated_at: loadedAtRef.current };
+    }
+    const run = (async () => {
+      setSaving(true);
+      const otherLabel = sent.other_label.trim();
+      try {
+        const saved = await update.mutateAsync({
+          id: current.id,
+          body: {
+            expected_updated_at: loadedAtRef.current!,
+            meeting_type: sent.meeting_type,
+            other_label:
+              sent.meeting_type === "other" && otherLabel ? otherLabel : null,
+            content: cleanMeetingContent(sent.content),
+          },
+        });
+        const stored = minutesEditDraftOf(saved);
+        baseRef.current = stored;
+        loadedAtRef.current = saved.updated_at;
+        // The screen keeps what is typed, untrimmed and with rows still being
+        // filled in; it counts as saved because it stores the same.
+        setBase(stored);
+        setLoadedAt(saved.updated_at);
+        setSavedAt(new Date());
+        setFailure(null);
+        return saved;
+      } catch (error) {
+        if (codeOf(error) === "meeting.stale") setStale(true);
+        else setFailure({ kind: "save", error });
+        return null;
+      } finally {
+        setSaving(false);
+      }
+    })();
+    inFlight.current = run;
+    try {
+      return await run;
+    } finally {
+      if (inFlight.current === run) inFlight.current = null;
+    }
+  }
+
+  // A draft saves itself once typing rests. A failed save waits for the
+  // next keystroke rather than retrying on its own.
+  const autosaves = isDraft && !posting && !stale && dirty && !failure;
+  useEffect(() => {
+    if (!autosaves) return;
+    const timer = setTimeout(() => void save(), MINUTES_AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+    // `save` reads the latest draft through refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autosaves, draft]);
+
+  // Leaving within the pause before an autosave sends what waits.
+  const flushOnLeave = useRef(() => {});
+  useEffect(() => {
+    flushOnLeave.current = () => {
+      if (
+        meetingRef.current?.status === "draft" &&
+        !stale &&
+        draftRef.current &&
+        baseRef.current &&
+        !sameMinutesDraft(draftRef.current, baseRef.current)
+      ) {
+        void save();
+      }
+    };
+  });
+  useEffect(() => () => flushOnLeave.current(), []);
+
+  if (!meeting || !draft) return null;
+
+  return {
+    meeting,
+    isDraft,
+    draft,
+    dirty,
+    stale,
+    saving,
+    posting,
+    savedAt,
+    failure,
+    edit: (patch) => {
+      // Typing again is the next try: a failed save or post stops autosave
+      // only until the words change, so nothing typed after it is stranded.
+      setFailure(null);
+      setDraft((current) =>
+        current
+          ? { ...current, content: { ...current.content, ...patch } }
+          : current,
+      );
+    },
+    addRow: (list) =>
+      setDraft((current) => {
+        if (!current) return current;
+        const content = current.content;
+        const row =
+          list === "decisions"
+            ? { decisions: [...content.decisions, BLANK_MINUTES_ROW.decision()] }
+            : list === "action_items"
+              ? {
+                  action_items: [
+                    ...content.action_items,
+                    BLANK_MINUTES_ROW.actionItem(),
+                  ],
+                }
+              : { tabled: [...content.tabled, BLANK_MINUTES_ROW.tabled()] };
+        return { ...current, content: { ...content, ...row } };
+      }),
+    save,
+    post: async () => {
+      setPosting(true);
+      setFailure(null);
+      try {
+        const expected = dirtyNow()
+          ? (await save())?.updated_at
+          : loadedAtRef.current;
+        if (!expected) return false;
+        const posted = await postMutation.mutateAsync({
+          id: meeting.id,
+          expectedUpdatedAt: expected,
+        });
+        adopt(posted);
+        return true;
+      } catch (error) {
+        if (codeOf(error) === "meeting.stale") setStale(true);
+        else setFailure({ kind: "post", error });
+        return false;
+      } finally {
+        setPosting(false);
+      }
+    },
+    revert: () => {
+      if (baseRef.current) setDraft(baseRef.current);
+      setFailure(null);
+    },
+    loadTheirs: async () => {
+      try {
+        const fresh = (await reload()).data;
+        if (!fresh) throw new Error("not loaded");
+        adopt(fresh);
+        setStale(false);
+        setFailure(null);
+        return true;
+      } catch (error) {
+        setFailure({ kind: "load", error });
+        return false;
+      }
+    },
+    clearFailure: () => setFailure(null),
+  };
+
+  function dirtyNow(): boolean {
+    return (
+      !!draftRef.current &&
+      !!baseRef.current &&
+      !sameMinutesDraft(draftRef.current, baseRef.current)
+    );
+  }
+}

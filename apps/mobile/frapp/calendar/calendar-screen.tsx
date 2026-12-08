@@ -11,6 +11,10 @@ import {
   type CalendarScope,
   type CalendarViewKey,
 } from "@repo/hooks";
+import {
+  useCalendarTaskView,
+  type TaskViewScope,
+} from "@repo/hooks/calendar-task-view";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { color, size, space, text } from "../theme";
 import { Checkbox } from "../ui/checkbox";
@@ -19,10 +23,11 @@ import { FilterButton } from "../ui/filter-button";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
 import { Choice, ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
+import { TasksView } from "./tasks-view";
 
 const VIEWS = [
   { value: "schedule", label: CALENDAR_WORDS.schedule },
@@ -102,12 +107,20 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * tab: web's `calendar/calendar-page.tsx`. Schedule, Month and Tasks under
  * the title, the filter sheet beside it, and Required, while it is on, as a
  * chip under the views that clears it. What each view lists is worked out
- * once for both apps (`@repo/hooks/calendar-view`). Tasks is built in 3A5
- * (#7004).
+ * once for both apps (`@repo/hooks/calendar-view`); Tasks (3A5, #7004) is
+ * its own reads (`TasksView`, `@repo/hooks/calendar-task-view`).
  */
-export function CalendarScreen() {
+export function CalendarScreen({
+  initialView = "schedule",
+}: {
+  initialView?: CalendarViewKey;
+} = {}) {
   const now = new Date(useNow());
-  const [view, setView] = useState<CalendarViewKey>("schedule");
+  const [view, setView] = useState<CalendarViewKey>(initialView);
+  const [taskScope, setTaskScope] = useState<TaskViewScope>("mine");
+  const taskView = useCalendarTaskView(taskScope, {
+    enabled: view === "tasks",
+  });
   const today = localIsoDate(now);
   const [month, setMonth] = useState(today);
   const [selected, setSelected] = useState(today);
@@ -115,7 +128,11 @@ export function CalendarScreen() {
   const schedule = useCalendarSchedule(data, now);
 
   let body;
-  if (data.failed) {
+  if (view === "tasks") {
+    body = (
+      <TasksView view={taskView} scope={taskScope} onScope={setTaskScope} />
+    );
+  } else if (data.failed) {
     body = (
       <ErrorCard
         title={CALENDAR_WORDS.cantLoad}
@@ -141,7 +158,7 @@ export function CalendarScreen() {
         onOverdue={() => setView("tasks")}
       />
     );
-  } else if (view === "month") {
+  } else {
     body = (
       <MonthView
         data={data}
@@ -152,8 +169,6 @@ export function CalendarScreen() {
         onSelect={setSelected}
       />
     );
-  } else {
-    body = <EmptyLine line={CALENDAR_WORDS.tasksSoon} />;
   }
 
   return (

@@ -52,6 +52,24 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
 ]);
 
 /**
+ * The new app's public pages (3G9, #7422): a chapter's interest form at
+ * `/f/<slug>`, the withdraw link's page at `/withdraw` and the bid
+ * confirmation at `/recruitment/confirm`. Anyone opens them with no account,
+ * so unlike `NEW_FRAPP_ROUTES` they are not gated by `proxy.ts` and sit
+ * behind none of the new app's gates (`app/(frapp)/(public)/x/layout.tsx`).
+ *
+ * They are rewritten the same way, with the cookie on, so before the flip
+ * (#6460) only a browser previewing the new app sees them in the new look;
+ * every prospect keeps today's pages. Signing out clears the cookie
+ * (`lib/auth/session.ts`), so a tester sees them in the new look while
+ * signed in, or after a session lapses without a sign-out.
+ * `tests/proxy.spec.ts` holds each one ungated, and
+ * `every-page-has-an-address.spec.ts` holds each to a page of the new tree.
+ * The flip moves them with the rest (`spec/ui/cutover.md` § The flip PR).
+ */
+export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw", "/recruitment"]);
+
+/**
  * The new app's pages that today's app has no page for: a workbench served
  * only to an account previewing the new app (the component gallery, #6445).
  * Leaving the preview from one of these can't land on "the same address in
@@ -73,7 +91,28 @@ export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
  */
 export const NEW_ADDRESS_ROUTES = Object.freeze({
   "/settings/appearance": "/preferences",
+  // Settings' window (3F, #6456): User's pages under `/settings/<page>`,
+  // today's at `/preferences`, and Chapter's under `/settings/chapter`,
+  // today's Chapter settings at `/settings`. A `:page` is one segment, as
+  // in a Next.js redirect, and the order matters: the first that fits wins,
+  // so `/settings/chapter` comes before `/settings/:page`.
+  "/settings/chapter": "/settings",
+  "/settings/chapter/:page": "/settings",
+  "/settings/:page": "/preferences",
 });
+
+/** Whether an address fits a `NEW_ADDRESS_ROUTES` key, `:name` being one segment. */
+function fitsAddress(pattern, address) {
+  const want = pattern.split("/");
+  const have = address.split("/");
+  return (
+    want.length === have.length &&
+    want.every(
+      (part, index) =>
+        part === have[index] || (part.startsWith(":") && have[index] !== ""),
+    )
+  );
+}
 
 /**
  * Addresses something outside the page sends a member back to, which only
@@ -104,9 +143,100 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // Calendar's event page (3A6, #7005): an event, and the one-shot mark
   // that opens its Ask to be excused; and Calendar landing on a day in
   // Schedule (3A3, #7002); a posted meeting's tab and a part of its minutes
-  // on its own page (3B2 and 3B4, #7280 and #7287).
-  "/events": Object.freeze(["event", "excuse", "day", "tab", "part"]),
+  // on its own page (3B2 and 3B4, #7280 and #7287); minutes in the one-page
+  // editor (3B6, #7288); Take / Edit attendance over the event (3A7,
+  // #7006); and a task's page and the Tasks view with whose tasks it shows
+  // (3A8 #7007, 3A5 #7004).
+  "/events": Object.freeze([
+    "event",
+    "excuse",
+    "day",
+    "tab",
+    "part",
+    "minutes",
+    "attend",
+    "task",
+    "view",
+    "whose",
+  ]),
 });
+
+/**
+ * Today's Activity, whose job Calendar now does (3A5 #7004, 3A8 #7007):
+ * with the switch on, a link to a task there (`?task=`, a review's
+ * `?review=`, a request for more time's `?extension=`) opens the task's page
+ * in Calendar, Everyone's tasks (`?view=everyone`) or a group's copies
+ * (`?group=`) open Calendar's Tasks view on Whole chapter, and Activity
+ * itself the Tasks view on Mine. `/tasks` already sends everything on to
+ * `/activity`. A posting (`?posting=`), a feed item (`?item=`) and New
+ * task (`?new=1`, whose new form is 3A9's) are nothing Calendar does yet,
+ * so they stay on today's Activity.
+ * Plain keys, as `WEB_ADDRESS_PARAMS.activity` names them; `preview.spec.ts`
+ * keeps them equal.
+ */
+export const MOVED_TASK_PARAMS = Object.freeze(["task", "review", "extension"]);
+export const ACTIVITY_KEPT_PARAMS = Object.freeze(["posting", "item", "new"]);
+/** Activity's parameters that name the chapter's tasks, not the viewer's. */
+export const CHAPTER_TASK_PARAMS = Object.freeze(["view", "group"]);
+
+/** With the switch on, `/activity` addresses Calendar can open go there. */
+function movedActivityRedirects() {
+  const kept = [CURRENT_APP_PARAM, ...ACTIVITY_KEPT_PARAMS].map((key) => ({
+    type: "query",
+    key,
+  }));
+  return [
+    ...MOVED_TASK_PARAMS.map((key) => ({
+      source: "/activity",
+      has: [...ON, { type: "query", key, value: "(?<task>[^&]+)" }],
+      missing: kept,
+      destination: "/events?task=:task",
+      permanent: false,
+    })),
+    ...CHAPTER_TASK_PARAMS.map((key) => ({
+      source: "/activity",
+      has: [...ON, { type: "query", key }],
+      missing: kept,
+      destination: "/events?view=tasks&whose=chapter",
+      permanent: false,
+    })),
+    {
+      source: "/activity",
+      has: ON,
+      missing: kept,
+      destination: "/events?view=tasks",
+      permanent: false,
+    },
+    // And back: a task's page or the Tasks view opened where today's app
+    // answers (another browser, after leaving the preview, or the gate's
+    // way out marked for today's app) opens on Activity.
+    ...[
+      { missing: ON },
+      { has: [{ type: "query", key: CURRENT_APP_PARAM }] },
+    ].flatMap((today) => [
+      {
+        source: "/events",
+        has: [
+          ...(today.has ?? []),
+          { type: "query", key: "task", value: "(?<task>[^&]+)" },
+        ],
+        ...(today.missing ? { missing: today.missing } : {}),
+        destination: "/activity?task=:task",
+        permanent: false,
+      },
+      {
+        source: "/events",
+        has: [
+          ...(today.has ?? []),
+          { type: "query", key: "view", value: "tasks" },
+        ],
+        ...(today.missing ? { missing: today.missing } : {}),
+        destination: "/activity",
+        permanent: false,
+      },
+    ]),
+  ];
+}
 
 /**
  * Addresses that name something only today's page can open (a conversation,
@@ -169,7 +299,7 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
 
 /**
  * `beforeFiles` rewrites: with the cookie on, each real URL is served from its
- * `/x` page. `beforeFiles`, because the legacy page at the same path would
+ * `/x` page, a public one (`PUBLIC_ROUTES`) included. `beforeFiles`, because the legacy page at the same path would
  * otherwise win.
  *
  * The second rule is `:path+`, one segment or more: `:path*` also matches the
@@ -177,7 +307,7 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
  * page.
  */
 export function newFrappRewrites() {
-  return NEW_FRAPP_ROUTES.flatMap((route) => [
+  return [...NEW_FRAPP_ROUTES, ...PUBLIC_ROUTES].flatMap((route) => [
     {
       source: route,
       has: ON,
@@ -208,6 +338,7 @@ function missingParams(route) {
  */
 export function newFrappRedirects() {
   return [
+    ...movedActivityRedirects(),
     // First, so `/x/settings/appearance` without the cookie isn't sent to an
     // address today's app has no page at.
     ...Object.entries(NEW_ADDRESS_ROUTES).flatMap(([address, lands]) => [
@@ -255,7 +386,10 @@ export function realPathFor(pathname) {
  */
 export function currentAppPathFor(pathname) {
   const real = realPathFor(pathname);
-  if (Object.hasOwn(NEW_ADDRESS_ROUTES, real)) return NEW_ADDRESS_ROUTES[real];
+  const address = Object.keys(NEW_ADDRESS_ROUTES).find((pattern) =>
+    fitsAddress(pattern, real),
+  );
+  if (address) return NEW_ADDRESS_ROUTES[address];
   const previewOnly = PREVIEW_ONLY_ROUTES.some(
     (route) => real === route || real.startsWith(`${route}/`),
   );

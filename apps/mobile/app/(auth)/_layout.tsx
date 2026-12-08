@@ -10,6 +10,10 @@ import {
 } from "@/lib/onboarding/invite-token";
 import { useAuthGateDestination } from "@/lib/onboarding/use-auth-gate";
 import { peekPendingCheckIn } from "@/lib/events/pending-check-in";
+import {
+  LINK_ARRIVAL_PARAM,
+  LINK_ARRIVAL_VALUE,
+} from "@/lib/links/link-arrival";
 
 /**
  * Pin the group's anchor to sign-in.
@@ -115,7 +119,13 @@ export default function AuthLayout() {
       <Redirect
         href={{
           pathname: "/check-in",
-          params: { event: pendingCheckIn.eventId, t: pendingCheckIn.token },
+          // Only a link sends a signed-out member here, so it is marked as
+          // one (#7412, `lib/links/link-handoff.ts`).
+          params: {
+            event: pendingCheckIn.eventId,
+            t: pendingCheckIn.token,
+            [LINK_ARRIVAL_PARAM]: LINK_ARRIVAL_VALUE,
+          },
         }}
       />
     );

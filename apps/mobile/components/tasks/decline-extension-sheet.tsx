@@ -24,7 +24,7 @@ import {
 } from "@/components/tasks/ask-more-time-sheet";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { useKeptSheetDraft, useKeptSheetOpening } from "@/lib/kept-sheet-draft";
-import { declineProblem } from "@/lib/tasks/extension";
+import { declineProblem } from "@repo/hooks/task-more-time";
 import { useFrappTheme } from "@/lib/theme";
 
 /** The name a Decline's reason is kept under, one per request. */

@@ -488,6 +488,19 @@ export const AskStreamEventSchema = z.discriminatedUnion("type", [
     type: z.literal("proposal"),
     act: z.looseObject({ status: z.string() }),
   }),
+  /**
+   * The turn was saved to the member's History (#7363): `id` is the chat it
+   * was saved in, to send back as `conversation_id` with the next question,
+   * and `title` its name. Comes just before `done` or `proposal`, and only
+   * for a request that asked to save (`save_history` or `conversation_id`).
+   * A build from before History skips the event.
+   */
+  z.object({
+    v: version,
+    type: z.literal("conversation"),
+    id: z.string(),
+    title: z.string(),
+  }),
   /** The stream broke after it began. Nothing shown so far stands. */
   z.object({
     v: version,

@@ -497,7 +497,7 @@ export function visibleTypingUsers(
  */
 export function isVisibleMember(
   userId: string,
-  blockState: BlockState,
+  blockState: Pick<BlockState, "status" | "ids" | "unblocked">,
 ): boolean {
   return blockState.status === "ready"
     ? !blockState.ids.has(userId)

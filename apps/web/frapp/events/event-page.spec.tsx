@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   withdraw: vi.fn(),
   replace: vi.fn(),
   push: vi.fn(),
+  pushAddress: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -28,8 +29,12 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/address/address", () => ({
   replaceAddress: state.replace,
-  pushAddress: state.push,
+  pushAddress: state.pushAddress,
   closeAddress: state.push,
+  pushAddressHref: state.push,
+}));
+vi.mock("@repo/hooks/minutes-not-yet", () => ({
+  useMinutesNotYet: () => ({ status: "hidden" }),
 }));
 // Minutes are `event-minutes.spec.tsx`'s; these events have none.
 vi.mock("@repo/hooks/event-minutes", () => ({
@@ -82,6 +87,8 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",
     canEdit: false,
     canTakeAttendance: false,
+    attendanceAction: null,
+    cameLine: null,
     live: null,
     excuses: null,
     myExcuse: { kind: "offer" },
@@ -104,6 +111,7 @@ beforeEach(() => {
     state.withdraw,
     state.replace,
     state.push,
+    state.pushAddress,
   ]) {
     fn.mockReset();
   }
@@ -198,6 +206,7 @@ describe("the event page", () => {
       required: false,
       canEdit: true,
       canTakeAttendance: true,
+      attendanceAction: "Take attendance",
       myExcuse: { kind: "none" },
       live: { title: "2 of 4 here", detail: "Until 7:48 PM · 1 excused" },
       excuses: {
@@ -235,6 +244,9 @@ describe("the event page", () => {
     expect(screen.getByText("Happening now")).toBeTruthy();
     expect(screen.getByText("2 of 4 here")).toBeTruthy();
     expect(screen.getByText("1 to decide")).toBeTruthy();
+    // Take attendance is the live card's one white button (#7006).
+    await user.click(screen.getByRole("button", { name: "Take attendance" }));
+    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
     expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Ask to be excused" }),
@@ -255,6 +267,48 @@ describe("the event page", () => {
     await user.click(screen.getByRole("radio", { name: /^Here/ }));
     expect(screen.getByText("Marcus Hale")).toBeTruthy();
     expect(screen.queryByText("Ben Carver")).toBeNull();
+  });
+
+  it("keeps Take attendance while the organizer's list is still loading", async () => {
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      attendanceAction: "Take attendance",
+      live: null,
+      people: null,
+    });
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Happening now")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Take attendance" }));
+    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
+  });
+
+  it("gives no attendance button to a member while it is on", () => {
+    state.page = ready({
+      phase: "live",
+      live: { title: "You are not marked here yet", detail: "Until 7:48 PM" },
+    });
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Happening now")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Take attendance" }),
+    ).toBeNull();
+  });
+
+  it("gives whoever takes attendance Edit attendance after it, beside who came", async () => {
+    state.page = ready({
+      phase: "past",
+      canTakeAttendance: true,
+      attendanceAction: "Edit attendance",
+      cameLine: "9 of 11 came",
+      myExcuse: { kind: "none" },
+    });
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("9 of 11 came")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Edit attendance" }));
+    expect(state.pushAddress).toHaveBeenCalledWith({ attend: "1" });
   });
 
   it("says when the people couldn't be read, with a retry", async () => {

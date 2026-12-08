@@ -1,0 +1,556 @@
+import {
+  Inject,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleInit,
+} from '@nestjs/common';
+import {
+  ASK_HISTORY_KEEP_DAYS,
+  askHistoryTitle,
+  type AskAnswer,
+  type AskConversation,
+  type AskConversationCard,
+  type AskConversationSummary,
+  type AskConversationTurn,
+} from '@repo/validation';
+import type {
+  AskConversationRow,
+  AskConversationTurnRow,
+} from '#domain/entities/ask-history.entity';
+import {
+  ASK_HISTORY_REPOSITORY,
+  type AskConversationOwner,
+  type IAskHistoryRepository,
+} from '#domain/repositories/ask-history.repository.interface';
+import {
+  MEMBER_REPOSITORY,
+  type IMemberRepository,
+} from '#domain/repositories/member.repository.interface';
+import { openAiText, sealAiText } from '#domain/utils/ai-text-cipher';
+import { aiStoredTextKeyRing } from '../../../config/ai-stored-text-config';
+import { reportCaughtFailure } from '../../../infrastructure/observability/report-caught-failure';
+import { AiConsentService } from '../ai/ai-consent.service';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Turns the consent sweep reads at a time. */
+const SWEEP_PAGE = 500;
+
+/** What one saved turn holds, before it is sealed. */
+export interface AskHistoryTurnRecord {
+  question: string;
+  answer: AskAnswer | null;
+  card: AskConversationCard | null;
+  removed: boolean;
+}
+
+/** How a finished turn ended: an answer, or a card in its place. */
+export type AskHistoryOutcome =
+  { answer: AskAnswer } | { card: AskConversationCard };
+
+/** The chat a turn was saved in, as the stream's `conversation` event says. */
+export interface AskSavedConversation {
+  id: string;
+  title: string;
+}
+
+/**
+ * The contexts a chat's sealed text is bound to: its owner, and which part
+ * it is, so a name can't be opened as a turn or another member's text as
+ * this member's.
+ */
+export function askHistoryTitleContext(userId: string): string {
+  return `ask-history:${userId}:title`;
+}
+export function askHistoryTurnContext(userId: string): string {
+  return `ask-history:${userId}:turn`;
+}
+
+/** Chats last opened at or before this are gone. */
+export function askHistoryCutoff(now: Date): Date {
+  return new Date(now.getTime() - ASK_HISTORY_KEEP_DAYS * DAY_MS);
+}
+
+function notFound(): NotFoundException {
+  return new NotFoundException({
+    code: 'ai.ask.conversation.not_found',
+    message: 'That chat is no longer here.',
+  });
+}
+
+/**
+ * The answer as it was shown, without what is live only: the report receipt
+ * (a member reports from the live answer), contact cards (never kept, as
+ * `AskAnswer.contacts` says), card notes ("a card read back later has
+ * none") and the ask id (its thumbs belong to the live turn).
+ */
+function keptAnswer(answer: AskAnswer): AskAnswer {
+  return {
+    ...answer,
+    saved: false,
+    report_receipt: null,
+    contacts: null,
+    proposal_notes: null,
+    ask_id: null,
+  };
+}
+
+/**
+ * An answer taken out because it used channel messages whose author no
+ * longer shares them with AI (`ai.md` § Chat as a source). The question
+ * stays. The answer's words, its quotes and its chat chips go; what is left
+ * names no one's messages.
+ */
+function takenOut(record: AskHistoryTurnRecord): AskHistoryTurnRecord {
+  return {
+    question: record.question,
+    answer:
+      record.answer === null
+        ? null
+        : {
+            ...record.answer,
+            text: '',
+            citations: [],
+            sources: record.answer.sources.filter(
+              (source) => source.kind !== 'chat',
+            ),
+            entities: null,
+            own_words: null,
+          },
+    card: record.card,
+    removed: true,
+  };
+}
+
+/**
+ * Ask History (#7363, #7364; Paul's picks on #4704, 2026-11-22;
+ * `spec/behavior/ai.md` § One conversation and § Stored AI text).
+ *
+ * A member's chats with Frapp, kept so they can come back to them on any
+ * device. Only that member reads them, through these routes: every read and
+ * write is keyed by the owner, and the tables have no client policy.
+ * Everything is sealed with `AI_STORED_TEXT_KEY`, bound to the owner;
+ * without the key nothing is saved and nothing can be read.
+ *
+ * A chat goes:
+ * - **90 days after it was last opened** (asking in it counts): reads stop
+ *   serving it at once, and the hourly sweep deletes it.
+ * - **when the member deletes it**, or all of them in the chapter;
+ * - **when the member answers No on the AI sheet**: every chat, in every
+ *   chapter (the listener below);
+ * - **when the member leaves the chapter or deletes their account**: a
+ *   cascade from their membership row.
+ *
+ * An answer that read another member's channel messages is taken out when
+ * that author stops sharing with AI: at once on their No (the listener),
+ * and within the hour for every other change (a new sheet version, a deleted
+ * account, the chapter's chat switch), by the sweep, which checks each
+ * turn's authors as the chat index's reconcile does.
+ */
+@Injectable()
+export class AskHistoryService implements OnModuleInit {
+  private readonly logger = new Logger(AskHistoryService.name);
+
+  constructor(
+    @Inject(ASK_HISTORY_REPOSITORY)
+    private readonly store: IAskHistoryRepository,
+    @Inject(MEMBER_REPOSITORY) private readonly members: IMemberRepository,
+    private readonly consent: AiConsentService,
+  ) {}
+
+  onModuleInit(): void {
+    // A No on the AI sheet takes the member's chats with it, and their words
+    // out of everyone else's. Safe to run twice, as the consent service
+    // requires.
+    this.consent.onConsentWithdrawn(async (userId) => {
+      await this.store.deleteConversationsByUser(userId);
+      await this.takeOutAuthor(userId);
+    });
+  }
+
+  /**
+   * Saves one finished turn in the member's chat: `conversationId`'s when it
+   * is still theirs, otherwise a new one named from the question. Returns the
+   * chat, or null when nothing was saved. Never throws: a turn that could not
+   * be saved still reaches the member. A failure is reported without any of
+   * the text.
+   */
+  async save(input: {
+    owner: AskConversationOwner;
+    conversationId: string | null;
+    question: string;
+    outcome: AskHistoryOutcome;
+    chatAuthorIds: readonly string[];
+    now: Date;
+  }): Promise<AskSavedConversation | null> {
+    try {
+      const ring = aiStoredTextKeyRing();
+      if (ring === null) return null;
+      const { owner, now } = input;
+      let conversation =
+        input.conversationId === null
+          ? null
+          : await this.store.findConversation(
+              input.conversationId,
+              owner,
+              askHistoryCutoff(now),
+            );
+      let title: string | null = conversation
+        ? this.openTitle(conversation)
+        : null;
+      if (conversation && title === null) {
+        // A chat whose name no longer opens (its key retired) no longer
+        // lists or opens either: the turn starts a new one, as for a chat
+        // that is gone.
+        conversation = null;
+      }
+      if (!conversation || title === null) {
+        // Asked in a chat deleted or swept since (on another device, say):
+        // the turn starts a new one.
+        const member = await this.members.findByUserAndChapter(
+          owner.userId,
+          owner.chapterId,
+        );
+        if (!member) return null;
+        title = askHistoryTitle(input.question);
+        conversation = await this.store.createConversation({
+          owner,
+          memberId: member.id,
+          sealedTitle: sealAiText(
+            ring,
+            title,
+            askHistoryTitleContext(owner.userId),
+          ),
+          now,
+        });
+        if (!conversation) return null;
+      }
+      const record: AskHistoryTurnRecord = {
+        question: input.question,
+        answer:
+          'answer' in input.outcome ? keptAnswer(input.outcome.answer) : null,
+        card: 'card' in input.outcome ? input.outcome.card : null,
+        removed: false,
+      };
+      const saved = await this.store.appendTurn({
+        conversation,
+        sealed: sealAiText(
+          ring,
+          JSON.stringify(record),
+          askHistoryTurnContext(owner.userId),
+        ),
+        chatAuthorIds: input.chatAuthorIds,
+        now,
+      });
+      if (!saved) return null;
+      // A No on the AI sheet while the answer was being written has already
+      // deleted this member's chats; this turn landed after. Read their
+      // answer again and take it back out.
+      if (!(await this.stillAgrees(owner.userId))) {
+        await this.store.deleteConversationsByUser(owner.userId);
+        return null;
+      }
+      // Likewise an author whose messages it read and who said No while it
+      // was written: their listener ran before this turn existed.
+      if (input.chatAuthorIds.length > 0) {
+        const yes = await this.consent.chatAuthorsWhoSaidYes(
+          owner.chapterId,
+          input.chatAuthorIds,
+        );
+        for (const author of input.chatAuthorIds) {
+          if (!yes.has(author)) await this.takeOutAuthor(author);
+        }
+      }
+      return { id: conversation.id, title };
+    } catch (error) {
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ask-history-save',
+        message: 'Ask History: a turn could not be saved',
+        // A database or cipher error; neither carries the text.
+        error,
+      });
+      return null;
+    }
+  }
+
+  /** The member's chats in this chapter, newest opened first. */
+  async list(
+    owner: AskConversationOwner,
+    now: Date,
+  ): Promise<AskConversationSummary[]> {
+    const ring = aiStoredTextKeyRing();
+    if (ring === null) return [];
+    const rows = await this.store.listConversations(
+      owner,
+      askHistoryCutoff(now),
+    );
+    const summaries: AskConversationSummary[] = [];
+    for (const row of rows) {
+      const summary = this.summary(row);
+      if (summary) summaries.push(summary);
+    }
+    return summaries;
+  }
+
+  /** One chat with its turns. Opening it restarts its 90 days. */
+  async read(
+    id: string,
+    owner: AskConversationOwner,
+    now: Date,
+  ): Promise<AskConversation> {
+    const ring = aiStoredTextKeyRing();
+    if (ring === null) throw notFound();
+    const row = await this.store.findConversation(
+      id,
+      owner,
+      askHistoryCutoff(now),
+    );
+    const summary = row ? this.summary(row) : null;
+    if (!row || !summary) throw notFound();
+    const [turns] = await Promise.all([
+      this.store.listTurns(row.id),
+      this.store.markOpened(row.id, now),
+    ]);
+    return {
+      ...summary,
+      last_opened_at: now.toISOString(),
+      turns: turns
+        .map((turn) => this.turn(turn))
+        .filter((turn): turn is AskConversationTurn => turn !== null),
+    };
+  }
+
+  /** Renames one of the member's chats. */
+  async rename(
+    id: string,
+    owner: AskConversationOwner,
+    title: string,
+    now: Date,
+  ): Promise<AskConversationSummary> {
+    const ring = aiStoredTextKeyRing();
+    if (ring === null) throw notFound();
+    const row = await this.store.findConversation(
+      id,
+      owner,
+      askHistoryCutoff(now),
+    );
+    if (!row) throw notFound();
+    const name = title.replace(/\s+/g, ' ').trim();
+    const renamed = await this.store.rename(
+      id,
+      owner,
+      sealAiText(ring, name, askHistoryTitleContext(owner.userId)),
+      now,
+    );
+    if (!renamed) throw notFound();
+    return {
+      id: row.id,
+      title: name,
+      created_at: row.created_at,
+      updated_at: now.toISOString(),
+      last_opened_at: row.last_opened_at,
+    };
+  }
+
+  /** Deletes one of the member's chats. */
+  async remove(id: string, owner: AskConversationOwner): Promise<void> {
+    if (!(await this.store.deleteConversation(id, owner))) throw notFound();
+  }
+
+  /** Deletes all of the member's chats in this chapter. Returns how many. */
+  removeAll(owner: AskConversationOwner): Promise<number> {
+    return this.store.deleteConversations(owner);
+  }
+
+  /**
+   * One tick of the sweep: deletes chats unopened for 90 days, then takes
+   * out answers whose chat authors no longer share with AI. Returns how many
+   * chats went and how many answers were taken out.
+   */
+  async sweep(now: Date): Promise<{ deleted: number; takenOut: number }> {
+    const deleted = await this.store.deleteConversationsOpenedBefore(
+      askHistoryCutoff(now),
+    );
+    return { deleted, takenOut: await this.reconcileAuthors() };
+  }
+
+  /**
+   * Every turn whose answer read someone who no longer shares chat with AI
+   * in that turn's chapter, taken out. Pages through the turns that read
+   * any chat; the checks carry no text.
+   */
+  private async reconcileAuthors(): Promise<number> {
+    let takenOutCount = 0;
+    let failed = 0;
+    let after: string | null = null;
+    for (;;) {
+      const page = await this.store.listTurnsReadingChat(after, SWEEP_PAGE);
+      if (page.length === 0) break;
+      after = page[page.length - 1].id;
+      const byChapter = new Map<string, typeof page>();
+      for (const turn of page) {
+        const turns = byChapter.get(turn.chapter_id) ?? [];
+        turns.push(turn);
+        byChapter.set(turn.chapter_id, turns);
+      }
+      for (const [chapterId, turns] of byChapter) {
+        try {
+          const yes = await this.consent.chatAuthorsWhoSaidYes(chapterId, [
+            ...new Set(turns.flatMap((turn) => turn.chat_author_ids)),
+          ]);
+          for (const turn of turns) {
+            if (turn.chat_author_ids.every((author) => yes.has(author))) {
+              continue;
+            }
+            const full = await this.store.findTurn(turn.id);
+            if (full && (await this.takeOut(full))) takenOutCount += 1;
+          }
+        } catch (error) {
+          // One chapter's failure must not stop the others' take-out; the
+          // sweep says so once every chapter has had its turn.
+          failed += 1;
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'ask-history-reconcile',
+            message: 'Ask History: a chapter could not be reconciled',
+            error,
+          });
+        }
+      }
+      if (page.length < SWEEP_PAGE) break;
+    }
+    if (failed > 0) {
+      throw new Error(
+        `Ask History reconcile failed for ${failed} chapter page(s); ${takenOutCount} answers taken out`,
+      );
+    }
+    return takenOutCount;
+  }
+
+  /** Takes this author's words out of every turn that read them. */
+  private async takeOutAuthor(authorId: string): Promise<void> {
+    // Each pass takes out what it read, which clears those turns' authors,
+    // so the next pass reads the next page. A pass that changed nothing
+    // (every turn left as it was) stops, so a fault can't loop forever.
+    for (;;) {
+      const turns = await this.store.findTurnsReadingAuthor(
+        authorId,
+        SWEEP_PAGE,
+      );
+      if (turns.length === 0) return;
+      let changed = 0;
+      for (const turn of turns) {
+        if (await this.takeOut(turn)) changed += 1;
+      }
+      if (changed === 0 || turns.length < SWEEP_PAGE) return;
+    }
+  }
+
+  /**
+   * Replaces a turn's answer with the taken-out form and clears its authors:
+   * with the answer's words gone, nobody's messages are left in it. A turn
+   * whose text can no longer be opened (its key retired) is deleted, since
+   * it can't be edited.
+   */
+  private async takeOut(turn: AskConversationTurnRow): Promise<boolean> {
+    const ring = aiStoredTextKeyRing();
+    if (ring === null) {
+      // This server holds no key, so it can't edit the turn. Leave it for one
+      // that does (reads here can't open it either) and say so.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ask-history-take-out',
+        message:
+          'Ask History: an answer to take out was left, with no key to edit it',
+        error: new Error('AI_STORED_TEXT_KEY is not set'),
+      });
+      return false;
+    }
+    const context = askHistoryTurnContext(turn.user_id);
+    let record: AskHistoryTurnRecord;
+    try {
+      record = JSON.parse(
+        openAiText(ring, turn.sealed, context),
+      ) as AskHistoryTurnRecord;
+    } catch (error) {
+      // Sealed with a key this server no longer holds: it can't be edited,
+      // and its owner can't open it either, so it goes.
+      this.cannotOpen(error);
+      await this.store.deleteTurn(turn.id);
+      return true;
+    }
+    await this.store.replaceTurn(
+      turn.id,
+      sealAiText(ring, JSON.stringify(takenOut(record)), context),
+      [],
+    );
+    return true;
+  }
+
+  /** A chat's name, or null when it no longer opens. */
+  private openTitle(row: AskConversationRow): string | null {
+    try {
+      return openAiText(
+        aiStoredTextKeyRing(),
+        row.sealed_title,
+        askHistoryTitleContext(row.user_id),
+      );
+    } catch (error) {
+      this.cannotOpen(error);
+      return null;
+    }
+  }
+
+  private summary(row: AskConversationRow): AskConversationSummary | null {
+    const title = this.openTitle(row);
+    return title === null
+      ? null
+      : {
+          id: row.id,
+          title,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+          last_opened_at: row.last_opened_at,
+        };
+  }
+
+  private turn(row: AskConversationTurnRow): AskConversationTurn | null {
+    try {
+      const record = JSON.parse(
+        openAiText(
+          aiStoredTextKeyRing(),
+          row.sealed,
+          askHistoryTurnContext(row.user_id),
+        ),
+      ) as AskHistoryTurnRecord;
+      return {
+        position: row.position,
+        question: record.question,
+        answer: record.answer,
+        card: record.card,
+        removed: record.removed,
+        created_at: row.created_at,
+      };
+    } catch (error) {
+      this.cannotOpen(error);
+      return null;
+    }
+  }
+
+  /** A chat or turn sealed with a key the server no longer holds. */
+  private cannotOpen(error: unknown): void {
+    reportCaughtFailure(this.logger, {
+      level: 'warning',
+      site: 'ask-history-open',
+      message: 'Ask History: a saved chat could not be opened',
+      // A cipher error names its kind only, never the text or the key.
+      error,
+    });
+  }
+
+  private async stillAgrees(userId: string): Promise<boolean> {
+    const state = await this.consent.getConsentState(userId);
+    return state.answer === 'yes';
+  }
+}

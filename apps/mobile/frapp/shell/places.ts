@@ -98,6 +98,12 @@ export const SHELL_PATHS = {
   minutesPart: "/x/minutes-part",
   /** Recording a meeting, pushed from its Minutes bar (#7282): `recordingPath`. */
   recording: "/x/recording",
+  /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
+  minutes: "/x/minutes",
+  /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
+  task: "/x/task",
+  /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
+  attendance: "/x/attendance",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -105,6 +111,8 @@ export const SHELL_PATHS = {
   notifications: "/x/notifications",
   ask: "/x/ask",
   settings: "/x/settings",
+  /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
+  settingsPage: "/x/settings-page",
   /** Your corners and spacing (#6720), until your Settings hold it (#6456). */
   appearance: "/x/appearance",
   whatsNew: "/x/whats-new",
@@ -222,6 +230,40 @@ export function recordingPath(
   return `${SHELL_PATHS.recording}?${parts.join("&")}`;
 }
 
+/** The minutes editor's name for which minutes. */
+export const MINUTES_ID_PARAM = "id";
+
+/**
+ * The path of the one-page minutes editor, `/x/minutes?id=<minutes>`
+ * (#7288): a draft written by hand, or posted minutes' Edit minutes.
+ */
+export function minutesPath(meetingId: string): string {
+  return `${SHELL_PATHS.minutes}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
+}
+
+/** The address's name for the view Calendar opens on (`view=tasks`). */
+export const CALENDAR_VIEW_PARAM = "view";
+
+/** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
+export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
+
+/** The address's name for the task a task's screen shows. */
+export const TASK_ID_PARAM = "id";
+
+/** The path of one task's screen, `/x/task?id=<id>` (#7007). */
+export function taskPath(taskId: string): string {
+  return `${SHELL_PATHS.task}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
+}
+
+/**
+ * The path of one event's Take / Edit attendance, `/x/attendance?id=<id>`
+ * (#7006), pushed over the event's screen: R3Phones' full-height roll call
+ * with Done.
+ */
+export function attendancePath(eventId: string): string {
+  return `${SHELL_PATHS.attendance}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
+}
+
 /** The path of a search inside one conversation (#6993). */
 export function channelSearchPath(channelId: string): string {
   return `${SHELL_PATHS.channelSearch}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
@@ -329,4 +371,18 @@ export function plusSheetActions<T extends string>(
   available: readonly T[],
 ): T[] {
   return available.filter((key) => key !== "hostCheckIn");
+}
+
+/**
+ * One page of the phone's two Settings lists (3F, #6456),
+ * `/x/settings-page?page=<id>`: the same nineteen pages as web's window.
+ */
+export function settingsPageRoute(
+  page: { id: string },
+  options: { straight?: boolean } = {},
+): string {
+  const route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
+  // A chair's one area, opened in the list's place: its back goes to the
+  // chapter's page, not to a list of one.
+  return options.straight ? `${route}&straight=1` : route;
 }

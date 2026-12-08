@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { ASSIGNED_PARAM, RELEASED_PARAM } from "@/lib/tasks/open-tasks";
+import { ASSIGNED_PARAM, RELEASED_PARAM } from "@repo/hooks/open-task-lines";
 
 /** The params `/tasks` links carried, which Activity reads now. */
 const KEPT = ["task", RELEASED_PARAM, ASSIGNED_PARAM] as const;

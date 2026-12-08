@@ -1,7 +1,6 @@
-import { SHELL_WORDS } from "@repo/validation";
-import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { SettingsListScreen } from "@/frapp/settings/settings-list";
 
-/** Your own Settings, until its stage of the cutover builds them. */
+/** Your Settings (3F, #6456): Profile › Settings, User's pages. */
 export default function NewFrappSettings() {
-  return <PlaceholderScreen title={SHELL_WORDS.settings} />;
+  return <SettingsListScreen area="personal" />;
 }

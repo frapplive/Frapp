@@ -1,0 +1,351 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TaskPage } from "@repo/hooks/use-task-page";
+
+/**
+ * A task's screen on the phone (#7007), web's `TaskPage`
+ * (`apps/web/frapp/tasks/task-page.tsx`). What the page says for whom is
+ * `useTaskPage`'s, specified where it lives; these pin what the screen
+ * draws from it and the writes its bar makes (R3Phones).
+ */
+const state = vi.hoisted(() => ({
+  page: { status: "loading" } as TaskPage,
+  markDone: vi.fn(() => Promise.resolve()),
+  reopen: vi.fn(() => Promise.resolve()),
+  confirm: vi.fn(),
+  approve: vi.fn(),
+  reject: vi.fn(() => Promise.resolve()),
+  pushed: [] as string[],
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("expo-router", () => ({
+  useRouter: () => ({
+    back: vi.fn(),
+    replace: vi.fn(),
+    canGoBack: () => true,
+    push: (path: string) => state.pushed.push(path),
+  }),
+}));
+vi.mock("@/lib/tasks/task-photos", () => ({
+  photoRoom: (held: number) => 6 - held,
+  pickTaskPhotos: vi.fn(),
+  uploadTaskPhotos: vi.fn(),
+  TASK_PHOTO_GATE_COPY: { proof: {} },
+}));
+vi.mock("@repo/hooks/use-task-page", async () => {
+  const actual = await vi.importActual<
+    typeof import("@repo/hooks/use-task-page")
+  >("@repo/hooks/use-task-page");
+  return {
+    ...actual,
+    useTaskPage: () => state.page,
+    useTaskStatusMoves: () => ({
+      markDone: state.markDone,
+      reopen: state.reopen,
+      start: vi.fn(),
+      pending: false,
+    }),
+  };
+});
+vi.mock("@repo/hooks", async () => {
+  const card = await vi.importActual<typeof import("@repo/hooks/task-card")>(
+    "@repo/hooks/task-card",
+  );
+  const write = (fn: ReturnType<typeof vi.fn>) => ({
+    mutate: fn,
+    mutateAsync: fn,
+    isPending: false,
+  });
+  return {
+    taskProofRefusal: card.taskProofRefusal,
+    useChapterAccent: () => null,
+    useNow: () => new Date(2026, 11, 3, 12).getTime(),
+    useCurrentChapter: () => ({ data: undefined }),
+    useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
+    useTaskPhotoUrl: () => ({ data: undefined, isError: false }),
+    useConfirmTask: () => write(state.confirm),
+    useApproveTaskExtension: () => write(state.approve),
+    useRejectTask: () => write(state.reject),
+    useDeclineTaskExtension: () => write(vi.fn()),
+    useRequestTaskExtension: () => write(vi.fn()),
+    useRequestTaskPhotoUploadUrl: () => write(vi.fn()),
+    useReleaseTask: () => write(vi.fn()),
+    useRemoveFromTaskGroup: () => write(vi.fn()),
+    useDeleteTask: () => write(vi.fn()),
+  };
+});
+
+import { taskScreenControls, toTaskRow } from "@repo/hooks/task-page";
+import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
+import { TaskScreen } from "@/frapp/tasks/task-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+type Ready = Extract<TaskPage, { status: "ready" }>;
+
+function ready(
+  read: Record<string, unknown>,
+  overrides: Partial<Ready> = {},
+  viewer = { viewerId: "me", canManage: false },
+): Ready {
+  const task = toTaskRow({
+    id: "t-1",
+    title: "Submit your spring housing form",
+    status: "IN_PROGRESS",
+    stored_status: "IN_PROGRESS",
+    due_date: "2026-12-06",
+    assignee_id: "me",
+    created_by: "officer",
+    points_awarded: false,
+    point_reward: null,
+    proof_kind: "none",
+    ...read,
+  })!;
+  return {
+    status: "ready",
+    task,
+    viewerId: viewer.viewerId,
+    canManage: viewer.canManage,
+    mine: task.assigneeId === viewer.viewerId,
+    due: "Due Sunday, December 6",
+    dueUrgent: false,
+    meta: "Given by Tess Vaughn",
+    statusLabel: "In progress",
+    statusTone: "info",
+    sentBack: null,
+    handedIn: null,
+    moreTimeLines: [],
+    controls: taskScreenControls({
+      row: task,
+      viewerId: viewer.viewerId,
+      canManage: viewer.canManage,
+      toggleRefused: false,
+    }),
+    extensionToDecide: null,
+    people: null,
+    history: [],
+    ...overrides,
+  };
+}
+
+describe("a task's screen on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.pushed = [];
+    state.page = { status: "loading" };
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <TaskScreen taskId="t-1" />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const labelled = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === label &&
+        typeof node.props.onPress === "function",
+    );
+  const press = async (label: string) => {
+    const [target] = labelled(label);
+    if (!target) throw new Error(`Nothing to press named "${label}"`);
+    await act(async () => target.props.onPress());
+  };
+
+  it("draws the head in the board's words", async () => {
+    state.page = ready({});
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(TASK_PAGE_WORDS.eyebrow);
+    expect(text).toContain("Submit your spring housing form");
+    expect(text).toContain("Due Sunday, December 6");
+    expect(text).toContain("Given by Tess Vaughn");
+  });
+
+  it("keeps Mark done greyed until the link is in (R3Phones)", async () => {
+    state.page = ready({ proof_kind: "link" });
+    await draw();
+    const [button] = labelled(TASK_PAGE_WORDS.markDone);
+    expect(button!.props.accessibilityHint).toBe(
+      "Add a link to show it's done.",
+    );
+    await press(TASK_PAGE_WORDS.markDone);
+    expect(state.markDone).not.toHaveBeenCalled();
+    const field = tree!.root.find(
+      (node) =>
+        node.props.accessibilityLabel === TASK_PAGE_WORDS.linkLabel &&
+        typeof node.props.onChangeText === "function",
+    );
+    await act(async () => field.props.onChangeText("docs.example.com/form"));
+    await press(TASK_PAGE_WORDS.markDone);
+    expect(state.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-1" }),
+      {
+        photoPaths: [],
+        link: "https://docs.example.com/form",
+        note: undefined,
+      },
+    );
+  });
+
+  it("shows why it came back, and More time beside Mark done", async () => {
+    state.page = ready(
+      { sent_back_at: "2026-12-01T21:12:00.000Z" },
+      {
+        sentBack: {
+          reason: "List the driving jobs too.",
+          meta: "Sent back Tuesday at 4:12 PM",
+        },
+      },
+    );
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(TASK_PAGE_WORDS.sentBackToYou);
+    expect(text).toContain("“List the driving jobs too.”");
+    expect(labelled(TASK_PAGE_WORDS.moreTime)).toHaveLength(1);
+  });
+
+  it("puts Send back beside Confirm for an officer on someone's completion", async () => {
+    state.page = ready(
+      {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: "2026-12-03T05:05:00.000Z",
+        proof_kind: "photo",
+      },
+      {
+        handedIn: {
+          line: "Jordan Ellis marked it done today at 12:05 AM",
+          photos: [],
+          link: null,
+          note: null,
+        },
+      },
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("Jordan Ellis marked it done");
+    await press(TASK_PAGE_WORDS.confirm);
+    expect(state.confirm).toHaveBeenCalledWith("t-1", expect.anything());
+    expect(labelled(TASK_PAGE_WORDS.sendBack)).toHaveLength(1);
+    expect(labelled(TASK_PAGE_WORDS.markDone)).toHaveLength(0);
+  });
+
+  it("puts Decline beside Approve on an ask for more time", async () => {
+    state.page = ready(
+      { assignee_id: "sam" },
+      { extensionToDecide: { id: "x-1", line: "Asked for until Wednesday" } },
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    await press(TASK_PAGE_WORDS.approve);
+    expect(state.approve).toHaveBeenCalledWith(
+      { taskId: "t-1", requestId: "x-1" },
+      expect.anything(),
+    );
+    expect(labelled(TASK_PAGE_WORDS.decline)).toHaveLength(1);
+  });
+
+  it("lists the people, opens another's part, and keeps Take off in a row's menu", async () => {
+    const person = (taskId: string, name: string, removable: boolean) => ({
+      taskId,
+      userId: name,
+      name,
+      line: "To do",
+      tone: "outline" as const,
+      isViewer: false,
+      review: false,
+      extensionId: null,
+      removable,
+      photo: null,
+    });
+    state.page = ready(
+      { assignee_id: "jordan", group_id: "g-1" },
+      {
+        people: {
+          rows: [person("t-1", "Jordan", true), person("t-2", "Sam", true)],
+          count: "2 people",
+        },
+      },
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain("2 people");
+    const rows = tree!.root.findAll(
+      (node) => Array.isArray(node.props.menu) && node.props.title === "Sam",
+    );
+    expect(rows[0]!.props.menu[0]).toMatchObject({
+      label: TASK_PAGE_WORDS.takeOff,
+      danger: true,
+    });
+    await act(async () => rows[0]!.props.onOpen());
+    expect(state.pushed).toEqual(["/x/task?id=t-2"]);
+  });
+
+  it("lets an officer mark a member's open task done, and delete it for everyone", async () => {
+    state.page = ready(
+      { assignee_id: "sam", group_id: "g-1" },
+      {},
+      { viewerId: "me", canManage: true },
+    );
+    await draw();
+    await press(TASK_PAGE_WORDS.markDone);
+    expect(state.markDone).toHaveBeenCalled();
+    expect(labelled(TASK_PAGE_WORDS.moreTime)).toHaveLength(0);
+    const header = tree!.root.find(
+      (node) => Array.isArray(node.props.more) && node.props.lead === "back",
+    );
+    expect(
+      header.props.more.map((entry: { label?: string }) => entry.label),
+    ).toEqual(
+      expect.arrayContaining([
+        TASK_PAGE_WORDS.delete,
+        TASK_PAGE_WORDS.deleteForEveryone,
+      ]),
+    );
+  });
+
+  it("says a stored link that won't open as its text", async () => {
+    state.page = ready(
+      {},
+      {
+        handedIn: {
+          line: "You marked it done today",
+          photos: [],
+          link: { text: "drive.google.com/x", opens: null },
+          note: null,
+        },
+      },
+    );
+    await draw();
+    expect(screenText(tree!)).toContain(
+      "drive.google.com/x · not a working link",
+    );
+    expect(labelled("drive.google.com/x")).toHaveLength(0);
+  });
+
+  it("says a task that is gone is gone", async () => {
+    state.page = { status: "gone" };
+    await draw();
+    expect(screenText(tree!)).toContain("This task isn't available");
+  });
+});

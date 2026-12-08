@@ -63,6 +63,10 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
     "ai_reports.note": "the reporter's own words",
     "ai_diagnostics_exchanges.sealed":
       "the diagnostics window, ciphertext only",
+    "ai_ask_conversations.sealed_title":
+      "an Ask History chat's name, ciphertext only, 90 days after last opened (20261208180921)",
+    "ai_ask_conversation_turns.sealed":
+      "an Ask History turn, ciphertext only, kept with its chat (20261208180921)",
     "meeting_drafts.notes":
       "the officer's notes, kept only while the minutes are a draft",
     "meeting_drafts.result":
@@ -87,6 +91,9 @@ console.log("\n=== Functional: Report this (20261112220000) ===");
   const BOOKKEEPING = new Set([
     // Ask traces and thumbs (#4902): each is a code, and a check on the
     // column refuses anything else (`ai-ask-traces.mjs` proves each one).
+    // Whose channel messages an Ask History answer read: member ids, so the
+    // answer can be taken out when one stops sharing (20261208180921).
+    "ai_ask_conversation_turns.chat_author_ids",
     "ai_ask_feedback.rating",
     "ai_ask_feedback.reason",
     "ai_ask_trace_steps.kind",

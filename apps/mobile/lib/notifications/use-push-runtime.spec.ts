@@ -723,6 +723,11 @@ describe("usePushRuntime acts on Approve / Decline on an excuse push (#4686)", (
       ...mockState.router.replace.mock.calls,
     ];
     expect(JSON.stringify(opened)).toContain("evt-1");
+    // Marked as from outside the app, so it can open the new Frapp's event
+    // page for an account previewing it (#7412).
+    expect(JSON.stringify(opened)).toContain(
+      "/event-details?id=evt-1&from=link",
+    );
   });
 
   it("declines from a press while the app runs", () => {

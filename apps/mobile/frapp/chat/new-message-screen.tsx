@@ -20,6 +20,7 @@ import {
   dmChannelIdOf,
   dmSearchNoMatches,
   memberLabel,
+  memberTitle,
   messageableMembers,
   newMessagePeopleNote,
   NEW_MESSAGE_TITLE,
@@ -380,10 +381,13 @@ export function NewMessageScreen() {
               <Group>
                 {result.people.map((member) => {
                   const name = nameOf(member.user_id);
+                  // Their title under the name, as R15Messages draws
+                  // "Events Chair"; the name alone when they have none.
+                  const role = memberTitle(member);
                   return (
                     <Row
                       key={member.user_id}
-                      size="base"
+                      size={role ? "large" : "base"}
                       lead={
                         <Face
                           name={name}
@@ -393,6 +397,7 @@ export function NewMessageScreen() {
                         />
                       }
                       title={name}
+                      meta={role ?? undefined}
                       onOpen={() => pick(member)}
                     />
                   );

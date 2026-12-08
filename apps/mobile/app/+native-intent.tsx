@@ -1,3 +1,4 @@
+import { markLinkArrival } from "@/lib/links/link-arrival";
 import { systemPathForWebLink } from "@/lib/links/web-address-link";
 
 /**
@@ -10,6 +11,10 @@ import { systemPathForWebLink } from "@/lib/links/web-address-link";
  * check-in code (`/check-in`), and the app's own `frapp://` links, which
  * already name phone routes.
  *
+ * An event's or a check-in's route is marked as arriving from outside
+ * (`markLinkArrival`), so it opens the new Frapp's event page for an account
+ * whose preview switch answers on (#7412), as today's own pushes never do.
+ *
  * expo-router calls this for every incoming URL, cold start and warm, and a
  * throw here can crash the app, so it never throws.
  */
@@ -20,7 +25,7 @@ export function redirectSystemPath({
   initial: boolean;
 }): string {
   try {
-    return systemPathForWebLink(path) ?? path;
+    return markLinkArrival(systemPathForWebLink(path) ?? path);
   } catch {
     return path;
   }

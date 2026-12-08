@@ -194,6 +194,26 @@ const CALLS = new Set([
   'store.openWindow',
   'suggestions.proposeBatch',
   'suggestions.withdrawSource',
+  // Ask History (#7363, `ask-history.service.ts`): the asker's own kept
+  // chats, sealed, and their removal. No message, no notice.
+  'history.save',
+  'consent.chatAuthorsWhoSaidYes',
+  'store.appendTurn',
+  'store.createConversation',
+  'store.deleteConversation',
+  'store.deleteConversations',
+  'store.deleteConversationsByUser',
+  'store.deleteConversationsOpenedBefore',
+  'store.deleteTurn',
+  'store.findConversation',
+  'store.findTurn',
+  'store.findTurnsReadingAuthor',
+  'store.listConversations',
+  'store.listTurns',
+  'store.listTurnsReadingChat',
+  'store.markOpened',
+  'store.rename',
+  'store.replaceTurn',
   // A chat hint (#6298, `act/chat-hint.service.ts`): it reads the member's
   // own message and their waiting card for it, and proposes through Ask's
   // own acting service. It posts nothing into the channel it read.

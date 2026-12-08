@@ -66,6 +66,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ConversationSkeleton } from "./conversation-skeleton";
 import { Conversation } from "./conversation";
 import {
   hasNewMessageDraft,
@@ -609,16 +610,15 @@ function ConversationWaiting({ state }: { state: ConversationState["kind"] }) {
         : null;
   return (
     <Pane>
-      <PaneBody className="fr:items-center fr:justify-center">
-        {line ? (
+      {line ? (
+        <PaneBody className="fr:items-center fr:justify-center">
           <EmptyLine>{line}</EmptyLine>
-        ) : (
-          <Skeleton label={CHANNEL_VIEW_WORDS.loading} className="fr:w-full">
-            <SkeletonRow lead="person" />
-            <SkeletonRow lead="person" width="long" />
-          </Skeleton>
-        )}
-      </PaneBody>
+        </PaneBody>
+      ) : (
+        <PaneBody className="fr:px-0 fr:pt-0 fr:pb-0">
+          <ConversationSkeleton />
+        </PaneBody>
+      )}
     </Pane>
   );
 }

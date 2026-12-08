@@ -184,6 +184,13 @@ export const FRAPP_AI_COPY = {
   disclosure: (providers: string) =>
     `Frapp Intelligence works with ${providers}. Continuing confirms you're ${AI_MINIMUM_AGE} or older and turns it on for your account.`,
   privacyLink: "Privacy policy",
+  /**
+   * Ask History (#7363, #7364), worded and approved as drafted by Paul on
+   * #4704 (2026-11-22). Drawn under the disclosure by the screen that saves
+   * chats; the consent version does not move for it (Paul, 2026-11-16).
+   */
+  history:
+    "Your chats with Frapp are saved so you can come back to them. Only you can see them, and you can delete any chat at any time.",
   continue: "Continue",
   notNow: "Not now",
   saveFailed: "Couldn't turn on Frapp Intelligence. Try again.",

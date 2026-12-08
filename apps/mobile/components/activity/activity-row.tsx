@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import {
   ACTIVITY_GLYPH_NAV,
   activityBadgeIsAsk,
+  activityRowFixedDeadline,
   activityDetailParts,
   activityFaceStack,
   activityRowHue,
@@ -40,10 +41,9 @@ import { SkeletonText } from "@/components/state-block";
 import { HairlineChip, StatusChip } from "@/components/status-chip";
 import { tintedControlStyles } from "@/components/tinted-control";
 import { createUnreadDotStyles } from "@/components/unread-dot";
-import { activityBadgeHue } from "@/lib/activity/badge-hue";
+import { statusToneHue } from "@/lib/status-tone-hue";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { initialsFor } from "@/lib/chat/display-name";
-import { activityRowFixedDue } from "@/lib/tasks/extension";
 import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -162,7 +162,7 @@ export function ActivityListRow({
         ) : (
           <StatusChip
             label={row.badge.label}
-            hue={activityBadgeHue(row.badge.variant, tokens)}
+            hue={statusToneHue(row.badge.variant, tokens)}
           />
         )
       ) : null}
@@ -293,7 +293,7 @@ function ActivityRowDetail({
   const { lead, soon } = activityDetailParts(row);
   // A fixed deadline on the member's own task reads in the red (#6096), as
   // on the board and the task screen.
-  const fixed = activityRowFixedDue(row);
+  const fixed = activityRowFixedDeadline(row);
   return (
     <Text
       numberOfLines={lines}

@@ -261,7 +261,7 @@ export const INTEREST_FORM_COPY = {
   submitFailed: "Couldn't send the form. Check your connection and try again.",
   nameRequired: "Enter your first and last name.",
   classYearInvalid: "Enter a four-digit class year.",
-  phoneInvalid: "Enter a phone number with at least 7 digits.",
+  phoneInvalid: `Enter a phone number with at least ${INTEREST_FORM_PHONE_MIN_LENGTH} digits.`,
   agreeRequired: "Tick the box to agree before you send.",
   answerRequired: "Answer this question.",
   doneTitle: "You're on the list",
@@ -348,3 +348,32 @@ export const INTEREST_FORM_SETTINGS_COPY = {
   loadFailed: "Couldn't load the interest form.",
   saveFailed: "Couldn't save. Try again.",
 } as const;
+
+/**
+ * What is wrong with the interest form's fixed fields, by field, before it
+ * is sent: both web trees' forms read this one rule, and the API refuses
+ * the same things. Empty when nothing is.
+ */
+export function interestFormFieldProblems(fields: {
+  firstName: string;
+  lastName: string;
+  classYear: string;
+  phone: string;
+}): { name?: string; classYear?: string; phone?: string } {
+  const found: { name?: string; classYear?: string; phone?: string } = {};
+  if (!fields.firstName.trim() || !fields.lastName.trim()) {
+    found.name = INTEREST_FORM_COPY.nameRequired;
+  }
+  const year = fields.classYear.trim();
+  if (year && (!/^\d{4}$/.test(year) || +year < 1900 || +year > 2200)) {
+    found.classYear = INTEREST_FORM_COPY.classYearInvalid;
+  }
+  const phone = fields.phone.trim();
+  if (
+    phone &&
+    phone.replace(/\D/g, "").length < INTEREST_FORM_PHONE_MIN_LENGTH
+  ) {
+    found.phone = INTEREST_FORM_COPY.phoneInvalid;
+  }
+  return found;
+}

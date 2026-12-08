@@ -35,6 +35,8 @@ export * from "./ask-entities";
 export * from "./ask-feedback";
 // What Ask opens on: the day, a greeting, the first-open starter (#4904).
 export * from "./ask-greeting";
+// Ask History (#7363): kept chats, their shapes and their words.
+export * from "./ask-history";
 // A Frapp Intelligence answer posted to a channel (#4713).
 export * from "./ask-post";
 export * from "./ask-source-chip";
@@ -217,6 +219,8 @@ export * from "./minutes-edit";
 export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";
+// A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
+export * from "./minutes-not-yet";
 // A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
 export * from "./minutes-parts";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).

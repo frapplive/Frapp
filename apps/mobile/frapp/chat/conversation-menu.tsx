@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { router } from "expo-router";
 import {
+  useNameConversationForm,
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_CONFIRM_BODY,
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -21,6 +22,7 @@ import {
 } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
+import { Field, TextField } from "../ui/field";
 import type { MenuEntry } from "../ui/menu";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
@@ -38,6 +40,8 @@ type ConversationMenuInput = {
   /** Pinned to the top of the member's list, `null` until their pins are read. */
   pinnedToTop: boolean | null;
   on: {
+    /** A group's first row: asks for its name. */
+    name: () => void;
     /** Pushes the conversation's pinned messages. */
     pinned: () => void;
     /** Opens the sheet of levels. */
@@ -51,28 +55,35 @@ type ConversationMenuInput = {
 /**
  * A direct conversation's own menu on the phone, in the order web's
  * `conversationMenu` lists it (R15Messages, "A group conversation"; R6DMs):
- * its pinned messages (#6993), how it notifies you with what that is now,
+ * a group's name ("Name the conversation", #7220, which a one-to-one
+ * doesn't have), its pinned messages (#6993), how it notifies you with what
+ * that is now,
  * whether it sits at the top of your list, then the way out under a line. A
  * group is left, in red, because nobody can be added back; a one-to-one is
  * only hidden from your own list.
  *
- * Web's first row for a group, People, isn't offered yet: the phone's
+ * Web's next row for a group, People, isn't offered yet: the phone's
  * Members screen lists a channel's readers, and a row that opens nothing is
  * never shown. Notifications opens a sheet of its levels, where web opens a
  * submenu.
  */
 function conversationMenu(input: ConversationMenuInput): MenuEntry[] {
   const { group, notify, on } = input;
-  const rows: MenuEntry[] = [
-    pinnedRow(on.pinned),
-    {
-      label: SIDE_PANE_WORDS.notifications,
-      icon: "notifications",
-      detail: notify.nowLabel ?? undefined,
-      disabled: !notify.known,
-      onSelect: on.notify,
-    },
-  ];
+  const rows: MenuEntry[] = [];
+  if (group) {
+    rows.push({
+      label: CONVERSATION_MENU_WORDS.name,
+      icon: "edit",
+      onSelect: on.name,
+    });
+  }
+  rows.push(pinnedRow(on.pinned), {
+    label: SIDE_PANE_WORDS.notifications,
+    icon: "notifications",
+    detail: notify.nowLabel ?? undefined,
+    disabled: !notify.known,
+    onSelect: on.notify,
+  });
   if (input.pinnedToTop !== null) {
     const pinned = input.pinnedToTop;
     rows.push({
@@ -128,6 +139,8 @@ export function useConversationMenu(
     id: string;
     type: string;
     hidden?: boolean;
+    /** The stored name: a group's own, or `group-dm-…` when it has none. */
+    name?: string;
     /** As Messages names it: the other person, or the group. */
     title: string;
     /** A direct conversation, which has the whole menu; a channel has Pinned. */
@@ -151,6 +164,7 @@ export function useConversationMenu(
   const leave = useLeaveChannel().mutate;
   const [picking, setPicking] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [naming, setNaming] = useState(false);
 
   const entries = !conversation
     ? []
@@ -162,6 +176,7 @@ export function useConversationMenu(
           notify,
           pinnedToTop: pinsKnown ? pinnedIds.has(channelId) : null,
           on: {
+            name: () => setNaming(true),
             pinned: onPinned,
             notify: () => setPicking(true),
             pinToTop: (pinned) => pinToTop({ channelId, pinned }),
@@ -183,6 +198,13 @@ export function useConversationMenu(
 
   const node = (
     <>
+      {group && naming ? (
+        <NameConversationDialog
+          channelId={channelId}
+          name={direct?.name ?? ""}
+          onClose={() => setNaming(false)}
+        />
+      ) : null}
       <Sheet
         open={picking}
         onClose={() => setPicking(false)}
@@ -236,4 +258,69 @@ export function useConversationMenu(
     </>
   );
   return { entries, node: direct ? node : null };
+}
+
+/**
+ * Names a group conversation, or takes its name off (#7220), as web's
+ * `NameConversationDialog` does and with the same rules
+ * (`@repo/hooks/name-conversation`): it opens on the group's name, or empty
+ * for one named for its people; Save is greyed until there is a new name of
+ * 1 to 100 characters, and "Remove name" shows only when the group has a
+ * name of its own. The answer goes straight into this phone's channel
+ * caches, so the header and Messages change at once; the others see it on
+ * their next read of the list.
+ *
+ * Mounted only while open, so each opening starts on the name it has now.
+ */
+function NameConversationDialog({
+  channelId,
+  name,
+  onClose,
+}: {
+  channelId: string;
+  name: string;
+  onClose: () => void;
+}) {
+  const form = useNameConversationForm({ channelId, name, onDone: onClose });
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={CONVERSATION_MENU_WORDS.nameTitle}
+      line={CONVERSATION_MENU_WORDS.nameLine}
+      actions={
+        <>
+          {form.canRemove ? (
+            <Button
+              size="base"
+              label={CONVERSATION_MENU_WORDS.nameRemove}
+              pending={form.sending === "remove"}
+              onPress={form.remove}
+            />
+          ) : null}
+          <Button size="base" label={CONTROL_WORDS.cancel} onPress={onClose} />
+          <Button
+            size="base"
+            variant="main"
+            label={CONVERSATION_MENU_WORDS.nameSave}
+            unmet={form.unmet}
+            pending={form.sending === "save"}
+            onPress={form.save}
+          />
+        </>
+      }
+    >
+      <Field label={CONVERSATION_MENU_WORDS.nameField} error={form.problem}>
+        <TextField
+          size="base"
+          value={form.draft}
+          placeholder={CONVERSATION_MENU_WORDS.namePlaceholder}
+          autoFocus
+          returnKeyType="done"
+          onSubmitEditing={form.save}
+          onChangeText={form.setDraft}
+        />
+      </Field>
+    </Dialog>
+  );
 }

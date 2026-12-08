@@ -198,6 +198,8 @@ export interface RawChatMessage {
   metadata?: Record<string, unknown> | null;
   is_pinned?: boolean | null;
   pinned_at?: string | null;
+  /** Who pinned it (#7193); see `ChatMessage.pinned_by`. */
+  pinned_by?: string | null;
   /** The message's flag (#3921), who added it and when; see `ChatMessage.flag`. */
   flag?: string | null;
   flagged_by?: string | null;
@@ -290,6 +292,18 @@ export interface ChatMessage {
   reply_to_id: string | null;
   is_pinned: boolean;
   pinned_at: string | null;
+  /**
+   * Who pinned it, a `users.id` (#7193). `null` for a pin made before the
+   * server kept it, for one the server withheld because the viewer blocked
+   * the pinner, or for an account that is gone: the pinned list then names
+   * no one. The Realtime echo and the pin, unpin and edit answers carry the
+   * raw id, so a client still checks it against its own block list
+   * (`pinnedByName`).
+   *
+   * Optional only so a hand-built message (a test fixture) need not name it;
+   * `normalizeRow` always sets it.
+   */
+  pinned_by?: string | null;
   /**
    * The flag a member put on this message after it was sent (#3921), or
    * `null`. A value outside `CHAT_MESSAGE_FLAGS` (a flag a newer server added)
@@ -794,6 +808,7 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
     reply_to_id: row.reply_to_id ?? null,
     is_pinned: Boolean(row.is_pinned),
     pinned_at: row.pinned_at ?? null,
+    pinned_by: row.pinned_by ?? null,
     ...flagOf(row),
     edited_at: row.edited_at ?? null,
     is_deleted: Boolean(row.is_deleted) || row.deleted_at != null,
@@ -872,6 +887,7 @@ export function toRawRow(message: ChatMessage): RawChatMessage {
     },
     is_pinned: message.is_pinned,
     pinned_at: message.pinned_at,
+    pinned_by: message.pinned_by ?? null,
     flag: message.flag ?? null,
     flagged_by: message.flagged_by ?? null,
     flagged_at: message.flagged_at ?? null,
@@ -1180,6 +1196,7 @@ export function optimisticMessage(args: {
     link_preview: null,
     is_pinned: false,
     pinned_at: null,
+    pinned_by: null,
     flag: null,
     flagged_by: null,
     flagged_at: null,

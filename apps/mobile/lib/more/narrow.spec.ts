@@ -34,7 +34,7 @@ describe("isRecord", () => {
     expect(isRecord(0)).toBe(false);
   });
 
-  it("is the app's only definition, so no selector keeps a copy that drifts", () => {
+  it("has one definition, shared from @repo/hooks, so no selector keeps a copy that drifts", () => {
     const copies = ["app", "components", "lib"]
       .flatMap((dir) => sources(join(ROOT, dir)))
       .filter((path) =>
@@ -43,7 +43,13 @@ describe("isRecord", () => {
         ),
       )
       .map((path) => relative(ROOT, path));
-    expect(copies).toEqual([join("lib", "more", "narrow.ts")]);
+    expect(copies).toEqual([]);
+    expect(
+      readFileSync(
+        join(ROOT, "..", "..", "packages", "hooks", "src", "narrow.ts"),
+        "utf8",
+      ),
+    ).toMatch(/\bfunction isRecord\b/);
   });
 });
 

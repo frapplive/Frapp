@@ -105,6 +105,20 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
   });
 
+  it("pushes a task's screen for a link to it or a mention of it (#7007)", () => {
+    for (const href of [
+      "https://app.frapp.live/activity?task=t1",
+      "https://app.frapp.live/activity?review=t1",
+      "https://app.frapp.live/activity?extension=t1",
+      "https://app.frapp.live/events?task=t1",
+      recordMentionToken("task", "t1"),
+    ]) {
+      openBodyLink(href);
+      expect(router.push).toHaveBeenLastCalledWith("/x/task?id=t1");
+    }
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
   // The new screen has no editor, day or hours yet, so those stay on the
   // dashboard page, as web keeps them on today's.
   it("opens an event's editor, day or hours link in the browser", () => {
