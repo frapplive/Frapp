@@ -35,7 +35,7 @@ const cardOf = (card: Card, context: ToolContext) => ({
   state: card.state,
   asked: card.askedAt.toISOString(),
   you_can_answer:
-    card.state === "open" && mayAnswer(card, personFor({ allowlist: context.people }, context.caller)) && !askedIt(card, context.session ? { session: context.session.id, link: context.session.sessionLink } : null),
+    card.state === "open" && mayAnswer(card, personFor({ allowlist: context.people }, context.caller)) && !askedIt(card, context.session ? { session: context.session.id, link: context.session.sessionLink, githubId: context.caller.githubId } : null),
   ...(card.planId === null && card.carryOn ? { carries_on: true } : {}),
   // A card opened again because its build never checked in (#7087): which start that was, so the next yes is not taken for a second build.
   ...(card.returned && card.state === "open" ? { given_back: { start: card.returned.start, account: card.returned.account } } : {}),
@@ -95,13 +95,14 @@ export const CARD_TOOLS: Tool[] = [
     name: "get_card",
     title: "One decision card, with its answer",
     description:
-      "One decision card by its number: its question, its options, and its answer once a person gave one (the option picked, or their own words, by whom and when). Read the answer to a question you asked with ask here, or wait for it on your next check_in.",
-    writes: false,
+      "One decision card by its number: its question, its options, and its answer once a person gave one (the option picked, or their own words, by whom and when). Read the answer to a question you asked with ask here, or wait for it on your next check_in: read here, it is not handed to you again there.",
+    // It reads, but the session that asked reading its answer marks it handed, as read_inbox marks messages.
+    writes: true,
     input: { card: { type: "integer", description: "The card's number, from ask or list_cards.", min: 1 } },
     async run(context, args) {
       const card = await cards(context).get(args.card);
       if (!card) throw new NotValid(`There is no card ${args.card}.`);
-      const asker = context.session ? askedIt(card, { session: context.session.id, link: context.session.sessionLink }) : false;
+      const asker = context.session ? askedIt(card, { session: context.session.id, link: context.session.sessionLink, githubId: context.caller.githubId }) : false;
       // The session that asked has now read its answer: it is not handed it again on check_in.
       if (asker && card.planId === null && card.state === "answered" && card.answerHandedAt === null) await markHanded(context.db, card.id, context.now);
       return {

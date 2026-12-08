@@ -20,6 +20,7 @@
  */
 
 import { audit, type Actor } from "./audit.js";
+import { jsonOf, pickedLabel } from "./card-answers.js";
 import type { Db } from "./db.js";
 import { clean as withoutControls, NotAllowed, NotValid } from "./github-act.js";
 import { buildInLine, NO_BUILD_REASON } from "./plan-standing.js";
@@ -331,6 +332,8 @@ export interface Asker {
 
 /** How many `ask` cards one session may have open at once, so an agent in a loop cannot fill the Inbox. */
 export const ASK_OPEN_MOST = 3;
+/** An unanswered `ask` card older than this no longer counts against its session's limit; a session that checks in "done" withdraws its own. */
+export const ASK_OPEN_HOURS = 24;
 
 /** Whether `person` may answer a card: it is their own account's, or they are the owner. */
 export const mayAnswer = (card: Pick<Card, "byGithubId">, person: Pick<Answerer, "githubId" | "owner">) => person.owner || person.githubId === card.byGithubId;
@@ -351,7 +354,7 @@ export const startedTheBuild = (card: Pick<Card, "answerOption" | "options" | "p
 
 /** What was answered, in words: the option's label, the words typed, or that the yes came from elsewhere. */
 export function answerOf(card: Card): { picked: string | null; text: string | null } {
-  return { picked: card.answerOption === null ? null : (card.options[card.answerOption]?.label ?? null), text: card.answerText };
+  return { picked: pickedLabel(card.options, card.answerOption), text: card.answerText };
 }
 
 type Stamp = Date | string;
@@ -404,8 +407,6 @@ const CARD_SELECT =
   "left join console.github_pulls g on g.number = q.number where q.is_pull and (q.number = c.pull or (c.pull is null and q.state = 'open' and q.closes @> jsonb_build_array(c.issue))) " +
   "order by q.number desc limit 1) pr on true ";
 
-// One driver hands jsonb back read, another as its text.
-const jsonOf = <T>(value: T | string | null): T | null => (typeof value === "string" ? (JSON.parse(value) as T) : value);
 
 const toCard = (row: CardRecord): Card => ({
   id: Number(row.id),
@@ -468,7 +469,7 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
       if (!card) throw new NotValid(`There is no card ${id}.`);
       if (!mayAnswer(card, by)) throw new NotAllowed(`Card ${id} is answered by ${card.byLogin}, whose account asked, or by the owner.`);
       // Not a lock, since an agent can open another session: it keeps the session that asked from answering itself by habit.
-      if (askedIt(card, by.agent)) throw new NotAllowed("The session that asked does not answer its own card. A person, or the session they speak to, does.");
+      if (askedIt(card, by.agent ? { ...by.agent, githubId: by.githubId } : null)) throw new NotAllowed("The session that asked does not answer its own card. A person, or the session they speak to, does.");
 
       let option: number | null = null;
       let text: string | null = null;
@@ -540,13 +541,20 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
     },
     async ask(issue, card, by, carryOn) {
       const from = by.link ? sessionIdIn(by.link) : null;
-      // Written only while the session has fewer than the most open: one statement, so the count and the insert agree.
-      const { rows } = await db.query<{ id: string | number }>(
-        "insert into console.agent_cards (issue, by_github_id, by_login, by_label, by_session, asked_from, plan_id, question, options, reason, carry_on, created_at) " +
-          "select $1, $2, $3, $4, $5, $6, null, $7, $8::jsonb, $9, $10, $11 " +
-          "where (select count(*) from console.agent_cards where plan_id is null and state = 'open' and (by_session = $5 or ($6::text is not null and asked_from = $6::text))) < $12 returning id",
-        [issue, by.githubId, by.login, by.label, by.session, from, card.question, JSON.stringify(card.options), card.reason, carryOn, now(), ASK_OPEN_MOST],
-      );
+      const at = now();
+      // Written only while the session has fewer than the most open, asked in the last day: under a lock per asker, so two asks
+      // at once cannot both pass the count. The same Claude session after a reconnect counts too, in the same person's account.
+      const rows = await db.transaction(async (tx) => {
+        await tx.query("select pg_advisory_xact_lock(hashtext('ask:' || $1::text))", [from ?? by.session]);
+        const { rows: written } = await tx.query<{ id: string | number }>(
+          "insert into console.agent_cards (issue, by_github_id, by_login, by_label, by_session, asked_from, plan_id, question, options, reason, carry_on, created_at) " +
+            "select $1, $2, $3, $4, $5, $6, null, $7, $8::jsonb, $9, $10, $11 " +
+            "where (select count(*) from console.agent_cards where plan_id is null and state = 'open' and created_at > $13 " +
+            "and (by_session = $5 or ($6::text is not null and asked_from = $6::text and by_github_id = $2))) < $12 returning id",
+          [issue, by.githubId, by.login, by.label, by.session, from, card.question, JSON.stringify(card.options), card.reason, carryOn, at, ASK_OPEN_MOST, new Date(at.getTime() - ASK_OPEN_HOURS * 3_600_000)],
+        );
+        return written;
+      });
       const id = rows[0] ? Number(rows[0].id) : null;
       if (id === null) throw new NotAllowed(`This session already has ${ASK_OPEN_MOST} questions waiting for a person. Wait for an answer (it comes on your next check_in), or carry on without asking.`);
       await audit(db, "card_asked", { githubId: by.githubId, login: by.login }, { card: id, issue, carry_on: carryOn });
@@ -557,10 +565,14 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
   };
 }
 
-/** True when `agent` is the session that asked `card`: the same console session, or the same Claude session after a reconnect. */
-export function askedIt(card: Pick<Card, "bySession" | "askedFrom">, agent: { session: string | null; link?: string | null } | undefined | null): boolean {
+/**
+ * True when `agent` is the session that asked `card`: the same console session, or the same Claude session after a
+ * reconnect, which is told by the `session_…` id in its checked-in link and only in the same person's account, since a
+ * link is what a session says of itself.
+ */
+export function askedIt(card: Pick<Card, "bySession" | "askedFrom" | "byGithubId">, agent: { session: string | null; link?: string | null; githubId: number } | undefined | null): boolean {
   if (!agent) return false;
   if (agent.session && agent.session === card.bySession) return true;
   const from = agent.link ? sessionIdIn(agent.link) : null;
-  return from !== null && from === card.askedFrom;
+  return from !== null && from === card.askedFrom && agent.githubId === card.byGithubId;
 }

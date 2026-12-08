@@ -520,7 +520,7 @@ describe("the tools", () => {
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report_gap", "ask", "answer_card"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report_gap", "ask", "get_card", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }

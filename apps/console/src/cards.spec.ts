@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import { askCard, buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
+import { checkIn } from "./agent-door.js";
 import { inboxFor } from "./agent-talk.js";
 import { inboxCard } from "./http/inbox-data.js";
 import { createQueue } from "./queue.js";
@@ -966,6 +967,42 @@ describe("ask: a question that is not a plan (#6887)", () => {
     expect(await inboxFor(db, "after", "check_in", NOON)).toBeNull();
     expect(await inboxFor(db, "before", "check_in", NOON)).toBeNull();
     await expect(toolNamed("get_card")?.run(context("after"), { card: 9999 })).rejects.toThrow(/no card 9999/);
+  });
+
+  it("tells the asker by link only in the asker's own account, and counts the limit across a reconnect (#6887)", async () => {
+    const { db, context, cards } = await desk();
+    const LINK = "https://claude.ai/code/session_01ASKER";
+    await session(db, "before", "Account A", LINK);
+    await session(db, "teammate-same-link", "Teammate", LINK);
+    const ask = (sessionId: string, question: string, who: "owner" | "teammate" = "owner") => toolNamed("ask")?.run(withLink(context(sessionId, who), LINK), { ...ASK, question });
+    const asked = ((await ask("before", "One?"))?.result as { card: number }).card;
+    await ask("before", "Two?");
+    await ask("before", "Three?");
+    // The same Claude session after a reconnect is at its limit too; another person's session with the same link is not.
+    await expect(ask("after", "Four?")).rejects.toThrow(/already has 3 questions/);
+    await ask("teammate-same-link", "Theirs?", "teammate");
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+
+    // A session that did not ask reads the answer without taking it: another person's with the same link, and one of no link.
+    expect((await toolNamed("get_card")?.run(withLink(context("teammate-same-link", "teammate"), LINK), { card: asked }))?.result).not.toHaveProperty("you_asked");
+    expect((await toolNamed("get_card")?.run(context("hub"), { card: asked }))?.result).toMatchObject({ state: "answered" });
+    expect((await cards.get(asked))?.answerHandedAt).toBeNull();
+    expect(await inboxFor(db, "before", "check_in", NOON)).toMatchObject({ console_inbox: { answered_cards: [{ card: asked }] } });
+  });
+
+  it("withdraws a session's open questions when it checks in done, and stops counting one a day old", async () => {
+    const { db, run, cards } = await desk();
+    await session(db, "asker", "Account A");
+    await run("ask", "asker", ASK);
+    await run("ask", "asker", { ...ASK, question: "Two?" });
+    await checkIn(db, "asker", { issue: 1, branch: null, sessionLink: null, state: "done" }, NOON);
+    expect(await cards.open()).toEqual([]);
+    expect((await db.query("select distinct state from console.agent_cards")).rows).toEqual([{ state: "withdrawn" }]);
+
+    for (const question of ["A?", "B?", "C?"]) await run("ask", "asker", { ...ASK, question });
+    await expect(run("ask", "asker", { ...ASK, question: "D?" })).rejects.toThrow(/already has 3/);
+    clock = new Date(NOON.getTime() + 25 * 3_600_000);
+    expect(await run("ask", "asker", { ...ASK, question: "D?" })).toMatchObject({ state: "open" });
   });
 
   it("lands in the Inbox under Decisions with its carry-on line, every answer starting nothing", async () => {

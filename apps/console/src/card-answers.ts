@@ -42,19 +42,21 @@ interface AnswerRecord {
   answered_at: Date | string | null;
 }
 
-const toAnswer = (row: AnswerRecord): CardAnswer => {
-  // One driver hands jsonb back read, another as its text.
-  const options = typeof row.options === "string" ? (JSON.parse(row.options) as { label: string }[]) : row.options;
-  return {
-    card: Number(row.id),
-    issue: row.issue,
-    question: row.question,
-    picked: row.answer_option === null ? null : (options[row.answer_option]?.label ?? null),
-    text: row.answer_text,
-    by: row.answered_by_login,
-    at: row.answered_at ? new Date(row.answered_at).toISOString() : null,
-  };
-};
+// One driver hands jsonb back read, another as its text.
+export const jsonOf = <T>(value: T | string | null): T | null => (typeof value === "string" ? (JSON.parse(value) as T) : value);
+
+/** The label of the option picked, counted from 0; null when words were typed, or the yes was given elsewhere. */
+export const pickedLabel = (options: readonly { label: string }[], picked: number | null) => (picked === null ? null : (options[picked]?.label ?? null));
+
+const toAnswer = (row: AnswerRecord): CardAnswer => ({
+  card: Number(row.id),
+  issue: row.issue,
+  question: row.question,
+  picked: pickedLabel(jsonOf(row.options) ?? [], row.answer_option),
+  text: row.answer_text,
+  by: row.answered_by_login,
+  at: row.answered_at ? new Date(row.answered_at).toISOString() : null,
+});
 
 /** How many answers wait to be handed to a session. Marks nothing. */
 export async function answersWaiting(db: Db, sessionId: string): Promise<number> {
@@ -74,6 +76,19 @@ export async function takeAnswers(db: Db, sessionId: string, now: Date): Promise
     [sessionId, now],
   );
   return rows.map(toAnswer).sort((a, b) => (a.at ?? "").localeCompare(b.at ?? "") || a.card - b.card);
+}
+
+/**
+ * Withdraws the open `ask` cards of a session that checked in "done": its
+ * work is over, so its questions no longer wait on anyone. The same Claude
+ * session under an earlier console session is matched as `FOR_SESSION` does.
+ */
+export async function withdrawAsked(db: Db, sessionId: string): Promise<void> {
+  await db.query(
+    "update console.agent_cards c set state = 'withdrawn' from console.agent_sessions s where s.id = $1 and c.plan_id is null and c.state = 'open' and (c.by_session = s.id or (c.asked_from is not null " +
+      `and c.asked_from = substring(s.session_link from '${SESSION_ID}') and c.by_github_id = (select k.github_id from console.agent_connections k where k.id = s.connection_id)))`,
+    [sessionId],
+  );
 }
 
 /** Marks one card's answer handed, when it is an answered `ask` card not yet handed: `get_card` from the session that asked. */

@@ -343,7 +343,8 @@ export const handed = (message: Message, most = TEXT_MOST) => ({
 export async function inboxFor(db: Db, sessionId: string, tool: string, now = new Date()): Promise<Record<string, unknown> | null> {
   if (tool === "read_inbox") return null;
   if (tool === "check_in") {
-    const [{ messages, left }, answers] = await Promise.all([takeInbox(db, sessionId, now), takeAnswers(db, sessionId, now)]);
+    // One transaction: if either fails, neither is marked handed, so nothing is marked and then dropped with the inbox block.
+    const { messages, left, answers } = await db.transaction(async (tx) => ({ ...(await takeInbox(tx, sessionId, now)), answers: await takeAnswers(tx, sessionId, now) }));
     if (messages.length === 0 && answers.length === 0) return null;
     return {
       console_inbox: {
