@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import type { RoadmapData } from "../web/routes.js";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -24,7 +25,6 @@ import {
   start,
   STRANGER,
   testDatabase,
-  textOf,
   type Running,
 } from "./testing/harness.js";
 import {
@@ -433,7 +433,7 @@ describe("queries per page", () => {
  * Health also reads fresh, on purpose, the round trip it shows and the signed-in sessions it counts, and looks up the
  * incidents GitHub lists when it lists any: the plan's 3 for Health left out the two every page reads, so it is 4.
  */
-const WARM_MOST = { "/inbox.json": 1, "/roadmap": 2, "/issues/1": 4, "/health": 4 } as const;
+const WARM_MOST = { "/inbox.json": 1, "/roadmap.json": 1, "/issues/1": 4, "/health": 4 } as const;
 
 describe("what #7177 changed", () => {
   it("answers a second load from what is kept, and reads again once something it shows is announced", async () => {
@@ -482,7 +482,7 @@ describe("what #7177 changed", () => {
         "values (40, $1, 'claude/red', 'main', 1, 1, 1, true, 'unstable', false, 30, 29, 1, 0, '[\"lint\"]'::jsonb, 'none', false, $2, $2)",
       ["a".repeat(40), NOON],
     );
-    const stuck = async () => Number(/(\d+) Stuck/.exec(textOf(await (await browser.get("/roadmap")).text()))?.[1] ?? 0);
+    const stuck = async () => ((await (await browser.get("/roadmap.json")).json()) as RoadmapData).tiles.stuck.value;
     announce(live, ["pulls"]);
     await expect.poll(stuck).toBe(1);
     await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 40");

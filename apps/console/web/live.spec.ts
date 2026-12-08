@@ -96,15 +96,16 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, and the Roadmap, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/roadmap"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
     expect(movedRoute("/inbox")?.id).toBe("inbox");
     expect(movedRoute("/inbox/answered")?.id).toBe("answered");
-    // The Stuck page and the Inbox's writes stay the server's.
-    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+    expect(movedRoute("/roadmap")?.id).toBe("roadmap");
+    // The old Stuck page's address (a redirect to the Roadmap's list), the reads and the writes stay the server's.
+    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap.json", "/roadmap/12/park", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });
 
   it("reads Find by its question and kind, and an unknown kind is all", () => {

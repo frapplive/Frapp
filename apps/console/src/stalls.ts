@@ -2,7 +2,7 @@
  * Stuck (#7174's glossary, facts.ts `stuckOf`), read from the console's own
  * tables: the claims whose agent has had no activity for the flag time, the
  * hourly pass that flags and later releases them (#6884), and `stuckNow`, the
- * one list the Roadmap's Stuck tile, its epics' chips and the Stuck page all
+ * one list the Roadmap's Stuck tile, its epics' chips and the Stuck list all
  * read. The rule itself is facts.ts's; this file reads what the rule is
  * asked about, and keeps `console.stalls`.
  *
@@ -33,8 +33,8 @@
  *   a limit the account reaches later on other work, or a stale mark that
  *   is cleared, never revives a claim that was already abandoned.
  * - **Flagged:** claimed, not waiting, and no activity for the flag time
- *   (`stall_flag_hours`, settings.ts). It shows on the Stuck page
- *   (`/inbox/stalls`), on the issue, and in `list_board` and `get_issue`.
+ *   (`stall_flag_hours`, settings.ts). It shows on the Roadmap's Stuck list
+ *   (`/roadmap?show=stuck`), on the issue, and in `list_board` and `get_issue`.
  * - **Released:** still stuck at the release time (`stall_release_hours`).
  *   The act (github-act.ts `release`) takes its state and `claimed:` labels
  *   off and leaves one comment naming the branch and pull request to pick
@@ -301,7 +301,7 @@ export async function underEpic(db: Db, epic: number): Promise<Set<number>> {
   return new Set(rows.map((row) => row.number));
 }
 
-/** A stalled claim as the Stuck page lists it: the stall, and the last thing its agent said. */
+/** A stalled claim as the Stuck list lists it: the stall, and the last thing its agent said. */
 export interface StuckRow extends Stall {
   /** The newest session's check-in note; null when it gave none. */
   said: string | null;
@@ -310,7 +310,7 @@ export interface StuckRow extends Stall {
 }
 
 /**
- * The Stuck page's rows (#7173): `stalledNow`, each with what its newest
+ * The Stuck list's claims (#7173, #7181): `stalledNow`, each with what its newest
  * session last said, cut to the issues in `under` (`underEpic`) when a set
  * is given: the claims of `stuckNow`.
  */
@@ -329,12 +329,12 @@ export async function stuckRows(db: Db, under: ReadonlySet<number> | null = null
 
 /** One row of the Stuck list: a claim whose agent went silent, or a pull request nobody is fixing. Each carries its fix. */
 export type StuckItem =
-  | (StuckRow & { kind: "claim"; fix: StuckFix })
+  | (StuckRow & { kind: "claim"; fix: StuckFix; /** The pull request its fix is pressed on (its own, named or closing it); null when it has none. */ fixPull: number | null })
   | { kind: "pull"; number: number; title: string; closes: readonly number[]; why: string; changedAt: Date; fix: StuckFix };
 
 /**
  * Everything stuck now (facts.ts `stuckOf`), the one read behind the
- * Roadmap's Stuck tile, each epic's chip and the Stuck page, so a count and
+ * Roadmap's Stuck tile, each epic's chip and the Stuck list, so a count and
  * its rows cannot differ: the claims flagged as stuck (`stuckRows`), longest
  * first, then the open pull requests with a conflict or failed checks that
  * nobody is on, oldest change first. A stuck claim's own pull request is not
@@ -383,8 +383,9 @@ async function readStuckNow(db: Db, now: Date, read?: PullBoard): Promise<StuckI
     ...claims.map((claim): StuckItem => {
       // The one rule again, for its fix: the job its pull request needs, else a restart, else giving it back.
       const hold = { claimed: true, excluded: false, waitsOn: null, lastActivityAt: claim.lastActivityAt };
-      const fix = stuckOf({ agent: hold, flagHours: 0, startable: startable(claim.number), pull: ownPull(claim) }, now)?.fix;
-      return { ...claim, kind: "claim", fix: fix ?? "give_back" };
+      const pull = ownPull(claim);
+      const fix = stuckOf({ agent: hold, flagHours: 0, startable: startable(claim.number), pull }, now)?.fix;
+      return { ...claim, kind: "claim", fix: fix ?? "give_back", fixPull: pull?.number ?? claim.pull };
     }),
     ...broken.sort((a, b) => (a.kind === "pull" && b.kind === "pull" ? a.changedAt.getTime() - b.changedAt.getTime() : 0) || a.number - b.number),
   ];

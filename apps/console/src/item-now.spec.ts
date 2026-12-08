@@ -146,7 +146,7 @@ describe("saved state", () => {
     expect(rows[0]?.stuck_fix).toBeNull();
     expect(rows[0]?.stale_at).toEqual(after(4, 11));
     // While someone is on a red pull request, it can turn stuck with the clock alone: the saved list is not used, and the
-    // Roadmap works it out, as the Stuck page does.
+    // Roadmap works it out, as the Stuck list does.
     expect(await stuckSaved(db)).toBeNull();
     const trusted = () => Promise.resolve(true);
     expect(await roadmap(db, after(4, 12), { all: true, saved: trusted })).toEqual(await roadmap(db, after(4, 12), { all: true }));

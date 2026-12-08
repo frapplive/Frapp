@@ -68,7 +68,6 @@ describe("GitHub sign-in", () => {
     const expected: Record<string, string> = {
       "/agents": "Nothing waits on a person.",
       "/issues": "Nothing has been copied from GitHub yet",
-      "/roadmap": "Nothing has been copied from GitHub yet",
       "/pulls": "Nothing has been copied from GitHub yet",
       "/health": "test-release",
       "/settings": "octo-owner",

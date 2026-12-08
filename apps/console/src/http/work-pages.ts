@@ -750,7 +750,7 @@ function confirmRow(item: Item, acts: ItemActs): string {
 /**
  * "Release it" on a stuck claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
  * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
- * The Stuck page (#7173) passes its own address as `back`, so the press lands there again.
+ * Pressed on the issue's own page, it lands there again; the Roadmap's Stuck list (#7181) asks for JSON instead.
  */
 export const releaseButton = (number: number, session: Pick<Session, "csrfToken">, back?: string) =>
   post(

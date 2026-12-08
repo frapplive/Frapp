@@ -275,33 +275,12 @@ const LIVE_STATE =
   `<span class="lv mid" data-page-live hidden title="This page is not updating by itself. It catches up when the connection is back, or reload it."><span class="dot" aria-hidden="true"></span><span></span></span>`;
 
 /**
- * The Inbox's address, and the Stuck page's (#7173): everything stuck, where the Roadmap's Stuck tile and chips lead,
- * and under it where "Release it" posts (card-http.ts). Here, below every page module, so none imports another for them.
+ * The Inbox's address, and under it where a stuck claim's "Release it" and Restart post (card-http.ts, roadmap-http.ts);
+ * the old Stuck page's address lands on the Roadmap's Stuck list (#7181). Here, below every page module, so none imports
+ * another for them.
  */
 export const CARDS_PATH = INBOX_PATH;
 export const STALLS_PATH = `${CARDS_PATH}/stalls`;
-
-/** The Stuck page's address: everything stuck, or what is under one epic. */
-export const stallsHref = (epic?: number | null) => (epic ? `${STALLS_PATH}?epic=${epic}` : STALLS_PATH);
-
-/** An epic's number as the Stuck page's address carries it. */
-const STALLS_EPIC = /^[1-9]\d{0,8}$/;
-
-/** The epic a Stuck page address names in `?epic=`; undefined for anything else, which is everything stuck. */
-export const stallsEpicIn = (query: URLSearchParams) => {
-  const value = query.get("epic") ?? "";
-  return STALLS_EPIC.test(value) ? Number(value) : undefined;
-};
-
-/**
- * Where a release pressed on the Stuck page may send the person back to: that page exactly as `stallsHref` writes it,
- * and nothing else, so a form cannot send anyone elsewhere.
- */
-export const isStallsBack = (value: string) => {
-  if (value === STALLS_PATH) return true;
-  const lead = `${STALLS_PATH}?epic=`;
-  return value.startsWith(lead) && STALLS_EPIC.test(value.slice(lead.length));
-};
 
 /** The sidebar's own part of what a page listens to: its counts and its agents change on every page. */
 // Plans are announced with "cards" and "agents" too. A pull request's checks ("pulls" alone) are left out on purpose:
@@ -742,7 +721,7 @@ function stallSettingsSection(session: Session, settings: StallSettings | undefi
     `<span class="fld"><input id="${name}" name="${name}" type="number" inputmode="numeric" min="${HOURS_LEAST}" max="${HOURS_MOST}" step="1" required value="${value}"${owner ? "" : " disabled"}></span>` +
     `<p class="note">${note}</p></div>`;
   const fields =
-    field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is stuck: it is listed on the Roadmap's Stuck page. The Agents page calls a session stuck after the same time.") +
+    field("flag_hours", "Flag after, in hours", settings.flagHours, "An issue in progress or in review with no activity this long is stuck: it is listed on the Roadmap's Stuck list. The Agents page calls a session stuck after the same time.") +
     field("release_hours", "Release after, in hours", settings.releaseHours, "Still stuck this long, it goes back on the board with a comment naming its branch and pull request. Nothing is closed or deleted.");
   const inner = owner
     ? post(session, STALL_SETTINGS_PATH, `<div class="dbd">${fields}</div><div class="ft"><span class="fx"></span><button class="btn" type="submit">Save</button></div>`, " data-once")
