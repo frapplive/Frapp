@@ -50,12 +50,17 @@ export function announce(live: Live, areas: readonly Area[], issue?: number | nu
 const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
 const BY_TOOL: Record<string, readonly Area[]> = {
   // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
-  check_in: ["agents", "playbook", "gaps"],
+  // A check-in "done" also withdraws the session's open ask cards (#6887).
+  check_in: ["agents", "playbook", "gaps", "cards"],
   // What an agent could not reach waits on a person (gaps.ts).
   report_gap: ["gaps", "agents"],
   post_plan: ["plans", "cards", "agents"],
   // A card answered with a yes starts a build, which is a start and a plan built.
   answer_card: ["cards", "plans", "agents"],
+  // A question that is not a plan is a card only (#6887); the agent may stop for it.
+  ask: ["cards", "agents"],
+  // Reading its own answer marks it handed: nothing a page draws.
+  get_card: [],
   start_agent: ["plans", "agents"],
   queue_add: ["plans", "agents"],
   // A fix is a start on a pull request: its row on Pull requests turns to Fixing.

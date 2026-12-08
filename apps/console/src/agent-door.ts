@@ -28,6 +28,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { Actor } from "./audit.js";
 import { challengeFor } from "./auth/pkce.js";
 import { CALLS_KEPT_DAYS, sweepCalls } from "./call-log.js";
+import { withdrawAsked } from "./card-answers.js";
 import type { Db } from "./db.js";
 
 export const MCP_PATH = "/agent/mcp";
@@ -474,6 +475,8 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
     said.note ?? null,
     ],
   );
+  // A session done with its work has no question left for a person (#6887).
+  if (said.state === "done") await withdrawAsked(db, sessionId);
   // A check-in whose link names the Claude session a start made has taken that start (#7087, facts.ts `notPickingUp`), in its own account only.
   if (said.sessionLink) {
     await db.query(
