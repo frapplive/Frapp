@@ -12,6 +12,13 @@ import {
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import type { RowKit } from "./message-row";
 
+/** A person as a `Face` draws them: their name, photo and initials' tint. */
+export type PersonFace = {
+  name: string;
+  src: string | null;
+  tint: { fill: string; text: string } | null;
+};
+
 /**
  * Who wrote each row, made once per screen, for a channel and for a thread
  * pushed over it (#6979): the sender's name, face, initials' colour and
@@ -19,7 +26,12 @@ import type { RowKit } from "./message-row";
  * Holiday season's flair. One home, so a thread's rows name people as its
  * channel's do.
  */
-export function useRowPeople(): Pick<RowKit, "authorOf" | "nameOf" | "flair"> {
+export function useRowPeople(): Pick<
+  RowKit,
+  "authorOf" | "nameOf" | "flair"
+> & {
+  faceOf: (userId: string) => PersonFace;
+} {
   const {
     nameFor,
     avatarFor,
@@ -43,6 +55,12 @@ export function useRowPeople(): Pick<RowKit, "authorOf" | "nameOf" | "flair"> {
       }),
       nameOf: (userId: string) =>
         resolveAuthorLabel({ sender_id: userId }, nameFor, null),
+      // A person's face by id, from the same directory: who reacted (#6627).
+      faceOf: (userId: string) => ({
+        name: resolveAuthorLabel({ sender_id: userId }, nameFor, null),
+        src: avatarFor(userId),
+        tint: avatarTintFor(userId),
+      }),
       flair: { on: flairOn, candles },
     }),
     [nameFor, avatarFor, avatarTintFor, roleColorFor, flairOn, candles],

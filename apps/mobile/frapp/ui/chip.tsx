@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { color, eventTypeColor, radius, size, space, text } from "../theme";
+import { emojiText } from "./emoji";
 import { useAccent } from "./provider";
 import { Symbol } from "./symbol";
 import { touchReach } from "./touch";
@@ -67,10 +68,14 @@ export function Chip({
     <>
       {lead}
       <Text
+        // The real characters, where an emoji in it is drawn as an image.
+        accessibilityLabel={label}
         numberOfLines={1}
         style={[styles.label, { color: onRemove ? color.text : ink }]}
       >
-        {label}
+        {/* An emoji in it is drawn as its image, as a row's title is: a
+            reaction's tab (#6627). */}
+        {emojiText(label, "meta")}
       </Text>
     </>
   );

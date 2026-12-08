@@ -98,6 +98,22 @@ export const MESSAGE_WORDS = {
 } as const;
 
 /**
+ * Who reacted to a message (#6627, #6635): the sheet a long-press on a
+ * reaction chip opens on the phone, a tab per emoji over the people.
+ */
+export const REACTORS_WORDS = {
+  title: "Reactions",
+  /** The first tab: everyone, with what each reacted with. */
+  all: "All",
+  /** The viewer's own row, first in every tab. */
+  you: "You",
+  /** A tab: the emoji, or All, and how many. */
+  tab: (label: string, count: number) => `${label} ${count}`,
+  /** A row on All, for a screen reader: "Alex Brandt, 👍 🎉". */
+  row: (name: string, emojis: string) => `${name}, ${emojis}`,
+} as const;
+
+/**
  * The cards in a conversation (R6Cards): an event, a poll and a task, each
  * led by its type line. `@repo/chat-core/card-lines` puts their lines
  * together from these, for web and the phone.

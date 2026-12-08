@@ -327,6 +327,7 @@ import {
   MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
   moreLabel,
+  REACTORS_WORDS,
   REMINDER_WORDS,
   SIDE_PANE_WORDS,
   SYSTEM_SENDER_ID,
@@ -343,6 +344,7 @@ import {
   REPORT_SENT_TITLE,
 } from "@repo/chat-core/report-copy";
 import { PHONE_QUICK_ROW } from "@/lib/chat/emoji-choices";
+import { SEE_WHO_REACTED_A11Y_LABEL } from "@/lib/chat/see-reactions";
 import {
   HIDE_CONVERSATION_CONFIRM_ACTION,
   HIDE_CONVERSATION_FAILED_TITLE,
@@ -905,6 +907,36 @@ describe("a channel on the phone", () => {
     expect(state.chat.react).toHaveBeenCalledWith(reacted.id, "👍");
     await press(MESSAGE_WORDS.reactedWith(1, "🎉"));
     expect(state.chat.unreact).toHaveBeenCalledWith(reacted.id, "🎉");
+  });
+
+  it("shows who reacted on a chip's long-press, on that emoji's tab (#6627)", async () => {
+    const reacted = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+      reactions: { "reaction:👍": ["u1"], "reaction:🎉": ["u2"] },
+    } as Partial<ChatMessage>);
+    state.chat = { ...state.chat, messages: [reacted] };
+    await draw();
+    expect(screenText(tree!)).not.toContain(REACTORS_WORDS.title);
+    // The row offers it to a screen reader, now that the screen hosts it.
+    const row = tree!.root.findAll(
+      (node) =>
+        Array.isArray(node.props.accessibilityActions) &&
+        (node.props.accessibilityActions as { label: string }[]).some(
+          (action) => action.label === SEE_WHO_REACTED_A11Y_LABEL,
+        ),
+    );
+    expect(row.length).toBeGreaterThan(0);
+    const chip = pressables().find(
+      (node) =>
+        node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "🎉"),
+    );
+    await act(async () => chip!.props.onLongPress());
+    expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
+    const lit = pressables().find(
+      (node) =>
+        node.props.accessibilityState?.selected === true &&
+        node.props.accessibilityLabel === REACTORS_WORDS.tab("🎉", 1),
+    );
+    expect(lit).toBeDefined();
   });
 
   it("holds the reactions still in a channel the member can't post in", async () => {
