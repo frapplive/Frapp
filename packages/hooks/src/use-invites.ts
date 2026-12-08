@@ -188,13 +188,16 @@ export type InvitedListResponse = components["schemas"]["InvitedListDto"];
 export type InvitedRow = components["schemas"]["InvitedRowDto"];
 
 /**
- * The Directory's Invited list (R8Dir, R15Directory): `waiting` (still
- * joinable, newest first, whose length is the Invited count) and `recent`
- * (joined or ran out in the last 14 days). The server does the listing rules
- * `listedInvites` does on the client for `GET /v1/invites`, and names who
- * joined. Officers only: the API refuses a viewer without `members:invite`,
- * so a screen enables it only for one. Under the `["invites", chapterId]`
- * prefix, so every invite write refreshes it.
+ * The Directory's Invited list (R8Dir, R15Directory;
+ * `spec/behavior/members.md` § Invited list): `waiting` (still joinable,
+ * chapter links included, newest first; its length is the Invited count) and
+ * `recent` (who joined, and what ran out, in the last 14 days, one row per
+ * person who joined). The server applies the listing rules, and they differ
+ * from `listedInvites` over `GET /v1/invites`: it lists chapter links, names
+ * who joined and who invited, and dates a settled row from when it settled,
+ * not from when it was made. Officers only: the API refuses a viewer without
+ * `members:invite`, so a screen enables it only for one. Under the
+ * `["invites", chapterId]` prefix, so every invite write refreshes it.
  */
 export function useInvitedList(options?: { enabled?: boolean }) {
   const client = useFrappClient();

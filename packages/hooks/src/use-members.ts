@@ -497,9 +497,14 @@ export type GiveRoleResult = components["schemas"]["GiveRoleResultDto"];
  * answer is one result per member, in the order asked: `given`,
  * `already_held`, `refused` (with the reason a single save would have
  * given) or `failed`. A partly refused batch still resolves; the caller
- * reads the results. Refetches what a role change moves, as
- * `useUpdateMemberRoles` does: both directory tabs, and the viewer's own
- * permissions in case they gave themselves the role.
+ * reads the results.
+ *
+ * Both directory tabs are re-read however it ends, as `useUpdateMemberRoles`
+ * does: a member given Alumni moves tabs, and a refusal or a 409 usually
+ * means the cached rows are stale (roles moved, a member was removed), so a
+ * retry mustn't be built from them (#4830). The viewer's permissions are
+ * re-read when someone was given it, in case it was the viewer, and the
+ * chapter's roles on an error, which a role deleted meanwhile answers.
  */
 export function useGiveRole() {
   const client = useFrappClient();
@@ -517,14 +522,17 @@ export function useGiveRole() {
       if (error) throw error;
       return data.results;
     },
-    onSuccess: (results) => {
-      // Nothing written, nothing to re-read.
-      if (!results.some((result) => result.outcome === "given")) return;
+    onSettled: (results, error) => {
       queryClient.invalidateQueries({ queryKey: ["members", chapterId] });
       queryClient.invalidateQueries({ queryKey: ["alumni", chapterId] });
-      queryClient.invalidateQueries({
-        queryKey: myPermissionsQueryKey(chapterId),
-      });
+      if (results?.some((result) => result.outcome === "given")) {
+        queryClient.invalidateQueries({
+          queryKey: myPermissionsQueryKey(chapterId),
+        });
+      }
+      if (error) {
+        queryClient.invalidateQueries({ queryKey: ["roles", chapterId] });
+      }
     },
   });
 }

@@ -1,9 +1,16 @@
 /**
- * The Directory's list rules, once for both apps and both trees (#6454, 3D1):
- * which members a filter keeps, the order a sort puts them in, and a row's
- * one line. Web's Directory and the phone's Actives tab applied the same
- * filters by the same rules in two places until here; the new tree's
- * Directory (3D2) reads this too, since legacy code sits behind the fence.
+ * The Directory's list rules (#6454, 3D1): which members a filter keeps, the
+ * order a sort puts them in, and a row's one line. Legacy code sits behind
+ * the cutover's fence, so the new tree's Directory (3D2, #7434) reads them
+ * from here.
+ *
+ * Who calls what today: both legacy apps filter with `filterDirectoryMembers`
+ * (web's Directory, the phone's Actives tab). Legacy web sorts with
+ * `directorySortComparator`; the legacy phone keeps its own narrower sort
+ * (Name, its order and the two "Most" standings, `spec/behavior/members.md`
+ * "Sort (mobile)"), frozen until it is deleted at the cutover's Stage 5.
+ * `directoryRowLine` is the new tree's row (R8Dir); the legacy rows keep
+ * their own lines.
  *
  * The search is not here: it is `useMemberSearch` (`GET /v1/members/search`),
  * a server-side search over names, emails and custom fields that both apps
@@ -125,7 +132,7 @@ export type DirectorySortKey = "name" | "role" | "points" | "service" | "order";
 export type DirectorySortDir = "asc" | "desc";
 
 /**
- * The sorts, as one control (web's sort chip, the phone's Sort row). Each
+ * The sorts, as one control (web's sort chip). Each
  * (key, direction) pair is its own option, so "Role Z to A" reads without a
  * direction glyph. Points and service hours are standings (#5950), offered
  * only while their module is on; the fraternal-order sort is offered only to

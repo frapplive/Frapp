@@ -150,7 +150,7 @@ describe("useGiveRole", () => {
     ]);
   });
 
-  it("re-reads nothing when nobody's roles changed", async () => {
+  it("re-reads both tabs, but not permissions, when nobody was given it", async () => {
     const queryClient = new QueryClient();
     const invalidate = vi.spyOn(queryClient, "invalidateQueries");
     const POST = vi.fn().mockResolvedValue({
@@ -163,6 +163,33 @@ describe("useGiveRole", () => {
     await act(() =>
       result.current.mutateAsync({ role_id: ROLE, member_ids: ["m-0", "m-1"] }),
     );
-    expect(invalidate).not.toHaveBeenCalled();
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toEqual([
+      ["members", "ch-1"],
+      ["alumni", "ch-1"],
+    ]);
+  });
+
+  it("re-reads the tabs and the roles when the request is refused whole", async () => {
+    const queryClient = new QueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const POST = vi.fn().mockResolvedValue({
+      data: undefined,
+      error: { statusCode: 400, message: "That role is not in this chapter" },
+    });
+    const { result } = renderHook(() => useGiveRole(), {
+      wrapper: wrapper({ POST }, queryClient),
+    });
+    await act(async () => {
+      await result.current
+        .mutateAsync({ role_id: ROLE, member_ids: ["m-0"] })
+        .catch(() => undefined);
+    });
+    const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+    expect(keys).toEqual([
+      ["members", "ch-1"],
+      ["alumni", "ch-1"],
+      ["roles", "ch-1"],
+    ]);
   });
 });
