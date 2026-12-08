@@ -21,6 +21,7 @@ import { formatClockShort } from "@repo/formatting";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
+import { usePickReaction, type PickReaction } from "@/lib/chat/pick-reaction";
 import {
   SEE_WHO_REACTED_A11Y_LABEL,
   useSeeReactions,
@@ -29,6 +30,7 @@ import {
 import { color, opacity, radius, size, space, text } from "../theme";
 import { Emoji } from "../ui/emoji";
 import { Face } from "../ui/face";
+import { Symbol } from "../ui/symbol";
 import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";
 import { FaceHat, NameFlair } from "./flair";
@@ -133,6 +135,7 @@ export const MessageRow = memo(function MessageRow({
   );
   const flair = kit.flair.on && author.flair;
   const seeReactions = useSeeReactions();
+  const pickReaction = usePickReaction();
   const reactions = useMemo(
     () =>
       quiet
@@ -147,6 +150,10 @@ export const MessageRow = memo(function MessageRow({
     [quiet, message.reactions, kit.blockState, kit.viewerId],
   );
   const reactionsOn = kit.canReact && message._status === "confirmed";
+  // The chips end in a + where the member can react and the screen hosts
+  // the picker (#6967). A message with no reactions has no chips; its
+  // press-and-hold sheet adds the first (not yet in a thread, #7033).
+  const pickHere = reactionsOn && reactions.length > 0 ? pickReaction : null;
   const { openActions } = kit;
   const opens =
     !!openActions && !tombstone && canOpenMessageActions(message, kit.viewerId);
@@ -160,10 +167,11 @@ export const MessageRow = memo(function MessageRow({
       ...(actions ?? []),
       ...(replies ? [threadAction(replies.count)] : []),
       ...(reactionsOn ? reactionActions(reactions) : []),
+      ...(pickHere ? [PICK_REACTION_ACTION] : []),
       ...(seeReactions && reactions.length > 0 ? [SEE_REACTIONS_ACTION] : []),
     ];
     return all.length ? all : undefined;
-  }, [opens, actions, replies, reactionsOn, reactions, seeReactions]);
+  }, [opens, actions, replies, reactionsOn, reactions, pickHere, seeReactions]);
   const { density } = kit;
   const bubbles = density === "bubbles";
   const compact = density === "compact";
@@ -283,6 +291,7 @@ export const MessageRow = memo(function MessageRow({
         own={own}
         enabled={reactionsOn}
         seeReactions={seeReactions}
+        pickReaction={pickHere}
       />
     ) : null;
   const summary = replies ? (
@@ -403,6 +412,10 @@ export const MessageRow = memo(function MessageRow({
               if (links?.length && runLinkAction(links, name)) return;
               if (name === OPEN_THREAD_ACTION) {
                 kit.openThread?.(message);
+                return;
+              }
+              if (name === PICK_REACTION_ACTION.name) {
+                pickHere?.(message.id);
                 return;
               }
               if (name === SEE_REACTIONS_ACTION.name) {
@@ -555,6 +568,12 @@ const SEE_REACTIONS_ACTION = {
   label: SEE_WHO_REACTED_A11Y_LABEL,
 };
 
+/** The chips' +, as an action on the row for a screen reader (#6967). */
+const PICK_REACTION_ACTION = {
+  name: "pick-reaction",
+  label: MESSAGE_MENU_WORDS.react,
+};
+
 /** Each chip as an action on the row, named as the chip is. */
 function reactionActions(entries: readonly ReactionEntry[]) {
   return entries.map(({ emoji, users }, index) => ({
@@ -595,6 +614,7 @@ function ReactionChips({
   own,
   enabled,
   seeReactions,
+  pickReaction,
 }: {
   message: ChatMessage;
   entries: readonly ReactionEntry[];
@@ -603,6 +623,8 @@ function ReactionChips({
   own: boolean;
   enabled: boolean;
   seeReactions: SeeReactions | null;
+  /** Opens the emoji picker from the + after the chips; none when null. */
+  pickReaction: PickReaction | null;
 }) {
   const accent = useAccent();
   return (
@@ -664,6 +686,25 @@ function ReactionChips({
           </Pressable>
         );
       })}
+      {pickReaction ? (
+        // Web's + after the chips (`SmilePlus`); Slack and WhatsApp on the
+        // phone end the chips the same way. Left out, not held still, where
+        // the member can't react, as web's is.
+        <Pressable
+          testID="reaction-add"
+          accessibilityRole="button"
+          accessibilityLabel={MESSAGE_MENU_WORDS.react}
+          hitSlop={CHIP_REACH}
+          onPress={() => pickReaction(message.id)}
+          style={({ pressed }) => [
+            styles.chip,
+            styles.chipOff,
+            pressed && styles.chipDown,
+          ]}
+        >
+          <Symbol name="react" size="small" tint={color.textMuted} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }

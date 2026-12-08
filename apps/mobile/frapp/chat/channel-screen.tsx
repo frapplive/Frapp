@@ -58,6 +58,7 @@ import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useKeepLastChannel } from "@/lib/chat/last-channel";
+import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
@@ -694,29 +695,31 @@ function Conversation({
     ) : (
       <MentionChipTargetsContext.Provider value={mentionTargets}>
         <SeeReactionsContext.Provider value={reactors.open}>
-          <Timeline
-            channelId={channel.id}
-            name={title}
-            rows={rows}
-            heldCount={thread.heldCount}
-            kit={kit}
-            mark={mark}
-            onMarkRead={markRead}
-            // Whether the loaded window reaches the read cursor is read off every
-            // loaded message: a deleted one isn't drawn, but it still proves the
-            // window reaches back that far.
-            hasOlder={chat.hasOlder}
-            olderMayHoldCursor={
-              chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-            }
-            isLoadingOlder={chat.isLoadingOlder}
-            olderError={chat.olderError}
-            loadOlder={loadOlder}
-            follow={follow}
-            landing={jumping.landing}
-            jumping={jumping.active}
-            resume={resume}
-          />
+          <PickReactionContext.Provider value={messageActions.pickReaction}>
+            <Timeline
+              channelId={channel.id}
+              name={title}
+              rows={rows}
+              heldCount={thread.heldCount}
+              kit={kit}
+              mark={mark}
+              onMarkRead={markRead}
+              // Whether the loaded window reaches the read cursor is read off every
+              // loaded message: a deleted one isn't drawn, but it still proves the
+              // window reaches back that far.
+              hasOlder={chat.hasOlder}
+              olderMayHoldCursor={
+                chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+              }
+              isLoadingOlder={chat.isLoadingOlder}
+              olderError={chat.olderError}
+              loadOlder={loadOlder}
+              follow={follow}
+              landing={jumping.landing}
+              jumping={jumping.active}
+              resume={resume}
+            />
+          </PickReactionContext.Provider>
         </SeeReactionsContext.Provider>
       </MentionChipTargetsContext.Provider>
     );
