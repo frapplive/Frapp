@@ -278,12 +278,15 @@ export function roadmapHref({ tab = "active", all = false, stuck = false, epic =
  */
 export function roadmapRead(search: URLSearchParams): Read {
   const all = search.get("all") === "1";
-  const epic = search.get("show") === "stuck" ? epicIn(search.get("epic")) : null;
+  // The Stuck list is worked out only while it is open: the tiles and chips count what is stuck from the saved rows.
+  const stuck = search.get("show") === "stuck";
+  const epic = stuck ? epicIn(search.get("epic")) : null;
   const query = new URLSearchParams();
   if (all) query.set("all", "1");
+  if (stuck) query.set("stuck", "1");
   if (epic !== null) query.set("epic", String(epic));
   const text = query.toString();
-  return { key: ["roadmap", all ? "all" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, areas: ["issues", "pulls", "agents", "plans", "stalls"] };
+  return { key: ["roadmap", all ? "all" : "", stuck ? "stuck" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, areas: ["issues", "pulls", "agents", "plans", "stalls"] };
 }
 
 /** What an epic's Next row offers: the one thing to do next on it, with every word it says. */
@@ -291,7 +294,7 @@ export type RoadmapNext =
   /** A plan to start: `why` says where in the epic's order it was found (#7181). */
   | { kind: "start"; issue: number; title: string; why: string; href: string }
   /** Pull requests ready to merge: the words, and Pull requests' address. */
-  | { kind: "ready"; words: string; pull: number | null; href: string }
+  | { kind: "ready"; words: string; pull: number | null; href: string; button: string }
   /** A plan waits for an answer in the Inbox. */
   | { kind: "review"; issue: number; href: string; cardHref: string }
   /** A pull request needs a fix before it can merge. */
@@ -350,6 +353,8 @@ export interface StuckRowData {
   /** Its pull request or branch, to pick up from. */
   left: { words: string; href: string | null } | null;
   press: StuckPress;
+  /** A stuck claim's Give back, beside a fix that is not one: its fix can be refused (a pull request nobody here can fix, a fix already under way), and the claim can always be given back. */
+  giveBack: StuckPress | null;
 }
 
 /** `GET /roadmap.json`: the tabs, the tiles, the epics and the Stuck list. Every word a tile, a row or a button says comes from the server. */
@@ -375,7 +380,10 @@ export interface RoadmapData {
   finishedTotal: number;
   /** The words of each tab's heading and of its empty state. */
   words: { quietNote: string; noActive: string; noQuiet: string; noFinished: string; finishedNewest: string | null; finishedWord: string; idleWord: string };
-  /** The Stuck list: every row `stuckNow` counts (cut to `epic` when the address names one), then the claims out of usage, which carry no press. */
+  /**
+   * The Stuck list, read only while it is open (`?show=stuck`; empty otherwise): every row `stuckNow` counts (cut to
+   * `epic` when the address names one), then the claims out of usage, which carry no press.
+   */
   stuck: {
     title: string;
     epic: { number: number; title: string | null; href: string } | null;

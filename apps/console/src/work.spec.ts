@@ -837,10 +837,10 @@ describe("the Work pages", () => {
     expect(epic(10)?.finished[0]).toEqual({ label: expect.stringMatching(/^[A-Z][a-z]+ \d{1,2}$/), value: expect.any(Number) });
     // Each Next says what it does: start a plan, open Pull requests for what is ready to merge, review the plan, fix the pull request.
     expect(epic(10)?.next).toEqual({ kind: "start", issue: 11, title: "Sign-in page", why: expect.any(String), href: "/issues/11" });
-    expect(epic(20)?.next).toEqual({ kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/pulls" });
+    expect(epic(20)?.next).toEqual({ kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/pulls", button: "Open Pull requests" });
     expect(epic(30)?.next).toEqual({ kind: "review", issue: 32, href: "/issues/32", cardHref: `/inbox#card-${card}` });
     expect(epic(40)?.next).toEqual({ kind: "fix", why: "#42: Conflicts with main", href: "/pulls/42" });
-    expect(epic(70)?.next).toEqual({ kind: "ready", words: "2 pull requests are ready to merge", pull: null, href: "/pulls" });
+    expect(epic(70)?.next).toEqual({ kind: "ready", words: "2 pull requests are ready to merge", pull: null, href: "/pulls", button: "Open Pull requests" });
     // Stuck is drawn only where something is stuck: the pull request that cannot land is its card's Fix, with no chip (#7173).
     expect(data.active.map((one) => one.stuck)).toEqual([null, null, null, null, null]);
     expect(data.legend.map((one) => one.word)).toEqual(["done", "in review", "building", "ready"]);

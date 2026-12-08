@@ -46,11 +46,12 @@ const stuckRow = (number: number, press: StuckRowData["press"], over: Partial<St
   lines: ["Last said it was working", "Releases itself in 8 hours"],
   left: null,
   press,
+  giveBack: null,
   ...over,
 });
 
 const ROWS: StuckRowData[] = [
-  stuckRow(101, { fix: "restart", words: "Restart", path: "/inbox/stalls/101/restart" }),
+  stuckRow(101, { fix: "restart", words: "Restart", path: "/inbox/stalls/101/restart" }, { giveBack: { fix: "give_back", words: "Give back", path: "/inbox/stalls/101/release" } }),
   stuckRow(102, { fix: "give_back", words: "Give back", path: "/inbox/stalls/102/release" }),
   stuckRow(401, { fix: "fix_checks", words: "Fix checks", path: "/pulls/401/fix" }, { key: "pull-401", symbol: "bad", href: "/pulls/401", lines: [] }),
 ];
@@ -78,7 +79,7 @@ const DATA: RoadmapData = {
   },
   active: [
     epic(10, { stuck: { count: 2, words: "2 stuck" } }),
-    epic(20, { next: { kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/pulls" } }),
+    epic(20, { next: { kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/pulls", button: "Open Pull requests" } }),
     epic(30, {
       next: {
         kind: "blocked",
@@ -90,7 +91,7 @@ const DATA: RoadmapData = {
     }),
   ],
   activeTotal: 3,
-  quiet: [epic(50, { title: "Asleep" })],
+  quiet: [epic(50, { title: "Asleep", stuck: { count: 1, words: "1 stuck" } })],
   quietTotal: 1,
   finished: [{ number: 60, title: "Long finished", href: "/issues/60", closed: "3 months ago" }],
   finishedTotal: 1,
@@ -104,7 +105,8 @@ async function opened(at = "/roadmap", said: (path: string) => { status: number;
     "/shell.json": SHELL,
     "/roadmap.json": data,
     "/roadmap.json?all=1": data,
-    "/roadmap.json?epic=10": { ...data, stuck: { ...data.stuck, epic: { number: 10, title: "Epic 10", href: "/issues/10" }, rows: ROWS.slice(0, 2) } },
+    "/roadmap.json?stuck=1": data,
+    "/roadmap.json?stuck=1&epic=10": { ...data, stuck: { ...data.stuck, epic: { number: 10, title: "Epic 10", href: "/issues/10" }, rows: ROWS.slice(0, 2) } },
     "/queue.json": QUEUE,
   };
   const asked = answer(reads, 200, (path) => said(path));
@@ -126,6 +128,12 @@ describe("the Roadmap page (#7181)", () => {
       ["Finished 1", "/roadmap?tab=finished"],
     ]);
     expect(within(tabs).getByRole("link", { name: "Active 3" }).getAttribute("aria-current")).toBe("page");
+    // The tab stays marked with a list open on it, or every epic shown.
+    fireEvent.click(screen.getByRole("link", { name: "See what is stuck" }));
+    await screen.findByRole("region", { name: "Stuck" });
+    expect(within(screen.getByRole("navigation", { name: "Roadmap views" })).getByRole("link", { name: "Active 3" }).getAttribute("aria-current")).toBe("page");
+    fireEvent.click(screen.getByRole("link", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Stuck" })).toBeNull());
     expect(screen.getByText("Ready to merge")).toBeTruthy();
     expect(screen.queryByText("Ready to land")).toBeNull();
     expect(screen.getAllByRole("link", { name: "Open Pull requests" }).map((link) => link.getAttribute("href"))).toEqual(["/pulls", "/pulls"]);
@@ -174,8 +182,9 @@ describe("the Roadmap page (#7181)", () => {
     fireEvent.click(screen.getByRole("link", { name: "See what is stuck" }));
     const list = await screen.findByRole("region", { name: "Stuck" });
     expect(router.state.location.search).toBe("?show=stuck");
-    expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual(["Restart", "Give back", "Fix checks"]);
-    expect(within(list).getAllByRole("button")).toHaveLength(DATA.tiles.stuck.value);
+    // One row per thing the tile counts, each with its fix; a claim's fix that is not a give back has Give back beside it.
+    expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual(["Restart", "Give back", "Give back", "Fix checks"]);
+    expect(list.querySelectorAll(".r.t")).toHaveLength(DATA.tiles.stuck.value);
     expect(within(list).getByRole("link", { name: "Stuck 401" }).getAttribute("href")).toBe("/pulls/401");
     // The claims waiting on usage carry no press.
     expect(within(list).getByRole("link", { name: /Held/ }).getAttribute("href")).toBe("/issues/70");
@@ -185,7 +194,7 @@ describe("the Roadmap page (#7181)", () => {
   it("cuts the Stuck list to an epic, with a way back to everything stuck", async () => {
     await opened("/roadmap?show=stuck&epic=10");
     const list = await screen.findByRole("region", { name: "Stuck" });
-    expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual(["Restart", "Give back"]);
+    expect(within(list).getAllByRole("button").map((button) => button.textContent)).toEqual(["Restart", "Give back", "Give back"]);
     expect(within(list).getByRole("link", { name: /Epic 10/ }).getAttribute("href")).toBe("/issues/10");
     expect(within(list).getByRole("link", { name: "All stuck" }).getAttribute("href")).toBe("/roadmap?show=stuck");
   });
@@ -209,6 +218,8 @@ describe("the Roadmap page (#7181)", () => {
     const idle = await screen.findByRole("region", { name: "Idle" });
     expect(within(idle).getByRole("link", { name: "Asleep" }).getAttribute("href")).toBe("/issues/50");
     expect(within(idle).getByText("Idle 9 days")).toBeTruthy();
+    // Its stuck chip opens the list on this tab, and Close comes back to it.
+    expect(within(idle).getByRole("link", { name: "1 stuck" }).getAttribute("href")).toBe("/roadmap?tab=quiet&show=stuck&epic=50");
     fireEvent.click(within(idle).getByRole("button", { name: "Park #50" }));
     expect(await screen.findByText("Parked #50")).toBeTruthy();
     expect(posts(asked)).toEqual(["POST /roadmap/50/park"]);

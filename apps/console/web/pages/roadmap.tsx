@@ -19,6 +19,7 @@ import {
   type RoadmapData,
   type RoadmapEpic,
   type RoadmapNext,
+  type RoadmapTab,
   type StuckRowData,
 } from "../routes.js";
 
@@ -95,7 +96,7 @@ function NextAction({ next, press, busy }: { next: RoadmapNext; press: Press; bu
         <>
           <span className="rnxw el">{next.words}</span>
           <LinkButton to={next.href} quiet>
-            Open Pull requests
+            {next.button}
           </LinkButton>
         </>
       );
@@ -146,9 +147,9 @@ function NextAction({ next, press, busy }: { next: RoadmapNext; press: Press; bu
 }
 
 /** How much under an epic is stuck: opens the Stuck list on this page, cut to that epic. Its number is that list's row count. */
-const StuckChip = ({ epic }: { epic: RoadmapEpic }) =>
+const StuckChip = ({ epic, tab }: { epic: RoadmapEpic; tab: RoadmapTab }) =>
   epic.stuck ? (
-    <Link to={roadmapHref({ stuck: true, epic: epic.number })} className="chip bad">
+    <Link to={roadmapHref({ tab, stuck: true, epic: epic.number })} className="chip bad">
       {epic.stuck.words}
     </Link>
   ) : null;
@@ -176,7 +177,7 @@ function EpicCard({ epic, press, busy }: { epic: RoadmapEpic; press: Press; busy
           </span>
         ) : null}
         {epic.pulls ? <span className="chip">{epic.pulls}</span> : null}
-        <StuckChip epic={epic} />
+        <StuckChip epic={epic} tab="active" />
       </div>
       <div className="rnx">
         <span className="lb">Next</span>
@@ -198,7 +199,7 @@ function QuietRow({ epic, word, owner, press, busy }: { epic: RoadmapEpic; word:
         <span className="qm">
           <SegmentBar bar={epic.bar} thin />
           <span className="fa nw">{epic.idle}</span>
-          <StuckChip epic={epic} />
+          <StuckChip epic={epic} tab="quiet" />
         </span>
         <span className="rnx qn">
           <NextAction next={epic.next} press={press} busy={busy} />
@@ -243,16 +244,20 @@ function StuckRow({ row, press, busy }: { row: StuckRowData; press: Press; busy:
           Sending…
         </span>
       ) : (
-        <Button quiet label={`${row.press.words}: #${row.number}`} disabled={busy !== null} onPress={() => press(row.key, row.press.path, {}, `Not done on #${row.number}.`)}>
-          {row.press.words}
-        </Button>
+        <span className="sra">
+          {[row.press, ...(row.giveBack ? [row.giveBack] : [])].map((one) => (
+            <Button key={one.fix} quiet label={`${one.words}: #${row.number}`} disabled={busy !== null} onPress={() => press(row.key, one.path, {}, `Not done on #${row.number}.`)}>
+              {one.words}
+            </Button>
+          ))}
+        </span>
       )}
     </div>
   );
 }
 
 /** The Stuck list (#7181): every stuck row, the same rows as the Stuck tile counts, then the claims waiting on usage, which carry no press. */
-function StuckList({ data, close, press, busy }: { data: RoadmapData; close: string; press: Press; busy: string | null }) {
+function StuckList({ data, tab, close, press, busy }: { data: RoadmapData; tab: RoadmapTab; close: string; press: Press; busy: string | null }) {
   const { stuck } = data;
   return (
     <section className="st" id="stuck" aria-label={stuck.title}>
@@ -271,7 +276,7 @@ function StuckList({ data, close, press, busy }: { data: RoadmapData; close: str
         </span>
         <span className="n">{stuck.rows.length}</span>
         <span className="fx" />
-        {stuck.epic ? <Link to={roadmapHref({ stuck: true })}>All stuck</Link> : null}
+        {stuck.epic ? <Link to={roadmapHref({ tab, stuck: true })}>All stuck</Link> : null}
         <Link to={close} className="cls">
           Close
         </Link>
@@ -389,7 +394,7 @@ export function RoadmapPage() {
     })();
   };
 
-  const tabs = data?.tabs.map((one) => ({ label: `${one.word} ${one.count}`, to: roadmapHref({ tab: one.tab }) })) ?? [];
+  const tabs = data?.tabs.map((one) => ({ label: `${one.word} ${one.count}`, to: roadmapHref({ tab: one.tab }), current: one.tab === tab })) ?? [];
   const showAll = (shown: number, total: number) =>
     total > shown && !all ? (
       <Link to={roadmapHref({ tab, all: true })} className="tail">
@@ -423,7 +428,7 @@ export function RoadmapPage() {
         ) : null}
         {data && data.copied ? (
           <>
-            {showStuck ? <StuckList data={data} close={here} press={press} busy={busy} /> : null}
+            {showStuck ? <StuckList data={data} tab={tab} close={here} press={press} busy={busy} /> : null}
             {tab === "active" ? (
               <>
                 <Tiles data={data} stuckHref={roadmapHref({ tab, all, stuck: true })} />

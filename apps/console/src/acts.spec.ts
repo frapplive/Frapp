@@ -476,7 +476,11 @@ describe("Park on the Roadmap (#7068, #7181)", () => {
     const github = fakeGithub(items);
     const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
     const member = { id: 777, login: "octo-member" };
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, member], copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    // Reads kept as in production: the owner's answer, read first, is never handed to anyone else.
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, member], keptMs: 60_000, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    const owner = running.browser();
+    await owner.signIn(OWNER);
+    expect(((await (await owner.get("/roadmap.json")).json()) as RoadmapData).owner).toBe(true);
     const browser = running.browser();
     await browser.signIn(member);
     const read = (await (await browser.get("/roadmap.json")).json()) as RoadmapData;
@@ -484,6 +488,7 @@ describe("Park on the Roadmap (#7068, #7181)", () => {
     const refused = await browser.post("/roadmap/50/park", { csrf: await browser.csrf() }, { Origin: running.origin, Accept: "application/json" });
     expect([refused.status, await refused.json()]).toEqual([403, { problem: "Only the owner parks an epic." }]);
     expect(github.sent).toEqual([]);
+    expect(((await (await owner.get("/roadmap.json")).json()) as RoadmapData).owner).toBe(true);
   });
 });
 

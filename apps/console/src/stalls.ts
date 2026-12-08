@@ -329,7 +329,7 @@ export async function stuckRows(db: Db, under: ReadonlySet<number> | null = null
 
 /** One row of the Stuck list: a claim whose agent went silent, or a pull request nobody is fixing. Each carries its fix. */
 export type StuckItem =
-  | (StuckRow & { kind: "claim"; fix: StuckFix; /** The pull request its fix is pressed on (its own, named or closing it); null when it has none. */ fixPull: number | null })
+  | (StuckRow & { kind: "claim"; fix: StuckFix; /** Its own open pull request (the one its flag names, or one closing it): where its fix is pressed. Null when it has none open. */ fixPull: number | null })
   | { kind: "pull"; number: number; title: string; closes: readonly number[]; why: string; changedAt: Date; fix: StuckFix };
 
 /**
@@ -385,7 +385,7 @@ async function readStuckNow(db: Db, now: Date, read?: PullBoard): Promise<StuckI
       const hold = { claimed: true, excluded: false, waitsOn: null, lastActivityAt: claim.lastActivityAt };
       const pull = ownPull(claim);
       const fix = stuckOf({ agent: hold, flagHours: 0, startable: startable(claim.number), pull }, now)?.fix;
-      return { ...claim, kind: "claim", fix: fix ?? "give_back", fixPull: pull?.number ?? claim.pull };
+      return { ...claim, kind: "claim", fix: fix ?? "give_back", fixPull: pull?.number ?? null };
     }),
     ...broken.sort((a, b) => (a.kind === "pull" && b.kind === "pull" ? a.changedAt.getTime() - b.changedAt.getTime() : 0) || a.number - b.number),
   ];

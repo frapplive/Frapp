@@ -2,8 +2,8 @@
  * The Roadmap's routes (#7181): its JSON read for the React page
  * (web/pages/roadmap.tsx), Park on an idle epic, and Restart on a stuck claim.
  * The Stuck list is part of the Roadmap now, so the old Stuck page's address
- * lands there. Every word the page shows is written here, so no state word is
- * typed in the browser. Every route needs a signed-in person, and a write
+ * lands there. Every state word, count and reason the page shows is written
+ * here, so none is typed in the browser. Every route needs a signed-in person, and a write
  * checks the form's token first.
  */
 
@@ -23,7 +23,7 @@ import type { Session } from "../sessions.js";
 import { outOfUsageNow, releaseOne, stuckNow, underEpic, type OutOfUsage, type StuckItem } from "../stalls.js";
 import { NotStarted, notStartable } from "../starts.js";
 import { copyRead, hrefOf, item as readItem } from "../work.js";
-import { epicIn, INBOX_PATH, QUEUE_PATH, ROADMAP_PATH, roadmapHref, roadmapRead, type Read, type RoadmapAnswer, type RoadmapData, type RoadmapEpic, type RoadmapNext, type RoadmapTab, type StuckRowData } from "../../web/routes.js";
+import { epicIn, INBOX_PATH, QUEUE_PATH, ROADMAP_PATH, roadmapHref, roadmapRead, type Read, type RoadmapAnswer, type RoadmapData, type RoadmapEpic, type RoadmapNext, type RoadmapTab, type StuckPress, type StuckRowData } from "../../web/routes.js";
 import { NOTICES } from "./notice.js";
 import { ago, count, STALLS_PATH } from "./pages.js";
 
@@ -73,6 +73,10 @@ const idleWords = (since: Date, now: Date) => {
   return days <= 0 ? "Idle today" : `Idle ${count(days)} ${days === 1 ? "day" : "days"}`;
 };
 
+/** Where what is ready to merge is listed, and the words of the button that opens it: the tile's and every Next row's. */
+const PULLS_PATH = "/pulls";
+const OPEN_PULLS = "Open Pull requests";
+
 const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
 
 /** The Next row: the one thing to do next on an epic, with its words. */
@@ -81,8 +85,8 @@ export function nextOf(next: NextStep): RoadmapNext {
     case "queue": {
       const one = next.pulls.length === 1 ? (next.pulls[0] as number) : null;
       return one !== null
-        ? { kind: "ready", words: `#${one} is ready to merge`, pull: one, href: "/pulls" }
-        : { kind: "ready", words: `${count(next.pulls.length)} pull requests are ready to merge`, pull: null, href: "/pulls" };
+        ? { kind: "ready", words: `#${one} is ready to merge`, pull: one, href: PULLS_PATH, button: OPEN_PULLS }
+        : { kind: "ready", words: `${count(next.pulls.length)} pull requests are ready to merge`, pull: null, href: PULLS_PATH, button: OPEN_PULLS };
     }
     case "review":
       return { kind: "review", issue: next.issue, href: hrefOf({ isPull: false, number: next.issue }), cardHref: `${INBOX_PATH}${next.card !== null ? `#card-${next.card}` : ""}` };
@@ -138,12 +142,18 @@ const STATE_SAID: Record<string, string> = {
   limit_hit: "Last said its account reached a usage limit",
 };
 
-/** The press that unsticks a row: a fix on its pull request, a fresh plan, or giving the claim back. */
-function pressOf(item: StuckItem): StuckRowData["press"] {
+const giveBackOf = (number: number): StuckPress => ({ fix: "give_back", words: FIX_WORD.give_back, path: `${STALLS_PATH}/${number}/release` });
+
+/**
+ * The press that unsticks a row: a fix on its pull request, a fresh plan, or giving the claim back. A claim with a
+ * pull request of its own still open is never restarted: a fresh plan beside open work would compete with it, so it is
+ * given back for whoever picks it up to carry on from that pull request.
+ */
+function pressOf(item: StuckItem): StuckPress {
   const pull = item.kind === "pull" ? item.number : item.fixPull;
   if ((item.fix === "fix_conflicts" || item.fix === "fix_checks") && pull !== null) return { fix: item.fix, words: FIX_WORD[item.fix], path: `/pulls/${pull}/fix` };
-  if (item.fix === "restart") return { fix: "restart", words: FIX_WORD.restart, path: `${STALLS_PATH}/${item.number}/restart` };
-  return { fix: "give_back", words: FIX_WORD.give_back, path: `${STALLS_PATH}/${item.number}/release` };
+  if (item.fix === "restart" && item.kind === "claim" && item.fixPull === null) return { fix: "restart", words: FIX_WORD.restart, path: `${STALLS_PATH}/${item.number}/restart` };
+  return giveBackOf(item.number);
 }
 
 /** One stuck row, as the Stuck list draws it. */
@@ -161,6 +171,7 @@ export function stuckRowOf(item: StuckItem, now: Date): StuckRowData {
       lines: [],
       left: null,
       press,
+      giveBack: null,
     };
   }
   const said = item.said ? `“${item.said}”` : (STATE_SAID[item.state ?? ""] ?? "");
@@ -175,6 +186,7 @@ export function stuckRowOf(item: StuckItem, now: Date): StuckRowData {
     lines: [...(said ? [said] : []), releaseWords(item, now)],
     left: item.pull !== null ? { words: `Pull request #${item.pull}`, href: hrefOf({ isPull: true, number: item.pull }) } : item.branch ? { words: item.branch, href: null } : null,
     press,
+    giveBack: press.fix === "give_back" ? null : giveBackOf(item.number),
   };
 }
 
@@ -204,7 +216,7 @@ export function roadmapData(
     tiles: {
       moving: { value: t.moving, word: "Epics moving", trend: t.movingDays.map((day) => ({ label: dayLabel(day.day), value: day.value })) },
       agents: { value: t.agents.length, word: "Agents on them", names: [...new Set(t.agents)] },
-      ready: { value: t.ready.length, word: "Ready to merge", href: "/pulls", button: "Open Pull requests" },
+      ready: { value: t.ready.length, word: "Ready to merge", href: PULLS_PATH, button: OPEN_PULLS },
       // "See", not "Fix": the list says each row's own fix.
       stuck: { value: t.stuck, word: START_WORD.stuck, button: "See what is stuck" },
     },
@@ -236,24 +248,38 @@ export function roadmapData(
 
 // ── Routes ───────────────────────────────────────────────────────────────────
 
+/** What a `/roadmap.json` address asks for: every epic or the first of each tab, the Stuck list, and the epic it is cut to. */
+interface RoadmapAsk {
+  all: boolean;
+  stuck: boolean;
+  epic: number | null;
+}
+
+const askOf = (query: URLSearchParams): RoadmapAsk => {
+  const stuck = query.get("stuck") === "1";
+  return { all: query.get("all") === "1", stuck, epic: stuck ? epicIn(query.get("epic")) : null };
+};
+
 const PARKING = /^\/roadmap\/(\d{1,9})\/park$/;
 const RESTARTING = /^\/inbox\/stalls\/(\d{1,9})\/restart$/;
 
 export function createRoadmapRoutes(host: RoadmapHost) {
   const { config, db, now, json } = host;
 
-  /** `GET /roadmap.json`: the map, the Stuck list (cut to an epic when asked), and the claims that wait on usage. */
-  const readRoadmap = async (url: URL, owner: boolean): Promise<RoadmapData> => {
+  /**
+   * `GET /roadmap.json`: the map, and while the Stuck list is open (`stuck=1`) its rows, cut to an epic when asked, and
+   * the claims that wait on usage. With the list closed the tile and chips count what is stuck from the saved rows
+   * (roadmap.ts), and the list's own read, the costly one, is not made.
+   */
+  const readRoadmap = async ({ all, stuck, epic }: RoadmapAsk, owner: boolean): Promise<RoadmapData> => {
     const moment = now();
-    const all = url.searchParams.get("all") === "1";
-    const epic = epicIn(url.searchParams.get("epic"));
     const [map, read, under, named] = await Promise.all([
       roadmap(db, moment, { all, ...(host.saved ? { saved: host.saved } : {}) }),
       copyRead(db),
       epic === null ? null : underEpic(db, epic),
       epic === null ? null : db.query<{ title: string }>("select title from console.github_items where number = $1 and not is_pull", [epic]),
     ]);
-    const [rows, usage] = await Promise.all([stuckNow(db, moment, under), outOfUsageNow(db, moment, under)]);
+    const [rows, usage] = stuck ? await Promise.all([stuckNow(db, moment, under), outOfUsageNow(db, moment, under)]) : [[], []];
     return roadmapData(map, read, { rows, usage, epic: epic === null ? null : { number: epic, title: named?.rows[0]?.title ?? null } }, owner, moment);
   };
 
@@ -307,7 +333,8 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       return json(response, 200, { href: `${QUEUE_PATH}?row=${placed.row}` } satisfies RoadmapAnswer);
     } catch (error) {
       if (!(error instanceof NotStarted)) throw error;
-      return json(response, error.failed ? 502 : 409, { problem: `#${number} was given back, but its new plan did not start: ${error.message}` } satisfies RoadmapAnswer);
+      // The claim was given back, which is announced only for an answer under 400: so this one is 200, and says the rest.
+      return json(response, 200, { notice: `#${number} was given back, but its new plan did not start: ${error.message}` } satisfies RoadmapAnswer);
     }
   };
 
@@ -317,8 +344,14 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       const posting = request.method === "POST";
       if (path === `${ROADMAP_PATH}.json` && !posting) {
         const owner = personFor(config, session).owner;
+        // The address read once, so the answer and the key it is kept under can never name two different views.
+        const ask = askOf(url.searchParams);
+        const page = new URLSearchParams();
+        if (ask.all) page.set("all", "1");
+        if (ask.stuck) page.set("show", "stuck");
+        if (ask.epic !== null) page.set("epic", String(ask.epic));
         // Park shows for the owner only, so the owner's answer is kept apart from everyone else's.
-        await host.keptJson(request, response, roadmapRead(new URLSearchParams({ ...Object.fromEntries(url.searchParams), show: "stuck" })), owner ? "owner" : "anyone", () => readRoadmap(url, owner));
+        await host.keptJson(request, response, roadmapRead(page), owner ? "owner" : "anyone", () => readRoadmap(ask, owner));
         return true;
       }
       // The Stuck page is a list on the Roadmap now: an old link, or the sidebar's, lands on it.

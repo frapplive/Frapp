@@ -153,9 +153,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-/** Park on a quiet epic's Roadmap row (#7068). */
-
-/** The addresses `work()` answers: Issues, Roadmap, Pull requests, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
+/** The addresses `work()` answers: Issues, Pull requests, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
 const WORK_PATH = /^\/(?:issues|pulls|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
 
 /**

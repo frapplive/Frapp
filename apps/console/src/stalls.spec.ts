@@ -557,7 +557,8 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
   }
 
   /** The Roadmap's read, as the React page reads it. */
-  const roadmapJson = async (browser: { get(path: string): Promise<Response> }, query = "") => (await (await browser.get(`/roadmap.json${query}`)).json()) as RoadmapData;
+  /** The Stuck list is read only while it is open: `stuck=1`, as the page asks at `?show=stuck`. */
+  const roadmapJson = async (browser: { get(path: string): Promise<Response> }, query = "") => (await (await browser.get(`/roadmap.json?stuck=1${query.replace(/^\?/, "&")}`)).json()) as RoadmapData;
   const numbersOf = (data: RoadmapData) => data.stuck.rows.map((row) => row.number);
   /** A press as the Roadmap sends it: the session's token, asking for JSON. */
   const pressJson = async (browser: { post(path: string, form: Record<string, string>, headers?: Record<string, string>): Promise<Response>; csrf(): Promise<string> }, path: string) => {
@@ -579,6 +580,9 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     expect(map.quiet.find((epic) => epic.number === 200)?.stuck).toBe(1);
 
     const { browser } = await browserOn(db, items);
+    // With the list closed, the tile still counts from the saved rows and the list itself is not read.
+    const closed = (await (await browser.get("/roadmap.json")).json()) as RoadmapData;
+    expect([closed.tiles.stuck.value, closed.stuck.rows, closed.stuck.usage]).toEqual([4, [], []]);
     const all = await roadmapJson(browser, "?all=1");
     expect([all.tiles.stuck.value, all.tiles.stuck.word, all.tiles.stuck.button]).toEqual([4, "Stuck", "See what is stuck"]);
     expect(all.stuck.rows).toHaveLength(all.tiles.stuck.value);
@@ -653,7 +657,14 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     const claim = data.stuck.rows.find((one) => one.key === "stall-101");
     expect(claim?.detail).toBe("#101 · Account A · No activity for 4 hours");
     expect(claim?.press).toEqual({ fix: "restart", words: "Restart", path: "/inbox/stalls/101/restart" });
-    expect(data.stuck.rows.find((one) => one.key === "stall-300")?.press).toEqual({ fix: "fix_checks", words: "Fix checks", path: "/pulls/405/fix" });
+    // Its fix can be refused (a pull request nobody here can fix, a fix already under way), so Give back is always beside it.
+    expect(claim?.giveBack).toEqual({ fix: "give_back", words: "Give back", path: "/inbox/stalls/101/release" });
+    const own = data.stuck.rows.find((one) => one.key === "stall-300");
+    expect([own?.press, own?.giveBack]).toEqual([
+      { fix: "fix_checks", words: "Fix checks", path: "/pulls/405/fix" },
+      { fix: "give_back", words: "Give back", path: "/inbox/stalls/300/release" },
+    ]);
+    expect(row?.giveBack).toBeNull();
     expect(numbersOf(await roadmapJson(browser, "?epic=100")).sort()).toEqual([101, 111, 401]);
     expect(numbersOf(data)).not.toContain(405);
     // The tools say the same fix for the same thing, whichever is asked.
@@ -667,7 +678,12 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     // A claim no agent can be started on any more (parked since it was flagged) is given back, not restarted.
     await db.query(`update console.github_items set labels = labels || '[{"name": "parked", "color": ""}]'::jsonb where number = 111`);
     expect((await stuckNow(db, after(4))).find((item) => item.number === 111)?.fix).toBe("give_back");
-    expect((await roadmapJson(browser)).stuck.rows.find((one) => one.number === 111)?.press).toEqual({ fix: "give_back", words: "Give back", path: "/inbox/stalls/111/release" });
+    const parked = (await roadmapJson(browser)).stuck.rows.find((one) => one.number === 111);
+    expect([parked?.press, parked?.giveBack]).toEqual([{ fix: "give_back", words: "Give back", path: "/inbox/stalls/111/release" }, null]);
+    // A claim whose own pull request is open and needs no job is not restarted beside it: it is given back.
+    await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 405");
+    const green = (await roadmapJson(browser)).stuck.rows.find((one) => one.number === 300);
+    expect(green?.press).toEqual({ fix: "give_back", words: "Give back", path: "/inbox/stalls/300/release" });
   });
 
   it("says so when nothing is stuck", async () => {

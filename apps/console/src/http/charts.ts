@@ -25,12 +25,6 @@ export const CHART_STYLES = `
 .lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mut)}
 .lg span{display:inline-flex;align-items:center;gap:6px}
 .lg i,.sw{display:inline-block;width:9px;height:9px;border-radius:3px;flex:none}
-.tl{display:flex;flex-direction:column;gap:2px;min-width:0;padding:12px 14px}
-.tl .v{font-size:28px;line-height:34px;font-weight:700;color:#f5f5f5;font-variant-numeric:tabular-nums}
-.tl .w{color:var(--mut);font-size:13px}
-.tl .dl{font-size:12px;font-weight:600;color:var(--mut)}
-.tl .dl.up{color:var(--ok)}.tl .dl.dn{color:var(--bad)}
-.tl svg{width:100%;height:24px;stroke:none;margin-top:4px}
 .va .mtr{margin-top:6px}
 .mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mtr svg{display:block;width:100%;height:6px;stroke:none}
@@ -79,36 +73,6 @@ function factOf(rows: readonly DayValue[], word: string): string {
   const sum = total(rows);
   if (!sum) return `No ${word} over ${rows.length} days`;
   return `${plain(sum)} ${word} over ${rows.length} days; most on ${peak(rows)}`;
-}
-
-/** The points of a line over days, inside a `wide` by `high` box. */
-function linePoints(rows: readonly DayValue[], top: number, wide: number, high: number): string {
-  const step = wide / Math.max(1, rows.length);
-  return rows.map((row, index) => `${((index + 0.5) * step).toFixed(2)},${(high - (Math.max(0, row.value) / top) * high).toFixed(2)}`).join(" ");
-}
-
-/** "+3", "−2" or "No change" against the period before, with its direction for colour; nothing when there was no period before to compare. */
-function deltaChip(delta: number, better: "up" | "down"): string {
-  if (!delta) return `<span class="dl">No change</span>`;
-  const good = (delta > 0) === (better === "up");
-  return `<span class="dl ${good ? "up" : "dn"}">${delta > 0 ? "+" : "−"}${plain(Math.abs(delta))} vs before</span>`;
-}
-
-/**
- * One number, its word, its change against the period before, and a small
- * line of its days. `better` says which way is good, for the change's colour.
- */
-export function statTile({ value, word, delta, better = "up", trend }: { value: string; word: string; delta?: number | null; better?: "up" | "down"; trend?: readonly number[] }): string {
-  const line =
-    trend && trend.length > 1 && trend.some((one) => one > 0)
-      ? `<svg viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><polyline class="ln" fill="none" stroke="var(--acc-solid)" stroke-width="1.5" vector-effect="non-scaling-stroke" points="${linePoints(
-          trend.map((one, index) => ({ day: String(index), value: one })),
-          niceTop(Math.max(...trend)),
-          100,
-          22,
-        )}"/></svg>`
-      : "";
-  return `<div class="tl"><span class="v">${escapeHtml(value)}</span><span class="w">${escapeHtml(word)}</span>${delta === undefined || delta === null ? "" : deltaChip(delta, better)}${line}</div>`;
 }
 
 /** How much of a limit is used, as a bar from zero to the limit, gold until it is reached. `said` is the words a screen reader hears. */
