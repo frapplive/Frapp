@@ -1,5 +1,6 @@
 import {
   POINTS_ADJUSTMENT_MAX,
+  eventDatesProblem,
   TASK_SUBTASK_TITLE_MAX_LENGTH,
   TASK_SUBTASKS_MAX,
 } from '@repo/validation';
@@ -256,16 +257,35 @@ type EventArgsInput = z.infer<typeof EventArgs>;
  * Why an event can't be proposed as asked (#6099), for the model to say,
  * or null. Said before anything is looked up, in words written here.
  */
-export function eventShapeRefusal(args: EventArgsInput): string | null {
+export function eventShapeRefusal(
+  args: EventArgsInput,
+  cardShapes = true,
+): string | null {
   const timing = args.timing ?? 'timed';
+  if (
+    !cardShapes &&
+    (timing !== 'timed' || args.tentative || args.calendar_only)
+  ) {
+    // A build from before #6099 would draw the event's stored midnights as
+    // its times, and its Edit would make a timed event of them.
+    return "No card was made: this member's app can only show an event with a start time. Make a card only for an event whose start time the member or source gave, leaving out tentative and calendar_only, and tell the member in one sentence that updating the app lets Frapp add all-day, time TBD, tentative and calendar-only events.";
+  }
   if (timing === 'timed' && !args.start_time) {
     return 'No card was made: a timed event needs start_time. If the member or source gives no time, call again with timing all_day (no time at all) or time_tbd (a time still to be set). Never invent a time.';
   }
   if (timing !== 'timed' && args.repeats) {
     return 'No card was made: only a timed event can repeat. Make one card for each day, or call again with a start_time and repeats.';
   }
-  if (args.end_date && timing === 'all_day' && args.end_date < args.date) {
-    return 'No card was made: end_date is before date. Call again with the last day on or after the first.';
+  if (timing !== 'timed') {
+    // The event route's own rule, in its own words (#6098).
+    const problem = eventDatesProblem(
+      timing,
+      args.date,
+      timing === 'all_day' ? (args.end_date ?? null) : null,
+    );
+    if (problem) {
+      return `No card was made: ${problem} Call again with dates that fit, or ask the member in one sentence.`;
+    }
   }
   if (args.calendar_only && args.invite) {
     const invite = args.invite;
@@ -345,7 +365,7 @@ interface Front<Args> {
    * holds, said before anything is looked up, or null to go on. In words
    * written here, never what the model sent.
    */
-  refuse?: (args: Args) => string | null;
+  refuse?: (args: Args, context: AgentToolContext) => string | null;
 }
 
 function front<Args>(shape: Front<Args>): Front<unknown> {
@@ -432,7 +452,8 @@ const FRONTS: Readonly<Record<string, Front<unknown>>> = {
         : null,
       event_type: args.event_type ?? null,
     }),
-    refuse: (args) => eventShapeRefusal(args),
+    refuse: (args, context) =>
+      eventShapeRefusal(args, context.cardShapes === true),
   }),
 };
 
@@ -533,7 +554,7 @@ class ActProposeTool implements AgentProposeTool {
     args: unknown,
     context: AgentToolContext,
   ): Promise<AgentProposeResult> {
-    const refused = this.refuse?.(args) ?? null;
+    const refused = this.refuse?.(args, context) ?? null;
     if (refused !== null) {
       return { chapterId: context.chapterId, card: null, note: refused };
     }

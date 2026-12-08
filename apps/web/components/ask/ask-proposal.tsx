@@ -1051,6 +1051,23 @@ function ActCard({
         : null,
     [event, templatePoints],
   );
+  // A dated proposal opens the form on its days (#6099). One object per
+  // proposal: the form fills again when it changes.
+  const eventDated = useMemo(
+    () =>
+      event && event.timing && event.timing !== "timed" && event.start_date
+        ? {
+            timing: event.timing,
+            startDate: event.start_date,
+            endDate:
+              event.end_date && event.end_date !== event.start_date
+                ? event.end_date
+                : "",
+            tentative: event.is_tentative === true,
+          }
+        : null,
+    [event],
+  );
   const shownAmount = useMemo(() => {
     if (!points || !editing) return points?.amount ?? 0;
     const read = actPointsEdits(points, amount, "-");
@@ -1338,20 +1355,7 @@ function ActCard({
         initialStartAt={isoToLocalInput(event.start_time)}
         initialEndAt={isoToLocalInput(event.end_time)}
         initialRepeatRule={event.recurrence_rule}
-        // A dated proposal opens on its days (#6099).
-        initialDated={
-          event.timing && event.timing !== "timed" && event.start_date
-            ? {
-                timing: event.timing,
-                startDate: event.start_date,
-                endDate:
-                  event.end_date && event.end_date !== event.start_date
-                    ? event.end_date
-                    : "",
-                tentative: event.is_tentative === true,
-              }
-            : null
-        }
+        initialDated={eventDated}
         initialTentative={event.is_tentative === true}
         keptDraft={`ask-event:${suggestion.id}`}
         onCreated={recordMadeEvent}

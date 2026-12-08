@@ -1339,6 +1339,52 @@ describe('CreateEventActTool: who it invites (#5853)', () => {
       ...overrides,
     });
 
+  const infoOnly = {
+    timing: 'all_day' as const,
+    end_date: null,
+    tentative: false,
+    calendar_only: true,
+  };
+
+  it('keeps a calendar-only card so when it leaves a role out (#6099)', async () => {
+    const draft = await build().draft(
+      reception({
+        start_time: null,
+        end_time: null,
+        event_shape: infoOnly,
+        ...inviting({ not_invited: ['Actives'], everyone_else: 'optional' }),
+      }),
+      officer,
+    );
+    expect(draft).toMatchObject({
+      payload: {
+        calendar_only: true,
+        attendance: {
+          calendarOnly: true,
+          everyone: 'optional',
+          roles: { [MEMBER]: 'not_invited' },
+        },
+        attendance_line:
+          'Actives not invited, everyone else on the calendar only',
+      },
+    });
+  });
+
+  it("keeps a calendar-only card so for a member who can't set requirements (#6099)", async () => {
+    const draft = await build().draft(
+      reception({ start_time: null, end_time: null, event_shape: infoOnly }),
+      toolContext(['events:create']),
+    );
+    expect(draft).toMatchObject({
+      payload: {
+        calendar_only: true,
+        point_value: 0,
+        attendance: { calendarOnly: true, everyone: 'optional' },
+        attendance_line: 'On the calendar only for everyone',
+      },
+    });
+  });
+
   it('invites a tier by name and nobody else, and says so on the card', async () => {
     const draft = await build().draft(
       reception({
@@ -1928,6 +1974,7 @@ describe('event shapes Ask proposes (#6099)', () => {
       userId: OFFICER,
       now: NOW,
       timeZone: ZONE,
+      cardShapes: true,
     } as AgentToolContext;
     for (const call of calls) {
       await front.propose(front.input.parse(call), context);

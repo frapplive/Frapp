@@ -33,8 +33,18 @@ import {
 /** Model calls in one turn, the one that writes the answer included. */
 export const AGENT_MAX_ROUNDS = 6;
 
-/** Tool calls in one turn, across its rounds. */
+/**
+ * Reads in one turn, across its rounds. Propose calls are not among them
+ * (#6099): a message listing ten dates is one read and ten cards, and a
+ * card must never be lost to the reads before it.
+ */
 export const AGENT_MAX_CALLS = 10;
+
+/**
+ * Propose calls a turn may make past its `maxCards`, for a call sent back
+ * (a detail missing, a name that could be two members) and made again.
+ */
+export const AGENT_PROPOSE_SLACK = 2;
 
 /**
  * How long a turn may keep reading before it must answer. A read still
@@ -236,7 +246,8 @@ interface RanCall {
  *   asker, who decides (C3, C5 and C8 as changed 2026-11-13). A turn comes
  *   with at most `maxCards`, made one at a time.
  * - **Bounded.** {@link AGENT_MAX_ROUNDS} model calls, {@link AGENT_MAX_CALLS}
- *   tool calls, a size cap on every result, and a read budget that no read
+ *   reads, `maxCards` plus {@link AGENT_PROPOSE_SLACK} propose calls, a size
+ *   cap on every result, and a read budget that no read
  *   is waited for past. When one is spent the tools are taken away and the
  *   model answers with what it has.
  * - **Every round is metered.** The gateway admits each round against the
@@ -277,7 +288,12 @@ export class AgentLoopService {
     // Propose calls run one after another, across rounds, in the order the
     // model made them: each saves a row, and the limit is on how many.
     let proposing: Promise<unknown> = Promise.resolve();
+    // Every call, numbered as announced; reads and propose calls are each
+    // bounded on their own (#6099).
     let callsRun = 0;
+    let readsRun = 0;
+    let proposalsRun = 0;
+    const maxProposals = maxCards + AGENT_PROPOSE_SLACK;
     let limit: AgentStop | null = null;
 
     const outcome = (
@@ -376,10 +392,19 @@ export class AgentLoopService {
       const announcedNames: (string | null)[] = [];
       for (const call of result.toolCalls) {
         const tool = offered.get(call.name);
-        if (callsRun >= limits.calls) {
+        const proposes = tool?.effect === 'propose';
+        if (
+          proposes ? proposalsRun >= maxProposals : readsRun >= limits.calls
+        ) {
           pending.push(
             Promise.resolve(
-              notRun(call, 'over_limit', 'The limit on reads was reached.'),
+              notRun(
+                call,
+                'over_limit',
+                proposes
+                  ? 'The limit on cards was reached.'
+                  : 'The limit on reads was reached.',
+              ),
             ),
           );
           announced.push(null);
@@ -387,6 +412,8 @@ export class AgentLoopService {
           continue;
         }
         callsRun += 1;
+        if (proposes) proposalsRun += 1;
+        else readsRun += 1;
         announced.push(tool?.effect === 'read' ? callsRun : null);
         announcedNames.push(tool?.name ?? null);
         if (tool) {
@@ -526,8 +553,9 @@ export class AgentLoopService {
         })),
       });
 
-      if (callsRun >= limits.calls) limit = 'call_limit';
-      else if (clock() - startedAt >= limits.readBudgetMs) {
+      if (readsRun >= limits.calls || proposalsRun >= maxProposals) {
+        limit = 'call_limit';
+      } else if (clock() - startedAt >= limits.readBudgetMs) {
         limit = 'time_limit';
       }
     }

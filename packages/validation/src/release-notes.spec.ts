@@ -79,8 +79,10 @@ describe("RELEASE_NOTES", () => {
 
   it("leaves the place out of a web or phone line, which its heading says", () => {
     for (const note of RELEASE_NOTES) {
-      for (const line of note.web ?? []) expect(line).not.toMatch(/^on the web\b/i);
-      for (const line of note.phone ?? []) expect(line).not.toMatch(/^on your phone\b/i);
+      for (const line of note.web ?? [])
+        expect(line).not.toMatch(/^on the web\b/i);
+      for (const line of note.phone ?? [])
+        expect(line).not.toMatch(/^on your phone\b/i);
     }
   });
 
@@ -98,10 +100,20 @@ describe("RELEASE_NOTES", () => {
 
 describe("releaseNoteLineProblem", () => {
   it("passes a plain member sentence, with or without a trailing newline", () => {
-    expect(releaseNoteLineProblem("Polls can allow more than one choice.")).toBeNull();
-    expect(releaseNoteLineProblem("Shift+F10 opens a channel's menu on the Galaxy S10.")).toBeNull();
-    expect(releaseNoteLineProblem("Tag a post class05 or 2026s12 and it stays put.")).toBeNull();
-    expect(releaseNoteLineProblem("Polls can allow more than one choice.\n")).toBeNull();
+    expect(
+      releaseNoteLineProblem("Polls can allow more than one choice."),
+    ).toBeNull();
+    expect(
+      releaseNoteLineProblem(
+        "Shift+F10 opens a channel's menu on the Galaxy S10.",
+      ),
+    ).toBeNull();
+    expect(
+      releaseNoteLineProblem("Tag a post class05 or 2026s12 and it stays put."),
+    ).toBeNull();
+    expect(
+      releaseNoteLineProblem("Polls can allow more than one choice.\n"),
+    ).toBeNull();
   });
 
   it("names what's wrong", () => {
@@ -199,7 +211,12 @@ describe("releaseNoteGroups", () => {
 
   it("subheads Web and Mobile, leaving out empty places", () => {
     expect(
-      releaseNoteGroups({ date: "2026-11-12", title: "t", changes: [], phone: ["P."] }),
+      releaseNoteGroups({
+        date: "2026-11-12",
+        title: "t",
+        changes: [],
+        phone: ["P."],
+      }),
     ).toEqual([{ place: "phone", label: "Mobile", lines: ["P."] }]);
     expect(
       releaseNoteGroups({
@@ -213,36 +230,68 @@ describe("releaseNoteGroups", () => {
 });
 
 describe("releaseNoteVersion", () => {
-  const note = { date: "2026-11-09", title: "A title", changes: ["One.", "Two."] };
+  const note = {
+    date: "2026-11-09",
+    title: "A title",
+    changes: ["One.", "Two."],
+  };
 
   it("is the date and the number of lines", () => {
     expect(releaseNoteVersion(note)).toBe("2026-11-09#2");
   });
 
   it("counts the web and phone lines too, so moving a line between places isn't news", () => {
-    expect(releaseNoteVersion({ ...note, web: ["Three."], phone: ["Four."] })).toBe("2026-11-09#4");
-    expect(releaseNoteVersion({ ...note, changes: ["One."], web: ["Two."] })).toBe("2026-11-09#2");
+    expect(
+      releaseNoteVersion({ ...note, web: ["Three."], phone: ["Four."] }),
+    ).toBe("2026-11-09#4");
+    expect(
+      releaseNoteVersion({ ...note, changes: ["One."], web: ["Two."] }),
+    ).toBe("2026-11-09#2");
   });
 
   it("moves when lines are added, not when one is reworded", () => {
-    expect(releaseNoteVersion({ ...note, changes: [...note.changes, "Three."] })).toBe("2026-11-09#3");
-    expect(releaseNoteVersion({ ...note, title: "Another", changes: ["Uno.", "Dos."] })).toBe("2026-11-09#2");
+    expect(
+      releaseNoteVersion({ ...note, changes: [...note.changes, "Three."] }),
+    ).toBe("2026-11-09#3");
+    expect(
+      releaseNoteVersion({
+        ...note,
+        title: "Another",
+        changes: ["Uno.", "Dos."],
+      }),
+    ).toBe("2026-11-09#2");
   });
 });
 
 describe("parseReleaseNoteVersion / isNewerReleaseNoteVersion", () => {
   it("reads a version back, and an unreadable count as 0", () => {
-    expect(parseReleaseNoteVersion("2026-11-09#8")).toEqual({ date: "2026-11-09", lines: 8 });
-    expect(parseReleaseNoteVersion("2026-11-09")).toEqual({ date: "2026-11-09", lines: 0 });
+    expect(parseReleaseNoteVersion("2026-11-09#8")).toEqual({
+      date: "2026-11-09",
+      lines: 8,
+    });
+    expect(parseReleaseNoteVersion("2026-11-09")).toEqual({
+      date: "2026-11-09",
+      lines: 0,
+    });
   });
 
   it("is news for a later day, or the same day with more lines, and nothing else", () => {
     const seen = { date: "2026-11-09", lines: 8 };
-    expect(isNewerReleaseNoteVersion({ date: "2026-11-10", lines: 1 }, seen)).toBe(true);
-    expect(isNewerReleaseNoteVersion({ date: "2026-11-09", lines: 9 }, seen)).toBe(true);
-    expect(isNewerReleaseNoteVersion({ date: "2026-11-09", lines: 8 }, seen)).toBe(false);
-    expect(isNewerReleaseNoteVersion({ date: "2026-11-09", lines: 7 }, seen)).toBe(false);
-    expect(isNewerReleaseNoteVersion({ date: "2026-11-08", lines: 20 }, seen)).toBe(false);
+    expect(
+      isNewerReleaseNoteVersion({ date: "2026-11-10", lines: 1 }, seen),
+    ).toBe(true);
+    expect(
+      isNewerReleaseNoteVersion({ date: "2026-11-09", lines: 9 }, seen),
+    ).toBe(true);
+    expect(
+      isNewerReleaseNoteVersion({ date: "2026-11-09", lines: 8 }, seen),
+    ).toBe(false);
+    expect(
+      isNewerReleaseNoteVersion({ date: "2026-11-09", lines: 7 }, seen),
+    ).toBe(false);
+    expect(
+      isNewerReleaseNoteVersion({ date: "2026-11-08", lines: 20 }, seen),
+    ).toBe(false);
   });
 });
 
@@ -310,7 +359,11 @@ describe("decideWhatsNew", () => {
   });
 
   it("shows nothing for a reworded entry, which isn't news", () => {
-    const reworded = { ...NOTES[0]!, title: "Reworded", changes: ["Fixed a typo."] };
+    const reworded = {
+      ...NOTES[0]!,
+      title: "Reworded",
+      changes: ["Fixed a typo."],
+    };
     expect(decide({ notes: [reworded, NOTES[1]!], seen: ID[0]! })).toEqual({
       show: [],
       record: null,
@@ -319,14 +372,19 @@ describe("decideWhatsNew", () => {
 
   it("shows nothing after a rollback to a shorter version of the same day's entry", () => {
     const extended = { ...NOTES[0]!, changes: [...NOTES[0]!.changes, "More."] };
-    expect(
-      decide({ seen: releaseNoteVersion(extended) }),
-    ).toEqual({ show: [], record: null });
+    expect(decide({ seen: releaseNoteVersion(extended) })).toEqual({
+      show: [],
+      record: null,
+    });
   });
 
   it("leaves out an older entry this device saw longer, when a newer day ships", () => {
     const trimmed = { ...NOTES[1]!, changes: [] as string[] };
-    const notes = [NOTES[0]!, { ...trimmed, changes: ["Only one."] }, NOTES[2]!];
+    const notes = [
+      NOTES[0]!,
+      { ...trimmed, changes: ["Only one."] },
+      NOTES[2]!,
+    ];
     // The device saw the 11-07 entry with 3 lines; it now has 1.
     expect(decide({ notes, seen: "2026-11-07#3" })).toEqual({
       show: [NOTES[0]],
@@ -394,7 +452,13 @@ describe("RELEASE_NOTE_VERSION_PATTERN", () => {
     for (const n of RELEASE_NOTES) {
       expect(releaseNoteVersion(n)).toMatch(RELEASE_NOTE_VERSION_PATTERN);
     }
-    for (const bad of ["", "2026-11-09", "2026-11-09#", "x#1", "2026-11-09#12345"]) {
+    for (const bad of [
+      "",
+      "2026-11-09",
+      "2026-11-09#",
+      "x#1",
+      "2026-11-09#12345",
+    ]) {
       expect(bad).not.toMatch(RELEASE_NOTE_VERSION_PATTERN);
     }
   });
@@ -403,19 +467,33 @@ describe("RELEASE_NOTE_VERSION_PATTERN", () => {
 describe("isLaterReleaseNoteVersion", () => {
   it("counts anything as news against nothing, and a later day or more lines against a version", () => {
     expect(isLaterReleaseNoteVersion("2026-11-09#1", null)).toBe(true);
-    expect(isLaterReleaseNoteVersion("2026-11-10#1", "2026-11-09#9")).toBe(true);
-    expect(isLaterReleaseNoteVersion("2026-11-10#10", "2026-11-10#9")).toBe(true);
+    expect(isLaterReleaseNoteVersion("2026-11-10#1", "2026-11-09#9")).toBe(
+      true,
+    );
+    expect(isLaterReleaseNoteVersion("2026-11-10#10", "2026-11-10#9")).toBe(
+      true,
+    );
   });
 
   it("never counts the same version or an older one", () => {
-    expect(isLaterReleaseNoteVersion("2026-11-10#9", "2026-11-10#9")).toBe(false);
-    expect(isLaterReleaseNoteVersion("2026-11-10#8", "2026-11-10#9")).toBe(false);
-    expect(isLaterReleaseNoteVersion("2026-11-09#20", "2026-11-10#1")).toBe(false);
+    expect(isLaterReleaseNoteVersion("2026-11-10#9", "2026-11-10#9")).toBe(
+      false,
+    );
+    expect(isLaterReleaseNoteVersion("2026-11-10#8", "2026-11-10#9")).toBe(
+      false,
+    );
+    expect(isLaterReleaseNoteVersion("2026-11-09#20", "2026-11-10#1")).toBe(
+      false,
+    );
   });
 });
 
 describe("nextReleaseNoteSnapshot", () => {
-  const day = (date: string, changes: string[], extra: Partial<ReleaseNote> = {}): ReleaseNote => ({
+  const day = (
+    date: string,
+    changes: string[],
+    extra: Partial<ReleaseNote> = {},
+  ): ReleaseNote => ({
     date,
     title: "New in this update",
     changes,
@@ -445,7 +523,10 @@ describe("nextReleaseNoteSnapshot", () => {
   });
 
   it("keeps the marks on a later launch of the same update", () => {
-    const after = nextReleaseNoteSnapshot(evening, nextReleaseNoteSnapshot(morning, null));
+    const after = nextReleaseNoteSnapshot(
+      evening,
+      nextReleaseNoteSnapshot(morning, null),
+    );
     expect(nextReleaseNoteSnapshot(evening, after)).toEqual(after);
   });
 
@@ -479,9 +560,14 @@ describe("nextReleaseNoteSnapshot", () => {
   });
 
   it("changes nothing for an older bundle, so a newer one isn't marked twice", () => {
-    const stored = nextReleaseNoteSnapshot(evening, nextReleaseNoteSnapshot(morning, null));
+    const stored = nextReleaseNoteSnapshot(
+      evening,
+      nextReleaseNoteSnapshot(morning, null),
+    );
     expect(nextReleaseNoteSnapshot(morning, stored)).toBe(stored);
-    expect(nextReleaseNoteSnapshot([day("2026-11-14", ["z"])], stored)).toBe(stored);
+    expect(nextReleaseNoteSnapshot([day("2026-11-14", ["z"])], stored)).toBe(
+      stored,
+    );
   });
 
   it("keeps what it has with no entries", () => {
@@ -492,11 +578,21 @@ describe("nextReleaseNoteSnapshot", () => {
 describe("parseReleaseNoteSnapshot", () => {
   it("reads a stored snapshot back", () => {
     const snapshot = { date: "2026-11-16", lines: ["a"], fresh: ["a"] };
-    expect(parseReleaseNoteSnapshot(JSON.stringify(snapshot))).toEqual(snapshot);
+    expect(parseReleaseNoteSnapshot(JSON.stringify(snapshot))).toEqual(
+      snapshot,
+    );
   });
 
   it("reads anything else as none", () => {
-    for (const raw of [null, "", "nope", "[]", "null", '{"date":1,"lines":[],"fresh":[]}', '{"date":"d","lines":[1],"fresh":[]}']) {
+    for (const raw of [
+      null,
+      "",
+      "nope",
+      "[]",
+      "null",
+      '{"date":1,"lines":[],"fresh":[]}',
+      '{"date":"d","lines":[1],"fresh":[]}',
+    ]) {
       expect(parseReleaseNoteSnapshot(raw)).toBeNull();
     }
   });
@@ -523,9 +619,9 @@ describe("freshReleaseNoteLines", () => {
 describe("releaseNoteArea", () => {
   it("leads with the first area the line names", () => {
     expect(releaseNoteArea("Tasks can repeat every week.").area).toBe("tasks");
-    expect(
-      releaseNoteArea("Chat shows who finished each task.").area,
-    ).toBe("chat");
+    expect(releaseNoteArea("Chat shows who finished each task.").area).toBe(
+      "chat",
+    );
     expect(
       releaseNoteArea("Posted minutes show each action item's task.").area,
     ).toBe("meetings");
@@ -542,7 +638,7 @@ describe("releaseNoteArea", () => {
     );
   });
 
-  it("doesn't read the verb \"points you to\" as Points", () => {
+  it('doesn\'t read the verb "points you to" as Points', () => {
     expect(
       releaseNoteArea("The dashboard now points you to the app.").area,
     ).toBe("chapter");
@@ -577,7 +673,8 @@ describe("releaseNoteArea", () => {
   });
 
   it("gives every area a label", () => {
-    for (const rule of RELEASE_NOTE_AREAS) expect(rule.label.trim()).not.toBe("");
+    for (const rule of RELEASE_NOTE_AREAS)
+      expect(rule.label.trim()).not.toBe("");
     expect(new Set(RELEASE_NOTE_AREAS.map((rule) => rule.area)).size).toBe(
       RELEASE_NOTE_AREAS.length,
     );
@@ -585,7 +682,10 @@ describe("releaseNoteArea", () => {
 });
 
 describe("whatsNewPreview", () => {
-  const note = (date: string, extra: Partial<ReleaseNote> = {}): ReleaseNote => ({
+  const note = (
+    date: string,
+    extra: Partial<ReleaseNote> = {},
+  ): ReleaseNote => ({
     date,
     title: "New in this update",
     changes: [`${date} both`],

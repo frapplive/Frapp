@@ -42088,6 +42088,18 @@
           "calendarOnly": {
             "type": "boolean",
             "description": "On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`."
+          },
+          "people": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "required",
+                "optional",
+                "not_invited"
+              ]
+            },
+            "description": "Members named one by one (#6304), by user id, with their own answer, which beats every role's. Absent reads as none."
           }
         },
         "required": [
@@ -51757,7 +51769,11 @@
           },
           "answer_cards": {
             "type": "boolean",
-            "description": "True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or up to five cards. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer."
+            "description": "True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or cards alone: up to five, or up to `ASK_PROPOSALS_MAX` (ten) with `card_shapes`. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer."
+          },
+          "card_shapes": {
+            "type": "boolean",
+            "description": "True when the client, with `answer_cards`, draws up to ten cards and the event shapes of #6099 on an event card (`timing`, `start_date`, `end_date`, `is_tentative`, `calendar_only`, `end_guessed`). Without it a turn comes with at most five cards, which is all a build from before it parses, and every event card is timed."
           },
           "door": {
             "type": "string",

@@ -438,10 +438,16 @@ describe('the cards the tool loop may propose', () => {
 });
 
 describe('the event shapes create_event takes (#6099)', () => {
-  const propose = async (args: Record<string, unknown>) => {
+  const propose = async (
+    args: Record<string, unknown>,
+    cardShapes: boolean = true,
+  ) => {
     const { named, proposePlanned } = build();
     const tool = named('create_event');
-    const result = await tool.propose(tool.input.parse(args), context);
+    const result = await tool.propose(tool.input.parse(args), {
+      ...context,
+      ...(cardShapes ? { cardShapes: true } : {}),
+    });
     return { result, proposePlanned };
   };
 
@@ -474,7 +480,7 @@ describe('the event shapes create_event takes (#6099)', () => {
       timing: 'all_day',
       end_date: '2027-04-05',
     });
-    expect(result.note).toContain('end_date is before date');
+    expect(result.note).toContain("The last day can't be before the first.");
   });
 
   it('refuses anyone Required or Optional on an event on the calendar only', async () => {
@@ -519,5 +525,51 @@ describe('the event shapes create_event takes (#6099)', () => {
         calendar_only: true,
       },
     });
+  });
+
+  it("refuses a last day that is no day, in the event route's words", async () => {
+    const { result, proposePlanned } = await propose({
+      name: 'Greek week',
+      date: '2027-02-26',
+      timing: 'all_day',
+      end_date: '2027-02-30',
+    });
+    expect(proposePlanned).not.toHaveBeenCalled();
+    expect(result.note).toContain('end_date must be a real date');
+  });
+
+  it('refuses everyone else Required or left out on an event on the calendar only', async () => {
+    for (const everyone_else of ['required', 'not_invited']) {
+      const { result, proposePlanned } = await propose({
+        name: 'Finals week',
+        date: '2027-05-03',
+        timing: 'all_day',
+        calendar_only: true,
+        invite: { everyone_else },
+      });
+      expect(proposePlanned).not.toHaveBeenCalled();
+      expect(result.note).toContain('on the calendar only');
+    }
+  });
+
+  it('makes only timed cards for an app that does not draw the shapes', async () => {
+    for (const shape of [
+      { timing: 'all_day' },
+      { timing: 'time_tbd' },
+      { start_time: '21:00', tentative: true },
+      { start_time: '21:00', calendar_only: true },
+    ]) {
+      const { result, proposePlanned } = await propose(
+        { name: 'Meet the Greeks', date: '2027-01-14', ...shape },
+        false,
+      );
+      expect(proposePlanned).not.toHaveBeenCalled();
+      expect(result.note).toContain('updating the app');
+    }
+    const { proposePlanned } = await propose(
+      { name: 'Meet the Greeks', date: '2027-01-14', start_time: '21:00' },
+      false,
+    );
+    expect(proposePlanned).toHaveBeenCalled();
   });
 });

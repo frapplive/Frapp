@@ -2482,6 +2482,7 @@ describe('AskService', () => {
             tools: given.tools.map((tool) => tool.name),
             maxCards: given.maxCards,
             system: given.system,
+            cardShapes: given.toolContext.cardShapes === true,
           };
         };
 
@@ -2527,7 +2528,19 @@ describe('AskService', () => {
         expect(one.tools).toEqual(['roster', 'create_task']);
         expect(one.maxCards).toBe(1);
         expect(one.system).toContain('prepare a card');
-        expect((await names(OFFICER, { cards: 'many' })).maxCards).toBe(10);
+        // A build from before #6099 parses at most five (`card_shapes`).
+        expect((await names(OFFICER, { cards: 'many' })).maxCards).toBe(5);
+        expect(
+          (await names(OFFICER, { cards: 'many', cardShapes: true })).maxCards,
+        ).toBe(10);
+        // The propose tools are told the client draws the event shapes.
+        expect(
+          (await names(OFFICER, { cards: 'many', cardShapes: true }))
+            .cardShapes,
+        ).toBe(true);
+        expect((await names(OFFICER, { cards: 'many' })).cardShapes).toBe(
+          false,
+        );
         // And the prompt says nothing of cards to a member offered none.
         expect((await names(OFFICER, {})).system).not.toContain('card');
       });

@@ -70,6 +70,13 @@ export interface AgentToolContext {
    * log (Paul, 2026-11-22).
    */
   readChat?: () => boolean;
+  /**
+   * The client draws the event shapes of #6099 (all day, time TBD,
+   * tentative, on the calendar only; `card_shapes` on the request). A build
+   * from before them reads only an event's times, so without it a propose
+   * tool makes timed cards alone.
+   */
+  cardShapes?: boolean;
 }
 
 /**

@@ -660,6 +660,17 @@ export class NewEventAttendanceDto {
       'On the calendar only (#6099): nobody attends, `everyone` is `optional` and a role can only be `not_invited`.',
   })
   calendarOnly?: boolean;
+
+  @ApiPropertyOptional({
+    type: 'object',
+    additionalProperties: {
+      type: 'string',
+      enum: [...EVENT_ATTENDANCE_STATUSES],
+    },
+    description:
+      "Members named one by one (#6304), by user id, with their own answer, which beats every role's. Absent reads as none.",
+  })
+  people?: Record<string, EventAttendanceStatus>;
 }
 
 /** An event the acting agent proposes to create (#718). */

@@ -15,6 +15,7 @@ import {
   EVENT_ATTENDANCE_STATUSES,
   POINTS_ADJUSTMENT_MAX,
   eventOthersInvited,
+  attendanceOnCalendarOnly,
   attendanceToWire,
   isRepeatRule,
   type EventAttendanceDraft,
@@ -193,16 +194,7 @@ function attendanceOrNull(value: unknown): EventAttendanceDraft | null {
   }
   // On the calendar only (#6099): nobody attends, so only Not invited holds.
   if (raw.calendarOnly === true) {
-    const left = (entries: Record<string, EventAttendanceStatus>) =>
-      Object.fromEntries(
-        Object.entries(entries).filter(([, s]) => s === 'not_invited'),
-      );
-    return {
-      calendarOnly: true,
-      everyone: 'optional',
-      roles: left(roles),
-      people: left(people),
-    };
+    return attendanceOnCalendarOnly({ everyone, roles, people });
   }
   return { everyone, roles, people };
 }

@@ -52,6 +52,9 @@ export function proposedEventTemplate(event: ProposedEvent): NewEventDraft {
           ...(event.attendance.calendarOnly ? { calendarOnly: true } : {}),
           everyone: event.attendance.everyone,
           roles: { ...event.attendance.roles },
+          // People named one by one (#6304), so Edit never invites someone
+          // the card left out.
+          people: { ...(event.attendance.people ?? {}) },
         }
       : {
           everyone: event.is_mandatory ? "required" : "optional",

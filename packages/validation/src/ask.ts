@@ -39,6 +39,12 @@ export const ASK_HISTORY_ANSWER_MAX_LENGTH = 2000;
 export const ASK_PROPOSALS_MAX = 10;
 
 /**
+ * The most a client that does not send `card_shapes` gets: builds from
+ * before #6099 refuse an answer with more (their `proposals` check).
+ */
+export const ASK_PROPOSALS_LEGACY_MAX = 5;
+
+/**
  * One earlier turn of the conversation: what the member typed, and what
  * Frapp answered. `answer` is empty when the turn had no answer to carry (a
  * proposal, "couldn't find that") or one that must not be sent again (it
@@ -117,6 +123,13 @@ export const AskRequestSchema = z.object({
    * before this can draw.
    */
   answer_cards: z.boolean().optional(),
+  /**
+   * With `answer_cards`: the client draws up to {@link ASK_PROPOSALS_MAX}
+   * cards and the event shapes of #6099 (all day, time TBD, tentative, on
+   * the calendar only, a guessed end). Without it a turn comes with at most
+   * {@link ASK_PROPOSALS_LEGACY_MAX} and only timed event cards.
+   */
+  card_shapes: z.boolean().optional(),
   /**
    * The client showed the "answers are being saved" line before this
    * question was sent. An exchange is kept by the beta diagnostics window

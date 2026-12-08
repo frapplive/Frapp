@@ -59,6 +59,19 @@ describe("proposedEventTemplate (#6099)", () => {
     expect(draft.end).toBeNull();
   });
 
+  it("keeps the people the card named one by one, so Edit invites nobody it left out", () => {
+    const draft = proposedEventTemplate({
+      ...base,
+      attendance: {
+        calendarOnly: true,
+        everyone: "optional",
+        roles: {},
+        people: { "user-jordan": "not_invited" },
+      },
+    } as unknown as Proposed);
+    expect(draft.attendance.people).toEqual({ "user-jordan": "not_invited" });
+  });
+
   it("keeps a timed proposal timed", () => {
     const draft = proposedEventTemplate({
       ...base,

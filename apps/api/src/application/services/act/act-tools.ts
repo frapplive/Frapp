@@ -14,6 +14,7 @@ import {
   addEventDays,
   attendanceFromEvent,
   attendanceInvitesNobody,
+  attendanceOnCalendarOnly,
   attendanceToWire,
   describeAttendance,
   EVENT_ATTENDANCE_LABELS,
@@ -875,23 +876,6 @@ function proposedWhen(
   return { start, end, startDate: date, endDate, endGuessed: false };
 }
 
-/**
- * The invite list of an event on the calendar only (#6099): everyone it
- * reaches sees it and nobody attends, so only Not invited is kept.
- */
-function onCalendarOnly(draft: EventAttendanceDraft): EventAttendanceDraft {
-  const left = (entries: Record<string, EventAttendanceStatus>) =>
-    Object.fromEntries(
-      Object.entries(entries).filter(([, status]) => status === 'not_invited'),
-    );
-  return {
-    calendarOnly: true,
-    everyone: 'optional',
-    roles: left(draft.roles),
-    people: left(draft.people ?? {}),
-  };
-}
-
 /** Put one event, or a series, on the calendar. Mirrors `POST /v1/events`. */
 @Injectable()
 export class CreateEventActTool implements ActTool {
@@ -1007,7 +991,7 @@ export class CreateEventActTool implements ActTool {
         roles: {},
       };
     }
-    if (calendarOnly) attendance = onCalendarOnly(attendance);
+    if (calendarOnly) attendance = attendanceOnCalendarOnly(attendance);
     if (!setsRequirements) attendance = withoutRequired(attendance);
     if (attendanceInvitesNobody(attendanceToWire(attendance))) {
       return { status: 'unclear', missing: 'invitees' };
@@ -1058,7 +1042,7 @@ export class CreateEventActTool implements ActTool {
       if (!byRole || attendanceInvitesNobody(attendanceToWire(byRole))) {
         return { status: 'unclear', missing: 'invitees' };
       }
-      attendance = calendarOnly ? onCalendarOnly(byRole) : byRole;
+      attendance = calendarOnly ? attendanceOnCalendarOnly(byRole) : byRole;
     }
     return {
       status: 'draft',
