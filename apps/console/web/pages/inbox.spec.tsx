@@ -1,0 +1,141 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { AnsweredData, InboxCard, InboxData, QueueData, ShellData } from "../routes.js";
+import { answer, drawApp, liveStream } from "../testing/render.js";
+
+const SHELL: ShellData = { login: "octo-owner", inbox: 3, queue: 0, pulls: 2, incident: false, agents: [], moreAgents: 0 };
+const WORDS: InboxData["words"] = { plans: "Plans waiting for a yes", decisions: "Decisions", hands: "Only you can do", answered: "Answered" };
+
+const card = (id: number, over: Partial<InboxCard> = {}): InboxCard => ({
+  id,
+  issue: 7000 + id,
+  title: `Issue ${id}`,
+  issueHref: `/issues/${7000 + id}`,
+  headline: `Outcome ${id}`,
+  question: `Build the plan for #${7000 + id}?`,
+  by: "Frapp Devs Admin",
+  askedAt: "2026-12-08T01:38:36.840Z",
+  reason: "It is the whole job.",
+  returned: null,
+  pull: null,
+  changes: [{ what: "Inbox", now: { label: "Server page", mark: null }, after: { label: "React page", mark: { symbol: "ok", word: "Green" } } }],
+  youWillSee: ["Three sections"],
+  size: [{ value: "12", word: "Files" }],
+  options: [
+    { value: 1, label: "Build it", effect: "Starts the build.", recommended: true, builds: true, leads: "Opens its Queue row" },
+    { value: 2, label: "Hold", effect: "Starts nothing.", recommended: false, builds: false, leads: "Starts nothing" },
+  ],
+  planHtml: "<h3>Steps</h3><p>Change the one line.</p>",
+  ...over,
+});
+
+const INBOX: InboxData = {
+  words: WORDS,
+  plans: [card(1)],
+  decisions: [card(2, { headline: "Which name?", question: "Which name?", planHtml: null, changes: [], youWillSee: [], size: [], options: [{ value: 1, label: "Short", effect: "Uses the short name.", recommended: true, builds: false, leads: "Starts nothing" }] })],
+  hands: [
+    { key: "agent-a", title: "Fix the sidebar", detail: "Frapp Devs Admin · #7001 · last call 5 min ago", symbol: "hand", word: "Blocked: needs a key", href: "/agents/a", grant: null },
+    { key: "gap-4", title: "Frapp Devs Admin cannot reach Sentry", detail: "Needed for: errors", symbol: "bad", word: "Stopped by it", href: "/issues/7001", grant: 4 },
+    { key: "issue-22", title: "Check on a phone", detail: "#22 · Backlog · P1", symbol: "hand", word: "By hand", href: "/issues/22", grant: null },
+  ],
+  answered: 2,
+};
+
+const EMPTY: InboxData = { words: WORDS, plans: [], decisions: [], hands: [], answered: 0 };
+const QUEUE: QueueData = { atATime: 2, owner: true, running: [], line: [] };
+const ANSWERED: AnsweredData = { title: "Answered", total: 1, cards: [{ id: 9, question: "Build the plan for #7009?", answer: "Build it", detail: "octo-owner · Frapp Devs Admin asked · #7009 Issue 9", issueHref: "/issues/7009" }] };
+
+/** The Inbox at `/inbox`, with a console that answers presses with `said` and changes the next read when it should. */
+async function opened(data: InboxData = INBOX, said: (path: string) => { status: number; body: unknown } = () => ({ status: 200, body: { notice: "Answer sent" } }), at = "/inbox") {
+  const reads: Record<string, unknown> = { "/shell.json": SHELL, "/inbox.json": data, "/queue.json": QUEUE, "/inbox/answered.json": ANSWERED };
+  const asked = answer(reads, 200, (path) => said(path));
+  liveStream();
+  const drawn = drawApp(at);
+  await screen.findByRole("heading", { level: 1, name: "Inbox" });
+  return { asked, reads, ...drawn };
+}
+
+const posts = (asked: readonly string[]) => asked.filter((one) => one.startsWith("POST ")).map((one) => one.replace(/&?csrf=.*$/, "").trim());
+
+describe("the Inbox page (#7180)", () => {
+  it("draws its three sections in order, each card with where each answer leads, and the answered as one quiet link", async () => {
+    await opened();
+    const sections = screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
+    expect(sections).toEqual(["Plans waiting for a yes", "Decisions", "Only you can do"]);
+    const plan = screen.getByRole("article", { name: "Outcome 1" });
+    expect(within(plan).getByRole("link", { name: "#7001" }).getAttribute("href")).toBe("/issues/7001");
+    expect(within(plan).getByRole("button", { name: /Build it.*Opens its Queue row/ })).toBeTruthy();
+    expect(within(plan).getByRole("button", { name: /Hold.*Starts nothing/ })).toBeTruthy();
+    expect(within(plan).getByRole("img", { name: "Green" })).toBeTruthy();
+    // The plan's words and the person's own answer open in place.
+    expect(within(plan).getByText("Read the whole plan")).toBeTruthy();
+    expect(within(plan).getByRole("heading", { name: "Steps" })).toBeTruthy();
+    expect(within(plan).getByText("Answer in your own words")).toBeTruthy();
+    // The steps only the reader can do: each leads where it is done; a gap carries Granted.
+    expect(screen.getByRole("link", { name: /Fix the sidebar/ }).getAttribute("href")).toBe("/agents/a");
+    expect(screen.getByRole("link", { name: /Check on a phone/ }).getAttribute("href")).toBe("/issues/22");
+    expect(screen.getByRole("button", { name: "Granted: Frapp Devs Admin cannot reach Sentry" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Answered" }).getAttribute("href")).toBe("/inbox/answered");
+  });
+
+  it("draws no empty section, no filler line, and no Answered link when nothing was answered", async () => {
+    await opened(EMPTY);
+    expect(screen.queryAllByRole("region")).toEqual([]);
+    expect(screen.queryByRole("link", { name: "Answered" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/No card is waiting|Nothing waiting|Waiting on others/);
+  });
+
+  it("lands on the build's row of the Queue after a yes that starts or queues it, the button a status while it goes", async () => {
+    const { asked, router } = await opened(INBOX, () => ({ status: 200, body: { href: "/queue?row=41" } }));
+    const plan = screen.getByRole("article", { name: "Outcome 1" });
+    const press = within(plan).getByRole("button", { name: /Build it/ });
+    fireEvent.click(press);
+    // On its way: the answer is a status, not a button, and no other answer can be pressed.
+    expect(within(plan).getByRole("status").textContent).toContain("Starting…");
+    expect((within(plan).getByRole("button", { name: /Hold/ }) as HTMLButtonElement).disabled).toBe(true);
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/queue?row=41"));
+    expect(posts(asked)).toEqual(["POST /inbox/1/answer option=1"]);
+    await screen.findByRole("heading", { level: 1, name: "Queue" });
+  });
+
+  it("says what came of any other answer, and folds the card away on the next read", async () => {
+    const { asked, reads } = await opened(INBOX, (path) => {
+      reads["/inbox.json"] = { ...INBOX, decisions: [], answered: 3 };
+      return { status: 200, body: { notice: path.includes("/2/") ? "Answer sent" : "?" } };
+    });
+    fireEvent.click(within(screen.getByRole("article", { name: "Which name?" })).getByRole("button", { name: /Short/ }));
+    expect((await screen.findByText("Answer sent")).getAttribute("role")).toBe("status");
+    await waitFor(() => expect(screen.queryByRole("article", { name: "Which name?" })).toBeNull());
+    expect(posts(asked)).toEqual(["POST /inbox/2/answer option=1"]);
+  });
+
+  it("says a refusal on the card it was about, and keeps the card", async () => {
+    await opened(INBOX, () => ({ status: 502, body: { problem: "Anthropic did not take the token." } }));
+    const plan = screen.getByRole("article", { name: "Outcome 1" });
+    fireEvent.click(within(plan).getByRole("button", { name: /Build it/ }));
+    expect((await within(plan).findByRole("alert")).textContent).toBe("Not done. Anthropic did not take the token.");
+    expect(within(plan).getByRole("button", { name: /Build it/ })).toBeTruthy();
+  });
+
+  it("sends the person's own words, and a Granted press on a gap", async () => {
+    const { asked } = await opened(INBOX, (path) => ({ status: 200, body: { notice: path.endsWith("/granted") ? "Marked granted" : "Answer sent" } }));
+    const plan = screen.getByRole("article", { name: "Outcome 1" });
+    fireEvent.change(within(plan).getByRole("textbox"), { target: { value: "Split it in two first." } });
+    fireEvent.click(within(plan).getByRole("button", { name: "Send" }));
+    await screen.findByText("Answer sent");
+    fireEvent.click(screen.getByRole("button", { name: "Granted: Frapp Devs Admin cannot reach Sentry" }));
+    await screen.findByText("Marked granted");
+    expect(posts(asked)).toEqual(["POST /inbox/1/answer text=Split+it+in+two+first.", "POST /inbox/gaps/4/granted"]);
+  });
+
+  it("opens the answered cards from the foot, and goes back to the Inbox", async () => {
+    const { router } = await opened();
+    fireEvent.click(screen.getByRole("link", { name: "Answered" }));
+    await screen.findByRole("heading", { level: 1, name: "Answered" });
+    expect(screen.getByRole("link", { name: /Build the plan for #7009\?/ }).getAttribute("href")).toBe("/issues/7009");
+    fireEvent.click(screen.getByRole("link", { name: "Back to Inbox" }));
+    await screen.findByRole("heading", { level: 1, name: "Inbox" });
+    expect(router.state.location.pathname).toBe("/inbox");
+  });
+});

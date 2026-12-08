@@ -535,6 +535,12 @@ describe("the pages", () => {
     expect(drawn).toContain("The plan.");
     expect(drawn).toContain(`<input type="hidden" name="back" value="/agents/${planner}">`);
     expect([...drawn.matchAll(/<button class="opt[^"]*" type="submit" name="option" value="(\d)">/g)].map((found) => found[1])).toEqual(["1", "2"]);
+    // A refused press comes back to the same page, with what was not done in its notice line (#7180).
+    const refused = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "9", back: `/agents/${planner}` });
+    expect(refused.status).toBe(409);
+    const again = await refused.text();
+    expect(again).toMatch(/<div class="ntc bad" role="alert" data-notice="stay">.*?That is not one of the card&#39;s options\./);
+    expect(again).toContain(`id="card-${card}"`);
     const pressed = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "2", back: `/agents/${planner}` });
     expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/agents/${planner}?done=answered`]);
     // Answered, the card is gone from the page, and so is the row from Waiting on you.
