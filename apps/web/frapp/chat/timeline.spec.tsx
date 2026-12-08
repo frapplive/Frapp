@@ -115,6 +115,7 @@ function draw(
       mark={MARK}
       onMarkRead={vi.fn()}
       hasOlder={false}
+      olderMayHoldCursor={false}
       isLoadingOlder={false}
       olderError={false}
       loadOlder={loadOlder}
@@ -176,6 +177,7 @@ describe("Timeline's New line", () => {
   it("pages back for the line when every loaded message is newer and there are older ones", () => {
     const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")], {
       hasOlder: true,
+      olderMayHoldCursor: true,
     });
     expect(rowUnderNewLine()).toBeNull();
     expect(loadOlder).toHaveBeenCalled();
@@ -185,6 +187,42 @@ describe("Timeline's New line", () => {
     const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")]);
     expect(rowUnderNewLine()).toContain("words of b");
     expect(loadOlder).not.toHaveBeenCalled();
+  });
+});
+
+describe("Timeline's older history (#7421)", () => {
+  // jsdom lays nothing out, so every list here reads as not filling its
+  // scroller, as one or two messages don't on screen.
+  it("reads older history while the rows don't fill the list", () => {
+    const { loadOlder } = draw([message("c", "12:00")], {
+      hasOlder: true,
+      mark: null,
+    });
+    expect(loadOlder).toHaveBeenCalled();
+  });
+
+  it("keeps reading older history once the read cursor is loaded, with the line in place", () => {
+    const { loadOlder } = draw([message("b", "11:30"), message("c", "12:00")], {
+      hasOlder: true,
+      olderMayHoldCursor: false,
+    });
+    expect(rowUnderNewLine()).toContain("words of b");
+    expect(loadOlder).toHaveBeenCalled();
+  });
+
+  it("reads nothing while a read is out, after one failed, or with no history left", () => {
+    for (const props of [
+      { hasOlder: true, isLoadingOlder: true },
+      { hasOlder: true, olderError: true },
+      { hasOlder: false },
+    ]) {
+      const { loadOlder } = draw([message("c", "12:00")], {
+        mark: null,
+        ...props,
+      });
+      expect(loadOlder).not.toHaveBeenCalled();
+      cleanup();
+    }
   });
 });
 

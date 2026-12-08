@@ -7,7 +7,8 @@ import { useChannels } from "@repo/hooks";
 import { CHANNEL_LIST_WORDS, CHANNEL_VIEW_WORDS } from "@repo/validation";
 import { color, size } from "../theme";
 import { Wash } from "../ui/wash";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { ConversationSkeleton } from "./conversation-skeleton";
 
 /*
  * What the phone's chat screens share (#6851, #6979): the open channel's row
@@ -132,14 +133,9 @@ export function ConversationFrame({
   );
 }
 
+/** A conversation while it loads: the message area, filled from the bottom. */
 export function Waiting() {
-  return (
-    <Skeleton label={CHANNEL_VIEW_WORDS.loading}>
-      <SkeletonRow />
-      <SkeletonRow width="long" />
-      <SkeletonRow />
-    </Skeleton>
-  );
+  return <ConversationSkeleton />;
 }
 
 const styles = StyleSheet.create({

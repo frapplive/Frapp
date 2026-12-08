@@ -118,7 +118,8 @@ import { IconButton } from "../ui/icon-button";
 import { MoreButton, MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { ConversationSkeleton } from "./conversation-skeleton";
 import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -1110,14 +1111,7 @@ export function Conversation({
             />
           </div>
         ) : chat.isLoading && chat.messages.length === 0 ? (
-          <Skeleton
-            label={CHANNEL_VIEW_WORDS.loading}
-            className="fr:flex-1 fr:justify-end fr:px-pane-pad fr:pb-4"
-          >
-            <SkeletonRow lead="person" />
-            <SkeletonRow lead="person" width="long" />
-            <SkeletonRow lead="person" width="short" />
-          </Skeleton>
+          <ConversationSkeleton />
         ) : rows.length === 0 && thread.heldCount === 0 ? (
           <div className="fr:flex fr:flex-1 fr:items-end fr:px-pane-pad fr:pb-4">
             <EmptyLine>{CHANNEL_VIEW_WORDS.empty}</EmptyLine>
@@ -1131,9 +1125,11 @@ export function Conversation({
             kit={kit}
             mark={mark}
             onMarkRead={markRead}
+            hasOlder={chat.hasOlder}
             // A window whose read messages were all deleted since still holds
-            // the cursor: never page history for it (today's guard).
-            hasOlder={
+            // the cursor: the "New" line never pages history for it (today's
+            // guard). Scrolling up still pages on.
+            olderMayHoldCursor={
               chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
             }
             isLoadingOlder={chat.isLoadingOlder}

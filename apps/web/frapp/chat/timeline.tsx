@@ -56,6 +56,7 @@ export function Timeline({
   mark,
   onMarkRead,
   hasOlder,
+  olderMayHoldCursor,
   isLoadingOlder,
   olderError,
   loadOlder,
@@ -73,7 +74,15 @@ export function Timeline({
   /** What the unread count said as the conversation opened. */
   mark: NewMessagesMark | null;
   onMarkRead: () => void;
+  /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
+  /**
+   * Older history may hold the read cursor, for the "New" line alone: false
+   * once the loaded window reaches back past it (`loadedReachesCursor`),
+   * while scrolling up still pages on. The phone's timeline takes the same
+   * pair.
+   */
+  olderMayHoldCursor: boolean;
   isLoadingOlder: boolean;
   olderError: boolean;
   loadOlder: () => void;
@@ -121,7 +130,7 @@ export function Timeline({
     channelKey: channelId,
     mark,
     rows: newRows,
-    hasOlder,
+    hasOlder: olderMayHoldCursor,
     isLoadingOlder,
     olderError,
     scrollToRow,
@@ -232,6 +241,22 @@ export function Timeline({
     };
     report();
   }, [firstKey, lastKey, rows.length, report]);
+
+  // Rows that don't fill the list can't be scrolled, so scrolling up never
+  // asks for older history: a conversation holding one new message drew
+  // that message alone (#7421). Older pages are read until the list
+  // fills or the history runs out, as a list scrolled to its top reads them.
+  // The caller's `loadOlder` may be a new function each render; the read
+  // runs when the rows or the history's state change, not on every render.
+  const loadOlderNow = useRef(loadOlder);
+  useEffect(() => {
+    loadOlderNow.current = loadOlder;
+  });
+  useEffect(() => {
+    const node = scroller.current;
+    if (!node || !hasOlder || isLoadingOlder || olderError) return;
+    if (node.scrollHeight <= node.clientHeight) loadOlderNow.current();
+  }, [rows.length, hasOlder, isLoadingOlder, olderError]);
 
   // A jump's landing: once for each jump, and after the two effects above,
   // so a timeline drawn afresh opens on the message and not at its newest.

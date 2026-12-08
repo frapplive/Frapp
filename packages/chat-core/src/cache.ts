@@ -8,7 +8,7 @@
  * rest are no-ops, keyed simultaneously on `client_message_id` and server `id`.
  */
 
-import type { QueryClient } from "@tanstack/react-query";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import {
   type ChannelCache,
   type ChatMessage,
@@ -830,4 +830,44 @@ export function patchLoadedCache(
   qc.setQueryData<ChannelCache>(chatMessagesKey(channelId), (prev) =>
     prev ? updater(prev) : prev,
   );
+}
+
+/**
+ * Writes rows into a conversation's cache (a channel's timeline, or a
+ * thread's replies), making the cache when it isn't there yet. A made cache
+ * holds only what this write brought, so it is marked stale at once: the
+ * query reads its newest page as soon as something shows it, and that read
+ * folds this write's rows in rather than losing them (`reconcileNewestPage`).
+ *
+ * Without the mark, a cache made here stood as the whole conversation for
+ * good: its query is `staleTime: Infinity`, so the one live message that made
+ * it was all the conversation ever drew, and paging back never ran because
+ * one message never fills the screen enough to scroll (#7421). The cache
+ * goes missing under a mounted conversation more often than it sounds: a
+ * chapter or account change clears every query while the page stays up, and
+ * a live message arriving before the next render makes the new cache. A
+ * first read that failed leaves none either.
+ *
+ * `cancelRefetch: false`, as `seedQuery` passes, so a first read already in
+ * flight is kept rather than started again: it reads the cache when it lands
+ * and keeps this write's rows. Only queries something is showing refetch;
+ * any other is read when it is next shown.
+ */
+export function writeConversationCache(
+  qc: QueryClient,
+  key: QueryKey,
+  updater: (cache: ChannelCache) => ChannelCache,
+): void {
+  let made = false;
+  qc.setQueryData<ChannelCache>(key, (prev) => {
+    if (prev) return updater(prev);
+    made = true;
+    return updater(emptyCache());
+  });
+  if (made) {
+    void qc.invalidateQueries(
+      { queryKey: key, exact: true },
+      { cancelRefetch: false },
+    );
+  }
 }
