@@ -98,8 +98,9 @@ export const MESSAGE_WORDS = {
 } as const;
 
 /**
- * Who reacted to a message (#6627, #6635): the sheet a long-press on a
- * reaction chip opens on the phone, a tab per emoji over the people.
+ * Who reacted to a message, on the new phone chat (#6627): the sheet a
+ * long-press on a reaction chip opens, a tab per emoji over the people.
+ * Today's phone chat (#6635) draws the same words from its own frozen copy.
  */
 export const REACTORS_WORDS = {
   title: "Reactions",

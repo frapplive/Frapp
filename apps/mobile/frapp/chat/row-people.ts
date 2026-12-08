@@ -13,17 +13,16 @@ import { SYSTEM_SENDER_ID } from "@repo/validation";
 import type { RowKit } from "./message-row";
 
 /** A person as a `Face` draws them: their name, photo and initials' tint. */
-export type PersonFace = {
-  name: string;
-  src: string | null;
-  tint: { fill: string; text: string } | null;
-};
+export type PersonFace = Pick<
+  ReturnType<RowKit["authorOf"]>,
+  "name" | "src" | "tint"
+>;
 
 /**
  * Who wrote each row, made once per screen, for a channel and for a thread
  * pushed over it (#6979): the sender's name, face, initials' colour and
- * role mark, a person's name by id (a thread summary's faces), and the
- * Holiday season's flair. One home, so a thread's rows name people as its
+ * role mark, a person's name by id (a thread summary's faces) and their
+ * face by id (who reacted, #6627), and the Holiday season's flair. One home, so a thread's rows name people as its
  * channel's do.
  */
 export function useRowPeople(): Pick<
@@ -43,8 +42,10 @@ export function useRowPeople(): Pick<
   // beside a name that is about to change belongs to nobody (#6149).
   const flairOn = useHolidayFlair() && !namesPending;
   const candles = useHanukkahCandles();
-  return useMemo(
-    () => ({
+  return useMemo(() => {
+    const nameOf = (userId: string) =>
+      resolveAuthorLabel({ sender_id: userId }, nameFor, null);
+    return {
       authorOf: (message: ChatMessage) => ({
         name: resolveAuthorLabel(message, nameFor, null),
         src: resolveAuthorAvatar(message, avatarFor, undefined),
@@ -53,18 +54,15 @@ export function useRowPeople(): Pick<
         // A post the system wrote gets none, as in today's chat.
         flair: message.sender_id !== SYSTEM_SENDER_ID,
       }),
-      nameOf: (userId: string) =>
-        resolveAuthorLabel({ sender_id: userId }, nameFor, null),
-      // A person's face by id, from the same directory: who reacted (#6627).
+      nameOf,
       faceOf: (userId: string) => ({
-        name: resolveAuthorLabel({ sender_id: userId }, nameFor, null),
+        name: nameOf(userId),
         src: avatarFor(userId),
         tint: avatarTintFor(userId),
       }),
       flair: { on: flairOn, candles },
-    }),
-    [nameFor, avatarFor, avatarTintFor, roleColorFor, flairOn, candles],
-  );
+    };
+  }, [nameFor, avatarFor, avatarTintFor, roleColorFor, flairOn, candles]);
 }
 
 /**

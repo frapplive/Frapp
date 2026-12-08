@@ -146,7 +146,7 @@ import * as expoRouter from "expo-router";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -433,6 +433,10 @@ describe("a thread on the phone", () => {
     expect(chip(REACTORS_WORDS.tab("👍", 1))?.props.accessibilityState).toEqual(
       { selected: true },
     );
+    // Named from the chapter's names, through the screen's own lookup.
+    expect(
+      drawnText(tree!.root.findByProps({ testID: "reactor-row-u1" })),
+    ).toContain("Jordan Ellis");
     await press("Done");
     expect(screenText(tree!)).not.toContain(REACTORS_WORDS.title);
     await act(async () =>
@@ -511,7 +515,10 @@ describe("a thread on the phone", () => {
         (node) =>
           node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
       )!;
-    expect(chip.props.disabled).toBe(true);
+    // The tap is held still; who reacted stays open (#6627).
+    expect(chip.props.onPress).toBeUndefined();
+    expect(chip.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(typeof chip.props.onLongPress).toBe("function");
   });
 
   it("offers no reply in the audit log", async () => {

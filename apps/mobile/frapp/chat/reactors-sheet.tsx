@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useIsFocused } from "expo-router";
 import { visibleReactions, type BlockState } from "@repo/chat-core/blocks";
@@ -7,7 +7,7 @@ import {
   reactorTabs,
   type ReactorTab,
 } from "@repo/chat-core/reactors";
-import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
+import type { ChatMessage } from "@repo/chat-core/types";
 import { REACTORS_WORDS } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, scrollbar, size, space, text } from "../theme";
@@ -27,9 +27,9 @@ import type { PersonFace } from "./row-people";
  * tabs, All first and then one per emoji with its count, over the people
  * who reacted, "You" first.
  *
- * **The list is the chips' set.** It is handed the message's reactions
- * after the viewer's block list, so a blocked member is never named and
- * every tab's count is its chip's (`reactorTabs`). A tab that isn't there
+ * **The list is the chips' set.** Its tabs are made from the message's
+ * reactions after the viewer's block list, so a blocked member is never
+ * named and every tab's count is its chip's (`reactorTabs`). A tab that isn't there
  * any more shows All.
  *
  * A row names a person and, on All, what they reacted with. It opens
@@ -39,7 +39,7 @@ import type { PersonFace } from "./row-people";
 export function ReactorsSheet({
   open,
   onClose,
-  reactions,
+  tabs,
   tab: tabKey,
   onSelectTab,
   viewerId,
@@ -47,18 +47,14 @@ export function ReactorsSheet({
 }: {
   open: boolean;
   onClose: () => void;
-  /** The message's reactions after the block list, or `null` for none. */
-  reactions: ReactionState | null;
+  /** `reactorTabs` of the message's reactions after the block list. */
+  tabs: readonly ReactorTab[];
   /** The tab shown: the chip that opened it, All, or the one picked since. */
   tab: string;
   onSelectTab: (key: string) => void;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
 }) {
-  const tabs = useMemo(
-    () => reactorTabs(reactions, viewerId),
-    [reactions, viewerId],
-  );
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
   return (
     <Sheet
@@ -194,11 +190,13 @@ export function useReactorsSheet({
     target && target.scope === scope
       ? messages.find((each) => each.id === target.messageId)
       : undefined;
-  const reactions =
+  const tabs = reactorTabs(
     message && !message.is_deleted
       ? visibleReactions(message.reactions ?? {}, blockState, viewerId)
-      : null;
-  const empty = reactorTabs(reactions, viewerId).length === 0;
+      : null,
+    viewerId,
+  );
+  const empty = tabs.length === 0;
   // Nothing left to list, another conversation, or out of view: closed, so
   // it doesn't come back on its own when a reaction returns.
   if (target && (empty || !focused)) setTarget(null);
@@ -207,7 +205,7 @@ export function useReactorsSheet({
     <ReactorsSheet
       open={target !== null && focused && !empty}
       onClose={close}
-      reactions={reactions}
+      tabs={tabs}
       tab={target?.tab ?? ALL_REACTORS_TAB}
       onSelectTab={selectTab}
       viewerId={viewerId}
