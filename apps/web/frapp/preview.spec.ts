@@ -12,7 +12,9 @@ import {
   WEB_ADDRESS_PARAMS,
   webAddressRow,
 } from "@repo/validation/web-addresses";
+import { CHECK_IN_LINK_PATH } from "@repo/validation";
 import {
+  CHECK_IN_PATH,
   CURRENT_APP_PARAM,
   LEARNED_ADDRESS_PARAMS,
   LEGACY_ADDRESS_PARAMS,
@@ -97,6 +99,9 @@ describe("new Frapp preview routing", () => {
       ["/messages?message=x", "/x/messages"],
       ["/messages?channel=x&message=y", "/x/messages"],
       ["/chat?channel=x&message=y", "/x/chat"],
+      // An event, and its Ask to be excused, on the new event page (#7005).
+      ["/events?event=x", "/x/events"],
+      ["/events?event=x&excuse=1", "/x/events"],
       // A new message, which the new Messages writes itself (#6450).
       ["/messages?new=1", "/x/messages"],
       ["/messages?channel=x&new=1", "/x/messages"],
@@ -120,7 +125,8 @@ describe("new Frapp preview routing", () => {
       "/chat?new=1",
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
-      "/events?event=x",
+      "/events?day=2026-12-06",
+      "/events?event=x&edit=1",
       "/documents?folder=x",
       "/members?member=x",
       "/rush?prospect=x",
@@ -181,6 +187,29 @@ describe("new Frapp preview routing", () => {
       expect(servedFrom(newFrappRedirects(), address, "")).toBe(sent);
     });
 
+    // No codes in the new app (#7005): the check-in link lands on its event,
+    // its code ignored, and only while the preview is on.
+    it("lands the check-in link on its event with the cookie on", () => {
+      expect(CHECK_IN_PATH).toBe(CHECK_IN_LINK_PATH);
+      expect(
+        servedFrom(newFrappRedirects(), "/check-in?event=e1&t=code", ON),
+      ).toBe("/events");
+      expect(newFrappRedirects()[0]?.destination).toBe("/events?event=:event");
+      expect(
+        servedFrom(newFrappRedirects(), "/check-in?event=e1&t=code", ""),
+      ).toBeNull();
+      expect(
+        servedFrom(newFrappRedirects(), "/check-in?t=code", ON),
+      ).toBeNull();
+      expect(
+        servedFrom(
+          newFrappRedirects(),
+          `/check-in?event=e1&t=code&${CURRENT_APP_PARAM}=0`,
+          ON,
+        ),
+      ).toBeNull();
+    });
+
     it("sends an address only the new app has to today's page when it is marked for today's app", () => {
       expect(
         servedFrom(
@@ -225,6 +254,7 @@ describe("new Frapp preview routing", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
       "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
+      "/events": ["event", "excuse"],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
@@ -286,8 +316,9 @@ describe("new Frapp preview routing", () => {
   });
 
   it("sends /x back to the real URL without the cookie", () => {
-    // After the redirects for addresses only the new app has.
-    const own = Object.keys(NEW_ADDRESS_ROUTES).length * 3;
+    // After the check-in landing and the redirects for addresses only the
+    // new app has.
+    const own = 1 + Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
         source: "/x",
