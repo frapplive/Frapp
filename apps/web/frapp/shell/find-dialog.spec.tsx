@@ -36,7 +36,20 @@ vi.mock("@repo/hooks", async () => {
     useCurrentUser: () => ({ data: { id: "u1" } }),
     useDebouncedValue: <T,>(value: T) => (state.lagging ? "" : value) as T,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    useResourcesData: () => state.resources,
+    useFindDocuments: (query: string, enabled: boolean) => {
+      const index = (state.resources as { index: never }).index;
+      return {
+        documents:
+          enabled && index
+            ? actual.searchResources(
+                index,
+                actual.prepareResourceSearch(index),
+                query,
+              )
+            : undefined,
+        loading: false,
+      };
+    },
     useSearch: (query: string) => {
       state.searchedFor.push(query);
       return { data: undefined, isFetching: false, isError: false };

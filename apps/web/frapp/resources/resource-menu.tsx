@@ -21,6 +21,8 @@ import { useState, type ReactNode } from "react";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   RESOURCES_WORDS,
+  RESOURCE_MENU_GROUP,
+  driveFolderUrl,
   fileMenu,
   folderMenu,
   menuFolderOf,
@@ -45,12 +47,7 @@ import {
   RenameResourceDialog,
   type ResourceTarget,
 } from "./resource-dialogs";
-import {
-  driveFolderUrl,
-  folderPath,
-  minutesPath,
-  todaysPage,
-} from "./resource-paths";
+import { folderPath, minutesPath, todaysPage } from "./resource-paths";
 
 /** Each row's symbol (R4Menus). */
 const ICONS: Record<ResourceMenuAction, ReactNode> = {
@@ -70,27 +67,6 @@ const ICONS: Record<ResourceMenuAction, ReactNode> = {
   delete: <Trash2 />,
 };
 
-/**
- * The menu's groups, ruled apart as R4Menus draws them: reading the thing,
- * changing it, who sees it, and Delete last.
- */
-const GROUP_OF: Record<ResourceMenuAction, number> = {
-  open: 0,
-  "open-in-drive": 0,
-  download: 0,
-  "copy-link": 0,
-  details: 0,
-  "new-version": 1,
-  "new-folder": 1,
-  "upload-here": 1,
-  rename: 1,
-  move: 1,
-  pin: 2,
-  unpin: 2,
-  access: 2,
-  delete: 3,
-};
-
 /** The shared rows as the kit's entries, a line between groups. */
 export function menuEntries(
   rows: readonly ResourceMenuRow[],
@@ -99,7 +75,7 @@ export function menuEntries(
   const entries: MenuEntry[] = [];
   let group: number | null = null;
   for (const row of rows) {
-    const at = GROUP_OF[row.action];
+    const at = RESOURCE_MENU_GROUP[row.action];
     if (group !== null && at !== group) entries.push("separator");
     group = at;
     entries.push({
@@ -278,7 +254,9 @@ export function useResourceMenu(data: ResourcesData) {
           }
           return;
         case "copy-link":
-          copyLink(folderPath(place.key));
+          // By its full name, which today's page opens too: most of the
+          // chapter is still on it. The new page reads either.
+          copyLink(folderPath(folder?.name ?? place.key));
           return;
         case "pin":
         case "unpin":

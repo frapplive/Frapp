@@ -106,6 +106,28 @@ const LABELS: Record<ResourceMenuAction, string> = {
  */
 const PHONE_DOWNLOAD_LABEL = "Save or share";
 
+/**
+ * The menu's groups, ruled apart by a line as R4Menus draws them: reading
+ * the thing, changing it, who sees it, and Delete last. Both apps draw the
+ * rows `fileMenu` and `folderMenu` give in these groups.
+ */
+export const RESOURCE_MENU_GROUP: Record<ResourceMenuAction, number> = {
+  open: 0,
+  "open-in-drive": 0,
+  download: 0,
+  "copy-link": 0,
+  details: 0,
+  "new-version": 1,
+  "new-folder": 1,
+  "upload-here": 1,
+  rename: 1,
+  move: 1,
+  pin: 2,
+  unpin: 2,
+  access: 2,
+  delete: 3,
+};
+
 /** A folder's lists set more than who sees it (R4Menus, R4Access). */
 export const FOLDER_ACCESS_LABEL = "Who can see and edit";
 

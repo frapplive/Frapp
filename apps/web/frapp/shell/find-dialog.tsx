@@ -30,10 +30,8 @@ import {
   useCurrentUser,
   useDebouncedValue,
   useMyPermissions,
-  useResourceSearchLibrary,
-  useResourcesData,
+  useFindDocuments,
   useSearch,
-  searchResources,
   type FindFilter,
   type FindGroup,
   type FindResult,
@@ -225,15 +223,8 @@ export function FindDialog({
     !hiddenGroups.has("Documents") &&
     mode === null &&
     query.length >= SEARCH_MIN_QUERY_LENGTH;
-  const resources = useResourcesData({ enabled: looksInFiles });
-  const library = useResourceSearchLibrary(resources.index);
-  const documents = useMemo(
-    () =>
-      looksInFiles && resources.index && library
-        ? searchResources(resources.index, library, query)
-        : undefined,
-    [looksInFiles, resources.index, library, query],
-  );
+  const files = useFindDocuments(query, looksInFiles);
+  const documents = files.documents;
 
   const results = useMemo<FindResult[]>(
     () =>
@@ -290,7 +281,7 @@ export function FindDialog({
   const waiting =
     (settling ||
       (running && search.isFetching) ||
-      (looksInFiles && resources.loading)) &&
+      files.loading) &&
     results.length === 0;
   const missed =
     mode !== "lists" &&

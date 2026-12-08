@@ -4,6 +4,8 @@ import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   RESOURCES_WORDS,
+  RESOURCE_MENU_GROUP,
+  driveFolderUrl,
   fileMenu,
   folderMenu,
   menuFolderOf,
@@ -18,7 +20,11 @@ import {
   type ResourcesPlace,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { documentWebHref, MINUTES_LINK_PATH_PREFIX } from "@repo/validation";
+import {
+  documentWebHref,
+  documentsFolderWebHref,
+  minutesWebHref,
+} from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { shareDocumentFile } from "@/lib/more/document-file";
 import { asRoute } from "@/lib/href";
@@ -51,24 +57,6 @@ const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
   delete: "delete",
 };
 
-/** The menu's groups, as web rules them apart (R4Menus). */
-const GROUP_OF: Record<ResourceMenuAction, number> = {
-  open: 0,
-  "open-in-drive": 0,
-  download: 0,
-  "copy-link": 0,
-  details: 0,
-  "new-version": 1,
-  "new-folder": 1,
-  "upload-here": 1,
-  rename: 1,
-  move: 1,
-  pin: 2,
-  unpin: 2,
-  access: 2,
-  delete: 3,
-};
-
 /** The shared rows as the kit's entries, a line between groups. */
 export function menuEntries(
   rows: readonly ResourceMenuRow[],
@@ -77,7 +65,7 @@ export function menuEntries(
   const entries: MenuEntry[] = [];
   let group: number | null = null;
   for (const row of rows) {
-    const at = GROUP_OF[row.action];
+    const at = RESOURCE_MENU_GROUP[row.action];
     if (group !== null && at !== group) entries.push("separator");
     group = at;
     entries.push({
@@ -212,7 +200,7 @@ export function useResourceMenu(
           case "copy-link":
             copyLink(
               doc.meeting_id
-                ? `${MINUTES_LINK_PATH_PREFIX}${encodeURIComponent(doc.meeting_id)}`
+                ? minutesWebHref(doc.meeting_id)
                 : documentWebHref(doc.id),
             );
             return;
@@ -242,15 +230,13 @@ export function useResourceMenu(
           return;
         case "open-in-drive":
           if (folder?.drive_folder_id) {
-            openPage(
-              `https://drive.google.com/drive/folders/${encodeURIComponent(folder.drive_folder_id)}`,
-            );
+            openPage(driveFolderUrl(folder.drive_folder_id));
           }
           return;
         case "copy-link":
-          copyLink(
-            `/documents?folder=${encodeURIComponent(place.key)}`,
-          );
+          // By its full name, which today's page opens too: most of the
+          // chapter is still on it. The new page reads either.
+          copyLink(documentsFolderWebHref(folder?.name ?? place.key));
           return;
         case "pin":
         case "unpin":

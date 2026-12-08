@@ -46,9 +46,20 @@ vi.mock("@repo/hooks", async () => {
     ...jump,
     ...find,
     ...browse,
-    useResourcesData: () => state.resources,
-    useResourceSearchLibrary: (index: never) =>
-      index ? browse.prepareResourceSearch(index) : null,
+    useFindDocuments: (query: string, enabled: boolean) => {
+      const index = (state.resources as { index: never }).index;
+      return {
+        documents:
+          enabled && index
+            ? browse.searchResources(
+                index,
+                browse.prepareResourceSearch(index),
+                query,
+              )
+            : undefined,
+        loading: false,
+      };
+    },
     SEARCH_MIN_QUERY_LENGTH: 3,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: state.chapter }),

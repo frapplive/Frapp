@@ -13,6 +13,7 @@ import {
   prepareResourceSearch,
   resourceAudienceLabel,
   resourceWhere,
+  searchResources,
   type ResourceIndex,
   type ResourcePlace,
 } from "./resources-browse";
@@ -399,4 +400,28 @@ export function resourceDetails(
     value: audience(doc.who_can_see ?? folder?.who_can_see ?? null),
   });
   return lines;
+}
+
+/**
+ * Find's Documents group (3C4, #7296), for web's search dialog and the
+ * phone's Search screen: the files that match `query`, newest change
+ * first, from the library Resources reads. Nothing is read until `enabled`
+ * (Find has its three letters and the member has Resources), and `loading`
+ * holds while the first read is out, so Find says it is searching rather
+ * than calling a miss.
+ */
+export function useFindDocuments(
+  query: string,
+  enabled: boolean,
+): { documents: ReturnType<typeof searchResources> | undefined; loading: boolean } {
+  const resources = useResourcesData({ enabled });
+  const library = useResourceSearchLibrary(resources.index);
+  const documents = useMemo(
+    () =>
+      enabled && resources.index && library
+        ? searchResources(resources.index, library, query)
+        : undefined,
+    [enabled, resources.index, library, query],
+  );
+  return { documents, loading: enabled && resources.loading };
 }
