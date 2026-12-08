@@ -62,6 +62,8 @@ export interface QueueRow {
   plan: number | null;
   /** The account named, or null when the console chooses. */
   account: string | null;
+  /** Whose account that is: an account is a person and a name, and two people may use the same name. */
+  accountGithubId: number | null;
   by: string;
   byGithubId: number;
   /** The connection's name when an agent asked, else null: a person on a page. */
@@ -313,6 +315,7 @@ const toRow = (row: QueueRecord): QueueRow => ({
   message: num(row.message),
   plan: num(row.plan_id),
   account: row.account_label,
+  accountGithubId: num(row.account_github_id),
   by: row.by_login,
   byGithubId: Number(row.by_github_id),
   byAgent: row.by_connection_id !== null ? row.by_label : null,

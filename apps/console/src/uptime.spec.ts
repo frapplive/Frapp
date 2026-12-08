@@ -156,6 +156,14 @@ describe("the chip", () => {
     expect(chipState([refused, refused, refused], 1, NOON, "answers")).toBe("down");
   });
 
+  it("counts an older refused read as no check at all, so the first good read after the grant is green", () => {
+    const at = (minutes: number) => new Date(NOON.getTime() - minutes * 60_000);
+    const refused = (minutes: number) => ({ at: at(minutes), up: false, ms: 80, status: REFUSED });
+    expect(chipState([{ at: at(0), up: true, ms: 90, status: 200 }, refused(5), refused(10)], 5, NOON, "serving")).toBe("up");
+    // One real miss behind refusals is one miss: amber, not down.
+    expect(chipState([{ at: at(0), up: false, ms: 10_000, status: null }, refused(5), refused(10)], 5, NOON, "serving")).toBe("warn");
+  });
+
   it("is grey with no checks, or none recent for its cadence", () => {
     expect(chipState([], 1, NOON)).toBe("none");
     expect(chipState([ago(10)], 1, NOON)).toBe("none");
@@ -208,14 +216,16 @@ describe("stored checks", () => {
     expect((await uptimeView(db, new Date("2026-12-07T00:30:00Z")))[0]?.days.slice(-3).map((day) => day.checks)).toEqual([1, 2, 0]);
   });
 
-  it("leave a refused Cloud Run read out of the days, so a missing grant reads no data, not down", async () => {
+  it("leave a refused Cloud Run read out of the days, but count a read that got no answer as a miss", async () => {
     const db = await database();
     const at = new Date(NOON.getTime() - 60_000);
     await db.query("insert into console.uptime_checks (target, at, up, ms, status) values ('api-staging', $1, false, 80, $2), ('api', $1, false, 80, $2)", [at, REFUSED]);
+    // A read that got no answer at all (no token, a timeout) is a miss like any other, not left out with the refusals.
+    await db.query("insert into console.uptime_checks (target, at, up, ms, status) values ('api-staging', $1, false, 10000, null)", [new Date(at.getTime() - 300_000)]);
     const view = await uptimeView(db, NOON);
     const staging = view.find((row) => row.target.key === "api-staging");
-    expect(staging).toMatchObject({ chip: "access", share: null });
-    expect(staging?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 0, ups: 0 });
+    expect(staging).toMatchObject({ chip: "access", share: 0 });
+    expect(staging?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 1, ups: 0 });
     // Any other target's 403 is a miss like any other.
     expect(view.find((row) => row.target.key === "api")?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 1, ups: 0 });
   });
@@ -292,6 +302,16 @@ describe("Health", () => {
     const overview = (await (await browser.get("/health.json")).json()) as HealthData;
     expect(overview.console).toMatchObject({ symbol: "wt", word: "A line needs a look" });
     expect(overview.console.lines.find((line) => line.label === "Last backup")).toMatchObject({ symbol: "wt", value: "None yet" });
+  });
+
+  it("sends an error's address from before the tabs to Health › Errors, and says how a write ended for the React page", async () => {
+    running = await start({ now: () => NOON });
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const old = await browser.get("/health?errors=all");
+    expect([old.status, old.headers.get("location")]).toEqual([303, "/health/errors?errors=all"]);
+    expect(await (await browser.get("/notice.json?done=provider_disconnected")).json()).toMatchObject({ notice: { kind: "ok" } });
+    expect(await (await browser.get("/notice.json?done=nonsense")).json()).toEqual({ notice: null });
   });
 
   it("shows every domain with no data before the first check", async () => {

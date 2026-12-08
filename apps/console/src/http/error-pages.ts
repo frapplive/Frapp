@@ -16,8 +16,8 @@ export const FILE_ERROR_PATH = /^\/errors\/([0-9]{1,20})\/file$/;
 export const ERRORS_FIRST = 5;
 export const ERRORS_ALL = 100;
 
-/** Health's Errors tab (#7183). */
-export const ERRORS_PATH = "/health/errors";
+import { ERRORS_PATH } from "../../web/routes.js";
+export { ERRORS_PATH };
 
 /** Where an error's row is on Health: on the page that lists them all, so the row is there whatever its place. */
 export const errorHref = (sentryId: string) => `${ERRORS_PATH}?errors=all#error-${sentryId}`;

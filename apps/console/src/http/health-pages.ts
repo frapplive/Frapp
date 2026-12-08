@@ -8,12 +8,10 @@
 import type { Deploy, Loaded, RepoHealth } from "../github.js";
 import type { Timings } from "../timing.js";
 import { HEALTH_TABS } from "../../web/routes.js";
+export { DEPLOYS_PATH, SPEED_PATH } from "../../web/routes.js";
 import { shortSha, syncedWords } from "./health-lines.js";
 import { ago, emptyRow, escapeHtml, section, shell, status, type Viewer } from "./pages.js";
 
-/** The server tabs' addresses. */
-export const SPEED_PATH = "/health/speed";
-export const DEPLOYS_PATH = "/health/deploys";
 
 /** Health's tab row, the same one web/kit/page-header.tsx draws, with `current` marked. */
 export function healthHeader(current: string): string {

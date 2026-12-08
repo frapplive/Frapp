@@ -1,7 +1,7 @@
 /**
  * The server pages' small charts (#6949), until those pages move to React
- * (#7174): a stat tile with its change and trend, a meter and a split meter,
- * a row's small bars over days, and an uptime strip. Each is inline SVG
+ * (#7174): a stat tile with its change and trend, a split meter, and a row's
+ * small bars over days. Each is inline SVG
  * built on the server from rows, so a page reads with no script, and each
  * returns a string. Every one is `role="img"` (or a group of them) with a
  * label stating its one fact; the row's bars also carry their rows as a
@@ -106,15 +106,6 @@ export function statTile({ value, word, delta, better = "up", trend }: { value: 
         )}"/></svg>`
       : "";
   return `<div class="tl"><span class="v">${escapeHtml(value)}</span><span class="w">${escapeHtml(word)}</span>${delta === undefined || delta === null ? "" : deltaChip(delta, better)}${line}</div>`;
-}
-
-/** How much of a limit is used, as a bar from zero to the limit, gold until it is reached. `said` is the words a screen reader hears. */
-export function meter({ used, of, said }: { used: number; of: number; said: string }): string {
-  const share = of > 0 ? Math.min(1, Math.max(0, used / of)) : 0;
-  return (
-    `<span class="mtr" role="img" aria-label="${escapeHtml(said)}"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">` +
-    `<rect class="${share >= 1 ? "k4" : "k1"}" x="0" y="0" width="${(share * 100).toFixed(2)}" height="6"/></svg></span>`
-  );
 }
 
 /**

@@ -705,6 +705,9 @@ export function createApp(options: AppOptions) {
     // None of them draws the server's sidebar, so none reads it here.
     const webFile = reading ? webFiles.get(path) : undefined;
     if (webFile) return send(response, 200, webFile.body, { "Cache-Control": "private, max-age=31536000, immutable" }, webFile.type);
+    // An error's address from before Health had tabs (#7183): `list_errors` handed out `/health?errors=all#error-…`.
+    // The browser keeps the fragment across the redirect, so the link still lands on its row.
+    if (reading && path === HEALTH_PATH && url.searchParams.get("errors") === "all") return redirect(response, `${ERRORS_PATH}${url.search}`);
     if (reading && movedRoute(path)) {
       if (!web) return send(response, 503, messagePage("Unavailable", "This build of the console has no pages bundle. Build it with: npm run build -w frapp-console"));
       return send(response, 200, appShell(found.session.csrfToken, web));
@@ -714,6 +717,8 @@ export function createApp(options: AppOptions) {
       // Its ETag follows the sidebar's own read, which every change but the playbook's or Health's drops.
       return keptJson(request, response, SHELL_READ, `${person.githubId}:${person.owner}`, () => shellData(found.session), SIDEBAR_KEPT_BY);
     }
+    // How a write ended, for a React page that a server write redirected to (notice.ts; Health › Overview after Disconnect).
+    if (reading && path === "/notice.json") return json(response, 200, { notice: await noticeOf(db, url.searchParams) });
     const healthRead = reading ? healthJson(request, response, found.session, path) : null;
     if (healthRead) return healthRead;
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
@@ -778,9 +783,10 @@ export function createApp(options: AppOptions) {
     if (path === HEALTH_READ.url) return keptJson(request, response, HEALTH_READ, String(person.owner), () => overviewData(session), by(HEALTH_READ));
     if (path === UPTIME_READ.url) return keptJson(request, response, UPTIME_READ, "anyone", async () => uptimeData(await uptimeView(db, now()), now(), GRANT_ISSUE), by(UPTIME_READ));
     if (path === AGENTS_READ.url) {
-      return keptJson(request, response, AGENTS_READ, "anyone", async () => {
+      // Only an account's own person is offered its fix, so the answer is kept per person.
+      return keptJson(request, response, AGENTS_READ, String(person.githubId), async () => {
         const [accounts, line, facts] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now())]);
-        return agentsData(accounts, line, facts, now());
+        return agentsData(accounts, line, facts, now(), person.githubId);
       }, by(AGENTS_READ));
     }
     return null;
@@ -791,7 +797,7 @@ export function createApp(options: AppOptions) {
     const connected = options.copy?.() ?? null;
     const manager = options.manager?.() ?? { on: false, blocked: null };
     const sentry = options.sentry?.() ?? null;
-    // Health reads a fresh round trip each time it is opened, beside the ones sampled between, and counts the sessions fresh too.
+    // Each time this read is worked out again (keptJson keeps it at most HEALTH_KEPT_MS), it takes a fresh round trip beside the ones sampled between, and counts the sessions.
     // It waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
     const [reachable, sessions, repo, lastBackup, copied, granted, spend, state, accounts, uptime, keys, speed] = await Promise.all([
       databaseReachable(true),

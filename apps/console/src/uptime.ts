@@ -3,8 +3,8 @@ import { metadataToken } from "./secrets.js";
 
 /**
  * Uptime on Health (#7071, #7183): the console checks each domain itself, keeps
- * one row per check (migration 0026), and Health draws a status chip from
- * the newest checks and a 30-day strip from the days.
+ * one row per check (migration 0026). Health says each domain's state from
+ * the newest checks and draws a 30-day strip from the days.
  *
  * This is a picture, not the pager: Google's uptime check and Sentry's
  * monitor still raise the alarms (docs/ops/alert-routing.md). When the
@@ -170,7 +170,8 @@ export function chipState(newest: readonly (Pick<Check, "at" | "up" | "ms"> & { 
   const latest = newest[0];
   if (!latest || now.getTime() - latest.at.getTime() > 3 * every * 60_000 + 60_000) return "none";
   if (rule === "serving" && latest.status === REFUSED) return "access";
-  const last3 = newest.slice(0, 3);
+  // An older refused read says nothing of the service either (as in the day counts): only real answers count as misses.
+  const last3 = (rule === "serving" ? newest.filter((one) => one.status !== REFUSED) : newest).slice(0, 3);
   if (last3.length === 3 && last3.every((one) => !one.up)) return "down";
   if (!latest.up || latest.ms > SLOW_MS || last3.some((one) => !one.up)) return "warn";
   return "up";
@@ -221,10 +222,11 @@ export async function uptimeView(db: Db, now = new Date(), targets: readonly Tar
   // One query (Health's query budget, timing.spec.ts): the day counts, then the last three checks of each target, read from the last day only.
   const { rows } = await db.query<{ kind: "d" | "n"; target: string; day: string | null; checks: string | number | null; ups: string | number | null; at: Date | string | null; up: boolean | null; ms: number | null; status: number | null }>(
     "select 'd' as kind, target, to_char(at at time zone 'UTC', 'YYYY-MM-DD') as day, count(*) as checks, count(*) filter (where up) as ups, null::timestamptz as at, null::boolean as up, null::integer as ms, null::smallint as status " +
-      "from console.uptime_checks where at >= $1 and not (status = $3 and target = any($4::text[])) group by target, 3 " +
+      "from console.uptime_checks where at >= $1 and not (status is not distinct from $3 and target = any($4::text[])) group by target, 3 " +
       "union all " +
       "select 'n', target, null, null, null, at, up, ms, status from (select *, row_number() over (partition by target order by at desc) as n from console.uptime_checks where at >= $2) as recent where n <= 3",
-    // A `serving` read Google refused says nothing of the service, so it is no day's check, up or down.
+    // A `serving` read Google refused says nothing of the service, so it is no day's check, up or down. `is not distinct from`,
+    // not `=`: a check that got no answer has no status, and `null = 403` would drop it too, hiding a real miss.
     [since, new Date(now.getTime() - 86_400_000), REFUSED, targets.filter((target) => target.rule === "serving").map((target) => target.key)],
   );
   const counted: CountRow[] = rows.filter((row) => row.kind === "d").map((row) => ({ target: row.target, day: String(row.day), checks: Number(row.checks), ups: Number(row.ups) }));

@@ -1,7 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router";
 
-import { postForm } from "../api.js";
+import { getJson, postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
@@ -105,6 +106,17 @@ export function HealthPage() {
   const { data, isError } = useQuery(queryOf<HealthData>(HEALTH_READ));
   const [pressing, setPressing] = useState<number | null>(null);
   const [said, setSaid] = useState<{ bad: boolean; words: string } | null>(null);
+  // How a server write that landed here ended (Disconnect, notice.ts): read once from the address, then taken off it.
+  const [search, setSearch] = useSearchParams();
+  const [notice, setNotice] = useState<{ kind: "ok" | "bad"; words: string } | null>(null);
+  useEffect(() => {
+    if (!search.has("done")) return;
+    const asked = search.toString();
+    setSearch({}, { replace: true });
+    void getJson<{ notice: { kind: "ok" | "bad"; words: string } | null }>(`/notice.json?${asked}`)
+      .then((body) => setNotice(body.notice))
+      .catch(() => null);
+  }, [search, setSearch]);
 
   /** "Investigate" (#7059): the press is the yes to look. The console says what came of it, and the rows are read again. */
   const investigate = async (number: number) => {
@@ -126,6 +138,16 @@ export function HealthPage() {
       <Header />
       <div className="col hp">
         <Failed failed={isError} />
+        {data?.unread ? (
+          <p className="note bad" role="status">
+            {data.unread}
+          </p>
+        ) : null}
+        {notice ? (
+          <p className={`note${notice.kind === "bad" ? " bad" : ""}`} role="status">
+            {notice.words}
+          </p>
+        ) : null}
         {said?.words ? (
           <p className={`note${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
             {said.words}
@@ -145,7 +167,7 @@ export function HealthPage() {
             </Section>
             <Section title="Accounts">
               {(data?.accounts ?? []).map((account) => (
-                <Row key={account.label} to={AGENTS_PATH} mark={<StatusMark symbol={account.symbol} word={account.word} />} title={account.label} detail={account.word} />
+                <Row key={`${account.person}:${account.label}`} to={AGENTS_PATH} mark={<StatusMark symbol={account.symbol} word={account.word} />} title={account.label} detail={account.word} />
               ))}
             </Section>
           </div>

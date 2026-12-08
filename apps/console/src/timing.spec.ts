@@ -163,7 +163,7 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/pulls": 26,
   "/agents": 33,
   // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
-  // One more for Health's chips and Uptime card (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
+  // One more for Health's domains and Uptime (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
   // One more for the provider keys connected on Health (#7072, connections.ts `status`): one query on that table, read beside the others.
   // One more for the "Speed data" line (#7111, speed.ts `speedReads`).
   // Health split into tabs (#7183): the server page that was "/health" (35 with the sidebar) became Overview's read, which

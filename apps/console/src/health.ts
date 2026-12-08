@@ -11,22 +11,17 @@
  * says which.
  */
 
-import { ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import { ACCOUNT_WORD, accountState, type AccountState } from "./facts.js";
 import type { QueueRow } from "./queue.js";
-import { accountNeeds, NEVER_PICKED_UP, nextTest, nextTestWords, STARTS_AN_HOUR, type Account } from "./starts.js";
-import type { AgentsData, StatusSymbol } from "../web/routes.js";
+import { accountNeeds, ACCOUNTS_PATH, atWords, NEVER_PICKED_UP, nextTest, nextTestWords, STARTS_AN_HOUR, type Account } from "./starts.js";
+import type { AgentsData, LineAction, StatusSymbol } from "../web/routes.js";
 
 /** How far back "lost to it" counts. */
 export const LOST_DAYS = 7;
 
-const AT = new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: ZONE });
-/** "December 8 at 3:00 PM", in the owner's time zone, as silentWords writes a time. */
-export const atWords = (date: Date) => AT.format(date);
-
 /** The symbol each state draws: green when an agent can start in it, amber when it waits on time or a look, red when its person must act. */
-const SYMBOL: Record<AccountState["state"], StatusSymbol> = { ready: "ok", out_of_usage: "wt", not_picking_up: "wt", needs_setup: "bad" };
+export const ACCOUNT_SYMBOL: Record<AccountState["state"], StatusSymbol> = { ready: "ok", out_of_usage: "wt", not_picking_up: "wt", needs_setup: "bad" };
 
 /** "Out of usage until December 8 at 3:00 PM": the state's word with its time, the one line a row leads with. */
 export function stateWords(state: AccountState): string {
@@ -52,30 +47,43 @@ export function sourceWords(state: AccountState, limit: LimitSaid | null): strin
   return null;
 }
 
+/**
+ * Where an account's own person puts it right. An older saved prompt goes to Starting agents, which holds the prompt to
+ * copy, the link to Claude's tasks and the test start together; not picking up goes there too, for its test start.
+ */
+function fixOf(state: AccountState, needs: ReturnType<typeof accountNeeds>): LineAction | null {
+  if (needs) return needs.kind === "prompt" ? { label: "Set up", href: ACCOUNTS_PATH, outside: false } : { label: "Set up", href: needs.fix.href, outside: needs.fix.outside };
+  return state.state === "not_picking_up" ? { label: "Starting agents", href: ACCOUNTS_PATH, outside: false } : null;
+}
+
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /**
  * The tab's rows from what starting already reads (starts.ts `accounts`), the line (queue.ts), and what `accountFacts`
  * read: in the accounts' own order.
  */
-export function agentsData(accounts: readonly Account[], line: readonly QueueRow[], facts: AccountFacts, now: Date): AgentsData {
+export function agentsData(accounts: readonly Account[], line: readonly QueueRow[], facts: AccountFacts, now: Date, viewer: number | null = null): AgentsData {
   return {
     accounts: accounts.map((account) => {
       const state = accountState(account, now);
       const key = `${account.githubId}\n${account.label}`;
       const needs = state.state === "needs_setup" ? accountNeeds(account) : null;
-      const waiting = line.filter((row) => row.account === account.label && row.state === "waiting").length;
+      // The fix is only offered to the account's own person: the pages it leads to act on the reader's own account by its
+      // name, and two people may use the same name. Not picking up is put right on Starting agents, with a test start.
+      const mine = viewer !== null && account.githubId === viewer;
+      const setup = mine ? fixOf(state, needs) : null;
+      const waiting = line.filter((row) => row.accountGithubId === account.githubId && row.account === account.label && row.state === "waiting").length;
       const lost = facts.lost.get(key) ?? 0;
       const next = nextTestWords(nextTest(account), now);
       return {
         label: account.label,
         person: account.login,
         state: state.state,
-        symbol: SYMBOL[state.state],
+        symbol: ACCOUNT_SYMBOL[state.state],
         word: stateWords(state),
         source: sourceWords(state, facts.limits.get(key) ?? null),
         reason: needs?.words ?? null,
-        setup: needs ? { label: "Set up", href: needs.fix.href, outside: needs.fix.outside } : null,
+        setup,
         hour: `${account.startedLastHour} of ${STARTS_AN_HOUR}`,
         hourWords: "Starts this hour",
         resetsAt: state.state === "out_of_usage" ? state.until.toISOString() : null,

@@ -111,13 +111,19 @@ export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, are
 export const HEALTH_PATH = "/health";
 
 /** Health's tabs, in order, with where each lives. One list, so the server's tab pages and the React ones draw the same row. */
+export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
+export const SPEED_PATH = `${HEALTH_PATH}/speed`;
+export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
+export const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
+/** Health › Agents: the one home of the Claude accounts' rows (#7183). */
+export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
 export const HEALTH_TABS: readonly { label: string; to: string }[] = [
   { label: "Overview", to: HEALTH_PATH },
-  { label: "Uptime", to: `${HEALTH_PATH}/uptime` },
-  { label: "Speed", to: `${HEALTH_PATH}/speed` },
-  { label: "Errors", to: `${HEALTH_PATH}/errors` },
-  { label: "Deploys", to: `${HEALTH_PATH}/deploys` },
-  { label: "Agents", to: `${HEALTH_PATH}/agents` },
+  { label: "Uptime", to: UPTIME_PATH },
+  { label: "Speed", to: SPEED_PATH },
+  { label: "Errors", to: ERRORS_PATH },
+  { label: "Deploys", to: DEPLOYS_PATH },
+  { label: "Agents", to: AGENTS_PATH },
 ];
 
 /** A press or a link a line ends with. `outside` opens another site. */
@@ -165,9 +171,11 @@ export interface HealthData {
   /** The checks on main, or null when no run was found or GitHub was not read. */
   checks: HealthLine | null;
   /** One line for each account that is not Ready (Health › Agents has them all). */
-  accounts: readonly { label: string; symbol: StatusSymbol; word: string }[];
+  accounts: readonly { label: string; person: string; symbol: StatusSymbol; word: string }[];
   /** When GitHub was last read, and why the newest read failed when it did. */
   synced: string;
+  /** Said while GitHub has never been read: the incidents and the checks on main are not known, which is not the same as none. */
+  unread: string | null;
 }
 
 /** `GET /health/uptime.json`: each domain's 30 days. */
@@ -218,10 +226,8 @@ export interface AgentsData {
 
 /** Health's reads. Overview hears the console's own state, Sentry, the copy's incidents and the accounts; Uptime hears its checks. */
 export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, areas: ["health", "errors", "issues", "agents"] };
-export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${HEALTH_PATH}/uptime.json`, areas: ["health"] };
-export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${HEALTH_PATH}/agents.json`, areas: ["agents", "plans"] };
-/** Health › Agents: the one home of the Claude accounts' rows (#7183). */
-export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
+export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${UPTIME_PATH}.json`, areas: ["health"] };
+export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${AGENTS_PATH}.json`, areas: ["agents", "plans"] };
 
 /** The Metrics page's address (#7185). Its read is the same address with `.json`. */
 export const METRICS_PATH = "/metrics";
@@ -339,7 +345,7 @@ export const ROUTES: readonly MovedRoute[] = [
     read: metricsRead,
   },
   { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ },
-  { id: "health-uptime", path: `${HEALTH_PATH}/uptime`, read: () => UPTIME_READ },
+  { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ },
 ];
 

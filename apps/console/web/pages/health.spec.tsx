@@ -29,8 +29,9 @@ const OVERVIEW: HealthData = {
     ],
   },
   checks: line("Checks on main", "abc1234 · 5m ago", { word: "Passing" }),
-  accounts: [{ label: "Burner Account", symbol: "wt", word: "Out of usage until December 8 at 3:00 PM" }],
+  accounts: [{ label: "Burner Account", person: "octo-owner", symbol: "wt", word: "Out of usage until December 8 at 3:00 PM" }],
   synced: "Last synced December 8, 2026 at 1:00 AM Eastern",
+  unread: null,
 };
 
 const day = (n: number, level: "u0" | "u1" | "u2" | "u3" = "u1") => ({ day: `2026-12-${String(n).padStart(2, "0")}`, level, said: `Dec ${n}: 100% up, 1,440 checks` });
@@ -138,6 +139,18 @@ describe("Health › Overview", () => {
     opened("/health", { "/health.json": { ...OVERVIEW, incidents: [], accounts: [], checks: null } });
     await screen.findByRole("region", { name: "Domains" });
     for (const empty of ["Incidents", "Accounts", "Builds"]) expect(screen.queryByRole("region", { name: empty })).toBeNull();
+  });
+
+  it("says when GitHub has not been read, so no incidents shown is not taken for none open", async () => {
+    opened("/health", { "/health.json": { ...OVERVIEW, incidents: null, checks: null, unread: "The open incidents and the checks on main are not loaded yet: GitHub has not been read." } });
+    expect(await screen.findByText("The open incidents and the checks on main are not loaded yet: GitHub has not been read.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Incidents" })).toBeNull();
+  });
+
+  it("says how a server write that landed here ended, in the console's words", async () => {
+    const asked = opened("/health?done=provider_disconnected", { "/notice.json?done=provider_disconnected": { notice: { kind: "ok", words: "Key removed." } } });
+    expect(await screen.findByText("Key removed.")).toBeTruthy();
+    expect(asked).toContain("/notice.json?done=provider_disconnected");
   });
 
   it("investigates an incident on its press, says what came of it, and reads the rows again", async () => {

@@ -7,9 +7,9 @@
 import { accountState, type AccountFacts } from "../facts.js";
 import { githubUrl, type Loaded, type RepoHealth } from "../github.js";
 import type { InvestigateView } from "../investigate-view.js";
-import { stateWords } from "../health.js";
+import { ACCOUNT_SYMBOL, stateWords } from "../health.js";
 import { stripDays, type ChipState, type UptimeRow } from "../uptime.js";
-import type { HealthData, HealthLine, IncidentAction, LineAction, StatusSymbol, UptimeData } from "../../web/routes.js";
+import { UPTIME_PATH, type HealthData, type HealthLine, type IncidentAction, type LineAction, type StatusSymbol, type UptimeData } from "../../web/routes.js";
 import { dayWord, upClass, upShare } from "./charts.js";
 import { healthLine, shortSha, syncedWords, worstOf } from "./health-lines.js";
 import { ago, agoInline, findingHref } from "./pages.js";
@@ -35,7 +35,7 @@ const NOTE: Record<string, string> = {
 };
 
 /** The anchor a domain's row has on Uptime. */
-export const uptimeHref = (key: string) => `/health/uptime#uptime-${key}`;
+export const uptimeHref = (key: string) => `${UPTIME_PATH}#uptime-${key}`;
 
 /** `GET /health/uptime.json`: each domain's state, its 30 days, its share up and its newest round trip. `grantIssue` is where a row that needs access is put right. */
 export function uptimeData(rows: readonly UptimeRow[], now: Date, grantIssue: number): UptimeData {
@@ -86,7 +86,7 @@ export interface OverviewFacts {
   incidentsCopied: ReadonlySet<number>;
   investigations: ReadonlyMap<number, NonNullable<InvestigateView>>;
   lines: readonly HealthLine[];
-  accounts: readonly (AccountFacts & { label: string })[];
+  accounts: readonly (AccountFacts & { label: string; login: string })[];
   now: Date;
 }
 
@@ -118,7 +118,8 @@ export function overviewOf({ uptime, repo, incidentsCopied, investigations, line
     accounts: accounts
       .map((account) => ({ account, state: accountState(account, now) }))
       .filter(({ state }) => state.state !== "ready")
-      .map(({ account, state }) => ({ label: account.label, symbol: state.state === "needs_setup" ? ("bad" as const) : ("wt" as const), word: stateWords(state) })),
+      .map(({ account, state }) => ({ label: account.label, person: account.login, symbol: ACCOUNT_SYMBOL[state.state], word: stateWords(state) })),
     synced: syncedWords(repo),
+    unread: data ? null : "The open incidents and the checks on main are not loaded yet: GitHub has not been read.",
   };
 }

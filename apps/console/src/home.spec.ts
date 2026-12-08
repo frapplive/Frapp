@@ -408,12 +408,13 @@ describe("the old Hub landing (#6948)", () => {
     const rows = (JSON.parse(agents.html) as AgentsData).accounts;
     const rowOf = (label: string) => rows.find((row) => row.label === `Account ${label}`);
     // One row each, its one state in the glossary's words, the flag's sentence, and the one place that puts it right.
-    expect(rowOf("B")).toMatchObject({ state: "needs_setup", word: "Needs setup", reason: "Saved prompt is out of date", setup: { label: "Set up", href: "https://claude.ai/code/routines", outside: true } });
+    // An older saved prompt is put right on Starting agents, which holds the prompt to copy, Claude's tasks and the test start.
+    expect(rowOf("B")).toMatchObject({ state: "needs_setup", word: "Needs setup", reason: "Saved prompt is out of date", setup: { label: "Set up", href: "/settings/accounts", outside: false } });
     expect(rowOf("C")).toMatchObject({ state: "needs_setup", reason: "Set up starting", setup: { href: "/settings/accounts/setup?label=Account+C", outside: false } });
     expect(rowOf("E")).toMatchObject({ reason: "Sign this account in to the console again: reconnect the console's connector in Claude", setup: { href: "/settings/gateway" } });
     expect(rowOf("F")).toMatchObject({ reason: "Anthropic did not take the token. Make a new one in this account", setup: { href: "/settings/accounts/replace?label=Account+F" } });
     // Not picking up starts: its own state with since when and where that fact came from; no setup to do.
-    expect(rowOf("G")).toMatchObject({ state: "not_picking_up", setup: null });
+    expect(rowOf("G")).toMatchObject({ state: "not_picking_up", setup: { label: "Starting agents", href: "/settings/accounts" } });
     expect(rowOf("G")?.word).toMatch(/^Not picking up since /);
     expect(rowOf("G")?.source).toMatch(/^A start made on .+ was never picked up/);
     expect(rowOf("A")).toMatchObject({ state: "ready", word: "Ready", setup: null, source: null });
