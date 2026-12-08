@@ -24,6 +24,8 @@ import {
   type BottomSheetScrollViewMethods,
 } from "@gorhom/bottom-sheet";
 import {
+  ASK_STARTER_KEY_PREFIX,
+  askStarterStore,
   useAsk,
   useAskStatus,
   useAskStarter,
@@ -33,10 +35,12 @@ import {
   useViewerUserId,
   type AskOptions,
 } from "@repo/hooks";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   ASK_COPY,
   ASK_QUESTION_MAX_LENGTH,
+  ASK_SOURCE_OPEN_FAILED,
   askSavedLine,
   formatAiAnswerDate,
   type AskSuggestion,
@@ -54,10 +58,7 @@ import {
 } from "@/components/dictation/dictation-controls";
 import { AskOpening } from "@/components/ask/ask-opening";
 import { AskTurn } from "@/components/ask/ask-turn";
-import {
-  SOURCE_OPEN_FAILED,
-  useAskTurns,
-} from "@/components/ask/use-ask-turns";
+import { useAskTurns } from "@/components/ask/use-ask-turns";
 import { PencilGlyph } from "@/components/control-glyphs";
 import { FrappCrest } from "@/components/frapp-crest";
 import { ICON_BUTTON_HIT_SLOP, IconButton } from "@/components/icon-button";
@@ -76,7 +77,6 @@ import { useChapterBranding } from "@/lib/chapter-branding";
 import { useFieldDictation } from "@/components/dictation/use-field-dictation";
 import { fontFamilyFor, tint, typeRole, useFrappTheme } from "@/lib/theme";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
-import { ASK_STARTER_STORE } from "@/lib/ask/starter-seen";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import {
   HostScrollLockProvider,
@@ -84,6 +84,12 @@ import {
   useScrollReveal,
   type ScrollReveal,
 } from "@/lib/keep-above-keyboard";
+
+/** Where the phone remembers a member has seen the first-open starter. */
+const ASK_STARTER_STORE = askStarterStore({
+  storage: () => AsyncStorage,
+  keyPrefix: ASK_STARTER_KEY_PREFIX.phone,
+});
 
 /**
  * Ask Frapp on the phone (`spec/ui/mobile/screens.md` s17;
@@ -148,7 +154,7 @@ import {
  * **It opens on the crest, not on instructions** (#4904; Paul, 2026-11-17).
  * Before the first turn: the crest in the chapter's colour with a glow, the
  * day and a greeting, and on the member's first open on this phone the
- * "What can you do?" exchange (`ask-opening.tsx`, `lib/ask/starter-seen.ts`).
+ * "What can you do?" exchange (`ask-opening.tsx`, `askStarterStore`).
  * Until then every open began with "Ask about your chapter" and a paragraph
  * on where answers come from.
  *
@@ -545,7 +551,7 @@ export const AskSheet = forwardRef<
                         accessibilityLiveRegion="polite"
                         style={styles.caption}
                       >
-                        {SOURCE_OPEN_FAILED}
+                        {ASK_SOURCE_OPEN_FAILED}
                       </Text>
                     ) : null}
                   </View>

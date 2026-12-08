@@ -38,6 +38,8 @@ export * from "./ask-greeting";
 // A Frapp Intelligence answer posted to a channel (#4713).
 export * from "./ask-post";
 export * from "./ask-source-chip";
+// Which Ask sources open, the same on web and the phone (#6455).
+export * from "./ask-source-open";
 // Ask's working state as a list of steps (#5427).
 export * from "./ask-steps";
 export * from "./backwork";

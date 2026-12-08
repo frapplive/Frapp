@@ -126,7 +126,24 @@ export type ActPlan = z.infer<typeof ActPlanSchema> & {
   task?: ActTaskPlan | null;
   /** The chapter's event type, by its name, when the loop picked one. */
   event_type?: string | null;
+  /**
+   * An event's shape beyond a start time (#6099). Like `invite`, only the
+   * tool loop writes these; a plan without them is a timed event.
+   */
+  event_shape?: ActEventShapePlan | null;
 };
+
+/** How a proposed event happens, as the tool loop read it (#6099). */
+export interface ActEventShapePlan {
+  /** Timed (needs `start_time`), all day, or on a day with its time TBD. */
+  timing: 'timed' | 'all_day' | 'time_tbd';
+  /** An all-day event's last day, `YYYY-MM-DD`, when it runs several. */
+  end_date: string | null;
+  /** The source hedges: it might not happen. */
+  tentative: boolean;
+  /** Information only: on the calendar, nobody attends, no points. */
+  calendar_only: boolean;
+}
 
 /** Earlier messages shown to the planner, the last few. */
 const ACT_EARLIER_MESSAGES = 3;

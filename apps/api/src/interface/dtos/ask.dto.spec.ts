@@ -58,7 +58,7 @@ describe('AskRequestDto', () => {
         history: [turn({ answer: '', cards: 2 })],
       }),
     ).resolves.toMatchObject({ history: [{ answer: '', cards: 2 }] });
-    for (const cards of [0, 6, 1.5, 'two']) {
+    for (const cards of [0, 11, 1.5, 'two']) {
       await expect(
         transform({ question: 'And?', history: [turn({ cards })] }),
       ).rejects.toBeInstanceOf(BadRequestException);

@@ -54,7 +54,7 @@ import { fixPullOf, fixViews } from "./fixes.js";
 import { noteRuleArrived, stallSettings, type StallSettings } from "./settings.js";
 import { notStartable } from "./starts.js";
 import { once } from "./timing.js";
-import { isByHand, pullBoard, pullsFor, type PullAt, type PullBoard } from "./work.js";
+import { blockersOfNumbers, isByHand, pullBoard, pullsFor, type PullAt, type PullBoard } from "./work.js";
 /** How long a released issue's row is kept, so `get_issue` can say when it was released. */
 const RELEASED_KEPT_DAYS = 30;
 /** The most issues one pass releases: a backlog of stale claims clears over a few hours, not in one burst of writes. */
@@ -355,6 +355,8 @@ export const stuckFixes = async (db: Db, now: Date, board?: PullBoard): Promise<
 
 async function readStuckNow(db: Db, now: Date, read?: PullBoard): Promise<StuckItem[]> {
   const [claims, board] = await Promise.all([stuckRows(db), read ?? pullBoard(db, now)]);
+  // A restart is a new plan, refused while the issue is blocked (#7181): such a claim is given back instead.
+  const blockers = claims.length ? await blockersOfNumbers(db, claims.map((claim) => claim.number)) : new Map<number, number[]>();
   const { rows: held } = claims.length
     ? await db.query<{ number: number; title: string; labels: Label[] }>("select number, title, labels from console.github_items where number = any($1::int[])", [claims.map((claim) => claim.number)])
     : { rows: [] };
@@ -363,7 +365,7 @@ async function readStuckNow(db: Db, now: Date, read?: PullBoard): Promise<StuckI
     const issue = issueOf.get(number);
     if (!issue) return false;
     const labels = issue.labels.map((label) => label.name);
-    return notStartable({ number, isPull: false, state: "in_progress", labels, byHand: isByHand(issue.title, labels) }) === null;
+    return notStartable({ number, isPull: false, state: "in_progress", labels, byHand: isByHand(issue.title, labels), blockedBy: blockers.get(number) ?? [] }) === null;
   };
   // A stuck claim's own pull request (the one its flag names, or one that closes its issue) is the same piece of work: the
   // claim's row carries its fix, and it is not listed a second time.

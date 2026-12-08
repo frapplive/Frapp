@@ -761,7 +761,8 @@ function useAskConversation(): AskConversation {
             // refuses the field; web deploys with the API and a phone build
             // or update ships only after its API has.
             ...(options?.actions && !options.suggested
-              ? { actions: true, answer_cards: true }
+              ? // Ten cards and the event shapes of #6099 too.
+                { actions: true, answer_cards: true, card_shapes: true }
               : {}),
             ...(options?.savedNoticeShown ? { saved_notice_shown: true } : {}),
             // Only the new door is named: a server from before #4713

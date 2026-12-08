@@ -87,7 +87,7 @@ let failing: string | null = null;
 /** Set to a piece of SQL to make every query holding it take this long. */
 let slowed: { sql: string; ms: number } | null = null;
 
-async function console_(items: Stored[] = [issue(1)], granted: Granted | null = { issues: "write", pull_requests: "read" }, allowlist = [OWNER]) {
+async function console_(items: Stored[] = [issue(1)], granted: Granted | null = { issues: "write", pull_requests: "read" }, allowlist = [OWNER], keptMs = 0) {
   const real = await testDatabase();
   open.push(real);
   const db: Db = {
@@ -104,7 +104,7 @@ async function console_(items: Stored[] = [issue(1)], granted: Granted | null = 
   await db.query("update console.github_sync set last_read_at = $1", [NOON]);
   const github = fakeGithub(items, granted);
   const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
-  running = await start({ db, now: () => clock, allowlist, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+  running = await start({ db, now: () => clock, allowlist, keptMs, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
   running.providers.documents.set(CLAUDE_DOCUMENT, { client_id: CLAUDE_DOCUMENT, client_name: "Claude", redirect_uris: [CALLBACK], token_endpoint_auth_method: "none" });
   return { ...github, db, running };
 }
@@ -598,7 +598,7 @@ describe("the tools", () => {
     const { comments } = await console_([
       issue(5, { title: "[Epic] Chat" }),
       issue(6, { title: "Messages arrive twice", labelled: ["P1", "area:chat", "in-progress"], parent: 5, body: "Asked by: Paul, 2026-12-01\n\nSeen on a phone.", comments: 2 }),
-      issue(7, { title: "Typing indicator sticks", labelled: ["P3", "area:chat"] }),
+      issue(7, { title: "Typing indicator sticks", labelled: ["P3", "area:chat"], body: "Blocked by #6" }),
       issue(8, { title: "Something odd", labelled: ["triage"] }),
     ]);
     comments.set(6, [
@@ -611,6 +611,9 @@ describe("the tools", () => {
     expect(board.sections[1]?.issues).toMatchObject([{ number: 6, priority: "P1", epic: 5 }]);
     const narrowed = (await call(client, "list_board", { state: "backlog", priority: "P3", area: "area:chat" })).value as typeof board;
     expect(narrowed.sections.map((section) => section.issues.map((one) => one.number))).toEqual([[7]]);
+    // #6 is still open, so #7 waits for it (#7181); an issue nothing blocks has no blocked_by.
+    expect(narrowed.sections[0]?.issues[0]).toMatchObject({ number: 7, blocked_by: [6] });
+    expect(board.sections[1]?.issues[0]).not.toHaveProperty("blocked_by");
     expect((await call(client, "find_issues", { text: "typing sticks" })).value).toMatchObject({ found: [{ number: 7, kind: "issue", state: "backlog" }] });
     const read = (await call(client, "get_issue", { number: 6 })).value;
     expect(read).toMatchObject({
@@ -1523,6 +1526,20 @@ describe("pages that update by themselves", () => {
     expect((await call(client, "check_in", { issue: 6, state: "done" })).isError).toBe(false);
     expect(await live.next("changed", 300)).toBeNull();
     await live.close();
+  });
+
+  it("drops what the Inbox kept when an agent posts a plan, so the next load shows its card (#7177)", async () => {
+    await console_([issue(6)], undefined, [OWNER], 60_000);
+    const { client } = await connected();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const cards = async () => [...(await (await browser.get("/inbox")).text()).matchAll(/id="card-(\d+)"/g)].length;
+    expect(await cards()).toBe(0);
+    // Kept: a second load with nothing announced reads only the session and the accounts' marks.
+    const kept = await browser.get("/inbox");
+    expect(Number(/"(\d+) queries/.exec(kept.headers.get("server-timing") ?? "")?.[1])).toBeLessThanOrEqual(3);
+    expect((await call(client, "post_plan", { issue: 6, plan: "Change the one line." })).isError).toBe(false);
+    expect(await cards()).toBe(1);
   });
 
   it("marks a page fetched by address as live, and not one that sits under a dialog", async () => {

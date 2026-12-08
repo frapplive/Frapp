@@ -454,6 +454,16 @@ describe('AskConversationService', () => {
       ).toBe('many');
     });
 
+    it('passes on that the client draws ten cards and the event shapes (#6099)', async () => {
+      const { run, askService } = build({});
+      await run({ answerCards: true, cardShapes: true });
+      await run({ answerCards: false, cardShapes: true });
+      const sent = askService.ask.mock.calls as unknown as [AskInput][];
+      expect(sent[0][0].cardShapes).toBe(true);
+      // Only with cards on the answer.
+      expect(sent[1][0].cardShapes).toBe(false);
+    });
+
     it('offers no card to a client that draws none, whatever else it sent', async () => {
       const { run, askService, actService } = build({});
       await run({ actions: false, answerCards: true });

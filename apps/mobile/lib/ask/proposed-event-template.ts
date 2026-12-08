@@ -16,13 +16,29 @@ type ProposedEvent = NonNullable<AiSuggestion["new_event"]>;
  */
 export function proposedEventTemplate(event: ProposedEvent): NewEventDraft {
   const empty = emptyEventDraft();
-  const start = new Date(event.start_time);
-  const end = new Date(event.end_time);
+  // A dated proposal (#6099) opens on its days: the form reads a dated
+  // draft's day from `start`'s local day, never its stored midnight.
+  const dated =
+    event.timing && event.timing !== "timed" && event.start_date
+      ? event.timing
+      : null;
+  const start = dated
+    ? new Date(`${event.start_date}T00:00:00`)
+    : new Date(event.start_time);
+  const end = dated ? null : new Date(event.end_time);
   return {
     ...empty,
     name: event.name,
     start: Number.isNaN(start.getTime()) ? null : start,
-    end: Number.isNaN(end.getTime()) ? null : end,
+    end: end === null || Number.isNaN(end.getTime()) ? null : end,
+    timing: dated ?? "timed",
+    lastDay:
+      dated === "all_day" &&
+      event.end_date &&
+      event.end_date !== event.start_date
+        ? event.end_date
+        : null,
+    tentative: event.is_tentative === true,
     location: event.location ?? "",
     pointsInput:
       event.point_value === null
@@ -32,8 +48,13 @@ export function proposedEventTemplate(event: ProposedEvent): NewEventDraft {
     // invites everyone as is_mandatory says.
     attendance: event.attendance
       ? {
+          // On the calendar only (#6099).
+          ...(event.attendance.calendarOnly ? { calendarOnly: true } : {}),
           everyone: event.attendance.everyone,
           roles: { ...event.attendance.roles },
+          // People named one by one (#6304), so Edit never invites someone
+          // the card left out.
+          people: { ...(event.attendance.people ?? {}) },
         }
       : {
           everyone: event.is_mandatory ? "required" : "optional",

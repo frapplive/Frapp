@@ -429,7 +429,8 @@ export function openTaskWhoEdit(
   // Unchanged first: a posting only one person may claim reads back as
   // that person, and sending it back untouched must not hand it to them.
   if (!picked || sameTaskWho(picked, taskWhoOf(posting))) return null;
-  if (picked.kind === "person") return { kind: "assign", userId: picked.userId };
+  if (picked.kind === "person")
+    return { kind: "assign", userId: picked.userId };
   if (picked.kind === "each") return { kind: "each" };
   const request = taskWhoRequest(picked);
   return request?.endpoint === "/v1/open-tasks"

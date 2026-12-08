@@ -13,16 +13,18 @@ import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, 
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
-import { announce, AREAS, onAnnounce } from "../changes.js";
+import { announce, AREAS, onAnnounce, parseAreas, type Area } from "../changes.js";
+import { createFactCache, KEPT_MS, type KeptBy } from "../fact-cache.js";
+import { createSavedState, type SavedState } from "../item-now.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
-import { createQueue } from "../queue.js";
+import { createQueue, runQueueOn } from "../queue.js";
 import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
-import { personFor, WAITING_KINDS, type WaitingKind } from "../home.js";
+import { personFor, WAITING_KINDS, type Person, type WaitingKind } from "../home.js";
 import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
@@ -32,14 +34,13 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, type PageData, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { findKind, movedRoute, QUEUE_PATH, SHELL_READ, type FindData, type ShellData } from "../../web/routes.js";
-import { metricsPage } from "./metrics-pages.js";
-import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
+import { findKind, findRead, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, SHELL_READ, type FindData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
+import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
 
 /** How long Metrics reuses a period's numbers. */
 const METRICS_FRESH_MS = 30_000;
@@ -125,8 +126,10 @@ export interface AppOptions {
   connectionsChanged?: () => void;
   /** Where each request's time is kept for Health (timing.ts); made here when not given. */
   timings?: Timings;
-  /** How long a person's sidebar is kept between pages, unless something it shows changes first. A test that writes the database behind the console's back sets 0. */
-  sidebarKeptMs?: number;
+  /** The longest a read is kept (fact-cache.ts), unless something it shows is announced as changed first. A test that writes the database behind the console's back sets 0, which keeps none. */
+  keptMs?: number;
+  /** Whether each thing's state is saved when it changes (item-now.ts). On unless false; a test that writes the database behind the console's back leaves it off. */
+  savedState?: boolean;
   /** How often the database round trip is sampled for Health, between the samples Health and the machine's probe take; 0 for none. */
   roundTripEveryMs?: number;
   /** The React pages' bundle (app-shell.ts), read from the build at boot. Without it a moved route says the build has no pages. */
@@ -209,13 +212,26 @@ const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string
 /** How many comments one page shows, and how long an item's comments are kept before GitHub is asked again. */
 const COMMENT_ROWS = 100;
 const COMMENTS_FRESH_MS = 60_000;
-const COMMENTS_KEPT = 50;
 /** The longest an item's page waits for its comments when none are kept, before it says they are loading. */
 const COMMENTS_WAIT_MS = 600;
+/** The sidebar's counts come from nearly everything (what waits, ready to merge, agents), so any change but the playbook's or Health's drops it. */
+const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook" && area !== "health");
+/**
+ * The sidebar is kept a few seconds at most, as before #7177: an agent's running symbol lapses with the clock alone
+ * (pages.ts `SidebarAgent.until`), and the page that draws itself again at that moment must not get the old one back.
+ */
+const SIDEBAR_KEPT_MS = 5_000;
+/** What the Roadmap shows changes with: the tree and pull requests, stuck claims, agents on its issues, and plans waiting for a yes. */
+const ROADMAP_DROPS: readonly Area[] = ["issues", "pulls", "stalls", "agents", "plans"];
+/**
+ * What an item's page shows changes with: the copy's issues and pull requests, a stall, a start or a queue row, and any agent's
+ * or note's change, since an agent leaving it, a note on an epic's child or a start being picked up name another issue or none.
+ */
+const ITEM_DROPS: readonly Area[] = ["issues", "pulls", "stalls", "plans", "agents", "talk"];
+/** Health's reads are kept at most this long: an uptime check or a speed sample may change them without a word. */
+const HEALTH_KEPT_MS = 30_000;
 /** How often the database round trip is sampled for Health. */
 const ROUND_TRIP_EVERY_MS = 30_000;
-/** How long one person's sidebar is kept, unless a change it shows is announced first. */
-const SIDEBAR_KEPT_MS = 5_000;
 
 /** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076): its "Show all" links, kept working. */
 const SHOWN_AT: Record<WaitingKind, string> = {
@@ -278,6 +294,8 @@ export function createApp(options: AppOptions) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
   const log = options.log ?? ((line: string) => console.log(line));
+  // The one cache (fact-cache.ts): a read kept until a change it depends on is announced, and never past its ceiling.
+  const cache = createFactCache({ now: () => now().getTime(), keptMs: options.keptMs ?? KEPT_MS });
   const secure = config.publicUrl.startsWith("https:");
   // The `__Host-` prefix makes a browser refuse the cookie unless it is
   // Secure, has Path=/ and names no Domain, so no sibling site can set it.
@@ -348,6 +366,22 @@ export function createApp(options: AppOptions) {
   const sentLocation = new WeakMap<ServerResponse, string>();
   /** An answer in JSON: a React page's read, or its write. */
   const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
+  /**
+   * A React page's read (web/routes.ts): kept until what it shows is announced as changed (`read.areas`), with an ETag
+   * that names the one answer kept. A browser that sends it back while that answer still stands is told 304 before
+   * anything is read. `private, no-cache`: the browser keeps it and asks again each time, never a shared cache.
+   */
+  async function keptJson(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>, kept?: KeptBy) {
+    const key = `json:${person}:${read.url}`;
+    // What the read says it shows, unless the server keeps it by a rule of its own (the sidebar's).
+    const by = kept ?? { areas: parseAreas(read.areas.join(",")) };
+    const headers = { "Cache-Control": "private, no-cache" };
+    const held = cache.tagOf(key, by);
+    if (held && request.headers["if-none-match"] === held) return send(response, 304, "", { ...headers, ETag: held }, "application/json");
+    // The tag of the answer this request read, and only while that answer still stands: a change announced while it was read leaves none.
+    const { value, tag } = await cache.keptTagged(key, by, async () => JSON.stringify(await body()));
+    return send(response, 200, value, { ...headers, ...(tag ? { ETag: tag } : {}) }, "application/json");
+  }
   /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
   const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
   /** The one-time value a request's form claimed (once.ts), settled by `handle` once the request's work has ended. */
@@ -580,16 +614,27 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  // Metrics redraws whenever an agent works (every page listens for "agents"), and its numbers are counts by the day: one read per period serves them for a while.
-  const metricsRead = new Map<Period, { at: number; metrics: Metrics; byAccount: ByAccount }>();
-  async function metricsNow(period: Period): Promise<{ metrics: Metrics; byAccount: ByAccount }> {
-    const at = now().getTime();
-    const kept = metricsRead.get(period);
-    if (kept && at - kept.at >= 0 && at - kept.at < METRICS_FRESH_MS) return kept;
-    const [metrics, byAccount] = await Promise.all([readMetrics(db, period, now()), readByAccount(db, period, now())]);
-    const read = { at, metrics, byAccount };
-    metricsRead.set(period, read);
-    return read;
+  // Metrics is read again whenever an agent works or a plan moves, and its numbers are counts over days: one read per
+  // period serves every account for a while, and the filter is applied to it. A journey written moves the funnel, so
+  // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh.
+  async function metricsData(url: URL): Promise<MetricsData> {
+    const days = periodOf(url.searchParams.get("days"));
+    const kept = await cache.kept(`metrics:${days}`, { areas: ["journeys"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
+      const [funnel, usage] = await Promise.all([readFunnel(db, days, now()), readUsage(db, days, now())]);
+      return { funnel, usage };
+    });
+    const accounts = accountsIn(kept.funnel, kept.usage);
+    // An account the period never saw is "All": the filter cannot pick it, and an empty page would say nothing.
+    const asked = (url.searchParams.get("account") ?? "").trim();
+    const account = accounts.includes(asked) ? asked : null;
+    return {
+      days,
+      periods: METRIC_PERIODS.map((period) => ({ days: period, words: `${period} days` })),
+      account,
+      accounts,
+      steps: funnelOf(kept.funnel, account),
+      usage: usageFor(kept.usage, account),
+    };
   }
 
   async function route(request: IncomingMessage, response: ServerResponse) {
@@ -660,7 +705,11 @@ export function createApp(options: AppOptions) {
       if (!web) return send(response, 503, messagePage("Unavailable", "This build of the console has no pages bundle. Build it with: npm run build -w frapp-console"));
       return send(response, 200, appShell(found.session.csrfToken, web));
     }
-    if (reading && path === SHELL_READ.url) return send(response, 200, JSON.stringify(await shellData(found.session)), {}, "application/json");
+    if (reading && path === SHELL_READ.url) {
+      const person = personFor(config, found.session);
+      // Its ETag follows the sidebar's own read, which every change but the playbook's or Health's drops.
+      return keptJson(request, response, SHELL_READ, `${person.githubId}:${person.owner}`, () => shellData(found.session), SIDEBAR_KEPT_BY);
+    }
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
     // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
     // The Hub has no pages (#7179): its address and every path under it only redirect (below).
@@ -699,15 +748,13 @@ export function createApp(options: AppOptions) {
       await requireCsrf(request, session);
       await endSession(db, id);
       await audit(db, "sign_out", session);
-      return redirect(response, "/", [clear(SESSION_COOKIE)]);
+      // The JSON reads may be kept by the browser to revalidate (`keptJson`, `private, no-cache`): signing out clears them.
+      return send(response, 303, "", { Location: "/", "Set-Cookie": [clear(SESSION_COOKIE)], "Clear-Site-Data": '"cache"' });
     }
     // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
     if (WORK_PATH.test(path)) return work(response, session, url);
-    if (path === "/metrics") {
-      const { metrics, byAccount } = await metricsNow(periodOf(url.searchParams.get("days")));
-      return send(response, 200, metricsPage(session, metrics, byAccount, now()));
-    }
+    if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
     return showSection(response, session, url, path);
   }
@@ -715,15 +762,16 @@ export function createApp(options: AppOptions) {
   /** Health or Settings, with a dialog drawn over it when `over` holds one (connect-http.ts). */
   async function showSection(response: ServerResponse, session: Viewer, url: URL, path: "/health" | "/settings", status = 200, over = "") {
     const section = { path } as const;
+    // Health reads a fresh round trip each time it is opened, beside the ones sampled between, and counts the sessions fresh too: together.
+    const [reachable, sessions] = await Promise.all([databaseReachable(path === "/health"), countSessions(db, now())]);
     const data: PageData = {
       now: now(),
       health: {
         release: config.release,
-        // Health reads a fresh round trip each time it is opened, beside the ones sampled between.
-        databaseReachable: await databaseReachable(path === "/health"),
+        databaseReachable: reachable,
         databaseVerified,
         startedAt,
-        sessions: await countSessions(db, now()),
+        sessions,
         lastBackup: "off",
         copy: null,
         copyBlocked: null,
@@ -746,19 +794,21 @@ export function createApp(options: AppOptions) {
       const manager = options.manager?.() ?? { on: false, blocked: null };
       const sentry = options.sentry?.() ?? null;
       const all = url.searchParams.get("errors") === "all";
+      // Each of Health's own reads is kept until what it shows is announced as changed, and at most HEALTH_KEPT_MS.
+      const kept = <T>(key: string, areas: readonly Area[], read: () => Promise<T>) => cache.kept(`health:${key}`, { areas, maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) }, read);
       const [repo, lastBackup, copied, granted, spend, state, errors, write, accounts, uptime, keys, speed] = await Promise.all([
         healthSoon(),
-        options.backups ? lastBackupAt(db) : ("off" as const),
-        connected ? copyState(db) : null,
+        options.backups ? kept("backup", ["health"], () => lastBackupAt(db)) : ("off" as const),
+        connected ? kept("copy", ["health", "issues", "pulls"], () => copyState(db)) : null,
         connected ? grantedSoon(connected.app) : null,
-        manager.on ? monthSpend(db, now()) : null,
-        sentry ? sentryState(db) : null,
-        newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST),
+        manager.on ? kept("spend", ["agents"], () => monthSpend(db, now())) : null,
+        sentry ? kept("sentry", ["errors", "health"], () => sentryState(db)) : null,
+        kept(`errors:${all}`, ["errors"], () => newErrors(db, now(), all ? ERRORS_ALL : ERRORS_FIRST)),
         writing(),
-        starts.accounts(),
-        uptimeView(db, now()),
-        providerKeys.status(),
-        speedReads(db),
+        kept("accounts", ["agents"], () => starts.accounts()),
+        kept("uptime", ["health"], () => uptimeView(db, now())),
+        kept("keys", ["health"], () => providerKeys.status()),
+        kept("speed", ["health"], () => speedReads(db)),
       ]);
       // A line for each account not picking up starts (#7087).
       data.health.silent = silentLines(accounts);
@@ -829,15 +879,22 @@ export function createApp(options: AppOptions) {
    * when its page is opened, and kept a minute so a reload does not ask
    * again. Null where the console is not connected to GitHub.
    */
-  const commentsKept = new Map<number, { at: number; comments: Comments }>();
+  const commentsKey = (number: number) => `comments:${number}`;
+  /** Kept a minute whatever is announced: a comment's own landing announces its issue, which must not drop it again. Writing one drops it (`commented`). */
+  const COMMENTS_KEPT_BY = { areas: [], maxMs: COMMENTS_FRESH_MS } as const;
+  const commentsKept = (number: number) => {
+    const kept = cache.peek<Comments>(commentsKey(number));
+    return kept ? { at: kept.at, comments: kept.value } : undefined;
+  };
   async function commentsOf(number: number, total: number): Promise<Comments | null> {
     const connected = options.copy?.() ?? null;
     if (!connected) return null;
-    const kept = commentsKept.get(number);
-    if (kept && now().getTime() - kept.at < COMMENTS_FRESH_MS) return kept.comments;
+    return cache.kept(commentsKey(number), COMMENTS_KEPT_BY, () => readComments(connected.app, number, total));
+  }
+  async function readComments(app: GithubApp, number: number, total: number): Promise<Comments> {
     let comments: Comments;
     try {
-      const { body } = await onGithub(connected.app.get<{ user?: { login?: string } | null; body?: string | null; created_at: string }[]>(
+      const { body } = await onGithub(app.get<{ user?: { login?: string } | null; body?: string | null; created_at: string }[]>(
         `/issues/${number}/comments?per_page=${COMMENT_ROWS}`,
       ));
       if (!Array.isArray(body)) throw new Error("GitHub's list of comments was not a list.");
@@ -846,7 +903,7 @@ export function createApp(options: AppOptions) {
           const author = comment.user?.login ?? "Unknown";
           // A comment made from the console is the App's on GitHub, signed with who wrote it; here it is shown as theirs.
           // Only the console's own App: another bot's comment that ends the same way stays that bot's.
-          const signed = author === connected.app.login() ? /^([\s\S]*)\n\n_([^_\n]{1,120}), from the Frapp console_\s*$/.exec(comment.body ?? "") : null;
+          const signed = author === app.login() ? /^([\s\S]*)\n\n_([^_\n]{1,120}), from the Frapp console_\s*$/.exec(comment.body ?? "") : null;
           return { author: signed?.[2] ?? author, body: signed?.[1] ?? comment.body ?? "", at: new Date(comment.created_at) };
         }),
         // The copy knows how many the item has, so this is said only when some really are left out.
@@ -855,13 +912,6 @@ export function createApp(options: AppOptions) {
     } catch (error) {
       log(JSON.stringify({ event: "comments_failed", number, reason: (error as Error).message }));
       comments = { problem: "GitHub did not answer." };
-    }
-    commentsKept.delete(number);
-    commentsKept.set(number, { at: now().getTime(), comments });
-    // The oldest goes first: a Map keeps the order things were put in.
-    for (const key of commentsKept.keys()) {
-      if (commentsKept.size <= COMMENTS_KEPT) break;
-      commentsKept.delete(key);
     }
     return comments;
   }
@@ -878,7 +928,7 @@ export function createApp(options: AppOptions) {
   /** Items whose page was sent without their newest comments, and is told to fetch itself again once they land. */
   const commentsOwed = new Set<number>();
   function commentsSoon(number: number, total: number, isPull: boolean): Promise<Comments | null> {
-    const kept = commentsKept.get(number);
+    const kept = commentsKept(number);
     if (kept && now().getTime() - kept.at < COMMENTS_FRESH_MS) return Promise.resolve(kept.comments);
     let reading = commentsReading.get(number);
     if (!reading) {
@@ -968,26 +1018,17 @@ export function createApp(options: AppOptions) {
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
   /**
-   * The sidebar, kept per person for a few seconds and dropped the moment
-   * anything it shows is announced as changed (below). Every page and every
-   * live refetch draws it, so tabs that fetch themselves again at once after
-   * one change share one read, and a read already on its way is shared too.
+   * The sidebar, kept per person a few seconds and dropped the moment anything
+   * it shows is announced as changed. Every page and every live refetch draws
+   * it, so tabs that fetch themselves again at once after one change share one
+   * read. Its ready-to-merge count is one count of the saved rows (item-now.ts)
+   * when they can be trusted.
    */
-  const sidebarKeptMs = options.sidebarKeptMs ?? SIDEBAR_KEPT_MS;
-  const sidebarsKept = new Map<string, { at: number; read: Promise<Sidebar> }>();
+  const sidebarKey = (person: Person) => `sidebar:${person.githubId}:${person.owner}`;
+  const SIDEBAR_KEPT_BY: KeptBy = { areas: SIDEBAR_DROPS, maxMs: Math.min(SIDEBAR_KEPT_MS, options.keptMs ?? KEPT_MS) };
   const sidebar = (session: Session) => {
     const person = personFor(config, session);
-    const key = `${person.githubId}:${person.owner}`;
-    const at = performance.now();
-    const kept = sidebarsKept.get(key);
-    if (kept && at - kept.at < sidebarKeptMs) return kept.read;
-    const read = readSidebar({ db, cards }, person, now());
-    if (sidebarKeptMs > 0) {
-      sidebarsKept.set(key, { at, read });
-      // A read that failed is asked again by the next page.
-      read.catch(() => sidebarsKept.get(key)?.read === read && sidebarsKept.delete(key));
-    }
-    return read;
+    return cache.kept(sidebarKey(person), SIDEBAR_KEPT_BY, () => readSidebar({ db, cards, ...(saved ? { saved: saved.settled } : {}) }, person, now()));
   };
 
   /** `GET /shell.json`: what the React sidebar shows (web/shell/sidebar.tsx), from the same kept read as the server pages' sidebar. */
@@ -1005,15 +1046,13 @@ export function createApp(options: AppOptions) {
   }
 
   const live = options.live ?? createLive({ log });
+  // First of everything that hears a change: what was kept from before it is stale before anything reads again.
+  onAnnounce(live, (change) => cache.heard(change));
   // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
   const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
   const cards = createCards({ db, queue, now });
   if (options.runQueue) {
-    // The runner: every minute, and whenever an agent or a pull request changes (a check-in done, a merge), so a slot that frees is filled.
-    setInterval(() => queue.nudge(), 60_000).unref();
-    onAnnounce(live, (change) => {
-      if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
-    });
+    runQueueOn(queue, live);
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.
     setInterval(
@@ -1026,11 +1065,12 @@ export function createApp(options: AppOptions) {
       WAKE_TICK_MS,
     ).unref();
   }
-  // The sidebar's counts come from issues and pull requests too (what waits, ready to merge), not only from its own
-  // areas (SIDEBAR_AREAS, which a page listens to), so any change but the playbook's or Health's drops it.
-  onAnnounce(live, (change) => {
-    if (change.areas.some((area) => area !== "playbook" && area !== "health")) sidebarsKept.clear();
-  });
+  // Saved state (item-now.ts): each issue's and pull request's state, written when it changes. Worked out in full once at boot.
+  const saved: SavedState | null = options.savedState === false ? null : createSavedState({ db, now, log });
+  if (saved) {
+    onAnnounce(live, (change) => saved.heard(change));
+    void saved.refresh();
+  }
   const liveRoute = createLiveRoute({ config, live, contentSecurityPolicy: SECURITY_HEADERS["Content-Security-Policy"] ?? "", send });
 
   const door = createDoor({
@@ -1048,7 +1088,7 @@ export function createApp(options: AppOptions) {
     requireCsrf,
     writing,
     comments: commentsOf,
-    commented: (number) => void commentsKept.delete(number),
+    commented: (number) => cache.drop(commentsKey(number)),
     acts: () => {
       const connected = options.copy?.() ?? null;
       return connected ? actsOf(connected.app) : null;
@@ -1069,21 +1109,29 @@ export function createApp(options: AppOptions) {
   /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
     const session: Viewer = refusedFor(viewer, problem);
-    // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws.
-    const [talk, comments, write, stall, fixes] = await Promise.all([
-      itemTalk(db, found, now()),
+    const reading = response.req.method === "GET";
+    const facts = async () => {
+      const [talk, stall, fixes] = await Promise.all([
+        itemTalk(db, found, now()),
+        found.isPull ? null : stallOf(db, found.number),
+        // "Fix conflicts" / "Fix checks" (#7052): on a pull request's own page, and on an issue's pull request strip.
+        found.isPull
+          ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
+          : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
+      ]);
+      return { talk, stall, fixes };
+    };
+    // What the page reads is independent, so it is read together; only the Agents section waits on the talk it draws. Its talk, stall
+    // and fixes are kept until the item or what it shows changes; a page that answers a form reads them fresh.
+    const [{ talk, stall, fixes }, comments, write] = await Promise.all([
+      reading ? cache.kept(`item-facts:${found.number}`, { areas: ITEM_DROPS, issue: found.number }, facts) : facts(),
       // A page that answers a form does not fetch itself again (`send`), so it waits for its comments as before.
-      found.comments > 0 ? (response.req.method === "GET" ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
+      found.comments > 0 ? (reading ? commentsSoon(found.number, found.comments, found.isPull) : commentsOf(found.number, found.comments)) : null,
       writing(),
-      found.isPull ? null : stallOf(db, found.number),
-      // "Fix conflicts" / "Fix checks" (#7052): on a pull request's own page, and on an issue's pull request strip.
-      found.isPull
-        ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
-        : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
     ]);
     // One Agents section: what was started on the issue and the agents at work on it, with the way to start the next (start-pages.ts),
     // and the line at the top that says what is happening now (issue-now.ts), read with it.
-    const agents = found.isPull ? null : await startRoutes.forIssue(session, found, talk.agents, stall);
+    const agents = found.isPull ? null : await startRoutes.forIssue(session, found, talk.agents, stall, reading);
     send(
       response,
       status,
@@ -1114,9 +1162,12 @@ export function createApp(options: AppOptions) {
     db,
     starts,
     queue,
+    cards,
     now,
     send,
     json,
+    keptJson,
+    keptForIssue: (key, issue, read) => cache.kept(key, { areas: ITEM_DROPS, issue }, read),
     wantsJson,
     redirect,
     requireCsrf,
@@ -1139,6 +1190,7 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
+    kept: (key, areas, read) => cache.kept(key, { areas }, read),
   });
 
   /**
@@ -1198,7 +1250,7 @@ export function createApp(options: AppOptions) {
     try {
       if (what === "comment") {
         await acts.comment(asker, number, field("text"));
-        commentsKept.delete(number);
+        cache.drop(commentsKey(number));
       } else if (what === "priority") {
         const priority = field("priority");
         if (priority !== "none" && !isPriority(priority)) throw new NotValid("That priority is not one the tracker has.");
@@ -1225,7 +1277,10 @@ export function createApp(options: AppOptions) {
   /** The Roadmap in one of its views, with what was not done in the frame's notice line when something was refused. */
   async function showRoadmap(response: ServerResponse, session: Session, status: number, view: RoadmapView, problem?: string) {
     const moment = now();
-    const [map, read] = await Promise.all([roadmap(db, moment, { all: view.all }), copyRead(db)]);
+    const both = () => Promise.all([roadmap(db, moment, { all: view.all, ...(saved ? { saved: saved.stuckSettled } : {}) }), copyRead(db)]);
+    // Kept while nothing it shows changes (a copy pass announces "pulls" at least). A page that answers a form reads fresh: its
+    // write is announced only once it is answered.
+    const [map, read] = status === 200 && !problem ? await cache.kept(`roadmap:${view.all}`, { areas: ROADMAP_DROPS }, both) : await both();
     send(response, status, roadmapPage(refusedFor(session, problem), map, view, read, moment, personFor(config, session).owner));
   }
 
@@ -1283,20 +1338,25 @@ export function createApp(options: AppOptions) {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
       // The kinds are the table's (web/routes.ts), so the page's chips and this read cannot disagree.
       const kind: FindKind = findKind(url.searchParams.get("kind"));
-      const found = await find(db, text, kind);
-      const results: FindData["results"] = found.map((result) => ({
-        number: result.number,
-        title: result.title,
-        pull: result.isPull,
-        word: wordOf(result),
-        symbol: symbolOf(result),
-        href: hrefOf(result),
-      }));
-      return send(response, 200, JSON.stringify({ results }), {}, "application/json");
+      // The same for everyone who asks the same question, so it is kept once for them all.
+      return keptJson(response.req, response, findRead(new URLSearchParams({ q: text, kind })), "anyone", async (): Promise<FindData> => {
+        const found = await find(db, text, kind);
+        return {
+          results: found.map((result) => ({
+            number: result.number,
+            title: result.title,
+            pull: result.isPull,
+            word: wordOf(result),
+            symbol: symbolOf(result),
+            href: hrefOf(result),
+          })),
+        };
+      });
     }
     const one = /^\/(issues|pulls)\/(\d{1,9})$/.exec(path);
     if (!one) throw new HttpError(404, "There is no such page.");
-    const found = await readItem(db, Number(one[2]));
+    const number = Number(one[2]);
+    const found = await cache.kept(`item:${number}`, { areas: ITEM_DROPS, issue: number }, () => readItem(db, number));
     if (!found) throw new HttpError(404, "The console's copy of GitHub has no such issue or pull request.");
     // "#6506" in a body is a link to an issue's address; a pull request answers at its own.
     if (found.isPull !== (one[1] === "pulls")) return redirect(response, hrefOf(found));

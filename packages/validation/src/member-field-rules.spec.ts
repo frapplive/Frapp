@@ -6,7 +6,7 @@ import {
   choiceProblem,
   createFieldBody,
   EMPTY_FIELD_DRAFT,
-    moveChoice,
+  moveChoice,
   moveFieldPatches,
   newFieldBlocker,
   parseMaxLength,

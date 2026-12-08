@@ -8,7 +8,8 @@
  * rule's flag. No HTML: the page draws the symbol, the words and the control.
  */
 
-import { agentsOn, madeBy, sessionKey, type WorkingAgent } from "./agent-talk.js";
+import { agentsOn, madeBy, type WorkingAgent } from "./agent-talk.js";
+import { sessionKey } from "./session-key.js";
 import { DEFAULT_FLAG_HOURS, isLive, LIVE_MINUTES, openPullState, START_WORD, type Symbol, type Who } from "./facts.js";
 import type { Db } from "./db.js";
 import type { InvestigateView } from "./investigate-view.js";

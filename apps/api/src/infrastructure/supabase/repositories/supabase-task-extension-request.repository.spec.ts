@@ -79,11 +79,6 @@ describe('SupabaseTaskExtensionRequestRepository — tenant scope', () => {
     );
     expect(forTask.map((row) => row.id)).toEqual(['req-b']);
 
-    const latest = await harness.expectTenantScoped(CHAPTER_B, () =>
-      repo.latestForTasks(CHAPTER_B, [TASK]),
-    );
-    expect(latest.get(TASK)?.id).toBe('req-b');
-
     const pending = await harness.expectTenantScoped(CHAPTER_B, () =>
       repo.listPending(CHAPTER_B, 25, 'officer-elsewhere'),
     );

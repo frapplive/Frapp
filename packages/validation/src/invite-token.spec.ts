@@ -43,9 +43,9 @@ describe("extractInviteToken", () => {
 
   it("accepts the invite/code aliases and a hash", () => {
     expect(extractInviteToken("/join?invite=from-query")).toBe("from-query");
-    expect(extractInviteToken("https://example.test/join#token=from-hash")).toBe(
-      "from-hash",
-    );
+    expect(
+      extractInviteToken("https://example.test/join#token=from-hash"),
+    ).toBe("from-hash");
   });
 
   it("rejects empty, whitespace, short strings, and a join URL with no token", () => {
@@ -106,9 +106,9 @@ describe("extractInviteTokenFromQuery", () => {
   });
 
   it("prefers token over invite and code", () => {
-    expect(fromSearch("token=from-token&invite=from-invite&code=from-code")).toBe(
-      "from-token",
-    );
+    expect(
+      fromSearch("token=from-token&invite=from-invite&code=from-code"),
+    ).toBe("from-token");
   });
 
   it("skips an empty token key and reads invite", () => {
@@ -145,14 +145,16 @@ describe("assertHttpsJoinOrigin", () => {
     expect(
       assertHttpsJoinOrigin(new URL("http://127.0.0.1:3000/join")).href,
     ).toBe("http://127.0.0.1:3000/join");
-    expect(
-      assertHttpsJoinOrigin(new URL("http://[::1]:3000/join")).href,
-    ).toBe("http://[::1]:3000/join");
+    expect(assertHttpsJoinOrigin(new URL("http://[::1]:3000/join")).href).toBe(
+      "http://[::1]:3000/join",
+    );
   });
 
   it("refuses a public http: origin and does not echo a token", () => {
     expect(() =>
-      assertHttpsJoinOrigin(new URL("http://app.frapp.live/join?token=secret-invite")),
+      assertHttpsJoinOrigin(
+        new URL("http://app.frapp.live/join?token=secret-invite"),
+      ),
     ).toThrow(/must use https:/);
     try {
       assertHttpsJoinOrigin(
@@ -180,9 +182,9 @@ describe("mintJoinUrl", () => {
   });
 
   it("round-trips through extractInviteToken", () => {
-    expect(extractInviteToken(mintJoinUrl("https://app.frapp.live", "a b/c"))).toBe(
-      "a b/c",
-    );
+    expect(
+      extractInviteToken(mintJoinUrl("https://app.frapp.live", "a b/c")),
+    ).toBe("a b/c");
   });
 
   it("strips userinfo, a base path, and an existing query before attaching token", () => {
@@ -254,19 +256,13 @@ describe("production app origin", () => {
 
   it("allows the production dashboard origin, ignoring a trailing slash", () => {
     expect(
-      assertProductionAppOrigin(
-        `${PRODUCTION_APP_ORIGIN}/`,
-        "APP_URL",
-      ).origin,
+      assertProductionAppOrigin(`${PRODUCTION_APP_ORIGIN}/`, "APP_URL").origin,
     ).toBe(PRODUCTION_APP_ORIGIN);
   });
 
   it("refuses staging, localhost, and unparseable values without echoing a token", () => {
     expect(() =>
-      assertProductionAppOrigin(
-        "https://app.staging.frapp.live",
-        "APP_URL",
-      ),
+      assertProductionAppOrigin("https://app.staging.frapp.live", "APP_URL"),
     ).toThrow(/app\.staging\.frapp\.live/);
     expect(() =>
       assertProductionAppOrigin("http://localhost:3000", "APP_URL"),
@@ -297,9 +293,9 @@ describe("production API origin", () => {
   });
 
   it("refuses empty, staging, localhost, and unparseable values without echoing a token", () => {
-    expect(() =>
-      assertProductionApiOrigin("", "NEXT_PUBLIC_API_URL"),
-    ).toThrow(/NEXT_PUBLIC_API_URL[\s\S]*empty/);
+    expect(() => assertProductionApiOrigin("", "NEXT_PUBLIC_API_URL")).toThrow(
+      /NEXT_PUBLIC_API_URL[\s\S]*empty/,
+    );
     expect(() =>
       assertProductionApiOrigin(
         "https://api-staging.frapp.live",

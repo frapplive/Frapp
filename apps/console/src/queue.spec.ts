@@ -7,6 +7,7 @@ import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
 import { DEFAULT_AT_A_TIME, setAtATime } from "./settings.js";
 import { createStarts, giveBack, GIVE_BACK_MINUTES, NotStarted, PROMPT_VERSION, sealKey, STARTS_AN_HOUR, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
+import { queueRowWords } from "./facts.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, testDatabase } from "./testing/harness.js";
 
@@ -210,6 +211,48 @@ describe("the start queue", () => {
     expect(await queue.cancel(row, { githubId: 99, login: "paul", owner: true })).toBe(true);
     expect(await queue.cancel(row, { githubId: 99, login: "paul", owner: true })).toBe(false);
     expect(await queue.line()).toEqual([]);
+  });
+
+  it("starts a row now for the owner (#7353): it drops its after once the owner said so, goes first, and starts when a slot is free", async () => {
+    const { db, queue, plan, fired, checkedIn } = await desk();
+    const first = [];
+    for (const number of [1, 2, 3, 4, 5]) first.push(startedId(await plan(number)));
+    const six = (await plan(6)).row;
+    const seven = (await plan(7, { after: 8 })).row;
+    const paul = { githubId: OWNER.id, login: OWNER.login, owner: true };
+
+    expect(await queue.startNow(seven, { ...paul, owner: false }, true)).toEqual({ refused: "not_allowed" });
+    // It waits on #8, which is open: refused until the owner was asked and said Start anyway.
+    expect(await queue.startNow(seven, paul, false)).toMatchObject({ refused: "after_unmet", row: { id: seven, after: 8, afterMet: false } });
+    expect((await queue.line()).map((one) => [one.issue, one.after])).toEqual([
+      [6, null],
+      [7, 8],
+    ]);
+    // An earlier pass's reason is not said again: the pass this press runs says why it still waits, or nothing does.
+    await db.query("update console.agent_queue set reason = 'Every account is full this hour.' where id = $1", [seven]);
+    // Every slot is full: it goes first, no longer waits on #8, and says it is first in line.
+    expect(await queue.startNow(seven, paul, true)).toEqual({ top: true, issue: 7, reason: null });
+    expect((await queue.line()).map((one) => [one.issue, one.after, one.place])).toEqual([
+      [7, null, 1],
+      [6, null, 2],
+    ]);
+    expect(fired).toHaveLength(5);
+    // A slot frees (the plan on #1 finished): Start now on #6 puts it above #7 and starts it at once.
+    await checkedIn(first[0] ?? 0, "waiting_for_review", 1);
+    const started = await queue.startNow(six, paul, false);
+    expect(started).toEqual({ started: expect.any(Number), issue: 6 });
+    expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect((await queue.line()).map((one) => one.issue)).toEqual([7]);
+    // A row no longer waiting, or held, is not started now.
+    expect(await queue.startNow(six, paul, false)).toEqual({ refused: "not_waiting" });
+    await db.query("update console.agent_queue set state = 'held' where id = $1", [seven]);
+    expect(await queue.startNow(seven, paul, true)).toEqual({ refused: "not_waiting" });
+
+    const { rows: written } = await db.query<{ detail: Record<string, unknown> }>("select detail from console.audit_log where action = 'queue_started_now' order by id");
+    expect(written.map((one) => one.detail)).toEqual([
+      { row: seven, kind: "plan", issue: 7, after: 8 },
+      { row: six, kind: "plan", issue: 6, after: null },
+    ]);
   });
 
   it("lets the owner move a waiting row to the top, between two rows, and to the end, and writes it down", async () => {
@@ -438,6 +481,26 @@ describe("the start queue", () => {
     await db.query("update console.github_items set state = 'closed' where number = 2");
     await queue.runOnce();
     expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([3, 1]);
+  });
+
+  it("holds a plan or a build whose issue is blocked until its blockers close, and says what it waits for (#7181)", async () => {
+    const { db, queue, plan, fired } = await desk();
+    await db.query("update console.github_items set body = 'Blocked by #2, #3' where number = 1");
+    expect(await plan(1)).toMatchObject({ state: "waiting" });
+    expect(fired).toHaveLength(0);
+    // Later rows are not held up behind it.
+    expect(await plan(4)).toMatchObject({ state: "started" });
+    const [row] = await queue.forIssue(1);
+    // It waits on its blockers, not on a slot: no place, and the owner's Start now cannot wave them through.
+    expect(row).toMatchObject({ state: "waiting", blockedBy: [2, 3], place: null });
+    expect(await queue.startNow(row?.id ?? 0, { owner: true, githubId: OWNER.id, login: OWNER.login }, true)).toEqual({ refused: "not_started", reason: "#1 is blocked by #2 and #3, still open. It can start once they close." });
+    expect(queueRowWords(row as NonNullable<typeof row>)).toBe("Waits for #2 and #3");
+    await db.query("update console.github_items set state = 'closed' where number = 2");
+    await queue.runOnce();
+    expect((await queue.forIssue(1))[0]).toMatchObject({ state: "waiting", blockedBy: [3] });
+    await db.query("update console.github_items set state = 'closed' where number = 3");
+    await queue.runOnce();
+    expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([4, 1]);
   });
 
   it("never holds back a test start, which goes straight to starts.ts", async () => {

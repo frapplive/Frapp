@@ -63,25 +63,6 @@ export class SupabaseTaskExtensionRequestRepository implements ITaskExtensionReq
     return data ?? [];
   }
 
-  async latestForTasks(
-    chapterId: string,
-    taskIds: string[],
-  ): Promise<Map<string, TaskExtensionRequest>> {
-    const latest = new Map<string, TaskExtensionRequest>();
-    if (taskIds.length === 0) return latest;
-    const { data, error } = await this.supabase
-      .from('task_extension_requests')
-      .select('*')
-      .eq('chapter_id', chapterId)
-      .in('task_id', taskIds)
-      .order('created_at', { ascending: false });
-    if (error) throw new SupabaseQueryError(error);
-    for (const row of data ?? []) {
-      if (!latest.has(row.task_id)) latest.set(row.task_id, row);
-    }
-    return latest;
-  }
-
   async listPending(
     chapterId: string,
     limit: number,
