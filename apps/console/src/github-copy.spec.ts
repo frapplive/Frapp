@@ -7,7 +7,11 @@ import type { Db } from "./db.js";
 import { appJwt, createGithubApp, GithubRefused, readPrivateKey, signedByGithub, type GithubApp } from "./github-app.js";
 import { askedByLine, closedBy, copyState, createGithubCopy, DROP_AT_MOST, namedIn, PAGE, readOrder, storeItems, sweepDeliveries, toRow, type GithubIssue } from "./github-copy.js";
 import { loadGithubSecrets } from "./secrets.js";
-import { copyLines } from "./http/pages.js";
+import { copyLines as copyLinesData } from "./http/health-lines.js";
+import { overviewText, shown } from "./testing/lines.js";
+import type { HealthData } from "../web/routes.js";
+
+const copyLines = (...args: Parameters<typeof copyLinesData>) => shown(copyLinesData(...args));
 import { pullAnswers } from "./testing/fake-github.js";
 import { announce, areasForCopy } from "./changes.js";
 import { createLive } from "./live.js";
@@ -975,7 +979,7 @@ describe("the Health page's GitHub lines", () => {
     running = await start();
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(await (await browser.get("/health")).text()).toContain('<span class="lb">GitHub copy</span><span class="mu sm va">Not connected</span>');
+    expect(overviewText((await (await browser.get("/health.json")).json()) as HealthData)).toContain("Not connected|GitHub copy|Not connected");
     await running.stop();
 
     const db = await database();
@@ -985,41 +989,41 @@ describe("the Health page's GitHub lines", () => {
     running = await start({ db, now: () => clock, copy: () => ({ webhookSecret: SECRET, copy, app: github.app }) });
     const signedIn = running.browser();
     await signedIn.signIn(OWNER);
-    const page = async () => (await signedIn.get("/health")).text();
+    const page = async () => overviewText((await (await signedIn.get("/health.json")).json()) as HealthData);
 
     expect(await page()).toContain("First copy under way");
-    expect(await page()).toContain('<span class="lb">Last GitHub delivery</span><span class="mu sm va">None yet</span>');
+    expect(await page()).toContain("None yet|Last GitHub delivery|None yet");
     await copy.refresh();
     await copy.deliver({ id: "d-1", event: "ping", payload: {} });
     clock = new Date(NOON.getTime() + 12 * 60_000);
     const current = await page();
-    expect(current).toContain('title="Current"></span><span class="lb">GitHub copy</span><span class="mu sm va"><span class="num">2</span> issues and pull requests, read 12m ago</span>');
-    expect(current).toContain('<span class="lb">Last GitHub delivery</span><span class="mu sm va">December 4, 2026 at 12:00 PM Eastern</span>');
+    expect(current).toContain('Current|GitHub copy|2 issues and pull requests, read 12m ago');
+    expect(current).toContain("Received|Last GitHub delivery|December 4, 2026 at 12:00 PM Eastern");
 
     github.fail(() => new GithubRefused(502, "GET /issues"));
     await copy.refresh().catch(() => {});
     expect(await page()).toContain(
-      'title="Failing"></span><span class="lb">GitHub copy</span><span class="mu sm va">Failing: the catch-up read: GitHub answered HTTP 502 for GET /issues. Holding <span class="num">2</span> issues and pull requests, read 12m ago</span>',
+      'Failing|GitHub copy|Failing: the catch-up read: GitHub answered HTTP 502 for GET /issues. Holding 2 issues and pull requests, read 12m ago',
     );
   });
 
   it("say behind when no whole copy has finished for two days, and failing before a first copy that cannot start", () => {
     const base = { items: 10, caughtUpTo: NOON, lastReadAt: NOON, lastDeliveryAt: null, lastError: null, lastErrorAt: null, pullsReadAt: null, pullsError: null, pullsErrorAt: null };
     const twoDaysOn = new Date(NOON.getTime() + 49 * 3_600_000);
-    expect(copyLines({ ...base, fullCopyAt: NOON }, twoDaysOn)).toContain('title="Behind"');
-    expect(copyLines({ ...base, fullCopyAt: NOON }, new Date(NOON.getTime() + 47 * 3_600_000))).toContain('title="Current"');
+    expect(copyLines({ ...base, fullCopyAt: NOON }, twoDaysOn)).toContain("Behind|");
+    expect(copyLines({ ...base, fullCopyAt: NOON }, new Date(NOON.getTime() + 47 * 3_600_000))).toContain("Current|");
     const neverRead = { ...base, items: 0, caughtUpTo: null, lastReadAt: null, fullCopyAt: null, lastError: "the first copy: GitHub answered HTTP 401 for GET /repos/a/b/installation as the App.", lastErrorAt: NOON };
     expect(copyLines(neverRead, NOON)).toContain("Failing: the first copy: GitHub answered HTTP 401");
   });
 
   it("say why, when the App's values are stored and the console cannot start with them", async () => {
     const reason = "GITHUB_APP_PRIVATE_KEY is not a private key Node can read. Store the whole .pem file GitHub gave, first line to last.";
-    expect(copyLines(null, NOON, reason)).toContain(`title="Can&#39;t connect"></span><span class="lb">GitHub copy</span><span class="mu sm va">Can't connect: ${reason}</span>`);
-    expect(copyLines(null, NOON, "<b>")).toContain("Can't connect: &lt;b&gt;");
+    expect(copyLines(null, NOON, reason)).toContain(`Can't connect|GitHub copy|Can't connect: ${reason}`);
+    expect(copyLines(null, NOON, "<b>")).toContain("Can't connect: <b>");
     running = await start({ copyBlocked: () => "Secret Manager answered HTTP 403 for GITHUB_APP_PRIVATE_KEY in console-test." });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    expect(await (await browser.get("/health")).text()).toContain("Can't connect: Secret Manager answered HTTP 403 for GITHUB_APP_PRIVATE_KEY in console-test.");
+    expect(overviewText((await (await browser.get("/health.json")).json()) as HealthData)).toContain("Can't connect: Secret Manager answered HTTP 403 for GITHUB_APP_PRIVATE_KEY in console-test.");
   });
 });
 

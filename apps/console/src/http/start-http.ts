@@ -22,10 +22,10 @@ import { kindTitle, rowAsker, type MoveTo, type NotReleased, type Queue, type Qu
 import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
-import { canBeStarted, outOfUsage, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
+import { canBeStarted, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
 import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
-import { accountNeeds, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { accountWhy, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { QUEUE_PATH, QUEUE_READ, type QueueData, type Read } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
@@ -34,7 +34,6 @@ import { startFix } from "../fixes.js";
 import { incidentFacts, investigateView, startInvestigation } from "../investigations.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { CARDS_PATH } from "./card-pages.js";
-import { isRoadmapBack } from "./roadmap-pages.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {
@@ -60,20 +59,6 @@ export interface StartHost {
   showIssue(response: ServerResponse, session: Session, status: number, found: Item, said: { problem?: string; confirm?: Confirm }): Promise<void>;
   /** Whether this GitHub account is the owner (home.ts `personFor`): a gap's row links to the Inbox only for whoever it waits on. */
   isOwner(githubId: number): boolean;
-  /** Shows the Roadmap view `back` names (one `isRoadmapBack` allows) with a sentence saying what was not done (#7068). */
-  showRoadmap(response: ServerResponse, session: Session, status: number, back: string, problem: string): Promise<void>;
-}
-
-/**
- * Why an account would not pick up a start now, as its own flag says it (starts.ts `accountNeeds`): what a start that never
- * reached the console says on its tile (#7353). Null when the account shows no reason.
- */
-export function accountWhy(account: Account, at: Date): string | null {
-  if (outOfUsage(account, at) && account.limitUntil) return `${account.label} is out of usage until ${clock(account.limitUntil)}.`;
-  const flag = accountNeeds(account, { at, facts: account });
-  if (!flag) return null;
-  const words = flag.words.endsWith(".") ? flag.words : `${flag.words}.`;
-  return words.startsWith(account.label) ? words : `${account.label}: ${words}`;
 }
 
 /** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
@@ -408,9 +393,21 @@ export function createStartRoutes(host: StartHost) {
         const back = /^\/(?:pulls|issues)(?:\/\d{1,9})?$/.test(asked) ? asked : `/pulls/${number}`;
         try {
           const { placed } = await startFix(db, queue, number, session, now());
-          redirect(response, placed.state === "started" ? done(back, "fix_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
+          // The Roadmap's Stuck list (#7181) asks for JSON: the press lands on its row of the Queue, as a start does.
+          if (host.wantsJson(request)) {
+            host.json(response, 200, { href: `${QUEUE_PATH}?row=${placed.row}` });
+            return true;
+          }
+          // Back to that pull request's row, where the button is now its status (#7182). A press handed the fix already under way says "Already".
+          const landing = back === "/pulls" ? `/pulls#pull-${number}` : back;
+          const location = placed.state === "started" ? done(landing, "fix_started", { start: placed.started.id }) : done(landing, "queued", { n: number });
+          redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
+          if (host.wantsJson(request)) {
+            host.json(response, error.failed ? 502 : 409, { problem: error.message });
+            return true;
+          }
           const found = await readItem(db, number);
           if (!found) return false;
           await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
@@ -425,12 +422,23 @@ export function createStartRoutes(host: StartHost) {
         const number = Number(investigating[1]);
         // Back to the page the press was made on: Health, or the incident's own page (and the Inbox, from a page drawn before #7076 moved incidents out).
         const asked = form.get("back") ?? "";
-        const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
+        // The React Inbox draws no notice line (#7180), so a press from a stale Inbox page lands on the incident's page instead.
+        const back = asked === "/health" || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
         try {
           const placed = await startInvestigation(db, queue, number, session, now());
-          redirect(response, placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
+          const location = placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number });
+          // Health's Overview is a React page and asks for JSON (#7183): it says the outcome itself and reads its rows again.
+          // A press handed the investigation already under way (#7182) says so, and started nothing.
+          if (host.wantsJson(request)) {
+            const words = placed.already ? `An investigation of #${number} is already under way.` : placed.state === "started" ? `Investigation of #${number} started.` : `Investigation of #${number} is waiting in the queue.`;
+            host.json(response, 200, { notice: words });
+          } else redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
+          if (host.wantsJson(request)) {
+            host.json(response, error.failed ? 502 : 409, { problem: error.message });
+            return true;
+          }
           const found = await readItem(db, number);
           if (!found) return false;
           await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
@@ -498,7 +506,7 @@ export function createStartRoutes(host: StartHost) {
         }
         const number = press.card.issue;
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
-        else if (answered.started) host.json(response, 200, { ok: true, notice: `Build started on #${number}.` });
+        else if (answered.started) host.json(response, 200, { ok: true, notice: answered.started.already ? `The build on #${number} was already running.` : `Build started on #${number}.` });
         else if (answered.queued?.already) host.json(response, 200, { ok: true, notice: `The build on #${number} was already in line.` });
         else if (answered.queued) host.json(response, 200, { ok: true, notice: `${standingWords(press.card.planId ?? 0, { kind: "queued", row: answered.queued.row, place: answered.queued.place }).words}.` });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });
@@ -527,8 +535,8 @@ export function createStartRoutes(host: StartHost) {
       const kind = form.get("kind") ?? "";
       const named = /^(\d{1,12}):(.{1,40})$/.exec(form.get("account") ?? "");
       const plan = /^\d{1,12}$/.test(form.get("plan") ?? "") ? Number(form.get("plan")) : null;
-      // Pressed on the Roadmap (#7068): the start, or why it was refused, is said there. Any other value is ignored.
-      const back = isRoadmapBack(form.get("back") ?? "") ? (form.get("back") as string) : null;
+      // Pressed on the Roadmap (#7181), which asks for JSON: told where its start landed, or why it was refused, in place.
+      const asJson = host.wantsJson(request);
       try {
         if (!isKind(kind)) throw new NotStarted("That is not a kind of start.");
         const refusal = notStartable(found, kind);
@@ -540,8 +548,9 @@ export function createStartRoutes(host: StartHost) {
           const live = await liveOn(db, starts, found.number, at);
           // A start of the same kind still on its way would be refused as a second press anyway: that refusal says why, not a confirm it would follow.
           if (live.length && !sameKindOnItsWay(live, kind)) {
-            // `back` rides along, so a start confirmed after a press on the Roadmap still comes back to it.
-            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}), ...(back ? { back } : {}) };
+            // The Roadmap offers no start on an issue an agent is on; one that arrived meanwhile is said, and its page asks.
+            if (asJson) throw new NotStarted(`${liveWords(live, at)} Open #${found.number} to start another.`);
+            const fields: Record<string, string> = { kind, account: form.get("account") ?? "", ...(plan !== null ? { plan: String(plan) } : {}) };
             await host.showIssue(response, session, 409, found, { confirm: { words: liveWords(live, at), fields } });
             return true;
           }
@@ -550,10 +559,11 @@ export function createStartRoutes(host: StartHost) {
         const placed = await queue.add({ kind, issue: found.number, account: named ? { githubId: Number(named[1]), label: named[2] ?? "" } : null, by: session, plan: kind === "build" ? plan : null });
         // It lands on its own row of the Queue, running or waiting (#7179), from an issue's page and from the Roadmap alike.
         // A build asked for again on the plan whose build is already in line is not refused (#7187): it lands on that row.
-        redirect(response, `${QUEUE_PATH}?row=${placed.row}`);
+        if (asJson) host.json(response, 200, { href: `${QUEUE_PATH}?row=${placed.row}` });
+        else redirect(response, `${QUEUE_PATH}?row=${placed.row}`);
       } catch (error) {
         if (!(error instanceof NotStarted)) throw error;
-        if (back) await host.showRoadmap(response, session, error.failed ? 502 : 409, back, error.message);
+        if (asJson) host.json(response, error.failed ? 502 : 409, { problem: error.message });
         else await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });
       }
       return true;

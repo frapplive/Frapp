@@ -344,8 +344,8 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   setTimeout(() => void keepSentry(), 10_000).unref();
   setInterval(() => void keepSentry(), 60_000).unref();
 
-  // Every minute: check the console, the production API and the web app (uptime.ts, #7071), production every
-  // minute and web staging every 15. A changed state reaches an open Health page.
+  // Every minute: check each domain due (uptime.ts TARGETS, #7071, #7183): production and the console every minute,
+  // the staging API's Cloud Run state every 5 and the staging sites every 15. A changed state reaches an open Health page.
   const lastUp = new Map<string, boolean>();
   const keepUptime = async () => {
     try {

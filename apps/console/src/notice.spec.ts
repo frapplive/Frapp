@@ -236,13 +236,13 @@ describe("every POST route a person presses", () => {
     { name: "fix a pull request's conflicts", path: "/pulls/5/fix", form: { back: "/pulls" }, code: "fix_started" },
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },
     { name: "start a test agent", path: "/settings/accounts/test", form: { label: "Account A" }, code: "test_started" },
-    { name: "answer a card", path: "/inbox/1/answer", form: { option: "2" }, code: "answered" },
+    // On the agent's page that shows it (#7187); the React Inbox answers in JSON (cards.spec.ts).
+    { name: "answer a card", path: "/inbox/1/answer", form: { option: "2", back: `/agents/${AGENT}` }, code: "answered" },
     { name: "mark a gap granted", path: `/inbox/gaps/${ids.gap}/granted`, form: {}, code: "granted" },
     { name: "mark an account at its limit", path: LIMIT_PATH, form: { label: "Account A", hours: "1" }, code: "limit_marked" },
     { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
     { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
-    { name: "park an epic on the Roadmap", path: "/roadmap/3/park", form: { back: "/roadmap?tab=quiet" }, code: "parked" },
     { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
     { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
     { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },
@@ -287,17 +287,26 @@ describe("every POST route a person presses", () => {
   });
 });
 
-describe("a start pressed on the Roadmap (#7068)", () => {
-  it("lands on its row of the Queue (#7179), through the confirm when an agent is live", async () => {
-    const { post } = await desk();
-    const started = await post("/issues/3/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap?tab=quiet" });
+describe("a start pressed on the Roadmap (#7068, #7181)", () => {
+  it("is told its row of the Queue (#7179), and why not when an agent is live; the issue's page still asks first", async () => {
+    const { post, browser, csrf } = await desk();
+    const asJson = async (path: string, form: Record<string, string>) => {
+      const response = await browser.post(path, { csrf, once: newOnce(), ...form }, { Origin: running?.origin ?? "", Accept: "application/json" });
+      return { status: response.status, body: (await response.json()) as { href?: string; problem?: string } };
+    };
+    // The Roadmap asks for JSON: told the row its start landed on, or, with an agent live on it, why nothing started.
+    const fromRoadmap = await asJson("/issues/3/start", { kind: "plan", account: "" });
+    expect([fromRoadmap.status, fromRoadmap.body.href]).toEqual([200, expect.stringMatching(/^\/queue\?row=\d+$/)]);
+    const live = await asJson("/issues/1/start", { kind: "plan", account: "" });
+    expect([live.status, live.body.problem]).toEqual([409, expect.stringContaining("Open #1 to start another.")]);
+    const started = await post("/issues/2/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect(started.status).toBe(303);
     expect(started.location).toMatch(/^\/queue\?row=\d+$/);
-    // An agent is live on #1: the issue's page asks first, and the start it sends again still carries where to come back to.
-    const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap" });
+    // An agent is live on #1: the issue's page asks first, and the start sent again goes ahead.
+    const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect(asked.status).toBe(409);
-    expect(asked.html).toContain('name="back" value="/roadmap"');
-    const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, back: "/roadmap", again: "1" });
+    expect(asked.html).toContain('name="again" value="1"');
+    const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, again: "1" });
     expect(confirmed.location).toMatch(/^\/queue\?row=\d+$/);
   });
 });
@@ -332,12 +341,13 @@ describe("the same press received twice", () => {
     expect((await db.query("select kind from console.agent_starts order by id offset 1")).rows).toEqual([{ kind: "plan" }, { kind: "test" }]);
 
     // A card answered twice, even from two pages (two values): one answer, one start, and the second says so.
-    const firstAnswer = await post("/inbox/1/answer", { option: "1" });
-    const secondAnswer = await post("/inbox/1/answer", { option: "1" });
-    expect(firstAnswer.location).toBe("/inbox?done=started&start=4");
-    expect(secondAnswer.location).toBe("/inbox?done=answered&again=1");
+    const back = `/agents/${AGENT}`;
+    const firstAnswer = await post("/inbox/1/answer", { option: "1", back });
+    const secondAnswer = await post("/inbox/1/answer", { option: "1", back });
+    expect(firstAnswer.location).toBe(`${back}?done=started&start=4`);
+    expect(secondAnswer.location).toBe(`${back}?done=answered&again=1`);
     expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
-    expect(textOf(await (await (await desk()).browser.get("/inbox?done=answered&again=1")).text())).toContain("Already answered");
+    expect(textOf(await (await (await desk()).browser.get(`${back}?done=answered&again=1`)).text())).toContain("Already answered");
   }, 30_000);
 
   it("keeps one message to an agent, and one lesson", async () => {

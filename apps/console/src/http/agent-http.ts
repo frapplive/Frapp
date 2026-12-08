@@ -318,6 +318,8 @@ export function createDoor(host: DoorHost) {
   });
 
   return {
+    /** An agent's page drawn again with what was not done in its notice line (agent-view-http.ts). */
+    showAgent: views.showAgent,
     /** The addresses that need no browser session. True when the request was one of them and has been answered. */
     async open(request: IncomingMessage, response: ServerResponse, path: string): Promise<boolean> {
       const reading = request.method === "GET" || request.method === "HEAD";

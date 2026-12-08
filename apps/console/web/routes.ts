@@ -35,7 +35,7 @@ interface ShellAgent {
 /** `GET /shell.json`: who is signed in, the sidebar's counts, and the running agents. */
 export interface ShellData {
   login: string;
-  /** What waits on this person. */
+  /** What waits on this person (#7180): open cards they may answer, and the steps only their hands can do. */
   inbox: number;
   /** Starts waiting for a slot. */
   queue: number;
@@ -107,6 +107,202 @@ export interface QueueData {
 /** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
 export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
 
+/** Health's address (#7183). Its tabs are addresses under it; Overview, Uptime and Agents are React pages, the rest are still the server's. */
+export const HEALTH_PATH = "/health";
+
+/** Health's tabs, in order, with where each lives. One list, so the server's tab pages and the React ones draw the same row. */
+export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
+export const SPEED_PATH = `${HEALTH_PATH}/speed`;
+export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
+export const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
+/** Health › Agents: the one home of the Claude accounts' rows (#7183). */
+export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
+export const HEALTH_TABS: readonly { label: string; to: string }[] = [
+  { label: "Overview", to: HEALTH_PATH },
+  { label: "Uptime", to: UPTIME_PATH },
+  { label: "Speed", to: SPEED_PATH },
+  { label: "Errors", to: ERRORS_PATH },
+  { label: "Deploys", to: DEPLOYS_PATH },
+  { label: "Agents", to: AGENTS_PATH },
+];
+
+/** A press or a link a line ends with. `outside` opens another site. */
+export interface LineAction {
+  label: string;
+  href: string;
+  outside: boolean;
+}
+
+/** One line of what the console knows of itself: its state, what it is, and what it says. */
+export interface HealthLine {
+  symbol: StatusSymbol;
+  word: string;
+  label: string;
+  value: string;
+  /** Where the value's words lead, when they do. */
+  href: string | null;
+  /** A share drawn as a bar under the value: the manager's spend against its cap. */
+  meter: { used: number; of: number; said: string } | null;
+  actions: readonly LineAction[];
+}
+
+/** What an incident's row ends with (#7059): the press, the words for an investigation under way or someone else's, the finding's link, or nothing. */
+export type IncidentAction = { kind: "press" } | { kind: "words"; words: string } | { kind: "link"; label: string; href: string } | null;
+
+/** `GET /health.json`: Overview. Every word is the server's. */
+export interface HealthData {
+  /** Each domain's state from its newest checks, in Uptime's order. */
+  domains: readonly { key: string; name: string; symbol: StatusSymbol; word: string; ms: string | null; href: string }[];
+  /** The open incidents, or null while GitHub has not been read. */
+  incidents:
+    | readonly {
+        number: number;
+        title: string;
+        href: string;
+        outside: boolean;
+        detail: string;
+        symbol: StatusSymbol;
+        word: string;
+        investigate: IncidentAction;
+      }[]
+    | null;
+  /** The console's own state, the worst of its lines', and the lines. */
+  console: { symbol: StatusSymbol; word: string; lines: readonly HealthLine[] };
+  /** The checks on main, or null when no run was found or GitHub was not read. */
+  checks: HealthLine | null;
+  /** One line for each account that is not Ready (Health › Agents has them all). */
+  accounts: readonly { label: string; person: string; symbol: StatusSymbol; word: string }[];
+  /** When GitHub was last read, and why the newest read failed when it did. */
+  synced: string;
+  /** Said while GitHub has never been read: the incidents and the checks on main are not known, which is not the same as none. */
+  unread: string | null;
+}
+
+/** `GET /health/uptime.json`: each domain's 30 days. */
+export interface UptimeData {
+  rows: readonly {
+    key: string;
+    name: string;
+    cadence: string;
+    symbol: StatusSymbol;
+    word: string;
+    /** "99.9%", or the words for no data. */
+    share: string;
+    /** The newest round trip, "212 ms"; null with none. */
+    ms: string | null;
+    /** What the target's rule needs said ("Vercel's sign-in wall answering counts as up"); null when nothing does. */
+    note: string | null;
+    /** Where the person who can put the row right goes, while it needs access: the `[human]` issue. */
+    fix: LineAction | null;
+    /** One cell a day, oldest first: its level (u0 no data, u1 99.9% or more, u2 99%, u3 less) and what it says. */
+    days: readonly { day: string; level: "u0" | "u1" | "u2" | "u3"; said: string }[];
+  }[];
+  /** The strip's two ends. */
+  from: string;
+  to: string;
+}
+
+/** `GET /health/agents.json`: one row per connected Claude account (src/health.ts writes every word). */
+export interface AgentsData {
+  accounts: readonly {
+    label: string;
+    person: string;
+    state: "ready" | "out_of_usage" | "not_picking_up" | "needs_setup";
+    symbol: StatusSymbol;
+    word: string;
+    source: string | null;
+    reason: string | null;
+    setup: LineAction | null;
+    hour: string;
+    hourWords: string;
+    /** When an account out of usage comes back, as ISO 8601: the row counts down to it, after `resetLead`. */
+    resetsAt: string | null;
+    resetLead: string;
+    nextTest: string | null;
+    waiting: string | null;
+    lost: string | null;
+  }[];
+}
+
+/** Health's reads. Overview hears the console's own state, Sentry, the copy's incidents and the accounts; Uptime hears its checks. */
+export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, areas: ["health", "errors", "issues", "agents"] };
+export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${UPTIME_PATH}.json`, areas: ["health"] };
+export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${AGENTS_PATH}.json`, areas: ["agents", "plans"] };
+
+/** The Inbox's address (#7180), and its page of answered cards. Each read is the same address with `.json`. */
+export const INBOX_PATH = "/inbox";
+export const ANSWERED_PATH = `${INBOX_PATH}/answered`;
+
+/** One side of a plan's change: its label, and the state it names, if any, as a symbol and that symbol's word. */
+interface ChangeSide {
+  label: string;
+  mark: { symbol: StatusSymbol; word: string } | null;
+}
+
+/** One card waiting on the reader, with every word it shows. */
+export interface InboxCard {
+  id: number;
+  issue: number;
+  title: string | null;
+  issueHref: string;
+  /** The headline: what is true after (a plan's outcome), else the card's question. */
+  headline: string;
+  question: string;
+  /** The Claude account that asked. */
+  by: string;
+  askedAt: string;
+  /** Why the recommended option is recommended. */
+  reason: string;
+  /** Said when a build of it never checked in and the plan waits again (#7087); null otherwise. */
+  returned: string | null;
+  pull: { number: number; href: string; added: number | null; removed: number | null } | null;
+  changes: readonly { what: string; now: ChangeSide; after: ChangeSide }[];
+  youWillSee: readonly string[];
+  /** The size, as tiles: a number or a short word over what it counts. */
+  size: readonly { value: string; word: string }[];
+  /** Recommended first. `value` is what the answer sends; `leads` says where a press on it lands. */
+  options: readonly { value: number; label: string; effect: string; recommended: boolean; builds: boolean; leads: string }[];
+  /** The plan's words as the console's own safe HTML (src/http/markdown.ts); null for a card with no plan. */
+  planHtml: string | null;
+}
+
+/** One step only the reader's hands can do: an agent waiting on them, a gap only they can grant, or a `[human]` issue of theirs. */
+export interface InboxHand {
+  key: string;
+  title: string;
+  detail: string;
+  symbol: StatusSymbol;
+  word: string;
+  /** Where the row leads: the agent's page, or the issue. Null for a gap that names no issue. */
+  href: string | null;
+  /** The gap a "Granted" press marks, when the reader may; null otherwise. */
+  grant: number | null;
+}
+
+/** `GET /inbox.json`: only what waits on the reader (#7180). Every word comes from the server. */
+export interface InboxData {
+  words: { plans: string; decisions: string; hands: string; answered: string };
+  plans: readonly InboxCard[];
+  decisions: readonly InboxCard[];
+  hands: readonly InboxHand[];
+  /** How many cards have been answered: the foot's quiet link shows only above zero. */
+  answered: number;
+}
+
+/** `GET /inbox/answered.json`: the newest answered cards, one row each. */
+export interface AnsweredData {
+  title: string;
+  total: number;
+  cards: readonly { id: number; question: string; answer: string; detail: string; issueHref: string }[];
+}
+
+/** What an answer or a Granted press tells the Inbox: where to go, what came of it, or why nothing was done. */
+export type InboxAnswer = { href: string } | { notice: string } | { problem: string };
+
+/** The Inbox's read: cards, gaps, agents and issues each change what it shows; a pull request changes what an agent waits on. */
+export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, areas: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
+export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, areas: ["cards"] };
+
 /** The Metrics page's address (#7185). Its read is the same address with `.json`. */
 export const METRICS_PATH = "/metrics";
 
@@ -175,6 +371,154 @@ export function metricsRead(search: URLSearchParams): Read {
   return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, areas: ["journeys", "agents"] };
 }
 
+/** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
+export const ROADMAP_PATH = "/roadmap";
+
+/** The Roadmap's tabs, in their order. "Idle" keeps its old address, `?tab=quiet`. */
+export const ROADMAP_TABS = ["active", "quiet", "finished"] as const;
+export type RoadmapTab = (typeof ROADMAP_TABS)[number];
+export const roadmapTab = (asked: string | null): RoadmapTab => ROADMAP_TABS.find((tab) => tab === asked) ?? "active";
+
+/** An epic's number as `?epic=` carries it; anything else is no epic. */
+export const epicIn = (asked: string | null): number | null => (asked !== null && /^[1-9]\d{0,8}$/.test(asked) ? Number(asked) : null);
+
+/** The Roadmap's address for a tab, "Show all", and the Stuck list (cut to an epic), without the parts that are the default. */
+export function roadmapHref({ tab = "active", all = false, stuck = false, epic = null }: { tab?: RoadmapTab; all?: boolean; stuck?: boolean; epic?: number | null }): string {
+  const query = new URLSearchParams();
+  if (tab !== "active") query.set("tab", tab);
+  if (all && tab !== "finished") query.set("all", "1");
+  if (stuck) query.set("show", "stuck");
+  if (stuck && epic !== null) query.set("epic", String(epic));
+  const search = query.toString();
+  return search ? `${ROADMAP_PATH}?${search}` : ROADMAP_PATH;
+}
+
+/**
+ * The Roadmap's read for an address: every epic or the first of each tab, and the epic the Stuck list is cut to. The tab
+ * and whether the Stuck list is open are drawn from the same answer, so they are not in it. What it shows changes with
+ * the copy's issues and pull requests, a stall, an agent and a plan.
+ */
+export function roadmapRead(search: URLSearchParams): Read {
+  const all = search.get("all") === "1";
+  // The Stuck list is worked out only while it is open: the tiles and chips count what is stuck from the saved rows.
+  const stuck = search.get("show") === "stuck";
+  const epic = stuck ? epicIn(search.get("epic")) : null;
+  const query = new URLSearchParams();
+  if (all) query.set("all", "1");
+  if (stuck) query.set("stuck", "1");
+  if (epic !== null) query.set("epic", String(epic));
+  const text = query.toString();
+  return { key: ["roadmap", all ? "all" : "", stuck ? "stuck" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, areas: ["issues", "pulls", "agents", "plans", "stalls"] };
+}
+
+/** What an epic's Next row offers: the one thing to do next on it, with every word it says. */
+export type RoadmapNext =
+  /** A plan to start: `why` says where in the epic's order it was found (#7181). */
+  | { kind: "start"; issue: number; title: string; why: string; href: string }
+  /** Pull requests ready to merge: the words, and Pull requests' address. */
+  | { kind: "ready"; words: string; pull: number | null; href: string; button: string }
+  /** A plan waits for an answer in the Inbox. */
+  | { kind: "review"; issue: number; href: string; cardHref: string }
+  /** A pull request needs a fix before it can merge. */
+  | { kind: "fix"; why: string; href: string }
+  /** Every free step waits for another issue: the first, and what blocks it. */
+  | {
+      kind: "blocked";
+      issue: number;
+      title: string;
+      href: string;
+      /** "Blocked by #6451 and 8 more": the words before the first blocker, that blocker, and the rest. `all` names every one. */
+      chip: { lead: string; first: { number: number; href: string }; rest: string; all: string };
+    }
+  | { kind: "none"; words: string };
+
+/** One epic, as a card on Active or a row on Idle. */
+export interface RoadmapEpic {
+  number: number;
+  title: string;
+  href: string;
+  /** Its progress, by where its issues stand: the bar's segments in their order, and the words a screen reader hears. */
+  bar: { segments: readonly { key: string; count: number }[]; total: number; words: string };
+  done: string;
+  /** Issues finished each day, oldest first, with the day's name for the chart's tooltip. */
+  finished: readonly { label: string; value: number }[];
+  week: string;
+  /** The chip's own words ("2 agents"), and everything a hover says. */
+  agents: { count: number; label: string; names: readonly string[]; words: string } | null;
+  pulls: string | null;
+  /** How much under it is stuck, and the words of its chip; null when nothing is. */
+  stuck: { count: number; words: string } | null;
+  /** On Idle: "Idle 9 days". */
+  idle: string;
+  next: RoadmapNext;
+}
+
+/** What unsticks one stuck row, as a press: its words, and where it posts. */
+export interface StuckPress {
+  fix: "fix_conflicts" | "fix_checks" | "restart" | "give_back";
+  words: string;
+  path: string;
+}
+
+/** One stuck row (src/stalls.ts `stuckNow`): a claim whose agent went silent, or a pull request nobody is fixing. */
+export interface StuckRowData {
+  key: string;
+  number: number;
+  title: string;
+  href: string;
+  symbol: StatusSymbol;
+  word: string;
+  /** "#7181 · Account A · No activity for 3 hours · Next: Restart". */
+  detail: string;
+  /** What its agent last said, and when the hourly pass gives it back. */
+  lines: readonly string[];
+  /** Its pull request or branch, to pick up from. */
+  left: { words: string; href: string | null } | null;
+  press: StuckPress;
+  /** A stuck claim's Give back, beside a fix that is not one: its fix can be refused (a pull request nobody here can fix, a fix already under way), and the claim can always be given back. */
+  giveBack: StuckPress | null;
+}
+
+/** `GET /roadmap.json`: the tabs, the tiles, the epics and the Stuck list. Every word a tile, a row or a button says comes from the server. */
+export interface RoadmapData {
+  /** False until the console has read GitHub once: the page says so in place of the epics. */
+  copied: boolean;
+  notCopied: string;
+  owner: boolean;
+  tabs: readonly { tab: RoadmapTab; word: string; count: number }[];
+  legend: readonly { key: string; word: string }[];
+  tiles: {
+    /** Active epics, and how many things moved under them each of the last seven days. */
+    moving: { value: number; word: string; trend: readonly { label: string; value: number }[] };
+    agents: { value: number; word: string; names: readonly string[] };
+    ready: { value: number; word: string; href: string; button: string };
+    stuck: { value: number; word: string; button: string };
+  };
+  active: readonly RoadmapEpic[];
+  activeTotal: number;
+  quiet: readonly RoadmapEpic[];
+  quietTotal: number;
+  finished: readonly { number: number; title: string; href: string; closed: string | null }[];
+  finishedTotal: number;
+  /** The words of each tab's heading and of its empty state. */
+  words: { quietNote: string; noActive: string; noQuiet: string; noFinished: string; finishedNewest: string | null; finishedWord: string; idleWord: string };
+  /**
+   * The Stuck list, read only while it is open (`?show=stuck`; empty otherwise): every row `stuckNow` counts (cut to
+   * `epic` when the address names one), then the claims out of usage, which carry no press.
+   */
+  stuck: {
+    title: string;
+    epic: { number: number; title: string | null; href: string } | null;
+    rows: readonly StuckRowData[];
+    empty: string;
+    usageWord: string;
+    usage: readonly { number: number; title: string; href: string; detail: string }[];
+  };
+}
+
+/** What a press on the Roadmap tells it: where to go, what came of it, or why nothing was done. */
+export type RoadmapAnswer = { href: string } | { notice: string } | { problem: string } | { again: true; href: string };
+
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const findKind = (asked: string | null): FindKind => FIND_KINDS.find((kind) => kind === asked) ?? "all";
@@ -196,7 +540,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "roadmap";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -221,6 +565,24 @@ export const ROUTES: readonly MovedRoute[] = [
     id: "metrics",
     path: METRICS_PATH,
     read: metricsRead,
+  },
+  {
+    id: "inbox",
+    path: INBOX_PATH,
+    read: () => INBOX_READ,
+  },
+  {
+    id: "answered",
+    path: ANSWERED_PATH,
+    read: () => ANSWERED_READ,
+  },
+  { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ },
+  { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ },
+  { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ },
+  {
+    id: "roadmap",
+    path: ROADMAP_PATH,
+    read: roadmapRead,
   },
 ];
 
