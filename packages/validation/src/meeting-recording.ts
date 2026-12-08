@@ -530,3 +530,61 @@ export function transcriptTurns(transcript: string): TranscriptTurn[] {
         : { speaker: null, text: line };
     });
 }
+
+/**
+ * Uploading a recording from the web (`spec/behavior/meetings.md` §
+ * Uploading a recording): the checks on a picked file, and the line under
+ * the start card while it uploads and is written out, for the new tree's
+ * start card (`apps/web/frapp/events/recording-upload.tsx`, #7281). The
+ * file checks (`inspectMeetingRecordingFile` in `@repo/hooks`) use them for
+ * today's notes box too, so a file is refused in the same words in both;
+ * that box keeps its own inline lines for the rest until the cutover
+ * deletes it (legacy is frozen). Sizes arrive already worded
+ * (`formatBytes`).
+ */
+export const MEETING_RECORDING_UPLOAD_COPY = {
+  notRecording: `That file isn't a recording Frapp can read. Choose ${MEETING_RECORDING_FORMATS_LABEL}.`,
+  empty: "That file is empty.",
+  tooBig: (size: string, max: string) =>
+    `That file is ${size}, and the most Frapp takes is ${max}. Export it at a lower quality, or split it in two and upload each part.`,
+  noLength:
+    "Your browser couldn't read how long that recording is. Export it from your phone as M4A or MP3 and choose that.",
+  tooShort: `That recording is shorter than ${MIN_MEETING_RECORDING_SECONDS} seconds. Check that it is the right file.`,
+  tooLong: (seconds: number, maxSeconds: number) =>
+    `That recording is ${recordingLengthInWords(seconds)} long, and the most Frapp takes is ${recordingLengthInWords(maxSeconds)}. Split it and upload each part.`,
+  choose: "Choose the recording",
+  chooseAnother: "Choose another file",
+  reading: "Reading the file",
+  formats: (maxSeconds: number) =>
+    `${MEETING_RECORDING_FORMATS_LABEL}, up to ${recordingLengthInWords(maxSeconds)}`,
+  chooseFirst: "Choose the recording first.",
+  upload: "Upload",
+  cancel: "Cancel",
+  startFailed: "Couldn't start the upload. Try again in a moment.",
+  uploading: (percent: number, size: string) =>
+    `Uploading the recording: ${percent}% of ${size}. Keep this page open until it finishes.`,
+  progress: "Upload progress",
+  network:
+    "The connection dropped and the upload couldn't finish. Check your connection and upload the recording again.",
+  tooLarge:
+    "That file is larger than Frapp takes. Export it at a lower quality, or split it in two.",
+  refused: "The upload was refused. Upload the recording again.",
+  didntFinish: "The upload didn't finish. Upload the recording again.",
+  interrupted:
+    "The upload was interrupted before it finished. Upload the recording again.",
+  transcribing: (seconds: number) =>
+    `Transcribing ${recordingLengthInWords(seconds)} of audio. This takes a few minutes, and you can leave this page.`,
+  ready: (seconds: number, speakers: number | null) =>
+    `The transcript is ready (${recordingLengthInWords(seconds)}${recordingSpeakersLabel(speakers)}), and the draft reads it with everyone's notes. Speakers are numbered, not named. The recording is kept for playback until the minutes are posted.`,
+  uploadAnother: "Upload another",
+  stop: "Stop",
+  stopTitle: "Stop transcribing?",
+  stopBody: "The recording is removed. You can upload it again later.",
+  replaceTitle: "Replace the recording?",
+  replaceReady:
+    "The earlier transcript is removed, and the next draft reads the new one.",
+  replaceTranscribing:
+    "The recording being transcribed now is stopped and removed.",
+  replace: "Replace it",
+  removeFailed: "Couldn't remove the recording. Try again.",
+} as const;

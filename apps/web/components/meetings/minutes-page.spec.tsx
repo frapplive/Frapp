@@ -129,6 +129,16 @@ vi.mock("@repo/hooks", () => ({
 // The list has its own spec; here only where the page puts it.
 // Coming up's tracking reads events and tasks of its own (its spec covers
 // it); here the dates draw as plain tiles.
+// The notes box's autosave lives in `@repo/hooks/notes-autosave` since
+// #7281 and reads its save from `use-meetings` directly, past the barrel.
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useSaveMeetingNotes: () => ({
+    mutateAsync: mocks.saveNotes,
+    isPending: false,
+  }),
+}));
+
 vi.mock("@/components/meetings/coming-up-dates", async () => {
   const { DatesView } = await import("./minutes-read");
   return {
@@ -180,7 +190,10 @@ vi.mock("@repo/hooks/resumable-upload", () => ({
   uploadResumable: mocks.uploadResumable,
 }));
 
-vi.mock("@/lib/audio-duration", () => ({
+vi.mock("@repo/hooks/meeting-recording-file", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/meeting-recording-file")
+  >()),
   readAudioDuration: mocks.readAudioDuration,
 }));
 

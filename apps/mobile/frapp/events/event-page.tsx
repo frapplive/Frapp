@@ -16,11 +16,12 @@ import {
   eventTypeColorKeyOrNull,
   type MinutesPart,
 } from "@repo/validation";
-import { minutesPartPath } from "../shell/places";
+import { minutesPartPath, minutesPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
+import { useUnsavedGuard } from "../ui/unsaved-guard";
 import {
   EmptyLine,
   ErrorCard,
@@ -47,7 +48,10 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  *
  * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
  * under the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯
- * for whoever may edit them, as web's. Edit comes with the new event form
+ * for whoever may edit them, as web's, which opens the one-page editor
+ * (`minutesPath`, #7288). Minutes not posted yet take the same slot
+ * (`minutes-not-yet.tsx`, #7281); notes typed in its start card and not yet
+ * stored make the way back ask first. Edit comes with the new event form
  * (3A9): the phone draws none until then.
  */
 export function EventScreen({
@@ -61,6 +65,8 @@ export function EventScreen({
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
   const [asking, setAsking] = useState(false);
+  const [notesUnsaved, setNotesUnsaved] = useState(false);
+  const guard = useUnsavedGuard({ changed: notesUnsaved });
   // The link's ask waits until the page knows whether one can be asked, then
   // opens once (state set while rendering, as React's "storing information
   // from previous renders" does, so it opens in the same paint).
@@ -81,6 +87,7 @@ export function EventScreen({
         <Header
           lead="back"
           backTo={EVENT_PAGE_WORDS.back}
+          onLead={() => guard.attempt(() => router.back())}
           thing={page.status === "ready" ? page.event.name : undefined}
           more={
             page.status === "ready" &&
@@ -90,13 +97,8 @@ export function EventScreen({
                   {
                     label: MINUTES_PAGE_COPY.editMinutes,
                     icon: "edit",
-                    // Today's minutes screen until 3B6 (#7288) builds the
-                    // new editor.
                     onSelect: () =>
-                      router.push({
-                        pathname: "/minutes-details",
-                        params: { id: minutes.meeting.id },
-                      }),
+                      router.push(minutesPath(minutes.meeting.id)),
                   },
                 ]
               : undefined
@@ -110,6 +112,7 @@ export function EventScreen({
           minutes={minutes}
           onAsk={() => setAsking(true)}
           onOpenPart={(part) => router.push(minutesPartPath(eventId, part))}
+          onUnsavedNotes={setNotesUnsaved}
         />
       </View>
       {page.status === "ready" ? (
@@ -121,6 +124,7 @@ export function EventScreen({
           onClose={() => setAsking(false)}
         />
       ) : null}
+      {guard.dialog}
     </Screen>
   );
 }
@@ -130,11 +134,13 @@ function EventScreenBody({
   minutes,
   onAsk,
   onOpenPart,
+  onUnsavedNotes,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
   onAsk: () => void;
   onOpenPart: (part: MinutesPart) => void;
+  onUnsavedNotes: (unsaved: boolean) => void;
 }) {
   switch (page.status) {
     case "loading":
@@ -167,7 +173,16 @@ function EventScreenBody({
             posted={minutes.status === "posted" ? minutes.postedLine : null}
           />
           {page.live ? <LiveCard live={page.live} /> : null}
-          <EventMinutes minutes={minutes} onOpenPart={onOpenPart} />
+          <EventMinutes
+            minutes={minutes}
+            event={{
+              id: page.event.id,
+              name: page.event.name,
+              start: page.event.start_time,
+            }}
+            onOpenPart={onOpenPart}
+            onUnsavedNotes={onUnsavedNotes}
+          />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}

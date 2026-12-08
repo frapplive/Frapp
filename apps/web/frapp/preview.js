@@ -104,8 +104,9 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // Calendar's event page (3A6, #7005): an event, and the one-shot mark
   // that opens its Ask to be excused; and Calendar landing on a day in
   // Schedule (3A3, #7002); a posted meeting's tab and a part of its minutes
-  // on its own page (3B2 and 3B4, #7280 and #7287).
-  "/events": Object.freeze(["event", "excuse", "day", "tab", "part"]),
+  // on its own page (3B2 and 3B4, #7280 and #7287); minutes in the one-page
+  // editor (3B6, #7288).
+  "/events": Object.freeze(["event", "excuse", "day", "tab", "part", "minutes"]),
 });
 
 /**

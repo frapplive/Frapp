@@ -14,11 +14,9 @@ import {
   MEETING_RECORDING_FAILURE_COPY,
   MEETING_RECORDING_FORMATS_LABEL,
   MEETING_RECORDING_NOTICE,
-  MIN_MEETING_RECORDING_SECONDS,
   MINUTES_FLOW_COPY,
   STANDARDS_MEETING_NOTE,
   meetingRecordingLengthLabel,
-  meetingRecordingMimeType,
   recordingLengthInWords,
   recordingSpeakersLabel,
 } from "@repo/validation";
@@ -45,46 +43,14 @@ import {
   blobSource,
   uploadResumable,
 } from "@repo/hooks/resumable-upload";
-import { readAudioDuration } from "@/lib/audio-duration";
+import {
+  inspectMeetingRecordingFile,
+  readAudioDuration,
+  type ChosenRecording,
+} from "@repo/hooks/meeting-recording-file";
 import { getErrorMessage } from "@/lib/utils";
 
-type Chosen = { file: File; seconds: number };
-
-/** What is wrong with a file, or what it is: checked the moment it is picked. */
-async function inspect(
-  file: File,
-  limits: { maxBytes: number; maxSeconds: number },
-): Promise<{ chosen: Chosen } | { problem: string }> {
-  if (!meetingRecordingMimeType(file.name, file.type)) {
-    return {
-      problem: `That file isn't a recording Frapp can read. Choose ${MEETING_RECORDING_FORMATS_LABEL}.`,
-    };
-  }
-  if (file.size === 0) return { problem: "That file is empty." };
-  if (file.size > limits.maxBytes) {
-    return {
-      problem: `That file is ${formatBytes(file.size)}, and the most Frapp takes is ${formatBytes(limits.maxBytes)}. Export it at a lower quality, or split it in two and upload each part.`,
-    };
-  }
-  const seconds = await readAudioDuration(file);
-  if (seconds === null) {
-    return {
-      problem:
-        "Your browser couldn't read how long that recording is. Export it from your phone as M4A or MP3 and choose that.",
-    };
-  }
-  if (seconds < MIN_MEETING_RECORDING_SECONDS) {
-    return {
-      problem: `That recording is shorter than ${MIN_MEETING_RECORDING_SECONDS} seconds. Check that it is the right file.`,
-    };
-  }
-  if (seconds > limits.maxSeconds) {
-    return {
-      problem: `That recording is ${recordingLengthInWords(seconds)} long, and the most Frapp takes is ${recordingLengthInWords(limits.maxSeconds)}. Split it and upload each part.`,
-    };
-  }
-  return { chosen: { file, seconds } };
-}
+type Chosen = ChosenRecording;
 
 /**
  * Uploading a meeting's recording (`spec/behavior/meetings.md` § Uploading a
@@ -181,7 +147,11 @@ export function RecordingUpload({
     setChosen(null);
     if (!file) return;
     setReading(true);
-    const result = await inspect(file, limits);
+    const result = await inspectMeetingRecordingFile(
+      file,
+      limits,
+      readAudioDuration,
+    );
     setReading(false);
     if ("problem" in result) setFormProblem(result.problem);
     else setChosen(result.chosen);

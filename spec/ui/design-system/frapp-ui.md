@@ -326,6 +326,14 @@ The screen draws what is open and its top bar inside it; the viewer owns the dim
 - No helper line under a control whose label already says it (P1.2).
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
 
+### BulletBox
+
+`BulletBox`, a box of bullets with one line a bullet, first needed by the minutes' In short and Announcements (R15Meetings, "Writing minutes by hand", [#7288](https://github.com/frapplive/Frapp/issues/7288)).
+- Enter splits the line at the caret into a new bullet under it; Backspace at the start of a line joins it to the one above. A pasted block of lines becomes a bullet each, its markers taken off.
+- Its value is the section's text, one bullet a line, blank ones dropped; the line rules are `@repo/validation`'s (`bulletSplit`, `bulletJoinUp`, `bulletLinesOf`, `bulletTextOf`), so both apps split and join the same way.
+- A long bullet wraps and its line grows; there is always one line to type in.
+- On the phone it is the same box and the same rules (`apps/mobile/frapp/ui/bullet-box.tsx`).
+
 ### Checkbox
 
 `Checkbox`, the boards' `.ck.sq`, first needed by the new tree's Terms page (#6447).
