@@ -29,7 +29,7 @@ import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
+import { copiedAmong, find, hrefOf, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
 import { createRoadmapRoutes } from "./roadmap-http.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
 import { jobOf } from "../facts.js";
@@ -40,7 +40,7 @@ import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSett
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, findKind, findRead, HEALTH_PATH, HEALTH_READ, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, roadmapHref, SHELL_READ, UPTIME_READ, type FindData, type HealthData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, roadmapHref, SHELL_READ, UPTIME_READ, type FindData, type HealthData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { overviewOf, uptimeData } from "./health-data.js";
 import { DEPLOYS_PATH, deploysSection, healthPage, SPEED_PATH, speedSection } from "./health-pages.js";
@@ -53,10 +53,8 @@ import { SCRIPT } from "./script.js";
 import { STYLES } from "./styles.js";
 import {
   EMPTY_FORM,
-  issuesPage,
   itemPage,
   newIssuePage,
-  parseFilter,
   pullsPage,
   symbolOf,
   wordOf,
@@ -68,7 +66,7 @@ import {
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
 import { createCardRoutes } from "./card-http.js";
-import { stallOf, stalledNow } from "../stalls.js";
+import { stallOf } from "../stalls.js";
 import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
@@ -169,7 +167,7 @@ const WORK_PATH = /^\/(?:issues|pulls|find\.json)$|^\/issues\/(?:new|related\.js
  */
 export function movedFrom(path: string): string | null {
   if (path === "/needs-you" || path.startsWith("/needs-you/")) return `/inbox${path.slice("/needs-you".length)}`;
-  if (path === "/work") return "/issues";
+  if (path === "/work") return "/issues"; // then to the Roadmap's All issues tab
   if (path === "/work/roadmap") return "/roadmap";
   if (path === "/work/pulls") return "/pulls";
   if (path === "/work/new") return "/issues/new";
@@ -244,8 +242,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   accounts: AGENTS_PATH,
   errors: ERRORS_PATH,
   incidents: HEALTH_PATH,
-  by_hand: "/issues?show=by_hand",
-  triage: "/issues?show=triage",
+  by_hand: issuesHref({ show: "by_hand" }),
+  triage: issuesHref({ show: "triage" }),
 };
 /** Kinds renamed since a link to them was written: an old "Show all" still lands on its rows. */
 const RENAMED: Readonly<Record<string, WaitingKind>> = { prompt: "accounts", stalled: "stuck" };
@@ -1116,8 +1114,8 @@ export function createApp(options: AppOptions) {
   const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
 
   const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
-    const [board, choices, asker, write] = await Promise.all([issueBoard(db), issueChoices(db), askerName(session), writing()]);
-    return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
+    const [choices, asker] = await Promise.all([issueChoices(db), askerName(session)]);
+    return send(response, status, newIssuePage(session, choices, asker, form, problem));
   };
 
   /** The Fix buttons of these pull requests, with what came of a press in the button's place (#7182, presses.ts). */
@@ -1231,6 +1229,7 @@ export function createApp(options: AppOptions) {
       return connected ? actsOf(connected.app) : null;
     },
     askerName,
+    filing: writing,
     log,
   });
 
@@ -1319,18 +1318,15 @@ export function createApp(options: AppOptions) {
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
     const moment = now();
-    if (path === "/issues") {
-      const filter = parseFilter(url.searchParams);
-      const [board, write, stalled] = await Promise.all([issueBoard(db, filter), writing(), stalledNow(db)]);
-      return send(response, 200, issuesPage(session, board, filter, moment, write, "", new Set(stalled.map((stall) => stall.number))));
-    }
+    // The issues list is the Roadmap's All issues tab (#7181): an old link lands there with its filters.
+    if (path === "/issues") return redirect(response, issuesHref(issueQuery(url.searchParams)));
     if (path === "/issues/related.json") {
       const results = (await related(db, (url.searchParams.get("title") ?? "").slice(0, 300))).map((one) => ({ number: one.number, title: one.title, href: hrefOf(one) }));
       return send(response, 200, JSON.stringify({ results }), {}, "application/json");
     }
     if (path === "/issues/new") {
       // Without the means to file one, the board says why on its greyed button.
-      if (!(await writing()).can) return redirect(response, "/issues");
+      if (!(await writing()).can) return redirect(response, issuesHref({}));
       return newIssue(response, session, 200);
     }
     if (path === "/pulls") {

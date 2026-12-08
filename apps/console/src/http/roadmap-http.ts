@@ -20,10 +20,11 @@ import { dayLabel } from "../metrics.js";
 import type { Queue } from "../queue.js";
 import { roadmap, type EpicCounts, type EpicSummary, type NextStep, type Roadmap } from "../roadmap.js";
 import type { Session } from "../sessions.js";
-import { outOfUsageNow, releaseOne, stuckNow, underEpic, type OutOfUsage, type StuckItem } from "../stalls.js";
+import { outOfUsageNow, releaseOne, stalledNow, stuckNow, underEpic, type OutOfUsage, type StuckItem } from "../stalls.js";
 import { NotStarted, notStartable } from "../starts.js";
-import { copyRead, hrefOf, item as readItem } from "../work.js";
-import { epicIn, INBOX_PATH, QUEUE_PATH, ROADMAP_PATH, roadmapHref, roadmapRead, type Read, type RoadmapAnswer, type RoadmapData, type RoadmapEpic, type RoadmapNext, type RoadmapTab, type StuckPress, type StuckRowData } from "../../web/routes.js";
+import { copyRead, hrefOf, issueBoard, item as readItem, parseFilter } from "../work.js";
+import { epicIn, INBOX_PATH, ROADMAP_TABS, QUEUE_PATH, ROADMAP_PATH, roadmapHref, epicsRead, type IssuesData, type Read, type RoadmapAnswer, type RoadmapData, type RoadmapEpic, type RoadmapNext, type RoadmapTab, type StuckPress, type StuckRowData } from "../../web/routes.js";
+import { issuesData, type Filing } from "./issues-data.js";
 import { NOTICES } from "./notice.js";
 import { ago, count, STALLS_PATH } from "./pages.js";
 
@@ -42,12 +43,14 @@ export interface RoadmapHost {
   /** What the console does to GitHub, or null while it is not connected. */
   acts(): Acts | null;
   askerName(who: { githubId: number; login: string }): Promise<string>;
+  /** Whether an issue can be filed from the console now, and why not (server.ts `writing`). */
+  filing(): Promise<Filing>;
   log(line: string): void;
 }
 
 // ── Words ────────────────────────────────────────────────────────────────────
 
-const TAB_WORD: Record<RoadmapTab, string> = { active: "Active", quiet: "Idle", finished: "Finished" };
+const TAB_WORD: Record<RoadmapTab, string> = { active: "Active", quiet: "Idle", finished: "Finished", issues: "All issues" };
 
 /** The segments of an epic's bar, in the order they are drawn, with their word. */
 const SEGMENTS: readonly { key: keyof Omit<EpicCounts, "total">; word: string }[] = [
@@ -206,12 +209,12 @@ export function roadmapData(
   now: Date,
 ): RoadmapData {
   const t = map.tiles;
-  const total: Record<RoadmapTab, number> = { active: map.activeTotal, quiet: map.quietTotal, finished: map.finishedTotal };
+  const total: Record<RoadmapTab, number | null> = { active: map.activeTotal, quiet: map.quietTotal, finished: map.finishedTotal, issues: null };
   return {
     copied: read.copied,
     notCopied: "Nothing has been copied from GitHub yet. Health says why.",
     owner,
-    tabs: (["active", "quiet", "finished"] as const).map((tab) => ({ tab, word: TAB_WORD[tab], count: total[tab] })),
+    tabs: ROADMAP_TABS.map((tab) => ({ tab, word: TAB_WORD[tab], count: total[tab] })),
     legend: SEGMENTS.map((one) => ({ key: one.key, word: one.word })),
     tiles: {
       moving: { value: t.moving, word: "Epics moving", trend: t.movingDays.map((day) => ({ label: dayLabel(day.day), value: day.value })) },
@@ -351,7 +354,15 @@ export function createRoadmapRoutes(host: RoadmapHost) {
         if (ask.stuck) page.set("show", "stuck");
         if (ask.epic !== null) page.set("epic", String(ask.epic));
         // Park shows for the owner only, so the owner's answer is kept apart from everyone else's.
-        await host.keptJson(request, response, roadmapRead(page), owner ? "owner" : "anyone", () => readRoadmap(ask, owner));
+        await host.keptJson(request, response, epicsRead(page), owner ? "owner" : "anyone", () => readRoadmap(ask, owner));
+        return true;
+      }
+      // All issues (#7181): the board for the address's filter. Read afresh each time, as Issues' page was: whether New
+      // issue can be pressed follows what GitHub grants the App, which no live area announces, so a kept answer could go stale.
+      if (path === `${ROADMAP_PATH}/issues.json` && !posting) {
+        const filter = parseFilter(url.searchParams);
+        const [board, filing, stalled] = await Promise.all([issueBoard(db, filter), host.filing(), stalledNow(db)]);
+        json(response, 200, issuesData(board, filter, now(), filing, new Set(stalled.map((stall) => stall.number))) satisfies IssuesData);
         return true;
       }
       // The Stuck page is a list on the Roadmap now: an old link, or the sidebar's, lands on it.
