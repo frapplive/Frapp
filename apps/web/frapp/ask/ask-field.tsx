@@ -7,20 +7,13 @@ import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 import { HoverWord } from "../ui/hover-word";
 
-/** Sizes the field to its lines, up to its cap; past that it scrolls. */
-export function growField(node: HTMLTextAreaElement | null): void {
-  if (!node) return;
-  node.style.height = "auto";
-  node.style.height = `${node.scrollHeight}px`;
-}
-
 /**
  * Frapp Intelligence's one field (R11Start, R11Answer): a question or a
  * request, typed in one place. On the start view it is the tall box under
  * the greeting, its spark and Send on a row under the words; under a
  * conversation it is one row pinned under the thread, as every chat's is.
  * It grows with what is typed, up to the field's tallest (its owner calls
- * `growField`, since the owner holds the ref). Enter sends;
+ * `growField` from `ui/grow-field`, since the owner holds the ref). Enter sends;
  * Shift and Enter is a new line.
  *
  * Send is greyed with its reason while it can't send (`unmet`): a question

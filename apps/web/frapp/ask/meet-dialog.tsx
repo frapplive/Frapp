@@ -34,6 +34,12 @@ function MeetDialog({
   const choice = useFrappAiChoice();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState<"on" | "off" | null>(null);
+  // Each opening starts clean: a save that failed last time isn't news now.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setError(null);
+  }
 
   async function submit(on: boolean) {
     if (pending !== null) return;

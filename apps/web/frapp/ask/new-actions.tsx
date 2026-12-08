@@ -15,27 +15,22 @@ import {
   availableNewActions,
   NEW_ACTION_LABELS,
   MINUTES_TYPE_PARAM_VALUE,
-  ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   WEB_NEW_ACTIONS,
   type NewActionKey,
 } from "@repo/validation";
 import { standingHref } from "@/lib/standing/standing-doors";
-import { PLACE_PATHS } from "../shell/pages";
+import { newIntentPath, PLACE_PATHS } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
 
-/** `path?new=<intent>`: the page opens the form its own button opens. */
-function newHref(path: string, intent = "1"): string {
-  const join = path.includes("?") ? "&" : "?";
-  return `${path}${join}${ONE_SHOT_ADDRESS_PARAMS.new}=${intent}`;
-}
-
 /**
- * Where each of New's actions opens in the new app, with its symbol
- * (R10New, R11Start). Each opens the form its page's own button opens, by
- * the address today's New uses (`components/ask/new-actions.tsx`), so there
- * is one form per job. The rest of the shared list belong to the phone or to
+ * Where each of New's actions opens, with its symbol (R10New, R11Start).
+ * Each opens the form its page's own button opens, by the address today's
+ * New uses (`components/ask/new-actions.tsx`), so there is one form per job.
+ * Until a page's stage builds its form, an address carrying `new` is served
+ * by today's app (`LEGACY_ADDRESS_PARAMS` in `preview.js`): New message
+ * stays in the new app; minutes, upload, hours and a task open today's form. The rest of the shared list belong to the phone or to
  * another row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
@@ -43,19 +38,19 @@ const ACTIONS: Partial<
 > = {
   // Minutes are filed in Resources: its add menu holds New minutes.
   newMinutes: {
-    href: newHref(
+    href: newIntentPath(
       `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS.documents.type}=${MINUTES_TYPE_PARAM_VALUE}`,
       "minutes",
     ),
     icon: NotebookText,
   },
-  newEvent: { href: newHref(PLACE_PATHS.calendar), icon: Calendar },
+  newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: Calendar },
   // Today's Activity holds New task until Calendar's Tasks gets its own.
-  newTask: { href: newHref("/activity"), icon: CircleCheck },
-  message: { href: newHref(PLACE_PATHS.messages), icon: Send },
+  newTask: { href: newIntentPath("/activity"), icon: CircleCheck },
+  message: { href: newIntentPath(PLACE_PATHS.messages), icon: Send },
   // Your own Service hours on Profile hold the form.
-  logHours: { href: newHref(standingHref("service")), icon: Clock },
-  upload: { href: newHref(PLACE_PATHS.resources), icon: Upload },
+  logHours: { href: newIntentPath(standingHref("service")), icon: Clock },
+  upload: { href: newIntentPath(PLACE_PATHS.resources), icon: Upload },
 };
 
 /**

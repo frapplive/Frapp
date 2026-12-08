@@ -1,4 +1,5 @@
 import {
+  ONE_SHOT_ADDRESS_PARAMS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   type ShellPlace,
@@ -41,6 +42,16 @@ export type ShellPage = {
 };
 
 export const CHAT_PATH = "/chat";
+
+/**
+ * `path?new=<intent>`: the page opens the form its own New button opens
+ * (`ONE_SHOT_ADDRESS_PARAMS.new`). Calendar's New event and New's actions
+ * build it here, so the address has one spelling.
+ */
+export function newIntentPath(path: string, intent = "1"): string {
+  const join = path.includes("?") ? "&" : "?";
+  return `${path}${join}${ONE_SHOT_ADDRESS_PARAMS.new}=${intent}`;
+}
 
 /**
  * Where each of the member's places opens (`shellPlaces` in

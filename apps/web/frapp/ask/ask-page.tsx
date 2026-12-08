@@ -12,12 +12,10 @@ import {
 import {
   ASK_STARTER_KEY_PREFIX,
   askStarterStore,
-  useActStatus,
   useAsk,
   useAskStarter,
   useAskStatus,
   useAskSuggestions,
-  useMyPermissions,
   useViewerDisplayName,
   useViewerUserId,
   type AskExchange,
@@ -27,19 +25,18 @@ import {
   ASK_COPY,
   SHELL_WORDS,
   askSavedLine,
-  askUnavailableLine,
-  can,
   formatAiAnswerDate,
   type AskSuggestion,
 } from "@repo/validation";
 import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
 import { cn } from "../ui/cn";
+import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Skeleton, SkeletonLine } from "../ui/states";
 import { AskTurn } from "./ask-answer";
-import { AskField, growField } from "./ask-field";
+import { AskField } from "./ask-field";
 import { useAskHost } from "./ask-host";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-dialog";
@@ -50,24 +47,6 @@ const ASK_STARTER_STORE = askStarterStore({
   storage: () => window.localStorage,
   keyPrefix: ASK_STARTER_KEY_PREFIX.web,
 });
-
-/** The two allowances: Send waits once either is used (R15Ask). */
-const LIMIT_REASONS: ReadonlySet<string> = new Set([
-  "chapter_limit",
-  "member_limit",
-]);
-
-/** Why the field can't send now, or null. */
-function sendUnmet(working: boolean, last: AskExchange | undefined) {
-  if (working) return ASK_COPY.still_answering;
-  const answer = last?.phase === "done" ? last.answer : null;
-  if (
-    answer?.status === "unavailable" &&
-    LIMIT_REASONS.has(answer.reason ?? "")
-  )
-    return askUnavailableLine(answer.reason);
-  return null;
-}
 
 /** Where `child` starts inside the scrolling `view`, in its scroll space. */
 function offsetIn(view: HTMLElement, child: HTMLElement): number {
@@ -141,12 +120,14 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   const status = useAskStatus();
   const refetchStatus = status.refetch;
   const { ensureConsent, consentDialog } = useMeetGate();
-  // No request for a member without `ai:act`: the server would answer 403.
-  const permissions = useMyPermissions().data?.permissions;
-  const mayAct = !!permissions && can("ai:act", permissions);
-  const actions = useActStatus({ enabled: mayAct }).data ?? null;
-  const canAct = actions !== null && actions.length > 0;
-  const { suggestions } = useAskSuggestions({ enabled: true });
+  // No cards yet: the page can't show or confirm one until the cards' step
+  // (3E6), so it asks for answers only, never offers the request
+  // suggestion, and the starter doesn't say Frapp can do things. A request
+  // typed anyway is answered in words.
+  const canAct = false;
+  const suggestions = useAskSuggestions({ enabled: true }).suggestions.filter(
+    (suggestion) => !suggestion.request,
+  );
   const displayName = useViewerDisplayName();
   const opening = useAskStarter({
     userId: useViewerUserId(),
@@ -163,7 +144,6 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   };
   const field = useRef<HTMLTextAreaElement>(null);
   const savedUntil = status.data?.saved_until ?? null;
-  const last = exchanges.at(-1);
   const starting = exchanges.length === 0;
 
   // Whether answers are being saved can change while the app sits open.
@@ -185,7 +165,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   const options = (): AskOptions => ({
     // The server keeps nothing from a client that didn't show the line.
     savedNoticeShown: savedUntil !== null,
-    actions: mayAct,
+    actions: false,
     gate: ensureConsent,
   });
 
@@ -218,7 +198,10 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
         value={draft}
         onChange={setDraft}
         onSend={send}
-        unmet={sendUnmet(working, last)}
+        // Only a question still being answered holds Send. An allowance
+        // used is the server's to say each time, so Send never waits on a
+        // stale one after it is back (R15Ask greys it; see the PR).
+        unmet={working ? ASK_COPY.still_answering : null}
         tall={starting}
       />
     </div>
