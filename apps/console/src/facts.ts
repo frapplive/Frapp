@@ -830,6 +830,8 @@ export interface RowFacts {
   reason: string | null;
   /** The open issues that block its issue (`blockedBy`): a plan or a build waits for them to close (#7181). */
   blockedBy?: readonly number[];
+  /** What it starts. A fix (`chore`) never waits for a slot (#7417), so it never says it does. */
+  kind?: string;
 }
 
 /**
@@ -837,7 +839,7 @@ export interface RowFacts {
  * issue's page. A row whose `after` has not happened says what it waits on;
  * "Waiting for a free slot" is only for a row a slot is all it lacks.
  */
-export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "blockedBy">): string {
+export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "blockedBy" | "kind">): string {
   const waitsOn =
     row.after !== null && !row.afterMet
       ? row.afterPull !== null
@@ -850,6 +852,8 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
   if (row.state === "needs_yes" || row.state === "held") return `${row.state === "held" ? "Held" : "Needs your yes"}${waitsOn ? ` · then ${waitsOn.charAt(0).toLowerCase()}${waitsOn.slice(1)}` : ""}`;
   if (row.state === "starting") return "Starting now";
   if (waitsOn) return waitsOn;
+  // A fix starts past At a time (#7417): only an account with room holds it back, and the reason after it says which.
+  if (row.kind === "chore") return "Waiting for an account with room.";
   return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
 }
 
@@ -891,7 +895,7 @@ export const PRESS_ENDED_FIX_WORD = "Ended without a push";
 /** What `pressNow` reads, as presses.ts loads it for many targets at once. */
 export interface PressFacts {
   /** The row of the line still open for it (`RowFacts`' first four states), or null. */
-  row: (Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "reason"> & { id: number; requeuedFrom: number | null }) | null;
+  row: (Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "reason" | "kind"> & { id: number; requeuedFrom: number | null }) | null;
   /** The newest start made for it, or null. */
   start: {
     id: number;

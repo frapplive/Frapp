@@ -6,7 +6,8 @@
  * Every start a person or an agent asks for (a plan, a build, a fix, an
  * investigation, a Hub answer) is a row in `console.agent_queue`. The runner
  * (`runOnce`) starts the top row whenever fewer agents are running than the
- * "At a time" setting allows (settings.ts), and it runs every minute, after
+ * "At a time" setting allows (settings.ts); a fix starts even past it (#7417),
+ * and counts as running. It runs every minute, after
  * every change to an agent or a pull request, and straight after a row is
  * added, so a start with a free slot goes at once as before.
  *
@@ -610,7 +611,9 @@ export function createQueue({
         if (why) await db.query("update console.agent_queue set reason = $2 where id = $1 and state = 'waiting' and reason is distinct from $2", [next.id, why]);
         continue;
       }
-      if (running >= cap) break;
+      // At a time stops plans, builds, answers and investigations, never a fix (#7417): a conflicted or red pull request
+      // blocks what is stacked on it or waits after it, so a fix starts at once even past the cap. It still counts as running.
+      if (running >= cap && next.kind !== "chore") continue;
       const { rows } = await db.query<QueueRecord>(
         "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::boolean as after_met, null::bigint as after_pull, null::bigint as place, null::bigint as card",
         [next.id, now()],
@@ -802,8 +805,9 @@ export function createQueue({
           return { id, already: false };
         }
       }
-      // An answer goes first (#7024: answers before plans); a build said yes to with no row of its own goes first too, as its row would have been.
-      const position = await edge(tx, ask.kind === "answer" || ask.kind === "build");
+      // An answer goes first (#7024: answers before plans); a build said yes to with no row of its own goes first too, as its row would have been;
+      // and a fix goes first (#7417), since what is stacked on its pull request waits on it.
+      const position = await edge(tx, ask.kind === "answer" || ask.kind === "build" || ask.kind === "chore");
       const { rows } = await tx.query<{ id: string | number }>(
         "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at) " +
           "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18) returning id",
