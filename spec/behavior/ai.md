@@ -473,7 +473,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
 - **The conversation is this sitting's.**
   It is held on the member's device, survives closing and reopening Ask, and is gone when the page reloads or the app restarts.
   The server keeps nothing between questions that it did not keep before ([Stored AI text](#stored-ai-text)): keeping conversations on the server waits on consent, privacy and store wording Paul has not approved yet.
-  _(Changed in #7363 by shawnatomklein-eng, 2026-12-08: Paul approved keeping chats on 2026-11-16 and their wording and keep period on 2026-11-22 (#4704); the server now keeps them, as the next point says. The screens that open and list them come in 3E4 and 3E8 (#6455); until a client asks to save, a conversation is still this sitting's.)_
+  _(Changed in #7430 by shawnatomklein-eng, 2026-12-08: Paul approved keeping chats on 2026-11-16 and their wording and keep period on 2026-11-22 (#4704); the server now keeps them, as the next point says. The screens that open and list them come in 3E4 and 3E8 (#6455); until a client asks to save, a conversation is still this sitting's.)_
 - **Chats are kept, for their member only (Ask History).**
   A client that asks to save (`save_history`, or `conversation_id` for a chat it already has) has each turn kept on the server once it ends in an answer, "couldn't find that", a refusal or a card; a turn that failed or was unavailable is not kept, and a turn that could not be kept still reaches the member.
   The first kept turn starts a chat, named from its question (on one line, cut at a word boundary to 60 characters; no model writes it), and the member can rename it (up to 80 characters).
@@ -1312,7 +1312,7 @@ Activity draws one card under Now (under the week card until #5779 replaced it w
 ## Stored AI text
 
 Frapp does not keep the text of prompts or answers, with six exceptions.
-_(Changed in #7363 by shawnatomklein-eng, 2026-12-08: five became six with Ask History, from Paul's picks on #4704; pending Paul's review of that PR.)_
+_(Changed in #7430 by shawnatomklein-eng, 2026-12-08: five became six with Ask History, from Paul's picks on #4704; pending Paul's review of that PR.)_
 
 | Exception                                                          | What is kept                                                                            | Who reads it                                                                                                      | How long                                                      |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
