@@ -181,11 +181,9 @@ import {
  * loading skeleton both screens open on.
  */
 export default function EventDetailsRoute() {
-  const params = useLocalSearchParams<{
-    id?: string | string[];
-    excuse?: string | string[];
-    from?: string | string[];
-  }>();
+  // Untyped: the screen below declares the route's params, `id` among them,
+  // which the deep-link guard (`mobile-permanent-identifiers`) reads.
+  const params = useLocalSearchParams();
   const id = firstParam(params.id);
   const held = useLinkHandoff(
     id ? eventPath(id, { excuse: firstParam(params.excuse) === "1" }) : null,
