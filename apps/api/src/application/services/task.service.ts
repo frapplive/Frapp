@@ -23,6 +23,7 @@ import type {
   TaskGroupSummary,
   TaskPhoto,
   TaskPhotoKind,
+  TaskSeries,
   TaskSeriesSummary,
   TaskSubtask,
   TaskView,
@@ -109,6 +110,8 @@ import { planSeriesStart, readTaskRule } from './task-series-schedule';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { stripUploadedPhotoMetadata } from './uploaded-photo-metadata';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
+import { replayFor } from './create-replay';
 
 /** Task photos' private bucket (#4565). */
 const TASKS_BUCKET = 'tasks';
@@ -167,6 +170,83 @@ function isPastDue(
 
 function toDisplayStatusList(tasks: Task[]): TaskView[] {
   return tasks.map((task) => toDisplayStatus(task));
+}
+
+/** How a series repeats, as a task read carries it (#5119). */
+function seriesSummaryOf(series: TaskSeries): TaskSeriesSummary {
+  return {
+    recurrence_rule: series.recurrence_rule,
+    next_due_date: series.next_due_date,
+    ended: series.ended_at !== null,
+  };
+}
+
+/**
+ * Each task with its photos (#4635): reference photos, then proof photos,
+ * each in order.
+ */
+function withPhotoRows(tasks: TaskView[], photos: TaskPhoto[]): TaskView[] {
+  const byTask = new Map<string, TaskPhoto[]>();
+  for (const photo of photos) {
+    const list = byTask.get(photo.task_id) ?? [];
+    list.push(photo);
+    byTask.set(photo.task_id, list);
+  }
+  const order = (photo: TaskPhoto) => (photo.kind === 'reference' ? 0 : 1);
+  return tasks.map((task) => ({
+    ...task,
+    photos: (byTask.get(task.id) ?? []).sort(
+      (a, b) => order(a) - order(b) || a.position - b.position,
+    ),
+  }));
+}
+
+/**
+ * The live name of the tier, role or group a task follows (#5473), from
+ * names read by id, or null when none follows or it was deleted.
+ */
+function followerNameIn(
+  entry: string | null | undefined,
+  names: ReadonlyMap<string, string>,
+): string | null {
+  const parsed = parseTaskFollower(entry);
+  return parsed ? (names.get(parsed.id) ?? null) : null;
+}
+
+/**
+ * How far each group is, by group id (#4295 step 3): its copies counted,
+ * done (marked done, confirmed or not) and confirmed. `names` holds the
+ * live names of the roles, groups and tiers the groups went to.
+ */
+function summarizeGroups(
+  groups: TaskGroup[],
+  copies: Pick<Task, 'group_id' | 'status' | 'points_awarded'>[],
+  names: ReadonlyMap<string, string>,
+): Map<string, TaskGroupSummary> {
+  const summaries = new Map<string, TaskGroupSummary>();
+  for (const group of groups) {
+    summaries.set(group.id, {
+      id: group.id,
+      audience: group.audience,
+      target_id: group.target_id ?? null,
+      // A role's or group's name as it reads now; the one it had when the
+      // task was made once it's deleted (2026-11-18).
+      target_name: group.target_id
+        ? (names.get(group.target_id) ?? group.target_name ?? null)
+        : null,
+      total: 0,
+      done: 0,
+      confirmed: 0,
+    });
+  }
+  for (const copy of copies) {
+    const summary = copy.group_id ? summaries.get(copy.group_id) : undefined;
+    if (!summary) continue;
+    summary.total += 1;
+    if (copy.status === TaskStatus.COMPLETED) summary.done += 1;
+    if (copy.points_awarded) summary.confirmed += 1;
+  }
+  return summaries;
 }
 
 /**
@@ -859,56 +939,45 @@ export class TaskService {
     return tasks.map((task) => toDisplayStatus(task));
   }
 
-  /** Each task with its subtasks and photos, in order (#4003, #4635). */
+  /**
+   * Each task with its subtasks and photos, in order (#4003, #4635), its
+   * series and group, the open task it was claimed from, who it is from, and
+   * its assignee's request for more time: all of it from one request
+   * (`task_read_details`, #5746), whatever the list's size.
+   */
   private async withSubtasks(
     chapterId: string,
     tasks: TaskView[],
   ): Promise<TaskView[]> {
     if (tasks.length === 0) return tasks;
-    const ids = tasks.map((task) => task.id);
-    const [
-      subtasks,
-      withPhotos,
-      series,
-      groups,
-      claimedFrom,
-      followers,
-      extensions,
-    ] = await Promise.all([
-      this.taskRepo.findSubtasks(chapterId, ids),
-      this.withPhotos(chapterId, tasks),
-      this.seriesSummaries(chapterId, tasks),
-      this.groupSummaries(chapterId, tasks),
-      this.openTaskRepo.findClaimedFrom(chapterId, ids),
-      this.followerNames(chapterId, tasks),
-      // A failed read of the requests costs the line, never the task read.
-      this.extensionRepo
-        .latestForTasks(chapterId, ids)
-        .catch((error: unknown) => {
-          reportCaughtFailure(this.logger, {
-            level: 'warning',
-            site: 'task-read-extensions',
-            message: `could not read extension requests for ${ids.length} tasks`,
-            error,
-          });
-          return new Map<string, TaskExtensionRequest>();
-        }),
-    ]);
+    const details = await this.taskRepo.readTaskDetails(
+      chapterId,
+      tasks.map((task) => task.id),
+    );
+    const names = new Map(details.names.map((row) => [row.id, row.name]));
     const byTask = new Map<string, TaskSubtask[]>();
-    for (const subtask of subtasks) {
+    for (const subtask of details.subtasks) {
       const list = byTask.get(subtask.task_id) ?? [];
       list.push(subtask);
       byTask.set(subtask.task_id, list);
     }
-    return withPhotos.map((task) => ({
+    const series = new Map(
+      details.series.map((row) => [row.id, seriesSummaryOf(row)]),
+    );
+    const groups = summarizeGroups(details.groups, details.copy_states, names);
+    const claimedFrom = new Map(
+      details.claimed_from.map((row) => [row.claimed_task_id, row.id]),
+    );
+    const extensions = new Map(
+      details.extensions.map((row) => [row.task_id, row]),
+    );
+    return withPhotoRows(tasks, details.photos).map((task) => ({
       ...task,
       subtasks: byTask.get(task.id) ?? [],
       series: task.series_id ? (series.get(task.series_id) ?? null) : null,
       group: task.group_id ? (groups.get(task.group_id) ?? null) : null,
       open_task_id: claimedFrom.get(task.id) ?? null,
-      followed_by_name: task.followed_by
-        ? (followers.get(task.followed_by) ?? null)
-        : null,
+      followed_by_name: followerNameIn(task.followed_by, names),
       // Only the current assignee's own request (#6096): after a hand-over
       // the old assignee's reason and its answer aren't the new one's.
       extension: extensionSummary(
@@ -998,8 +1067,7 @@ export class TaskService {
     if (entries.size === 0) return byEntry;
     const names = await this.audiences.liveNames(chapterId, ids);
     for (const entry of entries) {
-      const parsed = parseTaskFollower(entry);
-      const name = parsed ? names.get(parsed.id) : undefined;
+      const name = followerNameIn(entry, names);
       if (name) byEntry.set(entry, name);
     }
     return byEntry;
@@ -1127,10 +1195,7 @@ export class TaskService {
     groups: TaskGroup[],
     copies: Pick<Task, 'group_id' | 'status' | 'points_awarded'>[],
   ): Promise<Map<string, TaskGroupSummary>> {
-    const summaries = new Map<string, TaskGroupSummary>();
-    if (groups.length === 0) return summaries;
-    // A role's or group's name as it reads now; the one it had when the task
-    // was made once it's deleted (2026-11-18).
+    if (groups.length === 0) return new Map();
     const targetsOf = (audience: TaskGroupAudience) => [
       ...new Set(
         groups.flatMap((group) =>
@@ -1151,49 +1216,7 @@ export class TaskService {
             tierIds,
           })
         : new Map<string, string>();
-    for (const group of groups) {
-      summaries.set(group.id, {
-        id: group.id,
-        audience: group.audience,
-        target_id: group.target_id ?? null,
-        target_name: group.target_id
-          ? (names.get(group.target_id) ?? group.target_name ?? null)
-          : null,
-        total: 0,
-        done: 0,
-        confirmed: 0,
-      });
-    }
-    for (const copy of copies) {
-      const summary = copy.group_id ? summaries.get(copy.group_id) : undefined;
-      if (!summary) continue;
-      summary.total += 1;
-      if (copy.status === TaskStatus.COMPLETED) summary.done += 1;
-      if (copy.points_awarded) summary.confirmed += 1;
-    }
-    return summaries;
-  }
-
-  /** How each task's series repeats, by series id (#5119). */
-  private async seriesSummaries(
-    chapterId: string,
-    tasks: Task[],
-  ): Promise<Map<string, TaskSeriesSummary>> {
-    const ids = [
-      ...new Set(
-        tasks.flatMap((task) => (task.series_id ? [task.series_id] : [])),
-      ),
-    ];
-    const summaries = new Map<string, TaskSeriesSummary>();
-    if (ids.length === 0) return summaries;
-    for (const series of await this.taskRepo.findSeries(chapterId, ids)) {
-      summaries.set(series.id, {
-        recurrence_rule: series.recurrence_rule,
-        next_due_date: series.next_due_date,
-        ended: series.ended_at !== null,
-      });
-    }
-    return summaries;
+    return summarizeGroups(groups, copies, names);
   }
 
   /**
@@ -1210,19 +1233,7 @@ export class TaskService {
       chapterId,
       tasks.map((task) => task.id),
     );
-    const byTask = new Map<string, TaskPhoto[]>();
-    for (const photo of photos) {
-      const list = byTask.get(photo.task_id) ?? [];
-      list.push(photo);
-      byTask.set(photo.task_id, list);
-    }
-    const order = (photo: TaskPhoto) => (photo.kind === 'reference' ? 0 : 1);
-    return tasks.map((task) => ({
-      ...task,
-      photos: (byTask.get(task.id) ?? []).sort(
-        (a, b) => order(a) - order(b) || a.position - b.position,
-      ),
-    }));
+    return withPhotoRows(tasks, photos);
   }
 
   /**
@@ -1652,6 +1663,15 @@ export class TaskService {
         attachments,
       );
     }
+    // A create sent again with its idempotency key, because its answer never
+    // arrived, is answered with the task it made and writes nothing (#3984).
+    // Looked up after the request's shape is checked and a task for everyone
+    // has refused its key above, so a malformed request is still a 400. Two
+    // creates with one key that both miss this read meet the unique index at
+    // the insert below.
+    const keyed = await this.keyedTask(input);
+    if (keyed) return this.answerKeyedCreate(keyed);
+
     const assigneeId = input.assignee_id ?? people[0];
     if (!assigneeId) {
       throw new BadRequestException('A task needs an assignee');
@@ -1682,45 +1702,62 @@ export class TaskService {
     }
 
     const repeat = this.checkedRepeat(input, dueDate, dueAt);
-    const task = repeat
-      ? await this.taskRepo.createSeries({
-          chapter_id: input.chapter_id,
-          created_by: input.created_by,
-          title: input.title,
-          description: input.description ?? null,
-          assignee_id: assigneeId,
-          point_reward: input.point_reward ?? null,
-          proof_kind: input.proof_kind ?? 'none',
-          subtask_titles: subtaskTitles,
-          due_time: repeat.due_time,
-          recurrence_rule: repeat.rule,
-          // `checkedRepeat` refuses a repeat with no due date.
-          first_due_date: repeat.first_due_date,
-          first_due_at: dueAt,
-          latest_due_at: repeat.latest_due_at,
-          next_due_date: repeat.next_due_date,
-          attachments,
-          fixed_deadline: input.fixed_deadline ?? false,
-        })
-      : await this.taskRepo.create({
-          chapter_id: input.chapter_id,
-          title: input.title,
-          description: input.description ?? null,
-          assignee_id: assigneeId,
-          created_by: input.created_by,
-          due_date: dueDate,
-          due_at: dueAt,
-          status: TaskStatus.TODO,
-          point_reward: input.point_reward ?? null,
-          points_awarded: false,
-          completed_at: null,
-          confirmed_at: null,
-          proof_kind: input.proof_kind ?? 'none',
-          ...(input.fixed_deadline ? { fixed_deadline: true } : {}),
-          ...(input.meeting_id ? { meeting_id: input.meeting_id } : {}),
-          ...(followedBy ? { followed_by: followedBy } : {}),
-          ...(attachments.length > 0 ? { attachments } : {}),
-        });
+    let task: Task;
+    try {
+      task = repeat
+        ? await this.taskRepo.createSeries({
+            chapter_id: input.chapter_id,
+            created_by: input.created_by,
+            title: input.title,
+            description: input.description ?? null,
+            assignee_id: assigneeId,
+            point_reward: input.point_reward ?? null,
+            proof_kind: input.proof_kind ?? 'none',
+            subtask_titles: subtaskTitles,
+            due_time: repeat.due_time,
+            recurrence_rule: repeat.rule,
+            // `checkedRepeat` refuses a repeat with no due date.
+            first_due_date: repeat.first_due_date,
+            first_due_at: dueAt,
+            latest_due_at: repeat.latest_due_at,
+            next_due_date: repeat.next_due_date,
+            attachments,
+            fixed_deadline: input.fixed_deadline ?? false,
+            ...(input.client_message_id
+              ? { client_message_id: input.client_message_id }
+              : {}),
+          })
+        : await this.taskRepo.create({
+            chapter_id: input.chapter_id,
+            title: input.title,
+            description: input.description ?? null,
+            assignee_id: assigneeId,
+            created_by: input.created_by,
+            due_date: dueDate,
+            due_at: dueAt,
+            status: TaskStatus.TODO,
+            point_reward: input.point_reward ?? null,
+            points_awarded: false,
+            completed_at: null,
+            confirmed_at: null,
+            proof_kind: input.proof_kind ?? 'none',
+            ...(input.fixed_deadline ? { fixed_deadline: true } : {}),
+            ...(input.meeting_id ? { meeting_id: input.meeting_id } : {}),
+            ...(followedBy ? { followed_by: followedBy } : {}),
+            ...(attachments.length > 0 ? { attachments } : {}),
+            ...(input.client_message_id
+              ? { client_message_id: input.client_message_id }
+              : {}),
+          });
+    } catch (error) {
+      // Two creates with one key raced past `keyedTask`; the loser answers
+      // with the winner's task. None readable means it was deleted between
+      // the insert and the read, and the original error is the honest answer.
+      if (!(error instanceof CreateKeyTakenError)) throw error;
+      const raced = await this.keyedTask(input);
+      if (!raced) throw error;
+      return this.answerKeyedCreate(raced);
+    }
 
     // Reference photos go in after their task, like the checklist below. A
     // failed insert is reported and the create stands; the officer sees no
@@ -2500,6 +2537,39 @@ export class TaskService {
 
     if (reassigned) await this.notifyAssigned(updated, actorId);
     return updated;
+  }
+
+  /**
+   * The task this request's idempotency key already made, or null; a 409
+   * when the key is on a task someone else made (`replayFor`, #3984).
+   */
+  private async keyedTask(input: CreateTaskInput): Promise<Task | null> {
+    if (!input.client_message_id) return null;
+    return replayFor(
+      await this.taskRepo.findByClientMessageId(
+        input.chapter_id,
+        input.client_message_id,
+      ),
+      (task) => task.created_by,
+      input.created_by,
+      'task',
+    );
+  }
+
+  /**
+   * Answer a create its key already made with that task, its photos and its
+   * follower's name. Nobody is told again and no chat card is posted again:
+   * the stored task may have changed since, and the repeat may name another
+   * channel than the first, so `card_posted` is absent, as on a points replay
+   * with no stored origin (spec/behavior/chat/integrations.md § Slash command
+   * dispatch).
+   */
+  private async answerKeyedCreate(task: Task): Promise<CreateTaskResult> {
+    const [photos, followedByName] = await Promise.all([
+      this.taskRepo.findPhotos(task.chapter_id, [task.id]),
+      this.followerNameOf(task.chapter_id, task, 'task-create-follower-name'),
+    ]);
+    return { ...task, photos, followed_by_name: followedByName };
   }
 
   /**

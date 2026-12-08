@@ -7,7 +7,8 @@
  * without a cycle.
  */
 
-import { TASK_PROMPT, type AccountFlag, type AccountFlagKind } from "../starts.js";
+import type { AccountFlagKind } from "../facts.js";
+import { TASK_PROMPT, type AccountFlag } from "../starts.js";
 import { escapeHtml, icon, status, type Symbol } from "./pages.js";
 
 /** The id of an account's row on Starting agents, so a warning elsewhere can link to it. */
@@ -18,7 +19,7 @@ export const accountAnchor = (account: { githubId: number; label: string }) => `
 export const copyPrompt = (extra = "") =>
   `<button class="ib cp${extra}" type="button" data-copy="${escapeHtml(TASK_PROMPT)}" aria-label="Copy the prompt" title="Copy the prompt">${icon("copy")}</button>`;
 
-/** The one symbol and word for what an account needs (starts.ts `accountFlag`), the same on its Inbox row and its Starting agents row. */
+/** The one symbol and word for what an account needs (facts.ts `accountFlag`, starts.ts `accountNeeds`), on its Starting agents row (no longer in the Inbox, #7180). */
 const FLAG_STATUS: Record<AccountFlagKind, [Symbol, string]> = {
   no_address: ["off", "No start address"],
   signed_out: ["wt", "Signed out"],

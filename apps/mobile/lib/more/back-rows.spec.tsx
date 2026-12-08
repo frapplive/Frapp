@@ -56,6 +56,18 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   );
 });
 
+// Two hooks the Documents screen reads by their own path, past the barrel
+// mock above: the chapter still loading means no minutes yet, and nothing
+// starts any.
+vi.mock("@repo/hooks/chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/chapter-gates")>()),
+  useMeetingsOn: () => false,
+}));
+vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/start-minutes")>()),
+  useStartMinutes: () => ({ start: vi.fn(), isPending: false }),
+}));
+
 // s11 reaches the Stripe module through `lib/expo-go.ts`, which reads the
 // execution environment; under vitest there is none, so it says "a store
 // build", as `lib/chat/chat-thread-screen.spec.tsx` does.

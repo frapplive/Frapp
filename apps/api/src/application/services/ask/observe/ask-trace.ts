@@ -159,11 +159,12 @@ export type AskTraceStep = AskTraceModelStep | AskTraceToolStep;
 
 /**
  * The most steps one trace keeps. A turn asked to think harder is the
- * longest the loop makes: ten rounds, sixteen tool calls and one call past
- * the limit kept (`AGENT_LIMITS`), so twenty-seven; anything past this is a bug
+ * longest the loop makes: ten rounds, sixteen reads, twelve propose calls
+ * (`AGENT_PROPOSE_SLACK` past ten cards, #6099) and one call past the limit
+ * kept (`AGENT_LIMITS`), so thirty-nine; anything past this is a bug
  * upstream, and the trace keeps the first of them instead of failing.
  */
-export const ASK_TRACE_MAX_STEPS = 32;
+export const ASK_TRACE_MAX_STEPS = 40;
 
 /** Tool outcomes that count as the tool failing, for "the tools that fail". */
 const ASK_TRACE_TOOL_FAILURES: ReadonlySet<string> = new Set([

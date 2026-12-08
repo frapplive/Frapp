@@ -10,27 +10,13 @@
  */
 
 import type { Db } from "./db.js";
+import { blockedBy, blockersNamed, pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
 import { once } from "./timing.js";
+import { issueQuery } from "../web/routes.js";
 
-export type Label = { name: string; color: string };
-
-/** Where an issue stands. The first five are open; the last two are closed. */
-export type WorkState = "in_review" | "in_progress" | "backlog" | "triage" | "parked" | "done" | "dropped";
-
-export const STATE_WORD: Record<WorkState, string> = {
-  in_review: "In review",
-  in_progress: "In progress",
-  backlog: "Backlog",
-  triage: "Triage",
-  parked: "Parked",
-  done: "Done",
-  dropped: "Not planned",
-};
-
-/** An open pull request is ready or a draft; a closed one was merged or not. */
-export type PullState = "open" | "draft" | "merged" | "closed";
-
-export const PULL_WORD: Record<PullState, string> = { open: "Open", draft: "Draft", merged: "Merged", closed: "Closed, not merged" };
+// The states and their rules are facts.ts's; the shapes are passed on here, where the rows that carry them are read.
+export { STATE_LABEL };
+export type { Label, PullAt, PullFacts, PullState, Readiness, WorkState };
 
 const names = (labels: readonly Label[]) => labels.map((label) => label.name);
 
@@ -46,26 +32,7 @@ export const isPriority = (value: string): value is Priority => (PRIORITIES as r
  */
 export const BOARD_STATES = ["triage", "backlog", "in_progress", "in_review"] as const;
 export type BoardState = (typeof BOARD_STATES)[number];
-export const STATE_LABEL = { triage: "triage", backlog: null, in_progress: "in-progress", in_review: "in-review" } as const satisfies Record<BoardState, string | null>;
 export const STATE_LABELS: ReadonlySet<string> = new Set<string>(Object.values(STATE_LABEL).filter((label) => label !== null));
-
-/**
- * An issue's state, from the labels the tracker's board is made of
- * (docs/ci-cd/github-pm.md). `parked` is a hold on top of a state: it hides
- * an issue from the backlog and from triage, never work already under way.
- */
-export function stateOf(row: { state: string; state_reason: string | null; labels: readonly Label[] }): WorkState {
-  if (row.state !== "open") return row.state_reason === "not_planned" || row.state_reason === "duplicate" ? "dropped" : "done";
-  const has = new Set(names(row.labels));
-  if (has.has(STATE_LABEL.in_review)) return "in_review";
-  if (has.has(STATE_LABEL.in_progress)) return "in_progress";
-  if (has.has("parked")) return "parked";
-  if (has.has(STATE_LABEL.triage)) return "triage";
-  return "backlog";
-}
-
-const pullStateOf = (row: { state: string; draft: boolean; merged_at: unknown }): PullState =>
-  row.merged_at ? "merged" : row.state !== "open" ? "closed" : row.draft ? "draft" : "open";
 
 /** "[Epic] Developer console" and "Epic: every screen" are shown without the tag. */
 const epicName = (title: string) => title.replace(/^\s*(?:\[epic\]|epic:)\s*/i, "");
@@ -242,6 +209,23 @@ export interface IssueFilter {
   show?: Section | "by_hand";
 }
 
+/**
+ * The filter an address asks for, read through web/routes.ts `issueQuery`, the one parser of its keys. What a value
+ * means is judged here: a priority that is not one, or a section that is not one, is dropped, not guessed at.
+ */
+export function parseFilter(search: URLSearchParams): IssueFilter {
+  const query = issueQuery(search);
+  const show = query.show ?? "";
+  return {
+    ...(query.priority && isPriority(query.priority) ? { priority: query.priority } : {}),
+    ...(query.area ? { area: query.area } : {}),
+    ...(query.epic ? { epic: Number(query.epic) } : {}),
+    ...(query.asked ? { askedBy: query.asked } : {}),
+    ...(query.on ? { onIt: query.on } : {}),
+    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : show === "by_hand" ? { show: "by_hand" as const } : {}),
+  };
+}
+
 export interface IssueBoard {
   /** False until the first issue has been copied. */
   copied: boolean;
@@ -394,78 +378,6 @@ export async function issueChoices(db: Db): Promise<IssueChoices> {
 }
 
 // ── Pull requests ────────────────────────────────────────────────────────────
-
-/**
- * What the copy holds about a pull request's way to a merge, as last read
- * from GitHub (src/github-pulls.ts). A part that could not be read is null.
- */
-export interface PullFacts {
-  headRef: string | null;
-  baseRef: string | null;
-  additions: number;
-  deletions: number;
-  files: number;
-  /** GitHub's answer on whether it merges into its base without a conflict; null until it has said. */
-  mergeable: boolean | null;
-  /** GitHub's own word for whether it may merge: clean, unstable, blocked, behind, dirty, draft, has_hooks, unknown. */
-  mergeableState: string;
-  /** GitHub has been told to merge it by itself once it may. */
-  autoMerge: boolean;
-  /** The check runs on its newest commit, skipped ones left out. */
-  checks: { total: number; passed: number; failed: number; running: number; failedNames: string[] } | null;
-  review: "approved" | "changes_requested" | "none" | null;
-  inQueue: boolean | null;
-  readAt: Date;
-}
-
-export interface Readiness {
-  state: "ready" | "queued" | "not_ready";
-  /** Why it is not ready, what stops it before what it waits for. Empty unless it is not ready. */
-  reasons: string[];
-  /** Something has to be done before it can merge (a failed check, a conflict, changes asked for); false when it only waits. */
-  stopped: boolean;
-}
-
-/** It conflicts with its base: GitHub's answer, or its word for one, which can say so before the answer is worked out again. */
-export const conflictsOf = (facts: PullFacts): boolean => facts.mergeable === false || facts.mergeableState === "dirty";
-
-/** The words GitHub uses for a pull request it would merge if asked. */
-const MAY_MERGE = new Set(["clean", "unstable", "has_hooks"]);
-
-/**
- * Whether an open pull request can merge, and why not when it cannot.
- *
- * GitHub's own verdict (`mergeable_state`) is what knows the rules on the
- * base branch, which the console cannot read; the reasons come from the
- * facts the copy holds. The console is the stricter of the two on one
- * point: a failed or running check holds "ready" back even where GitHub
- * would merge anyway, because the check is not one the branch requires.
- */
-export function readinessOf(facts: PullFacts | null): Readiness {
-  if (!facts) return { state: "not_ready", reasons: ["Not read from GitHub yet"], stopped: false };
-  if (facts.inQueue) return { state: "queued", reasons: [], stopped: false };
-  const base = facts.baseRef ?? "main";
-  const stops: string[] = [];
-  const waits: string[] = [];
-  if (conflictsOf(facts)) stops.push(`Conflicts with ${base}`);
-  // A stacked pull request runs no CI and would merge into the branch below it, never reaching main, so it waits
-  // until GitHub retargets it (AGENTS.md § Stacked pull requests).
-  if (base !== "main") waits.push(`Stacked on ${base}: waits until it targets main`);
-  const checks = facts.checks;
-  if (checks && checks.failed > 0) stops.push(`${checks.failed} of ${checks.total} checks failed`);
-  else if (checks && checks.running > 0) waits.push(`Checks running, ${checks.passed} of ${checks.total} passed`);
-  else if (checks && checks.total === 0) waits.push("Checks have not started");
-  // What could not be read is not taken as passed: GitHub calls a pull request with a failed check it does not
-  // require "unstable", which it would merge.
-  else if (!checks) waits.push("Checks were not read");
-  if (facts.review === null) waits.push("Its review was not read");
-  if (facts.review === "changes_requested") stops.push("Changes asked for");
-  if (facts.mergeableState === "behind") waits.push(`Behind ${base}`);
-  if (stops.length + waits.length === 0 && !MAY_MERGE.has(facts.mergeableState)) {
-    waits.push(facts.mergeable === null ? "GitHub has not said whether it can merge" : `Held by a rule on ${base}`);
-  }
-  return stops.length + waits.length === 0 ? { state: "ready", reasons: [], stopped: false } : { state: "not_ready", reasons: [...stops, ...waits], stopped: stops.length > 0 };
-}
 
 export interface PullRow {
   number: number;
@@ -676,6 +588,8 @@ export interface Item {
   facts: PullFacts | null;
   /** For an open pull request that is not a draft. */
   ready: Readiness | null;
+  /** For an issue, the open issues that still block it (facts.ts `blockedBy`); empty for a pull request. */
+  blockedBy: number[];
 }
 
 interface LinkedRecord {
@@ -698,25 +612,6 @@ const toLinked = (record: LinkedRecord): Linked => ({
   state: record.is_pull ? pullStateOf(record) : stateOf(record),
 });
 
-/** The issues and pull requests the copy holds among `numbers`, in one read: what a Hub message's #1234 references show (#6948, #7024). */
-export async function linkedMany(db: Db, numbers: readonly number[]): Promise<Map<number, Linked>> {
-  if (!numbers.length) return new Map();
-  const { rows } = await db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [[...new Set(numbers)]]);
-  return new Map(rows.map((row) => [row.number, toLinked(row)]));
-}
-
-/**
- * What starts.ts `notStartable` reads of each item, for many at once (a Hub
- * answer's next steps, part 2 of #7024): one query, as linkedMany.
- */
-export async function startFacts(db: Db, numbers: readonly number[]): Promise<Map<number, { number: number; isPull: boolean; state: string; labels: string[]; byHand: boolean }>> {
-  if (!numbers.length) return new Map();
-  const { rows } = await db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [[...new Set(numbers)]]);
-  return new Map(
-    rows.map((row) => [row.number, { number: row.number, isPull: row.is_pull, state: toLinked(row).state, labels: names(row.labels), byHand: !row.is_pull && byHand(row.title, row.labels) }]),
-  );
-}
-
 /** Unfinished work first, the furthest along at the top; then what is done. */
 const STATE_ORDER: Record<WorkState, number> = { in_review: 0, in_progress: 1, backlog: 2, triage: 3, parked: 4, done: 5, dropped: 6 };
 const linkedOrder = (linked: Linked) => (linked.isPull ? 0 : STATE_ORDER[linked.state as WorkState]);
@@ -735,9 +630,10 @@ export async function item(db: Db, number: number): Promise<Item | null> {
       created_at: Date | string;
       updated_at: Date | string;
       closed_at: Date | string | null;
+      blocked_by: number[];
     }
   >(
-    `select ${LINKED_COLUMNS.split(", ").map((column) => `i.${column}`).join(", ")}, i.body, i.author_login, i.asked_by, i.assignees, i.comments, i.closes, i.parent_number, ` +
+    `select ${LINKED_COLUMNS.split(", ").map((column) => `i.${column}`).join(", ")}, i.body, i.author_login, i.asked_by, i.assignees, i.comments, i.closes, i.parent_number, i.blocked_by, ` +
       `i.created_at, i.updated_at, i.closed_at, ${FACT_COLUMNS} from console.github_items i left join console.github_pulls p on p.number = i.number where i.number = $1`,
     [number],
   );
@@ -757,6 +653,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
         ]),
     row.is_pull ? Promise.resolve([] as PullAt[]) : pullsFor(db, { issues: [number] }),
   ]);
+  const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by }]);
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
   const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
@@ -785,28 +682,68 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     pulls,
     facts,
     ready: row.is_pull && pullStateOf(row) === "open" ? readinessOf(facts) : null,
+    blockedBy: blockers.get(number) ?? [],
   };
+}
+
+/** What `openBlockers` reads of an issue: facts.ts `BlockFacts`. */
+type Blockable = Parameters<typeof blockersNamed>[0];
+
+/**
+ * The open blockers of each of these issues (facts.ts `blockedBy`'s rule, applied to the copy's open issues), in one
+ * query however many there are. An issue nothing blocks has no entry.
+ */
+export async function openBlockers(db: Db, issues: readonly Blockable[]): Promise<Map<number, number[]>> {
+  const named = new Map(issues.map((issue) => [issue.number, blockersNamed(issue)]));
+  const all = [...new Set([...named.values()].flat())];
+  const found = new Map<number, number[]>();
+  if (all.length === 0) return found;
+  const { rows } = await db.query<{ number: number }>("select number from console.github_items where number = any($1::int[]) and state = 'open'", [all]);
+  const open = new Set(rows.map((row) => row.number));
+  for (const issue of issues) {
+    const still = blockedBy(issue, (number) => open.has(number));
+    if (still.length) found.set(issue.number, still);
+  }
+  return found;
+}
+
+/** The open blockers of these issues, read from the copy (their titles, bodies and dependency links) in two queries. */
+export async function blockersOfNumbers(db: Db, numbers: readonly number[]): Promise<Map<number, number[]>> {
+  if (numbers.length === 0) return new Map();
+  const { rows } = await db.query<{ number: number; title: string; body: string | null; blocked_by: number[] }>(
+    "select number, title, body, blocked_by from console.github_items where number = any($1::int[]) and not is_pull and state = 'open'",
+    [[...new Set(numbers)]],
+  );
+  return openBlockers(
+    db,
+    rows.map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
+  );
 }
 
 /** What an agent's row needs of the item it works on: the item, the epic above it (itself, when it is one), and its pull request. */
 export interface WorkOn {
   self: Linked;
+  /** Its label names and whether it is done by hand: what starts.ts `notStartable` reads of it. */
+  labels: string[];
+  byHand: boolean;
   epic: Linked | null;
   pull: Linked | null;
+  /** The open issues that block it (facts.ts `blockedBy`), for an open issue. */
+  blockedBy: number[];
 }
 
 /** Several items at once, in three queries however many there are, told by the same rules as `item`. */
 export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<number, WorkOn>> {
   const found = new Map<number, WorkOn>();
   if (numbers.length === 0) return found;
-  const { rows } = await db.query<LinkedRecord & { parent_number: number | null; is_epic: boolean }>(
-    `select ${LINKED_COLUMNS}, parent_number, exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic ` +
+  const { rows } = await db.query<LinkedRecord & { parent_number: number | null; is_epic: boolean; body: string | null; blocked_by: number[] }>(
+    `select ${LINKED_COLUMNS}, parent_number, body, blocked_by, exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic ` +
       "from console.github_items i where number = any($1::int[])",
     [[...numbers]],
   );
   const parents = [...new Set(rows.flatMap((row) => (row.parent_number === null ? [] : [row.parent_number])))];
   const issues = rows.filter((row) => !row.is_pull).map((row) => row.number);
-  const [above, pulls] = await Promise.all([
+  const [above, pulls, blockers] = await Promise.all([
     parents.length ? db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [parents]) : Promise.resolve({ rows: [] as LinkedRecord[] }),
     issues.length
       ? db.query<LinkedRecord & { closes: number[] }>(
@@ -815,6 +752,10 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
           [issues],
         )
       : Promise.resolve({ rows: [] as (LinkedRecord & { closes: number[] })[] }),
+    openBlockers(
+      db,
+      rows.filter((row) => !row.is_pull && row.state === "open").map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
+    ),
   ]);
   const epics = new Map(above.rows.map((row) => [row.number, toLinked(row)]));
   for (const row of rows) {
@@ -823,26 +764,14 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
     const closing = pulls.rows.filter((pull) => pull.closes.includes(row.number)).map(toLinked);
     found.set(row.number, {
       self,
+      labels: names(row.labels),
+      byHand: !row.is_pull && byHand(row.title, row.labels),
       epic: (row.parent_number === null ? undefined : epics.get(row.parent_number)) ?? (row.is_epic ? self : null),
       pull: row.is_pull ? self : (closing.find((pull) => pull.state === "open" || pull.state === "draft") ?? closing[0] ?? null),
+      blockedBy: blockers.get(row.number) ?? [],
     });
   }
   return found;
-}
-
-/** A pull request as an agent's state and an issue's top row read it: where it stands and its way to a merge. */
-export interface PullAt {
-  number: number;
-  title: string;
-  state: PullState;
-  /** The issues its body says it closes. */
-  closes: number[];
-  mergedAt: Date | null;
-  /** The branch it is made from, when its details were ever read. */
-  headRef: string | null;
-  facts: PullFacts | null;
-  /** Who opened it: a GitHub login. */
-  author?: string;
 }
 
 /**

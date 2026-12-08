@@ -38,6 +38,7 @@ export function plan(overrides: Partial<ActPlan> = {}): ActPlan {
     invite: null,
     event_type: null,
     task: null,
+    event_shape: null,
     ...overrides,
   };
 }

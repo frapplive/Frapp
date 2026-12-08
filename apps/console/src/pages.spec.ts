@@ -9,6 +9,8 @@ import { STYLES } from "./http/styles.js";
 import { MARK_DRAWN_FROM } from "./mark-raster.js";
 import { sweepSessions } from "./sessions.js";
 import { OWNER, start, textOf, type Running } from "./testing/harness.js";
+import { overviewText } from "./testing/lines.js";
+import type { HealthData } from "../web/routes.js";
 
 let running: Running | undefined;
 afterEach(async () => {
@@ -17,6 +19,13 @@ afterEach(async () => {
 });
 
 const NOON = new Date("2026-12-04T17:00:00Z");
+
+/** Health › Overview's read (#7183) as one text: its incidents, its lines and when GitHub was read. */
+async function overview(browser: ReturnType<Running["browser"]>): Promise<{ data: HealthData; text: string }> {
+  const data = (await (await browser.get("/health.json")).json()) as HealthData;
+  const incidents = (data.incidents ?? []).map((incident) => `${incident.title} ${incident.detail}`).join("\n");
+  return { data, text: [incidents, overviewText(data), data.synced].join("\n") };
+}
 
 async function signedIn(now: () => Date = () => NOON) {
   running = await start({ now });
@@ -31,15 +40,16 @@ describe("what the Health page reads from GitHub", () => {
   it("is kept for fifteen minutes, so reloading does not spend the hourly allowance", async () => {
     let clock = NOON;
     const { running, browser } = await signedIn(() => clock);
-    await browser.get("/health");
+    await browser.get("/health.json");
     const first = running.providers.repositoryRequests.length;
     expect(first).toBeGreaterThan(0);
     expect(first).toBeLessThanOrEqual(5);
-    await browser.get("/health");
-    await browser.get("/health");
+    // The Deploys tab reads the same kept answer.
+    await browser.get("/health/deploys");
+    await browser.get("/health/deploys");
     expect(running.providers.repositoryRequests.length).toBe(first);
     clock = new Date(NOON.getTime() + 16 * 60_000);
-    await browser.get("/health");
+    await browser.get("/health/deploys");
     await vi.waitFor(() => expect(running.providers.repositoryRequests.length).toBe(first * 2));
   });
 
@@ -47,24 +57,26 @@ describe("what the Health page reads from GitHub", () => {
     let clock = NOON;
     const { running, browser } = await signedIn(() => clock);
     running.providers.repository.issues = incident("Push is failing");
-    await browser.get("/health");
+    await browser.get("/health.json");
     const first = running.providers.repositoryRequests.length;
 
     running.providers.repository.issues = incident("Sign-in is failing");
     clock = new Date(NOON.getTime() + 16 * 60_000);
-    expect(textOf(await (await browser.get("/health")).text())).toContain("Push is failing");
+    // Health's reads are kept up to 30 seconds whatever is announced, so the next look is past that.
+    expect((await overview(browser)).text).toContain("Push is failing");
     await vi.waitFor(() => expect(running.providers.repositoryRequests.length).toBeGreaterThan(first));
-    await vi.waitFor(async () => expect(textOf(await (await browser.get("/health")).text())).toContain("Sign-in is failing"));
+    clock = new Date(NOON.getTime() + 17 * 60_000);
+    await vi.waitFor(async () => expect((await overview(browser)).text).toContain("Sign-in is failing"));
   });
 
   it("is waited for when the answer it has is over an hour old", async () => {
     let clock = NOON;
     const { running, browser } = await signedIn(() => clock);
     running.providers.repository.issues = incident("Push is failing");
-    await browser.get("/health");
+    await browser.get("/health.json");
     running.providers.repository.issues = incident("Sign-in is failing");
     clock = new Date(NOON.getTime() + 61 * 60_000);
-    const text = textOf(await (await browser.get("/health")).text());
+    const { text } = await overview(browser);
     expect(text).toContain("Sign-in is failing");
     expect(text).not.toContain("Push is failing");
   });
@@ -73,12 +85,13 @@ describe("what the Health page reads from GitHub", () => {
     let clock = NOON;
     const { running, browser } = await signedIn(() => clock);
     running.providers.repository.issues = incident("Push is failing");
-    await browser.get("/health");
+    await browser.get("/health.json");
     running.providers.repository.failWith = 403;
     clock = new Date(NOON.getTime() + 16 * 60_000);
-    await browser.get("/health");
+    await browser.get("/health.json");
+    clock = new Date(NOON.getTime() + 17 * 60_000);
     await vi.waitFor(async () => {
-      const text = textOf(await (await browser.get("/health")).text());
+      const { text } = await overview(browser);
       expect(text).toContain("Push is failing");
       expect(text).toContain("Last synced December 4, 2026 at 12:00 PM Eastern. GitHub could not be read just now: GitHub's hourly limit for this machine is used up.");
     });
@@ -87,9 +100,10 @@ describe("what the Health page reads from GitHub", () => {
   it("is escaped: an incident's title is text", async () => {
     const { running, browser } = await signedIn();
     running.providers.repository.issues = incident('<script>alert("x")</script>');
-    const html = await (await browser.get("/health")).text();
-    expect(html).not.toContain("<script>alert");
-    expect(html).toContain("&lt;script&gt;");
+    // The title is data in JSON, never markup: React writes it as text.
+    const response = await browser.get("/health.json");
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(((await response.json()) as HealthData).incidents?.[0]?.title).toBe('<script>alert("x")</script>');
   });
 });
 
@@ -104,27 +118,27 @@ describe("the Health page", () => {
     running.providers.repository.aheadBy = 12;
     running.providers.repository.runs = [{ head_sha: "c".repeat(40), status: "completed", conclusion: "failure", updated_at: "2026-12-04T16:50:00Z" }];
 
-    const html = await (await browser.get("/health")).text();
-    const text = textOf(html);
-    expect(text).toContain("Incidents 1");
+    const { data, text } = await overview(browser);
+    expect(data.incidents).toHaveLength(1);
     expect(text).toContain("Push is failing Changed 48m ago · #13");
-    expect(text).toContain("Release test-release");
-    expect(text).toContain("Database Reachable");
-    expect(text).toContain("Database connection Encrypted, server verified");
-    expect(text).toContain("Running since December 4, 2026 at 12:00 PM Eastern");
-    expect(text).toContain("Signed-in sessions 1");
-    expect(text).toContain("Staging aaaaaaa · 22m ago");
-    expect(text).toContain("Production bbbbbbb · November 20");
-    expect(text).toContain("12 commits waiting On main, not in production");
-    expect(text).toContain("Checks on main ccccccc · 10m ago");
-    expect(html).toContain('aria-label="Failing"');
-    expect(html).not.toMatch(/\sstyle=/);
+    expect(text).toContain("Running|Release|test-release");
+    expect(text).toContain("Reachable|Database|Reachable");
+    expect(text).toContain("Verified|Database connection|Encrypted, server verified");
+    expect(text).toContain("Running|Running since|December 4, 2026 at 12:00 PM Eastern");
+    expect(text).toContain("Count|Signed-in sessions|1");
+    expect(text).toContain("[bad] Failing|Checks on main|ccccccc · 10m ago");
+    const deploys = await (await browser.get("/health/deploys")).text();
+    const shownDeploys = textOf(deploys);
+    expect(shownDeploys).toContain("Staging aaaaaaa · 22m ago");
+    expect(shownDeploys).toContain("Production bbbbbbb · November 20");
+    expect(shownDeploys).toContain("12 commits waiting On main, not in production");
+    expect(deploys).not.toMatch(/\sstyle=/);
   });
 
   it("says how long ago in the middle of a sentence without a capital", async () => {
     const { running, browser } = await signedIn();
     running.providers.repository.issues = [{ number: 13, title: "Push is failing", labels: ["incident"], updatedAt: "2026-12-03T15:00:00Z" }];
-    expect(textOf(await (await browser.get("/health")).text())).toContain("Push is failing Changed yesterday · #13");
+    expect((await overview(browser)).text).toContain("Push is failing Changed yesterday · #13");
   });
 
   it("clears ended sessions and leaves the signed-in ones", async () => {
@@ -136,17 +150,21 @@ describe("the Health page", () => {
   it("still shows the console's own state when GitHub cannot be read", async () => {
     const { running, browser } = await signedIn();
     running.providers.repository.failWith = 503;
-    const text = textOf(await (await browser.get("/health")).text());
-    expect(text).toContain("Database Reachable");
-    expect(text).toContain("Not loaded.");
+    const { data, text } = await overview(browser);
+    expect(text).toContain("Reachable|Database|Reachable");
+    // Not read: no incidents to list, and no checks, rather than a list that says none.
+    expect(data.incidents).toBeNull();
+    expect(data.checks).toBeNull();
     expect(text).toContain("Last synced: never. GitHub could not be read just now");
+    expect(textOf(await (await browser.get("/health/deploys")).text())).toContain("Not loaded.");
   });
 
   it("says so when no incident is open and production has everything on main", async () => {
     const { running, browser } = await signedIn();
     running.providers.repository.deployments = { production: [{ sha: "b".repeat(40), created_at: "2026-12-04T15:00:00Z" }] };
-    const text = textOf(await (await browser.get("/health")).text());
-    expect(text).toContain("No open incidents.");
+    // No open incident is an empty list, which the page does not draw.
+    expect((await overview(browser)).data.incidents).toEqual([]);
+    const text = textOf(await (await browser.get("/health/deploys")).text());
     expect(text).not.toContain("waiting");
     expect(text).toContain("Staging No deploy found");
   });
@@ -209,9 +227,10 @@ describe("the pages' frame", () => {
 
   it("marks the section a person is on", async () => {
     const { browser } = await signedIn();
-    const html = await (await browser.get("/health")).text();
+    // A server tab under Health marks Health.
+    const html = await (await browser.get("/health/speed")).text();
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
-    expect(html).toContain('<a class="rw" href="/issues">');
+    expect(html).toContain('<a class="rw" href="/roadmap">');
   });
 });
 

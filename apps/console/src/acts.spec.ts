@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import type { RoadmapData } from "../web/routes.js";
 
 import type { Db } from "./db.js";
 import { GithubRefused, type Granted } from "./github-app.js";
@@ -6,6 +7,7 @@ import { createGithubCopy, storeItems } from "./github-copy.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { issueChoices, related } from "./work.js";
+import type { HealthData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -18,6 +20,9 @@ afterEach(async () => {
 });
 
 /** A signed-in browser on a console whose copy holds these items and whose App can write (or is granted what `granted` says). */
+/** Overview's console lines as "label value" text (#7183: Health's lines are data in /health.json). */
+const linesOf = (body: string) => (JSON.parse(body) as HealthData).console.lines.map((line) => `${line.label} ${line.value}`).join(" · ");
+
 async function signedIn(items: Stored[], granted?: Granted | null, connected = true, name?: string) {
   const db = await testDatabase();
   open.push(db);
@@ -49,20 +54,23 @@ const NEW = { title: "Long channel names push the header buttons off screen", te
 describe("whether the console may write", () => {
   it("offers New issue when GitHub granted the App write on issues", async () => {
     const { page } = await signedIn([issue(1)]);
-    expect((await page("/issues")).html).toContain('<a class="btn gh sm" href="/issues/new">');
+    // All issues (#7181) offers it: the Roadmap's tab says where it is and that it can be pressed.
+    expect(JSON.parse((await page("/roadmap/issues.json")).html).file).toEqual({ href: "/issues/new", can: true, why: "" });
     const form = await page("/issues/new");
     expect(form.status).toBe(200);
     expect(form.html).toContain('role="dialog"');
-    // What is behind the dialog takes no click and no key.
+    // What is behind the dialog takes no click and no key. It is drawn over the Roadmap, whose All issues tab Close and Cancel go back to (#7181).
     expect(form.html).toContain('<main class="pane" inert>');
+    expect(form.html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
+    expect(form.html).toContain('<a class="ib" href="/roadmap?tab=issues" aria-label="Close"');
+    expect(form.html).toContain('<a class="btn gh" href="/roadmap?tab=issues">Cancel</a>');
   });
 
   it("greys New issue and says why when the App only reads, and has no form to post", async () => {
     const { page, sent } = await signedIn([issue(1, { labelled: ["triage"] })], { issues: "read" });
-    const work = await page("/issues");
-    expect(work.html).toContain('aria-disabled="true" title="The console&#39;s GitHub App can read issues but not write them"');
-    expect(work.html).not.toContain('href="/issues/new"');
-    expect((await page("/issues/new")).location).toBe("/issues");
+    const work = JSON.parse((await page("/roadmap/issues.json")).html);
+    expect(work.file).toEqual({ href: "/issues/new", can: false, why: "The console's GitHub App can read issues but not write them" });
+    expect((await page("/issues/new")).location).toBe("/roadmap?tab=issues");
     const one = await page("/issues/1");
     expect(one.html).not.toContain("<textarea");
     expect(one.html).not.toContain("Move to Backlog");
@@ -71,7 +79,7 @@ describe("whether the console may write", () => {
 
   it("says the same when the console is not connected, and refuses a write outright", async () => {
     const { page, post } = await signedIn([issue(1)], undefined, false);
-    expect((await page("/issues")).html).toContain('title="The console is not connected to GitHub"');
+    expect(JSON.parse((await page("/roadmap/issues.json")).html).file.why).toBe("The console is not connected to GitHub");
     const refused = await post("/issues/new", NEW);
     expect(refused.status).toBe(403);
     expect(refused.text).toContain("not connected to GitHub");
@@ -81,22 +89,22 @@ describe("whether the console may write", () => {
     const { page, app } = await signedIn([issue(1)]);
     // GitHub is asked and never answers.
     app.allowed = () => new Promise(() => {});
-    expect((await page("/health")).text).toContain("GitHub App");
+    expect(linesOf((await page("/health.json")).html)).toContain("GitHub App");
     const started = Date.now();
-    const work = await page("/issues");
-    expect(work.html).toContain('title="GitHub has not said what the console may do"');
+    const work = JSON.parse((await page("/roadmap/issues.json")).html);
+    expect(work.file.why).toBe("GitHub has not said what the console may do");
     expect((await page("/issues/1")).status).toBe(200);
-    expect((await page("/health")).status).toBe(200);
+    expect((await page("/health.json")).status).toBe(200);
     // The first view waited its second and a half; these three did not wait at all.
     expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it("shows on Health what GitHub granted", async () => {
     const write = await signedIn([issue(1)]);
-    expect((await write.page("/health")).text).toContain("GitHub App Reads the repository, writes issues");
+    expect(linesOf((await write.page("/health.json")).html)).toContain("GitHub App Reads the repository, writes issues");
     await running?.stop();
     const read = await signedIn([issue(1)], { issues: "read" });
-    expect((await read.page("/health")).text).toContain("GitHub App Reads the repository. Not allowed to write issues");
+    expect(linesOf((await read.page("/health.json")).html)).toContain("GitHub App Reads the repository. Not allowed to write issues");
   });
 });
 
@@ -443,30 +451,30 @@ describe("what a new issue is offered", () => {
   });
 });
 
-describe("Park on the Roadmap (#7068)", () => {
+describe("Park on the Roadmap (#7068, #7181)", () => {
   const quietEpic = () => [issue(50, { title: "Asleep" }), issue(51, { parent: 50 })];
+  const roadmapOf = async (page: (path: string) => Promise<{ html: string }>) => JSON.parse((await page("/roadmap.json")).html) as RoadmapData;
 
   it("parks a quiet epic for the owner, which takes it off the Roadmap", async () => {
-    const { post, page, issues, audited } = await signedIn(quietEpic());
-    expect((await page("/roadmap?tab=quiet")).html).toContain('action="/roadmap/50/park"');
-    const parked = await post("/roadmap/50/park", { back: "/roadmap?tab=quiet" });
-    expect(parked.status).toBe(303);
-    expect(parked.location).toBe("/roadmap?tab=quiet&done=parked&n=50");
+    const { post, page, issues, audited, origin } = await signedIn(quietEpic());
+    const before = await roadmapOf(page);
+    expect(before.owner).toBe(true);
+    expect(before.quiet.map((epic) => epic.title)).toEqual(["Asleep"]);
+    const parked = await post("/roadmap/50/park", {}, { Origin: origin, Accept: "application/json" });
+    expect([parked.status, JSON.parse(parked.html)]).toEqual([200, { notice: "Parked #50" }]);
     expect(labelsOf(issues.get(50))).toEqual(["parked"]);
     expect((await audited()).map((row) => [row.action, row.detail.number])).toEqual([["issue_parked", 50]]);
-    const after = await page(parked.location ?? "");
-    expect(after.text).toContain("Parked #50");
-    expect(after.text).not.toContain("Asleep");
+    expect((await roadmapOf(page)).quiet).toEqual([]);
   });
 
-  it("goes back only to a Roadmap view, and needs the form's token", async () => {
-    const { post, origin } = await signedIn(quietEpic());
-    expect((await post("/roadmap/50/park", { back: "https://example.test/" })).location).toBe("/roadmap?done=parked&n=50");
-    const forged = await fetch(`${origin}/roadmap/50/park`, { method: "POST", redirect: "manual", body: new URLSearchParams({ back: "/roadmap" }) });
+  it("needs the form's token", async () => {
+    const { origin, issues } = await signedIn(quietEpic());
+    const forged = await fetch(`${origin}/roadmap/50/park`, { method: "POST", redirect: "manual", headers: { Accept: "application/json" }, body: new URLSearchParams({}) });
     expect(forged.status).toBeGreaterThanOrEqual(400);
+    expect(labelsOf(issues.get(50))).toEqual([]);
   });
 
-  it("is the owner's: anyone else sees no Park and is refused", async () => {
+  it("is the owner's: anyone else is told the Roadmap has no Park for them, and is refused", async () => {
     const items = quietEpic();
     const db = await testDatabase();
     open.push(db);
@@ -475,14 +483,19 @@ describe("Park on the Roadmap (#7068)", () => {
     const github = fakeGithub(items);
     const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
     const member = { id: 777, login: "octo-member" };
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, member], copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    // Reads kept as in production: the owner's answer, read first, is never handed to anyone else.
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, member], keptMs: 60_000, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    const owner = running.browser();
+    await owner.signIn(OWNER);
+    expect(((await (await owner.get("/roadmap.json")).json()) as RoadmapData).owner).toBe(true);
     const browser = running.browser();
     await browser.signIn(member);
-    const quiet = await (await browser.get("/roadmap?tab=quiet")).text();
-    expect(quiet).toContain("Asleep");
-    expect(quiet).not.toContain("/park");
-    const refused = await browser.post("/roadmap/50/park", { csrf: await browser.csrf(), back: "/roadmap?tab=quiet" });
-    expect(refused.status).toBe(403);
+    const read = (await (await browser.get("/roadmap.json")).json()) as RoadmapData;
+    expect([read.owner, read.quiet.map((epic) => epic.title)]).toEqual([false, ["Asleep"]]);
+    const refused = await browser.post("/roadmap/50/park", { csrf: await browser.csrf() }, { Origin: running.origin, Accept: "application/json" });
+    expect([refused.status, await refused.json()]).toEqual([403, { problem: "Only the owner parks an epic." }]);
     expect(github.sent).toEqual([]);
+    expect(((await (await owner.get("/roadmap.json")).json()) as RoadmapData).owner).toBe(true);
   });
 });
+

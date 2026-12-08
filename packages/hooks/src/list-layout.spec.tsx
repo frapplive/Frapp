@@ -1,0 +1,103 @@
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const viewer = vi.hoisted(() => ({ id: "viewer-1" as string | null }));
+vi.mock("./use-user", () => ({ useViewerUserId: () => viewer.id }));
+
+import {
+  listLayoutStorageKey,
+  useListLayout,
+  readListLayout,
+  resetListLayoutForTests,
+  writeListLayout,
+} from "./list-layout";
+
+afterEach(() => {
+  window.localStorage.clear();
+  resetListLayoutForTests();
+  viewer.id = "viewer-1";
+  vi.restoreAllMocks();
+});
+
+describe("list-layout (#4175)", () => {
+  it("keeps the pick per screen and per viewer", () => {
+    writeListLayout("tasks", "viewer-1", "grid");
+    expect(
+      window.localStorage.getItem(listLayoutStorageKey("tasks", "viewer-1")),
+    ).toBe("grid");
+    expect(readListLayout("tasks", "viewer-1")).toBe("grid");
+    expect(readListLayout("tasks", "viewer-2")).toBeNull();
+    expect(readListLayout("tasks", null)).toBeNull();
+  });
+
+  it("reads an unknown stored value as nothing stored", () => {
+    window.localStorage.setItem(
+      listLayoutStorageKey("tasks", "viewer-1"),
+      "calendar",
+    );
+    expect(readListLayout("tasks", "viewer-1")).toBeNull();
+  });
+
+  it("still switches before the viewer is known, and stores it once they are", () => {
+    writeListLayout("tasks", null, "grid");
+    expect(readListLayout("tasks", null)).toBe("grid");
+    // Nothing stored for them yet, so the early pick stands.
+    expect(readListLayout("tasks", "viewer-1")).toBe("grid");
+    writeListLayout("tasks", "viewer-1", "list");
+    expect(readListLayout("tasks", "viewer-1")).toBe("list");
+    expect(
+      window.localStorage.getItem(listLayoutStorageKey("tasks", "viewer-1")),
+    ).toBe("list");
+  });
+
+  it("holds a pick in memory when storage refuses it", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError");
+    });
+    writeListLayout("tasks", "viewer-1", "grid");
+    expect(readListLayout("tasks", "viewer-1")).toBe("grid");
+  });
+});
+
+/** The hook as a screen uses it: the layout, and a way to pick Grid. */
+function Probe() {
+  const [layout, setLayout] = useListLayout("tasks");
+  return (
+    <button type="button" onClick={() => setLayout("grid")}>
+      {layout}
+    </button>
+  );
+}
+
+describe("useListLayout", () => {
+  it("opens on the screen's default, and remembers Grid once picked", async () => {
+    const { unmount } = render(<Probe />);
+    expect(screen.getByRole("button").textContent).toBe("list");
+
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("button").textContent).toBe("grid");
+    unmount();
+
+    render(<Probe />);
+    expect(screen.getByRole("button").textContent).toBe("grid");
+  });
+
+  it("switches while the viewer's id hasn't loaded", async () => {
+    viewer.id = null;
+    render(<Probe />);
+    fireEvent.click(screen.getByRole("button"));
+    expect(screen.getByRole("button").textContent).toBe("grid");
+  });
+
+  it("follows a pick made in another tab", () => {
+    render(<Probe />);
+    act(() => {
+      window.localStorage.setItem(
+        listLayoutStorageKey("tasks", "viewer-1"),
+        "grid",
+      );
+      window.dispatchEvent(new StorageEvent("storage"));
+    });
+    expect(screen.getByRole("button").textContent).toBe("grid");
+  });
+});

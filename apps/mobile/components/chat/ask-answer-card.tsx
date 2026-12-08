@@ -3,13 +3,14 @@ import { StyleSheet, Text, View } from "react-native";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { actorLabel, type NameResolver } from "@repo/hooks";
 import type { SignetTokens } from "@repo/theme/signet";
-import { ASK_POST_COPY, readAskPostedAnswer } from "@repo/validation";
-import { AskPostedBody } from "@/components/ask/ask-turn";
 import {
+  ASK_POST_COPY,
+  ASK_SOURCE_OPEN_FAILED,
   canOpenAskSource,
-  SOURCE_OPEN_FAILED,
-  useAskSourceOpener,
-} from "@/components/ask/use-ask-turns";
+  readAskPostedAnswer,
+} from "@repo/validation";
+import { AskPostedBody } from "@/components/ask/ask-turn";
+import { useAskSourceOpener } from "@/components/ask/use-ask-turns";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -70,7 +71,7 @@ export function AskAnswerCard({
       />
       {sources.failedOwner === message.id ? (
         <Text accessibilityLiveRegion="polite" style={styles.caption}>
-          {SOURCE_OPEN_FAILED}
+          {ASK_SOURCE_OPEN_FAILED}
         </Text>
       ) : null}
     </View>

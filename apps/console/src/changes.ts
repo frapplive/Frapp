@@ -14,7 +14,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors", "journeys"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */
@@ -65,7 +65,7 @@ const BY_TOOL: Record<string, readonly Area[]> = {
   send_message: ["talk", "agents"],
   post_note: ["talk", "agents"],
   read_inbox: ["talk", "agents"],
-  // A reply in the Hub is talk, which the Hub's page listens to.
+  // A reply to a Hub message is talk.
   post_reply: ["talk", "agents"],
   // A test's get_start, or any start's that reports the prompt's version, marks which prompt its account runs, which Settings shows.
   get_start: ["agents"],
@@ -95,18 +95,11 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 
 /** What each place's pages show. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
-  // The Hub is its channel (#6948): messages and replies are talk, an answer's start is an agent's, and a #1234 reference shows its issue's or pull request's state.
-  "/hub": ["talk", "agents", "issues", "pulls"],
-  // "pulls" since the owner's ready pull requests are its rows (#7076): one whose checks just went green appears at once.
-  "/inbox": ["cards", "gaps", "stalls", "plans", "agents", "issues", "pulls"],
-  // A pull request going green or merging changes what an agent's row says (agent-state.ts).
+  // A pull request going green or merging changes what an agent's row says (facts.ts `stateSentence`).
   "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
-  "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
-  "/roadmap": ["issues", "pulls"],
+  // An issue's page sits under the Roadmap, whose All issues tab is the list it came from (#7181).
+  "/roadmap": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
   "/pulls": ["issues", "pulls", "agents"],
-  // Counts by day: a merge or a closed issue comes as "issues" (a checks-only read is "pulls" alone and changes nothing here);
-  // a start or a tool call comes as "agents", which every page hears anyway, so the server keeps the numbers 30 seconds.
-  "/metrics": ["issues", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "errors", "issues", "pulls"],
   "/settings": ["agents", "gaps", "plans", "stalls"],

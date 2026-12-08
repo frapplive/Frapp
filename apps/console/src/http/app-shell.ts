@@ -14,7 +14,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { APP_ROOT_ID } from "../../web/routes.js";
-import type { Db } from "../db.js";
 import { MARK_PNG_SIZE } from "../mark-raster.js";
 import { escapeHtml } from "./text.js";
 
@@ -25,12 +24,6 @@ export const PAGE_HEAD =
   `<meta name="robots" content="noindex">` +
   `<link rel="icon" href="/assets/mark.svg" type="image/svg+xml">` +
   `<link rel="icon" href="/assets/mark.png" type="image/png" sizes="${MARK_PNG_SIZE}x${MARK_PNG_SIZE}"><link rel="apple-touch-icon" href="/assets/mark-touch.png">`;
-
-/** How many starts wait for a slot: the Queue's count in the React sidebar. One count, not the whole line (queue.ts `line`), since every open page asks. */
-export async function waitingStarts(db: Db): Promise<number> {
-  const { rows } = await db.query<{ n: string | number }>("select count(*) as n from console.agent_queue where state = 'waiting'");
-  return Number(rows[0]?.n ?? 0);
-}
 
 /** The bundle as the server holds it: each file's address and its bytes. */
 export interface WebAssets {
@@ -67,6 +60,6 @@ export function appShell(csrfToken: string, assets: WebAssets): string {
     `<script type="module" src="${assets.script.path}"></script>` +
     // A browser that runs no script is told why the page is empty, and where the pages that need none are.
     `</head><body><div id="${APP_ROOT_ID}"></div>` +
-    `<noscript><p class="note">This page of the console needs JavaScript. <a href="/roadmap">Open the Roadmap</a></p></noscript></body></html>`
+    `<noscript><p class="note">This page of the console needs JavaScript. <a href="/pulls">Open Pull requests</a></p></noscript></body></html>`
   );
 }

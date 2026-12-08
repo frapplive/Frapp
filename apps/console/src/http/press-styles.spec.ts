@@ -44,7 +44,7 @@ describe("the pressed state", () => {
   });
 
   describe("the moving symbol inside a pressed button (#7027)", () => {
-    const BUTTONS = [".btn", ".ib", ".chip", "button.opt", ".cmp-go"];
+    const BUTTONS = [".btn", ".ib", ".chip", "button.opt"];
     const overlay = rules.filter((rule) => rule.selectors.some((selector) => /\.bsy::after$/.test(selector)) && rule.body.includes("content:"));
 
     it.each(BUTTONS)("%s draws it as an absolutely placed ::after inside a relatively placed box", (button) => {

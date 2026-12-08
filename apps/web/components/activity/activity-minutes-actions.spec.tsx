@@ -22,6 +22,12 @@ vi.mock("@repo/hooks", () => ({
   useStartMeeting: () => ({ mutateAsync: mockStart }),
   useSetMeetingNoMinutes: () => ({ mutateAsync: mockSetNoMinutes }),
 }));
+// The shared start (`useStartMinutes`) reads `useStartMeeting` inside
+// `@repo/hooks`, past the barrel mock above, so it is stood in at its own path.
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useStartMeeting: () => ({ mutateAsync: mockStart, isPending: false }),
+}));
 
 const { useActivityMinutesActions } =
   await import("./activity-minutes-actions");

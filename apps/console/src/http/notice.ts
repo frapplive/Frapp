@@ -20,9 +20,9 @@
  */
 
 import type { Db } from "../db.js";
-import { fixingPhrase, isFixJob } from "../fix-jobs.js";
+import { fixingPhrase, isFixJob } from "../facts.js";
 import { PLACE } from "../plan-standing.js";
-import { ACCOUNTS_PATH } from "../starts.js";
+import { QUEUE_PATH } from "../../web/routes.js";
 
 interface Words {
   /** What the line says, with `#N` where the issue's number goes and `{start}` where a start's words go. */
@@ -61,7 +61,6 @@ export const NOTICES = {
   parked: { done: "Parked #N", again: "#N is already parked" },
   granted: { done: "Marked granted", again: "Already marked granted" },
   message_sent: { done: "Message sent", again: "Message already sent" },
-  asked_again: { done: "Asked @Claude again", again: "Already asked again" },
   lesson_added: { done: "Lesson added", again: "Lesson already added" },
   lesson_saved: { done: "Lesson saved", again: "Lesson already saved" },
   lesson_retired: { done: "Lesson retired", again: "Lesson already retired" },
@@ -126,6 +125,7 @@ export function again(location: string): string {
   return url.pathname + url.search + (hashAt === -1 ? "" : location.slice(hashAt));
 }
 
+/** A build a card's yes started is named here (a plan or a build started from an issue's page lands on its row of the Queue with no line, #7179); a fix says its own job. */
 const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a build agent", test: "a test agent", answer: "an answer", investigate: "investigating" };
 
 const numberOf = (value: string | null) => (value !== null && /^\d{1,12}$/.test(value) ? Number(value) : null);
@@ -176,15 +176,15 @@ export async function noticeOf(db: Db, params: URLSearchParams): Promise<Notice 
     const { rows } =
       id === null
         ? { rows: [] }
-        : await db.query<{ state: string; place: string | number }>(
+        : await db.query<{ state: string; place: string | number | null }>(
             `select q.state, ${PLACE} as place from console.agent_queue q where q.id = $1`,
             [id],
           );
     const row = rows[0];
-    const place = row && (row.state === "waiting" || row.state === "starting") ? `number ${Math.max(1, Number(row.place))}` : null;
+    const place = row && row.place !== null && (row.state === "waiting" || row.state === "starting") ? `number ${Math.max(1, Number(row.place))}` : null;
     text = place ? text.replace("{place}", place) : text.replace(", {place}", "");
-    // The line itself is on Starting agents, each row under its own number.
-    if (place && id !== null) link = { href: `${ACCOUNTS_PATH}#queue-${id}`, text: place };
+    // The line itself is the Queue page, which marks the row it is sent to (#7179).
+    if (place && id !== null) link = { href: `${QUEUE_PATH}?row=${id}`, text: place };
   }
   return { kind: code === "test_failed" ? "bad" : "ok", words: text, ...(link ? { link } : {}) };
 }

@@ -12,7 +12,7 @@
  * cannot disagree: `investigateView` draws what `investigateRefusal` allows.
  */
 
-import { isLive, LIVE_MINUTES, QUIET_HOURS } from "./agent-state.js";
+import { DEFAULT_FLAG_HOURS, isLive, LIVE_MINUTES } from "./facts.js";
 import type { Db } from "./db.js";
 import { isByHand } from "./work.js";
 import { FINDING_HOURS, investigateView, type IncidentKey, type IncidentLive, type InvestigateView } from "./investigate-view.js";
@@ -32,7 +32,7 @@ const heldBy = (title: string, labels: { name?: string }[] | null) => {
 /**
  * For each incident: who is live on it, the investigation under way, and a
  * finding still waiting. Three reads however many incidents there are. A
- * session counts as live as the Now line counts it (agent-state.ts `isLive`).
+ * session counts as live as the Now line counts it (facts.ts `isLive`).
  * `except` leaves the asking session out, as `start_agent` does.
  */
 export async function incidentFacts(db: Db, numbers: readonly number[], now: Date, except: string | null = null): Promise<Map<number, IncidentLive>> {
@@ -46,7 +46,7 @@ export async function incidentFacts(db: Db, numbers: readonly number[], now: Dat
     ),
     db.query<{ id: string | number; issue: number; account_label: string; created_at: Date | string; bound_session: string | null }>(
       `select s.id, s.issue, s.account_label, s.created_at, s.bound_session from console.agent_starts s where s.kind = 'investigate' and s.issue = any($1::int[]) and ${COUNTED} and s.created_at >= $2 order by s.created_at desc, s.id desc`,
-      [[...numbers], new Date(now.getTime() - QUIET_HOURS * 3_600_000)],
+      [[...numbers], new Date(now.getTime() - DEFAULT_FLAG_HOURS * 3_600_000)],
     ),
     // A finding is a plan an investigate start's own session posted on its incident (the session get_start bound to it).
     db.query<{ issue: number; id: string | number; card: string | number | null }>(
@@ -127,9 +127,12 @@ export async function startInvestigation(
   now: Date,
   agent?: { connectionId: number; label: string; session: string | null },
 ): Promise<Placed> {
-  const refusal = await investigateRefusal(db, await incidentTarget(db, number), number, now, agent?.session ?? null);
-  if (refusal) throw new NotStarted(refusal);
-  return queue.add({ kind: "investigate", issue: number, account: null, by, ...(agent ? { agent } : {}) });
+  const target = await incidentTarget(db, number);
+  const refusal = await investigateRefusal(db, target, number, now, agent?.session ?? null);
+  // One already investigating is handed to the press (#7182), as a fix under way is: the same status, no second agent.
+  const investigating = refusal !== null && (await incidentFacts(db, [number], now, agent?.session ?? null)).get(number)?.investigating;
+  if (refusal && !investigating) throw new NotStarted(refusal);
+  return queue.add({ kind: "investigate", issue: number, account: null, by, ...(refusal ? { onlyIfOpen: refusal } : {}), ...(agent ? { agent } : {}) });
 }
 
 /** Whether this session is the one an investigate start on this incident was bound to (get_start binds it): the only session that may post a plan on an incident. */

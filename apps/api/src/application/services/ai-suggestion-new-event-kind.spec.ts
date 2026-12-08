@@ -53,6 +53,13 @@ const proposal = (extra: Record<string, unknown> = {}) => ({
   invitees_line: null,
   attendance_from: null,
   recurrence_rule: null,
+  timing: 'timed',
+  start_date: null,
+  end_date: null,
+  is_tentative: false,
+  calendar_only: false,
+  end_guessed: false,
+  time_zone: null,
   ...extra,
 });
 
@@ -137,16 +144,19 @@ describe('NewEventSuggestionKind', () => {
         payload: proposal({ is_mandatory: true }),
       }),
     ).toEqual({ resultId: 'event-1' });
-    expect(events.create).toHaveBeenCalledWith({
-      chapter_id: CHAPTER,
-      created_by: OFFICER,
-      name: 'Study night',
-      description: null,
-      location: 'Library',
-      start_time: '2026-11-18T00:00:00.000Z',
-      end_time: '2026-11-18T01:00:00.000Z',
-      is_mandatory: true,
-    });
+    expect(events.create).toHaveBeenCalledWith(
+      {
+        chapter_id: CHAPTER,
+        created_by: OFFICER,
+        name: 'Study night',
+        description: null,
+        location: 'Library',
+        start_time: '2026-11-18T00:00:00.000Z',
+        end_time: '2026-11-18T01:00:00.000Z',
+        is_mandatory: true,
+      },
+      null,
+    );
   });
 
   describe('who it invites (#5853)', () => {
@@ -214,6 +224,7 @@ describe('NewEventSuggestionKind', () => {
           optional_role_ids: [SOCIAL],
           excluded_role_ids: [],
         }),
+        null,
       );
     });
 
@@ -252,6 +263,7 @@ describe('NewEventSuggestionKind', () => {
     });
     expect(events.create).toHaveBeenCalledWith(
       expect.objectContaining({ recurrence_rule: SERIES }),
+      null,
     );
   });
 
@@ -309,6 +321,7 @@ describe('NewEventSuggestionKind', () => {
     });
     expect(events.create).toHaveBeenCalledWith(
       expect.objectContaining({ point_value: 20, event_type_id: type }),
+      null,
     );
   });
 
@@ -321,6 +334,7 @@ describe('NewEventSuggestionKind', () => {
     });
     expect(events.create).toHaveBeenCalledWith(
       expect.not.objectContaining({ event_type_id: expect.anything() }),
+      null,
     );
   });
 
@@ -372,5 +386,110 @@ describe('NewEventSuggestionKind', () => {
         ),
       ).toMatchObject({ points_from: null, event_type_id: null });
     });
+  });
+});
+
+describe('event shapes on a proposed event (#6099)', () => {
+  const dated = (extra: Record<string, unknown> = {}) =>
+    proposal({
+      name: 'First day of classes',
+      location: null,
+      start_time: '2027-01-11T05:00:00.000Z',
+      end_time: '2027-01-12T05:00:00.000Z',
+      point_value: 0,
+      timing: 'all_day',
+      start_date: '2027-01-11',
+      end_date: '2027-01-11',
+      calendar_only: true,
+      time_zone: 'America/New_York',
+      attendance: { calendarOnly: true, everyone: 'optional', roles: {} },
+      ...extra,
+    });
+
+  it('keeps a dated, calendar-only proposal as it was made', () => {
+    const { kind } = build();
+    expect(kind.normalizeProposal(dated())).toEqual({
+      ...dated(),
+      attendance: {
+        calendarOnly: true,
+        everyone: 'optional',
+        roles: {},
+        people: {},
+      },
+    });
+  });
+
+  it('reads days the event route would refuse, and a repeat on a dated one, as neither', () => {
+    const { kind } = build();
+    expect(
+      kind.normalizeProposal(
+        dated({ end_date: '2027-01-01', recurrence_rule: SERIES }),
+      ),
+    ).toMatchObject({ timing: 'timed', start_date: null, end_date: null });
+    expect(
+      kind.normalizeProposal(dated({ recurrence_rule: SERIES })),
+    ).toMatchObject({ timing: 'all_day', recurrence_rule: null });
+    expect(
+      kind.normalizeProposal(dated({ time_zone: 'Not/AZone' })),
+    ).toMatchObject({ time_zone: null });
+    // A guessed end is only a timed event's.
+    expect(kind.normalizeProposal(dated({ end_guessed: true }))).toMatchObject({
+      end_guessed: false,
+    });
+  });
+
+  it('creates a dated event by its days, in the zone it was proposed in', async () => {
+    const { kind, events } = build();
+    await kind.commit({
+      chapterId: CHAPTER,
+      userId: OFFICER,
+      payload: dated(),
+    });
+    const [sent, zone] = events.create.mock.calls[0] as unknown as [
+      Record<string, unknown>,
+      string,
+    ];
+    expect(zone).toBe('America/New_York');
+    expect(sent).toMatchObject({
+      timing: 'all_day',
+      start_date: '2027-01-11',
+      end_date: '2027-01-11',
+      calendar_only: true,
+      is_mandatory: false,
+      required_role_ids: [],
+      optional_role_ids: [],
+    });
+    expect(sent).not.toHaveProperty('start_time');
+    expect(sent).not.toHaveProperty('end_time');
+  });
+
+  it('creates a tentative timed event with its times', async () => {
+    const { kind, events } = build();
+    await kind.commit({
+      chapterId: CHAPTER,
+      userId: OFFICER,
+      payload: proposal({
+        point_value: 5,
+        is_tentative: true,
+        end_guessed: true,
+      }),
+    });
+    expect(events.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        start_time: '2026-11-18T00:00:00.000Z',
+        end_time: '2026-11-18T01:00:00.000Z',
+        is_tentative: true,
+      }),
+      null,
+    );
+  });
+
+  it('stops calling the end a guess once the member picks one', () => {
+    const { kind } = build();
+    expect(
+      kind.applyEdits(proposal({ end_guessed: true }), {
+        end_time: '2026-11-18T02:00:00.000Z',
+      }),
+    ).toMatchObject({ end_guessed: false });
   });
 });

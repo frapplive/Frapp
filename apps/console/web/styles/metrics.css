@@ -1,0 +1,24 @@
+/* The Metrics page (web/pages/metrics.tsx) and its funnel (web/kit/funnel.tsx). */
+.fld.pick{height:32px;padding:0 4px 0 12px;gap:6px;font-size:13.5px}
+.fld.pick select{background:none;border:0;outline:0;color:#f5f5f5;font:inherit;font-weight:600;padding:0 6px;cursor:pointer;max-width:200px}
+.fld.pick select option{background:var(--float);color:#f5f5f5}
+
+.funnel .fbox{position:relative}
+/* Each bar: who reached the step, a muted fill with a full-colour top edge, over a faint ghost of the step before. */
+.funnel .br{fill-opacity:.35}
+.funnel .be{fill:var(--k);stroke:none}
+.funnel .gh{fill:var(--k);fill-opacity:.08;stroke:none}
+.funnel .on .br{fill-opacity:1}
+.funnel .fv{stroke:none;fill:#f5f5f5;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.funnel .fs{stroke:none;fill:var(--mut);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.funnel .fw{stroke:none;fill:var(--mut);font-size:12px;font-weight:600}
+.funnel .on .fw{fill:#f5f5f5}
+.funnel .hit:focus{outline:none}
+.funnel .hit:focus-visible{stroke:var(--acc-bd);stroke-width:2}
+.funnel .tip.ftip text{fill:var(--mut)}
+.funnel .tip.ftip .tb{fill:#f5f5f5}
+
+.mseg{align-self:flex-start;margin-left:0}
+@media (max-width:640px){
+  .fld.pick select{max-width:130px}
+}

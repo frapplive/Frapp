@@ -38,6 +38,8 @@ export * from "./ask-greeting";
 // A Frapp Intelligence answer posted to a channel (#4713).
 export * from "./ask-post";
 export * from "./ask-source-chip";
+// Which Ask sources open, the same on web and the phone (#6455).
+export * from "./ask-source-open";
 // Ask's working state as a list of steps (#5427).
 export * from "./ask-steps";
 export * from "./backwork";
@@ -211,11 +213,15 @@ export * from "./message-link";
 export * from "./message-text";
 // The minutes' section editor, shared by the web and the phone (#4412).
 export * from "./minutes-edit";
+// What Edit details on minutes sends to the meeting's event (#5562).
+export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
+// Which tab of a posted meeting's page each part of its minutes sits in (#6452).
+export * from "./minutes-tabs";
 export * from "./minutes-tell";
 // Which meetings on the calendar need minutes, and the next one coming.
 export * from "./minutes-to-write";

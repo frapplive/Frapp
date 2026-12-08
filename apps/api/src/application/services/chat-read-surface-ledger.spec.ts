@@ -1032,7 +1032,7 @@ const BUCKET_WRITERS = new Set([
   // `chat` itself (#3478): its `allowed_mime_types` gains three video types
   // and its `file_size_limit` goes to 100 MB. An `update` that does not name
   // `public`, so the bucket stays private.
-  '20261207181544_chat_video.sql',
+  '20261208092804_chat_video.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────

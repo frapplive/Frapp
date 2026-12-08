@@ -10,6 +10,8 @@ import {
   usePermissionList,
   useViewerUserId,
 } from "@repo/hooks";
+import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import {
   MEETING_COPY,
   MEETING_ENTRY_COPY,
@@ -24,11 +26,6 @@ import { ListRow, ListSection } from "@/components/list-section";
 import { useAiSurfaces } from "@/lib/ai/availability";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
-import { useMeetingsOn } from "@/lib/minutes/meetings-on";
-import {
-  MinutesStartError,
-  useStartMinutesFor,
-} from "@/lib/minutes/start-minutes";
 import { NoteTakerSheet } from "@/components/minutes/note-taker-sheet";
 import { RequestMinutesRow } from "@/components/minutes/request-minutes-row";
 
@@ -70,7 +67,7 @@ export function EventMinutesRow({
   const names = useMemberDisplayNames();
   const canRecord = can("meetings:record", usePermissionList());
   const canDraft = useAiSurfaces().meetingNotes;
-  const start = useStartMinutesFor();
+  const start = useStartMinutes();
   const takingQuery = useMeetingNoteTaking({
     enabled: on && !!eventId && canDraft,
     eventId,
@@ -152,7 +149,7 @@ export function EventMinutesRow({
   async function write() {
     setProblem(null);
     try {
-      // The same start the +'s New minutes makes (`lib/minutes/start-minutes.ts`).
+      // The same start the +'s New minutes makes (`useStartMinutes`).
       const meeting = await start.start({
         kind: "event",
         event: { id: eventId, name: eventName },

@@ -13,7 +13,7 @@ import {
 
 const MIGRATION = join(
   __dirname,
-  "../../../supabase/migrations/20261207181544_chat_video.sql",
+  "../../../supabase/migrations/20261208092804_chat_video.sql",
 );
 
 /**

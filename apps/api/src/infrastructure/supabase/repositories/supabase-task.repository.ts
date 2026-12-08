@@ -17,6 +17,7 @@ import type {
 } from '#domain/repositories/task.repository.interface';
 import {
   type ActivityTaskReads,
+  type TaskReadDetails,
   Task,
   TaskStatus,
   type TaskGroup,
@@ -26,6 +27,7 @@ import {
   type TaskSubtask,
 } from '#domain/entities/task.entity';
 import { reportCaughtFailure } from '../../observability/report-caught-failure';
+import { createKeyCollision } from '../create-key-collision';
 import { SupabaseQueryError } from '../supabase-query-error';
 import {
   escapeFilterValue,
@@ -207,8 +209,31 @@ export class SupabaseTaskRepository implements ITaskRepository {
       .select()
       .single();
 
-    if (error) throw new SupabaseQueryError(error);
+    if (error) {
+      throw (
+        createKeyCollision(
+          error,
+          'tasks',
+          data.chapter_id,
+          data.client_message_id,
+        ) ?? new SupabaseQueryError(error)
+      );
+    }
     return created;
+  }
+
+  async findByClientMessageId(
+    chapterId: string,
+    clientMessageId: string,
+  ): Promise<Task | null> {
+    const { data, error } = await this.supabase
+      .from('tasks')
+      .select('*')
+      .eq('chapter_id', chapterId)
+      .eq('client_message_id', clientMessageId)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? null;
   }
 
   async update(
@@ -405,8 +430,18 @@ export class SupabaseTaskRepository implements ITaskRepository {
       p_next_due_date: input.next_due_date,
       p_attachments: input.attachments,
       p_fixed_deadline: input.fixed_deadline ?? false,
+      p_client_message_id: input.client_message_id ?? null,
     });
-    if (error) throw new SupabaseQueryError(error);
+    if (error) {
+      throw (
+        createKeyCollision(
+          error,
+          'tasks',
+          input.chapter_id,
+          input.client_message_id,
+        ) ?? new SupabaseQueryError(error)
+      );
+    }
     const [task] = data ?? [];
     if (!task) {
       throw new Error('create_task_series returned no task');
@@ -552,6 +587,20 @@ export class SupabaseTaskRepository implements ITaskRepository {
       rows.push(...(await read(groupIds.slice(i, i + SUBTASK_READ_BATCH))));
     }
     return rows;
+  }
+
+  async readTaskDetails(
+    chapterId: string,
+    taskIds: string[],
+  ): Promise<TaskReadDetails> {
+    // One call, whatever the list's size: the ids travel in the body.
+    const { data, error } = await this.supabase.rpc('task_read_details', {
+      p_chapter_id: chapterId,
+      p_task_ids: taskIds,
+    });
+    if (error) throw new SupabaseQueryError(error);
+    if (!data) throw new Error('task_read_details returned nothing');
+    return data;
   }
 
   async readActivityTasks(

@@ -11,15 +11,22 @@ import {
 
 describe("normalizeCourseNicknames", () => {
   it("trims, collapses spaces, and drops blanks", () => {
-    expect(normalizeCourseNicknames(["  Calc   1 ", "", "  "])).toEqual(["Calc 1"]);
+    expect(normalizeCourseNicknames(["  Calc   1 ", "", "  "])).toEqual([
+      "Calc 1",
+    ]);
   });
 
   it("drops case-insensitive repeats, keeping the first spelling", () => {
-    expect(normalizeCourseNicknames(["Orgo", "orgo", "ORGO 1"])).toEqual(["Orgo", "ORGO 1"]);
+    expect(normalizeCourseNicknames(["Orgo", "orgo", "ORGO 1"])).toEqual([
+      "Orgo",
+      "ORGO 1",
+    ]);
   });
 
   it("drops a nickname that repeats the name", () => {
-    expect(normalizeCourseNicknames(["calculus i", "Calc I"], "Calculus I")).toEqual(["Calc I"]);
+    expect(
+      normalizeCourseNicknames(["calculus i", "Calc I"], "Calculus I"),
+    ).toEqual(["Calc I"]);
   });
 });
 
@@ -68,7 +75,9 @@ describe("department codes (#3918)", () => {
     // The typed spelling first, then code-unit order.
     expect(findDepartmentByCode(variants, "math")?.id).toBe("d-3");
     expect(findDepartmentByCode(variants, "mAth")?.id).toBe("d-1");
-    expect(findDepartmentByCode([...variants].reverse(), "mAth")?.id).toBe("d-1");
+    expect(findDepartmentByCode([...variants].reverse(), "mAth")?.id).toBe(
+      "d-1",
+    );
   });
 });
 

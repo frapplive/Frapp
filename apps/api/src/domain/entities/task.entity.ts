@@ -6,6 +6,7 @@ import type {
 } from '@repo/validation';
 import type {
   TaskExtensionNeedsOfficer,
+  TaskExtensionRequest,
   TaskExtensionStatus,
 } from './task-extension-request.entity';
 
@@ -110,6 +111,13 @@ export interface Task {
    */
   fixed_deadline: boolean;
   /**
+   * The idempotency key of the `POST /v1/tasks` that made this row (#3984):
+   * a repeat of that create, same chapter and same key, answers with this row
+   * and writes nothing new. `null` on every create that sent none. Optional
+   * only because a row built in code before its insert has none.
+   */
+  client_message_id?: string | null;
+  /**
    * Counted chat reminders (#6485, `task_reminders`), kept by the database.
    * Every read carries it; optional only because a task built in code before
    * its insert has none yet.
@@ -202,6 +210,32 @@ export interface ActivityTaskReads {
    * Absent from a database before that migration.
    */
   names?: { id: string; display_name: string | null }[];
+}
+
+/**
+ * Everything a task read attaches to its rows, from one request
+ * (`task_read_details`, #5746), each read in the chapter alone.
+ */
+export interface TaskReadDetails {
+  /** By task, then position, then `created_at`. */
+  subtasks: TaskSubtask[];
+  /** By task; reference photos first, each kind by position. */
+  photos: TaskPhoto[];
+  /** The series the tasks repeat in. */
+  series: TaskSeries[];
+  /** The groups the tasks are copies of. */
+  groups: TaskGroup[];
+  /** Every copy of `groups`, by id. */
+  copy_states: TaskGroupCopyState[];
+  /** The open task each task was claimed from, where one was. */
+  claimed_from: { id: string; claimed_task_id: string }[];
+  /** The newest request for more time on each task that has one. */
+  extensions: TaskExtensionRequest[];
+  /**
+   * The live name of each tier, role and chapter group a task follows or a
+   * group went to; one since deleted is absent.
+   */
+  names: { id: string; name: string }[];
 }
 
 /** What a task read says about its group (#4295 step 3). */

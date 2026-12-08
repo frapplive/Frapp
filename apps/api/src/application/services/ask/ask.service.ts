@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   ASK_CONTACTS_MAX,
   joinNames,
+  ASK_PROPOSALS_LEGACY_MAX,
   ASK_PROPOSALS_MAX,
   ASK_STREAM_VERSION,
   type AskAnswer,
@@ -217,6 +218,13 @@ export interface AskInput {
    * out, the turn only ever answers.
    */
   cards?: 'one' | 'many';
+  /**
+   * With `many`: the client draws up to `ASK_PROPOSALS_MAX` cards and the
+   * event shapes of #6099 (`card_shapes`). Without it a turn makes at most
+   * `ASK_PROPOSALS_LEGACY_MAX`, which is all a build from before it parses,
+   * and only timed event cards.
+   */
+  cardShapes?: boolean;
   /**
    * Asked once the search and the planning call are back, and before
    * anything else: no tool has run, nothing has been kept and no word has
@@ -811,6 +819,7 @@ export class AskService {
       askId,
       question: input.question,
       readChat: () => readChat,
+      ...(input.cardShapes === true ? { cardShapes: true } : {}),
     };
     // What the member had open, each looked up as them (`AskFromService`),
     // and, when they may get cards, how members changed this chapter's
@@ -882,7 +891,13 @@ export class AskService {
       context,
       tools: [...offered, ...proposable],
       // A client that draws a card only in place of an answer gets one.
-      maxCards: input.cards === 'many' ? ASK_PROPOSALS_MAX : 1,
+      // A build from before #6099 refuses an answer with more than five.
+      maxCards:
+        input.cards !== 'many'
+          ? 1
+          : input.cardShapes === true
+            ? ASK_PROPOSALS_MAX
+            : ASK_PROPOSALS_LEGACY_MAX,
       toolContext,
       call: { chapterId: input.chapterId, actingUserId: input.userId },
       titleOf,

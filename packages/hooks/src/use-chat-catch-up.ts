@@ -6,20 +6,13 @@ import { codeOf } from "@repo/api-sdk";
 import {
   CHAT_CATCH_UP_COPY,
   CHAT_CATCH_UP_MAX_UNREAD,
-  can,
   chatCatchUpSince,
   type ChatCatchUp,
   type ChatCatchUpRange,
 } from "@repo/validation";
 import { errorCopy } from "./error-copy";
-import {
-  aiAvailableFrom,
-  aiConsentKey,
-  useAiChapterSettings,
-  useAiConsent,
-} from "./use-ai";
+import { aiConsentKey } from "./use-ai";
 import { useFrappClient } from "./use-frapp-client";
-import { useMyPermissions } from "./use-user";
 
 /**
  * Catch me up on the client (#3946, `spec/behavior/ai.md` § Catch me up),
@@ -84,26 +77,6 @@ export interface ChatCatchUpRun {
   summary: ChatCatchUp | null;
   /** Why it failed, in words to show. */
   failure: string | null;
-}
-
-/**
- * Whether to offer Catch me up at all: the server has AI, the president has
- * both Ask and channel messages turned on, and the member holds `ai:use`.
- * False until every one of those is known to be true, so an entry point
- * never appears and then goes away. The member's own answer on the AI sheet
- * is asked at the first use, not here.
- */
-export function useChatCatchUpAvailable(): boolean {
-  const consent = useAiConsent();
-  const available = aiAvailableFrom(consent) === true;
-  const settings = useAiChapterSettings({ enabled: available });
-  const permissions = useMyPermissions().data?.permissions;
-  return (
-    available &&
-    settings.data?.ask === true &&
-    settings.data.chat_source === true &&
-    can("ai:use", permissions ?? [])
-  );
 }
 
 function unavailable(reason: string): ChatCatchUp {

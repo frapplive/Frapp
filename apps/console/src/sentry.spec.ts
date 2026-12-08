@@ -448,13 +448,14 @@ describe("the webhook route", () => {
     release();
     sentry.state.hold = null;
     await read.settled();
-    const health = await page("/health");
+    const health = await page("/health/errors");
     expect(health.text).toContain("New errors 1");
     expect(health.text).toContain("Read from the API");
     expect(health.text).toContain("FRAPP-API-1A · frapp-api · production · 2 events · 1 person");
     expect(health.html).toContain('href="https://frapp-live.sentry.io/issues/7000000001/"');
     expect(health.text).toContain("File and plan it");
-    expect(health.text).toContain("Last Sentry delivery");
+    // The delivery's own line is among the console's on Overview (#7183).
+    expect((await page("/health.json")).html).toContain('"label":"Last Sentry delivery"');
   });
 });
 
@@ -495,7 +496,7 @@ describe("File and plan it", () => {
     await read.refresh();
     expect((await post("/errors/7000000001/file")).location).toBe("/issues/5?done=error_filed&n=5&again=1");
     expect(github.sent.filter((sent) => sent.path === "/issues")).toHaveLength(0);
-    expect((await page("/health")).text).toContain("Issue #5");
+    expect((await page("/health/errors")).text).toContain("Issue #5");
   });
 
   it("is a press of the signed-in person only, from the console's own page", async () => {
@@ -535,7 +536,7 @@ describe("where a new error waits", () => {
     const context = { db, now: NOON, publicUrl: "https://console.frapp.live" } as unknown as ToolContext;
     const all = (await listErrors?.run(context, {}))?.result as { total: number; errors: { short_id: string; sentry_url: string; file_it_at?: string }[] };
     expect(all.total).toBe(2);
-    expect(all.errors[0]).toMatchObject({ short_id: "FRAPP-API-50", sentry_url: "https://frapp-live.sentry.io/issues/7000000050/", file_it_at: "https://console.frapp.live/health?errors=all#error-7000000050" });
+    expect(all.errors[0]).toMatchObject({ short_id: "FRAPP-API-50", sentry_url: "https://frapp-live.sentry.io/issues/7000000050/", file_it_at: "https://console.frapp.live/health/errors?errors=all#error-7000000050" });
     const today = (await listErrors?.run(context, { new_today: true }))?.result as { total: number };
     expect(today.total).toBe(1);
   });

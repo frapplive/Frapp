@@ -234,6 +234,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: vi.fn(),
   }),
 }));
+// `useMeetingsOn` reads the chapter inside `@repo/hooks`, past the barrel
+// mock above, so it is handed the same chapter at its own path.
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({
+    data:
+      enabledModules === null
+        ? undefined
+        : { id: "chapter-1", enabled_modules: enabledModules },
+  }),
+}));
 
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({

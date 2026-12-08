@@ -80,6 +80,7 @@ export * from "./resources-changed";
 export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";
+export * from "./rush-move";
 export * from "./rush-pipeline";
 export * from "./rush-work";
 export * from "./scheduled-message-times";
@@ -94,6 +95,7 @@ export * from "./similar-tasks";
 // Standings: the chapter ranked by points or service hours, in the Directory
 // on both apps (#5950).
 export * from "./standings";
+export * from "./start-minutes";
 export * from "./task-card";
 export * from "./task-link-choices";
 // Mentioning a task in chat with `+` (#6485).
@@ -113,6 +115,7 @@ export * from "./use-agenda-suggestions";
 export * from "./use-ai";
 export * from "./use-ai-report";
 export * from "./use-ai-suggestions";
+export * from "./use-ai-surfaces";
 export * from "./use-ask";
 export * from "./use-ask-cards";
 export * from "./use-ask-dictation";

@@ -1,7 +1,7 @@
 /**
- * The Work pages, as drawn on the concept canvas (Work, Roadmap, Pulls and
- * Pull boards): the Issues, Roadmap and Pull requests places, the page for one
- * issue or pull request, and what Find found. Everything is read from the
+ * The Work pages, as drawn on the concept canvas (Work, Pulls and Pull
+ * boards): Pull requests, New issue, and the page for one issue or pull
+ * request. Issues' list is the Roadmap's All issues tab (#7181). Everything is read from the
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
@@ -10,60 +10,39 @@ import { githubUrl, REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
 import {
-  isPriority,
   MERGED_DAYS,
-  PULL_WORD,
-  ROWS_ALONE,
   hrefOf,
   SECTIONS,
   STATE_LABELS,
-  STATE_WORD,
-  type IssueBoard,
   type IssueChoices,
-  type IssueFilter,
-  type IssueRow,
   type Item,
   type Linked,
   type PullBoard,
-  conflictsOf,
   type PullAt,
   type PullFacts,
   type PullRow,
   type PullState,
   type Readiness,
-  type Section,
   type WorkState,
 } from "../work.js";
-import { checksWords as checksSaid, openPullState } from "../agent-state.js";
+import { checksWords as checksSaid, conflictsOf, FIX_LABEL, FIXING_WORD, fixingPhrase, openPullState, PULL_SYMBOL, PULL_WORD, START_WORD, STATE_SYMBOL, STATE_WORD, type FixJob } from "../facts.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
-import { FIX_LABEL, FIXING_WORD, fixingPhrase, type FixJob } from "../fix-jobs.js";
 import type { FixView } from "../fixes.js";
+import { NEW_ISSUE_PATH, PRIORITY_WORD } from "./issues-data.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
+import { issuesHref, ROADMAP_PATH } from "../../web/routes.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
 
-const STATE_SYMBOL: Record<WorkState, Symbol> = {
-  in_review: "wt",
-  // Held, not necessarily being worked on this minute: a still mark, never the spinner (#6950).
-  in_progress: "hand",
-  backlog: "idle",
-  triage: "dr",
-  parked: "off",
-  done: "ok",
-  dropped: "off",
-};
-const PULL_SYMBOL: Record<PullState, Symbol> = { open: "wt", draft: "dr", merged: "mg", closed: "off" };
 
 export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
   linked.isPull ? PULL_SYMBOL[linked.state as PullState] : STATE_SYMBOL[linked.state as WorkState];
 export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPull ? PULL_WORD[linked.state as PullState] : STATE_WORD[linked.state as WorkState]);
 const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
 
-export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
 
-type Tab = "issues" | "roadmap" | "pulls";
-/** Issues, Roadmap and Pull requests are each a place of their own in the sidebar (#6861). */
-const TAB_TITLE: Record<Tab, string> = { issues: "Issues", roadmap: "Roadmap", pulls: "Pull requests" };
+/** Pull requests' name. Issues' list is the Roadmap's All issues tab (#7181), a React page. */
+const TAB_TITLE = "Pull requests";
 
 /**
  * Whether the signed-in person can change GitHub from the console, and why
@@ -80,23 +59,17 @@ export interface Writing {
 export const problemRow = (problem: string) =>
   problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(problem)}</span></div></div>` : "";
 
-/** The one way into a new issue. Greyed, with the reason, while the console cannot write. */
-const newIssueButton = (write: Writing) =>
-  write.can
-    ? `<a class="btn gh sm" href="/issues/new">${icon("plus")}New issue</a>`
-    : `<span class="btn gh sm off" aria-disabled="true" title="${escapeHtml(write.why)}">${icon("plus")}New issue</span>`;
-
-/** The pane's top row on Issues, Roadmap and Pull requests: the name, and the round buttons each has. */
-export function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
+/** Pull requests' top row: the name, and its round buttons. */
+export function workHeader(buttons: string, readAt: Date | null, now: Date): string {
   const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
   const more = menu(
-    `More for ${TAB_TITLE[current]}`,
+    `More for ${TAB_TITLE}`,
     icon("more", "dots"),
     `<a class="mi" href="/health"><span class="fx">${escapeHtml(read)}</span><span class="fa sm">Health</span></a>` +
       `<a class="mi" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("out")}New issue on GitHub</a>` +
-      `<a class="mi" href="https://github.com/${REPOSITORY}/${current === "pulls" ? "pulls" : "issues"}" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
+      `<a class="mi" href="https://github.com/${REPOSITORY}/pulls" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
   );
-  return heading(TAB_TITLE[current], `<span class="fx"></span>${buttons}${more}`);
+  return heading(TAB_TITLE, `<span class="fx"></span>${buttons}${more}`);
 }
 
 export const findButton = (kind: "issues" | "pulls", label: string) =>
@@ -109,175 +82,8 @@ export const notCopied = () =>
     `<div class="r">${status("idle", "Not copied yet")}<span class="fx">Nothing has been copied from GitHub yet</span><a class="btn gh sm" href="/health">Open Health</a></div>`,
   );
 
-// ── Issues ───────────────────────────────────────────────────────────────────
-
-/** A filter's name in the address. */
-type FilterKey = "priority" | "area" | "epic" | "asked" | "on" | "show";
-
-/** The filter as the address spells it. */
-function filterQuery(filter: IssueFilter): Partial<Record<FilterKey, string>> {
-  return {
-    ...(filter.priority ? { priority: filter.priority } : {}),
-    ...(filter.area ? { area: filter.area } : {}),
-    ...(filter.epic !== undefined ? { epic: String(filter.epic) } : {}),
-    ...(filter.askedBy ? { asked: filter.askedBy } : {}),
-    ...(filter.onIt ? { on: filter.onIt } : {}),
-    ...(filter.show ? { show: filter.show } : {}),
-  };
-}
-
-/** `/issues` with the current filter, one part of it changed or dropped. */
-function workHref(filter: IssueFilter, change: Partial<Record<FilterKey, string | null>> = {}): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries({ ...filterQuery(filter), ...change })) if (value) query.set(key, value);
-  const text = query.toString();
-  return escapeHtml(text ? `/issues?${text}` : "/issues");
-}
-
-/** The filter the address asks for. Anything it does not recognise is dropped, not guessed at. */
-export function parseFilter(query: URLSearchParams): IssueFilter {
-  const text = (key: FilterKey) => (query.get(key) ?? "").trim().slice(0, 60);
-  const epic = /^\d{1,9}$/.test(text("epic")) ? Number(text("epic")) : undefined;
-  const show = text("show");
-  return {
-    ...(isPriority(text("priority")) ? { priority: text("priority") } : {}),
-    ...(text("area") ? { area: text("area") } : {}),
-    ...(epic !== undefined ? { epic } : {}),
-    ...(text("asked") ? { askedBy: text("asked") } : {}),
-    ...(text("on") ? { onIt: text("on") } : {}),
-    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : show === "by_hand" ? { show: "by_hand" as const } : {}),
-  };
-}
-
-function filterMenu(board: IssueBoard, filter: IssueFilter): string {
-  const choice = (key: FilterKey, value: string, label: string, current: string | undefined) =>
-    `<a class="chip${current === value ? " on" : ""}" href="${workHref(filter, { [key]: current === value ? null : value })}"${current === value ? ' aria-current="true"' : ""}>${escapeHtml(label)}</a>`;
-  const group = (title: string, chips: string) => (chips ? `<div class="fg"><div class="lb">${title}</div><div class="chips">${chips}</div></div>` : "");
-  return menu(
-    "Filter issues",
-    icon("filter"),
-    group(
-      "Priority",
-      Object.entries(PRIORITY_WORD)
-        .map(([value, label]) => choice("priority", value, label, filter.priority))
-        .join(""),
-    ) +
-      group("Area", board.choices.areas.map((area) => choice("area", area, area, filter.area)).join("")) +
-      group(
-        "Epic",
-        board.choices.epics.map((epic) => choice("epic", String(epic.number), epic.title, filter.epic === undefined ? undefined : String(filter.epic))).join(""),
-      ) +
-      group("Asked by", board.choices.askedBy.map((name) => choice("asked", name, name, filter.askedBy)).join("")) +
-      group(
-        "On it",
-        choice("on", "none", "No one yet", filter.onIt) + board.choices.onIt.map((login) => choice("on", login, login, filter.onIt)).join(""),
-      ),
-    { wide: true },
-  );
-}
-
-/** The filters in force, each a chip that takes itself off. */
-function filterChips(board: IssueBoard, filter: IssueFilter): string {
-  const chip = (key: FilterKey, label: string) =>
-    `<a class="chip on" href="${workHref(filter, { [key]: null })}" aria-label="Remove the filter ${escapeHtml(label)}">${escapeHtml(label)}<span aria-hidden="true">&#215;</span></a>`;
-  const chips =
-    (filter.priority ? chip("priority", PRIORITY_WORD[filter.priority] ?? filter.priority) : "") +
-    (filter.area ? chip("area", filter.area) : "") +
-    (filter.epic !== undefined ? chip("epic", board.epicTitle ?? `#${filter.epic}`) : "") +
-    (filter.askedBy ? chip("asked", `Asked by ${filter.askedBy}`) : "") +
-    (filter.onIt ? chip("on", filter.onIt === "none" ? "No one on it" : `On it: ${filter.onIt}`) : "");
-  if (!chips && !filter.show) return "";
-  const back = filter.show ? `<a href="${workHref(filter, { show: null })}">All sections</a>` : "";
-  const clear = chips ? `<a href="${workHref({ ...(filter.show ? { show: filter.show } : {}) })}">Clear filters</a>` : "";
-  return `<div class="mid fl">${chips}<span class="fx"></span>${clear}${back}</div>`;
-}
-
-/** Labels left off the Labels row: the state labels (the symbol says the state), `parked` and `human`, as before. A `claimed:` label is said by "On it". */
+/** Labels left off an issue's Labels row: the state labels (the symbol says the state), `parked` and `human`. A `claimed:` label is said by "On it". */
 const HIDDEN_LABELS: ReadonlySet<string> = new Set([...STATE_LABELS, "parked", "human"]);
-
-/** Who is on an issue: the person assigned, else the agent account that claimed it. */
-function onItCell(issue: IssueRow): string {
-  if (issue.assignees[0]) return person(issue.assignees[0], " x-on");
-  return issue.claimedBy ? account(issue.claimedBy, " x-on") : `<span class="fa x-on">No one yet</span>`;
-}
-
-function issueRow(issue: IssueRow, now: Date, stalled = false): string {
-  const chips =
-    (issue.incident ? `<span class="chip bad">Incident</span>` : "") +
-    // Held with no activity past the flag time (stalls.ts): its own page releases it.
-    (stalled ? `<span class="chip">Stalled</span>` : "") +
-    (issue.priority === "P1" || issue.priority === "P2" ? `<span class="chip">${PRIORITY_WORD[issue.priority]}</span>` : "") +
-    (issue.byHand ? `<span class="chip">By hand</span>` : "") +
-    (issue.isEpic ? `<span class="chip">Epic</span>` : "");
-  return (
-    `<a class="tb" href="/issues/${issue.number}">${status(STATE_SYMBOL[issue.state], STATE_WORD[issue.state])}` +
-    `<span class="mono mu">#${issue.number}</span>` +
-    `<span class="ttl"><span class="tt el">${escapeHtml(issue.title)}</span>${chips}</span>` +
-    `<span class="${issue.epic ? "mu" : "fa"} el x-epic">${issue.epic ? escapeHtml(issue.epic.title) : "None"}</span>` +
-    onItCell(issue) +
-    (issue.pull ? `<span class="mono x-pr">#${issue.pull}</span>` : `<span class="fa x-pr">None</span>`) +
-    person(issue.askedBy, " x-ask") +
-    `<span class="fa x-when">${escapeHtml(ago(issue.changedAt, now))}</span></a>`
-  );
-}
-
-const EMPTY: Record<Section, string> = {
-  in_review: "Nothing is in review.",
-  in_progress: "Nothing is in progress.",
-  backlog: "Nothing is waiting in the backlog.",
-  triage: "Nothing is waiting for triage.",
-  parked: "Nothing is parked.",
-};
-
-/**
- * Issues' two views, By hand and Triage, as links with their numbers (#7076): what waits on someone's hands, or on a
- * priority, is found here, and neither has a badge in the sidebar. The one in force is marked, and pressing it again
- * goes back to every section.
- */
-function viewLinks(board: IssueBoard, filter: IssueFilter): string {
-  const link = (show: "by_hand" | "triage", word: string) => {
-    const on = filter.show === show;
-    return `<a class="chip${on ? " on" : ""}" href="${workHref(filter, { show: on ? null : show })}"${on ? ' aria-current="true"' : ""}>${word} <span class="n">${count(board.views[show])}</span></a>`;
-  };
-  return `<nav class="mid fl iv" aria-label="Issue views">${link("by_hand", "By hand")}${link("triage", "Triage")}</nav>`;
-}
-
-function issuesBody(board: IssueBoard, filter: IssueFilter, now: Date, stalled: ReadonlySet<number>): string {
-  if (!board.copied) return notCopied();
-  const hand = board.byHand;
-  const byHand = hand
-    ? `<section class="st"><div class="sec">By hand <span class="n">${count(hand.total)}</span>${hand.total > hand.rows.length ? `<span class="fa sm tail">The first ${ROWS_ALONE}</span>` : ""}</div>` +
-      `<div class="grp">${hand.rows.length ? hand.rows.map((row) => issueRow(row, now, stalled.has(row.number))).join("") : emptyRow("Nothing waits to be done by hand.")}</div></section>`
-    : "";
-  const sections = board.sections
-    .map(({ state, total, rows }) => {
-      const more =
-        total > rows.length && !filter.show
-          ? `<a href="${workHref(filter, { show: state })}">Show all ${count(total)}</a>`
-          : total > rows.length
-            ? `<span class="fa sm tail">The first ${ROWS_ALONE}</span>`
-            : "";
-      const head = `<div class="sec">${STATE_WORD[state]} <span class="n">${count(total)}</span>${more}</div>`;
-      // A section held back to its count (Parked, among the others) is its heading alone.
-      if (rows.length === 0 && total > 0) return `<section class="st">${head}</section>`;
-      return `<section class="st">${head}<div class="grp">${rows.length ? rows.map((row) => issueRow(row, now, stalled.has(row.number))).join("") : emptyRow(EMPTY[state])}</div></section>`;
-    })
-    .join("");
-  return (
-    viewLinks(board, filter) +
-    filterChips(board, filter) +
-    `<div class="wk stack">` +
-    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Issue</span><span class="x-epic">Epic</span><span class="x-on">On it</span><span class="x-pr">Pull request</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
-    byHand +
-    sections +
-    `</div>`
-  );
-}
-
-export function issuesPage(session: Session, board: IssueBoard, filter: IssueFilter, now: Date, write: Writing, over = "", stalled: ReadonlySet<number> = new Set()): string {
-  const buttons = newIssueButton(write) + findButton("issues", "Search issues") + (board.copied ? filterMenu(board, filter) : "");
-  return shell("/issues", session, over ? "New issue" : "Issues", workHeader("issues", buttons, board.readAt, now), issuesBody(board, filter, now, stalled), over);
-}
 
 // ── A new issue ──────────────────────────────────────────────────────────────
 
@@ -304,20 +110,12 @@ const pick = (name: string, label: string, current: string, options: readonly (r
   `</select>`;
 
 /**
- * New issue, drawn over the issues it will join (the IssueNew board). It is
- * a page of its own, `/issues/new`, so it works without the script and a
- * refusal comes back with everything that was typed.
+ * New issue (the IssueNew board). It is a page of its own, `/issues/new`, so it works without the script and a refusal
+ * comes back with everything that was typed. Since the issues list became the Roadmap's All issues tab (#7181), it is
+ * drawn over the Roadmap's empty pane, and Close and Cancel go back to that tab.
  */
-export function newIssuePage(
-  session: Session,
-  board: IssueBoard,
-  now: Date,
-  write: Writing,
-  choices: IssueChoices,
-  asker: string,
-  form: IssueForm = EMPTY_FORM,
-  problem = "",
-): string {
+export function newIssuePage(session: Session, choices: IssueChoices, asker: string, form: IssueForm = EMPTY_FORM, problem = ""): string {
+  const back = escapeHtml(issuesHref({}));
   const picks =
     pick("where", "Where it goes", form.where, [
       ["triage", "Triage"],
@@ -332,9 +130,9 @@ export function newIssuePage(
     `<div class="dlg new" role="dialog" aria-modal="true" aria-labelledby="new-issue">` +
     post(
       session,
-      "/issues/new",
+      NEW_ISSUE_PATH,
       `<div class="hd"><h2 id="new-issue">New issue</h2><span class="fx"></span>` +
-        `<a class="ib" href="/issues" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
+        `<a class="ib" href="${back}" aria-label="Close" title="Close" data-esc>${icon("close")}</a></div>` +
         `<div class="dbd">${problemRow(problem)}` +
         `<input class="ti" name="title" type="text" required maxlength="${TITLE_MAX}" value="${escapeHtml(form.title)}" placeholder="Title" aria-label="Title" autocomplete="off" autofocus data-related>` +
         `<textarea class="ta" name="text" rows="7" maxlength="${TEXT_MAX}" placeholder="Description" aria-label="Description">${escapeHtml(form.text)}</textarea>` +
@@ -342,12 +140,12 @@ export function newIssuePage(
         `<div class="grp"><div class="r"><span class="mu k">Asked by</span>${person(asker, " fx")}</div>` +
         `<div class="r" id="related" hidden><span class="mu k">Looks related</span><span class="fx stack2"></span></div></div>` +
         `</div>` +
-        `<div class="ft"><span class="fx sm fa">Filed on GitHub by the console</span><a class="btn gh" href="/issues">Cancel</a>` +
+        `<div class="ft"><span class="fx sm fa">Filed on GitHub by the console</span><a class="btn gh" href="${back}">Cancel</a>` +
         `<button class="btn" type="submit">Create issue</button></div>`,
       " data-once",
     ) +
     `</div>`;
-  return issuesPage(session, board, {}, now, write, dialog);
+  return shell(ROADMAP_PATH, session, "New issue", heading("Roadmap"), "", dialog);
 }
 
 /** "12 done, 1 not planned": the closed issues under an epic, said apart because only the first is progress. */
@@ -383,12 +181,27 @@ const changes = (facts: PullFacts) => `<span class="add">+${count(facts.addition
 /** The fix views of a page's pull requests (fixes.ts `fixViews`): only the ones that draw something. */
 export type Fixes = ReadonlyMap<number, NonNullable<FixView>>;
 
-/** "Fix conflicts", "Fix CI" or both (#7052): one press starts the agent, and the page it was pressed on is where it lands. */
+/** "Fix conflicts", "Fix checks" or both (#7052): one press starts the agent, and the page it was pressed on is where it lands. */
 const fixForm = (session: Session, number: number, job: FixJob, back: string) =>
   post(session, `/pulls/${number}/fix`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">${FIX_LABEL[job]}</button>`, " data-once");
 
-/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. */
+/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. A press's status says itself, on its chip. */
 const fixWords = (fix: NonNullable<FixView>) => (fix.kind === "fixing" ? FIXING_WORD[fix.job] : fix.kind === "on" ? fix.words : "");
+
+/** The symbol a fix view draws in place of the pull request's own: the work under way, or a press's status. Null for the rest. */
+const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (fix?.kind === "fixing" ? "run" : fix?.kind === "pressed" ? fix.press.symbol : null);
+
+/**
+ * A press's status in the button's place (#7182): one chip that opens its Queue row or its agent, with the button back
+ * beside it once the fix has ended. A second press is handed the same status (queue.ts `add`), never a second agent.
+ */
+function pressControl(session: Session, number: number, fix: Extract<NonNullable<FixView>, { kind: "pressed" }>, back: string): string {
+  const words = escapeHtml(fix.press.words);
+  const chip = fix.press.href
+    ? `<a class="chip press" href="${escapeHtml(fix.press.href)}" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></a>`
+    : `<span class="chip press" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></span>`;
+  return fix.again ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
+}
 
 function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: NonNullable<FixView> | null = null): string {
   const facts = pull.facts;
@@ -397,7 +210,7 @@ function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: 
   // The Review column is the board's: what stands between it and a merge on the review side, a conflict included,
   // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
   const conflicts = open && facts !== null && conflictsOf(facts);
-  const busy = fix && fix.kind !== "fix" ? fixWords(fix) : null;
+  const busy = fix && fix.kind !== "fix" && fix.kind !== "pressed" ? fixWords(fix) : null;
   // A fix under way, or another agent on it (#7052), takes the place of the conflict or the failed checks: one symbol, and the words of
   // what is happening. Changes asked for still leads, since it waits on a person whatever the agent does.
   const review = !open
@@ -415,7 +228,8 @@ function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: 
   const notReady = pull.ready?.state === "not_ready" ? pull.ready.reasons : [];
   const reasons = busy ? [busy, ...notReady.filter((reason) => reason === REVIEW_WORD.changes_requested)] : notReady;
   const why = reasons[0] ? `<span class="why fa sm el">${escapeHtml(reasons.join(". "))}</span>` : "";
-  const symbol = fix?.kind === "fixing" ? status("run", busy ?? "") : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
+  const busySymbol = fixSymbol(fix);
+  const symbol = busySymbol ? status(busySymbol, fix?.kind === "pressed" ? fix.press.words : (busy ?? "")) : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
   const row =
     `<a class="tb" href="/pulls/${pull.number}">${symbol}` +
     `<span class="mono mu">#${pull.number}</span>` +
@@ -427,7 +241,10 @@ function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: 
     person(pull.askedBy, " x-ask") +
     `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`;
   // The button can't sit inside the row's link, so a row with one is the link and the button side by side (styles.ts `.tbx`).
-  return fix?.kind === "fix" && session ? `<div class="tbx">${row}<div class="ra">${fixForm(session, pull.number, fix.job, "/pulls")}</div></div>` : row;
+  if (!session) return row;
+  if (fix?.kind === "fix") return `<div class="tbx">${row}<div class="ra">${fixForm(session, pull.number, fix.job, "/pulls")}</div></div>`;
+  if (fix?.kind === "pressed") return `<div class="tbx" id="pull-${pull.number}">${row}<div class="ra">${pressControl(session, pull.number, fix, "/pulls")}</div></div>`;
+  return row;
 }
 
 function pullsBody(board: PullBoard, now: Date, session: Session, fixes: Fixes): string {
@@ -450,7 +267,7 @@ function pullsBody(board: PullBoard, now: Date, session: Session, fixes: Fixes):
 }
 
 export function pullsPage(session: Session, board: PullBoard, now: Date, fixes: Fixes = new Map()): string {
-  return shell("/pulls", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now, session, fixes));
+  return shell("/pulls", session, "Pull requests", workHeader(findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now, session, fixes));
 }
 
 // ── One issue or pull request ────────────────────────────────────────────────
@@ -476,7 +293,7 @@ interface ItemActs {
   agents?: string;
   /** The notes agents left on it (agent-view-pages.ts), already drawn. */
   notes?: string;
-  /** What the stalled-claim rule holds of it (stalls.ts): flagged, or released. */
+  /** What the stuck rule holds of it (stalls.ts): flagged, or released. */
   stall?: Stall | null;
   /** What is happening on it now (issue-now.ts), drawn first under the title. */
   now?: NowLine | null;
@@ -549,12 +366,13 @@ function mergeSection(item: Item, now: Date, acts: ItemActs): string {
   if (!facts) return section("Merging", row(status("idle", "Not read yet"), "Not read from GitHub yet", "Its checks and review are read within a few minutes of a change."));
   const base = escapeHtml(facts.baseRef ?? "main");
   const checks = facts.checks;
-  // "Fix conflicts" / "Fix CI" (#7052) sits on the row of what it fixes: the conflict's when there is one, else the checks'.
+  // "Fix conflicts" / "Fix checks" (#7052) sits on the row of what it fixes: the conflict's when there is one, else the checks'.
   const fix = acts.fixes?.get(item.number) ?? null;
   const fixOn: "base" | "checks" | null = fix ? (fix.job === "fix_ci" ? "checks" : "base") : null;
-  const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : "";
+  const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : fix?.kind === "pressed" ? pressControl(acts.session, item.number, fix, hrefOf(item)) : "";
   const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
-  const busySymbol = fix?.kind === "fixing" ? status("run", busy) : null;
+  const busyKind = fixSymbol(fix);
+  const busySymbol = busyKind ? status(busyKind, fix?.kind === "pressed" ? fix.press.words : busy) : null;
   const failed = checks && checks.failed > 0 ? `: ${escapeHtml(checks.failedNames.join(", "))}${checks.failed > checks.failedNames.length ? " and more" : ""}` : "";
   const checksRow = !checks
     ? row(status("idle", "Not read"), "Checks", "Not read")
@@ -626,9 +444,14 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
     }
     const fix = acts.fixes?.get(pull.number) ?? null;
     const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
-    const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : fix?.kind === "fixing" ? "run" : openPullState(pull).symbol;
+    const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : (fixSymbol(fix) ?? openPullState(pull).symbol);
     const words = pullFactsWords(pull, now) + (fix?.kind === "fixing" ? ` · ${fixingPhrase(fix.job)}` : busy ? ` · ${busy}` : "");
-    // With "Fix conflicts" or "Fix CI" (#7052), the row is the link and the button side by side, as for a merged pull request's Close.
+    if (fix?.kind === "pressed")
+      return (
+        `<div class="r ac">${status(symbol, words)}<a class="bx el" href="${href}" rel="noreferrer">${escapeHtml(words)}</a>` +
+        `<div class="ra">${pressControl(acts.session, pull.number, fix, hrefOf(item))}</div></div>`
+      );
+    // With "Fix conflicts" or "Fix checks" (#7052), the row is the link and the button side by side, as for a merged pull request's Close.
     if (fix?.kind === "fix")
       return (
         `<div class="r ac">${status(symbol, words)}<a class="bx el" href="${href}" rel="noreferrer">${escapeHtml(words)}</a>` +
@@ -672,7 +495,7 @@ function itemBody(item: Item, comments: Comments | null, now: Date, acts: ItemAc
         ? post(acts.session, `${hrefOf(item)}/backlog`, `<button class="btn gh sm" type="submit">Move to Backlog</button>`)
         : `<span class="btn gh sm off" aria-disabled="true" title="Give it a priority first">Move to Backlog</span>`
       : "";
-  // A flagged claim is what is true, so Stalled leads, and the board's label is a small fact under it (#6950).
+  // A flagged claim is what is true, so Stuck leads, and the board's label is a small fact under it (#6950).
   const stalled = acts.stall && !acts.stall.releasedAt ? acts.stall : null;
   const board = `On the board: ${wordOf(item)}, changed ${escapeHtml(agoInline(item.changedAt, now))}`;
   const state = stalled
@@ -763,15 +586,15 @@ function confirmRow(item: Item, acts: ItemActs): string {
 }
 
 /**
- * "Release it" on a stalled claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
+ * "Release it" on a stuck claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
  * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
- * The Stuck page (#7173) passes its own address as `back`, so the press lands there again.
+ * Pressed on the issue's own page, it lands there again; the Roadmap's Stuck list (#7181) asks for JSON instead.
  */
-export const releaseButton = (number: number, session: Pick<Session, "csrfToken">, back?: string) =>
+export const releaseButton = (number: number, session: Pick<Session, "csrfToken">) =>
   post(
     session,
     `${STALLS_PATH}/${number}/release`,
-    `${back ? `<input type="hidden" name="back" value="${escapeHtml(back)}">` : ""}<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`,
+    `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`,
     " data-once",
   );
 
@@ -785,7 +608,7 @@ function stallRow(stall: Stall | null, now: Date, acts: ItemActs): string {
     return `<div class="r">${status("idle", "Released")}<div class="bx"><div class="tt">Released ${escapeHtml(agoInline(stall.releasedAt, now))}</div><div class="mt">Nobody had worked on it for the release time, so it went back on the board.</div></div></div>`;
   const press = acts.now?.action?.kind === "stall" ? "" : releaseButton(stall.number, acts.session);
   return (
-    `<div class="r${press ? " ac" : ""}">${status("wt", "Stalled")}<div class="bx"><div class="tt">Stalled since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
+    `<div class="r${press ? " ac" : ""}">${status("wt", START_WORD.stuck)}<div class="bx"><div class="tt">${START_WORD.stuck} since ${escapeHtml(agoInline(stall.stalledSince, now))}</div>` +
     `<div class="mt">No activity since ${escapeHtml(agoInline(stall.lastActivityAt, now))}${stall.lastBy ? `, last was ${escapeHtml(stall.lastBy)}` : ""}. ${releaseWords(stall, now)}.</div></div>` +
     `${press ? `<div class="ra">${press}</div>` : ""}</div>`
   );
@@ -800,7 +623,7 @@ export function itemPage(
   said: { draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null; fixes?: Fixes } = {},
 ): string {
   const acts: ItemActs = { session, write, ...said };
-  const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: "/issues", label: "Back to issues" };
+  const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: escapeHtml(issuesHref({})), label: "Back to issues" };
   // Closing is rare, so it lives in the menu and not on the page.
   const ending =
     !write.can || item.isPull
@@ -823,5 +646,5 @@ export function itemPage(
     // What the page is, first: one kind mark, with its number.
     (item.isPull ? kindMark("pulls", "Pull request", item.number) : item.children.length ? kindMark("roadmap", "Epic", item.number) : kindMark("issues", "Issue", item.number)) +
     `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="fx"></span>${more}`;
-  return shell(item.isPull ? "/pulls" : "/issues", session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
+  return shell(item.isPull ? "/pulls" : ROADMAP_PATH, session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
 }

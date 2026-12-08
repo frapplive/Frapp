@@ -11,6 +11,7 @@ import {
   useMyPermissions,
   useViewerUserId,
 } from "@repo/hooks";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import {
   MEETING_ENTRY_COPY,
   MEETING_NOTE_TAKERS_COPY,
@@ -23,16 +24,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { RequestMinutesButton } from "@/components/meetings/request-minutes-button";
 import { inlineNoteActionClassName } from "@/components/shared/inline-note";
-import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { cn } from "@/lib/utils";
 import { meetingHref } from "@/components/meetings/meeting-copy";
 import { useStartMinutesFor } from "@/components/meetings/use-start-minutes-for";
-
-/** Whether the chapter keeps minutes in Frapp, once the module read answers. */
-export function useMeetingsModuleOn(): boolean {
-  const gate = useChapterModuleGateState();
-  return gate.status === "ready" && gate.isModuleEnabled("meetings");
-}
 
 /**
  * The event sheet's way into its minutes (`spec/behavior/meetings.md` §
@@ -58,7 +52,7 @@ export function EventMinutes({
   eventId: string;
   eventName: string;
 }) {
-  const on = useMeetingsModuleOn();
+  const on = useMeetingsOn();
   const meetingsQuery = useMeetings({ enabled: on && !!eventId, eventId });
   const viewerId = useViewerUserId();
   const names = useMemberDisplayNames();

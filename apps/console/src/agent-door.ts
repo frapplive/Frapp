@@ -457,10 +457,13 @@ export interface CheckIn {
 export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = new Date()): Promise<void> {
   // A check-in on the same issue that leaves out the branch or the link keeps the ones it gave before: the last
   // "waiting for review" usually names neither, and the branch is what ties the session to its pull request.
+  // A session told its account is at its limit checks in with that alone, as the saved prompt says: it keeps the issue it was
+  // on, so the start queue still knows whose slot its stop frees (#7196).
+  const on = "coalesce($2::int, case when $5::text = 'limit_hit' then working_on end)";
   await db.query(
-    "update console.agent_sessions set branch = case when $3::text is null and working_on is not distinct from $2::int then branch else $3::text end, " +
-      "session_link = case when $4::text is null and working_on is not distinct from $2::int then session_link else $4::text end, " +
-      "working_on = $2, state = $5, checked_in_at = $6, note = $7 where id = $1",
+    `update console.agent_sessions set branch = case when $3::text is null and working_on is not distinct from ${on} then branch else $3::text end, ` +
+      `session_link = case when $4::text is null and working_on is not distinct from ${on} then session_link else $4::text end, ` +
+      `working_on = ${on}, state = $5, checked_in_at = $6, note = $7 where id = $1`,
     [
     sessionId,
     said.issue,
@@ -471,7 +474,7 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
     said.note ?? null,
     ],
   );
-  // A check-in whose link names the Claude session a start made has taken that start (#7087, starts.ts `isSilent`), in its own account only.
+  // A check-in whose link names the Claude session a start made has taken that start (#7087, facts.ts `notPickingUp`), in its own account only.
   if (said.sessionLink) {
     await db.query(
       "update console.agent_starts s set taken_at = $3 where s.taken_at is null and s.outcome = 'started' and s.session_id is not null and s.created_at > $4 and strpos($2::text, s.session_id) > 0 " +

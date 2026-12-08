@@ -2,9 +2,11 @@ import * as caughtFailure from '../../infrastructure/observability/report-caught
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import { CreateKeyTakenError } from '#domain/repositories/create-key-taken.error';
 import {
   TASK_PROOF_LINK_INVALID_MESSAGE,
   TASK_REPEAT_NEEDS_DUE_DATE,
@@ -22,8 +24,10 @@ import {
   type TaskPhoto,
   type TaskPhotoKind,
   type TaskView,
+  type TaskReadDetails,
 } from '#domain/entities/task.entity';
 import type { Member } from '#domain/entities/member.entity';
+import type { TaskExtensionRequest } from '#domain/entities/task-extension-request.entity';
 import type { User } from '#domain/entities/user.entity';
 import { NotificationService } from './notification.service';
 import { ChatService } from './chat.service';
@@ -54,6 +58,21 @@ import {
   downloadsGeotaggedPhoto,
 } from '#test/helpers/geotagged-photo.fixture';
 import { FrappLinkChecker } from './frapp-link/frapp-link-checker.service';
+
+/** What `task_read_details` returns for tasks with nothing attached (#5746). */
+function noDetails(over: Partial<TaskReadDetails> = {}): TaskReadDetails {
+  return {
+    subtasks: [],
+    photos: [],
+    series: [],
+    groups: [],
+    copy_states: [],
+    claimed_from: [],
+    extensions: [],
+    names: [],
+    ...over,
+  };
+}
 
 /** A send-back's caller: an officer who isn't the assignee (#5917). */
 const ADMIN = { actorUserId: 'admin-1' };
@@ -90,9 +109,7 @@ describe('TaskService', () => {
     >
   >;
   let mockExtensionRepo: Record<string, jest.Mock>;
-  let mockOpenTaskRepo: jest.Mocked<
-    Pick<IOpenTaskRepository, 'findClaimedFrom' | 'findByIds'>
-  >;
+  let mockOpenTaskRepo: jest.Mocked<Pick<IOpenTaskRepository, 'findByIds'>>;
   let mockStorage: jest.Mocked<
     Pick<
       IStorageProvider,
@@ -153,6 +170,7 @@ describe('TaskService', () => {
   beforeEach(async () => {
     mockTaskRepo = {
       findById: jest.fn(),
+      findByClientMessageId: jest.fn().mockResolvedValue(null),
       recordReminder: jest.fn().mockResolvedValue(false),
       findByIds: jest.fn().mockResolvedValue([]),
       findByChapter: jest.fn(),
@@ -183,6 +201,7 @@ describe('TaskService', () => {
       findGroups: jest.fn().mockResolvedValue([]),
       findGroupCopies: jest.fn().mockResolvedValue([]),
       readActivityTasks: jest.fn(),
+      readTaskDetails: jest.fn().mockResolvedValue(noDetails()),
       // A projection of the copies: whatever `findGroupCopies` is serving.
       findGroupCopyStates: jest.fn((chapterId: string, ids: string[]) =>
         mockTaskRepo.findGroupCopies(chapterId, ids),
@@ -212,7 +231,6 @@ describe('TaskService', () => {
       findById: jest.fn().mockResolvedValue(null),
     };
     mockOpenTaskRepo = {
-      findClaimedFrom: jest.fn().mockResolvedValue(new Map()),
       findByIds: jest.fn().mockResolvedValue([]),
     };
 
@@ -269,7 +287,6 @@ describe('TaskService', () => {
     };
 
     mockExtensionRepo = {
-      latestForTasks: jest.fn().mockResolvedValue(new Map()),
       standing: jest.fn().mockResolvedValue(null),
       withdrawPending: jest.fn().mockResolvedValue(undefined),
       listPending: jest.fn().mockResolvedValue([]),
@@ -558,22 +575,27 @@ describe('TaskService', () => {
         proof_link: 'https://example.test/proof',
       };
       mockTaskRepo.findByChapter.mockResolvedValue([followed]);
-      mockTaskRepo.findPhotos.mockResolvedValue([
-        {
-          id: 'p-ref',
-          task_id: 'followed',
-          kind: 'reference',
-          position: 0,
-          storage_path: 'chapters/ch-1/tasks/user-1/ref.jpg',
-        },
-        {
-          id: 'p-proof',
-          task_id: 'followed',
-          kind: 'proof',
-          position: 0,
-          storage_path: 'chapters/ch-1/tasks/user-1/proof.jpg',
-        },
-      ] as never);
+      mockTaskRepo.readTaskDetails.mockResolvedValue(
+        noDetails({
+          photos: [
+            {
+              id: 'p-ref',
+              task_id: 'followed',
+              kind: 'reference',
+              position: 0,
+              storage_path: 'chapters/ch-1/tasks/user-1/ref.jpg',
+            },
+            {
+              id: 'p-proof',
+              task_id: 'followed',
+              kind: 'proof',
+              position: 0,
+              storage_path: 'chapters/ch-1/tasks/user-1/proof.jpg',
+            },
+          ] as never,
+          names: [{ id: EXEC, name: 'Exec board' }],
+        }),
+      );
       const follows = await service.followEntriesOf('ch-1', 'exec-2');
       const [view] = await service.list('ch-1', 'exec-2', false, {}, follows);
 
@@ -1064,25 +1086,30 @@ describe('TaskService', () => {
 
     it('reads a copy with how far its group is', async () => {
       mockTaskRepo.findById.mockResolvedValue(copyOf('user-1'));
-      mockTaskRepo.findGroups.mockResolvedValue([
-        {
-          id: 'group-1',
-          chapter_id: 'ch-1',
-          created_by: 'admin-1',
-          audience: 'everyone',
-          target_id: null,
-          target_name: null,
-          created_at: '2026-11-17T00:00:00.000Z',
-        },
-      ]);
-      mockTaskRepo.findGroupCopies.mockResolvedValue([
-        copyOf('user-1'),
-        copyOf('user-2', { status: TaskStatus.COMPLETED }),
-        copyOf('admin-1', {
-          status: TaskStatus.COMPLETED,
-          points_awarded: true,
+      mockTaskRepo.readTaskDetails.mockResolvedValue(
+        noDetails({
+          groups: [
+            {
+              id: 'group-1',
+              chapter_id: 'ch-1',
+              created_by: 'admin-1',
+              audience: 'everyone',
+              target_id: null,
+              target_name: null,
+              created_at: '2026-11-17T00:00:00.000Z',
+            },
+          ],
+          // Counted from the copies' states, not their whole rows (#5492).
+          copy_states: [
+            copyOf('user-1'),
+            copyOf('user-2', { status: TaskStatus.COMPLETED }),
+            copyOf('admin-1', {
+              status: TaskStatus.COMPLETED,
+              points_awarded: true,
+            }),
+          ],
         }),
-      ]);
+      );
 
       const view = await service.findById('copy-user-1', 'ch-1');
 
@@ -1095,10 +1122,12 @@ describe('TaskService', () => {
         done: 2,
         confirmed: 1,
       });
-      // Counted from the copies' states, not their whole rows (#5492).
-      expect(mockTaskRepo.findGroupCopyStates).toHaveBeenCalledWith('ch-1', [
-        'group-1',
+      // One request for everything the read attaches (#5746).
+      expect(mockTaskRepo.readTaskDetails).toHaveBeenCalledWith('ch-1', [
+        'copy-user-1',
       ]);
+      expect(mockTaskRepo.findGroups).not.toHaveBeenCalled();
+      expect(mockTaskRepo.findGroupCopyStates).not.toHaveBeenCalled();
     });
 
     describe('for a role, a group or several people (2026-11-18)', () => {
@@ -1292,21 +1321,23 @@ describe('TaskService', () => {
           target_name: 'Rush Committee',
           created_at: '2026-11-17T00:00:00.000Z',
         };
-        mockTaskRepo.findGroups.mockResolvedValue([roleGroup]);
-        mockTaskRepo.findGroupCopies.mockResolvedValue([copyOf('user-1')]);
-        mockRoleRepo.findByIds.mockResolvedValue([ROLE] as never);
+        const details = noDetails({
+          groups: [roleGroup],
+          copy_states: [copyOf('user-1')],
+        });
+        mockTaskRepo.readTaskDetails.mockResolvedValue({
+          ...details,
+          names: [{ id: ROLE.id, name: ROLE.name }],
+        });
 
         const renamed = await service.findById('copy-user-1', 'ch-1');
         expect(renamed.group).toMatchObject({
           target_id: 'role-rush',
           target_name: 'Recruitment Committee',
         });
-        expect(mockRoleRepo.findByIds).toHaveBeenCalledWith(
-          ['role-rush'],
-          'ch-1',
-        );
+        expect(mockRoleRepo.findByIds).not.toHaveBeenCalled();
 
-        mockRoleRepo.findByIds.mockResolvedValue([]);
+        mockTaskRepo.readTaskDetails.mockResolvedValue(details);
         const deleted = await service.findById('copy-user-1', 'ch-1');
         expect(deleted.group?.target_name).toBe('Rush Committee');
       });
@@ -1317,14 +1348,16 @@ describe('TaskService', () => {
         { ...baseTask, id: 'task-1' },
         { ...baseTask, id: 'task-2' },
       ]);
-      mockOpenTaskRepo.findClaimedFrom.mockResolvedValue(
-        new Map([['task-2', 'posting-1']]),
+      mockTaskRepo.readTaskDetails.mockResolvedValue(
+        noDetails({
+          claimed_from: [{ id: 'posting-1', claimed_task_id: 'task-2' }],
+        }),
       );
 
       const tasks = await service.list('ch-1', 'admin-1', true);
 
-      expect(mockOpenTaskRepo.findClaimedFrom).toHaveBeenCalledTimes(1);
-      expect(mockOpenTaskRepo.findClaimedFrom).toHaveBeenCalledWith('ch-1', [
+      expect(mockTaskRepo.readTaskDetails).toHaveBeenCalledTimes(1);
+      expect(mockTaskRepo.readTaskDetails).toHaveBeenCalledWith('ch-1', [
         'task-1',
         'task-2',
       ]);
@@ -2394,6 +2427,15 @@ describe('TaskService', () => {
       });
     });
 
+    it('puts the idempotency key on the first copy through the series write (#3984)', async () => {
+      const key = '11111111-1111-4111-8111-111111111111';
+      await create({ client_message_id: key });
+
+      expect(mockTaskRepo.createSeries).toHaveBeenCalledWith(
+        expect.objectContaining({ client_message_id: key }),
+      );
+    });
+
     it('writes the series and its first copy, with its checklist, in one call', async () => {
       const result = await create();
 
@@ -2471,14 +2513,18 @@ describe('TaskService', () => {
         ...baseTask,
         series_id: 'series-1',
       });
-      mockTaskRepo.findSeries.mockResolvedValue([
-        {
-          id: 'series-1',
-          recurrence_rule: RULE,
-          next_due_date: '2026-11-23',
-          ended_at: null,
-        } as never,
-      ]);
+      mockTaskRepo.readTaskDetails.mockResolvedValue(
+        noDetails({
+          series: [
+            {
+              id: 'series-1',
+              recurrence_rule: RULE,
+              next_due_date: '2026-11-23',
+              ended_at: null,
+            } as never,
+          ],
+        }),
+      );
 
       const task = await service.findById('task-1', 'ch-1');
 
@@ -2487,9 +2533,7 @@ describe('TaskService', () => {
         next_due_date: '2026-11-23',
         ended: false,
       });
-      expect(mockTaskRepo.findSeries).toHaveBeenCalledWith('ch-1', [
-        'series-1',
-      ]);
+      expect(mockTaskRepo.findSeries).not.toHaveBeenCalled();
     });
 
     it('reads no series for tasks that do not repeat', async () => {
@@ -2498,7 +2542,6 @@ describe('TaskService', () => {
       const task = await service.findById('task-1', 'ch-1');
 
       expect(task.series).toBeNull();
-      expect(mockTaskRepo.findSeries).not.toHaveBeenCalled();
     });
   });
 
@@ -2640,6 +2683,92 @@ describe('TaskService', () => {
         attachments: [held],
       });
       expect(mockTaskRepo.updateUnconfirmed).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('create with an idempotency key (#3984)', () => {
+    const KEY = '11111111-1111-4111-8111-111111111111';
+    const keyedInput: CreateTaskInput = {
+      chapter_id: 'ch-1',
+      title: 'Test Task',
+      assignee_id: 'user-1',
+      created_by: 'admin-1',
+      due_date: '2099-03-15',
+      client_message_id: KEY,
+    };
+
+    it('writes the key on the task it makes', async () => {
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.create.mockResolvedValue(baseTask);
+
+      await service.create(keyedInput);
+
+      expect(mockTaskRepo.findByClientMessageId).toHaveBeenCalledWith(
+        'ch-1',
+        KEY,
+      );
+      expect(mockTaskRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({ client_message_id: KEY }),
+      );
+    });
+
+    it('answers a repeat with the task it made, writing, telling and posting nothing', async () => {
+      const made = { ...baseTask, client_message_id: KEY };
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.findByClientMessageId.mockResolvedValue(made);
+
+      const result = await service.create({
+        ...keyedInput,
+        channel_id: 'channel-1',
+      });
+
+      // No `card_posted`: the repeat may name another channel than the first.
+      expect(result).toEqual({ ...made, photos: [], followed_by_name: null });
+      expect(mockChatService.sendMessage).not.toHaveBeenCalled();
+      expect(mockTaskRepo.create).not.toHaveBeenCalled();
+      expect(mockTaskRepo.createSeries).not.toHaveBeenCalled();
+      expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
+    });
+
+    it('still refuses a malformed request whose key is already used', async () => {
+      mockTaskRepo.findByClientMessageId.mockResolvedValue({
+        ...baseTask,
+        client_message_id: KEY,
+      });
+
+      await expect(
+        service.create({ ...keyedInput, audience: 'everyone' }),
+      ).rejects.toThrow(BadRequestException);
+      expect(mockTaskRepo.findByClientMessageId).not.toHaveBeenCalled();
+    });
+
+    it('refuses a key on a task someone else made with a 409', async () => {
+      mockTaskRepo.findByClientMessageId.mockResolvedValue({
+        ...baseTask,
+        created_by: 'someone-else',
+        client_message_id: KEY,
+      });
+
+      await expect(service.create(keyedInput)).rejects.toThrow(
+        ConflictException,
+      );
+      expect(mockTaskRepo.create).not.toHaveBeenCalled();
+    });
+
+    it('answers the loser of a race for one key with the winner', async () => {
+      const made = { ...baseTask, id: 'task-winner', client_message_id: KEY };
+      mockMemberRepo.findByUserAndChapter.mockResolvedValue(baseMember);
+      mockTaskRepo.findByClientMessageId
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(made);
+      mockTaskRepo.create.mockRejectedValue(
+        new CreateKeyTakenError('tasks', 'ch-1', KEY),
+      );
+
+      const result = await service.create(keyedInput);
+
+      expect(result.id).toBe('task-winner');
+      expect(mockNotificationService.notifyUser).not.toHaveBeenCalled();
     });
   });
 
@@ -3828,7 +3957,7 @@ describe('TaskService', () => {
       expect(mockTaskRepo.findSubtasks).not.toHaveBeenCalled();
       expect(mockTaskRepo.findPhotos).not.toHaveBeenCalled();
       expect(mockTaskRepo.findSeries).not.toHaveBeenCalled();
-      expect(mockOpenTaskRepo.findClaimedFrom).not.toHaveBeenCalled();
+      expect(mockTaskRepo.readTaskDetails).not.toHaveBeenCalled();
     });
 
     it('listRows: a tasks:manage holder reads the chapter as asked', async () => {
@@ -4737,11 +4866,13 @@ describe('TaskService', () => {
         baseTask,
         { ...baseTask, id: 'task-2' },
       ]);
-      mockTaskRepo.findSubtasks.mockResolvedValue([subtask]);
+      mockTaskRepo.readTaskDetails.mockResolvedValue(
+        noDetails({ subtasks: [subtask] }),
+      );
 
       const result = await service.list('ch-1', 'admin-1', true);
 
-      expect(mockTaskRepo.findSubtasks).toHaveBeenCalledWith('ch-1', [
+      expect(mockTaskRepo.readTaskDetails).toHaveBeenCalledWith('ch-1', [
         'task-1',
         'task-2',
       ]);
@@ -5781,11 +5912,14 @@ describe('TaskService', () => {
           title: 'New',
         });
         await service.update('task-1', 'ch-1', 'admin-1', { title: 'New' });
-        expect(mockTaskRepo.findPhotos).toHaveBeenCalledTimes(1);
-        // The one read is the response's own (viewWithPhotos), after the write.
+        expect(mockTaskRepo.findPhotos).not.toHaveBeenCalled();
+        // The one read is the response's own, after the write.
+        expect(mockTaskRepo.readTaskDetails).toHaveBeenCalledTimes(1);
         expect(
           mockTaskRepo.updateUnconfirmed.mock.invocationCallOrder[0],
-        ).toBeLessThan(mockTaskRepo.findPhotos.mock.invocationCallOrder[0]);
+        ).toBeLessThan(
+          mockTaskRepo.readTaskDetails.mock.invocationCallOrder[0],
+        );
       });
 
       describe('a completion waiting on sign-off', () => {
@@ -6002,9 +6136,9 @@ describe('TaskService', () => {
 
       it('leaves the service’s own reads unsigned (the calendar feed, Ask)', async () => {
         mockTaskRepo.findById.mockResolvedValue(inProgress());
-        mockTaskRepo.findPhotos.mockResolvedValue([
-          photo('ph-1', 'reference', REF),
-        ]);
+        mockTaskRepo.readTaskDetails.mockResolvedValue(
+          noDetails({ photos: [photo('ph-1', 'reference', REF)] }),
+        );
         const read = await service.findById('task-1', 'ch-1');
         expect(read.photos?.[0].url).toBeUndefined();
         expect(mockStorage.getSignedDownloadUrls).not.toHaveBeenCalled();
@@ -6070,8 +6204,11 @@ describe('TaskService', () => {
     });
   });
   describe('asking for more time and fixed deadlines (#6096)', () => {
-    const request = (over: Record<string, unknown> = {}) => ({
+    const request = (
+      over: Partial<TaskExtensionRequest> = {},
+    ): TaskExtensionRequest => ({
       id: 'req-1',
+      chapter_id: 'ch-1',
       task_id: 'task-1',
       requester_id: baseTask.assignee_id,
       reason: 'Shift ran late',
@@ -6082,7 +6219,10 @@ describe('TaskService', () => {
       to_due_at: null,
       needs_officer: 'over_a_day',
       auto_approved: false,
+      ai_verdict: null,
+      ai_note: null,
       decline_reason: 'No',
+      decided_by: 'admin-1',
       decided_at: '2099-03-14T00:00:00.000Z',
       created_at: '2099-03-13T00:00:00.000Z',
       ...over,
@@ -6169,8 +6309,8 @@ describe('TaskService', () => {
 
     it("carries the assignee's latest request, never a follower's read of it", async () => {
       mockTaskRepo.findById.mockResolvedValue(baseTask);
-      mockExtensionRepo.latestForTasks.mockResolvedValue(
-        new Map([['task-1', request()]]),
+      mockTaskRepo.readTaskDetails.mockResolvedValue(
+        noDetails({ extensions: [request()] }),
       );
 
       const view = await service.findById('task-1', 'ch-1');
@@ -6184,8 +6324,10 @@ describe('TaskService', () => {
 
     it("hides a previous assignee's request from the new one", async () => {
       mockTaskRepo.findById.mockResolvedValue(baseTask);
-      mockExtensionRepo.latestForTasks.mockResolvedValue(
-        new Map([['task-1', request({ requester_id: 'someone-before' })]]),
+      mockTaskRepo.readTaskDetails.mockResolvedValue(
+        noDetails({
+          extensions: [request({ requester_id: 'someone-before' })],
+        }),
       );
 
       const view = await service.findById('task-1', 'ch-1');
@@ -6209,13 +6351,11 @@ describe('TaskService', () => {
       expect(views[1].extension_requests_blocked).toBeUndefined();
     });
 
-    it('still reads tasks when the requests cannot be read', async () => {
+    it('fails the read when what it attaches cannot be read, rather than drawing a bare task', async () => {
       mockTaskRepo.findById.mockResolvedValue(baseTask);
-      mockExtensionRepo.latestForTasks.mockRejectedValue(new Error('down'));
+      mockTaskRepo.readTaskDetails.mockRejectedValue(new Error('down'));
 
-      const view = await service.findById('task-1', 'ch-1');
-
-      expect(view.extension).toBeNull();
+      await expect(service.findById('task-1', 'ch-1')).rejects.toThrow('down');
     });
   });
 });

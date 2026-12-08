@@ -118,7 +118,7 @@ export const MAX_BACKWORK_UPLOAD_LABEL = "100 MB";
  * A chat video's ceilings (#3478; the owner's picks, 2026-12-07): 100 MB and
  * three minutes. The size is its own constant for the reason backwork's is:
  * photos and PDFs in chat stay at `MAX_UPLOAD_BYTES`. The `chat` bucket's
- * `file_size_limit` mirrors it (`supabase/migrations/20261207181544_chat_video.sql`),
+ * `file_size_limit` mirrors it (`supabase/migrations/20261208092804_chat_video.sql`),
  * and since a bucket has one limit, the API holds every other chat file to
  * 25 MB itself, by reading the stored object's size when a message claims it
  * (`ChatAttachmentService.checkStoredFiles`).
@@ -320,7 +320,7 @@ const KINDS: Record<UploadKind, KindTable> = {
     PDF_BINDING,
     ...OFFICE_AND_TEXT_BINDINGS,
   ]),
-  // Mirrored, with `document`, by the `chat` bucket (20261207181544_chat_video.sql).
+  // Mirrored, with `document`, by the `chat` bucket (20261208092804_chat_video.sql).
   video: freezeKind(VIDEO_BINDINGS),
   archive: freezeKind([
     ...IMAGE_BINDINGS,

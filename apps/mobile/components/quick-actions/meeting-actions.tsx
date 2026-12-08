@@ -18,6 +18,12 @@ import {
   usePermissionList,
   useViewerUserId,
 } from "@repo/hooks";
+import {
+  MinutesStartError,
+  useStartMinutes,
+  type StartedMinutes,
+} from "@repo/hooks/start-minutes";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import { SignetTokens } from "@repo/theme/signet";
 import { can, MAX_MEETING_RECORDING_SECONDS } from "@repo/validation";
 import { useAiConsentGate } from "@/components/ai/meet-frapp-ai";
@@ -40,16 +46,12 @@ import { useChapterBranding } from "@/lib/chapter-branding";
 import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
 import { canWriteOut, writeOutSettled } from "@/lib/minutes/recorder/row-view";
 import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
-import { useMeetingsOn } from "@/lib/minutes/meetings-on";
 import {
   MEETING_START_COPY,
-  MinutesStartError,
   choiceLabel,
   meetingChoices,
-  useStartMinutesFor,
   type MeetingChoice,
   type MeetingChoices,
-  type StartedMinutes,
 } from "@/lib/minutes/start-minutes";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
@@ -157,7 +159,7 @@ export function useMeetingQuickActions({
         )
       : null;
 
-  const { start } = useStartMinutesFor();
+  const { start } = useStartMinutes();
   const { ensureConsent, consentSheet } = useAiConsentGate();
   const noticeRef = useRef<BottomSheetModal>(null);
   const minutesRef = useRef<BottomSheetModal>(null);

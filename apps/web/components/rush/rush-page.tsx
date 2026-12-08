@@ -53,7 +53,7 @@ import { NewButton } from "@/components/ui/new-button";
 import { ViewLabels } from "@/components/shared/view-labels";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { useChapterVocabulary } from "@/lib/hooks/use-chapter-vocabulary";
-import { useListLayout, type ListLayout } from "@/lib/list-layout";
+import { useListLayout, type ListLayout } from "@repo/hooks/list-layout";
 import { useIsNarrow } from "@/lib/use-is-narrow";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { AddProspectDialog } from "./rush-add-prospect";

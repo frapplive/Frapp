@@ -34,6 +34,7 @@ import {
   type EventType,
   useMembers,
 } from "@repo/hooks";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import {
   attendanceFieldsOf,
   attendanceFromEvent,
@@ -141,7 +142,6 @@ import {
   eventCardOutcomeCopy,
   type EventCardTrack,
 } from "@repo/chat-core/dispatch";
-import { useMeetingsModuleOn } from "@/components/meetings/event-minutes";
 
 type EventRecord = Record<string, unknown>;
 
@@ -529,11 +529,13 @@ function openingDraft({
   initialPointValue,
   initialRepeatRule,
   initialDated,
+  initialTentative,
 }: {
   mode: "create" | "edit";
   event: EventRecord | null;
   template: EventRecord | null | undefined;
   initialDated?: DatedFill | null;
+  initialTentative?: boolean;
   initialStartAt?: string;
   initialEndAt?: string;
   initialName?: string;
@@ -599,7 +601,7 @@ function openingDraft({
       timing: initialDated?.timing ?? "timed",
       startDate: initialDated?.startDate ?? "",
       endDate: initialDated?.endDate ?? "",
-      tentative: initialDated?.tentative ?? false,
+      tentative: initialDated?.tentative ?? initialTentative ?? false,
       pointValue: points(template.point_value),
       attendance: attendanceFromEvent(attendanceFieldsOf(template)),
       repeat: openingRepeat,
@@ -838,6 +840,12 @@ type EventEditorDialogProps = {
    */
   initialDated?: DatedFill | null;
   /**
+   * Whether a fresh create from `template` opens tentative when it stays
+   * timed (an event Ask proposed, #6099). A dated one says so in
+   * `initialDated`. Ignored without `template` and in edit mode.
+   */
+  initialTentative?: boolean;
+  /**
    * The repeat a fresh create opens with: the series Ask proposed (#5117),
    * following the first meeting as the officer moves it. Ignored in edit
    * mode.
@@ -888,6 +896,7 @@ export function EventEditorDialog({
   initialPointValue,
   template,
   initialDated,
+  initialTentative,
   initialRepeatRule,
   keptDraft,
   onCreated,
@@ -1004,7 +1013,7 @@ export function EventEditorDialog({
   // The Repeat section (`repeat-draft.ts` in `@repo/validation`).
   const [repeat, setRepeat] = useState<RepeatDraft>(() => noRepeatDraft());
   const [notes, setNotes] = useState("");
-  const meetingsOn = useMeetingsModuleOn();
+  const meetingsOn = useMeetingsOn();
   // The chapter's event type this is made as, or none (#3730). Picking one
   // only fills the form; the event keeps its own points and attendance.
   const [eventTypeId, setEventTypeId] = useState<string | null>(null);
@@ -1164,6 +1173,7 @@ export function EventEditorDialog({
       initialPointValue,
       initialRepeatRule,
       initialDated,
+      initialTentative,
     });
     const draft = takeKept();
     openedOnDraft.current = draft !== undefined;
@@ -1214,6 +1224,7 @@ export function EventEditorDialog({
     initialPointValue,
     initialRepeatRule,
     initialDated,
+    initialTentative,
     takeKept,
     fillCount,
   ]);

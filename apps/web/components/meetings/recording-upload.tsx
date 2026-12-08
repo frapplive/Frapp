@@ -19,6 +19,8 @@ import {
   STANDARDS_MEETING_NOTE,
   meetingRecordingLengthLabel,
   meetingRecordingMimeType,
+  recordingLengthInWords,
+  recordingSpeakersLabel,
 } from "@repo/validation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -45,16 +47,6 @@ import {
 } from "@repo/hooks/resumable-upload";
 import { readAudioDuration } from "@/lib/audio-duration";
 import { getErrorMessage } from "@/lib/utils";
-
-/** "1 hour 12 minutes" inside a sentence. */
-function lengthInWords(seconds: number): string {
-  return meetingRecordingLengthLabel(seconds).toLowerCase();
-}
-
-function speakersLabel(count: number | null): string {
-  if (!count) return "";
-  return count === 1 ? ", one speaker" : `, ${count} speakers`;
-}
 
 type Chosen = { file: File; seconds: number };
 
@@ -88,7 +80,7 @@ async function inspect(
   }
   if (seconds > limits.maxSeconds) {
     return {
-      problem: `That recording is ${lengthInWords(seconds)} long, and the most Frapp takes is ${lengthInWords(limits.maxSeconds)}. Split it and upload each part.`,
+      problem: `That recording is ${recordingLengthInWords(seconds)} long, and the most Frapp takes is ${recordingLengthInWords(limits.maxSeconds)}. Split it and upload each part.`,
     };
   }
   return { chosen: { file, seconds } };
@@ -363,13 +355,13 @@ export function RecordingUpload({
   } else if (state.status === "transcribing") {
     line = {
       tone: "quiet",
-      text: `Transcribing ${lengthInWords(state.duration_seconds ?? 0)} of audio. This takes a few minutes, and you can leave this page.`,
+      text: `Transcribing ${recordingLengthInWords(state.duration_seconds ?? 0)} of audio. This takes a few minutes, and you can leave this page.`,
     };
     action = { label: "Stop", does: "stop" };
   } else if (state.status === "ready") {
     line = {
       tone: "quiet",
-      text: `The transcript is ready (${lengthInWords(state.duration_seconds ?? 0)}${speakersLabel(state.speaker_count)}), and the draft reads it with everyone's notes. Speakers are numbered, not named. The recording is kept for playback until the minutes are posted.`,
+      text: `The transcript is ready (${recordingLengthInWords(state.duration_seconds ?? 0)}${recordingSpeakersLabel(state.speaker_count)}), and the draft reads it with everyone's notes. Speakers are numbered, not named. The recording is kept for playback until the minutes are posted.`,
     };
     action = { label: "Upload another", does: "upload" };
   } else if (state.status === "failed") {
@@ -442,7 +434,7 @@ export function RecordingUpload({
                   ? "Reading the file"
                   : chosen
                     ? `${chosen.file.name} · ${meetingRecordingLengthLabel(chosen.seconds)} · ${formatBytes(chosen.file.size)}`
-                    : `${MEETING_RECORDING_FORMATS_LABEL}, up to ${lengthInWords(state.max_seconds)}`}
+                    : `${MEETING_RECORDING_FORMATS_LABEL}, up to ${recordingLengthInWords(state.max_seconds)}`}
               </p>
             </div>
           </div>

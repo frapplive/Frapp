@@ -12,6 +12,7 @@ import { loadConfig } from "./config.js";
 import { bootHint, connect, isLocalDatabase } from "./db.js";
 import { createActs, type Acts } from "./github-act.js";
 import { createGithubApp, type GithubApp } from "./github-app.js";
+import { backfillJourneys, keepJourneys } from "./journeys.js";
 import { createGithubCopy, sweepDeliveries, type GithubCopy } from "./github-copy.js";
 import { BOOT_WAIT_MS, createGithubLink } from "./github-link.js";
 import { drainable } from "./drain.js";
@@ -247,6 +248,13 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       })
       .catch((error: unknown) => console.error(JSON.stringify({ event: "give_back_failed", reason: reason(error) })));
   setInterval(giveBackNow, 300_000).unref();
+  // Every plan's journey (#7178): the plans without one are worked out at boot, back to the first; a change reworks its
+  // issue's journeys, and every five minutes the ones that can still change are worked out again, for what no change carried.
+  const journeys = keepJourneys({ db, live, log: (line) => console.error(line) });
+  void backfillJourneys(db)
+    .then((written) => written && console.log(JSON.stringify({ event: "journeys_backfilled", written })))
+    .catch((error: unknown) => console.error(JSON.stringify({ event: "journeys_failed", reason: reason(error) })));
+  setInterval(() => void journeys.sweep(), 300_000).unref();
 
   // Every five minutes: connect to GitHub if that has become possible, then
   // bring the copy up to date. Deliveries from GitHub do the same within
@@ -336,8 +344,8 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   setTimeout(() => void keepSentry(), 10_000).unref();
   setInterval(() => void keepSentry(), 60_000).unref();
 
-  // Every minute: check the console, the production API and the web app (uptime.ts, #7071), production every
-  // minute and web staging every 15. A changed state reaches an open Health page.
+  // Every minute: check each domain due (uptime.ts TARGETS, #7071, #7183): production and the console every minute,
+  // the staging API's Cloud Run state every 5 and the staging sites every 15. A changed state reaches an open Health page.
   const lastUp = new Map<string, boolean>();
   const keepUptime = async () => {
     try {

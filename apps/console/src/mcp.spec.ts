@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
+import type { InboxData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
@@ -87,7 +88,7 @@ let failing: string | null = null;
 /** Set to a piece of SQL to make every query holding it take this long. */
 let slowed: { sql: string; ms: number } | null = null;
 
-async function console_(items: Stored[] = [issue(1)], granted: Granted | null = { issues: "write", pull_requests: "read" }, allowlist = [OWNER]) {
+async function console_(items: Stored[] = [issue(1)], granted: Granted | null = { issues: "write", pull_requests: "read" }, allowlist = [OWNER], keptMs = 0) {
   const real = await testDatabase();
   open.push(real);
   const db: Db = {
@@ -104,7 +105,7 @@ async function console_(items: Stored[] = [issue(1)], granted: Granted | null = 
   await db.query("update console.github_sync set last_read_at = $1", [NOON]);
   const github = fakeGithub(items, granted);
   const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
-  running = await start({ db, now: () => clock, allowlist, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+  running = await start({ db, now: () => clock, allowlist, keptMs, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
   running.providers.documents.set(CLAUDE_DOCUMENT, { client_id: CLAUDE_DOCUMENT, client_name: "Claude", redirect_uris: [CALLBACK], token_endpoint_auth_method: "none" });
   return { ...github, db, running };
 }
@@ -515,7 +516,7 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "report_gap", "list_starts", "list_cards", "answer_card", "list_errors"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "list_journeys", "report_gap", "list_starts", "list_cards", "answer_card", "list_errors"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
@@ -552,7 +553,7 @@ describe("the tools", () => {
     const mine = (await call(client, "waiting_on")).value as Answer;
     // Account A is signed in but has no start address yet, so it waits on its person too (#6879).
     expect([mine.who, mine.merges, mine.total]).toEqual([OWNER.login, true, 5]);
-    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stalled", 0], ["accounts", 1], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
+    expect(mine.waiting.map((kind) => [kind.kind, kind.total])).toEqual([["merge", 1], ["agents", 1], ["gaps", 0], ["stuck", 0], ["accounts", 1], ["errors", 0], ["incidents", 1], ["by_hand", 1], ["triage", 0]]);
     expect(mine.waiting[4]?.rows).toEqual([
       { account: "Account A", flag: "no_address", says: "Set up starting", fix: { label: "Set up", url: `${(running as Running).origin}/settings/accounts/setup?label=Account+A` } },
     ]);
@@ -598,7 +599,7 @@ describe("the tools", () => {
     const { comments } = await console_([
       issue(5, { title: "[Epic] Chat" }),
       issue(6, { title: "Messages arrive twice", labelled: ["P1", "area:chat", "in-progress"], parent: 5, body: "Asked by: Paul, 2026-12-01\n\nSeen on a phone.", comments: 2 }),
-      issue(7, { title: "Typing indicator sticks", labelled: ["P3", "area:chat"] }),
+      issue(7, { title: "Typing indicator sticks", labelled: ["P3", "area:chat"], body: "Blocked by #6" }),
       issue(8, { title: "Something odd", labelled: ["triage"] }),
     ]);
     comments.set(6, [
@@ -611,6 +612,9 @@ describe("the tools", () => {
     expect(board.sections[1]?.issues).toMatchObject([{ number: 6, priority: "P1", epic: 5 }]);
     const narrowed = (await call(client, "list_board", { state: "backlog", priority: "P3", area: "area:chat" })).value as typeof board;
     expect(narrowed.sections.map((section) => section.issues.map((one) => one.number))).toEqual([[7]]);
+    // #6 is still open, so #7 waits for it (#7181); an issue nothing blocks has no blocked_by.
+    expect(narrowed.sections[0]?.issues[0]).toMatchObject({ number: 7, blocked_by: [6] });
+    expect(board.sections[1]?.issues[0]).not.toHaveProperty("blocked_by");
     expect((await call(client, "find_issues", { text: "typing sticks" })).value).toMatchObject({ found: [{ number: 7, kind: "issue", state: "backlog" }] });
     const read = (await call(client, "get_issue", { number: 6 })).value;
     expect(read).toMatchObject({
@@ -659,32 +663,33 @@ describe("the tools", () => {
     const { client } = await connected();
 
     const pulls = (await call(client, "list_pulls")).value as Record<string, { number: number; merging: Record<string, unknown> | null }[]>;
-    expect(pulls.ready).toMatchObject([
+    expect(pulls.ready_to_merge).toMatchObject([
       {
         number: 40,
         title: "Sign-in, the page",
         asked_by: "Paul",
         closes: [11],
-        merging: { state: "ready", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
+        merging: { state: "ready_to_merge", why_not: [], checks: { passed: 30, failed: 0, running: 0, of: 30 }, review: "none", conflicts: false, in_merge_queue: false, branch: "claude/branch-40", into: "main", additions: 212, deletions: 38, files: 9 },
         url: "https://github.com/frapplive/Frapp/pull/40",
         console_url: `${running?.origin}/pulls/40`,
       },
     ]);
-    expect(pulls.in_merge_queue).toEqual([]);
-    expect(pulls.not_ready).toMatchObject([
-      { number: 41, merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
-      { number: 43, merging: null },
+    expect(pulls.merge_queue).toEqual([]);
+    expect(pulls.needs_fix).toMatchObject([
+      { number: 41, merging: { state: "needs_fix", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
     ]);
+    // One never read from GitHub only waits: it is open, with nothing known of its way to a merge.
+    expect(pulls.open).toMatchObject([{ number: 43, merging: null }]);
     // A draft has its facts and no verdict.
     expect(pulls.drafts).toMatchObject([{ number: 42, merging: { checks: { passed: 30 } } }]);
     expect(pulls.drafts?.[0]?.merging).not.toHaveProperty("state");
     expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
 
     await db.query("update console.github_pulls set in_queue = true where number = 40");
-    expect(((await call(client, "list_pulls")).value as typeof pulls).in_merge_queue).toMatchObject([{ number: 40, merging: { state: "queued", in_merge_queue: true } }]);
+    expect(((await call(client, "list_pulls")).value as typeof pulls).merge_queue).toMatchObject([{ number: 40, merging: { state: "merge_queue", in_merge_queue: true } }]);
     expect((await call(client, "get_issue", { number: 41, comments: false })).value).toMatchObject({
       kind: "pull_request",
-      merging: { state: "not_ready", why_not: ["2 of 30 checks failed"], review: "none", github_merges_it_when_ready: false, read_from_github: NOON.toISOString() },
+      merging: { state: "needs_fix", why_not: ["2 of 30 checks failed"], review: "none", github_merges_it_when_ready: false, read_from_github: NOON.toISOString() },
     });
     expect((await call(client, "get_issue", { number: 43, comments: false })).value).toMatchObject({ kind: "pull_request", merging: null });
     expect((await call(client, "get_issue", { number: 11, comments: false })).value).not.toHaveProperty("merging");
@@ -1522,6 +1527,20 @@ describe("pages that update by themselves", () => {
     expect((await call(client, "check_in", { issue: 6, state: "done" })).isError).toBe(false);
     expect(await live.next("changed", 300)).toBeNull();
     await live.close();
+  });
+
+  it("drops what the Inbox kept when an agent posts a plan, so the next load shows its card (#7177)", async () => {
+    await console_([issue(6)], undefined, [OWNER], 60_000);
+    const { client } = await connected();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const cards = async () => ((await (await browser.get("/inbox.json")).json()) as InboxData).plans.length;
+    expect(await cards()).toBe(0);
+    // Kept: a second read with nothing announced reads only the session (#7180: the Inbox is a React page's JSON read).
+    const kept = await browser.get("/inbox.json");
+    expect(Number(/"(\d+) queries/.exec(kept.headers.get("server-timing") ?? "")?.[1])).toBeLessThanOrEqual(1);
+    expect((await call(client, "post_plan", { issue: 6, plan: "Change the one line." })).isError).toBe(false);
+    expect(await cards()).toBe(1);
   });
 
   it("marks a page fetched by address as live, and not one that sits under a dialog", async () => {

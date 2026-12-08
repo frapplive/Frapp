@@ -52,4 +52,11 @@ export interface IChapterDirectoryRepository {
     limit: number,
   ): Promise<ChapterDirectorySearchResult[]>;
   createRequest(request: NewChapterDirectoryRequest): Promise<void>;
+  /**
+   * The organization name of one directory row (`org_name`), or null when no
+   * row has that id. A chapter created from the directory keeps the row's id
+   * in `chapters.directory_id`, so this names its organization however the
+   * chapter has been renamed since (#3372).
+   */
+  findOrgNameById(id: string): Promise<string | null>;
 }

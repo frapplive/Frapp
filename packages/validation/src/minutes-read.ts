@@ -8,8 +8,13 @@ import {
   type MinutesNoteLine,
 } from "./meetings";
 import { aiSuggestionRefusalLine } from "./ai-suggestion-copy";
-import { meetingSectionLabel } from "./meeting-copy";
-import { TASK_AUDIENCE_COPY, taskGroupLabel } from "./task-audience";
+import { MEETING_LIST_COPY, meetingSectionLabel } from "./meeting-copy";
+import {
+  TASK_AUDIENCE_COPY,
+  taskGroupLabel,
+  type TaskWho,
+} from "./task-audience";
+import { taskTitleFrom } from "./task-suggestion-guess";
 
 /**
  * Minutes as both apps lay them out to read (#5562; Paul, 2026-11-19:
@@ -160,6 +165,34 @@ export function minutesHaveAttendees(
   );
 }
 
+/**
+ * Who was there, as the groups the minutes list them in: present, late,
+ * excused, each only when it holds someone.
+ */
+export function minutesAttendeeGroups(
+  attendees: MinutesAttendees | null | undefined,
+): { label: string; ids: readonly string[] }[] {
+  if (!attendees) return [];
+  return [
+    { label: MEETING_LIST_COPY.present, ids: attendees.present },
+    { label: MEETING_LIST_COPY.late, ids: attendees.late },
+    { label: MEETING_LIST_COPY.excused, ids: attendees.excused },
+  ].filter((group) => group.ids.length > 0);
+}
+
+/**
+ * Whether the meeting is over, by its event's end (its start when it has
+ * none). Marking who was there by hand waits for it: a member marked while
+ * check-in is open could no longer check in themselves.
+ */
+export function meetingHasEnded(
+  meeting: { event_start_time: string; event_end_time?: string | null },
+  now: number = Date.now(),
+): boolean {
+  const end = Date.parse(meeting.event_end_time ?? meeting.event_start_time);
+  return Number.isFinite(end) && end <= now;
+}
+
 /** The Attendance row's detail: "12 attended", or "Not taken". */
 export function minutesAttendanceDetail(
   attendees: MinutesAttendees | null | undefined,
@@ -255,13 +288,29 @@ export function minutesJumps(
   add("decisions", content.decisions.length);
   add("action_items", content.action_items.length);
   add("tabled", content.tabled.length);
-  add("announcements", minutesLines(content.announcements));
-  add("discussion_log", minutesTopics(content.discussion_log).length);
+  add("announcements", minutesSectionCount(content, "announcements") ?? 0);
+  add("discussion_log", minutesSectionCount(content, "discussion_log") ?? 0);
   return stops.length > 1 ? stops : [];
 }
 
+/**
+ * What a long text section counts, wherever it is drawn with a number (the
+ * jump bar, the new look's Notes rows): an announcement per line, a topic
+ * per heading of the notes. Null for a section with nothing to count.
+ */
+export function minutesSectionCount(
+  content: MeetingContent,
+  key: MeetingSectionKey,
+): number | null {
+  if (key === "announcements") return minutesLines(content.announcements);
+  if (key === "discussion_log") {
+    return minutesTopics(content.discussion_log).length;
+  }
+  return null;
+}
+
 /** How many lines a text section holds. */
-function minutesLines(text: string): number {
+export function minutesLines(text: string): number {
   return text.split("\n").filter((line) => line.trim().length > 0).length;
 }
 
@@ -479,6 +528,34 @@ export function minutesActionOwner(parts: {
   return parts.ownerId
     ? parts.nameOf(parts.ownerId)
     : MINUTES_READ_COPY.nobodyNamed;
+}
+
+/**
+ * What the task form opens on for an action item with no suggestion waiting
+ * (#6178): its words (cut to a title as the server cuts them), the member
+ * the minutes named and the day they gave. People only, and a day only with
+ * no subtasks, since the route takes nothing else.
+ */
+export function actionItemTaskSeed(item: MeetingActionItem): {
+  title: string;
+  who: TaskWho | null;
+  dueDay: string | null;
+  dueAt: null;
+  subtasks: readonly string[];
+  peopleOnly: true;
+  dayOnly: true;
+} {
+  return {
+    title: taskTitleFrom(item.text),
+    who: item.owner_user_id
+      ? { kind: "person", userId: item.owner_user_id }
+      : null,
+    dueDay: item.due_date ?? null,
+    dueAt: null,
+    subtasks: [],
+    peopleOnly: true,
+    dayOnly: true,
+  };
 }
 
 /** Past this many characters, notes read as a pasted transcript. */

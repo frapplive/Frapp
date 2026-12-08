@@ -1,4 +1,5 @@
 import { writeFileSync } from "node:fs";
+import type { RoadmapData } from "../web/routes.js";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -78,7 +79,7 @@ async function console_(
       remaining: 4000,
       resetAt: null,
     }),
-  more: { sidebarKeptMs?: number; live?: Live; github?: Github; hub?: boolean } = {},
+  more: { keptMs?: number; savedState?: boolean; live?: Live; github?: Github } = {},
 ) {
   const db = await testDatabase();
   open.push(db);
@@ -106,10 +107,10 @@ async function console_(
     now: () => NOON,
     allowlist: [OWNER, STRANGER],
     copy: () => ({ webhookSecret: "secret", copy, app }),
-    ...(more.sidebarKeptMs ? { sidebarKeptMs: more.sidebarKeptMs } : {}),
+    ...(more.keptMs ? { keptMs: more.keptMs } : {}),
+    ...(more.savedState ? { savedState: true } : {}),
     ...(more.live ? { live: more.live } : {}),
     ...(more.github ? { github: more.github } : {}),
-    ...(more.hub ? { hub: true } : {}),
   });
   const browser = running.browser();
   await browser.signIn(account);
@@ -131,12 +132,17 @@ function timingOf(response: Response) {
 }
 
 const PAGES = [
-  "/inbox",
-  "/issues",
+  "/inbox.json",
+  "/roadmap/issues.json",
   "/issues/1",
   "/pulls",
   "/agents",
-  "/health",
+  "/health.json",
+  "/health/uptime.json",
+  "/health/agents.json",
+  "/health/speed",
+  "/health/errors",
+  "/health/deploys",
 ] as const;
 
 /**
@@ -144,22 +150,36 @@ const PAGES = [
  * A page that grows past its number fails here: look at what it reads before raising it.
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
-  // Two fewer each while the Hub is off (#7172, measured): the sidebar no longer reads the Hub's number (hub.ts
-  // `unreadForYou`) or whether the reader's own @Claude waits on its answer (hub.ts `waitingAnswer`). Both come back
-  // with the Hub (hub-switch.ts `HUB_ENABLED`), and so does its own page, which was 32.
-  "/inbox": 29,
+  // One more on every page for the sidebar's Queue count (#7179, sidebar.ts `waitingStarts`): one count on the line's
+  // index, read beside the sidebar's others. Measured: each page below went up by exactly one; the Inbox had room for it.
+  // Two fewer each since the Hub went off (#7172, measured): the sidebar no longer reads the Hub's number or whether
+  // the reader's own @Claude waits on its answer. Both reads went with the Hub's page (#7179).
+  // The Inbox is a React page (#7180): its read, with no sidebar and no account marks (the shell's own read has them).
+  "/inbox.json": 29,
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
-  "/issues": 31,
+  // All issues' read (#7181): the board, the stuck claims and what GitHub grants, with no sidebar (the shell's own read has it). Measured 7.
+  "/roadmap/issues.json": 7,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
-  "/issues/1": 44,
-  "/pulls": 25,
-  "/agents": 32,
+  "/issues/1": 45,
+  "/pulls": 26,
+  "/agents": 33,
   // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
-  // One more for Health's chips and Uptime card (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
+  // One more for Health's domains and Uptime (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
   // One more for the provider keys connected on Health (#7072, connections.ts `status`): one query on that table, read beside the others.
   // One more for the "Speed data" line (#7111, speed.ts `speedReads`).
-  "/health": 34,
+  // Health split into tabs (#7183): the server page that was "/health" (35 with the sidebar) became Overview's read, which
+  // draws no sidebar, and the server tabs below, which each draw it with only their own reads. Measured, a JSON read's
+  // first load: Overview reads the session, the round trip, the sessions, the backups, the accounts, the uptime, the keys,
+  // the speed reads and the copied incidents (some kept from the pages above); Uptime the session and its one query;
+  // Agents the session, the accounts, the line and `accountFacts`' one query. Speed and Deploys are the sidebar and the
+  // session, reading only kept answers; Errors adds Sentry's errors and whether the console may file one.
+  "/health.json": 8,
+  "/health/uptime.json": 2,
+  "/health/agents.json": 4,
+  "/health/speed": 26,
+  "/health/errors": 28,
+  "/health/deploys": 26,
 };
 
 describe("the meter", () => {
@@ -314,7 +334,7 @@ describe("every answer carries its timing", () => {
   it("on a page, a piece of JSON, the agent door and a refusal, as numbers and fixed names only", async () => {
     const { browser, running } = await console_();
     const answers = [
-      await browser.get("/issues"),
+      await browser.get("/settings"),
       await browser.get("/find.json?q=Issue"),
       await browser.get("/agent/mcp"),
       await browser.get("/nowhere"),
@@ -333,10 +353,10 @@ describe("every answer carries its timing", () => {
 
   it("on the request's log line, with no cookie, token or query string", async () => {
     const { browser, running } = await console_();
-    await browser.get("/issues?q=sk-" + "a".repeat(30));
+    await browser.get("/roadmap/issues.json?q=sk-" + "a".repeat(30));
     const line = running.logs
       .map((one) => JSON.parse(one) as Record<string, unknown>)
-      .find((one) => one.event === "request" && one.path === "/issues");
+      .find((one) => one.event === "request" && one.path === "/roadmap/issues.json");
     expect(line).toMatchObject({
       method: "GET",
       status: 200,
@@ -351,7 +371,7 @@ describe("every answer carries its timing", () => {
 
   it("says a page fetched again by an open tab is a refetch, not a click", async () => {
     const { browser, running } = await console_();
-    await fetch(running.origin + "/issues", {
+    await fetch(running.origin + "/settings", {
       headers: {
         Cookie: [...browser.cookies]
           .map(([name, value]) => `${name}=${value}`)
@@ -361,7 +381,7 @@ describe("every answer carries its timing", () => {
     });
     const line = running.logs
       .map((one) => JSON.parse(one) as Record<string, unknown>)
-      .find((one) => one.event === "request" && one.path === "/issues");
+      .find((one) => one.event === "request" && one.path === "/settings");
     expect(line?.live).toBe(true);
   });
 });
@@ -382,7 +402,7 @@ describe("queries per page", () => {
       (
         await metered(async (meter) => {
           await readSidebar(
-            { db: meteredDb(db), cards, hub: false },
+            { db: meteredDb(db), cards },
             personFor({ allowlist: [OWNER, STRANGER] } as never, {
               githubId: account.id,
               login: account.login,
@@ -395,9 +415,10 @@ describe("queries per page", () => {
     const sidebar = await sidebarQueries(OWNER);
     const counts: Record<string, number> = {};
     for (const path of PAGES) {
-      // The first load warms what is kept a while (the comments, GitHub's grant); the second is a click.
-      await browser.get(path);
-      const response = await browser.get(path);
+      // The first load warms what is kept a while (the comments, GitHub's grant); the second is a click. A JSON read's
+      // second load is its kept answer (server.ts `keptJson`), so its first is the one counted.
+      const first = await browser.get(path);
+      const response = path.endsWith(".json") ? first : await browser.get(path);
       expect(response.status).toBe(200);
       const { queries } = timingOf(response);
       const bytes = (await response.arrayBuffer()).byteLength;
@@ -424,22 +445,69 @@ describe("queries per page", () => {
   });
 });
 
-describe("queries on the Hub's own page, with the Hub on", () => {
-  // The Hub is off for now (#7172), so its page is measured with it on: what it had when it went dark, kept from growing unseen.
-  // 32 was: the channel as it replaced the old landing (#6948); one for whether the reader's next message would follow
-  // Claude's answer (#7024 part 2, hub.ts `followsAnswer`); the sidebar's Hub number (#7076, hub.ts `unreadForYou`) and
-  // the page's own read mark (hub.ts `markRead`); the start queue's line (#7018); and the sidebar's answering mark
-  // (#7024, hub.ts `waitingAnswer`).
-  it("stays at or under 32, and every other page at most two over its Hub-off number: the sidebar's two reads", async () => {
-    const { browser } = await console_(OWNER, undefined, { hub: true });
-    const queries = async (path: string) => {
+/**
+ * The most database calls a second load may make with nothing announced between (#7177): what is kept (fact-cache.ts)
+ * answers the rest. Every page still reads the session and the connected accounts' names for their marks (marks.ts).
+ * Health's Overview is a JSON read since #7183 (server.ts `keptJson`): a second load with nothing announced is its kept
+ * answer, so it reads the session alone. Its fresh round trip and session count are read when the answer is made again.
+ */
+const WARM_MOST = { "/inbox.json": 1, "/roadmap.json": 1, "/issues/1": 4, "/health.json": 1 } as const;
+
+describe("what #7177 changed", () => {
+  it("answers a second load from what is kept, and reads again once something it shows is announced", async () => {
+    const live = createLive();
+    const { browser, running } = await console_(OWNER, undefined, { keptMs: 60_000, savedState: true, live });
+    // A first load: the saved state's refresh at boot runs behind it, and its rows are read only once it has landed.
+    await browser.get("/inbox");
+    const counts: Record<string, { cold: number; warm: number }> = {};
+    for (const path of Object.keys(WARM_MOST) as (keyof typeof WARM_MOST)[]) {
+      // The first load warms what is kept beyond these reads (the comments, GitHub's grant); a change then makes the next one cold.
       await browser.get(path);
-      const response = await browser.get(path);
-      expect([path, response.status]).toEqual([path, 200]);
-      return timingOf(response).queries;
-    };
-    expect(await queries("/hub/dev")).toBeLessThanOrEqual(32);
-    for (const path of PAGES) expect(await queries(path), path).toBeLessThanOrEqual(QUERIES_MOST[path] + 2);
+      announce(live, ["issues"]);
+      const cold = timingOf(await browser.get(path)).queries;
+      const warm = timingOf(await browser.get(path)).queries;
+      counts[path] = { cold, warm };
+      expect(warm, path).toBeLessThanOrEqual(WARM_MOST[path]);
+      expect(warm, path).toBeLessThan(cold);
+    }
+    // `QUERY_TABLE=<file>` writes the counts a pull request quotes, as above. Read by hand, never by a build.
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    const table = process.env["QUERY_TABLE"];
+    if (table) writeFileSync(`${table}.warm`, JSON.stringify(counts, null, 2) + "\n");
+    expect(running.logs.filter((line) => line.includes("saved_state_failed"))).toEqual([]);
+  });
+
+  it("drops an item page's kept reads when a change names it, and keeps them for one that names another", async () => {
+    const live = createLive();
+    const { browser } = await console_(OWNER, undefined, { keptMs: 60_000, live });
+    const queries = async () => timingOf(await browser.get("/issues/1")).queries;
+    await queries();
+    const warm = await queries();
+    // Health is an area neither the page nor its sidebar drops on: only the issue it names counts.
+    announce(live, ["health"], 2);
+    expect(await queries()).toBe(warm);
+    announce(live, ["health"], 1);
+    expect(await queries()).toBeGreaterThan(warm);
+  });
+
+  it("writes the saved state when a change is announced, so the Roadmap's Stuck tile follows a pull request going green", async () => {
+    const live = createLive();
+    const { browser, db, running } = await console_(OWNER, undefined, { savedState: true, live });
+    // A red pull request of the team's, with nobody on it: stuck.
+    await storeItems(db, [issue(40, { title: "Red", body: "Fixes #2", pull_request: {}, user: { login: OWNER.login } })], NOON);
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+        "values (40, $1, 'claude/red', 'main', 1, 1, 1, true, 'unstable', false, 30, 29, 1, 0, '[\"lint\"]'::jsonb, 'none', false, $2, $2)",
+      ["a".repeat(40), NOON],
+    );
+    const stuck = async () => ((await (await browser.get("/roadmap.json")).json()) as RoadmapData).tiles.stuck.value;
+    announce(live, ["pulls"]);
+    await expect.poll(stuck).toBe(1);
+    await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 40");
+    announce(live, ["pulls"]);
+    // Through the server's own wiring (onAnnounce): without it the saved rows would go on saying stuck.
+    await expect.poll(stuck).toBe(0);
+    expect(running.logs.filter((line) => line.includes("saved_state_failed"))).toEqual([]);
   });
 });
 
@@ -447,7 +515,7 @@ describe("what #6947 changed", () => {
   it("keeps a person's sidebar between pages, and reads it again once something it shows is announced", async () => {
     const live = createLive();
     const { browser } = await console_(OWNER, undefined, {
-      sidebarKeptMs: 60_000,
+      keptMs: 60_000,
       live,
     });
     const queries = async () => timingOf(await browser.get("/agents")).queries;
@@ -518,17 +586,18 @@ describe("what #6947 changed", () => {
       github: { health: () => new Promise(() => {}) } as unknown as Github,
     });
     const started = performance.now();
-    const response = await browser.get("/health");
+    // Overview's read (#7183) waits on GitHub no longer than the Hub did.
+    const response = await browser.get("/health.json");
     expect(response.status).toBe(200);
     expect(performance.now() - started).toBeLessThan(2_500);
-    const html = await response.text();
+    const html = await (await browser.get("/health/speed")).text();
     expect(html).toContain("One database round trip");
     // The pages a signed-in person loaded are in its table; a stranger's are not.
     await fetch(running.origin + "/strangers-words");
-    const again = await (await browser.get("/health")).text();
-    expect(again).toMatch(/\/health<\/span><span class="mu sm va num">[\d.]+ ms median/);
+    const again = await (await browser.get("/health/speed")).text();
+    expect(again).toMatch(/\/health\/speed<\/span><span class="mu sm va num">[\d.]+ ms median/);
     // Each page row carries its split as data for the bars to draw, not as words.
-    expect(again).toMatch(/<div class="r d" data-waves="\d+" data-db-wall-ms="[\d.]+" data-other-ms="[\d.]+"><span class="lb mono el">\/health</);
+    expect(again).toMatch(/<div class="r d" data-waves="\d+" data-db-wall-ms="[\d.]+" data-other-ms="[\d.]+"><span class="lb mono el">\/health\/speed</);
     expect(again).not.toContain("strangers-words");
     expect(html).toMatch(/Speed/);
   });
@@ -539,7 +608,7 @@ describe("what #6947 changed", () => {
     running = await start({ db, now: () => NOON, timings: createTimings({ loop: () => ({ p99Ms: 2.5, maxMs: 40 }) }) });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const html = await (await browser.get("/health")).text();
+    const html = await (await browser.get("/health/speed")).text();
     expect(html).toMatch(/<div class="r( d)?" data-loop-p99-ms="2.5" data-loop-max-ms="40">/);
   });
 
@@ -552,17 +621,17 @@ describe("what #6947 changed", () => {
     await browser.signIn(OWNER);
     const seen = async () => new Date((await db.query<{ last_seen_at: Date }>("select last_seen_at from console.sessions")).rows[0]?.last_seen_at as Date).getTime();
     clock = new Date(NOON.getTime() + 30_000);
-    const within = timingOf(await browser.get("/issues"));
+    const within = timingOf(await browser.get("/settings"));
     expect(await seen()).toBe(NOON.getTime());
     expect(within.queries).toBeGreaterThan(0);
     expect(Number(/(\d+) waves/.exec(within.header)?.[1])).toBeGreaterThan(0);
     clock = new Date(NOON.getTime() + 61_000);
-    const after = timingOf(await browser.get("/issues"));
+    const after = timingOf(await browser.get("/settings"));
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(await seen()).toBe(clock.getTime());
     // The write went out on its own: the page counted the same queries as a next one that makes no write.
     clock = new Date(NOON.getTime() + 62_000);
-    const steady = timingOf(await browser.get("/issues"));
+    const steady = timingOf(await browser.get("/settings"));
     expect(await seen()).toBe(NOON.getTime() + 61_000);
     expect(after.queries).toBe(steady.queries);
   });

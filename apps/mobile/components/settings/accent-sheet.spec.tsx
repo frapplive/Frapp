@@ -12,7 +12,12 @@ vi.mock("@gorhom/bottom-sheet", () => ({
 const state = vi.hoisted(() => ({
   save: (() => Promise.resolve()) as (body: unknown) => Promise<unknown>,
   chapter: undefined as
-    | { name: string; accent_color: string; branding: Record<string, unknown> }
+    | {
+        name: string;
+        org_name?: string | null;
+        accent_color: string;
+        branding: Record<string, unknown>;
+      }
     | undefined,
 }));
 
@@ -36,6 +41,7 @@ import { DEFAULT_CHAPTER_ACCENT } from "@repo/hooks/chapter-identity";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 import { AccentPicker } from "@/components/chapter/accent-picker";
+import { orgColorsFor } from "@repo/org-archetypes";
 import { SheetPrimaryButton } from "@/components/sheet-scaffold";
 import { AccentSheet, storedAccentOf } from "./accent-sheet";
 
@@ -88,6 +94,31 @@ describe("AccentSheet", () => {
     expect(screenText(tree)).toContain(
       "Changes the color for everyone in the chapter.",
     );
+    act(() => tree.unmount());
+  });
+
+  it("offers the organization's colors to a chapter renamed since (#3372)", () => {
+    // Created from the directory as Phi Gamma Delta, renamed since: its own
+    // name matches no organization, the directory's name does.
+    state.chapter = {
+      name: "FIJI at RPI",
+      org_name: "Phi Gamma Delta",
+      accent_color: "#4F2683",
+      branding: {},
+    };
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <FrappThemeProvider>
+          <AccentSheet />
+        </FrappThemeProvider>,
+      );
+    });
+
+    expect(tree.root.findByType(AccentPicker).props.orgColors).toEqual(
+      orgColorsFor("Phi Gamma Delta"),
+    );
+    expect(orgColorsFor("Phi Gamma Delta").length).toBeGreaterThan(0);
     act(() => tree.unmount());
   });
 });

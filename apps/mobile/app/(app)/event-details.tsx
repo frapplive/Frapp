@@ -49,6 +49,7 @@ import {
   useViewerUserId,
   useMembers,
 } from "@repo/hooks";
+import { useMeetingsOn } from "@repo/hooks/chapter-gates";
 import { attendanceNamesFrom } from "@repo/hooks/attendance-targets";
 import {
   ExcuseReviewSection,
@@ -103,7 +104,7 @@ import { ListPanel } from "@/components/list-section";
 import { EventMinutesRow } from "@/components/minutes/event-minutes-row";
 import { EventMeetingLists } from "@/components/events/event-agenda";
 import { EventFormGlyph } from "@/components/events/event-form-rows";
-import { useMeetingsOn, useNotesLabel } from "@/lib/minutes/meetings-on";
+import { useNotesLabel } from "@/lib/minutes/meetings-on";
 import {
   ScrollRevealProvider,
   useScrollReveal,

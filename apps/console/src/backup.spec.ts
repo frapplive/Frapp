@@ -9,6 +9,8 @@ import { audit } from "./audit.js";
 import { backUpIfDue, backupName, bucketStore, directoryStore, exportDatabase, lastBackupAt, restoreDatabase, tablesBackedUp } from "./backup.js";
 import type { Db } from "./db.js";
 import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+import type { HealthData } from "../web/routes.js";
+
 
 const open: Db[] = [];
 const directories: string[] = [];
@@ -41,10 +43,10 @@ describe("a backup", () => {
     await audit(from, "refused", null, { github_id: 4242 });
     await audit(from, "sign_out", { githubId: OWNER.id, login: "o'hara \"quoted\" \\ back\nslash" });
     const archive = await exportDatabase(from);
-    expect(archive).toMatchObject({ tables: 17, rows: 3 });
+    expect(archive).toMatchObject({ tables: 18, rows: 3 });
 
     const into = await database();
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 17, rows: 3 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 18, rows: 3 });
     expect(await auditRows(into)).toEqual(await auditRows(from));
 
     await audit(into, "after", null);
@@ -61,7 +63,7 @@ describe("a backup", () => {
     await from.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state, build_start_id) values (7, 'The plan.', $1, $2, 'Account A', 'built', $3)", [OWNER.id, OWNER.login, started[0]?.id]);
     const archive = await exportDatabase(from);
     const into = await database();
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 17, rows: 2 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 18, rows: 2 });
     const { rows } = await into.query<{ body: string; outcome: string }>("select p.body, s.outcome from console.agent_plans p join console.agent_starts s on s.id = p.build_start_id");
     expect(rows).toEqual([{ body: "The plan.", outcome: "started" }]);
   });
@@ -75,7 +77,7 @@ describe("a backup", () => {
     const into = await database();
     await into.exec("alter table console.audit_log add column source text not null default 'web'");
     await into.exec("alter table console.audit_log add column action_upper text generated always as (upper(action)) stored");
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 17, rows: 1 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 18, rows: 1 });
     const { rows } = await into.query("select action, source, action_upper from console.audit_log");
     expect(rows).toEqual([{ action: "sign_in", source: "web", action_upper: "SIGN_IN" }]);
   });
@@ -86,7 +88,7 @@ describe("a backup", () => {
     await audit(from, "sign_in", null);
     const archive = await exportDatabase(from);
     const into = await database();
-    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 17, rows: 1 });
+    expect(await restoreDatabase(into, archive.body)).toEqual({ tables: 18, rows: 1 });
   });
 
   it("refuses to build a copy of tables too large for memory, before reading a row", async () => {
@@ -110,7 +112,7 @@ describe("a backup", () => {
     const all = rows.map((row) => row.table_name).sort();
     expect(all).toContain("sessions");
     // A table added later is backed up unless it is named here, with its reason, in backup.ts.
-    const leftOut = ["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details", "agent_start_addresses", "stalls", "included_sweeps", "sentry_errors", "sentry_sync", "tool_keys", "form_once", "hub_reads", "uptime_checks", "provider_keys", "speed_windows", "speed_summaries", "speed_reads"];
+    const leftOut = ["sessions", "github_items", "github_pulls", "github_sync", "github_deliveries", "agent_tokens", "agent_sessions", "agent_calls", "agent_call_details", "agent_start_addresses", "stalls", "included_sweeps", "sentry_errors", "sentry_sync", "tool_keys", "form_once", "hub_reads", "uptime_checks", "provider_keys", "speed_windows", "speed_summaries", "speed_reads", "item_now"];
     for (const table of leftOut) expect(all).toContain(table);
     expect(await tablesBackedUp(db)).toEqual(all.filter((table) => !leftOut.includes(table)));
   });
@@ -167,7 +169,7 @@ describe("the nightly run", () => {
     expect(readdirSync(join(kept, "database"))).toEqual(["2026-12-05T00-20-00Z.ndjson.gz"]);
     expect(await lastBackupAt(db)).toBeInstanceOf(Date);
     const [row] = await auditRows(db);
-    expect(row).toMatchObject({ action: "backup", actor_login: null, detail: { object: "database/2026-12-05T00-20-00Z.ndjson.gz", tables: 17, rows: 0 } });
+    expect(row).toMatchObject({ action: "backup", actor_login: null, detail: { object: "database/2026-12-05T00-20-00Z.ndjson.gz", tables: 18, rows: 0 } });
   });
 
   it("does nothing more that day, whatever restarts, and backs up again the next", async () => {
@@ -194,7 +196,7 @@ describe("the nightly run", () => {
     expect(second).not.toBe(good);
     expect(readdirSync(join(kept, "database")).sort()).toEqual([good, second].map((name) => name.replace("database/", "")).sort());
     const into = await database();
-    expect(await restoreDatabase(into, await store.get(good))).toEqual({ tables: 17, rows: 1 });
+    expect(await restoreDatabase(into, await store.get(good))).toEqual({ tables: 18, rows: 1 });
 
     // And the same name twice is refused rather than replaced.
     await expect(store.put(good, Buffer.from("empty"))).rejects.toThrow();
@@ -214,7 +216,7 @@ describe("the nightly run", () => {
     const store = directoryStore(directory());
     const name = await backUpIfDue(db, store, MIDNIGHT);
     const into = await database();
-    expect(await restoreDatabase(into, await store.get(name as string))).toEqual({ tables: 17, rows: 1 });
+    expect(await restoreDatabase(into, await store.get(name as string))).toEqual({ tables: 18, rows: 1 });
   });
 });
 
@@ -267,11 +269,12 @@ describe("the backups bucket", () => {
 
 describe("the Health page's backup line", () => {
   const NOON = new Date("2026-12-04T17:00:00Z");
-  const textOf = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  const lineOf = (body: string) => (JSON.parse(body) as HealthData).console.lines.find((line) => line.label === "Last backup");
+  const textOf = (body: string) => `Last backup ${lineOf(body)?.value ?? ""}`;
   const health = async (r: Running) => {
     const browser = r.browser();
     await browser.signIn(OWNER);
-    return textOf(await (await browser.get("/health")).text());
+    return textOf(await (await browser.get("/health.json")).text());
   };
 
   it("says backups are off on a machine that keeps none", async () => {
@@ -284,17 +287,17 @@ describe("the Health page's backup line", () => {
     running = await start({ now: () => clock, backups: true });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const page = async () => (await browser.get("/health")).text();
+    const page = async () => (await browser.get("/health.json")).text();
     expect(textOf(await page())).toContain("Last backup None yet");
 
     await running.db.query("insert into console.audit_log (at, action) values ($1, 'backup')", [new Date("2026-12-04T05:10:00Z")]);
     let html = await page();
     expect(textOf(html)).toContain("Last backup December 4, 2026 at 12:10 AM Eastern");
-    expect(html).toMatch(/aria-label="Made"[^>]*><\/span><span class="lb">Last backup/);
+    expect(lineOf(html)).toMatchObject({ symbol: "ok", word: "Made" });
 
     clock = new Date("2026-12-06T05:00:00Z");
     await browser.signIn(OWNER);
     html = await page();
-    expect(html).toMatch(/aria-label="Late"[^>]*><\/span><span class="lb">Last backup/);
+    expect(lineOf(html)).toMatchObject({ symbol: "bad", word: "Late" });
   });
 });

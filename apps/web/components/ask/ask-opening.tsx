@@ -1,13 +1,12 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import type { AskOpeningMode, AskStarterStore } from "@repo/hooks";
+import type { AskOpeningMode } from "@repo/hooks";
 import { CornerDownRight } from "lucide-react";
 import {
   ASK_STARTER,
   askDayLine,
   askGreeting,
-  type AskStarterSeen,
   type AskSuggestion,
 } from "@repo/validation";
 import { AskQuestionBubble } from "@/components/ask/ask-answer";
@@ -142,39 +141,3 @@ export function AskOpening({
     </div>
   );
 }
-
-const STARTER_KEY_PREFIX = "frapp.web.ask-starter-seen:";
-
-/**
- * Where this browser remembers that a member has seen the first-open
- * starter, per member. When it is read and written, and what it decides, is
- * `useAskStarter` in `@repo/hooks`, shared with the phone. `localStorage`
- * itself is reached inside the `try`: with site data blocked even reading
- * the property throws.
- */
-export function askStarterStore(
-  storage: () => Pick<Storage, "getItem" | "setItem"> = () =>
-    window.localStorage,
-): AskStarterStore {
-  return {
-    read: async (userId) => {
-      try {
-        const raw = storage().getItem(STARTER_KEY_PREFIX + userId);
-        return raw === "ask" || raw === "act" ? raw : null;
-      } catch {
-        return undefined;
-      }
-    },
-    write: async (userId, seen: AskStarterSeen) => {
-      try {
-        storage().setItem(STARTER_KEY_PREFIX + userId, seen);
-        return true;
-      } catch {
-        return false;
-      }
-    },
-  };
-}
-
-/** This browser's store, one for the app. */
-export const ASK_STARTER_STORE = askStarterStore();

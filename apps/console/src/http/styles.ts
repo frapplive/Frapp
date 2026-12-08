@@ -1,8 +1,5 @@
 import { CARD_STYLES } from "./card-styles.js";
 import { CHART_STYLES } from "./charts.js";
-import { ROADMAP_STYLES } from "./roadmap-pages.js";
-import { UPTIME_STYLES } from "./uptime-pages.js";
-import { METRICS_STYLES } from "./metrics-pages.js";
 import { USAGE_STYLES } from "./usage-pages.js";
 import { PLAYBOOK_STYLES } from "./playbook-styles.js";
 import { NOTICE_STYLES, PRESS_STYLES } from "./press-styles.js";
@@ -156,10 +153,9 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .so{width:100%;border:0;background:none;text-align:left;font-weight:400}
 .so:hover{background:var(--held)}
 .so svg{color:var(--mut)}
-.wk{--cols:16px 52px minmax(0,1fr) 150px 120px 86px 110px 96px}
 .pl{--cols:16px 52px minmax(0,1fr) 120px 128px 132px 112px 120px 76px}
 .why{display:none}
-/* A Pull requests row with a "Fix conflicts" or "Fix CI" button (#7052): the row's link spans the grid and the button sits at the end of the
+/* A Pull requests row with a "Fix conflicts" or "Fix checks" button (#7052): the row's link spans the grid and the button sits at the end of the
    title's column on a wide screen, under the title on a phone. A button can't sit inside the link. */
 .tbx{display:grid;grid-template-columns:var(--cols);column-gap:14px;align-items:center;padding:0 14px;border-top:1px solid var(--line)}
 .grp .tbx:first-child{border-top:0}
@@ -178,8 +174,10 @@ a.chip,button.chip{background:none;cursor:pointer}
 a.chip:hover,button.chip:hover{color:#f5f5f5;border-color:rgba(255,255,255,.4)}
 a.chip.on,button.chip.on{background:var(--acc-bg)}
 a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
+.chip.press{gap:6px;min-width:0;max-width:320px;padding-left:6px}
+.chip.press .el{min-width:0}
+.tbx .chip.press{max-width:168px}
 a.chip.on{gap:6px}
-.iv .chip{gap:6px}.iv .n{font-weight:400;opacity:.75}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
 .btn.gh{background:transparent;color:#f5f5f5;border-color:rgba(255,255,255,.26)}
 .btn.sm{height:32px;padding:0 14px;font-size:13.5px}
@@ -246,80 +244,6 @@ details[open]>summary .cv{transform:rotate(90deg)}
 .cm{display:flex;gap:10px;padding:12px 14px;border-top:1px solid var(--line);align-items:flex-start}
 .cm:first-child{border-top:0}
 .by{display:flex;align-items:baseline;gap:4px 8px;margin-bottom:4px;flex-wrap:wrap}
-.hb-tx{margin:0;font-size:14px;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere}
-/* The Hub is its channel (#6948): the log fills the pane and scrolls inside it, the composer is pinned under it. */
-.pane:has(.chat){height:calc(100dvh - 24px);min-height:0}
-.col:has(>.chat){min-height:0;gap:0;padding-bottom:14px}
-.chat{display:flex;flex-direction:column;flex:1;min-height:0}
-.chat-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;padding:4px 0 10px}
-.chat-log>:first-child{margin-top:auto}
-.hb-none{margin:auto;font-size:13.5px}
-.dd{display:flex;align-items:center;gap:12px;margin:14px 0 4px;font-size:12px;font-weight:600;color:var(--mut2)}
-.dd:before,.dd:after{content:"";flex:1;border-top:1px solid var(--line)}
-.hg{display:flex;gap:10px;align-items:flex-start;padding:5px 4px}
-.hg .by{margin-bottom:0}
-.ml{display:flex;align-items:baseline;gap:10px;min-width:0}
-.ml .hb-tx{flex:1;min-width:0}
-.tm{flex:none;font-size:11.5px;color:var(--mut2);font-variant-numeric:tabular-nums}
-.by .tm{margin-left:auto}
-.hb-rp{display:flex;gap:8px;align-items:flex-start;margin:4px 0 2px;padding:4px 0 4px 10px;border-left:2px solid var(--line2)}
-.hb-rp .by{margin-bottom:0;font-size:13px}
-.hb-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:2px;font-size:12.5px;color:var(--mut2)}
-.hb-fail{color:var(--bad)}
-.pend .ml{opacity:.5}
-.fail .ml{opacity:.7}
-.mn{color:var(--acc);background:var(--acc-bg);border-radius:4px}
-.hb-tx .mn{padding:0 2px;font-weight:600}
-/* A #number inside a sentence is small, on the text's own line (#7024); one alone on its line is a row with its title. */
-.ref{white-space:nowrap;font-weight:600;color:inherit;text-decoration:none}
-.ref:hover{color:var(--acc)}
-.ref .s{display:inline-grid;width:12px;height:12px;margin:-2px 3px 0 0;vertical-align:middle}
-.ref .mono{font-size:13px}
-.ref-row{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;padding:2px 0;font-size:13.5px;color:inherit;text-decoration:none}
-.ref-row:hover .mono{color:var(--acc)}
-.ref-row .mono{flex:none;font-weight:600}
-.ref-row .el{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut)}
-.tx{flex:1;min-width:0}
-.more>summary,.hb-dt>summary{cursor:pointer;width:max-content;font-size:12.5px;font-weight:600;color:var(--acc)}
-.more[open]>summary{display:none}
-.hb-nd{margin-top:8px}
-.hb-lb{font-size:12px;font-weight:600;color:var(--mut2)}
-.hb-nd ul{margin:2px 0 0;padding-left:18px;font-size:14px;line-height:20px}
-.hb-dt{margin-top:8px;font-size:13px;line-height:19px;color:var(--mut)}
-.hb-dt>summary{color:var(--mut2)}
-.hb-dt>summary:before{content:"";display:inline-block;width:0;height:0;margin-right:6px;vertical-align:1px;border:4px solid transparent;border-left:5px solid currentColor;border-right-width:0}
-.hb-dt[open]>summary:before{transform:rotate(90deg)}
-.hb-dt[open]>summary{margin-bottom:4px}
-.hb-dt .hb-tx{font-size:13px;line-height:19px}
-.hb-dt .hb-tx+.hb-tx,.hb-dt ul+.hb-tx,.hb-dt ol+.hb-tx{margin-top:6px}
-.hb-dt ul,.hb-dt ol{margin:4px 0;padding-left:18px}
-.hb-dt li>.ref-row{font-size:13px}
-.hb-dt li:has(>.ref-row:only-child){list-style:none;margin-left:-18px}
-.clk{font-variant-numeric:tabular-nums}
-.lk{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--acc);cursor:pointer}
-.inl{display:inline}
-.hb-nx{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-top:8px}
-.nx{display:flex;flex-direction:column;gap:6px;min-width:0;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-.nx-tx{margin:0;font-size:13px;line-height:19px;color:var(--mut);overflow-wrap:anywhere}
-.nx-go{display:flex;align-items:center;gap:12px;margin-top:auto;font-size:13px}
-.cmp-to{display:flex;align-items:center;gap:6px;width:max-content;margin:0 0 6px 4px;font-size:12.5px;font-weight:600;color:var(--acc)}
-.cmp-to[hidden]{display:none}
-.hb-why{margin:0 0 6px;padding:0 4px;font-size:12.5px}
-.cmp{flex:none;position:relative}
-.cmp-box{position:relative;display:flex;align-items:flex-end;gap:8px;padding:6px 6px 6px 12px;border:1px solid var(--line2);border-radius:14px;background:var(--card)}
-.cmp-box:focus-within{border-color:var(--acc-bd)}
-.cmp-in,.cmp-hl{font:inherit;font-size:14px;line-height:20px;letter-spacing:normal;padding:6px 0;margin:0;border:0;white-space:pre-wrap;overflow-wrap:anywhere}
-.cmp-in{flex:1;min-width:0;height:32px;max-height:140px;resize:none;overflow-y:hidden;background:transparent;color:#f5f5f5;outline:none;position:relative;z-index:1}
-.cmp-in::placeholder{color:var(--mut2)}
-.cmp-hl{position:absolute;left:12px;right:46px;top:6px;bottom:6px;overflow:hidden;color:#f5f5f5;pointer-events:none}
-.cmp-box.hl .cmp-in{color:transparent;caret-color:#f5f5f5}
-.cmp-hl mark{color:var(--acc);background:var(--acc-bg);border-radius:3px}
-.cmp-go{flex:none;display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:10px;background:var(--acc-solid);color:#0b0a0d;cursor:pointer}
-.cmp-go svg{width:16px;height:16px;stroke-width:2.4}
-.cmp-menu{position:absolute;left:0;right:0;bottom:calc(100% + 6px);max-height:280px;overflow:auto;padding:4px;background:var(--float);border:1px solid var(--line2);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.5);z-index:5}
-.cmp-opt{display:flex;align-items:center;gap:8px;min-width:0;height:34px;padding:0 10px;border-radius:8px;font-size:13.5px;cursor:pointer}
-.cmp-opt.on{background:var(--held)}
-.hb-st>span:nth-child(2){flex:1;min-width:0}
 .fin>summary:hover{background:var(--held)}
 
 dialog{color:inherit}
@@ -450,8 +374,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .pl .x-on{display:none}
 }
 @media (max-width:1180px){
-  .wk{--cols:16px 52px minmax(0,1fr) 120px 96px}
-  .wk .x-epic,.wk .x-pr,.wk .x-ask{display:none}
   .pl{--cols:16px 52px minmax(0,1fr) 128px 132px 76px}
   .pl .x-on,.pl .x-ch,.pl .x-ask{display:none}
   .g21{grid-template-columns:minmax(0,1fr)}
@@ -493,14 +415,15 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .stp li:has(.on){flex:3}
   .stp a:not(.on) .el{display:none}
   .col{padding:2px 12px 16px}
-  .wk,.pl{--cols:16px 52px minmax(0,1fr)}
-  .wk .x-on,.wk .x-when,.pl .x-ck,.pl .x-rv,.pl .x-when{display:none}
+  .pl{--cols:16px 52px minmax(0,1fr)}
+  .pl .x-ck,.pl .x-rv,.pl .x-when{display:none}
   .pl .tb:not(.th){padding-top:6px;padding-bottom:6px}
   .pl .ttl{flex-direction:column;align-items:flex-start;gap:0}
   .pl .ttl>*{max-width:100%}
   .pl .why{display:block}
   .tbx>.ra{grid-row:2;justify-self:start;padding-bottom:10px}
   .tbx .ttl{padding-right:0}
+  .tbx .chip.press{max-width:100%}
   .pl .tt.el{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .sd .acts{padding:0;flex:1 1 100%;order:1}
   .sd .acts .fx{display:block}
@@ -525,12 +448,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .ac .bx{flex:1 1 calc(100% - 40px)}
   .ac .bx+.s,.ac .bx+.ubar+.s{margin-left:auto}
   .ac>.ra{flex:1 1 100%;flex-wrap:wrap;row-gap:6px;margin-left:28px}
-  /* On a phone the page itself scrolls, and the Hub's composer is pinned to the bottom, above the home bar and the keyboard. */
-  .pane:has(.chat){height:auto}
-  .chat-log{overflow:visible}
-  .cmp{position:sticky;bottom:var(--kb,0px);z-index:2;background:var(--pane);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
-  .cmp-in,.cmp-hl{font-size:16px}
-  .cmp-hl{top:6px;bottom:6px}
   .lg .x-sym{display:block}
   .tl{--cols:minmax(0,1fr) 60px 40px}
   .tl .x-what{display:none}
@@ -540,4 +457,4 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 }
 `;
 
-export const STYLES = BASE + ROADMAP_STYLES + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + UPTIME_STYLES + METRICS_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
+export const STYLES = BASE + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";

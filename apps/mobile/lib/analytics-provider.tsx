@@ -20,6 +20,7 @@ import {
   createRouteViewRecorder,
   namedAnalyticsEventBody,
 } from "@repo/observability/identified-posthog";
+import { isFirebaseTestLab } from "./test-lab";
 
 /**
  * Expo `track` for named product events. Posts `POST /v1/analytics/events`
@@ -41,6 +42,9 @@ import {
  * Each visit to a route is recorded once as a `$screen` named by its route
  * template (#3382), from the same gate, so an opted-out chapter sends none.
  * App lifecycle events are gated in `before_send` (`lib/posthog/config.ts`).
+ *
+ * A Firebase Test Lab device (Google Play's pre-launch robot) posts nothing,
+ * as it builds no PostHog client (`lib/posthog/client.ts`, #6384).
  */
 type TrackFn = (name: string, properties?: AnalyticsProperties) => void;
 
@@ -75,7 +79,7 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
 
   const track = useCallback<TrackFn>(
     (name, properties) => {
-      if (optedOut) return;
+      if (optedOut || isFirebaseTestLab()) return;
       const body = namedAnalyticsEventBody({
         name,
         app: "mobile",

@@ -12,7 +12,6 @@ import { memberLabel } from "@repo/hooks/display-names";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   MEETING_COPY,
-  MEETING_LIST_COPY,
   MINUTES_PREVIEW,
   MINUTES_READ_COPY,
   meetingDueLabel,
@@ -33,6 +32,7 @@ import {
   type MeetingSectionKey,
   type MinutesJump,
   type MinutesNoteLine,
+  minutesAttendeeGroups,
 } from "@repo/validation";
 import { CheckGlyph, DisclosureGlyph } from "@/components/control-glyphs";
 import { eyebrowStyle } from "@/components/eyebrow";
@@ -100,7 +100,7 @@ export function MinutesBody({
   const styles = createStyles(tokens);
   const sections = minutesReadSections(meeting.sections, content);
   const attendance =
-    attendeeGroups(meeting).length > 0 ||
+    minutesAttendeeGroups(meeting.attendees).length > 0 ||
     meeting.sections.includes("attendees");
 
   if (sections.length === 0 && !attendance) {
@@ -189,16 +189,6 @@ export function MinutesJumpBar({
   );
 }
 
-function attendeeGroups(meeting: MeetingMinutes) {
-  const attendees = meeting.attendees;
-  if (!attendees) return [];
-  return [
-    { label: MEETING_LIST_COPY.present, ids: attendees.present },
-    { label: MEETING_LIST_COPY.late, ids: attendees.late },
-    { label: MEETING_LIST_COPY.excused, ids: attendees.excused },
-  ].filter((group) => group.ids.length > 0);
-}
-
 function Attendees({
   meeting,
   nameFor,
@@ -208,7 +198,7 @@ function Attendees({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
-  const groups = attendeeGroups(meeting);
+  const groups = minutesAttendeeGroups(meeting.attendees);
   if (groups.length === 0) {
     return (
       <Text style={styles.quiet}>

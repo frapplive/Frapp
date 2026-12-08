@@ -3,17 +3,6 @@ import { useCurrentChapter } from "@repo/hooks";
 import { isModuleEnabled } from "@repo/validation";
 
 /**
- * Whether the chapter keeps minutes in Frapp, once the chapter has loaded
- * (`spec/behavior/meetings.md`). False while it loads, and false while the
- * chapter has `meetings` switched off: then no minutes row, screen or entry is
- * drawn anywhere on the phone.
- */
-export function useMeetingsOn(): boolean {
-  const chapter = useCurrentChapter().data;
-  return !!chapter && isModuleEnabled(chapter.enabled_modules, "meetings");
-}
-
-/**
  * What an event's `notes` are called (#4934): Notes while the meetings module
  * keeps the minutes as their own record, Meeting minutes while it is off, as
  * web's sheet names them (`spec/behavior/meetings.md` § Where minutes live).

@@ -4,6 +4,7 @@ import {
   TaskPhoto,
   TaskGroup,
   TaskGroupCopyState,
+  TaskReadDetails,
   TaskSeries,
   TaskStatus,
   TaskSubtask,
@@ -101,6 +102,14 @@ export interface ITaskRepository {
     since: { dueFrom: string; createdFrom: string },
   ): Promise<Task[]>;
   create(data: Partial<Task>): Promise<Task>;
+  /**
+   * The task the create carrying this idempotency key made in the chapter,
+   * or null (#3984).
+   */
+  findByClientMessageId(
+    chapterId: string,
+    clientMessageId: string,
+  ): Promise<Task | null>;
   update(id: string, chapterId: string, data: Partial<Task>): Promise<Task>;
   /**
    * Set who follows every copy of a group task (#5473), confirmed ones too,
@@ -198,6 +207,16 @@ export interface ITaskRepository {
     chapterId: string,
     groupIds: string[],
   ): Promise<TaskGroupCopyState[]>;
+  /**
+   * The subtasks, photos, series, groups and their copies, claimed-from
+   * open tasks, newest requests for more time and follower names of these
+   * tasks, in one request (`task_read_details`, #5746). Ids outside the
+   * chapter read nothing.
+   */
+  readTaskDetails(
+    chapterId: string,
+    taskIds: string[],
+  ): Promise<TaskReadDetails>;
   /**
    * Every task list Activity draws for this member, in one request
    * (`activity_task_reads`, #6061). `canManage` is the caller's
@@ -349,6 +368,8 @@ export interface CreateTaskSeriesInput {
   attachments: FrappLink[];
   /** A fixed deadline on every copy (#6096). */
   fixed_deadline?: boolean;
+  /** The create's idempotency key, kept on the first copy only (#3984). */
+  client_message_id?: string | null;
 }
 
 /** What {@link ITaskRepository.createGroup} writes (#4295 step 3). */

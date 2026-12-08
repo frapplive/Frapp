@@ -91,7 +91,7 @@ import {
   useReorderCategories,
   useReorderChannels,
   useImportantMessages,
-  useChatCatchUpAvailable,
+  useAiSurfaces,
   gifToSend,
   useGifAvailability,
   useSetMessageReminder,
@@ -185,6 +185,7 @@ import {
 import { readLastChannel, writeLastChannel } from "@/lib/chat/last-channel";
 import type { ChatView } from "@/lib/chat/chat-links";
 import { useToast } from "@/lib/hooks/use-toast";
+import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { useChapterModuleGateState } from "@/lib/hooks/use-chapter-module-gate";
 import { useChapterVocabulary } from "@/lib/hooks/use-chapter-vocabulary";
 import { vocab } from "@repo/org-archetypes";
@@ -3474,11 +3475,12 @@ export function ChatShell({
   );
 
   // Catch me up (#3946). Offered only where the server, the president's two
-  // switches and the member's `ai:use` all allow it, and only on a channel a
+  // switches and the member's `ai:use` all allow it (`useAiSurfaces`, the
+  // same answer the phone reads; never in a council), and only on a channel a
   // summary may read: never a DM, a group DM or the audit log. Not while an
   // officer views the chapter as a role: a summary is a POST, which the
   // preview refuses (#4504).
-  const catchUpAvailable = useChatCatchUpAvailable();
+  const catchUpAvailable = useAiSurfaces({ council: useIsCouncil() }).catchUp;
   const previewingRole = useIsRolePreviewActive();
   const canCatchUpHere =
     catchUpAvailable &&
