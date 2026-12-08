@@ -478,7 +478,7 @@ describe("the button on the pages", () => {
     await limit(new Date(NOON.getTime() + 6 * 3_600_000));
     const first = await press();
     expect(first).toMatchObject({ already: false, press: { symbol: "wt", open: true } });
-    expect("press" in first && first.press?.words).toMatch(/^In line: Waiting for a free slot, number 1 in line\. · Every Claude account that can be started is at its usage limit/);
+    expect("press" in first && first.press?.words).toMatch(/^In line: Waiting for an account with room\. · Every Claude account that can be started is at its usage limit/);
     expect((await chip())?.words).toBe("press" in first ? first.press?.words : "");
     // A second press is handed the same row: no second row, and no agent.
     expect(await press()).toMatchObject({ already: true, press: { words: "press" in first ? first.press?.words : "" } });

@@ -61,6 +61,8 @@ const placedFields = (placed: Placed, caller: { githubId: number }) =>
 
 /** What a waiting start's `next` says. */
 const WAITING_NEXT = "It waits in the start queue and starts on its own when a slot frees; queue_list shows its place. Send nothing again.";
+/** A fix's: it never waits for a slot (#7417), only for an account with room, which `why` names. */
+const FIX_WAITING_NEXT = "A fix never waits for a slot: it waits only until an account has room (\"why\" says what is full), then starts on its own. Send nothing again.";
 /** The same for a row that waits after an issue still open (#7353): it has no place until that is done. */
 const AFTER_NEXT = "It waits in the start queue until the issue it waits after is closed or a pull request closing it merged, then for a free slot; it starts on its own. Send nothing again.";
 /** The same for a press whose row was in line before this call (a build's since #7187, any press since #7182): nothing new was queued. */
@@ -337,7 +339,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         job,
         doing: FIX_LABEL[job],
         may_queue: mayQueue,
-        next: placed.state === "waiting" ? waitingNext(placed) : placed.already ? RUNNING_NEXT : "The agent checks in on the pull request, pushes the fix and stops. Its row reads Fixing until it pushes.",
+        next: placed.state === "waiting" ? (placed.already ? ALREADY_NEXT : FIX_WAITING_NEXT) : placed.already ? RUNNING_NEXT : "The agent checks in on the pull request, pushes the fix and stops. Its row reads Fixing until it pushes.",
       };
     },
   }),

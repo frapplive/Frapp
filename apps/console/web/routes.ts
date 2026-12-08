@@ -62,7 +62,7 @@ export const QUEUE_PATH = "/queue";
 
 /** `GET /queue.json`: the starts that hold a slot, and the line under them. Every word a tile or a row says comes from the server. */
 export interface QueueData {
-  /** How many agents run at once: the Settings page's "At a time". One tile per slot. */
+  /** How many agents run at once: the Settings page's "At a time". One tile per slot, and a tile more for each fix running past it (#7417). */
   atATime: number;
   /** True for the owner, who alone reorders the line. */
   owner: boolean;

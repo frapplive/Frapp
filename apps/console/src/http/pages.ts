@@ -457,7 +457,7 @@ function queueSettingsSection(session: Session, atATime: number, owner: boolean)
   const field =
     `<div class="fd"><label class="lbl" for="at_a_time">At a time</label>` +
     `<span class="fld"><input id="at_a_time" name="at_a_time" type="number" inputmode="numeric" min="${AT_A_TIME_LEAST}" max="${AT_A_TIME_MOST}" step="1" required value="${atATime}"${owner ? "" : " disabled"}></span>` +
-    `<p class="note">How many agents run at once across every account. Every other start waits in line and starts on its own when one finishes. The hour's limit of each account still applies.</p></div>`;
+    `<p class="note">How many plans, builds, answers and investigations run at once across every account. Every other one waits in line and starts on its own when one finishes. A fix (Fix conflicts, Fix checks) never waits for a slot, since what is stacked on its pull request waits on it. The hour's limit of each account still applies.</p></div>`;
   const inner = owner
     ? post(session, QUEUE_SETTINGS_PATH, `<div class="dbd">${field}</div><div class="ft"><span class="fx"></span><button class="btn" type="submit">Save</button></div>`, " data-once")
     : `<div class="dbd">${field}<p class="note">Only the owner changes this.</p></div>`;

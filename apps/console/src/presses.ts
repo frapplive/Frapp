@@ -90,7 +90,7 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
     const account = start ? known.find((one) => one.githubId === Number(start.account_github_id) && one.label === start.account_label) : undefined;
     const facts: PressFacts = {
       row: row
-        ? { id: Number(row.id), state: row.state, place: num(row.place), after: row.after_issue, afterMet: row.after_met !== false, afterPull: num(row.after_pull), reason: row.reason, requeuedFrom: num(row.requeued_from) }
+        ? { id: Number(row.id), kind: row.kind, state: row.state, place: num(row.place), after: row.after_issue, afterMet: row.after_met !== false, afterPull: num(row.after_pull), reason: row.reason, requeuedFrom: num(row.requeued_from) }
         : null,
       start: start
         ? {

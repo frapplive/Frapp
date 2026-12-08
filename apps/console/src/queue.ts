@@ -6,7 +6,8 @@
  * Every start a person or an agent asks for (a plan, a build, a fix, an
  * investigation, a Hub answer) is a row in `console.agent_queue`. The runner
  * (`runOnce`) starts the top row whenever fewer agents are running than the
- * "At a time" setting allows (settings.ts), and it runs every minute, after
+ * "At a time" setting allows (settings.ts); a fix starts even past it (#7417),
+ * and counts as running. It runs every minute, after
  * every change to an agent or a pull request, and straight after a row is
  * added, so a start with a free slot goes at once as before.
  *
