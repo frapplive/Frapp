@@ -222,9 +222,9 @@ interface Browser {
 }
 
 export async function start(
-  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"]; sentrySource?: AppOptions["sentrySource"]; connectionKey?: AppOptions["connectionKey"]; connectionsChanged?: AppOptions["connectionsChanged"]; fetchFor?: (url: URL, init?: RequestInit) => Response | null; sidebarKeptMs?: number; github?: AppOptions["github"]; timings?: AppOptions["timings"]; web?: AppOptions["web"] } = {},
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"]; sentrySource?: AppOptions["sentrySource"]; connectionKey?: AppOptions["connectionKey"]; connectionsChanged?: AppOptions["connectionsChanged"]; fetchFor?: (url: URL, init?: RequestInit) => Response | null; keptMs?: number; savedState?: boolean; github?: AppOptions["github"]; timings?: AppOptions["timings"]; web?: AppOptions["web"] } = {},
 ): Promise<Running> {
-  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, sentrySource, connectionKey, connectionsChanged, fetchFor, sidebarKeptMs = 0, github, timings, web = WEB, ...configOverrides } = overrides;
+  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, sentrySource, connectionKey, connectionsChanged, fetchFor, keptMs = 0, savedState = false, github, timings, web = WEB, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders(fetchFor);
   const logs: string[] = [];
@@ -268,8 +268,10 @@ export async function start(
       ...(timings ? { timings } : {}),
       now,
       log: (line) => logs.push(line),
-      // Tests write the database behind the console's back, which no announcement follows; one about the sidebar's few seconds sets them.
-      sidebarKeptMs,
+      // Tests write the database behind the console's back, which no announcement follows: nothing is kept and no state is saved,
+      // unless a test about the cache or the saved state turns them on.
+      keptMs,
+      savedState,
       roundTripEveryMs: 0,
     }),
   );

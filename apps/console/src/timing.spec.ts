@@ -78,7 +78,7 @@ async function console_(
       remaining: 4000,
       resetAt: null,
     }),
-  more: { sidebarKeptMs?: number; live?: Live; github?: Github } = {},
+  more: { keptMs?: number; savedState?: boolean; live?: Live; github?: Github } = {},
 ) {
   const db = await testDatabase();
   open.push(db);
@@ -106,7 +106,8 @@ async function console_(
     now: () => NOON,
     allowlist: [OWNER, STRANGER],
     copy: () => ({ webhookSecret: "secret", copy, app }),
-    ...(more.sidebarKeptMs ? { sidebarKeptMs: more.sidebarKeptMs } : {}),
+    ...(more.keptMs ? { keptMs: more.keptMs } : {}),
+    ...(more.savedState ? { savedState: true } : {}),
     ...(more.live ? { live: more.live } : {}),
     ...(more.github ? { github: more.github } : {}),
   });
@@ -424,11 +425,44 @@ describe("queries per page", () => {
   });
 });
 
+/**
+ * The most database calls a second load may make with nothing announced between (#7177): what is kept (fact-cache.ts)
+ * answers the rest. Every page still reads the session and the connected accounts' names for their marks (marks.ts).
+ * Health also reads fresh, on purpose, the round trip it shows and the signed-in sessions it counts, and looks up the
+ * incidents GitHub lists when it lists any: the plan's 3 for Health left out the two every page reads, so it is 4.
+ */
+const WARM_MOST = { "/inbox": 3, "/roadmap": 2, "/issues/1": 4, "/health": 4 } as const;
+
+describe("what #7177 changed", () => {
+  it("answers a second load from what is kept, and reads again once something it shows is announced", async () => {
+    const live = createLive();
+    const { browser, running } = await console_(OWNER, undefined, { keptMs: 60_000, savedState: true, live });
+    // The saved state's first refresh, worked out in full at boot, lands before anything is measured.
+    await browser.get("/inbox");
+    const counts: Record<string, { cold: number; warm: number }> = {};
+    for (const path of Object.keys(WARM_MOST) as (keyof typeof WARM_MOST)[]) {
+      // The first load warms what is kept beyond these reads (the comments, GitHub's grant); a change then makes the next one cold.
+      await browser.get(path);
+      announce(live, ["issues"]);
+      const cold = timingOf(await browser.get(path)).queries;
+      const warm = timingOf(await browser.get(path)).queries;
+      counts[path] = { cold, warm };
+      expect(warm, path).toBeLessThanOrEqual(WARM_MOST[path]);
+      expect(warm, path).toBeLessThan(cold);
+    }
+    // `QUERY_TABLE=<file>` writes the counts a pull request quotes, as above. Read by hand, never by a build.
+    // eslint-disable-next-line turbo/no-undeclared-env-vars
+    const table = process.env["QUERY_TABLE"];
+    if (table) writeFileSync(`${table}.warm`, JSON.stringify(counts, null, 2) + "\n");
+    expect(running.logs.filter((line) => line.includes("saved_state_failed"))).toEqual([]);
+  });
+});
+
 describe("what #6947 changed", () => {
   it("keeps a person's sidebar between pages, and reads it again once something it shows is announced", async () => {
     const live = createLive();
     const { browser } = await console_(OWNER, undefined, {
-      sidebarKeptMs: 60_000,
+      keptMs: 60_000,
       live,
     });
     const queries = async () => timingOf(await browser.get("/agents")).queries;

@@ -4,11 +4,12 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { APP_ROOT_ID, LIVE_AREAS, ROUTES, SHELL_READ } from "../web/routes.js";
-import { AREAS } from "./changes.js";
+import { APP_ROOT_ID, LIVE_AREAS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
+import { announce, AREAS } from "./changes.js";
+import { createLive } from "./live.js";
 import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
 import { SIDEBAR_AREAS } from "./http/pages.js";
-import { OWNER, start, WEB, type Running } from "./testing/harness.js";
+import { OWNER, start, STRANGER, WEB, type Running } from "./testing/harness.js";
 
 let running: Running | undefined;
 let scratch: string[] = [];
@@ -117,6 +118,55 @@ describe("the sidebar's read", () => {
     // checks are left out of both on purpose (pages.ts `SIDEBAR_AREAS`): the count catches up on the minute's read.
     expect(SHELL_READ.areas).toEqual([...SIDEBAR_AREAS, "plans"]);
     for (const area of [...LIVE_AREAS, ...SHELL_READ.areas, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).areas)]) expect(AREAS).toContain(area);
+  });
+});
+
+describe("a React page's read (#7177)", () => {
+  const queriesOf = (response: Response) => Number(/"(\d+) queries/.exec(response.headers.get("server-timing") ?? "")?.[1] ?? NaN);
+
+  it("gives an ETag the browser sends back, and answers 304 with nothing read past the session while what it shows stands", async () => {
+    const live = createLive();
+    const { browser } = await signedIn({ keptMs: 60_000, live });
+    for (const path of [SHELL_READ.url, QUEUE_READ.url]) {
+      const first = await browser.get(path);
+      expect(first.status, path).toBe(200);
+      expect(first.headers.get("cache-control"), path).toBe("private, no-cache");
+      const tag = first.headers.get("etag") ?? "";
+      expect(tag, path).toMatch(/^"[\w-]{22}"$/);
+      const body = await first.text();
+      const again = await browser.get(path, { "If-None-Match": tag });
+      expect(again.status, path).toBe(304);
+      expect(await again.text(), path).toBe("");
+      // The session is looked up, and nothing else.
+      expect(queriesOf(again), path).toBeLessThanOrEqual(1);
+      expect(queriesOf(again), path).toBeLessThan(queriesOf(first));
+      // A change it shows makes the browser's copy stale: the next answer is read again, under a new tag.
+      announce(live, ["agents"]);
+      const changed = await browser.get(path, { "If-None-Match": tag });
+      expect(changed.status, path).toBe(200);
+      expect(changed.headers.get("etag"), path).not.toBe(tag);
+      expect(await changed.text(), path).toBe(body);
+    }
+    // A change neither shows keeps both.
+    const tags = await Promise.all([SHELL_READ.url, QUEUE_READ.url].map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
+    announce(live, ["playbook"]);
+    for (const [index, path] of [SHELL_READ.url, QUEUE_READ.url].entries()) expect((await browser.get(path, { "If-None-Match": tags[index] ?? "" })).status, path).toBe(304);
+  });
+
+  it("keeps one person's answer from another, and keeps nothing when the server keeps nothing", async () => {
+    const { running, browser } = await signedIn({ keptMs: 60_000, allowlist: [OWNER, STRANGER] });
+    const tag = (await browser.get(QUEUE_READ.url)).headers.get("etag") ?? "";
+    const other = running.browser();
+    await other.signIn(STRANGER);
+    // The owner's tag names the owner's answer (who may move rows): it is never the stranger's.
+    const theirs = await other.get(QUEUE_READ.url, { "If-None-Match": tag });
+    expect(theirs.status).toBe(200);
+    expect((await theirs.json()) as { owner: boolean }).toMatchObject({ owner: false });
+    await running.stop();
+    const fresh = await signedIn();
+    const unkept = await fresh.browser.get(SHELL_READ.url);
+    expect(unkept.headers.get("etag")).toBeNull();
+    expect(unkept.headers.get("cache-control")).toBe("private, no-cache");
   });
 });
 

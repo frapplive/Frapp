@@ -21,6 +21,7 @@ import type { Db } from "./db.js";
 import { LIVE_MINUTES, pullNow, pullStateOf, stateOf, type WorkState } from "./facts.js";
 import { dayIn, dayStartsFor } from "./day.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, waitsForYes, type StandingRecord } from "./plan-standing.js";
+import { stuckSaved, type StuckSaved } from "./item-now.js";
 import { stuckNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
 import { FACT_COLUMNS, factsOf, isByHand, isPriority, plainTitle, type FactRecord, type Label } from "./work.js";
@@ -185,7 +186,7 @@ const pullOf = (record: PullRecord): Pull => {
 };
 
 /** What the Roadmap shows, read in one go. `all` lifts the caps on cards and quiet rows. */
-export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolean } = {}): Promise<Roadmap> {
+export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?: boolean; saved?: () => Promise<boolean> } = {}): Promise<Roadmap> {
   const since = new Date(now.getTime() - ACTIVE_DAYS * DAY_MS);
   // Sessions and pull requests older than the sparkline are not read: what moved before then is in the closing dates.
   const reach = new Date(now.getTime() - SPARK_DAYS * DAY_MS);
@@ -215,8 +216,9 @@ export async function roadmap(db: Db, now: Date, { all = false }: { all?: boolea
     db.query<{ issue: number }>("select distinct issue from console.agent_starts where issue is not null and kind in ('plan', 'build') and outcome <> 'failed' and created_at > $1", [
       new Date(now.getTime() - LIVE_MINUTES * 60_000),
     ]),
-    // The Stuck page reads the same list (timing.ts), so the tile, the chips and its rows cannot differ.
-    stuckNow(db, now),
+    // The Stuck page reads the same list (timing.ts), so the tile, the chips and its rows cannot differ. Saved as it was
+    // worked out when it changed (item-now.ts), it is one read; until the saved rows can be trusted, it is worked out here.
+    saved ? saved().then((trusted): Promise<readonly StuckSaved[]> => (trusted ? stuckSaved(db) : stuckNow(db, now))) : stuckNow(db, now),
   ]);
 
   const byNumber = new Map(rows.map((row) => [row.number, row]));
