@@ -21,6 +21,8 @@ import {
   rushOwnerWords,
   rushPlacedByBid,
   rushRowMark,
+  rushMoveTargets,
+  RUSH_MOVE_WORDS,
 } from "@repo/hooks";
 import { RowMenu, type RowMenuEntry } from "@/components/shared/row-menu";
 import { SectionLabel } from "@/components/shared/section-label";
@@ -304,10 +306,10 @@ export function rushMoveEntries(
   movable: readonly RushStage[],
   onMove: (to: readonly RushStage[]) => void,
 ): RowMenuEntry[] {
-  const targets = movable.filter((stage) => stage.key !== candidate.stage);
+  const targets = rushMoveTargets(candidate, movable);
   if (targets.length === 0) return [];
   return [
-    { type: "label", key: "move-label", label: "Move to" },
+    { type: "label", key: "move-label", label: RUSH_MOVE_WORDS.moveTo },
     ...targets.map((stage): RowMenuEntry => ({
       type: "item",
       key: `move-${stage.key}`,

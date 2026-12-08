@@ -11,7 +11,7 @@ import {
  * Per screen, the way Finder and Google Drive keep a layout per place. The
  * Directory dropped its toggle in #5568 and Documents in #5569; Tasks (#5313)
  * is filed to follow, and this goes with it. Web keeps the same choice per
- * browser (`apps/web/lib/list-layout.ts`).
+ * browser (`@repo/hooks/list-layout`).
  */
 export type ListLayout = "list" | "grid";
 

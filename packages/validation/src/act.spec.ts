@@ -13,6 +13,7 @@ import {
   actPointsHeadline,
   actPointsTotalLine,
   actWhenLine,
+  ACT_END_GUESSED_LABEL,
   actEventPointsInput,
   actEventPointsLine,
   actPointsAction,
@@ -263,6 +264,47 @@ describe("the redesigned card's lines (#5148)", () => {
     expect(parts?.date).toBe("Sunday, November 15");
     expect(parts?.times.replace(/\s/g, " ")).toBe("6:48 to 7:48 PM");
     expect(actWhenParts("not a date", "", "America/New_York")).toBeNull();
+  });
+
+  it("draws a dated proposal by its days, whatever the zone (#6099)", () => {
+    const allDay = actWhenParts("ignored", "", "Pacific/Honolulu", {
+      timing: "all_day",
+      start_date: "2026-12-01",
+      end_date: "2026-12-03",
+    });
+    expect(allDay).toEqual({
+      weekday: "TUE",
+      day: "1",
+      date: "Tuesday, December 1 to Thursday, December 3",
+      times: "All day",
+    });
+    expect(
+      actWhenParts("ignored", "", "Asia/Tokyo", {
+        timing: "time_tbd",
+        start_date: "2026-12-05",
+        end_date: "2026-12-05",
+        is_tentative: true,
+      })?.times,
+    ).toBe("Time TBD · Tentative");
+    expect(
+      actWhenLine("ignored", "", undefined, {
+        timing: "all_day",
+        start_date: "2026-12-01",
+        end_date: "2026-12-01",
+      }),
+    ).toBe("Tuesday, December 1, All day");
+  });
+
+  it("labels a guessed end and a tentative timed event (#6099)", () => {
+    const parts = actWhenParts(
+      "2026-12-04T02:00:00.000Z",
+      "2026-12-04T03:00:00.000Z",
+      "America/New_York",
+      { timing: "timed", end_guessed: true, is_tentative: true },
+    );
+    expect(parts?.times.replace(/\s/g, " ")).toBe(
+      `9:00 to 10:00 PM · ${ACT_END_GUESSED_LABEL} · Tentative`,
+    );
   });
 
   it("splits a series into its pattern and its count", () => {

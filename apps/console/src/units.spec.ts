@@ -225,6 +225,7 @@ describe("migrations", () => {
         "console.lesson_verdicts",
         "console.lessons",
         "console.manager_calls",
+        "console.plan_journeys",
         "console.provider_keys",
         "console.sentry_errors",
         "console.sentry_sync",

@@ -158,6 +158,19 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useClearRushFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
+// The stage move and the remembered layout read these inside `@repo/hooks`
+// (`rush-move`, `list-layout`), past the barrel mock: stubbed at their paths.
+vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@repo/hooks/use-rush-pipeline")
+  >()),
+  useMoveRushStage: () => ({ mutate: moveMutate, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => "me",
+}));
+
 // The pipeline's re-read, which a linked prospect it lacks asks for once.
 const pipelineRefetch = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 

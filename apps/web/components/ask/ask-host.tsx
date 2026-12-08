@@ -11,17 +11,14 @@ import {
 import { usePathname, useRouter } from "next/navigation";
 import {
   AskConversationProvider,
-  aiAvailableFrom,
-  askAccessFrom,
   useActiveChapterId,
-  useAiChapterSettings,
-  useAiConsent,
   useAskStatus,
-  useMyPermissions,
 } from "@repo/hooks";
+import { useAiSurfaces } from "@repo/hooks/use-ai-surfaces";
 import type { AskAccess } from "@repo/validation";
 import { AskInChannelBridge } from "@/components/ask/ask-in-channel";
 import { ASK_ROUTE, isAskRoute } from "@/components/layout/shell-layout";
+import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
 
 /**
@@ -48,7 +45,8 @@ import { useIsRolePreviewActive } from "@/lib/stores/role-preview-store";
  * reaches it.
  *
  * **Who gets it** is the server's answer: the server has AI, the president
- * has it on, and the member holds `ai:use`. Anyone else gets New without the
+ * has it on, and the member holds `ai:use` (`useAiSurfaces`, shared with the
+ * phone). A council has none yet: its AI routes refuse it (#5933). Anyone else gets New without the
  * field (#2259): the page still opens, with what they can start
  * (`ask-page.tsx`). So does an officer viewing the chapter as a role
  * (#4072): asking is a POST, which the preview refuses (#4504).
@@ -88,21 +86,12 @@ export function useAskPending(): boolean {
 }
 
 export function AskHost({ children }: { children: ReactNode }) {
-  const consent = useAiConsent();
-  const available = aiAvailableFrom(consent);
-  const settings = useAiChapterSettings({ enabled: available === true });
-  const permissions = useMyPermissions().data?.permissions;
+  const surfaces = useAiSurfaces({ council: useIsCouncil() });
   const previewing = useIsRolePreviewActive();
   const chapterId = useActiveChapterId();
   // Three answers, not two: until the reads are in, a channel's composer
   // must not post a message that names `@Frapp` (#4713), and no entry shows.
-  const access: AskAccess = previewing
-    ? "no"
-    : askAccessFrom({
-        available,
-        ask: settings.data?.ask,
-        permissions,
-      });
+  const access: AskAccess = previewing ? "no" : surfaces.askAccess;
   const has = access === "yes";
   // Read whether answers are being saved as soon as Ask is known, so the
   // saved line is in place when the page opens rather than arriving under

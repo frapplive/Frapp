@@ -36,6 +36,7 @@ import {
   QUEUE_TILES,
   queueRowLine,
   queueRowWords,
+  startNowConfirm,
   queueTileOf,
   START_STATES,
   START_WORD,
@@ -894,5 +895,14 @@ describe("the Queue page's tiles and rows (#7353)", () => {
     // The runner's reason follows a waiting row's words, never another's.
     expect(queueRowLine({ ...row, place: 3, reason: "Every account is full." })).toBe("Waiting for a free slot, number 3 in line. · Every account is full.");
     expect(queueRowLine({ ...row, state: "held", reason: "Every account is full." })).toBe("Held");
+  });
+
+  it("asks before Start now only when a row's `after` has not happened, naming the issue and the pull request that closes it", () => {
+    const row = { issue: 7177, after: 7175, afterMet: false, afterPull: 7256 };
+    expect(startNowConfirm(row)).toBe("#7177 waits for #7175 (PR #7256), which hasn't merged. Start anyway?");
+    expect(startNowConfirm({ ...row, afterPull: null })).toBe("#7177 waits for #7175, which is still open. Start anyway?");
+    expect(startNowConfirm({ ...row, issue: null, afterPull: null })).toBe("This row waits for #7175, which is still open. Start anyway?");
+    expect(startNowConfirm({ ...row, afterMet: true })).toBeNull();
+    expect(startNowConfirm({ ...row, after: null, afterPull: null })).toBeNull();
   });
 });
