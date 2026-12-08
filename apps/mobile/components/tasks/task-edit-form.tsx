@@ -25,7 +25,7 @@ import {
 import { WhoPickerSheet } from "@/components/tasks/who-picker-sheet";
 import { FollowerField } from "@/components/tasks/task-follower";
 import { FixedDeadlineRow } from "@/components/tasks/fixed-deadline-row";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 import {
   dueClearable,
   dueDraftOf,

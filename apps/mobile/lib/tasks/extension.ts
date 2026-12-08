@@ -18,12 +18,11 @@ import {
   extensionDueWords,
   type RequestTaskExtensionResult,
 } from "@repo/hooks";
+import { TASK_EXTENSION_COPY } from "@repo/validation";
 import {
-  cantAskForMoreTime,
-  TASK_EXTENSION_COPY,
-  type CantAskForMoreTime,
-} from "@repo/validation";
-import type { TaskRowModel } from "./board";
+  rowCantAskForMoreTime,
+  type TaskRowModel,
+} from "@repo/hooks/task-page";
 
 /** Said under the reason when it is sent empty, as web's dialog says it. */
 export const EXTENSION_REASON_MISSING = TASK_EXTENSION_COPY.reasonMissing;
@@ -34,27 +33,6 @@ export const EXTENSION_ASK_FAILED = TASK_EXTENSION_COPY.askFailed;
 /** A Decline sent with no reason. */
 export const EXTENSION_DECLINE_REASON_MISSING =
   TASK_EXTENSION_COPY.declineReasonMissing;
-
-/** Why the viewer can't ask, read off a task screen row. */
-export function rowCantAskForMoreTime(
-  row: TaskRowModel,
-  viewerId: string | null,
-): CantAskForMoreTime | null {
-  return cantAskForMoreTime(
-    {
-      assignee_id: row.assigneeId ?? "",
-      status: row.displayStatus ?? undefined,
-      stored_status: row.storedStatus ?? undefined,
-      points_awarded: row.pointsAwarded,
-      due_date: row.dueDay,
-      due_at: row.dueAt,
-      fixed_deadline: row.fixedDeadline,
-      extension: row.extension,
-      extension_requests_blocked: row.extensionRequestsBlocked,
-    },
-    viewerId,
-  );
-}
 
 /**
  * Whether the task's due reads in the danger red to this viewer: a fixed

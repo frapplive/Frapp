@@ -198,8 +198,8 @@ the new tree is checked like any other file, because a shipped file can import i
   `hooks/`, everything under `app/` outside a `(frapp)` group, and the root `tailwind.config.*`.
 - Phone: `components/`, everything under `app/` outside a `(frapp)` group, and the look modules in
   `lib/`: `theme`, `navigation-theme`, `glass-paint`, `surfaces`, `chapter-branding`,
-  `activity/badge-hue`, `tasks/status-hue` and `onboarding/step-fade`. Each holds or hands out the
-  legacy theme's colours, sizes or motion.
+  `status-tone-hue` and `onboarding/step-fade`. Each holds or hands out the legacy theme's colours,
+  sizes or motion.
 - Both: all of `@repo/theme`, except `src/tokens.ts` and `src/frapp.css`, the new tree's tokens and the
   stylesheet generated from them ([#6444](https://github.com/frapplive/Frapp/issues/6444)). Another
   module of that package crosses only by being added to that list on purpose.

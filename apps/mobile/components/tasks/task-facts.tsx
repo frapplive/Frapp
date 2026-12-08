@@ -15,7 +15,7 @@ import {
 } from "@/components/state-block";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 import { repeatFirstDue } from "@/lib/tasks/task-edit";
 import { RepeatGlyph } from "@/components/tasks/repeat-field";
 

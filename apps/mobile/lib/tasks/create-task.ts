@@ -38,7 +38,7 @@ import {
   type TaskWho,
 } from "@repo/validation";
 import { POINTS_MAX } from "./limits";
-import type { TaskRowModel } from "./board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 
 /**
  * What the task forms say about a value they can't send: the New task sheet

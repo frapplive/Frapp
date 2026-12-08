@@ -33,7 +33,7 @@ import {
   useKeptSheetDraft,
   useKeptSheetOpening,
 } from "@/lib/kept-sheet-draft";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 import {
   EXTENSION_ASK_FAILED,
   extensionAsk,

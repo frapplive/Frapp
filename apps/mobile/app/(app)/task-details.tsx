@@ -15,6 +15,7 @@ import {
   TASK_ACTION_LABELS,
   taskHandedInLine,
   taskStatusLabel,
+  taskStatusTone,
   useDeleteTask,
   useMemberDisplayNames,
   usePermissionList,
@@ -76,13 +77,11 @@ import { useDropKeptSheetDraft } from "@/lib/kept-sheet-draft";
 import { openItemMenu, pressAt } from "@/components/item-actions-menu";
 import { goBackTo } from "@/lib/href";
 import { leaveScreen } from "@/lib/back-target";
-import { rowIsSentBack, toTaskRow, type TaskRowModel } from "@/lib/tasks/board";
-import { formatDueDate, formatPointsChip } from "@/lib/tasks/format";
-import { taskStatusHue } from "@/lib/tasks/status-hue";
-import { taskEditDraftName, useTaskEdit } from "@/lib/tasks/use-task-edit";
 import {
+  rowIsSentBack,
+  toTaskRow,
+  type TaskRowModel,
   confirmBarLabel,
-  confirmTaskDelete,
   SERIES_STOPPED_LINE,
   seriesDeleteTakesCopy,
   taskDeleteTarget,
@@ -102,18 +101,22 @@ import {
   taskBarLayout,
   taskHistory,
   taskScreenControls,
-} from "@/lib/tasks/task-screen";
+} from "@repo/hooks/task-page";
+import {
+  RELEASE_FAILED,
+  RELEASED_LINE,
+  RELEASED_PARAM,
+} from "@repo/hooks/open-task-lines";
+import { formatDueDate, formatPointsChip } from "@/lib/tasks/format";
+import { statusToneHue } from "@/lib/status-tone-hue";
+import { taskEditDraftName, useTaskEdit } from "@/lib/tasks/use-task-edit";
+import { confirmTaskDelete } from "@/lib/tasks/task-screen";
 import { useStartTask } from "@/lib/tasks/use-start-task";
 import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import { MarkDoneHost, useTaskToggle } from "@/lib/tasks/use-task-toggle";
 import { useTaskReview } from "@/lib/tasks/use-task-review";
 import { useAskForMoreTime } from "@/lib/tasks/use-ask-for-more-time";
 import { extensionLines, rowDueUrgentForViewer } from "@/lib/tasks/extension";
-import {
-  RELEASE_FAILED,
-  RELEASED_LINE,
-  RELEASED_PARAM,
-} from "@/lib/tasks/open-tasks";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { FrappLinksEditor } from "@/components/frapp-links";
 import { ListPanel } from "@/components/list-section";
@@ -750,7 +753,7 @@ function TaskScreen({
         <View style={styles.chipRow}>
           <StatusChip
             label={taskStatusLabel(status)}
-            hue={taskStatusHue(status, tokens)}
+            hue={statusToneHue(taskStatusTone(status), tokens)}
           />
         </View>
 

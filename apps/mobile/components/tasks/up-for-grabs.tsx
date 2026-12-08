@@ -33,7 +33,7 @@ import {
   RELEASED_LINE,
   RELEASED_PARAM,
   selectOpenTasks,
-} from "@/lib/tasks/open-tasks";
+} from "@repo/hooks/open-task-lines";
 import { taskCreatedLine } from "@/lib/tasks/create-task";
 import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import { successHaptic } from "@/lib/haptics";

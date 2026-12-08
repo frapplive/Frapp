@@ -40,7 +40,7 @@ import { SkeletonText } from "@/components/state-block";
 import { HairlineChip, StatusChip } from "@/components/status-chip";
 import { tintedControlStyles } from "@/components/tinted-control";
 import { createUnreadDotStyles } from "@/components/unread-dot";
-import { activityBadgeHue } from "@/lib/activity/badge-hue";
+import { statusToneHue } from "@/lib/status-tone-hue";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { initialsFor } from "@/lib/chat/display-name";
 import { activityRowFixedDue } from "@/lib/tasks/extension";
@@ -162,7 +162,7 @@ export function ActivityListRow({
         ) : (
           <StatusChip
             label={row.badge.label}
-            hue={activityBadgeHue(row.badge.variant, tokens)}
+            hue={statusToneHue(row.badge.variant, tokens)}
           />
         )
       ) : null}

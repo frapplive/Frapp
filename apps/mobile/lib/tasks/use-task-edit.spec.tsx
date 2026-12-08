@@ -15,7 +15,7 @@ import {
   openItemMenu,
   pickItemMenuAction,
 } from "@/components/item-actions-menu";
-import { toTaskRow, type TaskRowModel } from "./board";
+import { toTaskRow, type TaskRowModel } from "@repo/hooks/task-page";
 import { taskRepeatDraftFromRule } from "@repo/validation";
 import { TASK_EDIT_COPY } from "./task-edit";
 import { useTaskEdit, type TaskEditing } from "./use-task-edit";
