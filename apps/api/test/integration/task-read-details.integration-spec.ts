@@ -9,7 +9,7 @@
 // deleted one), and nothing of another chapter.
 //
 // Run: `npm run test:integration -w apps/api` (needs a local Supabase stack
-// with `20261207125430` applied; skips cleanly without a stack).
+// with `20261208005050` applied; skips cleanly without a stack).
 
 import { randomUUID } from 'node:crypto';
 import { SupabaseTaskRepository } from '../../src/infrastructure/supabase/repositories/supabase-task.repository';

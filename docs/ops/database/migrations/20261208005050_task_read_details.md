@@ -1,4 +1,4 @@
-# 20261207125430_task_read_details.sql
+# 20261208005050_task_read_details.sql
 
 <!-- One page per migration: its promotion entry and its rollback recipe.
      check:migration-safety reads the two headings below. Shared procedure

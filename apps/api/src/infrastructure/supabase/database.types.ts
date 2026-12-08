@@ -2171,7 +2171,7 @@ export interface Database {
         Returns: Json;
       };
       /**
-       * `20261207125430` (#5746). Everything a task read attaches to its
+       * `20261208005050` (#5746). Everything a task read attaches to its
        * rows (subtasks, photos, series, groups and copies, claimed-from open
        * tasks, requests for more time, follower names), in one round trip;
        * service role only.
