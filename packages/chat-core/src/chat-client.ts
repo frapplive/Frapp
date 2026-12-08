@@ -58,6 +58,8 @@ import {
   applyReactionInsert,
   emptyCache,
   patchLoadedCache,
+  readOverMadeCache,
+  writeConversationCache,
   locateRow,
   markFailed,
   type RowPlacement,
@@ -180,9 +182,7 @@ function patchCache(
   channelId: string,
   updater: (cache: ChannelCache) => ChannelCache,
 ): void {
-  qc.setQueryData<ChannelCache>(chatMessagesKey(channelId), (prev) =>
-    updater(prev ?? emptyCache()),
-  );
+  writeConversationCache(qc, chatMessagesKey(channelId), updater);
 }
 
 /**
@@ -194,9 +194,10 @@ function patchRowCache(
   target: { channelId: string; threadRootId?: string | null },
   updater: (cache: ChannelCache) => ChannelCache,
 ): void {
-  qc.setQueryData<ChannelCache>(
+  writeConversationCache(
+    qc,
     messageCacheKey(target.channelId, target.threadRootId),
-    (prev) => updater(prev ?? emptyCache()),
+    updater,
   );
 }
 
@@ -1109,8 +1110,10 @@ export async function hydrateOutboxIntoCache(
   const rows = await ctx.outbox.listForChannel(channelId);
   const notices = readNotices(channelId, ctx.userId, ctx.kv);
   if (rows.length === 0 && notices.length === 0) return;
+  const key = chatMessagesKey(channelId);
+  let made = false;
   ctx.queryClient.setQueryData<ChannelCache>(
-    chatMessagesKey(channelId),
+    key,
     (prev) => {
       let next = prev ?? emptyCache();
       for (const row of rows) {
@@ -1151,9 +1154,15 @@ export async function hydrateOutboxIntoCache(
       // is made. An empty one would end the channel query's pending state while
       // its first page is in flight, and the timeline would draw the channel's
       // start over a channel with history (#6019).
-      return prev === undefined && next.order.length === 0 ? prev : next;
+      if (prev !== undefined) return next;
+      if (next.order.length === 0) return prev;
+      made = true;
+      return next;
     },
   );
+  // A cache made here holds only the member's own unsent rows, so the
+  // channel's newest page is read over it (`writeConversationCache`).
+  if (made) readOverMadeCache(ctx.queryClient, key);
 }
 
 /**

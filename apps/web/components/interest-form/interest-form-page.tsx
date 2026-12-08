@@ -21,10 +21,12 @@ import {
   INTEREST_FORM_REFERRER_MAX_LENGTH,
   INTEREST_FORM_REFUSAL_COPY,
   interestFormDoneLine,
+  interestFormFieldProblems,
+  INTEREST_FORM_REFUSAL,
   isPlainSchoolEmail,
   schoolCodeSentLine,
 } from "@repo/validation";
-import { statusOf } from "@repo/api-sdk";
+import { codeOf, statusOf } from "@repo/api-sdk";
 import { QuestionField } from "@/components/chat/form-fill-dialog";
 import { CrestTile } from "@/components/layout/crest-tile";
 import { Skeleton } from "@/components/shared/async-states";
@@ -412,18 +414,9 @@ function DetailsStep({
   const questions = form.questions as FormQuestion[];
 
   function validate(): Record<string, string> {
-    const found: Record<string, string> = {};
-    if (!firstName.trim() || !lastName.trim()) found.name = COPY.nameRequired;
-    const year = Number(classYear.trim());
-    if (
-      classYear.trim() &&
-      (!/^\d{4}$/.test(classYear.trim()) || year < 1900 || year > 2200)
-    ) {
-      found.classYear = COPY.classYearInvalid;
-    }
-    if (phone.trim() && phone.replace(/\D/g, "").length < 7) {
-      found.phone = COPY.phoneInvalid;
-    }
+    const found: Record<string, string> = {
+      ...interestFormFieldProblems({ firstName, lastName, classYear, phone }),
+    };
     for (const question of questions) {
       const value = answers[question.id];
       const blank =
@@ -462,11 +455,7 @@ function DetailsStep({
       {
         onSuccess: onDone,
         onError: (failure) => {
-          const code =
-            failure && typeof failure === "object" && "code" in failure
-              ? (failure as { code?: unknown }).code
-              : null;
-          if (code === "interest_form.proof.invalid") {
+          if (codeOf(failure) === INTEREST_FORM_REFUSAL.badProof) {
             onRestart();
             return;
           }

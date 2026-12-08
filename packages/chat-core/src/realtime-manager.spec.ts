@@ -1262,6 +1262,29 @@ describe("ChatRealtimeManager — channel reopen (#783)", () => {
     expect(cache?.byId["client-pending"]).toBeUndefined();
   });
 
+  test("a live message where no cache is held is read over, not drawn alone (#7421)", () => {
+    chatRealtime.subscribe("channel-1");
+    const ch = current("channel-1");
+    ch.trigger("SUBSCRIBED");
+    ch.emitPostgresChange({
+      eventType: "INSERT",
+      new: {
+        id: "msg-live",
+        channel_id: "channel-1",
+        sender_id: "user-2",
+        kind: "text",
+        content: "live",
+        created_at: "2026-02-01T00:00:00.000Z",
+        client_message_id: "client-live",
+      },
+    });
+    const key = chatMessagesKey("channel-1");
+    expect(queryClient.getQueryData<ChannelCache>(key)?.order).toEqual([
+      "msg-live",
+    ]);
+    expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+  });
+
   test("an UPDATE echo of a held message still lands", () => {
     chatRealtime.subscribe("channel-1");
     const ch = current("channel-1");

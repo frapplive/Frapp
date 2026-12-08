@@ -18,7 +18,10 @@ export function dashboardRoutes(
   for (const name of readdirSync(dir)) {
     const full = path.join(dir, name);
     if (statSync(full).isDirectory()) {
-      out.push(...dashboardRoutes(full, `${prefix}/${name}`));
+      // A route group adds no segment to the address: `(public)/x/withdraw`
+      // is served at `/x/withdraw`.
+      const group = name.startsWith("(") && name.endsWith(")");
+      out.push(...dashboardRoutes(full, group ? prefix : `${prefix}/${name}`));
     } else if (name === "page.tsx" && !onlyRedirects(full)) {
       out.push(prefix || "/");
     }
