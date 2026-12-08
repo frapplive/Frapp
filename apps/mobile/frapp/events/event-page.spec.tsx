@@ -1,0 +1,257 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EventPage } from "@repo/hooks/event-page";
+
+/**
+ * An event's screen on the phone (#7005), web's `EventPage`
+ * (`apps/web/frapp/events/event-page.tsx`). What the page says for whom is
+ * `useEventPage`'s, specified where it lives; these pin what the screen
+ * draws from it and the writes its buttons make, in web's words.
+ */
+const state = vi.hoisted(() => ({
+  page: { status: "loading" } as EventPage,
+  send: vi.fn(),
+  edit: vi.fn(),
+  withdraw: vi.fn(),
+  decide: vi.fn(),
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("expo-router", () => ({
+  useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("@repo/hooks/event-page", async () => {
+  const actual = await vi.importActual<typeof import("@repo/hooks/event-page")>(
+    "@repo/hooks/event-page",
+  );
+  return { ...actual, useEventPage: () => state.page };
+});
+vi.mock("@repo/hooks", async () => {
+  const names = await vi.importActual<
+    typeof import("@repo/hooks/display-names")
+  >("@repo/hooks/display-names");
+  const write = (fn: ReturnType<typeof vi.fn>) => ({
+    mutate: fn,
+    isPending: false,
+  });
+  return {
+    ...names,
+    EVENT_PEOPLE_SHOWN: 8,
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: undefined }),
+    useMemberDisplayNames: () => ({ avatarTintFor: () => null }),
+    useSendEventExcuse: () => write(state.send),
+    useEditEventExcuse: () => write(state.edit),
+    useWithdrawEventExcuse: () => write(state.withdraw),
+    useDecideEventExcuse: () => write(state.decide),
+  };
+});
+
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { EVENT_PAGE_COPY } from "@repo/validation";
+import { EventScreen } from "@/frapp/events/event-page";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+type Ready = Extract<EventPage, { status: "ready" }>;
+
+const EVENT = { id: "e1", name: "Chapter" } as Ready["event"];
+
+function ready(overrides: Partial<Ready>): Ready {
+  return {
+    status: "ready",
+    event: EVENT,
+    phase: "upcoming",
+    type: { name: "Chapter meeting", color: null },
+    required: true,
+    when: "Sunday, December 6 · 6:48 – 7:48 PM",
+    meta: "Every Sunday · 10 points",
+    askSubtitle: "Chapter · Sunday, December 6 · 6:48 PM",
+    canEdit: false,
+    canTakeAttendance: false,
+    live: null,
+    excuses: null,
+    myExcuse: { kind: "none" },
+    people: { kind: "invitees", rows: [], count: "0 people" },
+    peopleFailed: null,
+    ...overrides,
+  };
+}
+
+function person(id: string, came = false, excused = false) {
+  return { userId: id, name: `Name ${id}`, avatarUrl: null, came, excused };
+}
+
+describe("an event's screen on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.page = { status: "loading" };
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (askOnOpen = false) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <EventScreen eventId="e1" askOnOpen={askOnOpen} />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const labelled = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === label &&
+        typeof node.props.onPress === "function",
+    );
+  const press = async (label: string) => {
+    const [target] = labelled(label);
+    expect(target, label).toBeDefined();
+    await act(async () => target!.props.onPress());
+  };
+  const field = () =>
+    tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === EVENT_PAGE_WORDS.askPlaceholder,
+    );
+
+  it("draws the head in web's order: type and Required, name, when, the quiet line", async () => {
+    state.page = ready({});
+    await draw();
+    const lines = screenText(tree!).split("\n");
+    const at = (line: string) => lines.indexOf(line);
+    expect(at("Chapter meeting")).toBeGreaterThanOrEqual(0);
+    expect(at("Chapter meeting")).toBeLessThan(at(EVENT_PAGE_COPY.required));
+    expect(at(EVENT_PAGE_COPY.required)).toBeLessThan(at("Chapter"));
+    expect(at("Chapter")).toBeLessThan(
+      at("Sunday, December 6 · 6:48 – 7:48 PM"),
+    );
+    expect(at("Sunday, December 6 · 6:48 – 7:48 PM")).toBeLessThan(
+      at("Every Sunday · 10 points"),
+    );
+  });
+
+  it("asks to be excused from a sheet: Send stays held until there is a reason", async () => {
+    state.page = ready({ myExcuse: { kind: "offer" } });
+    await draw();
+    await press(EVENT_PAGE_WORDS.ask);
+    expect(screenText(tree!)).toContain(
+      "Chapter · Sunday, December 6 · 6:48 PM",
+    );
+    await press(EVENT_PAGE_WORDS.send);
+    expect(state.send).not.toHaveBeenCalled();
+    await act(async () => field().props.onChangeText("  family thing  "));
+    await press(EVENT_PAGE_WORDS.send);
+    expect(state.send).toHaveBeenCalledWith(
+      { eventId: "e1", reason: "family thing" },
+      expect.anything(),
+    );
+  });
+
+  it("opens the ask once from a link's excuse mark, when one can be asked", async () => {
+    state.page = ready({ myExcuse: { kind: "offer" } });
+    await draw(true);
+    expect(field()).toBeDefined();
+  });
+
+  it("says where a sent excuse stands, with Edit and Withdraw while allowed", async () => {
+    state.page = ready({
+      myExcuse: {
+        kind: "sent",
+        status: "PENDING",
+        title: EVENT_PAGE_WORDS.mine.PENDING,
+        reason: "Family event out of town.",
+        meta: "Sent today at 2:10 PM · Waiting on Tess Vaughn",
+        detail: null,
+        canEdit: true,
+        canWithdraw: true,
+      },
+    });
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(EVENT_PAGE_WORDS.mine.PENDING);
+    expect(text).toContain("Sent today at 2:10 PM · Waiting on Tess Vaughn");
+    await press(EVENT_PAGE_WORDS.withdraw);
+    expect(state.withdraw).toHaveBeenCalledWith(
+      { eventId: "e1" },
+      expect.anything(),
+    );
+    await press(EVENT_PAGE_WORDS.editExcuse);
+    expect(field().props.value).toBe("Family event out of town.");
+    await press(EVENT_PAGE_WORDS.save);
+    expect(state.edit).toHaveBeenCalledWith(
+      { eventId: "e1", reason: "Family event out of town." },
+      expect.anything(),
+    );
+  });
+
+  it("gives the organizer the live card, the excuses to decide, and People with its switch", async () => {
+    state.page = ready({
+      phase: "live",
+      canTakeAttendance: true,
+      required: false,
+      live: { title: "1 of 3 here", detail: "Until 7:48 PM · 1 excused" },
+      excuses: {
+        rows: [
+          {
+            userId: "d",
+            name: "Name d",
+            status: "PENDING",
+            meta: "Away for a family event · Sent Friday at 3:20 PM",
+            decidable: true,
+          },
+        ],
+        toDecide: 1,
+      },
+      people: {
+        kind: "roster",
+        rows: [person("a", true), person("b"), person("c", false, true)],
+        count: "3 required",
+      },
+    });
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(EVENT_PAGE_WORDS.happeningNow);
+    expect(text).toContain("1 of 3 here");
+    expect(text).toContain(EVENT_PAGE_WORDS.toDecide(1));
+    await press(EVENT_PAGE_WORDS.approve);
+    expect(state.decide).toHaveBeenCalledWith(
+      { eventId: "e1", userId: "d", decision: "APPROVED" },
+      expect.anything(),
+    );
+    expect(text).toContain("Name b");
+    expect(text).toContain("Name c");
+    // Not here leaves out who came and who is excused.
+    const notHere = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "radio" &&
+        String(node.props.accessibilityLabel ?? "").startsWith(
+          EVENT_PAGE_WORDS.notHereFilter("live"),
+        ),
+    );
+    await act(async () => notHere.props.onPress());
+    const after = screenText(tree!);
+    expect(after).toContain("Name b");
+    expect(after).not.toContain("Name a");
+    expect(after).not.toContain("Name c");
+  });
+
+  it("says the event isn't available on a 404", async () => {
+    state.page = { status: "gone" };
+    await draw();
+    expect(screenText(tree!)).toContain(EVENT_PAGE_WORDS.gone);
+  });
+});

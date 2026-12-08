@@ -101,6 +101,9 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
 export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze(["channel", "thread", "message", "new"]),
   "/chat": Object.freeze(["channel", "thread", "message"]),
+  // Calendar's event page (3A6, #7005): an event, and the one-shot mark
+  // that opens its Ask to be excused.
+  "/events": Object.freeze(["event", "excuse"]),
 });
 
 /**
@@ -119,10 +122,8 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze([
     "day",
-    "event",
     "edit",
     "hours",
-    "excuse",
     "new",
     ...RETURN_ADDRESS_PARAMS["/events"],
   ]),

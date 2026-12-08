@@ -506,8 +506,8 @@ them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
-in Messages' header and the plus's Message tile, and #6720 adds Appearance
-(`/x/appearance`); every other page (the four places behind the chapter's page, your Settings,
+in Messages' header and the plus's Message tile, #6720 adds Appearance
+(`/x/appearance`), and Calendar's 3A6 an event's page (`/x/event`, #7005); every other page (the four places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
@@ -528,7 +528,9 @@ the same rules and words, with the draft kept for the pencil
 place. Where each thing opens is one table,
 `apps/mobile/frapp/shell/places.ts`. A link to a channel or a direct conversation tapped in a
 message's words there opens `/x/channel` on it, at the message it names (`frapp/chat/message-jump.ts`,
-#6993, by web's jump rules in `@repo/chat-core/jump`). Every other link leaves the app as it does today, a web page
+#6993, by web's jump rules in `@repo/chat-core/jump`). An event's link or mention (a chat card's
+Open event, a record pill, `/events?event=…`) opens `/x/event` on it, except one for its editor, a
+day or the hours, which the new screen doesn't have yet (#7005). Every other link leaves the app as it does today, a web page
 to the in-app browser and a `mailto:` to the mail app, a dashboard page included, until what it
 names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 and 4e).
 
@@ -560,14 +562,16 @@ Known limits until Stage 1:
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
 - Links and notifications open today's screens wherever the new screen can't yet open what they name. On
   web an address that names a thing (a conversation, an event, a folder, a member, a settings page,
-  or a "new" intent: `/events?event=...`, `/documents?folder=...`, `?new=1`) stays on today's page
+  or a "new" intent: `/events?day=...`, `/documents?folder=...`, `?new=1`) stays on today's page
   even with the switch on (`LEGACY_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`); only the bare
   address opens the new page. A parameter a new page has learned leaves that list
   (`LEARNED_ADDRESS_PARAMS`): `channel`, `thread` and `message` on `/chat` and `/messages` since
   2026-12-03 (#6450; `message` with the pilot's third slice, so a copied link, a search hit and a
   notification that names a message, a thread reply's among them, open the new chat at it), and
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
-  the address while it is, so Back closes it). What still stays on today's chat: `/chat?new=1` and the
+  the address while it is, so Back closes it), and `event` and `excuse` on `/events` since 3A6
+  (#7005: an event's page and its Ask to be excused; a day, the hours, an edit and a new event stay
+  on today's page). What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
   which since that slice opens its conversation at the message it is about. Its search opened the
