@@ -1128,7 +1128,7 @@ export function createApp(options: AppOptions) {
     cards,
   });
 
-  const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
+  const playbook = createPlaybook({ db, now, json, send, keptJson, requireCsrf });
 
   const newIssue = async (response: ServerResponse, session: Session, status: number, form: IssueForm = EMPTY_FORM, problem = "") => {
     const [choices, asker] = await Promise.all([issueChoices(db), askerName(session)]);

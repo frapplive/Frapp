@@ -20,7 +20,7 @@ describe("the live stream", () => {
     const stream = liveStream();
     listen(createClient(), stream.source);
     expect(stream.url).toBe(`/live?facts=${LIVE_FACTS.join(",")}`);
-    expect([...LIVE_FACTS].sort()).toEqual(["agents", "cards", "errors", "gaps", "health", "issues", "journeys", "plans", "pulls", "stalls", "talk"]);
+    expect([...LIVE_FACTS].sort()).toEqual(["agents", "cards", "errors", "gaps", "health", "issues", "journeys", "plans", "playbook", "pulls", "stalls", "talk"]);
   });
 
   it("marks stale only the reads that name a fact that changed", async () => {
@@ -113,8 +113,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs, the Roadmap and Pull requests, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/pulls"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs, the Roadmap, Pull requests and the Playbook, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/pulls", "/playbook", "/playbook/new", "/playbook/:id", "/playbook/:id/edit"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -127,6 +127,9 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/health/deploys")?.id).toBe("health-deploys");
     expect(movedRoute("/roadmap")?.id).toBe("roadmap");
     expect(movedRoute("/pulls")?.id).toBe("pulls");
+    // The Playbook's pages (#7404): New lesson before a lesson's own, and the reads and writes stay the server's.
+    expect(["/playbook", "/playbook/new", "/playbook/12", "/playbook/12/edit"].map((path) => movedRoute(path)?.id)).toEqual(["playbook", "lesson-new", "lesson", "lesson-edit"]);
+    for (const path of ["/playbook.json", "/playbook/lessons/12.json", "/playbook/12/retire"]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // A press's chip moves when an agent or the line does, not only when a pull request changes (#7182).
     expect(PULLS_READ.facts).toEqual(expect.arrayContaining(["pulls", "agents", "plans"]));
     // A pull request's own page and the Fix press stay the server's (#7182).

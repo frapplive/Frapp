@@ -505,7 +505,7 @@ export interface SettingsData {
   stalls: { settings: StallSettings; owner: boolean; atATime: number };
 }
 
-/** Settings. Health's tabs are in `health-pages.ts` and web/pages/health.tsx; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
+/** Settings. Health's tabs are in `health-pages.ts` and web/pages/health.tsx; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`. The Playbook is React's (web/pages/playbook.tsx). */
 export function settingsPage(session: Viewer, config: ConsoleConfig, data: SettingsData): string {
   const stalls = stallSettingsSection(session, data.stalls.settings, data.stalls.owner) + queueSettingsSection(session, data.stalls.atATime, data.stalls.owner);
   return shell("/settings", session, "Settings", heading("Settings"), settingsBody(session, config, data.connections, data.startable, stalls));

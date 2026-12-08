@@ -1,0 +1,38 @@
+/* The Playbook and a lesson (web/pages/playbook.tsx, #7404). The filter panel and its chips are All issues' own (issues.css). */
+.pbk .sec .n{font-weight:400;color:var(--mut2);margin-left:6px}
+.pbk .note.bad{color:var(--bad)}
+.pba{display:flex;align-items:center;gap:6px;flex:none;max-width:40%;overflow:hidden}
+.chip.mono,.chip .mono{font-family:var(--mono);font-weight:500}
+
+/* One lesson: its words on the left, its state and details on the right. */
+.pbg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+.pbs{display:flex;flex-direction:column;gap:18px;min-width:0}
+.pbw{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px}
+.pbw .av{width:22px;height:22px;font-size:10.5px}
+.pbt{padding:12px 14px}
+.pbt p,.pbx{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:21px}
+.r.pbv{align-items:flex-start;padding-top:10px;padding-bottom:10px}
+.r.pbv>.s{margin-top:2px}
+.pbd{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px 12px;font-size:13.5px;align-items:start}
+.pbd dt{color:var(--mut)}
+.pbd dd{min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.pbm{display:flex;flex-direction:column;gap:6px;padding:10px 14px 12px;border-top:1px solid var(--line)}
+.pbm .mid{display:flex;align-items:center;gap:8px}
+.pbm .fld{height:34px}
+.pbm .lb,.pbn .lb{font-size:12px;font-weight:600;color:var(--mut2)}
+
+/* A lesson's form. */
+.pbn{display:flex;flex-direction:column;gap:14px;padding:16px;max-width:860px}
+.pbn .fg{display:flex;flex-direction:column;gap:6px;min-width:0}
+.pbn .ta{min-height:84px}
+.pbn .fld input{color:#f5f5f5}
+.pb3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.pbb{display:flex;align-items:center;gap:8px}
+
+@media (max-width:1000px){
+  .pbg{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:820px){
+  .pba{display:none}
+  .pb3{grid-template-columns:minmax(0,1fr)}
+}

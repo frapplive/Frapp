@@ -113,9 +113,9 @@ describe("the sidebar", () => {
     expect(STYLES).toContain(".me .menu.up .pop{top:calc(100% + 6px);bottom:auto}");
   });
 
-  it("marks a menu page in the menu, and no place", async () => {
+  it("marks a menu page in the menu, and no place (the Playbook is React's: web/pages/playbook.tsx)", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/settings", "/settings/gateway", "/playbook"]) {
+    for (const path of ["/settings", "/settings/gateway"]) {
       const html = await (await browser.get(path)).text();
       expect(html, path).toContain(`<a class="mi" href="${path}" aria-current="page">`);
       expect(sidebarOf(html), path).not.toContain('class="rw on"');

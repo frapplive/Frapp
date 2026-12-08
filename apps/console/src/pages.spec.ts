@@ -358,8 +358,8 @@ describe("when a stalled claim releases itself", () => {
 });
 
 describe("the boxes that send on Ctrl+Enter or Cmd+Enter (#6948)", () => {
-  it("are marked for the script: a message to an agent, an issue comment, a card's own answer and a lesson", () => {
-    for (const file of ["agent-view-pages.ts", "work-pages.ts", "card-pages.ts", "playbook-pages.ts"]) {
+  it("are marked for the script: a message to an agent, an issue comment and a card's own answer (a lesson's form is React's, web/pages/playbook.tsx)", () => {
+    for (const file of ["agent-view-pages.ts", "work-pages.ts", "card-pages.ts"]) {
       const source = readFileSync(new URL(`./http/${file}`, import.meta.url), "utf8");
       expect(source, file).toMatch(/<textarea[^>]*data-send-keys/);
     }

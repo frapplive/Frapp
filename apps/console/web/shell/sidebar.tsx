@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 
 import { leave, postForm } from "../api.js";
 import { Count } from "../kit/count.js";
+import { Face } from "../kit/face.js";
 import { Icon, type IconName } from "../kit/icon.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
@@ -40,17 +41,6 @@ async function signOut(): Promise<boolean> {
   }
   leave.to("/");
   return true;
-}
-
-/** The same face colour for the same name every time, with its first letter (the server pages' `face`). */
-function Face({ name }: { name: string }) {
-  let sum = 0;
-  for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
-  return (
-    <span className={`av c${sum + 1}`} aria-hidden="true">
-      {[...name].slice(0, 1).join("").toUpperCase()}
-    </span>
-  );
 }
 
 export function Sidebar() {

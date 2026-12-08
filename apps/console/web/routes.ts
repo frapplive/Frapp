@@ -832,12 +832,144 @@ export function findRead(search: URLSearchParams): Read {
   return { key: ["find", text, kind], url: `/find.json?${new URLSearchParams({ q: text, kind })}`, facts: ["issues", "pulls"] };
 }
 
+/** The Playbook's address (#7404). One lesson is `/playbook/<id>`; its reads are under `/playbook/lessons/`, so no read's address is a page's. */
+export const PLAYBOOK_PATH = "/playbook";
+export const NEW_LESSON_PATH = `${PLAYBOOK_PATH}/new`;
+export const lessonHref = (id: number): string => `${PLAYBOOK_PATH}/${id}`;
+
+/** The Playbook's tabs: which lessons a list shows (src/playbook.ts keeps what each means). */
+export const PLAYBOOK_SHELVES = ["in_use", "ready", "in_repo", "retired"] as const;
+export type PlaybookShelf = (typeof PLAYBOOK_SHELVES)[number];
+
+/** The list an address asks for: a tab, and the words, area and tool it is narrowed by. Anything not recognised is dropped. */
+export interface PlaybookView {
+  shelf: PlaybookShelf;
+  text?: string;
+  area?: string;
+  tool?: string;
+}
+
+export function playbookView(search: URLSearchParams): PlaybookView {
+  const text = (key: string, most: number) => (search.get(key) ?? "").trim().slice(0, most);
+  const shelf = PLAYBOOK_SHELVES.find((one) => one === text("shelf", 20)) ?? "in_use";
+  return { shelf, ...(text("q", 120) ? { text: text("q", 120) } : {}), ...(text("area", 40) ? { area: text("area", 40) } : {}), ...(text("tool", 60) ? { tool: text("tool", 60) } : {}) };
+}
+
+type PlaybookKey = "shelf" | "q" | "area" | "tool";
+
+/** The list's address, with `change` put on it (null takes a part off), and the parts that are the default left out. */
+export function playbookHref(view: PlaybookView, change: Partial<Record<PlaybookKey, string | null>> = {}): string {
+  const now: Record<PlaybookKey, string | undefined> = { shelf: view.shelf === "in_use" ? undefined : view.shelf, q: view.text, area: view.area, tool: view.tool };
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries({ ...now, ...change })) if (value && !(key === "shelf" && value === "in_use")) query.set(key, value);
+  const search = query.toString();
+  return search ? `${PLAYBOOK_PATH}?${search}` : PLAYBOOK_PATH;
+}
+
+/** The Playbook's read. Only a lesson's own change moves it: a person's write or an agent's lesson, verdict or check-in (src/changes.ts). */
+export function playbookRead(search: URLSearchParams): Read {
+  const view = playbookView(search);
+  const href = playbookHref(view);
+  const query = href.includes("?") ? href.slice(href.indexOf("?")) : "";
+  return { key: ["playbook", view.shelf, view.text ?? "", view.area ?? "", view.tool ?? ""], url: `${PLAYBOOK_PATH}.json${query}`, facts: ["playbook"] };
+}
+
+/** The number in a lesson's address (`/playbook/12`, `/playbook/12/edit`), or null. */
+export function lessonIn(path: string): number | null {
+  const found = /^\/playbook\/([1-9]\d{0,11})(?:\/edit)?$/.exec(path);
+  return found ? Number(found[1]) : null;
+}
+
+/** One lesson's read, for its page and its Rewrite form. An address that names none reads lesson 0, which the server answers 404. */
+export function lessonRead(path: string): Read {
+  const id = lessonIn(path) ?? 0;
+  return { key: ["playbook", "lesson", String(id)], url: `${PLAYBOOK_PATH}/lessons/${id}.json`, facts: ["playbook"] };
+}
+
+/** How a lesson stands, as a row and its page show it. Every word is the server's. */
+export interface LessonStanding {
+  symbol: StatusSymbol;
+  word: string;
+}
+
+/** `GET /playbook.json`: the lessons a tab and its filters show. */
+export interface PlaybookData {
+  /** The tabs, with a count only on Ready for the repo: the lessons waiting on a person. */
+  tabs: readonly { shelf: PlaybookShelf; label: string; count: number }[];
+  /** The tab shown, its count, and "The first 200" when it holds more than the list shows. */
+  title: string;
+  count: number;
+  tail: string | null;
+  rows: readonly {
+    id: number;
+    standing: LessonStanding;
+    doNext: string;
+    /** "Held for 3 · Account A · 1h ago". */
+    detail: string;
+    area: string | null;
+    tool: string | null;
+  }[];
+  /** What an empty list says, for this tab or for a filter that matches nothing. */
+  empty: string;
+  /** The areas and tools the lessons in use name, most used first: the filter's choices, and what New lesson suggests. */
+  areas: readonly string[];
+  tools: readonly string[];
+  /** What New lesson's form may hold. */
+  limits: LessonLimits;
+}
+
+/** What a lesson's form may hold: the same limits the tools hold an agent to (src/playbook.ts). */
+export interface LessonLimits {
+  text: number;
+  area: number;
+  tool: number;
+  where: number;
+}
+
+/** A lesson's fields as its form holds them. */
+export interface LessonFields {
+  doNext: string;
+  whatHappened: string;
+  area: string;
+  tool: string;
+  issue: string;
+}
+
+/** What can be done to a lesson from its ⋮ menu or its State box, by how it stands. */
+export type LessonAct = "rewrite" | "retire" | "bring-back" | "not-moved" | "mark-moved";
+
+/** `GET /playbook/lessons/<id>.json`: one lesson and what agents said of it. */
+export interface LessonData {
+  id: number;
+  standing: LessonStanding;
+  /** Who wrote it, and the line under its name: "Account A wrote this for octo-owner, 1h ago". */
+  writer: { name: string; agent: boolean; said: string };
+  doNext: string;
+  whatHappened: string;
+  verdicts: readonly { held: boolean; standing: LessonStanding; why: string; detail: string; at: string }[];
+  /** The State box: its standing's words, and the line under them ("Held for 2", where it is in the repo, who retired it). */
+  state: { word: string; detail: string };
+  /** The issue it came from, as the copy knows it. */
+  from: { number: number; title: string | null; href: string } | null;
+  /** The Details box, in order. A chip with `filter` opens the list narrowed to it. */
+  details: readonly { label: string; value: string; filter?: { key: "area" | "tool"; mono: boolean } }[];
+  /** What a person may do to it from its ⋮ menu now. */
+  acts: readonly LessonAct[];
+  /** What it waits on a person for, drawn in its State box: Retire for a lesson agents dispute, where it now is for one ready for the repo. */
+  waitsOn: "retire" | "moved" | null;
+  fields: LessonFields;
+  limits: LessonLimits;
+}
+
+/** What a lesson's write answers: where to go, what came of it, or why nothing was done. */
+export type LessonAnswer = { href: string } | { notice: string } | { problem: string } | { again: true; href: string };
+
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls" | "playbook" | "lesson-new" | "lesson" | "lesson-edit";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
-  /** What the page reads, from its address's query. */
-  read(search: URLSearchParams): Read;
+  /** What the page reads, from its address's query and, for a page with a named part, its path. */
+  read(search: URLSearchParams, path: string): Read;
 }
 
 /** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for the queue's count. */
@@ -881,6 +1013,12 @@ export const ROUTES: readonly MovedRoute[] = [
     read: roadmapRead,
   },
   { id: "pulls", path: PULLS_PATH, read: () => PULLS_READ },
+  { id: "playbook", path: PLAYBOOK_PATH, read: playbookRead },
+  // New lesson reads the list: its suggestions are the list's areas and tools, and the list it came from is already held.
+  // Before `/playbook/:id`, which "new" would match too.
+  { id: "lesson-new", path: NEW_LESSON_PATH, read: () => playbookRead(new URLSearchParams()) },
+  { id: "lesson", path: `${PLAYBOOK_PATH}/:id`, read: (_search, path) => lessonRead(path) },
+  { id: "lesson-edit", path: `${PLAYBOOK_PATH}/:id/edit`, read: (_search, path) => lessonRead(path) },
 ];
 
 const matches = (pattern: string, path: string) => {
@@ -893,4 +1031,4 @@ const matches = (pattern: string, path: string) => {
 export const movedRoute = (path: string): MovedRoute | null => ROUTES.find((route) => matches(route.path, path)) ?? null;
 
 /** Every list a React page can listen to: what the browser asks the live stream for. Each item's change is sent without asking (src/http/live-http.ts). */
-export const LIVE_FACTS: readonly string[] = [...new Set([...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).facts)])];
+export const LIVE_FACTS: readonly string[] = [...new Set([...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams(), route.path).facts)])];

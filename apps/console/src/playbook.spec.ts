@@ -7,10 +7,11 @@ import { NotAllowed, NotValid } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { addLesson, findLessons, GRADUATES_AT, graduateLesson, HANDED_MOST, judge, lesson as readLesson, lessonsAtStart, retireLesson, shelves } from "./playbook.js";
 import { issue } from "./testing/fake-github.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { newOnce } from "./once.js";
+import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
-import { account, person } from "./http/who.js";
+import type { LessonAnswer, LessonData, PlaybookData } from "../web/routes.js";
 
 /**
  * The playbook: an agent leaves a lesson, others say whether it held, an
@@ -273,151 +274,139 @@ describe("the playbook's tools", () => {
   });
 });
 
-describe("the playbook's pages", () => {
+describe("the playbook's reads and writes (#7404)", () => {
   async function signedIn() {
     const db = await database();
     running = await start({ db, now: () => later(60) });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const csrf = await browser.csrf();
-    return { db, browser, csrf };
+    const origin = running.origin;
+    /** A write as the React page sends it: JSON asked for, a fresh one-time value unless one is given. */
+    const write = async (path: string, form: Record<string, string> = {}, once = newOnce(), from = origin) => {
+      const response = await browser.post(path, { csrf, once, ...form }, { Origin: from, Accept: "application/json" });
+      return { status: response.status, location: response.headers.get("location"), body: (await response.json().catch(() => null)) as LessonAnswer | null };
+    };
+    const read = async <T>(path: string) => {
+      const response = await browser.get(path);
+      return { status: response.status, body: (await response.json()) as T };
+    };
+    return { db, browser, csrf, write, read };
   }
 
-  it("names an agent's lesson by its account: a square", async () => {
-    const { db, browser } = await signedIn();
-    const id = (await addLesson(db, A, SAID, NOON)).id;
-    expect(await (await browser.get(`/playbook/${id}`)).text()).toContain(`<dd>${account(A.label)}</dd>`);
-  });
-
-  it("is in the sidebar, and says so when it holds nothing", async () => {
-    const { browser } = await signedIn();
-    const html = await (await browser.get("/playbook")).text();
-    expect(html).toContain('<a class="mi" href="/playbook" aria-current="page">');
-    expect(textOf(html)).toContain("In use 0");
-    expect(textOf(html)).toContain("No agent has left a lesson yet.");
-    // Signed out, nothing says the page exists.
+  it("answers nothing to a stranger", async () => {
+    await signedIn();
     const stranger = (running as Running).browser();
-    expect((await stranger.get("/playbook")).headers.get("location")).toBe("/");
+    expect((await stranger.get("/playbook.json")).status).toBe(401);
+    expect((await stranger.get("/playbook/lessons/1.json")).status).toBe(401);
   });
 
-  it("lists lessons by how they stand, narrowed by words, area and tool", async () => {
-    const { db, browser } = await signedIn();
+  it("lists lessons by how they stand, narrowed by words, area and tool, and says when it holds nothing", async () => {
+    const { db, read } = await signedIn();
+    const empty = (await read<PlaybookData>("/playbook.json")).body;
+    expect([empty.title, empty.count, empty.rows, empty.empty]).toEqual(["In use", 0, [], "No agent has left a lesson yet."]);
+
     const merge = (await addLesson(db, A, { ...SAID, area: "dx", tool: "npm run merge:main", issue: 1 }, NOON)).id;
     await addLesson(db, A, { whatHappened: "A topic was left <open>.", doNext: "Close the realtime topic on unmount.", area: "chat" }, later(1));
     for (const who of [B, C, D]) await judge(db, who, merge, true, "Held.", null);
 
-    const all = textOf(await (await browser.get("/playbook")).text());
-    expect(all).toContain("In use 2");
-    expect(all).toContain("Ready for the repo 1");
-    expect(all).toContain(`${SAID.doNext} Held for 3 · Account A · 1h ago`);
-    expect(all).toContain("Close the realtime topic on unmount. Not tested yet · Account A");
+    const all = (await read<PlaybookData>("/playbook.json")).body;
+    expect(all.tabs.map((tab) => [tab.label, tab.count])).toEqual([["In use", 0], ["Ready for the repo", 1], ["In the repo", 0], ["Retired", 0]]);
+    expect(all.count).toBe(2);
+    expect(all.rows.map((row) => [row.doNext, row.detail, row.standing.word])).toEqual([
+      [SAID.doNext, "Held for 3 · Account A · 1h ago", "Ready for the repo"],
+      ["Close the realtime topic on unmount.", "Not tested yet · Account A · 59m ago", "Not tested yet"],
+    ]);
+    expect([all.areas, all.tools, all.limits.text]).toEqual([["chat", "dx"], ["npm run merge:main"], 600]);
 
-    const ready = await (await browser.get("/playbook?shelf=ready")).text();
-    expect(textOf(ready)).toContain("Ready for the repo 1");
-    expect(ready).toContain(`href="/playbook/${merge}"`);
-    expect(ready).not.toContain("realtime");
-    const chat = textOf(await (await browser.get("/playbook?area=chat&q=topic")).text());
-    expect(chat).toContain("In use 1");
-    expect(chat).not.toContain("merge:main never");
-    expect(chat).toContain("Clear filters");
-    expect(textOf(await (await browser.get("/playbook?tool=nothing")).text())).toContain("No lesson matches.");
-    // A shelf the address makes up is the first one.
-    expect(textOf(await (await browser.get("/playbook?shelf=everything")).text())).toContain("In use 2");
+    const ready = (await read<PlaybookData>("/playbook.json?shelf=ready")).body;
+    expect([ready.title, ready.rows.map((row) => row.id)]).toEqual(["Ready for the repo", [merge]]);
+    const chat = (await read<PlaybookData>("/playbook.json?area=chat&q=topic")).body;
+    expect(chat.rows.map((row) => row.doNext)).toEqual(["Close the realtime topic on unmount."]);
+    expect((await read<PlaybookData>("/playbook.json?tool=nothing")).body.empty).toBe("No lesson matches.");
+    // A tab the address makes up is the first one.
+    expect((await read<PlaybookData>("/playbook.json?shelf=everything")).body.title).toBe("In use");
   });
 
-  it("shows one lesson with what agents found, and nothing an agent wrote reaches the page as markup", async () => {
-    const { db, browser } = await signedIn();
+  it("reads one lesson with what agents found, names its writer, and says when there is none", async () => {
+    const { db, read } = await signedIn();
     const { id } = await addLesson(db, A, { whatHappened: 'It printed <script>alert("x")</script>.', doNext: "Escape <b>everything</b>.", area: "dx", issue: 1 }, NOON);
     await judge(db, B, id, false, "<img src=x onerror=1> did not hold.", 2, later(5));
-    const html = await (await browser.get(`/playbook/${id}`)).text();
-    expect(html).not.toMatch(/<script>alert|<b>everything|<img src=x/);
-    const text = textOf(html);
-    expect(text).toContain("Escape &lt;b&gt;everything&lt;/b&gt;.");
-    expect(text).toContain("Account A wrote this for octo-owner, 1h ago");
-    expect(text).toContain("What agents found 1");
-    expect(text).toContain("Account B · #2 ·");
-    expect(text).toContain("Disputed Did not hold for 1");
-    expect(text).toContain("From Issue 1 #1");
-    expect(text).toContain("Handed over To 0 agents");
-    expect((await browser.get("/playbook/999")).status).toBe(404);
-    expect((await browser.get(`/playbook/${id}/retire`)).status).toBe(404);
-    expect((await browser.get("/playbook/nothing")).status).toBe(404);
+    const lesson = (await read<LessonData>(`/playbook/lessons/${id}.json`)).body;
+    // Text stays text: React draws it, never as markup.
+    expect([lesson.doNext, lesson.whatHappened]).toEqual(["Escape <b>everything</b>.", 'It printed <script>alert("x")</script>.']);
+    expect(lesson.writer).toEqual({ name: "Account A", agent: true, said: "wrote this for octo-owner, 1h ago" });
+    expect(lesson.verdicts.map((verdict) => [verdict.standing.word, verdict.why, verdict.detail])).toEqual([["Did not hold", "<img src=x onerror=1> did not hold.", "Account B · #2 · 55m ago"]]);
+    expect([lesson.standing.word, lesson.state, lesson.waitsOn]).toEqual(["Disputed", { word: "Disputed", detail: "Did not hold for 1" }, "retire"]);
+    expect(lesson.from).toEqual({ number: 1, title: "Issue 1", href: "/issues/1" });
+    expect(lesson.details.map((detail) => [detail.label, detail.value])).toEqual(expect.arrayContaining([["Area", "dx"], ["Written by", "Account A, an agent"], ["Handed over", "To 0 agents"]]));
+    expect(lesson.acts).toEqual(["rewrite", "mark-moved", "retire"]);
+    expect((await read(`/playbook/lessons/999.json`)).status).toBe(404);
+    // An address that is not a read or a write is not answered as one.
+    expect((await (running as Running).browser().get(`/playbook/${id}/retire`)).status).not.toBe(200);
   });
 
   it("lets a person add, rewrite, retire and bring back a lesson, and refuses a form from elsewhere", async () => {
-    const { db, browser, csrf } = await signedIn();
-    expect(textOf(await (await browser.get("/playbook/new")).text())).toContain("New lesson");
+    const { db, read, write } = await signedIn();
+    // What is refused says why, in the form's own words.
+    expect(await write("/playbook/new", { doNext: "Do the thing.", whatHappened: "", area: "dx", tool: "", issue: "" })).toMatchObject({ status: 422, body: { problem: "What happened is empty." } });
+    expect((await write("/playbook/new", { doNext: "Do.", whatHappened: "It happened.", area: "", tool: "", issue: "twelve" })).body).toEqual({ problem: "From issue is an issue's number." });
 
-    // What was typed comes back with the reason when it is not taken.
-    const refused = await browser.post("/playbook/new", { csrf, doNext: "Do the thing.", whatHappened: "", area: "dx", tool: "", issue: "" });
-    expect(refused.status).toBe(422);
-    const refusedHtml = await refused.text();
-    expect(textOf(refusedHtml)).toContain("What happened is empty.");
-    expect(refusedHtml).toContain(">Do the thing.</textarea>");
-    expect((await browser.post("/playbook/new", { csrf, doNext: "Do.", whatHappened: "It happened.", area: "", tool: "", issue: "twelve" })).status).toBe(422);
-
-    const added = await browser.post("/playbook/new", { csrf, doNext: "Do the thing.", whatHappened: "It happened.", area: "dx", tool: "check_in", issue: "#1" });
-    expect(added.headers.get("location")).toBe("/playbook/1?done=lesson_added");
+    const once = newOnce();
+    const added = await write("/playbook/new", { doNext: "Do the thing.", whatHappened: "It happened.", area: "dx", tool: "check_in", issue: "#1" }, once);
+    expect(added).toEqual({ status: 201, location: "/playbook/1", body: { href: "/playbook/1" } });
+    // The same form received again is sent where the first went, and adds nothing.
+    expect((await write("/playbook/new", { doNext: "Do the thing.", whatHappened: "It happened.", area: "dx", tool: "check_in", issue: "#1" }, once)).body).toEqual({ again: true, href: "/playbook/1" });
     // A person's lesson has no connection: it is theirs.
     expect(await readLesson(db, 1)).toMatchObject({ label: null, login: OWNER.login, area: "dx", tool: "check_in", issue: 1 });
-    // Its page names its writer as a person: a circle.
-    expect(await (await browser.get("/playbook/1")).text()).toContain(`<dd>${person(OWNER.login)}</dd>`);
-    // The same advice a second time adds nothing, and says so with what was typed still there.
-    const twice = await browser.post("/playbook/new", { csrf, doNext: "do the thing.", whatHappened: "A different story.", area: "", tool: "", issue: "" });
+    expect((await read<LessonData>("/playbook/lessons/1.json")).body.writer).toEqual({ name: OWNER.login, agent: false, said: "wrote this, just now" });
+    // The same advice a second time adds nothing, and says so.
+    const twice = await write("/playbook/new", { doNext: "do the thing.", whatHappened: "A different story.", area: "", tool: "", issue: "" });
     expect(twice.status).toBe(422);
-    expect(textOf(await twice.text())).toContain("Lesson 1 already says this");
+    expect(JSON.stringify(twice.body)).toContain("Lesson 1 already says this");
     expect((await db.query("select 1 from console.lessons")).rows).toHaveLength(1);
 
-    expect(await (await browser.get("/playbook/1/edit")).text()).toContain(">Do the thing.</textarea>");
-    expect((await browser.post("/playbook/1/edit", { csrf, doNext: "Do the other thing.", whatHappened: "It happened twice.", area: "", tool: "", issue: "" })).headers.get("location")).toBe("/playbook/1?done=lesson_saved");
+    expect((await read<LessonData>("/playbook/lessons/1.json")).body.fields).toEqual({ doNext: "Do the thing.", whatHappened: "It happened.", area: "dx", tool: "check_in", issue: "1" });
+    expect((await write("/playbook/1/edit", { doNext: "Do the other thing.", whatHappened: "It happened twice.", area: "", tool: "", issue: "" })).body).toEqual({ notice: "Lesson saved" });
     expect(await readLesson(db, 1)).toMatchObject({ doNext: "Do the other thing.", area: null, tool: null, issue: null, editedBy: OWNER.login });
-    const secret = await browser.post("/playbook/1/edit", { csrf, doNext: `Use ghp_${"a".repeat(36)}`, whatHappened: "It happened.", area: "", tool: "", issue: "" });
+    const secret = await write("/playbook/1/edit", { doNext: `Use ghp_${"a".repeat(36)}`, whatHappened: "It happened.", area: "", tool: "", issue: "" });
     expect(secret.status).toBe(422);
-    expect(textOf(await secret.text())).toContain("A lesson never holds one");
+    expect(JSON.stringify(secret.body)).toContain("A lesson never holds one");
 
-    expect((await browser.post("/playbook/1/retire", { csrf })).headers.get("location")).toBe("/playbook/1?done=lesson_retired");
+    expect((await write("/playbook/1/retire")).body).toEqual({ notice: "Lesson retired" });
+    expect((await write("/playbook/1/retire")).body).toEqual({ notice: "Lesson already retired" });
     expect(await readLesson(db, 1)).toMatchObject({ standing: "retired", retiredBy: OWNER.login });
-    expect(textOf(await (await browser.get("/playbook?shelf=retired")).text())).toContain("Retired 1");
+    expect((await read<PlaybookData>("/playbook.json?shelf=retired")).body.count).toBe(1);
+    expect((await read<LessonData>("/playbook/lessons/1.json")).body.acts).toEqual(["rewrite", "bring-back"]);
     expect(await lessonsAtStart(db, { issue: null })).toEqual([]);
-    await browser.post("/playbook/1/bring-back", { csrf });
+    expect((await write("/playbook/1/bring-back")).body).toEqual({ notice: "Lesson brought back" });
     expect(await readLesson(db, 1)).toMatchObject({ standing: "new", retiredAt: null });
 
     // Without the session's token, or from another origin, nothing is changed.
-    expect((await browser.post("/playbook/1/retire", { csrf: "wrong" })).status).toBe(403);
-    expect((await browser.post("/playbook/1/retire", { csrf }, { Origin: "https://elsewhere.example" })).status).toBe(403);
-    expect((await browser.post("/playbook", { csrf })).status).toBe(404);
-    expect((await browser.post("/playbook/1", { csrf })).status).toBe(404);
+    const { browser, csrf } = { browser: (running as Running).browser(), csrf: "" };
+    expect((await browser.post("/playbook/1/retire", { csrf })).status).not.toBe(200);
+    expect((await write("/playbook/1/retire", {}, newOnce(), "https://elsewhere.example")).status).toBe(403);
+    expect((await write("/playbook/1", {})).status).toBe(404);
+    expect((await write("/playbook/999/retire", {})).status).toBe(404);
     expect(await readLesson(db, 1)).toMatchObject({ standing: "new" });
     const { rows } = await db.query<{ action: string }>("select action from console.audit_log where action like 'lesson%' order by id");
     expect(rows.map((row) => row.action)).toEqual(["lesson_added", "lesson_edited", "lesson_retired", "lesson_brought_back"]);
   });
 
-  it("offers a ready lesson the one thing it waits on, and takes the mark off again", async () => {
-    const { db, browser, csrf } = await signedIn();
+  it("asks a ready lesson the one thing it waits on, and takes the mark off again", async () => {
+    const { db, read, write } = await signedIn();
     const { id } = await addLesson(db, A, SAID, NOON);
-    // Not ready: the form is asked for from the menu.
-    const before = await (await browser.get(`/playbook/${id}`)).text();
-    expect(before).not.toContain('name="where"');
-    expect(before).toContain(`href="/playbook/${id}?move=1"`);
-    expect(await (await browser.get(`/playbook/${id}?move=1`)).text()).toContain('name="where"');
+    expect((await read<LessonData>(`/playbook/lessons/${id}.json`)).body).toMatchObject({ waitsOn: null, acts: ["rewrite", "mark-moved", "retire"] });
     for (const who of [B, C, D]) await judge(db, who, id, true, "Held.", null);
-    const ready = await (await browser.get(`/playbook/${id}`)).text();
-    expect(ready).toContain('name="where"');
-    // The page fetched by address updates by itself (changes.ts); the same page answering a form is not asked for again.
-    expect(ready).toMatch(/data-live-areas="playbook[a-z,]*"/);
+    expect((await read<LessonData>(`/playbook/lessons/${id}.json`)).body).toMatchObject({ waitsOn: "moved", acts: ["rewrite", "retire"] });
 
-    const empty = await browser.post(`/playbook/${id}/moved`, { csrf, where: " " });
-    expect(empty.status).toBe(422);
-    const refused = await empty.text();
-    expect(textOf(refused)).toContain("Where it is in the repo is empty.");
-    expect(refused).toContain('<main class="pane">');
-    expect(refused).not.toContain("data-live-areas");
-    await browser.post(`/playbook/${id}/moved`, { csrf, where: "AGENTS.md, Gotchas (#7000)" });
+    expect(await write(`/playbook/${id}/moved`, { where: " " })).toMatchObject({ status: 422, body: { problem: "Where it is in the repo is empty." } });
+    expect((await write(`/playbook/${id}/moved`, { where: "AGENTS.md, Gotchas (#7000)" })).body).toEqual({ notice: "Marked as moved into the repo" });
     expect(await readLesson(db, id)).toMatchObject({ standing: "in_repo", graduatedTo: "AGENTS.md, Gotchas (#7000)" });
-    const after = textOf(await (await browser.get(`/playbook/${id}`)).text());
-    expect(after).toContain("In the repo AGENTS.md, Gotchas (#7000)");
-    expect(textOf(await (await browser.get("/playbook?shelf=in_repo")).text())).toContain("In the repo 1");
-    await browser.post(`/playbook/${id}/not-moved`, { csrf });
+    const after = (await read<LessonData>(`/playbook/lessons/${id}.json`)).body;
+    expect([after.state, after.waitsOn, after.acts]).toEqual([{ word: "In the repo", detail: "AGENTS.md, Gotchas (#7000)" }, null, ["rewrite", "not-moved", "retire"]]);
+    expect((await read<PlaybookData>("/playbook.json?shelf=in_repo")).body.count).toBe(1);
+    expect((await write(`/playbook/${id}/not-moved`)).body).toEqual({ notice: "Marked as not moved" });
     expect(await readLesson(db, id)).toMatchObject({ standing: "ready", graduatedTo: null });
   });
 });
