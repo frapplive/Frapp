@@ -61,10 +61,16 @@ describe("the fact cache", () => {
     cache.heard({ areas: ["issues", "pulls", "agents"], issue: 7, facts: ["issue:7"] });
     expect(await cache.kept("list", list, read("list"))).toBe("list 1");
     expect(await cache.kept("item", item, read("item"))).toBe("item 3");
+    // A read that names two items is dropped by a change to either.
+    const both = keptByFacts(["issue:7", "issue:9"]);
+    expect(both).toEqual({ areas: [], issue: [7, 9] });
+    expect(await cache.kept("both", both, read("both"))).toBe("both 4");
+    cache.heard({ areas: [], facts: ["issue:9"] });
+    expect(await cache.kept("both", both, read("both"))).toBe("both 5");
     // A change that moves the list drops both.
     cache.heard({ areas: ["issues"], issue: 8, facts: ["issues", "issue:8"] });
-    expect(await cache.kept("list", list, read("list"))).toBe("list 4");
-    expect(await cache.kept("item", item, read("item"))).toBe("item 5");
+    expect(await cache.kept("list", list, read("list"))).toBe("list 6");
+    expect(await cache.kept("item", item, read("item"))).toBe("item 7");
   });
 
   it("reads again past its ceiling, its own or the cache's", async () => {

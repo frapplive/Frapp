@@ -27,21 +27,22 @@ export const KEPT_MOST = 500;
 export interface KeptBy {
   /** The lists (areas) whose change makes this read stale. Empty for a read only its ceiling and `drop` end. */
   areas: readonly Area[];
-  /** The issue or pull request whose own change makes it stale, as well as its areas'. */
-  issue?: number;
+  /** The issue or pull request, or the several, whose own change makes it stale, as well as its areas'. */
+  issue?: number | readonly number[];
   /** Its ceiling. Left out, the cache's own (`KEPT_MS`, or what the server was given). */
   maxMs?: number;
 }
 
-/** How a read that names its facts (web/routes.ts `Read.facts`) is kept: by its lists, and by the one item it names. */
+/** How a read that names its facts (web/routes.ts `Read.facts`) is kept: by its lists, and by each item it names. */
 export function keptByFacts(facts: readonly Fact[], maxMs?: number): KeptBy {
   const areas: Area[] = [];
-  let issue: number | undefined;
+  const items: number[] = [];
   for (const fact of facts) {
     const number = itemOf(fact);
     if (number === null) areas.push(fact as Area);
-    else issue ??= number;
+    else items.push(number);
   }
+  const issue = items.length === 1 ? items[0] : items.length ? items : undefined;
   return { areas, ...(issue === undefined ? {} : { issue }), ...(maxMs === undefined ? {} : { maxMs }) };
 }
 
@@ -80,7 +81,7 @@ export function createFactCache({ now = () => Date.now(), keptMs = KEPT_MS, most
   const boot = createHash("sha256").update(`${process.pid}:${now()}:${Math.random()}`).digest("base64url").slice(0, 8);
 
   const stampOf = (by: KeptBy) =>
-    `${by.areas.map((area) => `${area}.${areaVersion.get(area) ?? 0}`).join(",")}${by.issue === undefined ? "" : `#${by.issue}.${issueVersion.get(by.issue) ?? 0}`}`;
+    `${by.areas.map((area) => `${area}.${areaVersion.get(area) ?? 0}`).join(",")}${(by.issue === undefined ? [] : typeof by.issue === "number" ? [by.issue] : by.issue).map((issue) => `#${issue}.${issueVersion.get(issue) ?? 0}`).join("")}`;
   const ceilingOf = (by: KeptBy) => by.maxMs ?? keptMs;
   /** The entry still good for `by` now, else undefined. */
   const current = (key: string, by: KeptBy, at: number) => {
