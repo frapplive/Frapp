@@ -79,6 +79,15 @@ a.btn.gh:hover{color:#f5f5f5}
 .chart .tip .th{fill:var(--mut);font-weight:600}
 .chart .tip .tb{fill:#f5f5f5;font-weight:600}
 .key{width:8px;height:8px;border-radius:2px;background:var(--k)}
+/* A goal: a dashed line across a chart, its words beside it. */
+.chart .goal{stroke:var(--mut2);stroke-dasharray:4 4}
+.chart .gl{stroke:none;fill:var(--mut2);font-size:11px}
+/* Horizontal bars (web/kit/bars.tsx): one row a bar, n bars (n + 1) rows of 30px high (bars.tsx `barsHeight`). */
+.bars>svg.r1{height:60px}.bars>svg.r2{height:90px}.bars>svg.r3{height:120px}.bars>svg.r4{height:150px}.bars>svg.r5{height:180px}.bars>svg.r6{height:210px}.bars>svg.r7{height:240px}.bars>svg.r8{height:270px}.bars>svg.r9{height:300px}.bars>svg.r10{height:330px}.bars>svg.r11{height:360px}.bars>svg.r12{height:390px}
+.bars .bn{stroke:none;fill:var(--mut);font-size:12px;font-family:var(--mono)}
+.bars .bv{stroke:none;fill:#f5f5f5;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+.bars .bad{--k:var(--bad)}
+.bars .on .bn{fill:#f5f5f5}
 
 /* A row's ⋮ menu (web/kit/menu.tsx, #7353): a quiet round button, and a short list drawn fixed under it. */
 .rmenu{flex:none;display:flex}

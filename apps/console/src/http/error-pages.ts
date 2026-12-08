@@ -1,13 +1,13 @@
 /**
- * New errors from Sentry (src/sentry.ts) as pages draw them: the "New
- * errors" group and the "Sentry" line on Health. A row's title opens the error in Sentry; its button
- * files it as a GitHub issue, or its link opens the one that holds it.
+ * New errors from Sentry (src/sentry.ts) as Health shows them: the Errors
+ * tab's read (web/pages/health-tabs.tsx draws it) and the "Sentry" line on
+ * Overview. A row's title opens the error in Sentry; its press files it as a
+ * GitHub issue, or its link opens the one that holds it.
  */
 
 import { NEW_DAYS, READ_EVERY_MS, type SentryError, type SentryState } from "../sentry.js";
-import { agoInline, count, emptyRow, escapeHtml, post, section, status, writtenDate, type Symbol } from "./pages.js";
-import type { Session } from "../sessions.js";
-import type { HealthLine } from "../../web/routes.js";
+import { agoInline, count, writtenDate } from "./pages.js";
+import type { ErrorAction, ErrorsData, HealthLine, StatusSymbol } from "../../web/routes.js";
 import { healthLine } from "./health-lines.js";
 
 /** Where a press files an error: `/errors/<Sentry's id>/file`. */
@@ -22,8 +22,8 @@ export { ERRORS_PATH };
 /** Where an error's row is on Health: on the page that lists them all, so the row is there whatever its place. */
 export const errorHref = (sentryId: string) => `${ERRORS_PATH}?errors=all#error-${sentryId}`;
 
-/** An error's symbol and word by its level, the same on Health and on the Hub. */
-export const symbolOf = (error: Pick<SentryError, "level">): [Symbol, string] =>
+/** An error's symbol and word by its level. */
+const symbolOf = (error: Pick<SentryError, "level">): [StatusSymbol, string] =>
   error.level === "fatal" || error.level === "error" ? ["bad", error.level === "fatal" ? "Fatal" : "Error"] : error.level === "warning" ? ["wt", "Warning"] : ["idle", "Info"];
 
 const people = (n: number) => `${count(n)} ${n === 1 ? "person" : "people"}`;
@@ -32,46 +32,29 @@ const events = (n: number) => `${count(n)} ${n === 1 ? "event" : "events"}`;
 /** "FRAPP-API-1A · frapp-api · staging · 3 events · 1 person · new 2h ago": the facts under a row's title. */
 function errorFacts(error: SentryError, now: Date): string {
   const back = error.seenNewAt.getTime() > error.firstSeen.getTime() + 60_000;
-  return [
-    `<span class="mono">${escapeHtml(error.shortId)}</span>`,
-    escapeHtml(error.project),
-    ...(error.environment ? [escapeHtml(error.environment)] : []),
-    events(error.events),
-    people(error.users),
-    `${back ? "back" : "new"} ${escapeHtml(agoInline(error.seenNewAt, now))}`,
-  ].join(" · ");
+  return [error.shortId, error.project, ...(error.environment ? [error.environment] : []), events(error.events), people(error.users), `${back ? "back" : "new"} ${agoInline(error.seenNewAt, now)}`].join(" · ");
 }
 
 /** The row's one action: the issue that holds it, or the press that files it, or why it cannot be filed from here. */
-function action(session: Session, error: SentryError, write: { can: boolean; why: string }): string {
-  if (error.githubIssue !== null) return `<a class="btn gh sm" href="/issues/${error.githubIssue}">Issue #${error.githubIssue}</a>`;
-  if (!write.can) return `<span class="fa sm" title="${escapeHtml(write.why)}">Can't file from here</span>`;
-  return post(session, `/errors/${error.sentryId}/file`, `<button class="btn sm" type="submit">File and plan it</button>`, " data-once");
+function actionOf(error: SentryError, write: { can: boolean; why: string }): ErrorAction {
+  if (error.githubIssue !== null) return { kind: "issue", label: `Issue #${error.githubIssue}`, href: `/issues/${error.githubIssue}` };
+  if (!write.can) return { kind: "words", words: "Can't file from here", why: write.why };
+  return { kind: "file", label: "File and plan it" };
 }
 
-/** One error on Health: the symbol and its word, the title opening Sentry, the facts, and the action. */
-export const errorRow = (session: Session, error: SentryError, write: { can: boolean; why: string }, now: Date) => {
-  const [symbol, word] = symbolOf(error);
-  return (
-    `<div class="r t" id="error-${error.sentryId}">${status(symbol, word)}<div class="bx">` +
-    `<div class="tt el"><a href="${escapeHtml(error.webUrl)}" rel="noreferrer">${escapeHtml(error.title)}</a></div>` +
-    `<div class="mt el">${errorFacts(error, now)}</div></div>${action(session, error, write)}</div>`
-  );
-};
-
-/** Health's "New errors": unresolved errors new or back in the last week, newest first. */
-export function errorsSection(session: Session, errors: { total: number; rows: SentryError[] }, write: { can: boolean; why: string }, now: Date, all: boolean, connected: boolean): string {
+/** `GET /health/errors.json`: unresolved errors new or back in the last week, newest first (#7184). */
+export function errorsData(errors: { total: number; rows: SentryError[] }, write: { can: boolean; why: string }, now: Date, all: boolean, connected: boolean): ErrorsData {
   const rows = all ? errors.rows : errors.rows.slice(0, ERRORS_FIRST);
-  const more =
-    errors.total > rows.length
-      ? all
-        ? `<span class="fa sm tail">The newest ${count(rows.length)}</span>`
-        : `<a href="${ERRORS_PATH}?errors=all#errors">Show all ${count(errors.total)}</a>`
-      : "";
-  const body = rows.length
-    ? rows.map((error) => errorRow(session, error, write, now)).join("")
-    : emptyRow(connected ? `No new errors in the last ${NEW_DAYS} days.` : "Sentry is not connected.");
-  return `<div id="errors">${section("New errors", body, { count: errors.total, ...(more ? { link: more } : {}) })}</div>`;
+  return {
+    note: rows.length ? null : connected ? `No new errors in the last ${NEW_DAYS} days.` : "Sentry is not connected.",
+    total: errors.total,
+    rows: rows.map((error) => {
+      const [symbol, word] = symbolOf(error);
+      return { id: error.sentryId, symbol, word, title: error.title, href: error.webUrl, facts: errorFacts(error, now), action: actionOf(error, write) };
+    }),
+    more: errors.total > rows.length && !all ? { label: `Show all ${count(errors.total)}`, href: `${ERRORS_PATH}?errors=all` } : null,
+    tail: errors.total > rows.length && all ? `The newest ${count(rows.length)}` : null,
+  };
 }
 
 /** Health's "Sentry" lines: whether the console reads it, how current that is, and when Sentry last called. */

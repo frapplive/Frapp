@@ -8,9 +8,10 @@ import { releaseWords } from "./http/work-pages.js";
 import { STYLES } from "./http/styles.js";
 import { MARK_DRAWN_FROM } from "./mark-raster.js";
 import { sweepSessions } from "./sessions.js";
-import { OWNER, start, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, type Running } from "./testing/harness.js";
 import { overviewText } from "./testing/lines.js";
-import type { HealthData } from "../web/routes.js";
+import type { DeploysData, HealthData, SpeedData } from "../web/routes.js";
+import { storeSummary } from "./speed.js";
 
 let running: Running | undefined;
 afterEach(async () => {
@@ -45,11 +46,11 @@ describe("what the Health page reads from GitHub", () => {
     expect(first).toBeGreaterThan(0);
     expect(first).toBeLessThanOrEqual(5);
     // The Deploys tab reads the same kept answer.
-    await browser.get("/health/deploys");
-    await browser.get("/health/deploys");
+    await browser.get("/health/deploys.json");
+    await browser.get("/health/deploys.json");
     expect(running.providers.repositoryRequests.length).toBe(first);
     clock = new Date(NOON.getTime() + 16 * 60_000);
-    await browser.get("/health/deploys");
+    await browser.get("/health/deploys.json");
     await vi.waitFor(() => expect(running.providers.repositoryRequests.length).toBe(first * 2));
   });
 
@@ -112,8 +113,11 @@ describe("the Health page", () => {
     const { running, browser } = await signedIn();
     running.providers.repository.issues = [{ number: 13, title: "Push is failing", labels: ["triage", "incident"], updatedAt: "2026-12-04T16:12:00Z" }];
     running.providers.repository.deployments = {
-      staging: [{ sha: "a".repeat(40), created_at: "2026-12-04T16:38:00Z" }],
-      production: [{ sha: "b".repeat(40), created_at: "2026-11-20T15:00:00Z" }],
+      staging: [{ sha: "a".repeat(40), created_at: "2026-12-04T16:38:00Z", status: { state: "in_progress", log_url: "https://github.com/frapplive/Frapp/actions/runs/1/job/2" } }],
+      production: [
+        { sha: "d".repeat(40), created_at: "2026-12-04T16:00:00Z", status: { state: "failure", target_url: "https://vercel.com/frapp/web/x" } },
+        { sha: "b".repeat(40), created_at: "2026-11-20T15:00:00Z", status: { state: "inactive" } },
+      ],
     };
     running.providers.repository.aheadBy = 12;
     running.providers.repository.runs = [{ head_sha: "c".repeat(40), status: "completed", conclusion: "failure", updated_at: "2026-12-04T16:50:00Z" }];
@@ -127,12 +131,20 @@ describe("the Health page", () => {
     expect(text).toContain("Running|Running since|December 4, 2026 at 12:00 PM Eastern");
     expect(text).toContain("Count|Signed-in sessions|1");
     expect(text).toContain("[bad] Failing|Checks on main|ccccccc · 10m ago");
-    const deploys = await (await browser.get("/health/deploys")).text();
-    const shownDeploys = textOf(deploys);
-    expect(shownDeploys).toContain("Staging aaaaaaa · 22m ago");
-    expect(shownDeploys).toContain("Production bbbbbbb · November 20");
-    expect(shownDeploys).toContain("12 commits waiting On main, not in production");
-    expect(deploys).not.toMatch(/\sstyle=/);
+    const deploys = (await (await browser.get("/health/deploys.json")).json()) as DeploysData;
+    expect(deploys.envs.map((env) => [env.name, env.deploys.map((deploy) => [`${deploy.sha} · ${deploy.when}`, deploy.word, deploy.symbol, deploy.label, deploy.href])])).toEqual([
+      ["Staging", [["aaaaaaa · 22m ago", "Deploying", "run", "Run", "https://github.com/frapplive/Frapp/actions/runs/1/job/2"]]],
+      [
+        "Production",
+        [
+          ["ddddddd · 1h ago", "Failed", "bad", "Run", "https://vercel.com/frapp/web/x"],
+          ["bbbbbbb · November 20", "Deployed", "ok", "Commit", `https://github.com/frapplive/Frapp/commit/${"b".repeat(40)}`],
+        ],
+      ],
+    ]);
+    expect(deploys.waiting).toBe("12 commits waiting on main, not in production");
+    // Counted from what production runs: the deploy that went out, not the newer one that failed.
+    expect(running.providers.repositoryRequests.filter((path) => path.includes("/compare/"))).toEqual([expect.stringContaining(`/compare/${"b".repeat(40)}...main`)]);
   });
 
   it("says how long ago in the middle of a sentence without a capital", async () => {
@@ -156,7 +168,8 @@ describe("the Health page", () => {
     expect(data.incidents).toBeNull();
     expect(data.checks).toBeNull();
     expect(text).toContain("Last synced: never. GitHub could not be read just now");
-    expect(textOf(await (await browser.get("/health/deploys")).text())).toContain("Not loaded.");
+    const deploys = (await (await browser.get("/health/deploys.json")).json()) as DeploysData;
+    expect([deploys.envs, deploys.unread]).toEqual([[], "The deploys are not loaded yet: GitHub has not been read."]);
   });
 
   it("says so when no incident is open and production has everything on main", async () => {
@@ -164,9 +177,27 @@ describe("the Health page", () => {
     running.providers.repository.deployments = { production: [{ sha: "b".repeat(40), created_at: "2026-12-04T15:00:00Z" }] };
     // No open incident is an empty list, which the page does not draw.
     expect((await overview(browser)).data.incidents).toEqual([]);
-    const text = textOf(await (await browser.get("/health/deploys")).text());
-    expect(text).not.toContain("waiting");
-    expect(text).toContain("Staging No deploy found");
+    const deploys = (await (await browser.get("/health/deploys.json")).json()) as DeploysData;
+    expect(deploys.waiting).toBeNull();
+    expect(deploys.envs.map((env) => [env.name, env.none])).toEqual([
+      ["Staging", "No deploy found"],
+      ["Production", null],
+    ]);
+  });
+});
+
+describe("Health › Speed's read", () => {
+  it("reads the app's source in the environment the address names", async () => {
+    const { running, browser } = await signedIn();
+    await storeSummary(running.db, "api", "staging", "24h", [{ route: "GET /staging-only", calls: 3, p50Ms: 90, p95Ms: 200, failed: 0 }], NOON);
+    await storeSummary(running.db, "api", "production", "24h", [{ route: "GET /production-only", calls: 3, p50Ms: 1_200, p95Ms: 2_000, failed: 0 }], NOON);
+    const read = async (query: string) => (await (await browser.get(`/health/speed.json?${query}`)).json()) as SpeedData;
+    const production = await read("source=api&env=production");
+    expect(production.bars.map((bar) => [bar.label, bar.bad])).toEqual([["GET /production-only", true]]);
+    expect(production.envs?.find((env) => env.on)?.label).toBe("Production");
+    expect((await read("source=api&env=staging")).bars.map((bar) => bar.label)).toEqual(["GET /staging-only"]);
+    // The console's own pages, whatever environment is asked for.
+    expect((await read("source=console&env=production")).envs).toBeNull();
   });
 });
 
@@ -227,8 +258,8 @@ describe("the pages' frame", () => {
 
   it("marks the section a person is on", async () => {
     const { browser } = await signedIn();
-    // A server tab under Health marks Health.
-    const html = await (await browser.get("/health/speed")).text();
+    // A server page under Health (a key's dialog over its frame) marks Health.
+    const html = await (await browser.get("/health/connect?provider=posthog")).text();
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     expect(html).toContain('<a class="rw" href="/roadmap">');
   });

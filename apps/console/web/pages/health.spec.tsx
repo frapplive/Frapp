@@ -100,7 +100,7 @@ function opened(at: string, reads: Record<string, unknown> = {}, write?: Paramet
 }
 
 describe("Health's tabs", () => {
-  it("are six addresses: three in the app, three still the server's, each a link that lands where it says", async () => {
+  it("are six addresses in the app, each a link that lands where it says", async () => {
     opened("/health");
     const tabs = await screen.findByRole("navigation", { name: "Health views" });
     const links = within(tabs).getAllByRole("link");
