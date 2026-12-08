@@ -1003,6 +1003,52 @@ describe("the start queue", () => {
     });
   });
 
+  // A pull request that conflicts with its base, so a fix for it may start.
+  async function conflicted(db: Awaited<ReturnType<typeof desk>>["db"], number: number) {
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, mergeable, mergeable_state, auto_merge, checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) values ($1, $2, 'claude/fix', 'main', false, 'dirty', false, 1, 1, 0, 0, '[]'::jsonb, 'none', false, $3, $3)",
+      [number, "a".repeat(40), NOON],
+    );
+  }
+
+  it("starts a fix at once with the queue full and plans waiting, and still holds the plans (#7417)", async () => {
+    const { db, queue, plan, fired } = await desk();
+    await storeItems(db, [issue(51, { title: "Pull 51", pull_request: { merged_at: null }, body: "", user: { login: OWNER.login } } as never)], NOON);
+    await conflicted(db, 51);
+    await setAtATime(db, { ...owner, owner: true }, 2, NOON);
+    await plan(1);
+    await plan(2);
+    for (const number of [3, 4, 5]) expect(await plan(number)).toMatchObject({ state: "waiting" });
+    expect(fired).toHaveLength(2);
+
+    const fix = await queue.add({ kind: "chore", issue: 51, account: null, by: owner, job: "fix_conflicts", mayQueue: false } as never);
+    expect(fix).toMatchObject({ state: "started" });
+    expect(fired).toHaveLength(3);
+    expect(await queue.running()).toBe(3);
+    // The plans keep their places: the cap still holds them, and the fix running past it counts.
+    await queue.runOnce();
+    expect(fired).toHaveLength(3);
+    expect((await queue.line()).map((row) => row.issue)).toEqual([3, 4, 5]);
+  });
+
+  it("starts a fix that was already waiting at the bottom of a full line on the next pass (#7417)", async () => {
+    const { db, queue, plan, fired } = await desk();
+    await storeItems(db, [issue(51, { title: "Pull 51", pull_request: { merged_at: null }, body: "", user: { login: OWNER.login } } as never)], NOON);
+    await conflicted(db, 51);
+    await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+    await plan(1);
+    expect(await plan(2)).toMatchObject({ state: "waiting" });
+    // A fix row queued before this change: last in line, behind the plan.
+    await db.query(
+      "insert into console.agent_queue (kind, issue, by_github_id, by_login, job, may_queue, position, state, created_at, changed_at) values ('chore', 51, $1, $2, 'fix_conflicts', false, 1000000, 'waiting', $3, $3)",
+      [OWNER.id, OWNER.login, NOON],
+    );
+    await queue.runOnce();
+    expect(fired).toHaveLength(2);
+    expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ issue: 51 });
+    expect((await queue.line()).map((row) => row.issue)).toEqual([2]);
+  });
+
   it("runs as many at a time as the owner sets", async () => {
     const { db, queue, plan } = await desk();
     await setAtATime(db, { ...owner, owner: true }, 2, NOON);
