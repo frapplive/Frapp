@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
@@ -67,7 +67,12 @@ export function ResourcesSearch({
   now: Date;
 }) {
   const [all, setAll] = useState(false);
-  const rows = library ? searchResources(index, library, query, place) : [];
+  // Once per query, not per render: a search over a library of thousands
+  // takes tens of milliseconds, and the field's keys must not wait on it.
+  const rows = useMemo(
+    () => (library ? searchResources(index, library, query, place) : []),
+    [index, library, query, place],
+  );
   if (rows.length === 0) {
     return <EmptyLine line={nothingForLine(query.trim())} />;
   }

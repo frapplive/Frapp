@@ -10,7 +10,7 @@ import {
   resourceFileMeta,
   resourcesTop,
   documentChangedAt,
-  useNow,
+  useNowDate,
   type ResourcesData,
   type ResourcesIndex,
 } from "@repo/hooks";
@@ -40,8 +40,7 @@ export function ResourcesTopView({
   menu: ReturnType<typeof useResourceMenu>;
   onOpenPlace: (key: string) => void;
 }) {
-  const nowMs = useNow();
-  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const now = useNowDate();
   const top = useMemo(() => resourcesTop(index, now), [index, now]);
   const [allChanged, setAllChanged] = useState(false);
   const changed = allChanged
@@ -51,7 +50,7 @@ export function ResourcesTopView({
   return (
     <>
       {top.pinned.length > 0 ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
           <SectionHeader
             title={RESOURCES_WORDS.pinned}
             count={top.pinned.length}
@@ -83,7 +82,7 @@ export function ResourcesTopView({
       ) : null}
 
       {top.changed.length > 0 ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
           <SectionHeader
             title={RESOURCES_WORDS.changedLately}
             action={
@@ -126,7 +125,7 @@ export function ResourcesTopView({
       ) : null}
 
       {top.folders.length > 0 ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
           <SectionHeader
             title={RESOURCES_WORDS.folders}
             count={top.folders.length}
@@ -147,7 +146,7 @@ export function ResourcesTopView({
       ) : null}
 
       {top.files.length > 0 ? (
-        <section className="fr:flex fr:flex-col fr:gap-1">
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
           <SectionHeader title={RESOURCES_WORDS.files} count={top.files.length} />
           <Group>
             {top.files.map((doc) => (

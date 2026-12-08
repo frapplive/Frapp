@@ -383,8 +383,7 @@ export const DOCUMENT_LINK_PATH = "/documents";
 export const DOCUMENT_LINK_PARAM = "document";
 /**
  * A file's page on the web: `/documents?document=<id>` opens it in the
- * viewer. The one builder: a Frapp link to a document, and Resources' Copy
- * link.
+ * viewer. A Frapp link to a document and Resources' Copy link read it.
  */
 export function documentWebHref(documentId: string): string {
   return `${DOCUMENT_LINK_PATH}?${DOCUMENT_LINK_PARAM}=${encodeURIComponent(documentId)}`;

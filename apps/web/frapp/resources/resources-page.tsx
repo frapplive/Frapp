@@ -52,11 +52,11 @@ export function ResourcesPage() {
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.resources);
   const data = useResourcesData();
-  const menu = useResourceMenu(data);
-  const library = useResourceSearchLibrary(data.index);
-  const [view, setView] = useState<ResourcesView>("documents");
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
   const place = data.index ? placeFromParam(data.index, folderParam) : undefined;
+  const menu = useResourceMenu(data, place?.key ?? null);
+  const library = useResourceSearchLibrary(data.index);
+  const [view, setView] = useState<ResourcesView>("documents");
 
   // What is typed is the place's own: stepping somewhere else starts clean.
   const [typed, setTyped] = useState("");
@@ -70,7 +70,13 @@ export function ResourcesPage() {
   const query = useDeferredValue(typed);
 
   const mayUpload = data.viewer.uploads || data.viewer.manages;
-  const open = (key: string | null) => router.push(folderPath(key));
+  // A folder's address names it in full, as today's page does, so leaving
+  // the preview (or a link opened without it) lands on the same folder; the
+  // "…" row, which no name opens, goes by its key.
+  const open = (key: string | null) => {
+    const folder = key ? data.index?.byKey.get(key)?.folder : null;
+    router.push(folderPath(folder?.name ?? key));
+  };
 
   let body;
   if (view === "backwork") {

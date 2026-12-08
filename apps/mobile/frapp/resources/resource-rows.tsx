@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
-  RESOURCE_AUDIENCE_LIMITED,
+  placeAudience,
   resourceFolderLine,
   type ResourcesData,
   type ResourcesPlace,
@@ -84,13 +84,7 @@ export function ResourceFolderRow({
       title={place.label}
       meta={resourceFolderLine(
         place.facts,
-        showAudience
-          ? place.folder
-            ? audience(place.folder.who_can_see)
-            : place.facts.limited
-              ? RESOURCE_AUDIENCE_LIMITED
-              : null
-          : null,
+        showAudience ? placeAudience(place, audience) : null,
       )}
       trailing={<RowArrow />}
       onOpen={() => openPlace(place.key)}

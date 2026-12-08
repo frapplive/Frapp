@@ -1,14 +1,14 @@
 "use client";
 
-import { Fragment, useMemo } from "react";
+import { Fragment } from "react";
 import {
   FILE_KIND_WORD,
   RESOURCES_WORDS,
-  RESOURCE_AUDIENCE_LIMITED,
   documentChangedAt,
   resourceFolderLine,
+  placeAudience,
   resourcePath,
-  useNow,
+  useNowDate,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
@@ -55,13 +55,7 @@ export function ResourceFolderRow({
       title={place.label}
       meta={resourceFolderLine(
         place.facts,
-        showAudience
-          ? place.folder
-            ? audience(place.folder.who_can_see)
-            : place.facts.limited
-              ? RESOURCE_AUDIENCE_LIMITED
-              : null
-          : null,
+        showAudience ? placeAudience(place, audience) : null,
       )}
       when={formatChangedDay(place.facts.changedAt, now)}
       arrow
@@ -124,15 +118,6 @@ function PlacePath({
   );
 }
 
-/** Who sees a place, said once over everything in it. */
-function placeAudience(place: ResourcesPlace, data: ResourcesData) {
-  return place.folder
-    ? data.audience(place.folder.who_can_see)
-    : place.facts.limited
-      ? RESOURCE_AUDIENCE_LIMITED
-      : null;
-}
-
 /**
  * The head of a folder (R4Folder): the path, who sees it said once, and the
  * folder's own menu. Who can see and edit opens from that menu (3C9); the
@@ -150,9 +135,9 @@ export function ResourcesPlaceHead({
   menu: ReturnType<typeof useResourceMenu>;
   onOpenPlace: (key: string | null) => void;
 }) {
-  const audience = placeAudience(place, data);
+  const audience = placeAudience(place, data.audience);
   return (
-    <div className="fr:flex fr:min-h-control fr:items-center fr:gap-3">
+    <div className="fr:flex fr:min-h-control fr:shrink-0 fr:items-center fr:gap-3">
       <PlacePath place={place} onOpenPlace={onOpenPlace} />
       {audience ? (
         <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
@@ -183,18 +168,17 @@ export function ResourcesPlaceList({
   menu: ReturnType<typeof useResourceMenu>;
   onOpenPlace: (key: string | null) => void;
 }) {
-  const nowMs = useNow();
-  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const now = useNowDate();
   const index = data.index!;
   if (place.folders.length === 0 && place.files.length === 0) {
     return (
-      <Group>
+      <Group className="fr:shrink-0">
         <EmptyLine>{RESOURCES_WORDS.emptyFolder}</EmptyLine>
       </Group>
     );
   }
   return (
-    <Group>
+    <Group className="fr:shrink-0">
       {place.folders.map((inside) => (
         <ResourceFolderRow
           key={inside.key}

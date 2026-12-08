@@ -3,7 +3,7 @@
 import {
   RESOURCES_WORDS,
   resourceDetails,
-  useNow,
+  useNowDate,
   type ResourceDocumentRow,
   type ResourcesData,
   type ResourcesIndex,
@@ -28,7 +28,7 @@ export function ResourceDetails({
   audience: ResourcesData["audience"];
   onClose: () => void;
 }) {
-  const now = new Date(useNow());
+  const now = useNowDate();
   const lines =
     doc && index ? resourceDetails(doc, index, { now, audience }) : [];
   return (

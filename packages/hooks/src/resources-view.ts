@@ -11,6 +11,7 @@ import {
   documentChangedAt,
   FILE_KIND_WORD,
   prepareResourceSearch,
+  RESOURCE_AUDIENCE_LIMITED,
   resourceAudienceLabel,
   resourceWhere,
   searchResources,
@@ -203,13 +204,18 @@ export function resourcesTop(index: ResourcesIndex, now: Date): ResourcesTop {
  * The place an address names (`?folder=`): a place's key (a folder's id, or
  * `gap:<id>` for the "…" row), or, for a link from before the new look, a
  * folder's full name as today's page wrote it. Null when it names nothing
- * this member has; `undefined` when the address names no folder at all.
+ * this member has; `undefined` when the address names no folder at all, or
+ * today's No folder.
  */
 export function placeFromParam(
   index: ResourcesIndex,
   value: string | null | undefined,
 ): ResourcesPlace | null | undefined {
-  if (value === null || value === undefined || value === "") return undefined;
+  // Today's No folder (`?folder=+`, a space) is the top here, where the
+  // files in no folder are listed.
+  if (value === null || value === undefined || value.trim() === "") {
+    return undefined;
+  }
   // The Drive's skipped wrapper is the top itself.
   const wrapper = index.wrapper;
   if (wrapper && (value === wrapper.id || value === wrapper.name)) {
@@ -266,8 +272,9 @@ export type ResourcesData = {
  * The library, read once for the whole screen (and for Find's Documents
  * group): the documents with their minutes rows, the folders, who the
  * viewer is, and the chapter's tiers to name who sees a folder. The tiers
- * are read only by someone with a level somewhere; without them a folder
- * that not everyone sees says "Limited" (`resourceAudienceLabel`).
+ * are read only by someone who may add a file somewhere or manages
+ * documents, which is who the API answers; without them a folder that not
+ * everyone sees says "Limited" (`resourceAudienceLabel`).
  */
 export function useResourcesData(options?: { enabled?: boolean }): ResourcesData {
   const enabled = options?.enabled ?? true;
@@ -279,7 +286,13 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
   const userId = useViewerUserId();
   const manages = can("chapter_docs:manage", permissions);
   const uploads = can("chapter_docs:upload", permissions);
-  const access = useDocumentAccessOptions({ enabled });
+  // The tiers are read only by someone the API answers: who may add a file
+  // somewhere, or manages documents (`accessOptions` refuses anyone else).
+  const mayReadTiers =
+    manages ||
+    uploads ||
+    (folders.data ?? []).some((folder) => folder.my_can_add);
+  const access = useDocumentAccessOptions({ enabled: enabled && mayReadTiers });
   const accessOptions = access.data?.options;
 
   const index = useMemo(
@@ -338,6 +351,19 @@ export function resourceFileRowMeta(
   return day ? `${FILE_KIND_WORD[kind]} · ${day}` : FILE_KIND_WORD[kind];
 }
 
+/**
+ * Who sees a place, in a word or two, as its row at the first level and its
+ * header inside it say it: its folder's list, or for the "…" row, which is
+ * no folder, "Limited" only when everything in it is.
+ */
+export function placeAudience(
+  place: ResourcesPlace,
+  audience: (whoCanSee: readonly string[] | null | undefined) => string,
+): string | null {
+  if (place.folder) return audience(place.folder.who_can_see);
+  return place.facts.limited ? RESOURCE_AUDIENCE_LIMITED : null;
+}
+
 /** The folder row a document's menu reads its level from, or null at the top. */
 export function menuFolderOf(
   index: ResourcesIndex,
@@ -357,6 +383,24 @@ export function renamedFolderName(place: ResourcesPlace, label: string): string 
   return name.endsWith(place.label)
     ? name.slice(0, name.length - place.label.length) + label
     : label;
+}
+
+/**
+ * Who sees a file. A member must pass its folder's list and its own
+ * (`chapter-docs.md` § Who can see), so one list is named as it reads, and
+ * two lists, or a folder this member can't see, say "Limited" rather than
+ * name people the other list may leave out.
+ */
+function fileAudience(
+  doc: ResourceDocumentRow,
+  folder: ResourceFolderRow | null,
+  audience: (whoCanSee: readonly string[] | null | undefined) => string,
+): string {
+  if (doc.folder && !folder) return RESOURCE_AUDIENCE_LIMITED;
+  const own = doc.who_can_see ?? null;
+  const folders = folder?.who_can_see ?? null;
+  if (own !== null && folders !== null) return RESOURCE_AUDIENCE_LIMITED;
+  return audience(own ?? folders);
 }
 
 /** One line of a file's Details: what it says, and its answer. */
@@ -396,8 +440,7 @@ export function resourceDetails(
   });
   lines.push({
     label: RESOURCES_WORDS.detailsWho,
-    // A file's own list narrows its folder's.
-    value: audience(doc.who_can_see ?? folder?.who_can_see ?? null),
+    value: fileAudience(doc, folder, audience),
   });
   return lines;
 }
@@ -406,14 +449,23 @@ export function resourceDetails(
  * Find's Documents group (3C4, #7296), for web's search dialog and the
  * phone's Search screen: the files that match `query`, newest change
  * first, from the library Resources reads. Nothing is read until `enabled`
- * (Find has its three letters and the member has Resources), and `loading`
- * holds while the first read is out, so Find says it is searching rather
- * than calling a miss.
+ * (Find has its three letters and the member has Resources). `loading`
+ * holds while the first read is out and `failed` once it failed, so Find
+ * says it is searching, or that the files didn't load, rather than calling
+ * a miss.
  */
 export function useFindDocuments(
   query: string,
   enabled: boolean,
-): { documents: ReturnType<typeof searchResources> | undefined; loading: boolean } {
+): {
+  documents: ReturnType<typeof searchResources> | undefined;
+  loading: boolean;
+  /** The library didn't load: Find says so, never a miss. */
+  failed: boolean;
+  error: unknown;
+  retrying: boolean;
+  retry: () => void;
+} {
   const resources = useResourcesData({ enabled });
   const library = useResourceSearchLibrary(resources.index);
   const documents = useMemo(
@@ -423,5 +475,12 @@ export function useFindDocuments(
         : undefined,
     [enabled, resources.index, library, query],
   );
-  return { documents, loading: enabled && resources.loading };
+  return {
+    documents,
+    loading: enabled && resources.loading,
+    failed: enabled && resources.failed,
+    error: resources.error,
+    retrying: resources.retrying,
+    retry: resources.retry,
+  };
 }

@@ -42,10 +42,14 @@ vi.mock("@repo/hooks", async () => {
   const browse = await vi.importActual<
     typeof import("@repo/hooks/resources-browse")
   >("@repo/hooks/resources-browse");
+  const { RESOURCES_WORDS } = await vi.importActual<
+    typeof import("@repo/hooks/resources-view")
+  >("@repo/hooks/resources-view");
   return {
     ...jump,
     ...find,
     ...browse,
+    RESOURCES_WORDS,
     useFindDocuments: (query: string, enabled: boolean) => {
       const index = (state.resources as { index: never }).index;
       return {
@@ -58,6 +62,10 @@ vi.mock("@repo/hooks", async () => {
               )
             : undefined,
         loading: false,
+        failed: false,
+        error: undefined,
+        retrying: false,
+        retry: () => undefined,
       };
     },
     SEARCH_MIN_QUERY_LENGTH: 3,

@@ -1,14 +1,14 @@
-import { Fragment, useMemo } from "react";
+import { Fragment } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
-  RESOURCE_AUDIENCE_LIMITED,
+  placeAudience,
   documentChangedAt,
   resourceFileRowMeta,
   resourceFolderLine,
   resourcePath,
-  useNow,
+  useNowDate,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
@@ -64,11 +64,7 @@ export function ResourcesPlaceHead({
   place: ResourcesPlace;
   data: ResourcesData;
 }) {
-  const audience = place.folder
-    ? data.audience(place.folder.who_can_see)
-    : place.facts.limited
-      ? RESOURCE_AUDIENCE_LIMITED
-      : null;
+  const audience = placeAudience(place, data.audience);
   return (
     <View style={styles.head}>
       <PlacePath place={place} />
@@ -89,8 +85,7 @@ export function ResourcesPlaceList({
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
 }) {
-  const nowMs = useNow();
-  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const now = useNowDate();
   const index = data.index!;
   return (
     <Group>

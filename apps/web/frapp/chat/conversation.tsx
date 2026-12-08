@@ -119,6 +119,7 @@ import { MoreButton, MoreMenu } from "../ui/menu";
 import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { copyToClipboard } from "../ui/clipboard";
 import { toast } from "../ui/toast";
 import { MakeAlbumDialog } from "./album-offer";
 import { useChapterModules } from "./chapter-modules";
@@ -1299,14 +1300,5 @@ function copyLink(channelId: string, messageId: string) {
 
 /** Copies words to the clipboard and says so, or says it couldn't. */
 function copy(text: string, done: string) {
-  void (async () => {
-    try {
-      // Inside the try: without a secure context `navigator.clipboard` is
-      // undefined, and the call throws before any promise exists.
-      await navigator.clipboard.writeText(text);
-      toast({ line: done });
-    } catch {
-      toast({ line: MESSAGE_MENU_WORDS.copyFailed });
-    }
-  })();
+  copyToClipboard(text, { done, failed: MESSAGE_MENU_WORDS.copyFailed });
 }

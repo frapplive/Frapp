@@ -37,9 +37,11 @@ import {
   type ResourcesIndex,
   type ResourcesPlace,
 } from "@repo/hooks";
-import { documentWebHref } from "@repo/validation";
+import { WEB_ADDRESS_PARAMS, documentWebHref } from "@repo/validation";
+import { PLACE_PATHS } from "../shell/pages";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
+import { copyToClipboard } from "../ui/clipboard";
 import { toast } from "../ui/toast";
 import { ResourceDetails } from "./resource-details";
 import {
@@ -90,16 +92,12 @@ export function menuEntries(
   return entries;
 }
 
-/** Copies an address to the clipboard and says so, or says it couldn't. */
+/** Copies an address in Frapp, whole, and says so. */
 function copyLink(path: string) {
-  void (async () => {
-    try {
-      await navigator.clipboard.writeText(`${window.location.origin}${path}`);
-      toast({ line: RESOURCES_WORDS.linkCopied });
-    } catch {
-      toast({ line: RESOURCES_WORDS.copyFailed });
-    }
-  })();
+  copyToClipboard(`${window.location.origin}${path}`, {
+    done: RESOURCES_WORDS.linkCopied,
+    failed: RESOURCES_WORDS.copyFailed,
+  });
 }
 
 /** Opens a page in a new tab, out of Frapp's reach. */
@@ -119,51 +117,39 @@ type Dialog =
  *
  * What the new look hasn't built yet opens today's page at the thing:
  * Upload a new version, New folder, Upload here and Move (3C6), Who can see
- * (3C9). A file opens its own signed link in a new tab until the viewer
- * (3C7), and minutes their meeting's page until 3B builds its own.
+ * (3C9). A file opens in today's viewer until the new one (3C7), and
+ * minutes their meeting's page until 3B builds its own.
  */
-export function useResourceMenu(data: ResourcesData) {
+export function useResourceMenu(
+  data: ResourcesData,
+  /** The place the page stands in: deleting it steps out of it. */
+  standingKey: string | null,
+) {
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialog>(null);
   const fetchUrl = useDocumentDownloadUrl();
   const setPin = useSetDocumentPin();
 
-  const fileUrl = async (
-    doc: ResourceDocumentRow,
-    forced: boolean,
-  ): Promise<string | null> => {
+  // The saved link; a server from before it has only the inline one, which
+  // Download opens instead (`chapter-docs.md` § Two links).
+  const savedUrl = async (doc: ResourceDocumentRow): Promise<string | null> => {
     const read = await fetchUrl.mutateAsync(doc.id);
-    return forced
-      ? (selectForcedDownloadUrl(read) ?? selectDownloadUrl(read))
-      : selectDownloadUrl(read);
+    return selectForcedDownloadUrl(read) ?? selectDownloadUrl(read);
   };
 
+  // A file opens in today's viewer until the new one (3C7): it reads the
+  // file through its inline link and never loads that link as a page
+  // (`chapter-docs.md` § Two links), which a bare new tab would.
   const openFile = (doc: ResourceDocumentRow) => {
-    if (doc.meeting_id) {
-      router.push(minutesPath(doc.meeting_id));
-      return;
-    }
-    // The tab opens on the press, which a browser allows, and is pointed at
-    // the file once its link is signed.
-    const tab = window.open("", "_blank");
-    if (tab) tab.opener = null;
-    fileUrl(doc, false).then(
-      (url) => {
-        if (url && tab) tab.location.href = url;
-        else {
-          tab?.close();
-          toast({ line: RESOURCES_WORDS.cantOpen });
-        }
-      },
-      (error: unknown) => {
-        tab?.close();
-        toast({ line: toastLine(RESOURCES_WORDS.cantOpen, errorCopy(error)) });
-      },
+    router.push(
+      doc.meeting_id
+        ? minutesPath(doc.meeting_id)
+        : todaysPage(documentWebHref(doc.id)),
     );
   };
 
   const download = (doc: ResourceDocumentRow) => {
-    fileUrl(doc, true).then(
+    savedUrl(doc).then(
       (url) => {
         if (!url) {
           toast({ line: RESOURCES_WORDS.cantDownload });
@@ -233,9 +219,17 @@ export function useResourceMenu(data: ResourcesData) {
         case "delete":
           setDialog({ kind: action, target: { type: "file", doc } });
           return;
+        case "access":
+          // Today's Who can see, open on the file, until 3C9.
+          router.push(
+            todaysPage(PLACE_PATHS.resources, {
+              [WEB_ADDRESS_PARAMS.documents.access]: doc.id,
+            }),
+          );
+          return;
         default:
-          // Upload a new version, Move and Who can see: today's page, open
-          // on the file, until 3C6 and 3C9 build them here.
+          // Upload a new version and Move: today's page, open on the file,
+          // until 3C6 builds them here.
           router.push(todaysPage(documentWebHref(doc.id)));
       }
     });
@@ -246,7 +240,7 @@ export function useResourceMenu(data: ResourcesData) {
     return menuEntries(folderMenu(folder), (action) => {
       switch (action) {
         case "open":
-          router.push(folderPath(place.key));
+          router.push(folderPath(folder?.name ?? place.key));
           return;
         case "open-in-drive":
           if (folder?.drive_folder_id) {
@@ -292,10 +286,13 @@ export function useResourceMenu(data: ResourcesData) {
       <DeleteResourceDialog
         target={dialog?.kind === "delete" ? dialog.target : null}
         onClose={() => setDialog(null)}
-        onDeletedPlace={(place) =>
-          // Deleting the folder you are standing in steps out of it.
-          router.replace(folderPath(place.parent?.key ?? null))
-        }
+        onDeletedPlace={(place) => {
+          // Deleting the folder the page stands in steps out of it.
+          if (place.key === standingKey) {
+            const parent = place.parent;
+            router.replace(folderPath(parent?.folder?.name ?? parent?.key ?? null));
+          }
+        }}
       />
       <ResourceDetails
         doc={dialog?.kind === "details" ? dialog.doc : null}

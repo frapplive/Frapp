@@ -19,6 +19,7 @@ import {
   isResourcesDayOne,
   menuFolderOf,
   offersDayOne,
+  placeAudience,
   placeFromParam,
   renamedFolderName,
   resourceDetails,
@@ -151,6 +152,11 @@ describe("placeFromParam", () => {
     expect(placeFromParam(index, null)).toBeUndefined();
     expect(placeFromParam(index, "")).toBeUndefined();
     expect(placeFromParam(index, index.wrapper!.id)).toBeUndefined();
+  });
+
+  it("reads today's No folder address as the top", () => {
+    const { index } = library();
+    expect(placeFromParam(index, " ")).toBeUndefined();
   });
 
   it("is null for a folder this member doesn't have", () => {
@@ -305,5 +311,41 @@ describe("Find's Documents group (3C4)", () => {
         hiddenGroups: new Set(["Documents"] as const),
       }),
     ).toEqual([]);
+  });
+});
+
+describe("who sees what", () => {
+  const audience = (list: readonly string[] | null | undefined) =>
+    list == null ? "Everyone" : `${list.join(" and ")} only`;
+
+  it("names a folder's list, and the … row only when all of it is limited", () => {
+    const { index } = library();
+    expect(placeAudience(index.byFolderName.get("Minutes")!, audience)).toBe(
+      "Everyone",
+    );
+    expect(
+      placeAudience(index.byFolderName.get("Chapter files / Committees")!, audience),
+    ).toBe("tier:officers only");
+  });
+
+  it("says Limited in Details when two lists apply, or the folder is out of sight", () => {
+    const folders = [
+      folderRow("Exec", { who_can_see: ["tier:exec"] }),
+      folderRow("Open"),
+    ];
+    const both = documentRow("Both lists", {
+      folder: "Exec",
+      who_can_see: ["tier:officers", "tier:exec"],
+    });
+    const own = documentRow("Own list", { folder: "Open", who_can_see: ["tier:exec"] });
+    const hidden = documentRow("Hidden folder", { folder: "Board" });
+    const index = buildResourceIndex(folders, [both, own, hidden]);
+    const who = (doc: typeof both) =>
+      resourceDetails(doc, index, { now: NOW, audience }).find(
+        (line) => line.label === "Who can see",
+      )?.value;
+    expect(who(both)).toBe("Limited");
+    expect(who(own)).toBe("tier:exec only");
+    expect(who(hidden)).toBe("Limited");
   });
 });

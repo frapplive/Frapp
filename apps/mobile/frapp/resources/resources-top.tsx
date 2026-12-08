@@ -9,7 +9,7 @@ import {
   resourceFileMeta,
   resourceFileRowMeta,
   resourcesTop,
-  useNow,
+  useNowDate,
   type ResourcesData,
   type ResourcesIndex,
 } from "@repo/hooks";
@@ -42,8 +42,7 @@ export function ResourcesTopView({
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
 }) {
-  const nowMs = useNow();
-  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const now = useNowDate();
   const top = useMemo(() => resourcesTop(index, now), [index, now]);
   const [allChanged, setAllChanged] = useState(false);
   const changed = allChanged

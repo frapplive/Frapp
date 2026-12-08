@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -9,7 +9,6 @@ import {
   fileMenu,
   folderMenu,
   menuFolderOf,
-  selectDownloadUrl,
   useDocumentDownloadUrl,
   useSetDocumentPin,
   type ResourceDocumentRow,
@@ -114,8 +113,9 @@ type Dialog =
  * is Save or share, which hands the file to the share sheet
  * (`fileMenu`'s `platform: "phone"`).
  *
- * A file opens its own signed link in the in-app browser until the viewer
- * (3C7), and minutes their meeting's screen until 3B builds its own. What
+ * A tap hands a file to the share sheet until the viewer (3C7), as today's
+ * Documents screen does, and opens minutes on their meeting's screen until
+ * 3B builds its own. What
  * the new look hasn't built yet (Upload a new version, New folder, Upload
  * here, Move, Who can see) opens today's Documents screen.
  */
@@ -128,35 +128,39 @@ export function useResourceMenu(
   const fetchUrl = useDocumentDownloadUrl();
   const setPin = useSetDocumentPin();
 
-  const openFile = (doc: ResourceDocumentRow) => {
-    if (doc.meeting_id) {
-      openMinutes(doc.meeting_id);
-      return;
-    }
-    fetchUrl.mutateAsync(doc.id).then(
-      (read) => {
-        const url = selectDownloadUrl(read);
-        if (url) openPage(url);
-        else toast({ line: RESOURCES_WORDS.cantOpen });
-      },
-      (error: unknown) =>
-        toast({ line: toastLine(RESOURCES_WORDS.cantOpen, errorCopy(error)) }),
-    );
-  };
+  // One share sheet at a time, and the latest tap wins: iOS refuses a
+  // second sheet over the first, as today's Documents screen guards.
+  const sharing = useRef<string | null>(null);
 
-  const saveOrShare = (doc: ResourceDocumentRow) => {
+  // A file is handed to the share sheet, saved or opened in an app the
+  // member picks, never shown as a page (`chapter-docs.md` § Two links,
+  // #4409): the same for a tap and for Save or share.
+  const shareFile = (doc: ResourceDocumentRow) => {
+    sharing.current = doc.id;
     fetchUrl
       .mutateAsync(doc.id)
-      .then((read) => shareDocumentFile(doc.id, read, () => true))
+      .then((read) =>
+        shareDocumentFile(doc.id, read, () => sharing.current === doc.id),
+      )
       .then(
         (shared) => {
-          if (!shared) toast({ line: RESOURCES_WORDS.cantDownload });
+          if (!shared && sharing.current === doc.id) {
+            toast({ line: RESOURCES_WORDS.cantDownload });
+          }
         },
         (error: unknown) =>
           toast({
             line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)),
           }),
-      );
+      )
+      .finally(() => {
+        if (sharing.current === doc.id) sharing.current = null;
+      });
+  };
+
+  const openFile = (doc: ResourceDocumentRow) => {
+    if (doc.meeting_id) openMinutes(doc.meeting_id);
+    else shareFile(doc);
   };
 
   const pin = (
@@ -195,7 +199,7 @@ export function useResourceMenu(
             if (doc.drive_url) openPage(doc.drive_url);
             return;
           case "download":
-            saveOrShare(doc);
+            shareFile(doc);
             return;
           case "copy-link":
             copyLink(

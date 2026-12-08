@@ -34,6 +34,7 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   pin: vi.fn(),
   deleteFile: vi.fn(),
+  deleteFolder: vi.fn(),
   rename: vi.fn(),
 }));
 
@@ -51,13 +52,14 @@ const mutation = (mutate: (...args: unknown[]) => void) => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useNow: () => NOW.getTime(),
+  useNowDate: () => NOW,
   useResourcesData: () => state.data,
   useDocumentDownloadUrl: () => mutation(vi.fn()),
   useSetDocumentPin: () => mutation(state.pin),
   useUpdateDocument: () => mutation(state.rename),
   useUpdateDocumentFolder: () => mutation(state.rename),
   useDeleteDocument: () => mutation(state.deleteFile),
-  useDeleteDocumentFolder: () => mutation(vi.fn()),
+  useDeleteDocumentFolder: () => mutation(state.deleteFolder),
 }));
 
 let nextId = 0;
@@ -199,6 +201,7 @@ beforeEach(() => {
   state.pin.mockReset();
   state.deleteFile.mockReset();
   state.rename.mockReset();
+  state.deleteFolder.mockReset();
   state.data = resources(officerLibrary());
 });
 
@@ -242,10 +245,11 @@ describe("the top of Documents (R4Docs)", () => {
     expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
   });
 
-  it("steps into a folder by its key, pushed so Back steps out", async () => {
+  it("steps into a folder by its full name, pushed so Back steps out", async () => {
     render(<ResourcesPage />);
     await userEvent.click(screen.getByRole("button", { name: "House" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?folder=folder-4");
+    // By name, as today's page reads it, so leaving the preview lands here.
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
   });
 });
 
@@ -417,5 +421,110 @@ describe("the one menu (R4Menus)", () => {
       { id: "folder-4", name: "Chapter house" },
       expect.anything(),
     );
+  });
+
+  it("renames a folder inside another by its own name, keeping the path", async () => {
+    const { folders, documents } = officerLibrary();
+    folders.push(folder("House / Kitchen", { my_level: "manage" }));
+    state.data = resources({ folders, documents });
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Kitchen" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = screen.getByRole("textbox", { name: "Name" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Pantry{Enter}");
+    expect(state.rename).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "House / Pantry" }),
+      expect.anything(),
+    );
+  });
+
+  it("stays put after deleting a folder it isn't standing in", async () => {
+    state.deleteFolder.mockImplementation((_id, options) =>
+      (options as { onSuccess: () => void }).onSuccess(),
+    );
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(state.deleteFolder).toHaveBeenCalledWith("folder-4", expect.anything());
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("steps out of the folder it stands in when that folder is deleted", async () => {
+    state.deleteFolder.mockImplementation((_id, options) =>
+      (options as { onSuccess: () => void }).onSuccess(),
+    );
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/documents");
+  });
+
+  it("opens a file in today's viewer, never as a page of its own", async () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Rush budget" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?document=doc-8&frapp_new=0");
+  });
+
+  it("hands Who can see and Move to today's page, open on the file", async () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Who can see" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?access=doc-8&frapp_new=0");
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
+    expect(state.push).toHaveBeenLastCalledWith(
+      "/documents?document=doc-8&frapp_new=0",
+    );
+  });
+});
+
+describe("Show all", () => {
+  const changedLibrary = () => {
+    const folders = [folder("House", { my_level: "manage" })];
+    const documents = Array.from({ length: 9 }, (_, at) =>
+      doc(`Budget ${at + 1}`, {
+        folder: "House",
+        content_type: ["application/pdf", "image/png", "text/csv"][at % 3]!,
+        created_at: new Date(2026, 10, 1 + at * 3, 12).toISOString(),
+      }),
+    );
+    return { folders, documents };
+  };
+
+  it("shows three changed lately, then all of them", async () => {
+    state.data = resources(changedLibrary());
+    render(<ResourcesPage />);
+    const changed = () =>
+      within(section("Changed lately")).getAllByRole("listitem");
+    expect(changed()).toHaveLength(3);
+    await userEvent.click(screen.getByRole("button", { name: /^Show all/ }));
+    expect(changed().length).toBeGreaterThan(3);
+    await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(changed()).toHaveLength(3);
+  });
+
+  it("shows seven results, then all of them", async () => {
+    state.data = resources(changedLibrary());
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search 9 documents"), "budget");
+    const list = () =>
+      screen
+        .getByRole("heading", { name: "9 documents" })
+        .closest("section")!
+        .querySelectorAll("[role=listitem]");
+    expect(list()).toHaveLength(7);
+    await userEvent.click(screen.getByRole("button", { name: "Show all 9" }));
+    expect(list()).toHaveLength(9);
   });
 });

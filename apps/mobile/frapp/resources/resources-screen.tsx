@@ -1,10 +1,10 @@
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
   isResourcesDayOne,
   placeFromParam,
-  useNow,
+  useNowDate,
   useResourceSearchLibrary,
   useResourcesData,
 } from "@repo/hooks";
@@ -42,8 +42,7 @@ const VIEWS = [
 export function ResourcesScreen({ folder }: { folder: string | null }) {
   const data = useResourcesData();
   const library = useResourceSearchLibrary(data.index);
-  const nowMs = useNow();
-  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const now = useNowDate();
   const [view, setView] = useState<ResourcesView>("documents");
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);

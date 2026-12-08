@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   RESOURCES_WORDS,
   SEARCH_SHOWN,
   resourceFileMeta,
   searchResources,
-  useNow,
+  useNowDate,
   type ResourceDocumentRow,
   type ResourcesIndex,
   type ResourcesPlace,
@@ -38,6 +38,8 @@ export function ResourcesSearchField({
 }) {
   return (
     <SearchField
+      // The pane's body is a column that scrolls: the field keeps its height.
+      className="fr:shrink-0"
       value={value}
       onChange={onChange}
       placeholder={
@@ -69,15 +71,20 @@ export function ResourcesSearch({
   query: string;
   menu: ReturnType<typeof useResourceMenu>;
 }) {
-  const now = new Date(useNow());
+  const now = useNowDate();
   const [all, setAll] = useState(false);
-  const rows = library ? searchResources(index, library, query, place) : [];
+  // Once per query, not per render: a search over a library of thousands
+  // takes tens of milliseconds, and the field's keys must not wait on it.
+  const rows = useMemo(
+    () => (library ? searchResources(index, library, query, place) : []),
+    [index, library, query, place],
+  );
   if (rows.length === 0) {
     return <EmptyLine>{nothingForLine(query.trim())}</EmptyLine>;
   }
   const shown = all ? rows : rows.slice(0, SEARCH_SHOWN);
   return (
-    <section className="fr:flex fr:flex-col fr:gap-1">
+    <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
       <SectionHeader
         title={RESOURCES_WORDS.resultCount(rows.length)}
         count={RESOURCES_WORDS.newestFirst}

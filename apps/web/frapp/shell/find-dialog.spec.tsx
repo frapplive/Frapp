@@ -9,6 +9,8 @@ const state = vi.hoisted(() => ({
   lagging: false,
   channelName: "announcements",
   resources: null as unknown,
+  kind: "chapter",
+  filesEnabled: [] as boolean[],
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -31,12 +33,13 @@ vi.mock("@repo/hooks", async () => {
       categoryOf: () => undefined,
     }),
     useCurrentChapter: () => ({
-      data: { name: "Northfield", enabled_modules: {}, kind: "chapter" },
+      data: { name: "Northfield", enabled_modules: {}, kind: state.kind },
     }),
     useCurrentUser: () => ({ data: { id: "u1" } }),
     useDebouncedValue: <T,>(value: T) => (state.lagging ? "" : value) as T,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useFindDocuments: (query: string, enabled: boolean) => {
+      state.filesEnabled.push(enabled);
       const index = (state.resources as { index: never }).index;
       return {
         documents:
@@ -48,6 +51,10 @@ vi.mock("@repo/hooks", async () => {
               )
             : undefined,
         loading: false,
+        failed: false,
+        error: undefined,
+        retrying: false,
+        retry: () => undefined,
       };
     },
     useSearch: (query: string) => {
@@ -115,6 +122,18 @@ describe("the search dialog", () => {
     state.lagging = false;
     state.channelName = "announcements";
     state.resources = NO_LIBRARY;
+    state.kind = "chapter";
+    state.filesEnabled = [];
+  });
+
+  it("never reads files for a space without Resources, such as a council's", async () => {
+    state.kind = "council";
+    state.resources = library();
+    const { user, field } = draw();
+    await user.type(field, "banquet");
+    expect(state.filesEnabled.every((enabled) => !enabled)).toBe(true);
+    expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
+    expect(screen.queryByText(/Banquet seating chart/)).toBeNull();
   });
 
   it("finds a file in Resources' library, and opens its folder (3C4)", async () => {

@@ -30,6 +30,7 @@ import {
   useCurrentUser,
   useDebouncedValue,
   useMyPermissions,
+  RESOURCES_WORDS,
   useFindDocuments,
   useSearch,
   type FindFilter,
@@ -288,7 +289,8 @@ export function FindDialog({
     !waiting &&
     results.length === 0 &&
     lettersMatches.length === 0 &&
-    !(running && search.isError);
+    !(running && search.isError) &&
+    !files.failed;
 
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
@@ -444,6 +446,15 @@ export function FindDialog({
                   error={search.error}
                   retrying={search.isFetching}
                   onRetry={() => void search.refetch()}
+                  className="fr:m-2"
+                />
+              ) : null}
+              {files.failed && results.length === 0 ? (
+                <ErrorCard
+                  title={RESOURCES_WORDS.cantLoad}
+                  error={files.error}
+                  retrying={files.retrying}
+                  onRetry={files.retry}
                   className="fr:m-2"
                 />
               ) : null}

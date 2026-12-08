@@ -35,7 +35,7 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
     <div
       className={
         officer
-          ? "fr:flex fr:flex-col fr:gap-5 fr:pt-6"
+          ? "fr:flex fr:shrink-0 fr:flex-col fr:gap-5 fr:pt-6"
           : "fr:flex fr:flex-col fr:items-center fr:gap-2 fr:pt-16 fr:text-center"
       }
     >

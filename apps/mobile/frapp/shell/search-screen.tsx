@@ -11,6 +11,7 @@ import {
   useChannelJump,
   useCurrentUser,
   useDebouncedValue,
+  RESOURCES_WORDS,
   useFindDocuments,
   useSearch,
   type FindFilter,
@@ -190,12 +191,14 @@ export function SearchScreen() {
       files.loading) &&
     results.length === 0;
   const failed = running && search.isError && results.length === 0;
+  const filesFailed = files.failed && results.length === 0;
   const missed =
     mode !== "lists" &&
     !waiting &&
     results.length === 0 &&
     lettersMatches.length === 0 &&
-    !failed;
+    !failed &&
+    !filesFailed;
   const recent = jump.recent.slice(0, JUMP_RECENT_LIMIT);
   const unread = jump.unread.slice(0, JUMP_UNREAD_LIMIT);
 
@@ -330,6 +333,14 @@ export function SearchScreen() {
             error={search.error}
             retrying={search.isFetching}
             onRetry={() => void search.refetch()}
+          />
+        ) : null}
+        {filesFailed ? (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantLoad}
+            error={files.error}
+            retrying={files.retrying}
+            onRetry={files.retry}
           />
         ) : null}
         {missed ? (

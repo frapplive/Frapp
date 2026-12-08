@@ -32,6 +32,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
+  useNowDate: () => NOW,
   useResourcesData: () => state.data,
   useDocumentDownloadUrl: () => mutation(vi.fn()),
   useSetDocumentPin: () => mutation(state.pin),
@@ -42,6 +43,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 
 import { router } from "expo-router";
+import { shareDocumentFile } from "@/lib/more/document-file";
 import { buildResourceIndex, resourceAudienceLabel } from "@repo/hooks";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -265,5 +267,32 @@ describe("the phone's Resources", () => {
     await press("Delete");
     expect(screenText(tree!)).toContain("Delete Rush budget?");
     expect(state.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("hands a tapped file to the share sheet, never shows it as a page", async () => {
+    await draw("folder-3");
+    await press("Rush budget");
+    expect(shareDocumentFile).toHaveBeenCalledWith(
+      "doc-6",
+      expect.anything(),
+      expect.any(Function),
+    );
+  });
+
+  it("shows three changed lately, then all of them", async () => {
+    const folders = [folder("House", { my_level: "manage" })];
+    const documents = Array.from({ length: 9 }, (_, at) =>
+      doc(`Budget ${at + 1}`, {
+        folder: "House",
+        content_type: ["application/pdf", "image/png", "text/csv"][at % 3]!,
+        created_at: new Date(2026, 10, 1 + at * 3, 12).toISOString(),
+      }),
+    );
+    state.data = resources({ folders, documents });
+    await draw();
+    expect(screenText(tree!)).not.toContain("Budget 6");
+    await press("Show all");
+    expect(screenText(tree!)).toContain("Budget 6");
+    expect(named("Show fewer")).toBeDefined();
   });
 });
