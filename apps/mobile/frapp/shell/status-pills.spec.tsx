@@ -128,14 +128,24 @@ describe("the new Frapp's status pills", () => {
     expect(screenText(tree!)).toBe("Offline");
   });
 
-  it("says a meeting is recording, and opens that meeting's minutes", () => {
+  it("says a meeting is recording, and opens its recording screen", () => {
     session.state = RECORDING;
     draw();
     expect(screenText(tree!)).toContain("Recording");
     act(() => pills()[0]!.props.onPress());
     expect(vi.mocked(router.push).mock.calls).toEqual([
-      [{ pathname: "/minutes-details", params: { id: "m1" } }],
+      ["/x/recording?meeting=m1"],
     ]);
+  });
+
+  it("steps aside on that meeting's recording screen, and on no other's", () => {
+    session.state = RECORDING;
+    vi.mocked(usePathname).mockReturnValue("/x/recording");
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ meeting: "m1" });
+    expect(draw().toJSON()).toBeNull();
+    act(() => tree?.unmount());
+    vi.mocked(useGlobalSearchParams).mockReturnValue({ meeting: "m2" });
+    expect(draw().toJSON()).not.toBeNull();
   });
 
   it("steps aside on that meeting's own minutes, and on no other's", () => {

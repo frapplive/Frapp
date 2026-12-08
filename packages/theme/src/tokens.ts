@@ -726,6 +726,8 @@ export type TypeRole = {
 };
 
 export const type = {
+  /** A recording's running clock, the one figure its screen is for (R7Phones 6, #7282). */
+  timer: { size: 56, lineHeight: 64, weight: "light", tracking: -0.03 },
   /** A phone screen's title, and the title of an event's or a task's page. */
   displayLarge: { size: 32, lineHeight: 40, weight: "light", tracking: -0.025 },
   /** A pane's title on web. */

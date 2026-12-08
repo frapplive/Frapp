@@ -32,6 +32,7 @@ import { EventAgenda } from "./event-agenda";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
+import { useMinutesBarElement } from "./minutes-bar";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -48,7 +49,8 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  *
  * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
  * under the head (`event-minutes.tsx`, #7280), then the agenda
- * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯
+ * (`event-agenda.tsx`, #7283), the Minutes bar while it is on
+ * (`minutes-bar.tsx`, #7282), and "Edit minutes" to the ⋯
  * for whoever may edit them, as web's. Edit comes with the new event form
  * (3A9): the phone draws none until then.
  */
@@ -77,8 +79,12 @@ export function EventScreen({
     if (offer) setAsking(true);
   }
 
+  // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
+  const bar = useMinutesBarElement(page.status === "ready" ? page : null);
+
   return (
     <Screen
+      bar={bar}
       header={
         <Header
           lead="back"

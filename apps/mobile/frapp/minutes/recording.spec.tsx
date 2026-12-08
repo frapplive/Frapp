@@ -1,0 +1,301 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { RecorderState } from "@/lib/minutes/recorder/machine";
+
+/**
+ * The phone during a meeting (3B8, #7282; R7Phones 5 and 6): the Minutes
+ * bar's Write and Record, and the recording screen's states. The recorder's
+ * own rules are `use-recorder-row`'s and its controller's, specified where
+ * they live; these pin what the new screens draw from them and the presses
+ * they make. Recording itself is proved on a device (the PR's walkthrough).
+ */
+const state = vi.hoisted(() => ({
+  recorder: { phase: "idle", refusal: null } as RecorderState,
+  run: vi.fn(),
+  finish: vi.fn(),
+  start: vi.fn(),
+  asked: 0,
+  primary: null as { label: string; does: string } | null,
+  add: vi.fn(),
+  notes: [] as { time: string; text: string }[],
+  back: vi.fn(),
+  push: vi.fn(),
+  bar: null as { line: string; draftId: string | null } | null,
+  startMinutes: vi.fn(),
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("expo-router", () => ({
+  useRouter: () => ({ back: state.back, push: state.push }),
+}));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useMeeting: () => ({
+    isPending: false,
+    data: {
+      id: "m1",
+      status: "draft",
+      can_edit: true,
+      event_id: "e1",
+      event_name: "Chapter",
+    },
+  }),
+  useMeetingRecording: () => ({ data: null, isSuccess: true }),
+  useMyPermissions: () => ({ data: { permissions: ["meetings:record"] } }),
+}));
+vi.mock("@/lib/ai/availability", () => ({
+  useAiSurfaces: () => ({ meetingNotes: false, ready: true, available: false }),
+}));
+vi.mock("@/lib/minutes/recorder/session", () => ({
+  useMeetingRecorder: () => ({ state: state.recorder, recorder: null }),
+}));
+vi.mock("@/lib/minutes/recorder/use-recorder-row", () => ({
+  useRecorderLevels: (live: boolean) => (live ? [0.2, 0.8] : null),
+  useRecorderRow: () => ({
+    shown: true,
+    view: {
+      title: null,
+      clock: state.recorder.phase === "recording" ? "24:18" : null,
+      text: state.recorder.phase === "idle" ? "Ready to record" : "",
+      tone: "quiet",
+    },
+    primary: state.primary,
+    actions: [],
+    run: state.run,
+    finish: state.finish,
+    busy: false,
+    keptFile: null,
+    notice: {
+      asked: state.asked,
+      onPhone: true,
+      maxSeconds: 7200,
+      start: state.start,
+    },
+  }),
+}));
+vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
+  useRecordingScreen: () => ({
+    subject: "Chapter · Sunday, November 29",
+    shownTo: "Shown as being recorded to all 50 invited",
+    notes: state.notes,
+    canNote: true,
+    status: null,
+    add: state.add,
+  }),
+  useMinutesBar: () => state.bar,
+}));
+vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/start-minutes")>()),
+  useStartMinutes: () => ({ start: state.startMinutes, isPending: false }),
+}));
+
+import type { EventPage } from "@repo/hooks/event-page";
+import { useMinutesBarElement } from "@/frapp/events/minutes-bar";
+import { RecordingScreen } from "@/frapp/minutes/recording";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+const RECORDING: RecorderState = {
+  phase: "recording",
+  subject: { meetingId: "m1", eventName: "Chapter", maxSeconds: 7200 },
+  seconds: 1458,
+  paused: null,
+} as RecorderState;
+
+let tree: ReactTestRenderer | undefined;
+beforeEach(() => {
+  state.recorder = { phase: "idle", refusal: null };
+  state.asked = 0;
+  state.primary = null;
+  state.notes = [];
+  state.bar = null;
+  for (const fn of [
+    state.run,
+    state.finish,
+    state.start,
+    state.add,
+    state.back,
+    state.push,
+    state.startMinutes,
+  ]) {
+    fn.mockReset();
+  }
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+const pressable = (label: string) =>
+  tree!.root.findAll(
+    (node) =>
+      node.props.accessibilityLabel === label &&
+      typeof node.props.onPress === "function",
+  )[0]!;
+
+async function drawScreen(record = false) {
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <RecordingScreen meetingId="m1" record={record} />
+      </FrappUi>,
+    );
+  });
+  return tree!;
+}
+
+describe("the recording screen", () => {
+  it("offers Record before it records, and asks the notice first", async () => {
+    state.primary = { label: "Record", does: "record" };
+    await drawScreen();
+    expect(screenText(tree!)).toContain("Chapter · Sunday, November 29");
+    await act(async () => pressable("Record").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("record");
+
+    // Record asked: the notice opens, and Start waits for the tick.
+    state.asked = 1;
+    await drawScreen();
+    expect(screenText(tree!)).toContain("Before you record");
+    await act(async () => pressable("Start recording").props.onPress());
+    expect(state.start).not.toHaveBeenCalled();
+    const tick = tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityRole === "checkbox" &&
+        typeof node.props.onPress === "function",
+    )[0]!;
+    await act(async () => tick.props.onPress());
+    await act(async () => pressable("Start recording").props.onPress());
+    expect(state.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("draws the clock, the level, who is shown it, and Pause and Finish while it records", async () => {
+    state.recorder = RECORDING;
+    await drawScreen();
+    const words = screenText(tree!);
+    expect(words).toContain("Recording");
+    expect(words).toContain("24:18");
+    expect(words).toContain("Shown as being recorded to all 50 invited");
+    await act(async () => pressable("Pause").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("pause");
+  });
+
+  it("says Paused, and Resume, while paused", async () => {
+    state.recorder = { ...RECORDING, paused: "user" } as RecorderState;
+    await drawScreen();
+    expect(screenText(tree!)).toContain("Paused");
+    await act(async () => pressable("Resume").props.onPress());
+    expect(state.run).toHaveBeenCalledWith("resume");
+  });
+
+  it("stays when Finish is cancelled, and goes back once it stopped", async () => {
+    state.recorder = RECORDING;
+    state.finish.mockResolvedValue(false);
+    await drawScreen();
+    await act(async () => pressable("Finish").props.onPress());
+    expect(state.back).not.toHaveBeenCalled();
+
+    state.finish.mockResolvedValue(true);
+    await act(async () => pressable("Finish").props.onPress());
+    expect(state.back).not.toHaveBeenCalled();
+    // The recorder has stopped: back to the meeting.
+    state.recorder = { phase: "idle", refusal: null };
+    await act(async () =>
+      tree!.update(
+        <FrappUi>
+          <RecordingScreen meetingId="m1" />
+        </FrappUi>,
+      ),
+    );
+    expect(state.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists the timed notes and adds one from the last row", async () => {
+    state.recorder = RECORDING;
+    state.notes = [{ time: "7:02 PM", text: "Kitchen crews vote: 31 to 5" }];
+    await drawScreen();
+    const words = screenText(tree!);
+    expect(words).toContain("Your notes");
+    expect(words).toContain("7:02 PM");
+    expect(words).toContain("Kitchen crews vote: 31 to 5");
+    const field = tree!.root.findAll(
+      (node) => node.props.accessibilityLabel === "Add a note to the recording",
+    )[0]!;
+    state.add.mockReturnValue(true);
+    await act(async () => field.props.onChangeText("Formal moves to February 20"));
+    await act(async () =>
+      tree!.root
+        .findAll(
+          (node) =>
+            node.props.accessibilityLabel === "Add a note to the recording",
+        )[0]!
+        .props.onSubmitEditing(),
+    );
+    expect(state.add).toHaveBeenCalledWith("Formal moves to February 20");
+  });
+});
+
+type Ready = Extract<EventPage, { status: "ready" }>;
+const PAGE = {
+  status: "ready",
+  phase: "live",
+  event: { id: "e1", name: "Chapter" },
+} as unknown as Ready;
+
+function Bar({ page }: { page: Ready | null }) {
+  return useMinutesBarElement(page) ?? null;
+}
+
+async function drawBar() {
+  await act(async () => {
+    tree = create(
+      <FrappUi>
+        <Bar page={PAGE} />
+      </FrappUi>,
+    );
+  });
+  return tree!;
+}
+
+describe("the Minutes bar", () => {
+  it("draws nothing when it doesn't show", async () => {
+    await drawBar();
+    expect(screenText(tree!)).not.toContain("Minutes");
+    expect(
+      tree!.root.findAll((node) => node.props.accessibilityLabel === "Record"),
+    ).toHaveLength(0);
+  });
+
+  it("starts the minutes and opens the recording screen on Record", async () => {
+    state.bar = { line: "Nobody yet", draftId: null };
+    state.startMinutes.mockResolvedValue({ id: "m9", eventName: "Chapter", existing: false });
+    await drawBar();
+    const words = screenText(tree!);
+    expect(words).toContain("Minutes");
+    expect(words).toContain("Nobody yet");
+    await act(async () => pressable("Record").props.onPress());
+    expect(state.startMinutes).toHaveBeenCalledWith({
+      kind: "event",
+      event: { id: "e1", name: "Chapter" },
+    });
+    expect(state.push).toHaveBeenCalledWith("/x/recording?meeting=m9&event=e1&record=1");
+  });
+
+  it("opens the officer's own draft on Write, without starting another", async () => {
+    state.bar = { line: "You're writing them", draftId: "m1" };
+    await drawBar();
+    await act(async () => pressable("Write").props.onPress());
+    expect(state.startMinutes).not.toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: "/minutes-details",
+      params: { id: "m1" },
+    });
+  });
+});

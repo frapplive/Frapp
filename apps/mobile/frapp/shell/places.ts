@@ -96,6 +96,8 @@ export const SHELL_PATHS = {
   event: "/x/event",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
   minutesPart: "/x/minutes-part",
+  /** Recording a meeting, pushed from its Minutes bar (#7282): `recordingPath`. */
+  recording: "/x/recording",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -193,6 +195,31 @@ export const MINUTES_PART_PARAM = "part";
  */
 export function minutesPartPath(eventId: string, part: string): string {
   return `${SHELL_PATHS.minutesPart}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
+}
+
+/** The recording screen's names for the minutes and their meeting. */
+export const RECORDING_MEETING_PARAM = "meeting";
+export const RECORDING_EVENT_PARAM = "event";
+/** Ask to record as the screen opens: the Minutes bar's Record. */
+export const RECORDING_START_PARAM = "record";
+
+/**
+ * The recording screen for one meeting's minutes (#7282):
+ * `/x/recording?meeting=<minutes>&event=<event>`, with `&record=1` when it
+ * should ask to record as it opens (the Minutes bar's Record) rather than
+ * show a recording already under way (the recording pill).
+ */
+export function recordingPath(
+  meetingId: string,
+  eventId: string | null,
+  options?: { record?: boolean },
+): string {
+  const parts = [
+    `${RECORDING_MEETING_PARAM}=${encodeURIComponent(meetingId)}`,
+    ...(eventId ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`] : []),
+    ...(options?.record ? [`${RECORDING_START_PARAM}=1`] : []),
+  ];
+  return `${SHELL_PATHS.recording}?${parts.join("&")}`;
 }
 
 /** The path of a search inside one conversation (#6993). */
