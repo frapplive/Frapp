@@ -788,6 +788,17 @@ describe("Directory on the greenfield shell", () => {
     expect(years).toContain("2027");
   });
 
+  // #6454 (3D1): the menu's year is a string and the shared rule compares
+  // numbers, so the pick must reach it as one.
+  it("narrows to the picked graduation year", async () => {
+    const user = userEvent.setup();
+    render(<MembersDirectory />);
+    await screen.findByText("Ada Lovelace");
+    await pick(user, "Graduation year", "2027");
+    expect(screen.queryByText("Ada Lovelace")).not.toBeInTheDocument();
+    expect(screen.getByText("Grace Hopper")).toBeInTheDocument();
+  });
+
   // #3970: the toolbar's controls are the shared chips, not native selects.
   it("draws its filters and sort with no native select left", async () => {
     const user = userEvent.setup();
