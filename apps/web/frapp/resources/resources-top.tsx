@@ -19,7 +19,7 @@ import { formatChangedDay } from "@repo/formatting";
 import { Group } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import type { useResourceMenu } from "./resource-menu";
-import { FileLead, FolderLead, ResourceRow } from "./resource-rows";
+import { FileLead, ResourceRow } from "./resource-rows";
 import { ResourceFolderRow } from "./resources-place";
 
 /**

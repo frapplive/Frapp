@@ -460,7 +460,8 @@ pixels it folds to a rail of symbols. Every one of those opens a page of
 the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
-2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Recruitment (#7360) and
+2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
+#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360) and
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) is a placeholder that
 says "Not built yet." until its stage builds it. Appearance is the one page there at an address today's
 app does not have: see the paragraph on such pages under
@@ -508,7 +509,8 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), and Calendar's 3A6 an event's page (`/x/event`, #7005); every other page (the four places behind the chapter's page, your Settings,
+(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), and 3C3 Resources
+(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`); every other page (the other places behind the chapter's page, your Settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
@@ -563,7 +565,7 @@ Known limits until Stage 1:
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
 - Links and notifications open today's screens wherever the new screen can't yet open what they name. On
   web an address that names a thing (a conversation, an event, a folder, a member, a settings page,
-  or a "new" intent: `/events?day=...`, `/documents?folder=...`, `?new=1`) stays on today's page
+  or a "new" intent: `/events?edit=...`, `/documents?document=...`, `?new=1`) stays on today's page
   even with the switch on (`LEGACY_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`); only the bare
   address opens the new page. A parameter a new page has learned leaves that list
   (`LEARNED_ADDRESS_PARAMS`): `channel`, `thread` and `message` on `/chat` and `/messages` since
@@ -573,6 +575,8 @@ Known limits until Stage 1:
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
   event's page and its Ask to be excused), and `day` on `/events` since 2026-12-08 (#7002: the new
   Calendar lands on that day in Schedule); the hours, an edit and a new event stay on today's page.
+  `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder); a file, its
+  Who can see, the Minutes filter, a panel and a new upload stay on today's page.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,

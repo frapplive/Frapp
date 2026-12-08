@@ -232,6 +232,7 @@ describe("new Frapp preview routing", () => {
       "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
       "/events": ["event", "excuse", "day"],
+      "/documents": ["folder"],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");

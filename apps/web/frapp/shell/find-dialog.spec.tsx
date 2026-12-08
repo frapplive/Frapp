@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   searchedFor: [] as string[],
   lagging: false,
   channelName: "announcements",
+  resources: null as unknown,
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -35,6 +36,7 @@ vi.mock("@repo/hooks", async () => {
     useCurrentUser: () => ({ data: { id: "u1" } }),
     useDebouncedValue: <T,>(value: T) => (state.lagging ? "" : value) as T,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useResourcesData: () => state.resources,
     useSearch: (query: string) => {
       state.searchedFor.push(query);
       return { data: undefined, isFetching: false, isError: false };
@@ -42,21 +44,52 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+import { buildResourceIndex } from "@repo/hooks";
 import { FindDialog } from "./find-dialog";
+
+/** A library of one folder and one file, as Resources reads it. */
+function library(): unknown {
+  const folder = {
+    id: "f1",
+    name: "Rush",
+    who_can_see: null,
+    drive_folder_id: null,
+    pinned_at: null,
+  };
+  const file = {
+    id: "d1",
+    title: "Banquet seating chart",
+    folder: "Rush",
+    uploaded_by: "u2",
+    created_at: "2026-10-25T12:00:00Z",
+    content_type: "application/pdf",
+    storage_path: "c1/d1.pdf",
+    meeting_id: null,
+    drive_modified_at: null,
+  };
+  return {
+    index: buildResourceIndex([folder], [file]),
+    loading: false,
+  };
+}
+
+const NO_LIBRARY = { index: null, loading: false };
 
 function draw() {
   const onOpenChannel = vi.fn();
+  const onNavigate = vi.fn();
   render(
     <FindDialog
       open
       onOpenChange={vi.fn()}
-      onNavigate={vi.fn()}
+      onNavigate={onNavigate}
       onOpenChannel={onOpenChannel}
     />,
   );
   return {
     user: userEvent.setup(),
     onOpenChannel,
+    onNavigate,
     field: screen.getByPlaceholderText("Search Northfield"),
   };
 }
@@ -68,6 +101,19 @@ describe("the search dialog", () => {
     state.searchedFor = [];
     state.lagging = false;
     state.channelName = "announcements";
+    state.resources = NO_LIBRARY;
+  });
+
+  it("finds a file in Resources' library, and opens its folder (3C4)", async () => {
+    state.resources = library();
+    const { user, field, onNavigate } = draw();
+    await user.type(field, "banquet");
+    const option = await screen.findByRole("option", {
+      name: /Banquet seating chart/,
+    });
+    expect(option).toHaveTextContent("PDF · Rush · October 25");
+    await user.click(option);
+    expect(onNavigate).toHaveBeenCalledWith("/documents?folder=f1");
   });
 
   it("never calls a miss before the typed words have gone out", async () => {
@@ -129,11 +175,13 @@ describe("the search dialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("looks only through channels for someone who can't see the roster", async () => {
+  it("looks only through channels and files for someone who can't see the roster", async () => {
     state.permissions = [];
     const { user, field } = draw();
     await user.type(field, "banquet");
     expect(state.searchedFor.every((query) => query === "")).toBe(true);
-    expect(await screen.findByText("Looked in channels")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Looked in channels and documents"),
+    ).toBeInTheDocument();
   });
 });
