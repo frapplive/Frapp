@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, type ReactNode } from "react";
+import { Fragment, useMemo } from "react";
 import {
   FILE_KIND_WORD,
   RESOURCES_WORDS,
@@ -124,83 +124,100 @@ function PlacePath({
   );
 }
 
+/** Who sees a place, said once over everything in it. */
+function placeAudience(place: ResourcesPlace, data: ResourcesData) {
+  return place.folder
+    ? data.audience(place.folder.who_can_see)
+    : place.facts.limited
+      ? RESOURCE_AUDIENCE_LIMITED
+      : null;
+}
+
 /**
- * Inside a folder (R4Folder, R4Inside's list): the path, who sees it said
- * once, the folder's own menu, the field that searches in it, then its
- * folders and its files. Who can see and edit opens from the folder's menu
- * (3C9); the board's audience pill is read-only here until then.
+ * The head of a folder (R4Folder): the path, who sees it said once, and the
+ * folder's own menu. Who can see and edit opens from that menu (3C9); the
+ * board's audience pill is read-only words until then. It stays while a
+ * search in the folder is showing, so the place is never lost.
  */
-export function ResourcesPlaceView({
+export function ResourcesPlaceHead({
   place,
   data,
   menu,
-  field,
   onOpenPlace,
 }: {
   place: ResourcesPlace;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
-  field: ReactNode;
+  onOpenPlace: (key: string | null) => void;
+}) {
+  const audience = placeAudience(place, data);
+  return (
+    <div className="fr:flex fr:min-h-control fr:items-center fr:gap-3">
+      <PlacePath place={place} onOpenPlace={onOpenPlace} />
+      {audience ? (
+        <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
+          {audience}
+        </span>
+      ) : null}
+      <MoreMenu
+        size="small"
+        label={moreLabel(place.label)}
+        entries={menu.folderEntries(place)}
+      />
+    </div>
+  );
+}
+
+/**
+ * What a folder holds (R4Folder, R4Inside's list): its folders, then its
+ * files, each file saying its kind and when it changed.
+ */
+export function ResourcesPlaceList({
+  place,
+  data,
+  menu,
+  onOpenPlace,
+}: {
+  place: ResourcesPlace;
+  data: ResourcesData;
+  menu: ReturnType<typeof useResourceMenu>;
   onOpenPlace: (key: string | null) => void;
 }) {
   const nowMs = useNow();
   const now = useMemo(() => new Date(nowMs), [nowMs]);
   const index = data.index!;
-  const audience = place.folder
-    ? data.audience(place.folder.who_can_see)
-    : place.facts.limited
-      ? RESOURCE_AUDIENCE_LIMITED
-      : null;
-  const folderEntries = menu.folderEntries(place);
-  const empty = place.folders.length === 0 && place.files.length === 0;
-
+  if (place.folders.length === 0 && place.files.length === 0) {
+    return (
+      <Group>
+        <EmptyLine>{RESOURCES_WORDS.emptyFolder}</EmptyLine>
+      </Group>
+    );
+  }
   return (
-    <>
-      <div className="fr:flex fr:min-h-control fr:items-center fr:gap-3">
-        <PlacePath place={place} onOpenPlace={onOpenPlace} />
-        {audience ? (
-          <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
-            {audience}
-          </span>
-        ) : null}
-        <MoreMenu
-          size="small"
-          label={moreLabel(place.label)}
-          entries={folderEntries}
+    <Group>
+      {place.folders.map((inside) => (
+        <ResourceFolderRow
+          key={inside.key}
+          place={inside}
+          audience={data.audience}
+          showAudience={false}
+          menu={menu}
+          onOpenPlace={onOpenPlace}
+          now={now}
         />
-      </div>
-      {field}
-      {empty ? (
-        <Group>
-          <EmptyLine>{RESOURCES_WORDS.emptyFolder}</EmptyLine>
-        </Group>
-      ) : (
-        <Group>
-          {place.folders.map((inside) => (
-            <ResourceFolderRow
-              key={inside.key}
-              place={inside}
-              audience={data.audience}
-              showAudience={false}
-              menu={menu}
-              onOpenPlace={onOpenPlace}
-              now={now}
-            />
-          ))}
-          {place.files.map((doc) => (
-            <ResourceRow
-              key={doc.id}
-              entries={menu.fileEntries(index, doc)}
-              lead={<FileLead doc={doc} />}
-              title={doc.title}
-              titleMark={doc.drive_file_id ? <DriveMark /> : undefined}
-              meta={FILE_KIND_WORD[fileKind(doc)]}
-              when={formatChangedDay(documentChangedAt(doc), now)}
-              onOpen={() => menu.openFile(doc)}
-            />
-          ))}
-        </Group>
-      )}
-    </>
+      ))}
+      {place.files.map((doc) => (
+        <ResourceRow
+          key={doc.id}
+          entries={menu.fileEntries(index, doc)}
+          lead={<FileLead doc={doc} />}
+          title={doc.title}
+          titleMark={doc.drive_file_id ? <DriveMark /> : undefined}
+          meta={FILE_KIND_WORD[fileKind(doc)]}
+          when={formatChangedDay(documentChangedAt(doc), now)}
+          onOpen={() => menu.openFile(doc)}
+        />
+      ))}
+    </Group>
   );
 }

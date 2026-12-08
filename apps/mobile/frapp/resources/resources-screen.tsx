@@ -18,7 +18,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { useResourceMenu } from "./resource-menu";
 import { openPlace } from "./resource-rows";
 import { ResourcesEmpty } from "./resources-empty";
-import { ResourcesPlaceView } from "./resources-place";
+import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
 
@@ -87,32 +87,32 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
   } else if (place === undefined && isResourcesDayOne(data.index)) {
     body = <ResourcesEmpty viewer={data.viewer} />;
   } else {
-    const field = (
-      <ResourcesSearchField
+    const list = query.trim() ? (
+      <ResourcesSearch
         index={data.index}
+        library={library}
         place={place ?? null}
-        value={typed}
-        onChange={setTyped}
+        query={query}
+        menu={menu}
+        now={now}
       />
-    );
-    body = query.trim() ? (
-      <>
-        {field}
-        <ResourcesSearch
-          index={data.index}
-          library={library}
-          place={place ?? null}
-          query={query}
-          menu={menu}
-          now={now}
-        />
-      </>
     ) : place ? (
-      <ResourcesPlaceView place={place} data={data} menu={menu} field={field} />
+      <ResourcesPlaceList place={place} data={data} menu={menu} />
     ) : (
+      <ResourcesTopView index={data.index} data={data} menu={menu} />
+    );
+    // The field keeps its place in the tree whatever shows under it, so
+    // typing the first letter never takes the focus away from it.
+    body = (
       <>
-        {field}
-        <ResourcesTopView index={data.index} data={data} menu={menu} />
+        {place ? <ResourcesPlaceHead place={place} data={data} /> : null}
+        <ResourcesSearchField
+          index={data.index}
+          place={place ?? null}
+          value={typed}
+          onChange={setTyped}
+        />
+        {list}
       </>
     );
   }

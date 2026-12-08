@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type ReactNode } from "react";
+import { Fragment, useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
@@ -52,63 +52,70 @@ function PlacePath({ place }: { place: ResourcesPlace }) {
 }
 
 /**
- * Inside a folder on the phone (R4Phones, R4Phones2): web's
- * `resources/resources-place.tsx`. The folder's name is the title (the
- * screen's header); under it the path, then who sees it and what it holds,
- * the field that searches in it, then its folders and its files.
+ * The head of a folder on the phone (R4Phones, R4Phones2): web's
+ * `ResourcesPlaceHead`. The folder's name is the screen's title; under it
+ * the path, then who sees it and what it holds. It stays while a search in
+ * the folder is showing.
  */
-export function ResourcesPlaceView({
+export function ResourcesPlaceHead({
   place,
   data,
-  menu,
-  field,
 }: {
   place: ResourcesPlace;
   data: ResourcesData;
-  menu: ReturnType<typeof useResourceMenu>;
-  field: ReactNode;
 }) {
-  const nowMs = useNow();
-  const now = useMemo(() => new Date(nowMs), [nowMs]);
-  const index = data.index!;
   const audience = place.folder
     ? data.audience(place.folder.who_can_see)
     : place.facts.limited
       ? RESOURCE_AUDIENCE_LIMITED
       : null;
-  const empty = place.folders.length === 0 && place.files.length === 0;
-
   return (
-    <>
-      <View style={styles.head}>
-        <PlacePath place={place} />
-        <Text style={styles.facts}>
-          {resourceFolderLine(place.facts, audience)}
-        </Text>
-      </View>
-      {field}
-      <Group>
-        {empty ? <EmptyLine line={RESOURCES_WORDS.emptyFolder} /> : null}
-        {place.folders.map((inside) => (
-          <ResourceFolderRow
-            key={inside.key}
-            place={inside}
-            audience={data.audience}
-            showAudience={false}
-            entries={menu.folderEntries(inside)}
-          />
-        ))}
-        {place.files.map((doc) => (
-          <ResourceFileRow
-            key={doc.id}
-            doc={doc}
-            meta={resourceFileRowMeta(fileKind(doc), documentChangedAt(doc), now)}
-            entries={menu.fileEntries(index, doc)}
-            onOpen={() => menu.openFile(doc)}
-          />
-        ))}
-      </Group>
-    </>
+    <View style={styles.head}>
+      <PlacePath place={place} />
+      <Text style={styles.facts}>
+        {resourceFolderLine(place.facts, audience)}
+      </Text>
+    </View>
+  );
+}
+
+/** What a folder holds: web's `ResourcesPlaceList`, folders then files. */
+export function ResourcesPlaceList({
+  place,
+  data,
+  menu,
+}: {
+  place: ResourcesPlace;
+  data: ResourcesData;
+  menu: ReturnType<typeof useResourceMenu>;
+}) {
+  const nowMs = useNow();
+  const now = useMemo(() => new Date(nowMs), [nowMs]);
+  const index = data.index!;
+  return (
+    <Group>
+      {place.folders.length === 0 && place.files.length === 0 ? (
+        <EmptyLine line={RESOURCES_WORDS.emptyFolder} />
+      ) : null}
+      {place.folders.map((inside) => (
+        <ResourceFolderRow
+          key={inside.key}
+          place={inside}
+          audience={data.audience}
+          showAudience={false}
+          entries={menu.folderEntries(inside)}
+        />
+      ))}
+      {place.files.map((doc) => (
+        <ResourceFileRow
+          key={doc.id}
+          doc={doc}
+          meta={resourceFileRowMeta(fileKind(doc), documentChangedAt(doc), now)}
+          entries={menu.fileEntries(index, doc)}
+          onOpen={() => menu.openFile(doc)}
+        />
+      ))}
+    </Group>
   );
 }
 

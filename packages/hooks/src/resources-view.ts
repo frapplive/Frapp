@@ -209,11 +209,12 @@ export function placeFromParam(
   value: string | null | undefined,
 ): ResourcesPlace | null | undefined {
   if (value === null || value === undefined || value === "") return undefined;
-  const place = index.byKey.get(value) ?? index.byFolderName.get(value);
-  if (!place) return null;
-  // The skipped wrapper is the top itself.
-  if (index.wrapper !== null && place.folder === index.wrapper) return undefined;
-  return place;
+  // The Drive's skipped wrapper is the top itself.
+  const wrapper = index.wrapper;
+  if (wrapper && (value === wrapper.id || value === wrapper.name)) {
+    return undefined;
+  }
+  return index.byKey.get(value) ?? index.byFolderName.get(value) ?? null;
 }
 
 /** Nothing in the library, and no folder: Resources' day one (R4Empty). */
@@ -306,7 +307,7 @@ export function useResourcesData(options?: { enabled?: boolean }): ResourcesData
     audience,
     loading: enabled && !index && !failed,
     failed,
-    error: documents.error ?? folders.error,
+    error: documents.error ?? folders.error ?? undefined,
     retrying: documents.isFetching || folders.isFetching,
     retry: () => {
       if (documents.isError) void documents.refetch();
