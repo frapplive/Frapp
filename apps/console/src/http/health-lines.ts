@@ -11,7 +11,7 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import type { Loaded } from "../github.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
-import { keyNotStored, type SpeedRead } from "../speed.js";
+import { keyNotStored, type Source, type SpeedRead } from "../speed.js";
 import type { HealthLine, LineAction, StatusSymbol } from "../../web/routes.js";
 import { agoInline, writtenDate } from "./pages.js";
 import { count } from "./text.js";
@@ -65,15 +65,17 @@ const SPEED_BEHIND_MS = 15 * 60_000 + 60_000;
 /**
  * "Speed data" (#7111): per source, its last good read, or why it is not reading: a key not stored (by name) or the
  * provider's refusal. Red when a source is failing, amber when one is behind, grey while a key is not stored (as the
- * manager's missing key is, so it never turns the console amber by itself), green when both read.
+ * manager's missing key is, so it never turns the console amber by itself), green when both read. A source whose key
+ * is not stored carries `connect`'s presses (the owner's "Connect Vercel", #7401), so the line has something to press.
  */
-export function speedDataLine(reads: readonly SpeedRead[], now: Date): HealthLine {
+export function speedDataLine(reads: readonly SpeedRead[], now: Date, connect: (source: Source) => readonly LineAction[] = () => []): HealthLine {
   if (!reads.length) return healthLine("idle", "Not read yet", "Speed data", "Not read yet");
   const RANK = { ok: 0, idle: 1, wt: 2, bad: 3 } as const;
   let worst: keyof typeof RANK = "ok";
   const worse = (kind: keyof typeof RANK) => {
     if (RANK[kind] > RANK[worst]) worst = kind;
   };
+  const actions: LineAction[] = [];
   const parts = (["api", "web"] as const).map((source) => {
     const mine = reads.filter((read) => read.source === source);
     const unstored = (read: SpeedRead) => keyNotStored(read.reason);
@@ -85,6 +87,7 @@ export function speedDataLine(reads: readonly SpeedRead[], now: Date): HealthLin
     }
     if (missing) {
       worse("idle");
+      actions.push(...connect(source));
       return `${SPEED_SOURCE[source]} not reading: ${(missing.reason ?? "").replace(/ not stored$/, "")} not stored`;
     }
     if (!mine.length) {
@@ -97,7 +100,7 @@ export function speedDataLine(reads: readonly SpeedRead[], now: Date): HealthLin
     return `${SPEED_SOURCE[source]} ${behind ? "behind, " : ""}read ${agoInline(oldest.at, now)}`;
   });
   const WORD = { ok: "Current", idle: "Not reading", wt: "Behind", bad: "Failing" } as const;
-  return healthLine(worst, WORD[worst], "Speed data", parts.join(" · "));
+  return healthLine(worst, WORD[worst], "Speed data", parts.join(" · "), { actions });
 }
 
 /** A pass reads them every five minutes; three missed in a row is behind. */

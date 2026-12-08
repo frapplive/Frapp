@@ -276,6 +276,8 @@ export interface SpeedData {
   line: { title: string; points: readonly { label: string; ms: number }[] };
   /** Why there are no bars, when there are none. */
   empty: string | null;
+  /** The owner's press under `empty` when a key is not stored ("Connect Vercel", #7401); null otherwise. */
+  emptyAction: LineAction | null;
 }
 
 /** Speed's read for an address: its source, and its environment for the app's. Speed is announced with Health's own changes. */

@@ -29,6 +29,7 @@ const CONSOLE_SPEED: SpeedData = {
   ],
   line: { title: "Median page time over the console's last 500 loads", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }] },
   empty: null,
+  emptyAction: null,
 };
 
 const API_SPEED: SpeedData = {
@@ -42,6 +43,14 @@ const API_SPEED: SpeedData = {
   bars: [],
   line: { title: "API median in Production, last 24 hours", points: [] },
   empty: "Not reading: SENTRY_API_TOKEN not stored.",
+};
+
+const WEB_SPEED: SpeedData = {
+  ...API_SPEED,
+  sources: choices("Web", SOURCES),
+  line: { title: "Web median in Staging, last 24 hours", points: [] },
+  empty: "Not reading: VERCEL_READ_TOKEN not stored.",
+  emptyAction: { label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false },
 };
 
 const ERRORS: ErrorsData = {
@@ -80,6 +89,7 @@ function opened(at: string, reads: Record<string, unknown> = {}, write?: Paramet
       "/shell.json": SHELL,
       "/health/speed.json?source=console": CONSOLE_SPEED,
       "/health/speed.json?source=api&env=production": API_SPEED,
+      "/health/speed.json?source=web&env=staging": WEB_SPEED,
       "/health/errors.json": ERRORS,
       "/health/deploys.json": DEPLOYS,
       ...reads,
@@ -121,6 +131,13 @@ describe("Health › Speed", () => {
     // No bars and no points: neither chart is drawn.
     expect(screen.queryByRole("group", { name: "Median time, slowest first" })).toBeNull();
     expect(screen.queryByRole("group", { name: /last 24 hours/ })).toBeNull();
+  });
+
+  it("offers the owner Connect Vercel under the empty state, opening the dialog at step 1", async () => {
+    opened("/health/speed?source=web");
+    expect(await screen.findByText("Not reading: VERCEL_READ_TOKEN not stored.")).toBeTruthy();
+    // The dialog is the server's page, so the press is a plain link, not one the app routes.
+    expect(screen.getByRole("link", { name: "Connect Vercel" }).getAttribute("href")).toBe("/health/connect?provider=vercel&step=1");
   });
 
   it("moves between sources in the app, each switch changing the read's address", async () => {

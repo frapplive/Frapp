@@ -1,5 +1,5 @@
 /**
- * The routes for connecting Sentry and PostHog from Health (#7072,
+ * The routes for connecting Sentry, PostHog and Vercel from Health (#7072, #7401,
  * src/connections.ts): the three-step dialog, its Test and keep, Test again,
  * and Disconnect. Only the owner connects; anyone else is refused, and reads
  * the status on Health. Every change checks the form's token first, and is
@@ -30,7 +30,7 @@ export interface ConnectHost {
   showHealth(response: ServerResponse, session: Session, status: number, over: string): Promise<void>;
 }
 
-const ONLY_OWNER = "Only the owner connects Sentry and PostHog.";
+const ONLY_OWNER = "Only the owner connects Sentry, PostHog and Vercel.";
 
 export function createConnectRoutes(host: ConnectHost) {
   const { db, connections, now, redirect } = host;

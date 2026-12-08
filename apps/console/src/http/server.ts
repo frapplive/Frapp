@@ -48,6 +48,12 @@ import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
 import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
 
+/**
+ * What a speed source whose key is not stored offers the owner (#7401): web's "Connect Vercel". The API reads with
+ * Sentry's key, whose own line on Health already carries Connect, so its source offers nothing here.
+ */
+const speedConnect = (owner: boolean) => (source: "api" | "web") => (source === "web" ? connectAction("vercel", owner) : []);
+
 /** How long Metrics reuses a period's numbers. */
 const METRICS_FRESH_MS = 30_000;
 import { SCRIPT } from "./script.js";
@@ -72,8 +78,8 @@ import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, ERRORS_PATH, errorsData, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
-import { createConnections, type SentrySource } from "../connections.js";
-import { connectionLines } from "./connect-pages.js";
+import { createConnections, type KeySource, type SentrySource } from "../connections.js";
+import { connectAction, connectionLines } from "./connect-pages.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
@@ -123,6 +129,8 @@ export interface AppOptions {
   sentryBlocked?: () => string | null;
   /** Where the Sentry reader's token came from (connections.ts `SentrySource`). Asked on each use. */
   sentrySource?: () => SentrySource;
+  /** Where the speed reader's Vercel token came from (connections.ts `KeySource`, #7401). Asked on each use. */
+  vercelSource?: () => KeySource;
   /** The key provider keys are sealed with (connections.ts), or null while the console holds no secret to make it from. */
   connectionKey?: () => Buffer | null;
   /** Told when a provider key is kept or removed, so the process reads it again now and not in five minutes. */
@@ -797,8 +805,11 @@ export function createApp(options: AppOptions) {
       const source = speedSource(url.searchParams.get("source"));
       const env = speedEnv(url.searchParams.get("env"));
       // The console's own pages are read from memory; the app's from the collector's tables, with why a source has none.
-      return keptJson(request, response, read, "anyone", async () =>
-        source === "console" ? consoleSpeed(timings.read()) : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now()), by(read));
+      // The owner's answer carries "Connect Vercel" when its key is not stored, so it is kept apart from everyone else's.
+      return keptJson(request, response, read, String(person.owner), async () =>
+        source === "console"
+          ? consoleSpeed(timings.read())
+          : appSpeed(db, source, env, await healthKept("speed", ["health"], () => speedReads(db)), now(), speedConnect(person.owner)), by(read));
     }
     if (path === `${ERRORS_PATH}.json`) {
       const read = errorsRead(url.searchParams);
@@ -820,6 +831,7 @@ export function createApp(options: AppOptions) {
 
   /** `GET /health.json`: each domain's state, the open incidents, the console's own lines, the checks on main and the accounts that are not Ready. */
   async function overviewData(session: Session): Promise<HealthData> {
+    const owner = personFor(config, session).owner;
     const connected = options.copy?.() ?? null;
     const manager = options.manager?.() ?? { on: false, blocked: null };
     const sentry = options.sentry?.() ?? null;
@@ -852,8 +864,8 @@ export function createApp(options: AppOptions) {
       ...(connected ? [grantedLine(granted)] : []),
       managerLine(spend ? { on: true, blocked: manager.blocked, ...spend } : { on: false, blocked: manager.blocked }),
       ...sentryLines(state, sentry ? null : (options.sentryBlocked?.() ?? null), Boolean(sentry?.clientSecret), now()),
-      ...connectionLines(keys, options.sentrySource?.() ?? null, personFor(config, session).owner, now()),
-      speedDataLine(speed, now()),
+      ...connectionLines(keys, { sentry: options.sentrySource?.() ?? null, vercel: options.vercelSource?.() ?? null }, owner, now()),
+      speedDataLine(speed, now(), speedConnect(owner)),
       healthLine("idle", "Count", "Signed-in sessions", String(sessions)),
     ];
     return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, now: now() });

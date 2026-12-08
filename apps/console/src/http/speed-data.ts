@@ -13,6 +13,7 @@
 import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { keyNotStored, type SpeedRead } from "../speed.js";
+import type { LineAction } from "../../web/routes.js";
 import type { Timings } from "../timing.js";
 import { speedHref, SPEED_ENVS, SPEED_SOURCES, type SpeedBar, type SpeedData, type SpeedEnv, type SpeedSource } from "../../web/routes.js";
 import { count, plural } from "./text.js";
@@ -66,8 +67,15 @@ export function consoleSpeed(read: ReturnType<Timings["read"]>): SpeedData {
     bars: read.slowest.map((row) => bar(row.path, row.path, row.medianMs, `worst ${ms(row.worstMs)} · ${plural(row.queries, "read")} a load · ${plural(row.loads, "load")}`)),
     line: { title: "Median page time over the console's last 500 loads", points: pointsOf(read.series.map((point) => ({ at: new Date(point.at), ms: point.medianMs }))) },
     empty: read.slowest.length ? null : "No pages timed since the console last started.",
+    emptyAction: null,
   };
 }
+
+/** True when the source's read in this environment did not happen because its key is not stored. */
+const unstored = (reads: readonly SpeedRead[], source: Exclude<SpeedSource, "console">, env: SpeedEnv) => {
+  const read = reads.find((one) => one.source === source && one.env === env);
+  return Boolean(read && !read.ok && keyNotStored(read.reason));
+};
 
 /** Why an app source has nothing to draw, in the "Speed data" line's words (health-lines.ts `speedDataLine`). */
 function whyEmpty(reads: readonly SpeedRead[], source: Exclude<SpeedSource, "console">, env: SpeedEnv): string {
@@ -78,8 +86,18 @@ function whyEmpty(reads: readonly SpeedRead[], source: Exclude<SpeedSource, "con
   return "No requests in the last 24 hours.";
 }
 
-/** Speed for the app's API or web in one environment: two queries, both on the collector's tables. */
-export async function appSpeed(db: Db, source: Exclude<SpeedSource, "console">, env: SpeedEnv, reads: readonly SpeedRead[], now: Date): Promise<SpeedData> {
+/**
+ * Speed for the app's API or web in one environment: two queries, both on the collector's tables. `connect` is the
+ * owner's press for a source whose key is not stored ("Connect Vercel", #7401); nothing for anyone else.
+ */
+export async function appSpeed(
+  db: Db,
+  source: Exclude<SpeedSource, "console">,
+  env: SpeedEnv,
+  reads: readonly SpeedRead[],
+  now: Date,
+  connect: (source: Exclude<SpeedSource, "console">) => readonly LineAction[] = () => [],
+): Promise<SpeedData> {
   const [routes, windows] = await Promise.all([
     db.query<{ route: string; calls: number; p50_ms: number; p95_ms: number | null }>(
       "select route, calls, p50_ms, p95_ms from console.speed_summaries where source = $1 and env = $2 and range = '24h' and p50_ms is not null order by p50_ms desc, route limit $3",
@@ -101,5 +119,6 @@ export async function appSpeed(db: Db, source: Exclude<SpeedSource, "console">, 
       points: pointsOf(windows.rows.map((row) => ({ at: new Date(row.at), ms: Math.round(Number(row.ms)) }))),
     },
     empty: routes.rows.length ? null : whyEmpty(reads, source, env),
+    emptyAction: routes.rows.length ? null : (unstored(reads, source, env) ? (connect(source)[0] ?? null) : null),
   };
 }

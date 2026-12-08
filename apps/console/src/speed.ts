@@ -62,7 +62,7 @@ const SENTRY_EVENTS = `https://sentry.io/api/0/organizations/${SENTRY_ORG}/event
 export const VERCEL_TEAM = "team_j9XLIANou5EpvALrr4bM9Nee";
 export const VERCEL_WEB_PROJECT = "prj_xkn32taKrJCgYRZoN6pZRfGfPT9T";
 export const WEB_HOSTS: Record<Env, string> = { staging: "app.staging.frapp.live", production: "app.frapp.live" };
-const VERCEL_QUERY = `https://api.vercel.com/v2/observability/query?teamId=${VERCEL_TEAM}`;
+export const VERCEL_QUERY = `https://api.vercel.com/v2/observability/query?teamId=${VERCEL_TEAM}`;
 /** Vercel's bucket per range: five minutes for the last hour (those are the chart's windows), coarser beyond. */
 const VERCEL_MINUTES: Record<Range, number> = { "1h": 5, "6h": 60, "24h": 60, "7d": 1440 };
 
@@ -212,20 +212,28 @@ function merged(counts: readonly VercelRow[], p50: readonly VercelRow[], p95: re
  * The web app's routes on Vercel over a range: its summary over the range and, per bucket, the same figures.
  * For "1h" the buckets are the chart's five-minute windows. Three reads: calls by route and status, p50, p95.
  */
-export async function readVercel(token: string, env: Env, range: Range, now: Date, fetchImpl: Fetch = fetch): Promise<{ summary: RouteSpeed[]; buckets: Map<string, RouteSpeed[]> }> {
+/**
+ * One observability query's body: a metric of the web project (frapp-web) on one environment's hostname, over a
+ * range ending on the five-minute mark at or before `now`. The speed pass and the Connect dialog's test call
+ * (connections.ts) send this same body, so a token that passes its test reads speed.
+ */
+export function vercelQueryBody(metric: string, aggregation: string, groupBy: readonly string[], env: Env, range: Range, now: Date): string {
   const end = new Date(Math.floor(now.getTime() / WINDOW_MS) * WINDOW_MS);
-  const body = (metric: string, aggregation: string, groupBy: string[]) =>
-    JSON.stringify({
-      metric,
-      aggregation,
-      scope: { type: "project", ownerId: VERCEL_TEAM, projectIds: [VERCEL_WEB_PROJECT] },
-      filter: `request_hostname eq '${WEB_HOSTS[env]}'`,
-      groupBy,
-      startTime: new Date(end.getTime() - RANGE_MS[range]).toISOString(),
-      endTime: end.toISOString(),
-      granularity: { minutes: VERCEL_MINUTES[range] },
-      limit: ASKED_ROWS,
-    });
+  return JSON.stringify({
+    metric,
+    aggregation,
+    scope: { type: "project", ownerId: VERCEL_TEAM, projectIds: [VERCEL_WEB_PROJECT] },
+    filter: `request_hostname eq '${WEB_HOSTS[env]}'`,
+    groupBy,
+    startTime: new Date(end.getTime() - RANGE_MS[range]).toISOString(),
+    endTime: end.toISOString(),
+    granularity: { minutes: VERCEL_MINUTES[range] },
+    limit: ASKED_ROWS,
+  });
+}
+
+export async function readVercel(token: string, env: Env, range: Range, now: Date, fetchImpl: Fetch = fetch): Promise<{ summary: RouteSpeed[]; buckets: Map<string, RouteSpeed[]> }> {
+  const body = (metric: string, aggregation: string, groupBy: string[]) => vercelQueryBody(metric, aggregation, groupBy, env, range, now);
   const post = (payload: string) =>
     ask<unknown>("Vercel", fetchImpl, VERCEL_QUERY, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json", Accept: "application/json" }, body: payload }).then(vercelAnswer);
   const counts = await post(body("vercel.function_invocation.count", "sum", ["route", "http_status"]));

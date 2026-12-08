@@ -34,5 +34,6 @@
   "0033_plan_journeys.sql": "3ded3991fadd55d018cb0ac702e29fbd694b30ad0b92d5ea894aef0d8b912ebd",
   "0034_item_now.sql": "68104e67e452fa23ef61e767c50d07ba53d698ea44669f0af126a0528ebcdb3e",
   "0035_item_order.sql": "29926609ecac4963a640b0ae209edf28cbcc1ac134d219c99ffafd03624b0c89",
-  "0036_press_status.sql": "d4fce46ac0321e1a422910509656f0251cebccc9ac751fff974389711046d0d4"
+  "0036_press_status.sql": "d4fce46ac0321e1a422910509656f0251cebccc9ac751fff974389711046d0d4",
+  "0037_vercel_provider.sql": "d887deb87fc59dffe3f842afc4a429b048a832b30e55e14a30452d26a73369b0"
 }

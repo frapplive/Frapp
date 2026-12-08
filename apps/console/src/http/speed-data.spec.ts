@@ -110,4 +110,16 @@ describe("Speed for the app's API and web", () => {
     await storeRead(db, "web", "staging", NOW, null);
     expect(await why()).toBe("No requests in the last 24 hours.");
   });
+
+  it("offers the connect press only while the source's key is not stored, and only when one is given (the owner's)", async () => {
+    const db = await database();
+    const press = { label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false };
+    const action = async (connect?: () => (typeof press)[]) => (await appSpeed(db, "web", "staging", await speedReads(db), NOW, connect)).emptyAction;
+    expect(await action(() => [press])).toBeNull();
+    await storeRead(db, "web", "staging", NOW, "VERCEL_READ_TOKEN not stored");
+    expect(await action(() => [press])).toEqual(press);
+    expect(await action()).toBeNull();
+    await storeRead(db, "web", "staging", NOW, "Vercel answered HTTP 403");
+    expect(await action(() => [press])).toBeNull();
+  });
 });

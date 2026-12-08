@@ -122,6 +122,10 @@ describe("reading Vercel", () => {
     expect(asked[0]?.url.toString()).toBe("https://api.vercel.com/v2/observability/query?teamId=team_j9XLIANou5EpvALrr4bM9Nee");
     expect(first).toMatchObject({ filter: `request_hostname eq '${WEB_HOSTS.staging}'`, groupBy: ["route", "http_status"], granularity: { minutes: 5 }, endTime: "2026-12-06T22:50:00.000Z", startTime: "2026-12-06T21:50:00.000Z" });
     expect(asked.every((one) => one.init.redirect === "error")).toBe(true);
+    // The body is the shared one the Connect dialog's test call sends too (connections.ts), byte for byte as before #7401.
+    expect(String(asked[0]?.init.body)).toBe(
+      '{"metric":"vercel.function_invocation.count","aggregation":"sum","scope":{"type":"project","ownerId":"team_j9XLIANou5EpvALrr4bM9Nee","projectIds":["prj_xkn32taKrJCgYRZoN6pZRfGfPT9T"]},"filter":"request_hostname eq \'app.staging.frapp.live\'","groupBy":["route","http_status"],"startTime":"2026-12-06T21:50:00.000Z","endTime":"2026-12-06T22:50:00.000Z","granularity":{"minutes":5},"limit":100}',
+    );
     expect(summary).toEqual(
       expect.arrayContaining([
         { route: "/", calls: 9, p50Ms: 41, p95Ms: 852, failed: 0 },
@@ -191,6 +195,10 @@ describe("a pass", () => {
     const html = speedDataLine(reads, NOW);
     expect(html).toContain('VERCEL_READ_TOKEN not stored');
     expect(html).toContain("[idle]");
+    // Each source whose key is not stored carries its press, when one is given (the owner's); none otherwise.
+    const press = (source: string) => [{ label: `Connect ${source}`, href: `/health/connect?provider=${source}&step=1`, outside: false }];
+    expect(speedDataLineData(reads, NOW, press).actions.map((action) => action.label)).toEqual(["Connect api", "Connect web"]);
+    expect(speedDataLineData(reads, NOW).actions).toEqual([]);
   });
 
   it("reads both sources only from sentry.io and api.vercel.com, and stores windows, summaries and the read", async () => {
