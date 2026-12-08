@@ -103,7 +103,7 @@ function CardView({ card, pressing, refused, onAnswer }: CardProps) {
               <span className="cw el">{change.what}</span>
               <Side side={change.now} />
               <span className="ca" role="img" aria-label="becomes">
-                <Icon name="mark" />
+                <Icon name="arrow" />
               </span>
               <Side side={change.after} />
             </li>

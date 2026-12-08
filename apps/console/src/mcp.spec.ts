@@ -2,6 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
+import type { InboxData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
@@ -1530,11 +1531,11 @@ describe("pages that update by themselves", () => {
     const { client } = await connected();
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    const cards = async () => [...(await (await browser.get("/inbox")).text()).matchAll(/id="card-(\d+)"/g)].length;
+    const cards = async () => ((await (await browser.get("/inbox.json")).json()) as InboxData).plans.length;
     expect(await cards()).toBe(0);
-    // Kept: a second load with nothing announced reads only the session and the accounts' marks.
-    const kept = await browser.get("/inbox");
-    expect(Number(/"(\d+) queries/.exec(kept.headers.get("server-timing") ?? "")?.[1])).toBeLessThanOrEqual(3);
+    // Kept: a second read with nothing announced reads only the session (#7180: the Inbox is a React page's JSON read).
+    const kept = await browser.get("/inbox.json");
+    expect(Number(/"(\d+) queries/.exec(kept.headers.get("server-timing") ?? "")?.[1])).toBeLessThanOrEqual(1);
     expect((await call(client, "post_plan", { issue: 6, plan: "Change the one line." })).isError).toBe(false);
     expect(await cards()).toBe(1);
   });
