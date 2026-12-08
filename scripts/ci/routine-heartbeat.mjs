@@ -171,16 +171,24 @@ export function previousFire(routine, fire) {
   return lastScheduledFire(routine, fire - 1);
 }
 
+// Whose comments count as run records. The repo is public, so anyone can
+// comment on the heartbeat issue: only its owner or the owning organization's
+// members may write a record.
+const TRUSTED_AUTHORS = new Set(["OWNER", "MEMBER"]);
+
 /**
  * The run records in a page of issue comments, oldest first. A comment counts
- * only when the repository owner wrote it and a line of it is a record; the
+ * only when its author owns the repository, or is a member of the organization
+ * that owns it (the repo moved to the frapplive organization on 2026-11-30, and
+ * from then on GitHub marks the routines' comments MEMBER, not OWNER), and a
+ * line of it is a record; the
  * first non-empty line after the record (outside a code fence marker) is its
  * reason.
  */
 export function parseRecords(comments) {
   const records = [];
   for (const comment of comments ?? []) {
-    if (comment?.author_association !== "OWNER") continue;
+    if (!TRUSTED_AUTHORS.has(comment?.author_association)) continue;
     const createdAt = Date.parse(comment.created_at);
     if (!Number.isFinite(createdAt) || typeof comment.body !== "string")
       continue;
