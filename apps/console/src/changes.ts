@@ -14,7 +14,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors", "journeys"] as const;
 export type Area = (typeof AREAS)[number];
 
 /** What one announcement carries. */
@@ -102,9 +102,6 @@ const BY_PAGE: Record<string, readonly Area[]> = {
   "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
   "/roadmap": ["issues", "pulls"],
   "/pulls": ["issues", "pulls", "agents"],
-  // Counts by day: a merge or a closed issue comes as "issues" (a checks-only read is "pulls" alone and changes nothing here);
-  // a start or a tool call comes as "agents", which every page hears anyway, so the server keeps the numbers 30 seconds.
-  "/metrics": ["issues", "agents"],
   "/playbook": ["playbook"],
   "/health": ["health", "errors", "issues", "pulls"],
   "/settings": ["agents", "gaps", "plans", "stalls"],

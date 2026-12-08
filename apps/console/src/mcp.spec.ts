@@ -598,7 +598,7 @@ describe("the tools", () => {
     const { comments } = await console_([
       issue(5, { title: "[Epic] Chat" }),
       issue(6, { title: "Messages arrive twice", labelled: ["P1", "area:chat", "in-progress"], parent: 5, body: "Asked by: Paul, 2026-12-01\n\nSeen on a phone.", comments: 2 }),
-      issue(7, { title: "Typing indicator sticks", labelled: ["P3", "area:chat"] }),
+      issue(7, { title: "Typing indicator sticks", labelled: ["P3", "area:chat"], body: "Blocked by #6" }),
       issue(8, { title: "Something odd", labelled: ["triage"] }),
     ]);
     comments.set(6, [
@@ -611,6 +611,9 @@ describe("the tools", () => {
     expect(board.sections[1]?.issues).toMatchObject([{ number: 6, priority: "P1", epic: 5 }]);
     const narrowed = (await call(client, "list_board", { state: "backlog", priority: "P3", area: "area:chat" })).value as typeof board;
     expect(narrowed.sections.map((section) => section.issues.map((one) => one.number))).toEqual([[7]]);
+    // #6 is still open, so #7 waits for it (#7181); an issue nothing blocks has no blocked_by.
+    expect(narrowed.sections[0]?.issues[0]).toMatchObject({ number: 7, blocked_by: [6] });
+    expect(board.sections[1]?.issues[0]).not.toHaveProperty("blocked_by");
     expect((await call(client, "find_issues", { text: "typing sticks" })).value).toMatchObject({ found: [{ number: 7, kind: "issue", state: "backlog" }] });
     const read = (await call(client, "get_issue", { number: 6 })).value;
     expect(read).toMatchObject({

@@ -427,7 +427,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       const found = await target(context, args.issue);
       // On an incident, only the session an investigation was started in posts a plan: its finding (#7059).
       const investigating = found.labels.includes("incident") && (await investigatesIt(context.db, context.session?.id ?? null, found.number));
-      const refusal = investigating ? notStartable(found, "investigate") : notStartable(found);
+      // Posting is not a start: a plan agent whose issue became blocked while it planned still posts (#7181).
+      const refusal = investigating ? notStartable(found, "investigate") : notStartable({ ...found, blockedBy: [] });
       if (refusal) throw new NotStarted(refusal);
       if (!args.plan.trim()) throw new NotValid("The plan is empty.");
       const words = args.plan.trim();

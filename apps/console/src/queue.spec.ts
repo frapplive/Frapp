@@ -8,6 +8,7 @@ import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
 import { DEFAULT_AT_A_TIME, setAtATime } from "./settings.js";
 import { createStarts, giveBack, GIVE_BACK_MINUTES, NotStarted, PROMPT_VERSION, sealKey, STARTS_AN_HOUR, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
+import { queueRowWords } from "./facts.js";
 import { pressesOn } from "./presses.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, testDatabase } from "./testing/harness.js";
@@ -485,6 +486,26 @@ describe("the start queue", () => {
     await db.query("update console.github_items set state = 'closed' where number = 2");
     await queue.runOnce();
     expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([3, 1]);
+  });
+
+  it("holds a plan or a build whose issue is blocked until its blockers close, and says what it waits for (#7181)", async () => {
+    const { db, queue, plan, fired } = await desk();
+    await db.query("update console.github_items set body = 'Blocked by #2, #3' where number = 1");
+    expect(await plan(1)).toMatchObject({ state: "waiting" });
+    expect(fired).toHaveLength(0);
+    // Later rows are not held up behind it.
+    expect(await plan(4)).toMatchObject({ state: "started" });
+    const [row] = await queue.forIssue(1);
+    // It waits on its blockers, not on a slot: no place, and the owner's Start now cannot wave them through.
+    expect(row).toMatchObject({ state: "waiting", blockedBy: [2, 3], place: null });
+    expect(await queue.startNow(row?.id ?? 0, { owner: true, githubId: OWNER.id, login: OWNER.login }, true)).toEqual({ refused: "not_started", reason: "#1 is blocked by #2 and #3, still open. It can start once they close." });
+    expect(queueRowWords(row as NonNullable<typeof row>)).toBe("Waits for #2 and #3");
+    await db.query("update console.github_items set state = 'closed' where number = 2");
+    await queue.runOnce();
+    expect((await queue.forIssue(1))[0]).toMatchObject({ state: "waiting", blockedBy: [3] });
+    await db.query("update console.github_items set state = 'closed' where number = 3");
+    await queue.runOnce();
+    expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([4, 1]);
   });
 
   it("never holds back a test start, which goes straight to starts.ts", async () => {

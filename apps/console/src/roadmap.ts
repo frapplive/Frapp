@@ -24,7 +24,7 @@ import { STANDING_COLUMNS, STANDING_JOIN, standingOf, waitsForYes, type Standing
 import { stuckSaved, type StuckSaved } from "./item-now.js";
 import { stuckNow } from "./stalls.js";
 import { notStartable } from "./starts.js";
-import { FACT_COLUMNS, factsOf, isByHand, isPriority, plainTitle, type FactRecord, type Label } from "./work.js";
+import { FACT_COLUMNS, factsOf, isByHand, isPriority, openBlockers, plainTitle, type FactRecord, type Label } from "./work.js";
 
 /** How far back something has to have moved for its epic to be active. */
 export const ACTIVE_DAYS = 7;
@@ -61,8 +61,13 @@ export type NextStep =
   | { kind: "review"; issue: number; card: number | null }
   /** A pull request that needs a fix before it can land (facts.ts `pullNow`): a conflict, a failed check, changes asked for. */
   | { kind: "fix"; pull: number; why: string }
-  /** The first issue ready to start: nobody on it, no plan waiting, not held. */
-  | { kind: "start"; issue: number; title: string }
+  /**
+   * The first issue ready to start in the epic's own order (#7181): its sub-issues walked depth-first as GitHub lists them,
+   * nobody on it, no plan waiting, not held, nothing still open blocking it. `why` says where in that order it was found.
+   */
+  | { kind: "start"; issue: number; title: string; why: string }
+  /** Every issue that could be started is blocked (facts.ts `blockedBy`): the first, and what still blocks it. */
+  | { kind: "blocked"; issue: number; title: string; blockedBy: number[] }
   | { kind: "none" };
 
 export interface EpicSummary {
@@ -132,6 +137,10 @@ interface TreeRecord {
   parent_number: number | null;
   created_at: Date | string;
   closed_at: Date | string | null;
+  /** Its place in its parent's sub-issue list (github-copy.ts `readOrder`); null until that was read. */
+  sub_position: number | null;
+  body: string | null;
+  blocked_by: number[];
 }
 
 interface PullRecord extends FactRecord {
@@ -163,6 +172,15 @@ interface Pull {
 }
 
 const priorityOf = (labels: readonly string[]) => labels.find(isPriority) ?? "P9";
+/** Siblings in their parent's sub-issue order; priority, then number, orders only those with no place read. */
+const inOrder = (a: TreeRecord, b: TreeRecord) =>
+  a.sub_position !== null && b.sub_position !== null
+    ? a.sub_position - b.sub_position || a.number - b.number
+    : a.sub_position !== null
+      ? -1
+      : b.sub_position !== null
+        ? 1
+        : priorityOf(a.labels.map((label) => label.name)).localeCompare(priorityOf(b.labels.map((label) => label.name))) || a.number - b.number;
 /** A session's own word that its work is over: it is not on the issue any more. */
 const OVER = new Set(["done", "limit_hit"]);
 
@@ -193,7 +211,9 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
   const seenSince = now.getTime() - AGENTS_SEEN_HOURS * 3_600_000;
   const [{ rows }, { rows: pullRows }, { rows: sessionRows }, { rows: planRows }, { rows: startRows }, stalls] = await Promise.all([
     db.query<TreeRecord>(
-      "select i.number, i.title, i.state, i.state_reason, i.labels, i.assignees, i.parent_number, i.created_at, i.closed_at from console.github_items i " +
+      "select i.number, i.title, i.state, i.state_reason, i.labels, i.assignees, i.parent_number, i.created_at, i.closed_at, i.sub_position, i.blocked_by, " +
+        // Only an open issue's body is read: it is where a "Blocked by #N" line is, and only an open issue can be started.
+        "case when i.state = 'open' then i.body end as body from console.github_items i " +
         "where not i.is_pull and (i.parent_number is not null or exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull))",
     ),
     db.query<PullRecord>(
@@ -232,6 +252,14 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     if (list) list.push(row);
     else childrenOf.set(row.parent_number, [row]);
   }
+  // Each parent's children in the order GitHub lists them (#7181): an epic lists its stages in order. Those with no place
+  // read yet come after, the most urgent first, then the oldest.
+  for (const list of childrenOf.values()) list.sort(inOrder);
+  // What still blocks each open issue (facts.ts `blockedBy`), read in one more query whatever the tree holds.
+  const blocked = await openBlockers(
+    db,
+    rows.filter((row) => row.state === "open").map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
+  );
 
   const pullsOn = new Map<number, Pull[]>();
   for (const record of pullRows) {
@@ -275,6 +303,36 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     return [...found.values()];
   };
 
+  /**
+   * The first free issue under an epic in its own order (#7181): its children depth-first, each parent's in sub-issue
+   * order. One something still open blocks is passed over; when every free one is, the first of them is `held`.
+   */
+  const firstFree = (epic: number, free: ReadonlyMap<number, { number: number; title: string }>) => {
+    const first: { held: { issue: number; title: string; blockedBy: number[] } | null } = { held: null };
+    const seen = new Set<number>([epic]);
+    const walk = (parent: number): { issue: number; title: string; why: string } | null => {
+      for (const child of childrenOf.get(parent) ?? []) {
+        if (seen.has(child.number)) continue;
+        seen.add(child.number);
+        // A stage something still open blocks holds every step under it: none is offered before its blockers close.
+        if (childrenOf.has(child.number) && blocked.has(child.number)) continue;
+        const one = free.get(child.number);
+        if (one) {
+          const blockers = blocked.get(one.number);
+          if (!blockers) {
+            const above = parent === epic ? null : byNumber.get(parent);
+            return { issue: one.number, title: one.title, why: above ? `first free step under ${plainTitle(above.title)} (#${above.number})` : "first free step in the epic's order" };
+          }
+          first.held ??= { issue: one.number, title: one.title, blockedBy: blockers };
+        }
+        const deeper = walk(child.number);
+        if (deeper) return deeper;
+      }
+      return null;
+    };
+    return { start: walk(epic), held: first.held };
+  };
+
   const summarise = (epic: TreeRecord): { summary: EpicSummary; events: Date[]; ready: number[] } => {
     const rowsUnder = under(epic.number);
     const counts: EpicCounts = { done: 0, review: 0, building: 0, ready: 0, total: 0 };
@@ -283,7 +341,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     const pulls = new Map<number, Pull>();
     const agents: string[] = [];
     let stuck = 0;
-    const candidates: { number: number; title: string; priority: string }[] = [];
+    const candidates = new Map<number, { number: number; title: string }>();
     const reviews: { issue: number; card: number | null; priority: string }[] = [];
 
     for (const row of rowsUnder) {
@@ -319,7 +377,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
           !starting.has(row.number) &&
           !(pullsOn.get(row.number) ?? []).some((pull) => pull.open) &&
           notStartable({ number: row.number, isPull: false, state, labels, byHand: isByHand(row.title, labels) }) === null;
-        if (free) candidates.push({ number: row.number, title: plainTitle(row.title), priority: priorityOf(labels) });
+        if (free) candidates.set(row.number, { number: row.number, title: plainTitle(row.title) });
       }
     }
 
@@ -333,7 +391,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
 
     const byPriority = <T extends { priority: string; n: number }>(a: T, b: T) => a.priority.localeCompare(b.priority) || a.n - b.n;
     const review = reviews.map((one) => ({ ...one, n: one.issue })).sort(byPriority)[0];
-    const start = candidates.map((one) => ({ ...one, n: one.number })).sort(byPriority)[0];
+    const { start, held } = firstFree(epic.number, candidates);
     const fix = broken[0];
     const next: NextStep = ready.length
       ? { kind: "queue", pulls: ready }
@@ -342,8 +400,10 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
         : fix
           ? { kind: "fix", pull: fix.number, why: fix.broken ?? "" }
           : start
-            ? { kind: "start", issue: start.number, title: start.title }
-            : { kind: "none" };
+            ? { kind: "start", ...start }
+            : held
+              ? { kind: "blocked", ...held }
+              : { kind: "none" };
 
     const events = times.filter((at) => at > since && at <= now);
     const latest = times.filter((at) => at <= now).reduce<Date | null>((most, at) => (!most || at > most ? at : most), null);
