@@ -52,6 +52,20 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
 ]);
 
 /**
+ * The new app's public pages (3G9, #7422): a chapter's interest form at
+ * `/f/<slug>`, the withdraw link's page at `/withdraw` and the bid
+ * confirmation at `/recruitment/confirm`. Anyone opens them with no account,
+ * so unlike `NEW_FRAPP_ROUTES` they are not gated by `proxy.ts` and sit
+ * behind none of the new app's gates (`app/(frapp)/(public)/x/layout.tsx`).
+ *
+ * They are rewritten the same way, with the cookie on, so before the flip
+ * (#6460) only a browser previewing the new app sees them in the new look,
+ * a previewer who signed out included; every prospect keeps today's pages.
+ * `tests/proxy.spec.ts` holds each one ungated.
+ */
+export const PUBLIC_ROUTES = Object.freeze(["/f", "/withdraw", "/recruitment"]);
+
+/**
  * The new app's pages that today's app has no page for: a workbench served
  * only to an account previewing the new app (the component gallery, #6445).
  * Leaving the preview from one of these can't land on "the same address in
@@ -168,7 +182,7 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
 
 /**
  * `beforeFiles` rewrites: with the cookie on, each real URL is served from its
- * `/x` page. `beforeFiles`, because the legacy page at the same path would
+ * `/x` page, a public one (`PUBLIC_ROUTES`) included. `beforeFiles`, because the legacy page at the same path would
  * otherwise win.
  *
  * The second rule is `:path+`, one segment or more: `:path*` also matches the
@@ -176,7 +190,7 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
  * page.
  */
 export function newFrappRewrites() {
-  return NEW_FRAPP_ROUTES.flatMap((route) => [
+  return [...NEW_FRAPP_ROUTES, ...PUBLIC_ROUTES].flatMap((route) => [
     {
       source: route,
       has: ON,

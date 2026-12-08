@@ -1,0 +1,134 @@
+"use client";
+
+import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+import { cn } from "../../ui/cn";
+
+const BOX_CLASS =
+  "fr:size-control-large fr:min-w-0 fr:rounded-control fr:border fr:border-field-edge fr:bg-fill-field fr:text-center fr:font-sans fr:text-body-large fr:font-bold fr:text-text fr:outline-none fr:transition-colors fr:hover:border-control-mark fr:focus:border-accent-text fr:focus:ring-3 fr:focus:ring-accent-subtle-bg fr:disabled:opacity-disabled fr:aria-invalid:border-bad-edge";
+
+/** Only the digits, at most `length` of them. */
+export function codeDigits(text: string, length: number): string {
+  return text.replace(/\D/g, "").slice(0, length);
+}
+
+/**
+ * The emailed code as one box per digit (R15Recruit "The email check"), the
+ * way Slack's and Apple's sign-in codes read. Typing a digit moves on; Backspace on an
+ * empty box goes back and clears that one; a paste anywhere fills from the
+ * first box. The first box carries `one-time-code`, so a phone offers the
+ * code from Mail above its keyboard.
+ *
+ * The value is the digits typed so far, never longer than `length`.
+ */
+export function CodeBoxes({
+  value,
+  onChange,
+  length,
+  label,
+  invalid = false,
+  describedBy,
+  disabled = false,
+  onComplete,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  length: number;
+  /** What the boxes are, for a screen reader: "Code". */
+  label: string;
+  invalid?: boolean;
+  describedBy?: string;
+  disabled?: boolean;
+  /** Called with the code once the last box is filled. */
+  onComplete?: (code: string) => void;
+}) {
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  // The digits as last written, ahead of the next render: moving the focus
+  // on runs the next box's focus rule before the new value comes back.
+  const written = useRef(value);
+  useEffect(() => {
+    written.current = value;
+  }, [value]);
+  const focus = (at: number) => {
+    const box = boxes.current[Math.max(0, Math.min(length - 1, at))];
+    box?.focus();
+    box?.select();
+  };
+
+  const write = (next: string, focusAt: number) => {
+    const digits = codeDigits(next, length);
+    written.current = digits;
+    onChange(digits);
+    focus(focusAt);
+    if (digits.length === length) onComplete?.(digits);
+  };
+
+  const onType = (at: number, typed: string) => {
+    const digits = codeDigits(typed, length);
+    if (!digits) return;
+    // More than one digit landed in a box: a phone's code suggestion, or a
+    // fast typist. It fills from here on.
+    const next = (value.slice(0, at) + digits).slice(0, length);
+    write(next, at + digits.length);
+  };
+
+  const onKeyDown = (at: number, event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Backspace") {
+      event.preventDefault();
+      if (value[at]) {
+        write(value.slice(0, at) + value.slice(at + 1), at);
+      } else if (at > 0) {
+        write(value.slice(0, at - 1) + value.slice(at), at - 1);
+      }
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      focus(at - 1);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      focus(at + 1);
+    }
+  };
+
+  const onPaste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const digits = codeDigits(event.clipboardData.getData("text"), length);
+    if (!digits) return;
+    event.preventDefault();
+    write(digits, digits.length);
+  };
+
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      aria-describedby={describedBy}
+      className="fr:flex fr:gap-2"
+    >
+      {Array.from({ length }, (_, at) => (
+        <input
+          key={at}
+          ref={(node) => {
+            boxes.current[at] = node;
+          }}
+          aria-label={`${label}, digit ${at + 1} of ${length}`}
+          aria-invalid={invalid ? true : undefined}
+          inputMode="numeric"
+          autoComplete={at === 0 ? "one-time-code" : "off"}
+          // Room for a whole code, so a suggestion lands in one box and
+          // `onType` spreads it.
+          maxLength={length}
+          disabled={disabled}
+          value={value[at] ?? ""}
+          // The next empty box is the one to type in: a press on a later
+          // one still lands where the code continues.
+          onFocus={(event) => {
+            if (at > written.current.length) focus(written.current.length);
+            else event.currentTarget.select();
+          }}
+          onChange={(event) => onType(at, event.target.value)}
+          onKeyDown={(event) => onKeyDown(at, event)}
+          onPaste={onPaste}
+          className={cn(BOX_CLASS)}
+        />
+      ))}
+    </div>
+  );
+}

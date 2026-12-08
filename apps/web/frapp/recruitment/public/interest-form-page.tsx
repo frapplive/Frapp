@@ -1,0 +1,542 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  interestFormErrorCopy,
+  usePublicInterestForm,
+  useStartInterestFormCode,
+  useSubmitInterestForm,
+  useVerifyInterestFormCode,
+  type InterestFormVerified,
+  type PublicInterestForm,
+} from "@repo/hooks";
+import type { FormQuestion } from "@repo/chat-core/forms";
+import {
+  INTEREST_FORM_CODE_LENGTH,
+  INTEREST_FORM_CODE_RESEND_SECONDS,
+  INTEREST_FORM_COPY as COPY,
+  INTEREST_FORM_NAME_MAX_LENGTH,
+  INTEREST_FORM_PHONE_MAX_LENGTH,
+  INTEREST_FORM_REFERRER_MAX_LENGTH,
+  INTEREST_FORM_REFUSAL_COPY,
+  interestFormDoneLine,
+  isPlainSchoolEmail,
+  schoolCodeSentLine,
+  schoolResendWaitLine,
+} from "@repo/validation";
+import { statusOf } from "@repo/api-sdk";
+import { Button } from "../../ui/button";
+import { Checkbox } from "../../ui/checkbox";
+import { Field, TextField } from "../../ui/field";
+import { SkeletonLine, Skeleton } from "../../ui/states";
+import { CodeBoxes } from "./code-boxes";
+import { PublicHeader, PublicNotice } from "./public-header";
+import { QuestionField, type QuestionAnswer } from "./question-field";
+
+type Answers = Record<string, QuestionAnswer>;
+
+/** A label with today's "Optional" after it, in the field's own words. */
+function optional(label: string): string {
+  return `${label} · ${COPY.optional}`;
+}
+
+/**
+ * The public interest form in the new look (3G9, #7422; R15Recruit "The
+ * email check", R14Signups): what a PNM opens from a chapter's QR code, with
+ * no account. Built for a phone browser, as Google Forms and Typeform open
+ * from a link, but it checks the address first, as a school sign-up does:
+ *
+ * 1. the email, then the six-digit code sent to it; nothing of the form
+ *    shows until the code is entered, so a stranger who types someone's
+ *    address learns nothing;
+ * 2. the form, filled with what this address last gave;
+ * 3. the approved consent text above the button, never behind a link, and
+ *    the required "I agree, and I'm 18 or older".
+ *
+ * Its words are today's page's, exactly (`INTEREST_FORM_COPY`): the
+ * privacy and consent lines are Paul's to change, so this step changes the
+ * look and nothing a prospect reads.
+ */
+export function InterestFormPage({
+  slug,
+  src,
+}: {
+  slug: string;
+  src: string | null;
+}) {
+  const form = usePublicInterestForm(slug, src);
+  const [verified, setVerified] = useState<InterestFormVerified | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  // Why the page went back to the email step: a proof that timed out.
+  const [notice, setNotice] = useState<string | null>(null);
+
+  if (form.isPending) return <FormSkeleton />;
+  if (form.isError || !form.data) {
+    const missing = statusOf(form.error) === 404;
+    return (
+      <PublicNotice
+        title={missing ? COPY.notFoundTitle : COPY.submitFailed}
+        body={missing ? COPY.notFoundBody : null}
+      />
+    );
+  }
+  const data = form.data;
+
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      <PublicHeader chapter={data.chapter} />
+      {done ? (
+        <PublicNotice title={COPY.doneTitle} body={done} />
+      ) : !data.is_open ? (
+        <PublicNotice title={COPY.closedTitle} body={COPY.closedBody} />
+      ) : (
+        <>
+          {data.blurb ? (
+            <p className="fr:m-0 fr:text-body fr:whitespace-pre-line fr:text-text">
+              {data.blurb}
+            </p>
+          ) : null}
+          {verified ? (
+            <DetailsStep
+              slug={slug}
+              form={data}
+              verified={verified}
+              onRestart={() => {
+                setNotice(INTEREST_FORM_REFUSAL_COPY.badProof);
+                setVerified(null);
+              }}
+              onDone={() => setDone(interestFormDoneLine(data.chapter.name))}
+            />
+          ) : (
+            <VerifyStep
+              slug={slug}
+              form={data}
+              notice={notice}
+              onVerified={(next) => {
+                setNotice(null);
+                setVerified(next);
+              }}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The loaded header's shape, so nothing jumps when the form lands. */
+function FormSkeleton() {
+  return (
+    <Skeleton label="Opening the form" className="fr:flex fr:flex-col fr:gap-6">
+      <SkeletonLine width="short" size="meta" />
+      <div className="fr:flex fr:items-center fr:gap-4">
+        <span
+          aria-hidden="true"
+          className="fr:block fr:size-face-large fr:shrink-0 fr:rounded-tile fr:bg-fill-active"
+        />
+        <div className="fr:flex fr:flex-1 fr:flex-col fr:gap-2">
+          <SkeletonLine width="long" />
+          <SkeletonLine width="medium" size="meta" />
+        </div>
+      </div>
+      <span
+        aria-hidden="true"
+        className="fr:block fr:h-control-large fr:w-full fr:rounded-control fr:bg-fill-active"
+      />
+    </Skeleton>
+  );
+}
+
+/** The seconds left before another code may be sent; 0 once it may. */
+function useResendWait(until: number | null): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (until === null) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new wait starts counting from now
+    setNow(Date.now());
+    const tick = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(tick);
+  }, [until]);
+  return until === null ? 0 : Math.max(0, Math.ceil((until - now) / 1000));
+}
+
+/** Step 1: the email, then the code. */
+function VerifyStep({
+  slug,
+  form,
+  notice,
+  onVerified,
+}: {
+  slug: string;
+  form: PublicInterestForm;
+  /** Why the visitor is back here, shown until they send a code. */
+  notice: string | null;
+  onVerified: (verified: InterestFormVerified) => void;
+}) {
+  const start = useStartInterestFormCode(slug);
+  const verify = useVerifyInterestFormCode(slug);
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [resendAt, setResendAt] = useState<number | null>(null);
+  const wait = useResendWait(resendAt);
+  const school = form.verify.school_name;
+  const domain = form.verify.domains[0];
+
+  function send(event?: FormEvent) {
+    event?.preventDefault();
+    setError(null);
+    if (!isPlainSchoolEmail(email)) {
+      setError(COPY.notAnEmail);
+      return;
+    }
+    start.mutate(email.trim(), {
+      onSuccess: (sent) => {
+        setSentTo(sent.email);
+        setCode("");
+        setResendAt(
+          Date.now() +
+            (sent.resend_after_seconds ?? INTEREST_FORM_CODE_RESEND_SECONDS) *
+              1000,
+        );
+      },
+      onError: (failure) =>
+        setError(interestFormErrorCopy(failure, COPY.sendFailed)),
+    });
+  }
+
+  function check(typed: string) {
+    setError(null);
+    if (typed.length !== INTEREST_FORM_CODE_LENGTH || !sentTo) {
+      setError(COPY.codeIncomplete);
+      return;
+    }
+    verify.mutate(
+      { email: sentTo, code: typed },
+      {
+        onSuccess: onVerified,
+        onError: (failure) =>
+          setError(interestFormErrorCopy(failure, COPY.verifyFailed)),
+      },
+    );
+  }
+
+  if (!sentTo) {
+    return (
+      <form className="fr:flex fr:flex-col fr:gap-4" onSubmit={send} noValidate>
+        {notice ? (
+          <p role="status" className="fr:m-0 fr:text-body fr:text-text">
+            {notice}
+          </p>
+        ) : null}
+        <Field
+          label={school ? COPY.schoolEmailLabel : COPY.emailLabel}
+          error={error}
+        >
+          <TextField
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            value={email}
+            placeholder={domain ? `you@${domain}` : "you@example.com"}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </Field>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {COPY.emailHint}
+        </p>
+        <div>
+          <Button type="submit" variant="main" pending={start.isPending}>
+            {COPY.sendCode}
+          </Button>
+        </div>
+      </form>
+    );
+  }
+
+  const errorId = "interest-form-code-error";
+  return (
+    <form
+      className="fr:flex fr:flex-col fr:gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        check(code);
+      }}
+      noValidate
+    >
+      <p className="fr:m-0 fr:text-body fr:text-text">
+        {schoolCodeSentLine(sentTo)}
+      </p>
+      <CodeBoxes
+        value={code}
+        onChange={setCode}
+        length={INTEREST_FORM_CODE_LENGTH}
+        label={COPY.codeLabel}
+        invalid={Boolean(error)}
+        describedBy={error ? errorId : undefined}
+        disabled={verify.isPending}
+        onComplete={(full) => {
+          if (!verify.isPending) check(full);
+        }}
+      />
+      <div aria-live="polite">
+        {error ? (
+          <p id={errorId} className="fr:m-0 fr:text-meta fr:text-bad">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+        <Button type="submit" variant="main" pending={verify.isPending}>
+          {COPY.verify}
+        </Button>
+        <Button
+          type="button"
+          pending={start.isPending}
+          // The wait counts down in the button's own words (R15Recruit).
+          disabled={wait > 0}
+          onClick={() => send()}
+        >
+          {wait > 0 ? schoolResendWaitLine(wait) : COPY.resend}
+        </Button>
+        <Button
+          type="button"
+          onClick={() => {
+            setSentTo(null);
+            setError(null);
+            setResendAt(null);
+          }}
+        >
+          {COPY.useAnotherEmail}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** Step 2: the fixed fields, the chapter's questions, consent. */
+function DetailsStep({
+  slug,
+  form,
+  verified,
+  onRestart,
+  onDone,
+}: {
+  slug: string;
+  form: PublicInterestForm;
+  verified: InterestFormVerified;
+  onRestart: () => void;
+  onDone: () => void;
+}) {
+  const submit = useSubmitInterestForm(slug);
+  const prefill = verified.prefill;
+  const [firstName, setFirstName] = useState(prefill?.first_name ?? "");
+  const [lastName, setLastName] = useState(prefill?.last_name ?? "");
+  const [preferred, setPreferred] = useState(prefill?.preferred_name ?? "");
+  const [classYear, setClassYear] = useState(
+    prefill?.class_year ? String(prefill.class_year) : "",
+  );
+  const [phone, setPhone] = useState(prefill?.phone ?? "");
+  const [referrer, setReferrer] = useState("");
+  const [answers, setAnswers] = useState<Answers>({});
+  const [agree, setAgree] = useState(false);
+  const [problems, setProblems] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const questions = form.questions as FormQuestion[];
+
+  function validate(): Record<string, string> {
+    const found: Record<string, string> = {};
+    if (!firstName.trim() || !lastName.trim()) found.name = COPY.nameRequired;
+    const year = Number(classYear.trim());
+    if (
+      classYear.trim() &&
+      (!/^\d{4}$/.test(classYear.trim()) || year < 1900 || year > 2200)
+    ) {
+      found.classYear = COPY.classYearInvalid;
+    }
+    if (phone.trim() && phone.replace(/\D/g, "").length < 7) {
+      found.phone = COPY.phoneInvalid;
+    }
+    for (const question of questions) {
+      const value = answers[question.id];
+      const blank =
+        value === undefined ||
+        (typeof value === "string" && !value.trim()) ||
+        (Array.isArray(value) && value.length === 0);
+      if (question.required && blank) found[question.id] = COPY.answerRequired;
+    }
+    if (!agree) found.agree = COPY.agreeRequired;
+    return found;
+  }
+
+  function send(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    const found = validate();
+    setProblems(found);
+    if (Object.keys(found).length > 0) return;
+    const cleaned: Record<string, string | string[]> = {};
+    for (const [key, value] of Object.entries(answers)) {
+      if (value !== undefined) cleaned[key] = value;
+    }
+    submit.mutate(
+      {
+        proof: verified.proof,
+        first_name: firstName.trim(),
+        last_name: lastName.trim(),
+        preferred_name: preferred.trim() || null,
+        class_year: classYear.trim() ? Number(classYear.trim()) : null,
+        phone: phone.trim() || null,
+        answers: cleaned,
+        referrer: form.ask_referrer ? referrer.trim() || null : null,
+        source_label: form.source_label,
+        agree: true,
+      },
+      {
+        onSuccess: onDone,
+        onError: (failure) => {
+          const code =
+            failure && typeof failure === "object" && "code" in failure
+              ? (failure as { code?: unknown }).code
+              : null;
+          if (code === "interest_form.proof.invalid") {
+            onRestart();
+            return;
+          }
+          setError(interestFormErrorCopy(failure, COPY.submitFailed));
+        },
+      },
+    );
+  }
+
+  return (
+    <form className="fr:flex fr:flex-col fr:gap-5" onSubmit={send} noValidate>
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">
+        {verified.email}
+      </p>
+      <div className="fr:flex fr:flex-col fr:gap-2">
+        <div className="fr:grid fr:grid-cols-2 fr:gap-3">
+          <Field label={COPY.firstName}>
+            <TextField
+              autoComplete="given-name"
+              value={firstName}
+              maxLength={INTEREST_FORM_NAME_MAX_LENGTH}
+              aria-invalid={problems.name ? true : undefined}
+              onChange={(event) => setFirstName(event.target.value)}
+            />
+          </Field>
+          <Field label={COPY.lastName}>
+            <TextField
+              autoComplete="family-name"
+              value={lastName}
+              maxLength={INTEREST_FORM_NAME_MAX_LENGTH}
+              aria-invalid={problems.name ? true : undefined}
+              onChange={(event) => setLastName(event.target.value)}
+            />
+          </Field>
+        </div>
+        <div aria-live="polite">
+          {problems.name ? (
+            <p className="fr:m-0 fr:text-meta fr:text-bad">{problems.name}</p>
+          ) : null}
+        </div>
+      </div>
+      <Field label={optional(COPY.preferredName)}>
+        <TextField
+          autoComplete="nickname"
+          value={preferred}
+          maxLength={INTEREST_FORM_NAME_MAX_LENGTH}
+          onChange={(event) => setPreferred(event.target.value)}
+        />
+      </Field>
+      <div className="fr:grid fr:grid-cols-2 fr:gap-3">
+        <Field label={optional(COPY.classYear)} error={problems.classYear}>
+          <TextField
+            inputMode="numeric"
+            value={classYear}
+            maxLength={4}
+            placeholder={String(new Date().getFullYear() + 4)}
+            onChange={(event) => setClassYear(event.target.value)}
+          />
+        </Field>
+        <Field label={optional(COPY.phone)} error={problems.phone}>
+          <TextField
+            type="tel"
+            autoComplete="tel"
+            value={phone}
+            maxLength={INTEREST_FORM_PHONE_MAX_LENGTH}
+            onChange={(event) => setPhone(event.target.value)}
+          />
+        </Field>
+      </div>
+
+      {questions.length > 0 ? (
+        <ol className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-5 fr:p-0">
+          {questions.map((question, index) => (
+            <QuestionField
+              key={question.id}
+              index={index}
+              question={question}
+              value={answers[question.id]}
+              onChange={(value) =>
+                setAnswers((current) => ({ ...current, [question.id]: value }))
+              }
+              problem={problems[question.id]}
+            />
+          ))}
+        </ol>
+      ) : null}
+
+      {form.ask_referrer ? (
+        <Field label={optional(COPY.referrer)}>
+          <TextField
+            value={referrer}
+            maxLength={INTEREST_FORM_REFERRER_MAX_LENGTH}
+            placeholder={COPY.referrerHint}
+            onChange={(event) => setReferrer(event.target.value)}
+          />
+        </Field>
+      ) : null}
+
+      <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+        {form.consent.runs.map((run, at) =>
+          run.strong ? (
+            <strong key={at} className="fr:font-semibold fr:text-text">
+              {run.text}
+            </strong>
+          ) : (
+            <span key={at}>{run.text}</span>
+          ),
+        )}
+      </p>
+      <div className="fr:flex fr:flex-col fr:gap-2">
+        <div className="fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-3">
+          <Checkbox checked={agree} onCheckedChange={setAgree}>
+            {form.consent.agree_label}
+          </Checkbox>
+        </div>
+        <div aria-live="polite">
+          {problems.agree ? (
+            <p className="fr:m-0 fr:text-meta fr:text-bad">{problems.agree}</p>
+          ) : null}
+        </div>
+      </div>
+
+      <div aria-live="polite">
+        {error ? (
+          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+            {error}
+          </p>
+        ) : null}
+      </div>
+      <div>
+        <Button type="submit" variant="main" pending={submit.isPending}>
+          {submit.isPending ? COPY.submitting : COPY.submit}
+        </Button>
+      </div>
+    </form>
+  );
+}
