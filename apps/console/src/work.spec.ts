@@ -11,6 +11,7 @@ import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
 import { stateOf } from "./facts.js";
 import { find, issueBoard, item, pullBoard } from "./work.js";
 import type { HealthData } from "../web/routes.js";
+import type { RoadmapData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -735,7 +736,7 @@ describe("the Work pages", () => {
 
   it("escape what a title and a name carry, and carry no style or script of their own", async () => {
     const { page } = await signedIn(board);
-    for (const path of ["/issues", "/roadmap", "/pulls", "/issues/14", "/pulls/40"]) {
+    for (const path of ["/issues", "/pulls", "/issues/14", "/pulls/40"]) {
       const { status, html } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(html).not.toContain("<script>alert");
@@ -777,12 +778,15 @@ describe("the Work pages", () => {
   it("say so when nothing has been copied yet, on every tab", async () => {
     const { db, page } = await signedIn([]);
     await db.query("update console.github_sync set last_read_at = null");
-    for (const path of ["/issues", "/roadmap", "/pulls"]) {
+    for (const path of ["/issues", "/pulls"]) {
       const { status, text } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(text).toContain("Nothing has been copied from GitHub yet");
       expect(text).toContain("Not copied from GitHub yet");
     }
+    // The Roadmap is a React page (#7181): its read says so, and the page draws it in place of the epics.
+    const roadmap = JSON.parse((await page("/roadmap.json")).html) as RoadmapData;
+    expect([roadmap.copied, roadmap.notCopied]).toEqual([false, "Nothing has been copied from GitHub yet. Health says why."]);
   });
 
   it("draw the roadmap as tabs, four tiles and a card per active epic with its Next button", async () => {
@@ -816,53 +820,55 @@ describe("the Work pages", () => {
     await details(db, 73, {});
     await details(db, 74, {});
     const card = await planWaiting(db, 32);
-    const { html, text } = await page("/roadmap");
-    expect(text).toContain("Active 5 Idle 1 Finished 1");
-    expect(html).toContain('<a href="/roadmap" class="on" aria-current="page">Active');
-    // Every tile is drawn, a 0 as well as the rest; the old chart is gone.
-    expect(text).toContain("5 Epics moving 0 Agents on them 3 Ready to land Queue all 0 Stuck");
-    expect(text).not.toContain("Stuck See");
-    expect(html).not.toMatch(/class="(?:trk|tlh|wks|bar)\b/);
-    expect(text).toContain("The console #10 1/2");
-    expect(html).toContain('aria-label="1 of 2 done, 1 ready"');
-    // Each Next button does what it says: start a plan, queue on GitHub, review the plan, fix the pull request.
-    expect(html).toMatch(/<form method="post" action="\/issues\/11\/start" class="rinl" data-once>.*?name="kind" value="plan".*?name="back" value="\/roadmap".*?>Start plan<\/button>/);
-    expect(html).toContain('<a class="btn sm" href="https://github.com/frapplive/Frapp/pull/22" rel="noreferrer">Queue on GitHub</a>');
-    expect(html).toContain(`<a class="btn sm" href="/inbox#card-${card}">Review plan</a>`);
-    expect(html).toContain('<a class="btn sm" href="/pulls/42">Fix</a>');
-    expect(text).toContain("#42: Conflicts with main");
-    // Several ready: the button says it opens them where they are listed.
-    expect(html).toContain('<a class="btn sm" href="/pulls">See 2 ready</a>');
-    // Stuck is drawn only where a claim is stalled: the pull request that cannot land is its card's Fix, with no chip (#7173).
-    expect(html).not.toContain('class="chip bad"');
+    const read = async (query = "") => JSON.parse((await page(`/roadmap.json${query}`)).html) as RoadmapData;
+    const data = await read();
+    expect(data.tabs).toEqual([
+      { tab: "active", word: "Active", count: 5 },
+      { tab: "quiet", word: "Idle", count: 1 },
+      { tab: "finished", word: "Finished", count: 1 },
+    ]);
+    // Every tile is drawn, a 0 as well as the rest. Ready to merge leads to Pull requests; Stuck has nothing to open.
+    expect([data.tiles.moving.value, data.tiles.moving.word, data.tiles.agents.value, data.tiles.agents.word]).toEqual([5, "Epics moving", 0, "Agents on them"]);
+    expect(data.tiles.ready).toEqual({ value: 3, word: "Ready to merge", href: "/pulls", button: "Open Pull requests" });
+    expect([data.tiles.stuck.value, data.tiles.stuck.word]).toEqual([0, "Stuck"]);
+    expect(data.tiles.moving.trend).toHaveLength(7);
+    const epic = (number: number) => data.active.find((one) => one.number === number);
+    expect([epic(10)?.title, epic(10)?.done, epic(10)?.bar.words]).toEqual(["The console", "1/2", "1 of 2 done, 1 ready"]);
+    expect(epic(10)?.finished).toHaveLength(14);
+    expect(epic(10)?.finished[0]).toEqual({ label: expect.stringMatching(/^[A-Z][a-z]+ \d{1,2}$/), value: expect.any(Number) });
+    // Each Next says what it does: start a plan, open Pull requests for what is ready to merge, review the plan, fix the pull request.
+    expect(epic(10)?.next).toEqual({ kind: "start", issue: 11, title: "Sign-in page", why: expect.any(String), href: "/issues/11" });
+    expect(epic(20)?.next).toEqual({ kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/pulls", button: "Open Pull requests" });
+    expect(epic(30)?.next).toEqual({ kind: "review", issue: 32, href: "/issues/32", cardHref: `/inbox#card-${card}` });
+    expect(epic(40)?.next).toEqual({ kind: "fix", why: "#42: Conflicts with main", href: "/pulls/42" });
+    expect(epic(70)?.next).toEqual({ kind: "ready", words: "2 pull requests are ready to merge", pull: null, href: "/pulls", button: "Open Pull requests" });
+    // Stuck is drawn only where something is stuck: the pull request that cannot land is its card's Fix, with no chip (#7173).
+    expect(data.active.map((one) => one.stuck)).toEqual([null, null, null, null, null]);
+    expect(data.legend.map((one) => one.word)).toEqual(["done", "in review", "building", "ready"]);
 
-    const quiet = await page("/roadmap?tab=quiet");
-    expect(quiet.text).toContain("Asleep #50");
-    expect(quiet.text).toMatch(/Idle \d+ days/);
-    expect(quiet.html).toContain('action="/issues/51/start"');
-    expect(quiet.html).toContain('name="back" value="/roadmap?tab=quiet"');
+    expect(data.quiet.map((one) => [one.title, one.number])).toEqual([["Asleep", 50]]);
+    expect(data.quiet[0]?.idle).toMatch(/^Idle \d+ days$/);
+    expect(data.quiet[0]?.next).toMatchObject({ kind: "start", issue: 51 });
     // The owner parks.
-    expect(quiet.html).toContain('action="/roadmap/50/park"');
+    expect(data.owner).toBe(true);
 
-    const finished = await page("/roadmap?tab=finished");
-    expect(finished.text).toContain("Long finished");
-    expect(finished.html).toContain('href="/issues/60"');
+    expect(data.finished).toEqual([{ number: 60, title: "Long finished", href: "/issues/60", closed: expect.any(String) }]);
+    // The React page answers the address, with its own tab and the Stuck list in the query.
+    expect((await page("/roadmap?tab=quiet&show=stuck")).html).toContain('<div id="app"></div>');
   });
 
-  it("show a start refused from the Roadmap on the Roadmap, and ignore any other place to go back to", async () => {
-    const { browser } = await signedIn([issue(10, { title: "Epic" }), issue(11, { parent: 10, ...closed("completed") })]);
+  it("tell a start pressed on the Roadmap where it landed, or why it was refused, in JSON", async () => {
+    const { browser, origin } = await signedIn([issue(10, { title: "Epic" }), issue(11, { parent: 10, ...closed("completed") }), issue(12, { parent: 10 })]);
     const csrf = await browser.csrf();
-    const refused = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "", back: "/roadmap?tab=quiet" });
-    const html = await refused.text();
-    expect(refused.status).toBe(409);
-    expect(html).toContain('class="ntc bad"');
-    expect(textOf(html)).toContain("#11 is closed.");
-    expect(html).toContain('<a href="/roadmap?tab=quiet" class="on" aria-current="page">Idle');
-    // Anywhere else is not the Roadmap: the refusal is shown on the issue, as before.
-    const elsewhere = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "", back: "https://example.test/" });
-    const other = await elsewhere.text();
+    const asJson = { Origin: origin, Accept: "application/json" };
+    const refused = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "" }, asJson);
+    expect([refused.status, await refused.json()]).toEqual([409, { problem: "#11 is closed." }]);
+    const landed = await browser.post("/issues/12/start", { csrf, kind: "plan", account: "" }, asJson);
+    expect([landed.status, await landed.json()]).toEqual([200, { href: expect.stringMatching(/^\/queue\?row=\d+$/) }]);
+    // A form from the issue's page is shown the refusal on the issue, as before.
+    const elsewhere = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "" });
     expect(elsewhere.status).toBe(409);
-    expect(other).not.toContain('aria-label="Epics"');
+    expect(textOf(await elsewhere.text())).toContain("#11 is closed.");
   });
 
   it("say Blocked by in place of Start on the Roadmap and the issue's page, and refuse a start of a blocked issue (#7181)", async () => {
@@ -878,11 +884,16 @@ describe("the Work pages", () => {
       issue(21, { parent: 20, title: "Free step" }),
       issue(22, { parent: 20, ...closed("completed", recent) }),
     ]);
-    const roadmapPage = await page("/roadmap");
-    expect(roadmapPage.html).toContain('<span class="chip" title="Blocked by #12, #13, #14">Blocked by <a class="mono" href="/issues/12">#12</a> and 2 more</span>');
-    expect(roadmapPage.html).not.toContain('aria-label="Start a plan on #11"');
-    expect(roadmapPage.text).toContain("#21 Free step (first free step in the epic's order)");
-    expect(roadmapPage.html).toContain('aria-label="Start a plan on #21"');
+    const roadmap = JSON.parse((await page("/roadmap.json")).html) as RoadmapData;
+    const next = (number: number) => [...roadmap.active, ...roadmap.quiet].find((epic) => epic.number === number)?.next;
+    expect(next(10)).toEqual({
+      kind: "blocked",
+      issue: 11,
+      title: "The flip",
+      href: "/issues/11",
+      chip: { lead: "Blocked by", first: { number: 12, href: "/issues/12" }, rest: " and 2 more", all: "Blocked by #12, #13, #14" },
+    });
+    expect(next(20)).toEqual({ kind: "start", issue: 21, title: "Free step", why: "first free step in the epic's order", href: "/issues/21" });
     expect((await page("/issues/11")).html).toContain("Blocked by <a class=\"mono\" href=\"/issues/12\">#12</a> and 2 more");
     const refused = await browser.post("/issues/11/start", { csrf: await browser.csrf(), kind: "plan", account: "" });
     expect(refused.status).toBe(409);

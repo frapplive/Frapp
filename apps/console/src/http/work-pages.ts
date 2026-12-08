@@ -46,9 +46,9 @@ const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolO
 
 export const PRIORITY_WORD: Record<string, string> = { P1: "Urgent", P2: "High", P3: "Normal", P4: "Low" };
 
-type Tab = "issues" | "roadmap" | "pulls";
-/** Issues, Roadmap and Pull requests are each a place of their own in the sidebar (#6861). */
-const TAB_TITLE: Record<Tab, string> = { issues: "Issues", roadmap: "Roadmap", pulls: "Pull requests" };
+type Tab = "issues" | "pulls";
+/** Issues and Pull requests are each a place of their own in the sidebar (#6861); the Roadmap is a React page (#7181). */
+const TAB_TITLE: Record<Tab, string> = { issues: "Issues", pulls: "Pull requests" };
 
 /**
  * Whether the signed-in person can change GitHub from the console, and why
@@ -775,13 +775,13 @@ function confirmRow(item: Item, acts: ItemActs): string {
 /**
  * "Release it" on a stuck claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
  * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
- * The Stuck page (#7173) passes its own address as `back`, so the press lands there again.
+ * Pressed on the issue's own page, it lands there again; the Roadmap's Stuck list (#7181) asks for JSON instead.
  */
-export const releaseButton = (number: number, session: Pick<Session, "csrfToken">, back?: string) =>
+export const releaseButton = (number: number, session: Pick<Session, "csrfToken">) =>
   post(
     session,
     `${STALLS_PATH}/${number}/release`,
-    `${back ? `<input type="hidden" name="back" value="${escapeHtml(back)}">` : ""}<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`,
+    `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`,
     " data-once",
   );
 

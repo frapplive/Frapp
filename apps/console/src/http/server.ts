@@ -29,19 +29,18 @@ import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
 import { createPlaybook } from "./playbook-http.js";
 import { cookie, parseCookies } from "./cookies.js";
-import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
-import { roadmap } from "../roadmap.js";
-import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
+import { copiedAmong, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
+import { createRoadmapRoutes } from "./roadmap-http.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
 import { jobOf } from "../facts.js";
 import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
+import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, SHELL_READ, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, roadmapHref, SHELL_READ, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { healthFrame } from "./health-pages.js";
@@ -160,11 +159,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-/** Park on a quiet epic's Roadmap row (#7068). */
-const PARK_PATH = /^\/roadmap\/(\d{1,9})\/park$/;
-
-/** The addresses `work()` answers: Issues, Roadmap, Pull requests, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
-const WORK_PATH = /^\/(?:issues|roadmap|pulls|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+/** The addresses `work()` answers: Issues, Pull requests, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
+const WORK_PATH = /^\/(?:issues|pulls|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
 
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
@@ -227,8 +223,6 @@ const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook
  * (pages.ts `SidebarAgent.until`), and the page that draws itself again at that moment must not get the old one back.
  */
 const SIDEBAR_KEPT_MS = 5_000;
-/** What the Roadmap shows changes with: the tree and pull requests, stuck claims, agents on its issues, and plans waiting for a yes. */
-const ROADMAP_DROPS: readonly Area[] = ["issues", "pulls", "stalls", "agents", "plans"];
 /**
  * What an item's page shows changes with: the copy's issues and pull requests, a stall, a start or a queue row, and any agent's
  * or note's change, since an agent leaving it, a note on an epic's child or a start being picked up name another issue or none.
@@ -245,8 +239,8 @@ const SHOWN_AT: Record<WaitingKind, string> = {
   merge: "/pulls",
   agents: "/inbox",
   gaps: "/inbox",
-  // Every stuck claim is a row on the Stuck page, with Release (#7173).
-  stuck: STALLS_PATH,
+  // Everything stuck is a row of the Roadmap's Stuck list, with its fix (#7181).
+  stuck: roadmapHref({ stuck: true }),
   // Health › Agents is the accounts' one home (#7183).
   accounts: AGENTS_PATH,
   errors: ERRORS_PATH,
@@ -758,14 +752,13 @@ export function createApp(options: AppOptions) {
     if (await door.signedIn(request, response, url, session)) return;
     if (await playbook.signedIn(request, response, url, session)) return;
     if (await startRoutes.signedIn(request, response, url, session)) return;
+    if (await roadmapRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (await connectRoutes.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
-    const parking = method === "POST" ? PARK_PATH.exec(path) : null;
-    if (parking) return parkAct(request, response, session, Number(parking[1]));
     if (method === "POST") {
       if (path !== "/auth/logout") return act(request, response, session, path);
       await requireCsrf(request, session);
@@ -1219,7 +1212,6 @@ export function createApp(options: AppOptions) {
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
-    showRoadmap: (response, session, status, back, problem) => showRoadmap(response, session, status, parseRoadmapView(new URL(back, "http://console").searchParams), problem),
   });
 
   const cardRoutes = createCardRoutes({
@@ -1240,6 +1232,24 @@ export function createApp(options: AppOptions) {
     keptJson,
     wantsJson,
     showAgent: (response, session, id, status, problem) => door.showAgent(response, session, id, status, problem),
+  });
+
+  const roadmapRoutes = createRoadmapRoutes({
+    config,
+    db,
+    queue,
+    now,
+    ...(saved ? { saved: saved.stuckSettled } : {}),
+    json,
+    redirect,
+    requireCsrf,
+    keptJson,
+    acts: () => {
+      const connected = options.copy?.() ?? null;
+      return connected ? actsOf(connected.app) : null;
+    },
+    askerName,
+    log,
   });
 
   /**
@@ -1323,42 +1333,7 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  /** The Roadmap in one of its views, with what was not done in the frame's notice line when something was refused. */
-  async function showRoadmap(response: ServerResponse, session: Session, status: number, view: RoadmapView, problem?: string) {
-    const moment = now();
-    const both = () => Promise.all([roadmap(db, moment, { all: view.all, ...(saved ? { saved: saved.stuckSettled } : {}) }), copyRead(db)]);
-    // Kept while nothing it shows changes (a copy pass announces "pulls" at least). A page that answers a form reads fresh: its
-    // write is announced only once it is answered.
-    const [map, read] = status === 200 && !problem ? await cache.kept(`roadmap:${view.all}`, { areas: ROADMAP_DROPS }, both) : await both();
-    send(response, status, roadmapPage(refusedFor(session, problem), map, view, read, moment, personFor(config, session).owner));
-  }
-
-  /**
-   * Park on a quiet epic (#7068): the owner's hold, so it drops off the
-   * Roadmap. Only the owner parks (github-act.ts `park`); anyone else is refused
-   * before GitHub is asked.
-   */
-  async function parkAct(request: IncomingMessage, response: ServerResponse, session: Session, number: number) {
-    const form = await requireCsrf(request, session);
-    const back = form.get("back") ?? "";
-    const view = parseRoadmapView(new URL(isRoadmapBack(back) ? back : ROADMAP_PATH, "http://console").searchParams);
-    if (!personFor(config, session).owner) throw new HttpError(403, "Only the owner parks an epic.");
-    const connected = options.copy?.() ?? null;
-    if (!connected) throw new HttpError(403, "The console is not connected to GitHub, so nothing can be changed from here.");
-    const found = await readItem(db, number);
-    if (!found || found.isPull) throw new HttpError(404, "There is no such epic.");
-    const asker: Asker = { githubId: session.githubId, login: session.login, name: await askerName(session) };
-    try {
-      await actsOf(connected.app).park(asker, number, true);
-    } catch (error) {
-      if (error instanceof NotValid) return showRoadmap(response, session, 422, view, error.message);
-      log(JSON.stringify({ event: "write_failed", what: "parked", number, reason: (error as Error).message }));
-      return showRoadmap(response, session, 502, view, refusalWords(error));
-    }
-    redirect(response, done(roadmapHref(view), "parked", { n: number }));
-  }
-
-  /** Issues, Roadmap, Pull requests and Find, all read from the console's own copy of GitHub. */
+  /** Issues, Pull requests and Find, all read from the console's own copy of GitHub. */
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
     const moment = now();
@@ -1376,7 +1351,6 @@ export function createApp(options: AppOptions) {
       if (!(await writing()).can) return redirect(response, "/issues");
       return newIssue(response, session, 200);
     }
-    if (path === ROADMAP_PATH) return showRoadmap(response, session, 200, parseRoadmapView(url.searchParams));
     if (path === "/pulls") {
       const board = await pullBoard(db, moment);
       // Which open pull requests draw "Fix conflicts" or "Fix checks", and which are being fixed (#7052).

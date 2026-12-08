@@ -117,7 +117,7 @@ export function funnelOf(facts: FunnelFacts, account: string | null): MetricsDat
 }
 
 /** A day as the tracker writes it (2026-12-04), as a chart says it: "December 4". */
-const dayLabel = (day: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+export const dayLabel = (day: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
 /**
  * Hours at work and starts, by day and account, for the `days` up to `now`

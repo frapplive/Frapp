@@ -8,12 +8,13 @@ import { DeploysPage, ErrorsPage, SpeedPage } from "./pages/health-tabs.js";
 import { AnsweredPage, InboxPage } from "./pages/inbox.js";
 import { MetricsPage } from "./pages/metrics.js";
 import { QueuePage } from "./pages/queue.js";
+import { RoadmapPage } from "./pages/roadmap.js";
 import { queryOf } from "./query.js";
 import { ROUTES, type MovedRoute } from "./routes.js";
 import { Shell } from "./shell/shell.js";
 
 /** The page each moved route draws. A route added to the table (routes.ts) does not compile until it has one here. */
-const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage, queue: QueuePage, metrics: MetricsPage, inbox: InboxPage, answered: AnsweredPage, health: HealthPage, "health-uptime": UptimePage, "health-agents": AgentsPage, "health-speed": SpeedPage, "health-errors": ErrorsPage, "health-deploys": DeploysPage };
+const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage, queue: QueuePage, metrics: MetricsPage, inbox: InboxPage, answered: AnsweredPage, health: HealthPage, "health-uptime": UptimePage, "health-agents": AgentsPage, "health-speed": SpeedPage, "health-errors": ErrorsPage, "health-deploys": DeploysPage, roadmap: RoadmapPage };
 
 /**
  * The app's routes: the shell around every moved page. A page's loader waits

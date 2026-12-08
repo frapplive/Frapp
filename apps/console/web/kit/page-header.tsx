@@ -6,7 +6,8 @@ import { Link } from "../link.js";
 interface PageHeaderProps {
   title: string;
   /** A page's views. Each is an address, so Back steps through the tabs a person opened. */
-  tabs?: readonly { label: string; to: string }[];
+  /** `current` marks the tab being shown when the address carries more than the tab's own (a list opened on it, "Show all"). */
+  tabs?: readonly { label: string; to: string; current?: boolean }[];
   /** What the page adds at the end of its top row. */
   children?: ReactNode;
 }
@@ -20,7 +21,7 @@ export function PageHeader({ title, tabs = [], children }: PageHeaderProps) {
       {tabs.length > 0 ? (
         <nav className="seg" aria-label={`${title} views`}>
           {tabs.map((tab) => (
-            <Link key={tab.to} to={tab.to} current={tab.to === pathname + search}>
+            <Link key={tab.to} to={tab.to} current={tab.current ?? tab.to === pathname + search}>
               {tab.label}
             </Link>
           ))}

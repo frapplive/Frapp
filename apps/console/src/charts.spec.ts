@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { barsInline, dayWord, niceTop, statTile } from "./http/charts.js";
+import { barsInline, dayWord, niceTop } from "./http/charts.js";
 
 /**
  * The server pages' chart kit (#6949): each kind drawn from fixed rows, and the rules it
@@ -15,11 +15,7 @@ describe("the chart kit", () => {
     expect([0, 1, 3, 7, 12, 40, 51, 999].map(niceTop)).toEqual([1, 1, 5, 10, 20, 50, 100, 1000]);
   });
 
-  it("draws a tile with its change, and a row's small bars", () => {
-    expect(statTile({ value: "12", word: "Issues closed", delta: 3 })).toContain('<span class="dl up">+3 vs before</span>');
-    expect(statTile({ value: "4 h", word: "Median", delta: 2, better: "down" })).toContain('<span class="dl dn">+2 vs before</span>');
-    expect(statTile({ value: "0", word: "Issues closed", delta: 0 })).toContain("No change");
-    expect(statTile({ value: "0", word: "Issues closed" })).not.toContain('class="dl');
+  it("draws a row's small bars", () => {
     const inline = barsInline(days([0, 2]), { word: "tool calls", className: "ubar" });
     expect(inline).toContain('aria-label="2 tool calls over 2 days; most on Dec 2 (2)"');
     expect(inline).toContain('<tr><th scope="row">Dec 2</th><td>2</td></tr>');

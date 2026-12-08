@@ -96,8 +96,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, and Health's six tabs, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs and the Roadmap, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -108,8 +108,9 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/health/speed")?.id).toBe("health-speed");
     expect(movedRoute("/health/errors")?.id).toBe("health-errors");
     expect(movedRoute("/health/deploys")?.id).toBe("health-deploys");
-    // The Stuck page, the Inbox's writes, Health's reads and its key dialogs stay the server's.
-    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed.json", "/health/errors.json", "/health/deploys.json", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+    expect(movedRoute("/roadmap")?.id).toBe("roadmap");
+    // The old Stuck page's address (a redirect to the Roadmap's list), the reads and the writes, and Health's key dialogs stay the server's.
+    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap.json", "/roadmap/12/park", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed.json", "/health/errors.json", "/health/deploys.json", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });
 
   it("reads Speed by its source and environment, and Errors by whether all are asked for", () => {
