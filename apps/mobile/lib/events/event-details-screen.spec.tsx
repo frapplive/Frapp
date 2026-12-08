@@ -141,8 +141,6 @@ const frappLinkNames = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  // Not previewing the new Frapp, which has its own event screen (#7005).
-  useNewFrappPreview: () => ({ data: undefined }),
   // The member list Who's coming names people from (#6304).
   useMembers: () => ({ data: [], isLoading: false, isError: false }),
   // Frapp links: names read live, and what the attach picker offers.

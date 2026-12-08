@@ -234,7 +234,14 @@ export function AskExcuseDialog({
       line={subtitle}
       actions={
         <>
-          <Button variant="quiet" onClick={() => onOpenChange(false)}>
+          <Button
+            variant="quiet"
+            disabled={write.isPending}
+            onClick={() => {
+              setProblem(null);
+              onOpenChange(false);
+            }}
+          >
             {CONTROL_WORDS.cancel}
           </Button>
           <Button

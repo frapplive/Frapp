@@ -1,5 +1,9 @@
 import { router } from "expo-router";
-import { recordOfMentionHref, webAddressRow } from "@repo/validation";
+import {
+  recordOfMentionHref,
+  WEB_ADDRESS_PARAMS,
+  webAddressRow,
+} from "@repo/validation";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { currentPathname } from "@/lib/current-pathname";
 import { webLinkTarget } from "@/lib/links/web-address-link";
@@ -54,8 +58,26 @@ export function eventLinkPath(href: string): string | null {
   if (mention) return mention.kind === "event" ? eventPath(mention.id) : null;
   const target = webLinkTarget(href);
   if (target?.pathname !== "/event-details") return null;
+  // An editor, a day or the hours aren't on the new screen yet: those stay
+  // on the dashboard page, as web keeps them on today's (`preview.js`).
+  if (onlyTodaysPage(href)) return null;
   const { id, excuse } = target.params ?? {};
   return id ? eventPath(id, { excuse: excuse === "1" }) : null;
+}
+
+const TODAYS_EVENT_PARAMS = [
+  WEB_ADDRESS_PARAMS.events.edit,
+  WEB_ADDRESS_PARAMS.events.hours,
+  WEB_ADDRESS_PARAMS.events.day,
+];
+
+function onlyTodaysPage(href: string): boolean {
+  try {
+    const { searchParams } = new URL(href, "https://frapp.invalid");
+    return TODAYS_EVENT_PARAMS.some((key) => searchParams.has(key));
+  } catch {
+    return true;
+  }
 }
 
 /**

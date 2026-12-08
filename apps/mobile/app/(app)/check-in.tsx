@@ -74,9 +74,6 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { successHaptic } from "@/lib/haptics";
 import { tint, typeRole, useFrappTheme } from "@/lib/theme";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { useNewFrappHandoff } from "@/components/new-frapp-row";
-import { eventPath } from "@/frapp/shell/places";
-import { firstParam } from "@/lib/route-params";
 import {
   GlassCloseButton,
   GlassCloseSpacer,
@@ -252,21 +249,7 @@ const SUCCESS_MARK_SIZE = 72;
 /** The glyph above the location state. */
 const STATE_GLYPH_SIZE = 56;
 
-/**
- * The new Frapp takes no check-in codes (Paul, 2026-12-06, #7005): an
- * account previewing it lands on the event's screen, the code ignored.
- */
-export default function CheckInRoute() {
-  const params = useLocalSearchParams<{
-    event?: string | string[];
-    eventId?: string | string[];
-  }>();
-  const id = firstParam(params.event ?? params.eventId)?.trim() || null;
-  const handing = useNewFrappHandoff(id ? eventPath(id) : null);
-  return handing ? null : <CheckInScreen />;
-}
-
-function CheckInScreen() {
+export default function CheckInScreen() {
   const { tokens } = useFrappTheme();
   const { accent, accentPrimary, accentOnPrimary } = useChapterBranding();
   const styles = createStyles(tokens, accent);

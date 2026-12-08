@@ -142,8 +142,6 @@ const FIX = { lat: 42.73, lng: -73.68, accuracy_meters: 12 };
 const checkIn = vi.fn();
 
 const state = vi.hoisted(() => ({
-  /** The account's preview switch is on (#7005). */
-  previewOn: false,
   writeBlockedReason: null as string | null,
   successHaptic: vi.fn(),
   /** Stands in for `useEvent` when set; reset by the specs that set it. */
@@ -215,9 +213,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         ? state.useEvent(id)
         : { data: id === OTHER_EVENT.id ? OTHER_EVENT : EVENT },
     useMyAttendance: () => ({ refetch: async () => state.ownRow }),
-    useNewFrappPreview: () => ({
-      data: state.previewOn ? { allowed: true, on: true } : undefined,
-    }),
     useCheckIn: () =>
       state.realCheckIn
         ? actual.useCheckIn()
@@ -532,23 +527,6 @@ async function onPlatform(os: "ios" | "android", body: () => Promise<void>) {
 
 describe("Check-in from the camera's link", () => {
   beforeEach(() => openedByLink());
-
-  // The new Frapp takes no codes (#7005): an account previewing it lands on
-  // the event's screen, and the code is never sent.
-  it("hands an account previewing the new Frapp to the event's screen, sending nothing", async () => {
-    state.previewOn = true;
-    try {
-      vi.mocked(router().replace).mockClear();
-      const tree = render();
-      await settle();
-      expect(router().replace).toHaveBeenCalledWith("/x/event?id=evt-1");
-      expect(checkIn).not.toHaveBeenCalled();
-      expect(screenText(tree)).toBe("");
-      act(() => tree.unmount());
-    } finally {
-      state.previewOn = false;
-    }
-  });
 
   it("sends the token and the phone's position once the event has loaded, and only once", async () => {
     const tree = render();

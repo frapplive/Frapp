@@ -11,6 +11,7 @@ vi.mock("@/lib/current-pathname", () => ({
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
+  recordMentionToken,
 } from "@repo/validation";
 import { SHELL_PATHS, threadPath } from "../shell/places";
 import { channelLinkPath, openBodyLink } from "./open-link";
@@ -98,7 +99,23 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e1");
     openBodyLink("https://app.frapp.live/events?event=e1&excuse=1");
     expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e1&excuse=1");
+    // The chat card's Open event and a record pill: a mention of the event.
+    openBodyLink(recordMentionToken("event", "e2"));
+    expect(router.push).toHaveBeenLastCalledWith("/x/event?id=e2");
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  // The new screen has no editor, day or hours yet, so those stay on the
+  // dashboard page, as web keeps them on today's.
+  it("opens an event's editor, day or hours link in the browser", () => {
+    for (const href of [
+      "https://app.frapp.live/events?event=e1&edit=1",
+      "https://app.frapp.live/events?event=e1&hours=1",
+    ]) {
+      openBodyLink(href);
+      expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
+    }
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("opens every other link in the in-app browser, a dashboard page included", () => {

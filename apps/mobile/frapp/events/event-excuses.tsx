@@ -120,9 +120,7 @@ export function MyExcuse({
   return (
     <View accessibilityLabel={mine.title} style={styles.card}>
       <Text style={styles.title}>{mine.title}</Text>
-      {mine.reason ? (
-        <Text style={styles.reason}>“{mine.reason}”</Text>
-      ) : null}
+      {mine.reason ? <Text style={styles.reason}>“{mine.reason}”</Text> : null}
       {mine.meta ? <Text style={styles.meta}>{mine.meta}</Text> : null}
       {mine.detail ? <Text style={styles.meta}>{mine.detail}</Text> : null}
       {mine.canEdit || mine.canWithdraw ? (
@@ -236,10 +234,16 @@ export function AskExcuseSheet({
           </Text>
         ) : null}
         <View style={styles.sheetActions}>
-          <Button variant="quiet" label={CONTROL_WORDS.cancel} onPress={close} />
+          <Button
+            variant="quiet"
+            label={CONTROL_WORDS.cancel}
+            onPress={close}
+          />
           <Button
             variant="main"
-            label={editing === null ? EVENT_PAGE_WORDS.send : EVENT_PAGE_WORDS.save}
+            label={
+              editing === null ? EVENT_PAGE_WORDS.send : EVENT_PAGE_WORDS.save
+            }
             unmet={trimmed ? null : EVENT_PAGE_WORDS.askUnmet}
             pending={write.isPending}
             onPress={submit}

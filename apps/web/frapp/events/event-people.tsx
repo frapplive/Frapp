@@ -12,7 +12,7 @@ import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
-import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 
 type Ready = Extract<EventPage, { status: "ready" }>;
 
@@ -28,8 +28,16 @@ export function EventPeople({ page }: { page: Ready }) {
   const [filter, setFilter] = useState<EventPeopleFilter>("all");
   const [open, setOpen] = useState(false);
   const people = page.people;
-  const past = page.phase === "past";
 
+  if (!people && page.peopleFailed) {
+    return (
+      <ErrorCard
+        title={EVENT_PAGE_WORDS.peopleFailed}
+        retrying={page.peopleFailed.retrying}
+        onRetry={page.peopleFailed.retry}
+      />
+    );
+  }
   if (!people) {
     return (
       <Skeleton label={EVENT_PAGE_WORDS.whosComing}>
@@ -46,12 +54,12 @@ export function EventPeople({ page }: { page: Ready }) {
     { value: "all", label: EVENT_PAGE_WORDS.all, count: people.rows.length },
     {
       value: "here",
-      label: past ? EVENT_PAGE_WORDS.cameFilter : EVENT_PAGE_WORDS.hereFilter,
+      label: EVENT_PAGE_WORDS.hereFilter(page.phase),
       count: filterEventPeople(people.rows, "here").length,
     },
     {
       value: "not_here",
-      label: past ? EVENT_PAGE_WORDS.didntCome : EVENT_PAGE_WORDS.notHere,
+      label: EVENT_PAGE_WORDS.notHereFilter(page.phase),
       count: filterEventPeople(people.rows, "not_here").length,
     },
   ] as const;

@@ -28,9 +28,9 @@ vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: vi.fn() }),
 }));
 vi.mock("@repo/hooks/event-page", async () => {
-  const actual = await vi.importActual<
-    typeof import("@repo/hooks/event-page")
-  >("@repo/hooks/event-page");
+  const actual = await vi.importActual<typeof import("@repo/hooks/event-page")>(
+    "@repo/hooks/event-page",
+  );
   return { ...actual, useEventPage: () => state.page };
 });
 vi.mock("@repo/hooks", async () => {
@@ -80,6 +80,7 @@ function ready(overrides: Partial<Ready>): Ready {
     excuses: null,
     myExcuse: { kind: "none" },
     people: { kind: "invitees", rows: [], count: "0 people" },
+    peopleFailed: null,
     ...overrides,
   };
 }
@@ -238,7 +239,7 @@ describe("an event's screen on the phone", () => {
       (node) =>
         node.props.accessibilityRole === "radio" &&
         String(node.props.accessibilityLabel ?? "").startsWith(
-          EVENT_PAGE_WORDS.notHere,
+          EVENT_PAGE_WORDS.notHereFilter("live"),
         ),
     );
     await act(async () => notHere.props.onPress());

@@ -123,7 +123,11 @@ function EventScreenBody({
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}
-          <MyExcuse eventId={page.event.id} mine={page.myExcuse} onAsk={onAsk} />
+          <MyExcuse
+            eventId={page.event.id}
+            mine={page.myExcuse}
+            onAsk={onAsk}
+          />
           <EventPeople page={page} />
         </>
       );

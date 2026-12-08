@@ -7,18 +7,21 @@ import {
   dayDelta,
   formatActedLabel,
   formatClockShort,
-  formatDayTime,
   formatEventDayTime,
   formatPoints,
   formatSentLabel,
+  parseBareDateLocalNoon,
 } from "@repo/formatting";
 import {
   can,
+  EVENT_PAGE_COPY,
   eventPagePhase,
+  eventTiming,
   type EventAttendanceFields,
   type EventPagePhase,
   type EventTimingFields,
 } from "@repo/validation";
+import { rosterRowCame } from "./event-roster";
 import { seriesCadenceOf, type SeriesEventLike } from "./event-series";
 import { memberLabel } from "./display-names";
 import { selectOwnAttendance, useMyAttendance } from "./use-attendance";
@@ -35,12 +38,9 @@ import {
 import { useEventInvitees } from "./use-event-invitees";
 import { useEventTypes } from "./use-event-types";
 import { useEvent, useEvents } from "./use-events";
-import { useMemberDisplayNames } from "./use-members";
+import { useMemberDisplayNames, useMembers } from "./use-members";
 import { useNow } from "./use-now";
-import {
-  useAttendanceRoster,
-  type AttendanceRosterRow,
-} from "./use-take-attendance";
+import { useAttendanceRoster } from "./use-take-attendance";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
 /**
@@ -66,7 +66,7 @@ export const EVENT_PAGE_WORDS = {
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
   happeningNow: "Happening now",
   here: (here: number, of: number) => `${here} of ${of} here`,
-  came: (came: number, of: number) => `${came} of ${of} came`,
+  came: EVENT_PAGE_COPY.came,
   until: (end: string) => `Until ${end}`,
   excused: (count: number) => `${count} excused`,
   /** The member's own line while the event is on. */
@@ -90,16 +90,16 @@ export const EVENT_PAGE_WORDS = {
   whosComing: "Who's coming",
   nobodyYet: "Nobody is on this event's list yet.",
   peopleViews: "Who to show",
-  all: "All",
-  hereFilter: "Here",
-  notHere: "Not here",
-  cameFilter: "Came",
-  didntCome: "Didn't come",
+  all: EVENT_PAGE_COPY.filterAll,
+  /** The switch's Here and Not here; after the event, Came and Didn't come. */
+  hereFilter: (phase: EventPagePhase) =>
+    phase === "past" ? EVENT_PAGE_COPY.filterHere(phase) : "Here",
+  notHereFilter: EVENT_PAGE_COPY.filterNotHere,
   nobodyHere: "Nobody here.",
-  showAll: (count: number) => `Show all ${count}`,
-  showFewer: "Show fewer",
-  peopleCount: (count: number) =>
-    count === 1 ? "1 person" : `${count} people`,
+  showAll: EVENT_PAGE_COPY.showAll,
+  showFewer: EVENT_PAGE_COPY.showFewer,
+  peopleCount: EVENT_PAGE_COPY.people,
+  peopleFailed: "Couldn't load who's on this event",
   /** Asking to be excused (R15Calendar). */
   ask: "Ask to be excused",
   askEdit: "Change your excuse",
@@ -130,8 +130,16 @@ export function eventPageWhen(
 ): string | null {
   const when = formatEventDayTime(event, now);
   if (!when) return null;
+  // A dated event (all day, time to be decided) is its days, never the
+  // saver's midnight its `start_time` holds.
   const start =
-    typeof event.start_time === "string" ? new Date(event.start_time) : null;
+    eventTiming(event) === "timed"
+      ? typeof event.start_time === "string"
+        ? new Date(event.start_time)
+        : null
+      : event.start_date
+        ? parseBareDateLocalNoon(event.start_date)
+        : null;
   if (!start || Number.isNaN(start.getTime())) return when;
   const days = dayDelta(now, start);
   if (days === 0) return `Today, ${when}`;
@@ -157,11 +165,6 @@ export function eventPageMeta(parts: {
     parts.came ?? null,
   ].filter((part): part is string => !!part);
   return line.length > 0 ? line.join(" · ") : null;
-}
-
-/** Here counts Late too: a member who came late came. */
-function cameStatus(status: AttendanceRosterRow["status"]): boolean {
-  return status === "PRESENT" || status === "LATE";
 }
 
 export type EventPeopleFilter = "all" | "here" | "not_here";
@@ -238,7 +241,7 @@ export type EventPage =
       required: boolean;
       when: string | null;
       meta: string | null;
-      /** "Chapter · Sunday, December 13 · 6:45 PM", the ask's subtitle. */
+      /** "Chapter · Sunday, December 13 · 6:45 – 7:45 PM", the ask's subtitle. */
       askSubtitle: string;
       canEdit: boolean;
       canTakeAttendance: boolean;
@@ -261,6 +264,11 @@ export type EventPage =
         /** "50 required", or "12 people". */
         count: string;
       } | null;
+      /**
+       * The list behind People couldn't be read (offline with nothing kept,
+       * or the server failed): say so, with a retry, rather than load forever.
+       */
+      peopleFailed: { retry: () => void; retrying: boolean } | null;
     };
 
 /** The organizer's excuse row's meta: the reason, then where it stands. */
@@ -391,6 +399,7 @@ export function useEventPage(eventId: string): EventPage {
   // requires asks the officers like anyone (never themselves).
   const mine = useMyEventExcuse(eventId, { enabled: !!event });
   const own = useMyAttendance(eventId, { enabled: !!event });
+  const members = useMembers();
   const invitees = useEventInvitees(
     (event ?? {}) as unknown as EventAttendanceFields,
   );
@@ -398,12 +407,16 @@ export function useEventPage(eventId: string): EventPage {
   const rosterPeople = useMemo<EventPagePerson[] | null>(() => {
     if (!roster.data) return null;
     return roster.data.rows
-      .filter((row) => row.invited || cameStatus(row.status))
       .map((row) => ({
+        row,
+        came: rosterRowCame({ status: row.status ?? "UNRECORDED" }),
+      }))
+      .filter(({ row, came }) => row.invited || came)
+      .map(({ row, came }) => ({
         userId: row.user_id,
         name: memberLabel(row.display_name, row.user_id),
         avatarUrl: row.avatar_url ?? null,
-        came: cameStatus(row.status),
+        came,
         excused: row.status === "EXCUSED",
       }));
   }, [roster.data]);
@@ -436,17 +449,20 @@ export function useEventPage(eventId: string): EventPage {
         )
       : null;
 
+  // A dated event (all day, time to be decided) has no end time to say:
+  // its `end_time` is the saver's midnight.
+  const endShown = eventTiming(event) === "timed" ? event.end_time : null;
   let live: { title: string; detail: string } | null = null;
   if (phase === "live") {
     if (takes) {
-      live = rosterPeople ? eventLiveLines(rosterPeople, event.end_time) : null;
+      live = rosterPeople ? eventLiveLines(rosterPeople, endShown) : null;
     } else {
       const status = selectOwnAttendance(own.data)?.status;
       live = {
         title: status
           ? EVENT_PAGE_WORDS.ownMark[status]
           : EVENT_PAGE_WORDS.ownMark.none,
-        detail: liveDetail(event.end_time, 0),
+        detail: liveDetail(endShown, 0),
       };
     }
   }
@@ -485,6 +501,13 @@ export function useEventPage(eventId: string): EventPage {
   });
   const receiver = mine.data?.receiver?.display_name?.trim() || null;
 
+  const failed = showsRoster
+    ? roster.isError && !roster.data
+      ? roster
+      : null
+    : members.isError && !members.data
+      ? members
+      : null;
   let people: Extract<EventPage, { status: "ready" }>["people"] = null;
   if (showsRoster) {
     people = rosterPeople
@@ -523,7 +546,7 @@ export function useEventPage(eventId: string): EventPage {
       points: event.point_value,
       came,
     }),
-    askSubtitle: [event.name, formatDayTime(event.start_time, now)]
+    askSubtitle: [event.name, formatEventDayTime(event, now)]
       .filter((part): part is string => !!part)
       .join(" · "),
     canEdit: canUpdateEvents,
@@ -537,5 +560,11 @@ export function useEventPage(eventId: string): EventPage {
       : null,
     myExcuse: myExcuseCard(view, mine.data?.excuse ?? null, receiver, now),
     people,
+    peopleFailed: failed
+      ? {
+          retry: () => void failed.refetch(),
+          retrying: failed.isFetching,
+        }
+      : null,
   };
 }

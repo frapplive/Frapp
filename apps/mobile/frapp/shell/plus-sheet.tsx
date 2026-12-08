@@ -16,7 +16,7 @@ import {
 import { color, opacity, radius, size, space, text } from "../theme";
 import { QuickActions, Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { NEW_ACTION_SYMBOLS, SHELL_PATHS } from "./places";
+import { NEW_ACTION_SYMBOLS, SHELL_PATHS, plusSheetActions } from "./places";
 import { useShellAccess } from "./use-shell-access";
 
 /**
@@ -24,7 +24,8 @@ import { useShellAccess } from "./use-shell-access";
  * line that opens Frapp Intelligence and the things this member starts
  * most. "What it holds is unchanged; it is redrawn as a sheet": the actions,
  * their order, their words and who may use each are the app's one New list
- * (`availableNewActions`), and the set shown is the one the member arranged
+ * (`availableNewActions`) less Host check-in ({@link plusSheetActions}),
+ * and the set shown is the one the member arranged
  * in the current app (`lib/quick-actions`), or its first six.
  *
  * The ask line is a door, not a field: it opens Frapp Intelligence, whose
@@ -63,14 +64,13 @@ export function PlusSheet({
     };
   }, [open, userId, chapterId]);
 
-  // No codes in the new Frapp (Paul, 2026-12-06, #7005): attendance is the
-  // officer's Take attendance on the event's screen, so Host check-in is not
-  // one of its actions. Today's app keeps it until the flip.
-  const available = availableNewActions({
-    permissions,
-    enabledModules: chapter?.enabled_modules,
-    council,
-  }).filter((key) => key !== "hostCheckIn");
+  const available = plusSheetActions(
+    availableNewActions({
+      permissions,
+      enabledModules: chapter?.enabled_modules,
+      council,
+    }),
+  );
   const shown = resolveQuickActions(saved, available);
   const mayAsk = !council && can("ai:use", permissions);
 

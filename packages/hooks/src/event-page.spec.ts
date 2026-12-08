@@ -53,6 +53,22 @@ describe("eventPageWhen", () => {
     expect(eventPageWhen(event, at(3, 9))).toMatch(/^Sunday, December 6 ·/);
   });
 
+  // An all-day event is its days, never the saver's midnight in
+  // `start_time` (here a midnight a day earlier than its date).
+  it("reads an all-day event's day from its date", () => {
+    const allDay = {
+      timing: "all_day",
+      start_date: "2026-12-06",
+      end_date: "2026-12-06",
+      start_time: at(5, 0).toISOString(),
+      end_time: at(6, 0).toISOString(),
+    };
+    expect(eventPageWhen(allDay, at(6, 9))).toMatch(
+      /^Today, Sunday, December 6/,
+    );
+    expect(eventPageWhen(allDay, at(5, 9))).toMatch(/^Tomorrow, /);
+  });
+
   it("is null for an event with no time it can read", () => {
     expect(
       eventPageWhen(

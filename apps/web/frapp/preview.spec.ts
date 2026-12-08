@@ -12,9 +12,7 @@ import {
   WEB_ADDRESS_PARAMS,
   webAddressRow,
 } from "@repo/validation/web-addresses";
-import { CHECK_IN_LINK_PATH } from "@repo/validation";
 import {
-  CHECK_IN_PATH,
   CURRENT_APP_PARAM,
   LEARNED_ADDRESS_PARAMS,
   LEGACY_ADDRESS_PARAMS,
@@ -187,29 +185,6 @@ describe("new Frapp preview routing", () => {
       expect(servedFrom(newFrappRedirects(), address, "")).toBe(sent);
     });
 
-    // No codes in the new app (#7005): the check-in link lands on its event,
-    // its code ignored, and only while the preview is on.
-    it("lands the check-in link on its event with the cookie on", () => {
-      expect(CHECK_IN_PATH).toBe(CHECK_IN_LINK_PATH);
-      expect(
-        servedFrom(newFrappRedirects(), "/check-in?event=e1&t=code", ON),
-      ).toBe("/events");
-      expect(newFrappRedirects()[0]?.destination).toBe("/events?event=:event");
-      expect(
-        servedFrom(newFrappRedirects(), "/check-in?event=e1&t=code", ""),
-      ).toBeNull();
-      expect(
-        servedFrom(newFrappRedirects(), "/check-in?t=code", ON),
-      ).toBeNull();
-      expect(
-        servedFrom(
-          newFrappRedirects(),
-          `/check-in?event=e1&t=code&${CURRENT_APP_PARAM}=0`,
-          ON,
-        ),
-      ).toBeNull();
-    });
-
     it("sends an address only the new app has to today's page when it is marked for today's app", () => {
       expect(
         servedFrom(
@@ -316,9 +291,8 @@ describe("new Frapp preview routing", () => {
   });
 
   it("sends /x back to the real URL without the cookie", () => {
-    // After the check-in landing and the redirects for addresses only the
-    // new app has.
-    const own = 1 + Object.keys(NEW_ADDRESS_ROUTES).length * 3;
+    // After the redirects for addresses only the new app has.
+    const own = Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
         source: "/x",

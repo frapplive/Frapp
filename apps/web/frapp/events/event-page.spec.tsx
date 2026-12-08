@@ -74,6 +74,7 @@ function ready(overrides: Partial<Ready> = {}): Ready {
     live: null,
     excuses: null,
     myExcuse: { kind: "offer" },
+    peopleFailed: null,
     people: {
       kind: "invitees",
       rows: [person("Ben Carver", false), person("Owen Park", false)],
@@ -243,6 +244,19 @@ describe("the event page", () => {
     await user.click(screen.getByRole("radio", { name: /^Here/ }));
     expect(screen.getByText("Marcus Hale")).toBeTruthy();
     expect(screen.queryByText("Ben Carver")).toBeNull();
+  });
+
+  it("says when the people couldn't be read, with a retry", async () => {
+    const retry = vi.fn();
+    state.page = ready({
+      people: null,
+      peopleFailed: { retry, retrying: false },
+    });
+    const user = userEvent.setup();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Couldn't load who's on this event")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Try again|Retry/ }));
+    expect(retry).toHaveBeenCalled();
   });
 
   it("says a gone event isn't available", () => {

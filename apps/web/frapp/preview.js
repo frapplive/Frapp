@@ -202,34 +202,11 @@ function missingParams(route) {
 }
 
 /**
- * The check-in code's link (`/check-in?event=<id>&t=<code>`,
- * `CHECK_IN_LINK_PATH` in `@repo/validation`). The new app takes no codes:
- * attendance is the officer's Take attendance (Paul, 2026-12-06, #7005). So
- * with the preview on, the link lands on the event's page and its code does
- * nothing. Without the cookie (a member not previewing, a phone with no app,
- * signed out) it stays on today's check-in page. `preview.spec.ts` holds the
- * path to the constant.
- */
-export const CHECK_IN_PATH = "/check-in";
-
-function checkInLanding() {
-  return {
-    source: CHECK_IN_PATH,
-    has: [...ON, { type: "query", key: "event", value: "(?<event>[^&]+)" }],
-    missing: [{ type: "query", key: CURRENT_APP_PARAM }],
-    destination: "/events?event=:event",
-    permanent: false,
-  };
-}
-
-/**
  * Without the cookie, `/x/...` goes to the real URL (the legacy page), so
- * nobody but a previewing account ever sees the new app. With it, the
- * check-in link lands on its event (`checkInLanding`).
+ * nobody but a previewing account ever sees the new app.
  */
 export function newFrappRedirects() {
   return [
-    checkInLanding(),
     // First, so `/x/settings/appearance` without the cookie isn't sent to an
     // address today's app has no page at.
     ...Object.entries(NEW_ADDRESS_ROUTES).flatMap(([address, lands]) => [
