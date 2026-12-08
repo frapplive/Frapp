@@ -94,6 +94,8 @@ export const SHELL_PATHS = {
   channelPinned: "/x/channel-pinned",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
   event: "/x/event",
+  /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
+  task: "/x/task",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -179,6 +181,20 @@ export function eventPath(
 ): string {
   const path = `${SHELL_PATHS.event}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
   return options?.excuse ? `${path}&${EVENT_EXCUSE_PARAM}=1` : path;
+}
+
+/** The address's name for the view Calendar opens on (`view=tasks`). */
+export const CALENDAR_VIEW_PARAM = "view";
+
+/** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
+export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
+
+/** The address's name for the task a task's screen shows. */
+export const TASK_ID_PARAM = "id";
+
+/** The path of one task's screen, `/x/task?id=<id>` (#7007). */
+export function taskPath(taskId: string): string {
+  return `${SHELL_PATHS.task}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
 }
 
 /** The path of a search inside one conversation (#6993). */

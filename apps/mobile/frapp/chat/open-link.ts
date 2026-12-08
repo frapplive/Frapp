@@ -12,6 +12,7 @@ import {
   SHELL_PATHS,
   channelPath,
   eventPath,
+  taskPath,
   threadPath,
 } from "../shell/places";
 
@@ -65,6 +66,23 @@ export function eventLinkPath(href: string): string | null {
   return id ? eventPath(id, { excuse: excuse === "1" }) : null;
 }
 
+/**
+ * Where a task's link leads in the new look (#7007): its own screen,
+ * `/x/task?id=…`, for a mention of the task (`recordMentionToken`, a chat
+ * card's Open task, a record pill, a Schedule row) or a dashboard link to
+ * it (Activity's `?task=`, `?review=`, `?extension=`, and Calendar's
+ * `/events?task=`). `null` for anything else.
+ */
+export function taskLinkPath(href: string): string | null {
+  const mention = recordOfMentionHref(href);
+  if (mention) return mention.kind === "task" ? taskPath(mention.id) : null;
+  const target = webLinkTarget(href);
+  if (target?.pathname !== "/activity") return null;
+  const { task, review, extension } = target.params ?? {};
+  const id = task ?? review ?? extension;
+  return id ? taskPath(id) : null;
+}
+
 const TODAYS_EVENT_PARAMS = [
   WEB_ADDRESS_PARAMS.events.edit,
   WEB_ADDRESS_PARAMS.events.hours,
@@ -89,13 +107,13 @@ function onlyTodaysPage(href: string): boolean {
  * `openMessageLink`, which re-checks the address before the OS has it: a
  * web page opens in the in-app browser and a `mailto:` in the mail app. A
  * dashboard page is a web page here, since the other pages have no screen
- * in the new look until their family is built. An event is the first that
- * has (#7005): its link pushes its screen.
+ * in the new look until their family is built. An event (#7005) and a
+ * task (#7007) have: their links push their screens.
  */
 export function openBodyLink(href: string): void {
-  const event = eventLinkPath(href);
-  if (event) {
-    router.push(asRoute(event));
+  const page = eventLinkPath(href) ?? taskLinkPath(href);
+  if (page) {
+    router.push(asRoute(page));
     return;
   }
   const path = channelLinkPath(href);

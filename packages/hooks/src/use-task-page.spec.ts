@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+import { toTaskRow } from "./task-page";
+import {
+  markDoneProblem,
+  personLine,
+  taskPageMeta,
+  taskPagePerson,
+  TASK_PAGE_WORDS,
+} from "./use-task-page";
+
+// Thursday, December 3, at noon, from local parts.
+const NOW = new Date(2026, 11, 3, 12, 0);
+const at = (offset: number, hour: number) =>
+  new Date(2026, 11, 3 + offset, hour, 0).toISOString();
+
+function row(extra: Record<string, unknown> = {}) {
+  return toTaskRow({
+    id: "t-1",
+    title: "Wash the rags",
+    status: "IN_PROGRESS",
+    stored_status: "IN_PROGRESS",
+    due_date: "2026-12-06",
+    assignee_id: "jordan",
+    created_by: "me",
+    points_awarded: false,
+    point_reward: null,
+    proof_kind: "none",
+    ...extra,
+  })!;
+}
+
+const nameOf = (id: string) => ({ jordan: "Jordan Ellis" })[id] ?? id;
+
+describe("a person's line on a task's page (R3Task)", () => {
+  it("says a completion waiting on an officer", () => {
+    expect(
+      personLine(
+        row({
+          status: "COMPLETED",
+          stored_status: "COMPLETED",
+          completed_at: at(0, 0),
+        }),
+        NOW,
+      ),
+    ).toBe("Marked it done today at 12:00 AM");
+  });
+
+  it("says an ask for more time, with its reason", () => {
+    expect(
+      personLine(
+        row({
+          extension: {
+            id: "x-1",
+            status: "pending",
+            reason: "Two exams this week",
+            to_due_date: "2026-12-09",
+            created_at: at(-1, 18),
+          },
+        }),
+        NOW,
+      ),
+    ).toMatch(/^Asked for until .* · “Two exams this week”$/);
+  });
+
+  it("says a task sent back, with why", () => {
+    expect(
+      personLine(
+        row({ sent_back_at: at(-2, 13), sent_back_reason: "Wrong room" }),
+        NOW,
+      ),
+    ).toMatch(/^Sent back .* · “Wrong room”$/);
+  });
+
+  it("falls back on where the task stands", () => {
+    expect(personLine(row(), NOW)).toBe("In progress");
+  });
+});
+
+describe("a person on a task's page", () => {
+  it("waits on an officer's Confirm or Send back, both", () => {
+    const person = taskPagePerson(
+      row({
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+        group_id: "g-1",
+      }),
+      { viewerId: "me", canManage: true, nameOf, now: NOW },
+    )!;
+    expect(person).toMatchObject({
+      name: "Jordan Ellis",
+      review: true,
+      removable: true,
+      isViewer: false,
+    });
+  });
+
+  it("offers a member nothing to decide, and calls their own copy You", () => {
+    const person = taskPagePerson(row({ assignee_id: "me" }), {
+      viewerId: "me",
+      canManage: false,
+      nameOf,
+      now: NOW,
+    })!;
+    expect(person).toMatchObject({
+      name: TASK_PAGE_WORDS.you,
+      review: false,
+      extensionId: null,
+      removable: false,
+    });
+  });
+});
+
+describe("the head's quiet line", () => {
+  it("goes in the board's order, leaving out what nobody filled", () => {
+    expect(
+      taskPageMeta({
+        meeting: "Cabinet Meeting",
+        givenBy: TASK_PAGE_WORDS.givenByYou,
+        proofKind: "photo",
+        points: null,
+        group: null,
+      }),
+    ).toBe("From Cabinet Meeting · Given by you · A photo is needed");
+    expect(
+      taskPageMeta({
+        meeting: null,
+        givenBy: null,
+        proofKind: "none",
+        points: null,
+        group: null,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("Mark done greyed until its proof is there", () => {
+  const draft = { link: "", note: "", photoCount: 0 };
+  it("waits for a link, then a photo", () => {
+    expect(markDoneProblem({ proofKind: "link", sentBack: false }, draft)).toBe(
+      "Add a link to show it's done.",
+    );
+    expect(
+      markDoneProblem(
+        { proofKind: "link", sentBack: false },
+        { ...draft, link: "example.com/x" },
+      ),
+    ).toBeNull();
+    expect(
+      markDoneProblem({ proofKind: "photo", sentBack: false }, draft),
+    ).toBe("Add at least one photo of the finished job.");
+  });
+
+  it("needs nothing on a task that asks for nothing", () => {
+    expect(
+      markDoneProblem({ proofKind: "none", sentBack: false }, draft),
+    ).toBeNull();
+  });
+});

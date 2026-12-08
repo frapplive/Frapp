@@ -17,6 +17,12 @@ const day = (offset: number) => {
 const state = vi.hoisted(() => ({
   data: null as unknown,
   opened: [] as string[],
+  pushed: [] as string[],
+  manage: false,
+  tasks: [] as Record<string, unknown>[],
+  open: [] as Record<string, unknown>[],
+  claim: vi.fn(),
+  markDone: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -26,8 +32,43 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@/frapp/chat/open-link", () => ({
   openBodyLink: (href: string) => state.opened.push(href),
 }));
+vi.mock("expo-router", () => ({
+  router: { push: (path: string) => state.pushed.push(path) },
+  useRouter: () => ({ push: (path: string) => state.pushed.push(path) }),
+}));
+// Tasks (#7004): the real sections, over the reads set per case.
+vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/calendar-task-view")>();
+  const { readTaskRows } = await import("@repo/hooks/task-page");
+  return {
+    ...real,
+    useCalendarTaskView: (scope: "mine" | "given" | "chapter") => ({
+      sections: real.calendarTaskView({
+        tasks: readTaskRows(state.tasks),
+        open: state.open as never,
+        scope,
+        viewerId: "me",
+        canManage: state.manage,
+        nameOf: (id: string) => id,
+        now: NOW,
+      }),
+      canManage: state.manage,
+      scopes: real.taskViewScopes(state.manage),
+      loading: false,
+      failed: false,
+      retrying: false,
+      retry: vi.fn(),
+    }),
+  };
+});
+vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
+  useTaskStatusMoves: () => ({ markDone: state.markDone, pending: false }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useClaimOpenTask: () => ({ mutate: state.claim, isPending: false }),
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
@@ -139,6 +180,12 @@ describe("the phone's Calendar", () => {
   beforeEach(() => {
     state.data = calendar();
     state.opened = [];
+    state.pushed = [];
+    state.manage = false;
+    state.tasks = [];
+    state.open = [];
+    state.claim.mockReset();
+    state.markDone.mockClear();
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -188,7 +235,98 @@ describe("the phone's Calendar", () => {
   it("goes to Tasks from the overdue row", async () => {
     await draw();
     await press("1 overdue task");
-    expect(screenText(tree!)).toContain("Tasks shows here soon");
+    expect(screenText(tree!)).toContain("Nothing to do.");
+  });
+
+  const taskRead = (
+    id: string,
+    title: string,
+    extra: Record<string, unknown> = {},
+  ) => ({
+    id,
+    title,
+    status: "TODO",
+    stored_status: "TODO",
+    due_date: day(2),
+    assignee_id: "me",
+    created_by: "officer",
+    points_awarded: false,
+    point_reward: null,
+    proof_kind: "none",
+    ...extra,
+  });
+
+  const openTasks = async () => {
+    await draw();
+    await press("Tasks");
+  };
+
+  it("lists a member's tasks by when they're due, opens one, and ticks one that needs no proof", async () => {
+    state.tasks = [
+      taskRead("t-late", "Return the cash box", {
+        status: "OVERDUE",
+        due_date: day(-3),
+      }),
+      taskRead("t-photo", "Wash the rags", { proof_kind: "photo" }),
+    ];
+    await openTasks();
+    const text = screenText(tree!);
+    expect(text.indexOf("Overdue")).toBeLessThan(text.indexOf("This week"));
+    await press("Wash the rags");
+    expect(state.pushed).toEqual(["/x/task?id=t-photo"]);
+    expect(named("Mark done: Wash the rags")).toBeUndefined();
+    await press("Mark done: Return the cash box");
+    expect(state.markDone).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "t-late" }),
+      { photoPaths: [] },
+    );
+  });
+
+  it("shows a member only Up for grabs under Whole chapter, and claims", async () => {
+    state.tasks = [taskRead("t-mine", "Mine to do")];
+    state.open = [
+      {
+        id: "o-1",
+        title: "Set up chairs",
+        status: "open",
+        scope: "chapter",
+        due_date: day(3),
+        viewer_can_claim: true,
+      },
+    ];
+    state.claim.mockImplementation(
+      (_id: string, options: { onSuccess: (data: unknown) => void }) =>
+        options.onSuccess({ id: "t-new" }),
+    );
+    await openTasks();
+    expect(named("Given by you")).toBeUndefined();
+    await press("Whole chapter");
+    const text = screenText(tree!);
+    expect(text).toContain("Up for grabs");
+    expect(text).not.toContain("Mine to do");
+    await press("Claim");
+    expect(state.claim).toHaveBeenCalledWith("o-1", expect.anything());
+    expect(state.pushed).toEqual(["/x/task?id=t-new"]);
+  });
+
+  it("puts what waits on an officer first", async () => {
+    state.manage = true;
+    state.tasks = [
+      taskRead("t-done", "Wash the rags", {
+        assignee_id: "jordan",
+        status: "COMPLETED",
+        stored_status: "COMPLETED",
+        completed_at: at(0, 0),
+        proof_kind: "photo",
+      }),
+      taskRead("t-mine", "Book the bus"),
+    ];
+    await openTasks();
+    const text = screenText(tree!);
+    expect(text.indexOf("Waiting on you")).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf("Waiting on you")).toBeLessThan(
+      text.indexOf("Book the bus"),
+    );
   });
 
   it("shows the whole chapter and Required from the filter sheet", async () => {
