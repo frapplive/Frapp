@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { APP_ROOT_ID, findRead, LIVE_AREAS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
+import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_AREAS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
 import { announce, AREAS } from "./changes.js";
 import { createLive } from "./live.js";
 import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
@@ -79,7 +79,7 @@ describe("a route that has moved to React", () => {
 
   it("leaves a route not moved yet to the server's own page", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/roadmap", "/inbox", "/settings"]) {
+    for (const path of ["/roadmap", "/agents", "/settings"]) {
       const html = await (await browser.get(path)).text();
       expect([path, html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([path, true, false]);
     }
@@ -128,7 +128,7 @@ describe("a React page's read (#7177)", () => {
     const live = createLive();
     const { browser } = await signedIn({ keptMs: 60_000, live });
     const find = findRead(new URLSearchParams({ q: "issue" })).url;
-    for (const path of [SHELL_READ.url, QUEUE_READ.url, find]) {
+    for (const path of [SHELL_READ.url, QUEUE_READ.url, find, INBOX_READ.url, ANSWERED_READ.url]) {
       const first = await browser.get(path);
       expect(first.status, path).toBe(200);
       expect(first.headers.get("cache-control"), path).toBe("private, no-cache");
@@ -142,7 +142,7 @@ describe("a React page's read (#7177)", () => {
       expect(queriesOf(again), path).toBeLessThanOrEqual(1);
       expect(queriesOf(again), path).toBeLessThan(queriesOf(first));
       // A change it shows makes the browser's copy stale: the next answer is read again, under a new tag.
-      announce(live, ["agents", "issues"]);
+      announce(live, ["agents", "issues", "cards"]);
       const changed = await browser.get(path, { "If-None-Match": tag });
       expect(changed.status, path).toBe(200);
       expect(changed.headers.get("etag"), path).not.toBe(tag);

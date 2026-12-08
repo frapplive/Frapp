@@ -158,7 +158,6 @@ function CardView({ card, pressing, refused, onAnswer }: CardProps) {
           <details>
             <summary>Read the whole plan</summary>
             {/* The console's own Markdown: built from escaped text and a fixed set of tags (src/http/markdown.ts). */}
-            {/* eslint-disable-next-line react/no-danger */}
             <div className="md" dangerouslySetInnerHTML={{ __html: card.planHtml }} />
           </details>
         ) : null}

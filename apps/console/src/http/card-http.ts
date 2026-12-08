@@ -16,7 +16,7 @@ import { gap, grantGap, mayGrant } from "../gaps.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
-import { NotStarted } from "../starts.js";
+import { ACCOUNTS_PATH, NotStarted } from "../starts.js";
 import { clock } from "../day.js";
 import { outOfUsageNow, releaseOne, stuckNow, underEpic } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
@@ -136,8 +136,9 @@ export function createCardRoutes(host: CardHost) {
         }
         // Already granted, or seen granted by a check-in: either way it has gone from the list.
         await grantGap(db, found.id, { login: person.login }, now());
+        // A form from a server page lands on Settings → Accounts, which lists what each account cannot reach and draws the line.
         if (host.wantsJson(request)) host.json(response, 200, { notice: NOTICES.granted.done } satisfies InboxAnswer);
-        else redirect(response, done(CARDS_PATH, "granted"));
+        else redirect(response, done(ACCOUNTS_PATH, "granted"));
         return true;
       }
       // "Release it" on a stuck claim (stalls.ts), pressed on the issue's own page (#7076) or on the Stuck page (#7173):
