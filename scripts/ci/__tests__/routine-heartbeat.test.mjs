@@ -183,14 +183,18 @@ describe("parseRecords", () => {
     assert.equal(parsed.createdAt, NOW);
   });
 
-  it("ignores comments from anyone but the owner, since the repo is public", () => {
-    for (const author of [
-      "NONE",
-      "CONTRIBUTOR",
-      "COLLABORATOR",
-      "MEMBER",
-      null,
-    ]) {
+  it("counts records from the owner and the owning organization's members", () => {
+    for (const author of ["OWNER", "MEMBER"]) {
+      assert.equal(
+        parseRecords([record("beta-watch", "done", NOW, { author })]).length,
+        1,
+        author,
+      );
+    }
+  });
+
+  it("ignores comments from anyone else, since the repo is public", () => {
+    for (const author of ["NONE", "CONTRIBUTOR", "COLLABORATOR", null]) {
       assert.deepEqual(
         parseRecords([record("beta-watch", "done", NOW, { author })]),
         [],
