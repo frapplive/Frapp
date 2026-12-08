@@ -2,7 +2,8 @@
  * The routes for decision cards (src/cards.ts) and the Inbox (#7180): its
  * JSON reads for the React page (web/pages/inbox.tsx), the answer to a card
  * and "Granted" on a gap, which answer that page in JSON and an agent's page
- * (#7187) with a redirect, and the Stuck page with its Release (#7173).
+ * (#7187) with a redirect, and Release on a stuck claim (#7173), which answers
+ * the Roadmap's Stuck list (#7181) in JSON and an issue's page with a redirect.
  * Every one needs a signed-in person, and a write checks the form's token
  * first.
  */
@@ -18,13 +19,13 @@ import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
 import { ACCOUNTS_PATH, NotStarted } from "../starts.js";
 import { clock } from "../day.js";
-import { outOfUsageNow, releaseOne, stuckNow, underEpic } from "../stalls.js";
+import { outOfUsageNow, releaseOne } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { ANSWERED_READ, INBOX_READ, QUEUE_PATH, type InboxAnswer, type Read } from "../../web/routes.js";
-import { CARDS_PATH, stallsPage, STALLS_PATH } from "./card-pages.js";
+import { CARDS_PATH } from "./card-pages.js";
 import { answeredData, inboxData } from "./inbox-data.js";
-import { again, done, NOTICES, refusedFor } from "./notice.js";
-import { isStallsBack, messagePage, stallsEpicIn } from "./pages.js";
+import { again, done, NOTICES } from "./notice.js";
+import { messagePage } from "./pages.js";
 
 export interface CardHost {
   config: Pick<ConsoleConfig, "allowlist">;
@@ -88,19 +89,6 @@ export function createCardRoutes(host: CardHost) {
     send(response, status, messagePage("Not done", problem));
   };
 
-  /** The Stuck page (#7173), with what was not done in the frame's notice line when a release was refused. */
-  const showStalls = async (response: ServerResponse, session: Session, status: number, epic: number | undefined, problem?: string) => {
-    const moment = now();
-    // The epic's tree is walked once for both lists, and only its title is read.
-    const [under, named] = await Promise.all([
-      epic === undefined ? null : underEpic(db, epic),
-      epic === undefined ? null : db.query<{ title: string }>("select title from console.github_items where number = $1 and not is_pull", [epic]),
-    ]);
-    const [rows, usage] = await Promise.all([stuckNow(db, moment, under), outOfUsageNow(db, moment, under)]);
-    const data = { rows, usage, epic: epic === undefined ? null : { number: epic, title: named?.rows[0]?.title ?? null } };
-    send(response, status, stallsPage(refusedFor(session, problem), data, moment));
-  };
-
   return {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
@@ -112,10 +100,6 @@ export function createCardRoutes(host: CardHost) {
       }
       if (path === ANSWERED_READ.url && !posting) {
         await read(request, response, ANSWERED_READ, "anyone", async () => answeredData(await cards.answered(ANSWERED_SHOWN), now()));
-        return true;
-      }
-      if (path === STALLS_PATH && request.method === "GET") {
-        await showStalls(response, session, 200, stallsEpicIn(url.searchParams));
         return true;
       }
       // A form drawn by a page from before the Inbox was renamed (#7054) still posts to /needs-you/…: a 301 would turn its
@@ -141,17 +125,16 @@ export function createCardRoutes(host: CardHost) {
         else redirect(response, done(ACCOUNTS_PATH, "granted"));
         return true;
       }
-      // "Release it" on a stuck claim (stalls.ts), pressed on the issue's own page (#7076) or on the Stuck page (#7173):
-      // anyone signed in gives it back to the board now, and the person lands back on the page the press was made on (the
-      // Stuck page when the form's `back` is that page's own address, the issue's otherwise), with what was not done said there.
+      // "Release it" on a stuck claim (stalls.ts), pressed on the issue's own page (#7076), or Give back on the Roadmap's
+      // Stuck list (#7181): anyone signed in gives it back to the board now. The Roadmap asks for JSON and is told what came
+      // of it; the issue's page is drawn again with what was not done, or lands on itself with what was.
       const releasing = /^\/(?:inbox|needs-you)\/stalls\/(\d{1,9})\/release$/.exec(path);
       if (releasing && posting) {
-        const form = await host.requireCsrf(request, session);
+        await host.requireCsrf(request, session);
         const number = Number(releasing[1]);
-        const asked = form.get("back") ?? "";
-        const page = isStallsBack(asked) ? asked : null;
+        const asJson = host.wantsJson(request);
         const refuse = async (status: number, problem: string) => {
-          if (page) return showStalls(response, session, status, stallsEpicIn(new URL(page, "http://console").searchParams), problem);
+          if (asJson) return host.json(response, status, { problem } satisfies InboxAnswer);
           const found = await readItem(db, number);
           if (found) await host.showIssue(response, session, status, found, { problem });
           else send(response, status, messagePage("Not done", problem));
@@ -177,7 +160,11 @@ export function createCardRoutes(host: CardHost) {
           await refuse(409, `#${number} was not released: ${held.account} is out of usage until ${clock(held.until)}, and its claim goes on from there.`);
           return true;
         }
-        const to = done(page ?? hrefOf({ isPull: false, number }), "released", { n: number });
+        if (asJson) {
+          host.json(response, 200, { notice: (released ? NOTICES.released.done : NOTICES.released.again).replace("#N", `#${number}`) } satisfies InboxAnswer);
+          return true;
+        }
+        const to = done(hrefOf({ isPull: false, number }), "released", { n: number });
         redirect(response, released ? to : again(to));
         return true;
       }

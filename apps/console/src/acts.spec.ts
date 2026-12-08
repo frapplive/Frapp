@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import type { RoadmapData } from "../web/routes.js";
 
 import type { Db } from "./db.js";
 import { GithubRefused, type Granted } from "./github-app.js";
@@ -447,30 +448,30 @@ describe("what a new issue is offered", () => {
   });
 });
 
-describe("Park on the Roadmap (#7068)", () => {
+describe("Park on the Roadmap (#7068, #7181)", () => {
   const quietEpic = () => [issue(50, { title: "Asleep" }), issue(51, { parent: 50 })];
+  const roadmapOf = async (page: (path: string) => Promise<{ html: string }>) => JSON.parse((await page("/roadmap.json")).html) as RoadmapData;
 
   it("parks a quiet epic for the owner, which takes it off the Roadmap", async () => {
-    const { post, page, issues, audited } = await signedIn(quietEpic());
-    expect((await page("/roadmap?tab=quiet")).html).toContain('action="/roadmap/50/park"');
-    const parked = await post("/roadmap/50/park", { back: "/roadmap?tab=quiet" });
-    expect(parked.status).toBe(303);
-    expect(parked.location).toBe("/roadmap?tab=quiet&done=parked&n=50");
+    const { post, page, issues, audited, origin } = await signedIn(quietEpic());
+    const before = await roadmapOf(page);
+    expect(before.owner).toBe(true);
+    expect(before.quiet.map((epic) => epic.title)).toEqual(["Asleep"]);
+    const parked = await post("/roadmap/50/park", {}, { Origin: origin, Accept: "application/json" });
+    expect([parked.status, JSON.parse(parked.html)]).toEqual([200, { notice: "Parked #50" }]);
     expect(labelsOf(issues.get(50))).toEqual(["parked"]);
     expect((await audited()).map((row) => [row.action, row.detail.number])).toEqual([["issue_parked", 50]]);
-    const after = await page(parked.location ?? "");
-    expect(after.text).toContain("Parked #50");
-    expect(after.text).not.toContain("Asleep");
+    expect((await roadmapOf(page)).quiet).toEqual([]);
   });
 
-  it("goes back only to a Roadmap view, and needs the form's token", async () => {
-    const { post, origin } = await signedIn(quietEpic());
-    expect((await post("/roadmap/50/park", { back: "https://example.test/" })).location).toBe("/roadmap?done=parked&n=50");
-    const forged = await fetch(`${origin}/roadmap/50/park`, { method: "POST", redirect: "manual", body: new URLSearchParams({ back: "/roadmap" }) });
+  it("needs the form's token", async () => {
+    const { origin, issues } = await signedIn(quietEpic());
+    const forged = await fetch(`${origin}/roadmap/50/park`, { method: "POST", redirect: "manual", headers: { Accept: "application/json" }, body: new URLSearchParams({}) });
     expect(forged.status).toBeGreaterThanOrEqual(400);
+    expect(labelsOf(issues.get(50))).toEqual([]);
   });
 
-  it("is the owner's: anyone else sees no Park and is refused", async () => {
+  it("is the owner's: anyone else is told the Roadmap has no Park for them, and is refused", async () => {
     const items = quietEpic();
     const db = await testDatabase();
     open.push(db);
@@ -479,14 +480,19 @@ describe("Park on the Roadmap (#7068)", () => {
     const github = fakeGithub(items);
     const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {} });
     const member = { id: 777, login: "octo-member" };
-    running = await start({ db, now: () => NOON, allowlist: [OWNER, member], copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    // Reads kept as in production: the owner's answer, read first, is never handed to anyone else.
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, member], keptMs: 60_000, copy: () => ({ webhookSecret: "secret", copy, app: github.app }) });
+    const owner = running.browser();
+    await owner.signIn(OWNER);
+    expect(((await (await owner.get("/roadmap.json")).json()) as RoadmapData).owner).toBe(true);
     const browser = running.browser();
     await browser.signIn(member);
-    const quiet = await (await browser.get("/roadmap?tab=quiet")).text();
-    expect(quiet).toContain("Asleep");
-    expect(quiet).not.toContain("/park");
-    const refused = await browser.post("/roadmap/50/park", { csrf: await browser.csrf(), back: "/roadmap?tab=quiet" });
-    expect(refused.status).toBe(403);
+    const read = (await (await browser.get("/roadmap.json")).json()) as RoadmapData;
+    expect([read.owner, read.quiet.map((epic) => epic.title)]).toEqual([false, ["Asleep"]]);
+    const refused = await browser.post("/roadmap/50/park", { csrf: await browser.csrf() }, { Origin: running.origin, Accept: "application/json" });
+    expect([refused.status, await refused.json()]).toEqual([403, { problem: "Only the owner parks an epic." }]);
     expect(github.sent).toEqual([]);
+    expect(((await (await owner.get("/roadmap.json")).json()) as RoadmapData).owner).toBe(true);
   });
 });
+

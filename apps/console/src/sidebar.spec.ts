@@ -115,8 +115,8 @@ describe("the sidebar", () => {
 
   it("marks the place a page belongs to", async () => {
     const { browser } = await signedIn();
-    // The Inbox is a React page (#7180), whose sidebar the browser draws (web/shell/sidebar.tsx).
-    for (const path of ["/issues", "/roadmap", "/pulls"]) {
+    // The Inbox (#7180) and the Roadmap (#7181) are React pages, whose sidebar the browser draws (web/shell/sidebar.tsx).
+    for (const path of ["/issues", "/pulls"]) {
       const html = await (await browser.get(path)).text();
       expect([...sidebarOf(html).matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1]), path).toEqual([path]);
     }

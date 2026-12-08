@@ -318,8 +318,8 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
       merge: "/pulls",
       agents: "/inbox",
       gaps: "/inbox",
-      // Every stalled claim is a row on the Stuck page (#7173).
-      stalled: "/inbox/stalls",
+      // Every stalled claim is a row on the Roadmap's Stuck list (#7173, #7181).
+      stalled: "/roadmap?show=stuck",
       // Health › Agents is the accounts' one home (#7183).
       accounts: "/health/agents",
       // Renamed by #6879: a link written before still lands on its rows.

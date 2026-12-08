@@ -96,8 +96,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, and Health's three React tabs, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's three React tabs and the Roadmap, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/roadmap"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -105,8 +105,9 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/inbox/answered")?.id).toBe("answered");
     expect(movedRoute("/health")?.id).toBe("health");
     expect(movedRoute("/health/agents")?.id).toBe("health-agents");
-    // The Stuck page, the Inbox's writes, Health's Speed, Errors and Deploys (#7183) and its key dialogs stay the server's.
-    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed", "/health/errors", "/health/deploys", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+    expect(movedRoute("/roadmap")?.id).toBe("roadmap");
+    // The old Stuck page's address (a redirect to the Roadmap's list), the reads and the writes, and Health's Speed, Errors and Deploys (#7183) and its key dialogs stay the server's.
+    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap.json", "/roadmap/12/park", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed", "/health/errors", "/health/deploys", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });
 
   it("reads Find by its question and kind, and an unknown kind is all", () => {

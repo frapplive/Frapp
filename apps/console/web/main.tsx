@@ -17,6 +17,7 @@ import "./styles/queue.css";
 import "./styles/metrics.css";
 import "./styles/inbox.css";
 import "./styles/health.css";
+import "./styles/roadmap.css";
 
 const root = document.getElementById(APP_ROOT_ID);
 if (root) {
