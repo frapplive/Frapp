@@ -329,7 +329,7 @@ describe("the playbook's reads and writes (#7404)", () => {
   });
 
   it("reads one lesson with what agents found, names its writer, and says when there is none", async () => {
-    const { db, read } = await signedIn();
+    const { db, read, browser } = await signedIn();
     const { id } = await addLesson(db, A, { whatHappened: 'It printed <script>alert("x")</script>.', doNext: "Escape <b>everything</b>.", area: "dx", issue: 1 }, NOON);
     await judge(db, B, id, false, "<img src=x onerror=1> did not hold.", 2, later(5));
     const lesson = (await read<LessonData>(`/playbook/lessons/${id}.json`)).body;
@@ -342,12 +342,12 @@ describe("the playbook's reads and writes (#7404)", () => {
     expect(lesson.details.map((detail) => [detail.label, detail.value])).toEqual(expect.arrayContaining([["Area", "dx"], ["Written by", "Account A, an agent"], ["Handed over", "To 0 agents"]]));
     expect(lesson.acts).toEqual(["rewrite", "mark-moved", "retire"]);
     expect((await read(`/playbook/lessons/999.json`)).status).toBe(404);
-    // An address that is not a read or a write is not answered as one.
-    expect((await (running as Running).browser().get(`/playbook/${id}/retire`)).status).not.toBe(200);
+    // An address that is not a read or a write is not answered as one, signed in too.
+    expect((await browser.get(`/playbook/${id}/retire`)).status).toBe(404);
   });
 
   it("lets a person add, rewrite, retire and bring back a lesson, and refuses a form from elsewhere", async () => {
-    const { db, read, write } = await signedIn();
+    const { db, read, write, browser, csrf } = await signedIn();
     // What is refused says why, in the form's own words.
     expect(await write("/playbook/new", { doNext: "Do the thing.", whatHappened: "", area: "dx", tool: "", issue: "" })).toMatchObject({ status: 422, body: { problem: "What happened is empty." } });
     expect((await write("/playbook/new", { doNext: "Do.", whatHappened: "It happened.", area: "", tool: "", issue: "twelve" })).body).toEqual({ problem: "From issue is an issue's number." });
@@ -383,8 +383,8 @@ describe("the playbook's reads and writes (#7404)", () => {
     expect(await readLesson(db, 1)).toMatchObject({ standing: "new", retiredAt: null });
 
     // Without the session's token, or from another origin, nothing is changed.
-    const { browser, csrf } = { browser: (running as Running).browser(), csrf: "" };
-    expect((await browser.post("/playbook/1/retire", { csrf })).status).not.toBe(200);
+    expect((await browser.post("/playbook/1/retire", { csrf: "wrong", once: newOnce() })).status).toBe(403);
+    expect((await browser.post("/playbook", { csrf, once: newOnce() })).status).toBe(404);
     expect((await write("/playbook/1/retire", {}, newOnce(), "https://elsewhere.example")).status).toBe(403);
     expect((await write("/playbook/1", {})).status).toBe(404);
     expect((await write("/playbook/999/retire", {})).status).toBe(404);
