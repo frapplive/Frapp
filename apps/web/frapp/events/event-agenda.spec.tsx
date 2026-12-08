@@ -191,6 +191,17 @@ describe("a meeting's agenda", () => {
     expect(screen.getByText("Spring housing forms, 1 of 3")).toBeTruthy();
   });
 
+  it("nests a row with Ctrl+] on its grip, and says so", async () => {
+    const user = userEvent.setup();
+    render(<EventAgenda page={page(true)} />);
+    screen.getByRole("button", { name: "Reorder Spring housing forms" }).focus();
+    await user.keyboard("{Control>}]{/Control}");
+    expect(state.changed?.find((item) => item.id === "a2")?.indented).toBe(true);
+    expect(
+      screen.getByText("Spring housing forms, indented under the item above"),
+    ).toBeTruthy();
+  });
+
   it("locks the agenda's own items once the meeting starts: checked off or tabled", async () => {
     state.agenda = [
       { ...ITEMS[0]!, done: true },

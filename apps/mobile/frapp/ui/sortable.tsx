@@ -152,12 +152,24 @@ export function Sortable({
       held.current = false;
       lockScroll(false);
       if (to !== from && rows[from] && rows[to]) {
-        selectionHaptic();
+        const label = rows[from]!.label;
         resetPending.current = true;
         onMove(from, to);
-        AccessibilityInfo.announceForAccessibility(
-          SORTABLE_WORDS.movedTo(rows[from]!.label, to + 1, rows.length),
-        );
+        // A drop the list refuses (a parent onto its own sub-item) leaves
+        // the order as it was, so no redraw clears the held row: clear it
+        // here, and say nothing moved by saying nothing.
+        requestAnimationFrame(() => {
+          if (resetPending.current) {
+            resetPending.current = false;
+            heldIndex.set(-1);
+            dragY.set(0);
+            return;
+          }
+          selectionHaptic();
+          AccessibilityInfo.announceForAccessibility(
+            SORTABLE_WORDS.movedTo(label, to + 1, rows.length),
+          );
+        });
         return;
       }
       heldIndex.set(-1);

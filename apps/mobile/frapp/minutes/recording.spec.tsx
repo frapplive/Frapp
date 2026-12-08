@@ -7,7 +7,8 @@ import type { RecorderState } from "@/lib/minutes/recorder/machine";
  * bar's Write and Record, and the recording screen's states. The recorder's
  * own rules are `use-recorder-row`'s and its controller's, specified where
  * they live; these pin what the new screens draw from them and the presses
- * they make. Recording itself is proved on a device (the PR's walkthrough).
+ * they make. Recording itself is not proved here: only a device can, and
+ * the PR lists that walkthrough.
  */
 const state = vi.hoisted(() => ({
   recorder: { phase: "idle", refusal: null } as RecorderState,
@@ -20,6 +21,7 @@ const state = vi.hoisted(() => ({
   notes: [] as { time: string; text: string }[],
   back: vi.fn(),
   push: vi.fn(),
+  replace: vi.fn(),
   bar: null as { line: string; draftId: string | null } | null,
   startMinutes: vi.fn(),
 }));
@@ -33,7 +35,11 @@ vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
 vi.mock("expo-router", () => ({
-  useRouter: () => ({ back: state.back, push: state.push }),
+  useRouter: () => ({
+    back: state.back,
+    push: state.push,
+    replace: state.replace,
+  }),
 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
@@ -124,6 +130,7 @@ beforeEach(() => {
     state.add,
     state.back,
     state.push,
+    state.replace,
     state.startMinutes,
   ]) {
     fn.mockReset();
@@ -141,11 +148,11 @@ const pressable = (label: string) =>
       typeof node.props.onPress === "function",
   )[0]!;
 
-async function drawScreen(record = false) {
+async function drawScreen(record = false, fromEvent = false) {
   await act(async () => {
     tree = create(
       <FrappUi>
-        <RecordingScreen meetingId="m1" record={record} />
+        <RecordingScreen meetingId="m1" record={record} fromEvent={fromEvent} />
       </FrappUi>,
     );
   });
@@ -195,10 +202,10 @@ describe("the recording screen", () => {
     expect(state.run).toHaveBeenCalledWith("resume");
   });
 
-  it("stays when Finish is cancelled, and goes back once it stopped", async () => {
+  it("stays when Finish is cancelled, and goes back to the meeting once it stopped", async () => {
     state.recorder = RECORDING;
     state.finish.mockResolvedValue(false);
-    await drawScreen();
+    await drawScreen(false, true);
     await act(async () => pressable("Finish").props.onPress());
     expect(state.back).not.toHaveBeenCalled();
 
@@ -210,11 +217,48 @@ describe("the recording screen", () => {
     await act(async () =>
       tree!.update(
         <FrappUi>
-          <RecordingScreen meetingId="m1" />
+          <RecordingScreen meetingId="m1" fromEvent />
         </FrappUi>,
       ),
     );
     expect(state.back).toHaveBeenCalledTimes(1);
+  });
+
+  it("opened from the pill, Finish lands on the meeting's own page", async () => {
+    state.recorder = RECORDING;
+    state.finish.mockResolvedValue(true);
+    await drawScreen();
+    await act(async () => pressable("Finish").props.onPress());
+    state.recorder = { phase: "idle", refusal: null };
+    await act(async () =>
+      tree!.update(
+        <FrappUi>
+          <RecordingScreen meetingId="m1" />
+        </FrappUi>,
+      ),
+    );
+    expect(state.back).not.toHaveBeenCalled();
+    expect(state.replace).toHaveBeenCalledWith("/x/event?id=e1");
+  });
+
+  it("opens the notice once per press, not again when Record comes back", async () => {
+    state.asked = 1;
+    await drawScreen();
+    expect(screenText(tree!)).toContain("Before you record");
+    // Closed, then the same count again (Record was briefly unavailable).
+    await act(async () =>
+      tree!.root
+        .findAll((node) => typeof node.props.onClose === "function")[0]!
+        .props.onClose(),
+    );
+    await act(async () =>
+      tree!.update(
+        <FrappUi>
+          <RecordingScreen meetingId="m1" />
+        </FrappUi>,
+      ),
+    );
+    expect(screenText(tree!)).not.toContain("Before you record");
   });
 
   it("lists the timed notes and adds one from the last row", async () => {

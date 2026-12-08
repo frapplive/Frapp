@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   can,
+  MEETING_RECORDER_COPY,
   meetingDayLabel,
   notesSaveStatusLine,
   type EventAttendanceFields,
@@ -36,9 +37,9 @@ export const MINUTES_BAR_WORDS = {
 } as const;
 
 export const RECORDING_SCREEN_WORDS = {
-  title: "Recording",
-  recording: "Recording",
-  paused: "Paused",
+  title: MEETING_RECORDER_COPY.recording,
+  recording: MEETING_RECORDER_COPY.recording,
+  paused: MEETING_RECORDER_COPY.paused,
   /** "Shown as being recorded to all 50 invited" (R7Phones 6). */
   shownTo: (count: number) =>
     count === 1
@@ -50,8 +51,9 @@ export const RECORDING_SCREEN_WORDS = {
   pause: "Pause",
   resume: "Resume",
   finish: "Finish",
-  record: "Record",
-  noteFailed: "Couldn't save that note. Try again.",
+  record: MEETING_RECORDER_COPY.record,
+  /** The note that didn't save is said back, so nothing typed is lost. */
+  noteFailed: (text: string) => `Couldn't save "${text}". Add it again.`,
   /** No recorder here for this member: minutes they can't edit, or a build without one. */
   cantRecord: "This meeting can't be recorded from here.",
 } as const;
@@ -68,8 +70,9 @@ type Ready = Extract<EventPage, { status: "ready" }>;
 export function useMinutesBar(page: Ready | null): {
   line: string;
   /**
-   * The draft to open, when there is one this viewer may write in; Write
-   * and Record start new minutes otherwise.
+   * The viewer's own draft on this meeting, to open; Write and Record start
+   * new minutes otherwise. `GET /v1/meetings` lists only drafts the viewer
+   * started, and carries no `can_edit`.
    */
   draftId: string | null;
 } | null {
@@ -90,7 +93,6 @@ export function useMinutesBar(page: Ready | null): {
     event_id: string | null;
     status: "draft" | "posted";
     created_by: string | null;
-    can_edit?: boolean;
   }[];
   const own = rows.filter((row) => row.event_id === page.event.id);
   if (own.some((row) => row.status === "posted")) return null;
@@ -102,7 +104,10 @@ export function useMinutesBar(page: Ready | null): {
     const name = nameFor(draft.created_by);
     line = name ? MINUTES_BAR_WORDS.writing(name) : MINUTES_BAR_WORDS.nobodyYet;
   }
-  return { line, draftId: draft?.can_edit ? draft.id : null };
+  return {
+    line,
+    draftId: draft && viewerId && draft.created_by === viewerId ? draft.id : null,
+  };
 }
 
 /** One note taken while recording: when, and what. */
@@ -117,8 +122,10 @@ export interface TimedNote {
  * to 5"), so whoever drafts the minutes reads it with no other change.
  */
 export function timedNoteLine(text: string, at: Date): string {
+  // One spelling whatever the phone's language, so `timedNotesOf` always
+  // reads it back ("오후 7:02" would not match), as the app's words are English.
   const time = at
-    .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    .toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
     .replace(/\u202f/g, " ");
   return `${time} ${text.replace(/\s+/g, " ").trim()}`;
 }
@@ -157,8 +164,15 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
   );
   const notesRead = useMeetingNotes(meetingId);
   const save = useSaveMeetingNotes();
-  const [failed, setFailed] = useState(false);
-  const notes = (notesRead.data as { notes?: string | null } | null)?.notes;
+  const [failed, setFailed] = useState<string | null>(null);
+  const read = (notesRead.data as { notes?: string | null } | null)?.notes;
+  // Notes added but not yet saved: shown at once, and each save sends the
+  // whole text with every one before it, one save at a time, so a note
+  // typed while the last is out never overwrites it.
+  const [pending, setPending] = useState<string | null>(null);
+  const latest = useRef<string | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const notes = pending ?? read;
 
   return {
     subject: event
@@ -172,17 +186,33 @@ export function useRecordingScreen(meetingId: string, eventId: string | null) {
     /** The viewer can take notes here (`null` notes means they can't). */
     canNote: notesRead.data !== null && notesRead.data !== undefined,
     status: failed
-      ? RECORDING_SCREEN_WORDS.noteFailed
+      ? RECORDING_SCREEN_WORDS.noteFailed(failed)
       : notesSaveStatusLine(
           save.isPending ? "saving" : save.isSuccess ? "saved" : "idle",
         ),
     /** Adds a note at the time it was typed; false when it wasn't taken. */
     add: (text: string, at: Date = new Date()): boolean => {
-      if (!text.trim()) return false;
-      setFailed(false);
-      save.mutate(
-        { id: meetingId, notes: withTimedNote(notes, timedNoteLine(text, at)) },
-        { onError: () => setFailed(true) },
+      const clean = text.replace(/\s+/g, " ").trim();
+      if (!clean) return false;
+      setFailed(null);
+      const next = withTimedNote(latest.current ?? read, timedNoteLine(clean, at));
+      latest.current = next;
+      setPending(next);
+      queue.current = queue.current.then(() =>
+        save.mutateAsync({ id: meetingId, notes: next }).then(
+          () => {
+            if (latest.current === next) {
+              latest.current = null;
+              setPending(null);
+            }
+          },
+          () => {
+            // Back to what the server holds; the line is said back to retype.
+            latest.current = null;
+            setPending(null);
+            setFailed(clean);
+          },
+        ),
       );
       return true;
     },

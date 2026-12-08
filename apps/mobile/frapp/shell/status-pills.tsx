@@ -59,7 +59,9 @@ const MINUTES_PATH = "/minutes-details";
  *
  * A press on the recording opens its recording screen (#7282,
  * `frapp/minutes/recording.tsx`), where the controls are; back returns to
- * where it was pressed.
+ * where it was pressed. A recording held on the phone or uploading opens
+ * today's minutes screen instead, which has its Delete, Cancel and Write it
+ * out, until meetings' later steps rebuild them.
  *
  * Restart to update comes last, once an over-the-air update has downloaded
  * (#7103): a press restarts into it, Dismiss hides it until a newer one
@@ -156,7 +158,15 @@ export function StatusPills() {
           accessibilityRole="button"
           accessibilityLabel={recording.description}
           accessibilityHint={MEETING_RECORDER_COPY.barHint}
-          onPress={() => router.push(recordingPath(meetingId, null))}
+          onPress={() =>
+            // A recording held on the phone or uploading has its Delete,
+            // Cancel and Write it out on today's minutes screen, which also
+            // asks the Frapp Intelligence question; one under way opens the
+            // new recording screen.
+            state.phase === "kept" || state.phase === "uploading"
+              ? router.push({ pathname: MINUTES_PATH, params: { id: meetingId } })
+              : router.push(recordingPath(meetingId, null))
+          }
           style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
         >
           <View

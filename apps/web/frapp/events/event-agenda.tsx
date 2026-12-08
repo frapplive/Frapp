@@ -139,7 +139,7 @@ function AgendaPart({
   return (
     <Sortable
       label={label}
-      rows={rows.map((row) => agendaRow(agenda, row, open))}
+      rows={rows.map((row) => agendaRow(agenda, row))}
       movable={open && rows.length > 1}
       gripSpace={open && rows.length > 1}
       waiting={agenda.waiting}
@@ -158,49 +158,28 @@ function AgendaPart({
   );
 }
 
+/** The symbol each of the agenda menu's entries draws on web. */
+const MENU_ICONS = {
+  indent: <IndentIncrease />,
+  outdent: <IndentDecrease />,
+  tabled: <CirclePause />,
+  remove: <Trash2 />,
+} as const;
+
 /** One item as the kit's sortable row: its lead, its words, its menu. */
-function agendaRow(
-  agenda: EventAgenda,
-  { item, depth, marker, source, canIndent, canOutdent }: AgendaRowView,
-  open: boolean,
-): SortableRow {
-  const menu: MenuEntry[] = [];
-  if (canIndent) {
-    menu.push({
-      label: AGENDA_WORDS.indent,
-      icon: <IndentIncrease />,
-      disabled: agenda.waiting,
-      onSelect: () => agenda.indent(item.id),
-    });
-  }
-  if (canOutdent) {
-    menu.push({
-      label: AGENDA_WORDS.outdent,
-      icon: <IndentDecrease />,
-      disabled: agenda.waiting,
-      onSelect: () => agenda.outdent(item.id),
-    });
-  }
-  if (agenda.checking) {
-    menu.push({
-      label: item.tabled ? AGENDA_WORDS.unmarkTabled : AGENDA_WORDS.markTabled,
-      icon: <CirclePause />,
-      disabled: agenda.waiting,
-      // The mark as this row shows it, flipped: a replay on a newer agenda
-      // sets it, never undoes the same mark made there (#6483).
-      onSelect: () => agenda.setTabled(item.id, !item.tabled),
-    });
-  }
-  if (open) {
-    if (menu.length > 0) menu.push("separator");
-    menu.push({
-      label: AGENDA_WORDS.remove,
-      icon: <Trash2 />,
-      danger: true,
-      disabled: agenda.waiting,
-      onSelect: () => agenda.remove(item.id),
-    });
-  }
+function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
+  const { item, depth, marker, source, canIndent, canOutdent } = row;
+  const menu: MenuEntry[] = agenda.menuFor(row).map((entry) =>
+    entry === "separator"
+      ? "separator"
+      : {
+          label: entry.label,
+          icon: MENU_ICONS[entry.key],
+          danger: entry.danger,
+          disabled: entry.disabled,
+          onSelect: entry.onSelect,
+        },
+  );
 
   // Once the meeting has started an editor checks items off, and a tabled
   // item wears its mark where its box would be; before it, and for a

@@ -459,8 +459,17 @@ function Sortables() {
         onSelect: () => setRows((current) => current.filter((entry) => entry.key !== row.key)),
       },
     ],
-    onIndent: index > 0 ? () => setNested((keys) => [...keys, row.key]) : undefined,
-    onOutdent: () => setNested((keys) => keys.filter((key) => key !== row.key)),
+    onIndent:
+      index > 0
+        ? () => {
+            setNested((keys) => [...keys, row.key]);
+            return `${row.text}, indented under the item above`;
+          }
+        : undefined,
+    onOutdent: () => {
+      setNested((keys) => keys.filter((key) => key !== row.key));
+      return `${row.text}, moved back out a level`;
+    },
   }));
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">

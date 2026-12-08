@@ -20,6 +20,7 @@ import {
   useRecorderRow,
 } from "@/lib/minutes/recorder/use-recorder-row";
 import { color, radius, size, space, text } from "../theme";
+import { eventPath, recordingPath } from "../shell/places";
 import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -46,14 +47,18 @@ import { EmptyLine, Skeleton, SkeletonLine } from "../ui/states";
  * opening chat doesn't stop it; the pill shows it everywhere else.
  *
  * What only a phone can prove (the microphone, the lock screen, the level
- * line, the permission prompts) is walked through on a device in its PR.
+ * line, the permission prompts) has not been seen on a device yet: its PR
+ * lists the walkthrough a person owes it.
  */
 export function RecordingScreen({
   meetingId,
   record = false,
+  fromEvent = false,
 }: {
   meetingId: string;
   record?: boolean;
+  /** Pushed from the meeting's own page, so Back returns there. */
+  fromEvent?: boolean;
 }) {
   const router = useRouter();
   const meeting = useMeeting(meetingId);
@@ -78,6 +83,8 @@ export function RecordingScreen({
     // No does (#5289), and is written out from the minutes later.
     ensureConsent: () => Promise.resolve(false),
     autoRecord: record,
+    // Another meeting's recording opens its own recording screen.
+    openOther: (other) => router.replace(recordingPath(other, null)),
   });
   const screen = useRecordingScreen(meetingId, meeting.data?.event_id ?? null);
   const { state } = useMeetingRecorder();
@@ -93,12 +100,16 @@ export function RecordingScreen({
   // upload and the drafting steps show (3B5).
   const finishing = useRef(false);
   const [finished, setFinished] = useState(false);
+  const eventId = meeting.data?.event_id ?? null;
   useEffect(() => {
     if (finished && finishing.current && !live) {
       finishing.current = false;
-      router.back();
+      // Back to the meeting, where its upload and drafting show: the page
+      // this was pushed from, or, from the pill, the meeting's own page.
+      if (fromEvent || !eventId) router.back();
+      else router.replace(eventPath(eventId));
     }
-  }, [finished, live, router]);
+  }, [finished, live, router, fromEvent, eventId]);
 
   if (meeting.isPending) {
     return (
@@ -186,6 +197,18 @@ export function RecordingScreen({
               {[row.view.title, row.view.text].filter(Boolean).join(". ")}
             </Text>
           ) : null}
+          {!live && row.actions.length > 0 ? (
+            <View style={styles.actions}>
+              {row.actions.map((action) => (
+                <Button
+                  key={action.does}
+                  label={action.label}
+                  pending={row.busy}
+                  onPress={() => void row.run(action.does)}
+                />
+              ))}
+            </View>
+          ) : null}
         </View>
         {screen.canNote ? (
           <View>
@@ -223,7 +246,7 @@ export function RecordingScreen({
           <EmptyLine line={RECORDING_SCREEN_WORDS.cantRecord} />
         ) : null}
       </View>
-      {row.notice ? <NoticeSheet notice={row.notice} /> : null}
+      <NoticeSheet notice={row.notice} />
     </Screen>
   );
 }
@@ -234,17 +257,18 @@ export function RecordingScreen({
  * happens to the recording, and the tick that the room was told, before
  * Start recording. Each time Record asks, it opens untold.
  */
-function NoticeSheet({ notice }: { notice: RecorderNotice }) {
+function NoticeSheet({ notice }: { notice: RecorderNotice | null }) {
   const [open, setOpen] = useState(false);
   const [told, setTold] = useState(false);
+  // The highest count it has opened for: only a new press opens it, never
+  // Record coming back after a moment unavailable (the count reads 0 then).
   const [seen, setSeen] = useState(0);
-  if (notice.asked !== seen) {
+  if (notice && notice.asked > seen) {
     setSeen(notice.asked);
-    if (notice.asked > 0) {
-      setOpen(true);
-      setTold(false);
-    }
+    setOpen(true);
+    setTold(false);
   }
+  if (!notice) return null;
   const words = notice.onPhone
     ? MEETING_RECORDER_NOTICE.onPhone
     : MEETING_RECORDER_NOTICE;
@@ -338,6 +362,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.text,
   },
   subject: { ...text("meta"), color: color.textMuted, textAlign: "center" },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: space[2], justifyContent: "center" },
   line: { ...text("body"), color: color.textMuted, textAlign: "center" },
   problem: { color: color.bad },
   time: {

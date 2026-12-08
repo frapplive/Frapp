@@ -18,6 +18,7 @@ import {
   canIndentAgendaItem,
   canOutdentAgendaItem,
   EVENT_AGENDA_MAX,
+  EVENT_PAGE_COPY,
   indentAgendaItem,
   moveAgendaItem,
   normalizeAgendaText,
@@ -68,8 +69,8 @@ export const AGENDA_WORDS = {
   addLabel: "Add an agenda item",
   addNewBusinessLabel: "Add a New business item",
   /** The phone's fold: the first rows, then the rest on a press. */
-  showAll: (count: number) => `Show all ${count}`,
-  showFewer: "Show fewer",
+  showAll: EVENT_PAGE_COPY.showAll,
+  showFewer: EVENT_PAGE_COPY.showFewer,
   addedBy: (name: string) => `Added by ${name}`,
   you: "you",
   full: `An agenda holds ${EVENT_AGENDA_MAX} items.`,
@@ -84,7 +85,6 @@ export const AGENDA_WORDS = {
   indent: "Indent",
   outdent: "Outdent",
   remove: "Remove",
-  more: (text: string) => `More for "${text}"`,
   indented: (text: string) => `${text}, indented under the item above`,
   outdented: (text: string) => `${text}, moved back out a level`,
   suggested: AGENDA_SUGGESTION_COPY.heading,
@@ -114,6 +114,17 @@ export interface AgendaRowView {
   canIndent: boolean;
   canOutdent: boolean;
 }
+
+/** What a row's menu offers, by name: each app draws the symbol for it. */
+export type AgendaMenuEntry =
+  | "separator"
+  | {
+      key: "indent" | "outdent" | "tabled" | "remove";
+      label: string;
+      danger?: boolean;
+      disabled: boolean;
+      onSelect: () => void;
+    };
 
 /** One Suggested row. */
 export interface AgendaSuggestionView {
@@ -253,6 +264,9 @@ export function useEventAgenda(
   }
 
   async function actOnSuggestion(id: string, action: "add" | "dismiss") {
+    // One at a time: a second Add while the first is out would hand the
+    // agenda's controls back before the first has landed.
+    if (busySuggestion !== null) return;
     setBusySuggestion(id);
     if (action === "add") setAdding(true);
     try {
@@ -273,6 +287,47 @@ export function useEventAgenda(
   // meeting has started with nothing on it and no New business to open.
   const visible =
     agenda.length > 0 || reshape || (canEdit && showNewBusiness);
+
+  const indent = (id: string) =>
+    change((current) => indentAgendaItem(current, id));
+  const outdent = (id: string) =>
+    change((current) => outdentAgendaItem(current, id));
+  const remove = (id: string) =>
+    change((current) => removeAgendaItem(current, id));
+  const setTabled = (id: string, tabled: boolean) =>
+    change((current) => toggleAgendaTabled(current, id, tabled));
+
+  /**
+   * A row's menu, the same on both apps: Indent, Outdent, Mark tabled once
+   * the meeting has started, then Remove, red and last, where the part is
+   * open to this editor.
+   */
+  function menuFor(row: AgendaRowView): AgendaMenuEntry[] {
+    const { item } = row;
+    const open = item.section === "new_business" ? canEdit : reshape;
+    const entries: AgendaMenuEntry[] = [];
+    if (row.canIndent) {
+      entries.push({ key: "indent", label: AGENDA_WORDS.indent, disabled: adding, onSelect: () => indent(item.id) });
+    }
+    if (row.canOutdent) {
+      entries.push({ key: "outdent", label: AGENDA_WORDS.outdent, disabled: adding, onSelect: () => outdent(item.id) });
+    }
+    if (canEdit && started) {
+      entries.push({
+        key: "tabled",
+        label: item.tabled ? AGENDA_WORDS.unmarkTabled : AGENDA_WORDS.markTabled,
+        disabled: adding,
+        // The mark as this row shows it, flipped: a replay on a newer agenda
+        // sets it, never undoes the same mark made there (#6483).
+        onSelect: () => setTabled(item.id, !item.tabled),
+      });
+    }
+    if (open) {
+      if (entries.length > 0) entries.push("separator");
+      entries.push({ key: "remove", label: AGENDA_WORDS.remove, danger: true, disabled: adding, onSelect: () => remove(item.id) });
+    }
+    return entries;
+  }
 
   return {
     visible,
@@ -309,15 +364,24 @@ export function useEventAgenda(
         }
       : null,
     add,
-    remove: (id: string) => change((current) => removeAgendaItem(current, id)),
-    indent: (id: string) => change((current) => indentAgendaItem(current, id)),
-    outdent: (id: string) =>
-      change((current) => outdentAgendaItem(current, id)),
+    menuFor,
+    remove,
+    /** Nests the item under the one above; answers what to say. */
+    indent: (id: string): string | null => {
+      const item = agenda.find((entry) => entry.id === id);
+      indent(id);
+      return item ? AGENDA_WORDS.indented(item.text) : null;
+    },
+    /** Brings a sub-item back out; answers what to say. */
+    outdent: (id: string): string | null => {
+      const item = agenda.find((entry) => entry.id === id);
+      outdent(id);
+      return item ? AGENDA_WORDS.outdented(item.text) : null;
+    },
     /** Sets the check to what the row will show (#6483: a replay never undoes it). */
     setDone: (id: string, done: boolean) =>
       change((current) => toggleAgendaItem(current, id, done)),
-    setTabled: (id: string, tabled: boolean) =>
-      change((current) => toggleAgendaTabled(current, id, tabled)),
+    setTabled,
     /** A drop: the item onto another's place in its part, by id. */
     move: (id: string, ontoId: string) =>
       change((current) => moveAgendaItem(current, id, ontoId)),

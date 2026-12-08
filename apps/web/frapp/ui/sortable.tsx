@@ -55,10 +55,10 @@ export interface SortableRow {
   menu?: readonly MenuEntry[];
   /** At the trailing edge: the one action done most (Suggested's Add). */
   trailing?: ReactNode;
-  /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. */
-  onIndent?: () => void;
-  /** Ctrl/⌘ `[` on its grip. */
-  onOutdent?: () => void;
+  /** Ctrl/⌘ `]` on its grip; left out where it can't be nested. Answers what to say. */
+  onIndent?: () => string | null;
+  /** Ctrl/⌘ `[` on its grip. Answers what to say. */
+  onOutdent?: () => string | null;
 }
 
 const ROW_CLASS =
@@ -132,7 +132,8 @@ export function Sortable({
           : undefined;
     if (nest) {
       event.preventDefault();
-      nest();
+      const words = nest();
+      if (words) setSaid(words);
       refocus(row.key);
       return;
     }

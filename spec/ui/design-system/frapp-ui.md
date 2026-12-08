@@ -185,7 +185,7 @@ On web it shows under the pointer and on keyboard focus, and a control can also 
 - The keyboard and a screen reader never need the drag: on web the focused grip's up and down arrows move the row, and Ctrl or ⌘ with `]` and `[` nest it under the row above and bring it out; on the phone each row offers Move up and Move down. Each move says where the row landed ("Spring housing forms, 2 of 4").
 - A row's title wraps rather than truncating, since what is ordered is read whole, and its one meta line says where it came from. Its menu is its "..." (on web shown under the pointer and on focus) and a right click or a long press, as `Menu` says.
 - `AddLine` is the list's last row: a plus and a line to type into, Enter adds and keeps the caret there. No Add button.
-- Unmovable, it is a list of wrapping rows with a trailing action (Suggested's Add, a recording's timed notes).
+- Unmovable, it is a list of wrapping rows: with a trailing action (Suggested's Add), or a lead (a recording's timed notes, each led by its time).
 
 ### Face
 

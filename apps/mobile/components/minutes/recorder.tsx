@@ -80,9 +80,16 @@ export function useMeetingRecorderRow(
 ): MeetingRecorderRow {
   const { notice, ...row } = useRecorderRow(options);
   const noticeRef = useRef<BottomSheetModal>(null);
+  // Opened only by a new press of Record: the count reads 0 while Record
+  // is briefly unavailable (a refetch that failed), and coming back to the
+  // same count must not open it again mid-meeting.
   const asked = notice?.asked ?? 0;
+  const shownFor = useRef(0);
   useEffect(() => {
-    if (asked > 0) noticeRef.current?.present();
+    if (asked > shownFor.current) {
+      shownFor.current = asked;
+      noticeRef.current?.present();
+    }
   }, [asked]);
   return {
     ...row,

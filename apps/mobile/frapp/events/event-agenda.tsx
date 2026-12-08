@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import {
   AGENDA_PHONE_FOLD,
   AGENDA_WORDS,
@@ -153,7 +153,7 @@ function AgendaPart({
   return (
     <Sortable
       label={label}
-      rows={rows.map((row) => agendaRow(agenda, row, open))}
+      rows={rows.map((row) => agendaRow(agenda, row))}
       movable={open && rows.length > 1}
       waiting={agenda.waiting}
       onMove={(from, to) => {
@@ -171,48 +171,38 @@ function AgendaPart({
   );
 }
 
+/** The symbol each of the agenda menu's entries draws on the phone. */
+const MENU_ICONS = {
+  indent: "indent",
+  outdent: "outdent",
+  tabled: "tabled",
+  remove: "delete",
+} as const;
+
 /** One item as the kit's sortable row, as web's `agendaRow` builds it. */
-function agendaRow(
-  agenda: EventAgenda,
-  { item, depth, marker, source, canIndent, canOutdent }: AgendaRowView,
-  open: boolean,
-): SortableRow {
-  const menu: MenuEntry[] = [];
-  if (canIndent) {
-    menu.push({
-      label: AGENDA_WORDS.indent,
-      icon: "indent",
-      disabled: agenda.waiting,
-      onSelect: () => agenda.indent(item.id),
-    });
-  }
-  if (canOutdent) {
-    menu.push({
-      label: AGENDA_WORDS.outdent,
-      icon: "outdent",
-      disabled: agenda.waiting,
-      onSelect: () => agenda.outdent(item.id),
-    });
-  }
-  if (agenda.checking) {
-    menu.push({
-      label: item.tabled ? AGENDA_WORDS.unmarkTabled : AGENDA_WORDS.markTabled,
-      icon: "tabled",
-      disabled: agenda.waiting,
-      // The mark as this row shows it, flipped (#6483).
-      onSelect: () => agenda.setTabled(item.id, !item.tabled),
-    });
-  }
-  if (open) {
-    if (menu.length > 0) menu.push("separator");
-    menu.push({
-      label: AGENDA_WORDS.remove,
-      icon: "delete",
-      danger: true,
-      disabled: agenda.waiting,
-      onSelect: () => agenda.remove(item.id),
-    });
-  }
+function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
+  const { item, depth, marker, source } = row;
+  const menu: MenuEntry[] = agenda.menuFor(row).map((entry) =>
+    entry === "separator"
+      ? "separator"
+      : {
+          label: entry.label,
+          icon: MENU_ICONS[entry.key],
+          danger: entry.danger,
+          disabled: entry.disabled,
+          onSelect: () => {
+            entry.onSelect();
+            // Said for a screen reader, as web's keys say it.
+            if (entry.key === "indent" || entry.key === "outdent") {
+              AccessibilityInfo.announceForAccessibility(
+                entry.key === "indent"
+                  ? AGENDA_WORDS.indented(item.text)
+                  : AGENDA_WORDS.outdented(item.text),
+              );
+            }
+          },
+        },
+  );
 
   let lead: ReactNode = (
     <Text style={styles.marker} accessible={false}>

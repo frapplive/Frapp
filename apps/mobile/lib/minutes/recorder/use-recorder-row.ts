@@ -28,11 +28,13 @@ import { useMeetingRecorder } from "./session";
  * trees draw it: today's minutes screen (`components/minutes/recorder.tsx`,
  * `useMeetingRecorderRow`) and the new recording screen
  * (`frapp/minutes/recording.tsx`, cutover 3B8, #7282), which moved it here
- * out of today's component so the new tree reads the same rules.
+ * out of today's component so both of the phone's trees read the same rules.
  *
  * Record asks the recording notice first. The notice is the screen's to
  * draw (a sheet in each tree), so Record only counts up `notice.asked`,
- * and the notice's Start recording calls `notice.start`.
+ * and the notice's Start recording calls `notice.start`. `notice` is null
+ * while Record is unavailable, and the count reads 0 then, so a screen opens
+ * the notice only when the count passes the highest it has already shown.
  */
 export interface RecorderRow {
   /** Whether the screen draws the recorder at all. */
