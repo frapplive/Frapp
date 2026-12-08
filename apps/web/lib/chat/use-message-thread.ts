@@ -89,14 +89,20 @@ export function useMessageThread(
 
   // The first read of this mount sets "Load earlier replies"; every later one
   // (a poll, a reconnect, a refocus) only fills the gap since the newest held
-  // reply, and never turns that control back on.
-  const readOnce = useRef(false);
+  // reply, and never turns that control back on. A first read counts once it
+  // lands, and only for the cache it landed in: after a failed one, or a
+  // cache cleared under the open panel, a live reply's one-reply cache is
+  // read in full again rather than gap-filled alone (#7421).
+  const readInto = useRef<object | null>(null);
   const replies = useQuery({
     queryKey: repliesKey,
     queryFn: async () => {
       const held = queryClient.getQueryData<ChannelCache>(repliesKey);
-      const first = !readOnce.current;
-      readOnce.current = true;
+      const query =
+        queryClient
+          .getQueryCache()
+          .find({ queryKey: repliesKey, exact: true }) ?? null;
+      const first = query === null || readInto.current !== query;
       if (first && !held?.order.length) {
         const page = await loadThreadReplies(
           queryClient,
@@ -143,6 +149,7 @@ export function useMessageThread(
           }
         }
       }
+      readInto.current = query;
       return queryClient.getQueryData<ChannelCache>(repliesKey) ?? emptyCache();
     },
     // A closed thread's cache missed whatever was posted meanwhile.

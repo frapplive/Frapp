@@ -3,7 +3,7 @@ import React, { type ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cacheFromPage } from "@repo/chat-core/cache";
+import { cacheFromPage, writeConversationCache } from "@repo/chat-core/cache";
 import {
   chatMessagesKey,
   chatThreadRepliesKey,
@@ -319,6 +319,75 @@ describe("useMessageThread's reads on the phone (#4297, slice 5)", () => {
         SUPABASE,
       ),
     );
+  });
+});
+
+/** A live reply that made the replies' cache is read under, as web's is (#7421). */
+describe("useMessageThread over a reply that made its cache, on the phone (#7421)", () => {
+  const KEY = ["chat", "c1", "thread", "root", "replies"];
+  const LIVE: RawChatMessage = {
+    ...ROOT,
+    id: "r9",
+    client_message_id: "c-r9",
+    thread_root_id: "root",
+    created_at: "2026-11-10T13:00:00.000Z",
+  };
+  function setUp() {
+    mocks.fetchThread.mockResolvedValue({
+      root: ROOT,
+      follow_state: null,
+      last_read_at: null,
+    });
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    );
+    const view = renderHook(() => useMessageThread("c1", "root", "me"), {
+      wrapper,
+    });
+    const liveReplyMakesCache = () =>
+      writeConversationCache(queryClient, KEY, () => cacheFromPage([LIVE], []));
+    return { ...view, queryClient, liveReplyMakesCache };
+  }
+  const olderThanLive = () =>
+    mocks.loadThreadReplies.mock.calls.some(
+      (call: unknown[]) => call[4] === LIVE.created_at,
+    );
+  // Later describes read the module's default: no more replies.
+  afterEach(() => {
+    mocks.loadThreadReplies.mockImplementation(async () => ({
+      hasMore: false,
+    }));
+  });
+
+  it("reads the replies before it after the first read failed", async () => {
+    mocks.loadThreadReplies.mockRejectedValueOnce(new Error("offline"));
+    const { result, liveReplyMakesCache } = setUp();
+    await waitFor(() => expect(result.current.repliesError).toBeTruthy());
+
+    mocks.loadThreadReplies.mockResolvedValue({ hasMore: true });
+    act(() => liveReplyMakesCache());
+
+    await waitFor(() => expect(olderThanLive()).toBe(true));
+    await waitFor(() => expect(result.current.hasOlder).toBe(true));
+  });
+
+  it("reads the replies before it after the cache was cleared under the open thread", async () => {
+    const { result, rerender, queryClient, liveReplyMakesCache } = setUp();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(olderThanLive()).toBe(false);
+
+    mocks.loadThreadReplies.mockResolvedValue({ hasMore: true });
+    act(() => {
+      queryClient.clear();
+      liveReplyMakesCache();
+    });
+    rerender();
+
+    await waitFor(() => expect(olderThanLive()).toBe(true));
+    await waitFor(() => expect(result.current.hasOlder).toBe(true));
   });
 });
 
