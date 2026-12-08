@@ -1288,6 +1288,7 @@ export class ChatController {
       dto.size_bytes,
       dto.with_preview ?? false,
       dto.for_thread ?? false,
+      dto.duration_seconds,
     );
     if (!ticket.signedUrl || !ticket.storagePath) {
       throw new InternalServerErrorException(
@@ -1304,6 +1305,7 @@ export class ChatController {
             preview_storage_path: ticket.previewStoragePath,
           }
         : {}),
+      ...(ticket.resumable ? { resumable: ticket.resumable } : {}),
     };
   }
 

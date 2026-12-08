@@ -151,6 +151,17 @@ export interface IStorageProvider {
    */
   listObjects(bucket: string, prefix: string): Promise<StorageObject[]>;
   /**
+   * One stored object's metadata, in one request: `null` when no object is at
+   * `path`, else its size when the backend reports one (left out rather than
+   * guessed, as `StorageObject.sizeBytes` is). For a caller that must know a
+   * claimed upload exists, and how large it is, before persisting its path
+   * (a chat send, #3478). Throws on any failure other than "not found".
+   */
+  statObject(
+    bucket: string,
+    path: string,
+  ): Promise<{ sizeBytes?: number } | null>;
+  /**
    * Names of the sub-folders directly under a prefix (no trailing slash, name
    * only — not prefix-joined).
    *

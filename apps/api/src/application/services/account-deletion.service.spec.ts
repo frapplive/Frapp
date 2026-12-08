@@ -115,6 +115,7 @@ describe('AccountDeletionService', () => {
         callOrder.push('listReports');
         return [{ path: `${prefix}/roster.pdf`, createdAt: new Date() }];
       }),
+      statObject: jest.fn(),
       listFolders: jest.fn(
         async (_bucket: string, _prefix: string): Promise<string[]> => [],
       ),

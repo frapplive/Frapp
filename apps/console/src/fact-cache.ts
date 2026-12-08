@@ -3,8 +3,9 @@
  * changes, and never longer than its ceiling.
  *
  * Facts change only through `announce` (changes.ts), which is the one place
- * every change passes. Each announce moves a version: one per area it names,
- * and one for the issue or pull request it names. A kept read remembers the
+ * every change passes. Each announce moves a version per fact it names: one
+ * per list (an area), and one for the issue or pull request. A change to one
+ * item that moves no list (a comment) leaves every list's reads kept. A kept read remembers the
  * versions it was read at, and is read again once any of them has moved. The
  * ceiling (60 seconds unless a read says less) is the backstop for a write
  * that forgot to announce, and for words that change with the clock alone
@@ -16,7 +17,7 @@
 
 import { createHash } from "node:crypto";
 
-import type { Area, Change } from "./changes.js";
+import { itemOf, type Area, type Change, type Fact } from "./changes.js";
 
 /** The longest a read is kept when it does not say. */
 export const KEPT_MS = 60_000;
@@ -24,12 +25,25 @@ export const KEPT_MS = 60_000;
 export const KEPT_MOST = 500;
 
 export interface KeptBy {
-  /** The areas whose change makes this read stale. Empty for a read only its ceiling and `drop` end. */
+  /** The lists (areas) whose change makes this read stale. Empty for a read only its ceiling and `drop` end. */
   areas: readonly Area[];
-  /** The issue or pull request whose own change makes it stale, as well as its areas'. */
-  issue?: number;
+  /** The issue or pull request, or the several, whose own change makes it stale, as well as its areas'. */
+  issue?: number | readonly number[];
   /** Its ceiling. Left out, the cache's own (`KEPT_MS`, or what the server was given). */
   maxMs?: number;
+}
+
+/** How a read that names its facts (web/routes.ts `Read.facts`) is kept: by its lists, and by each item it names. */
+export function keptByFacts(facts: readonly Fact[], maxMs?: number): KeptBy {
+  const areas: Area[] = [];
+  const items: number[] = [];
+  for (const fact of facts) {
+    const number = itemOf(fact);
+    if (number === null) areas.push(fact as Area);
+    else items.push(number);
+  }
+  const issue = items.length === 1 ? items[0] : items.length ? items : undefined;
+  return { areas, ...(issue === undefined ? {} : { issue }), ...(maxMs === undefined ? {} : { maxMs }) };
 }
 
 export interface FactCache {
@@ -67,7 +81,7 @@ export function createFactCache({ now = () => Date.now(), keptMs = KEPT_MS, most
   const boot = createHash("sha256").update(`${process.pid}:${now()}:${Math.random()}`).digest("base64url").slice(0, 8);
 
   const stampOf = (by: KeptBy) =>
-    `${by.areas.map((area) => `${area}.${areaVersion.get(area) ?? 0}`).join(",")}${by.issue === undefined ? "" : `#${by.issue}.${issueVersion.get(by.issue) ?? 0}`}`;
+    `${by.areas.map((area) => `${area}.${areaVersion.get(area) ?? 0}`).join(",")}${(by.issue === undefined ? [] : typeof by.issue === "number" ? [by.issue] : by.issue).map((issue) => `#${issue}.${issueVersion.get(issue) ?? 0}`).join("")}`;
   const ceilingOf = (by: KeptBy) => by.maxMs ?? keptMs;
   /** The entry still good for `by` now, else undefined. */
   const current = (key: string, by: KeptBy, at: number) => {
@@ -80,8 +94,11 @@ export function createFactCache({ now = () => Date.now(), keptMs = KEPT_MS, most
 
   const self: FactCache = {
     heard(change) {
-      for (const area of change.areas) areaVersion.set(area, (areaVersion.get(area) ?? 0) + 1);
-      if (change.issue) issueVersion.set(change.issue, (issueVersion.get(change.issue) ?? 0) + 1);
+      for (const fact of change.facts) {
+        const number = itemOf(fact);
+        if (number === null) areaVersion.set(fact as Area, (areaVersion.get(fact as Area) ?? 0) + 1);
+        else issueVersion.set(number, (issueVersion.get(number) ?? 0) + 1);
+      }
     },
     kept<T>(key: string, by: KeptBy, read: () => Promise<T>): Promise<T> {
       if (ceilingOf(by) <= 0) return read();

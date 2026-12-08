@@ -1,0 +1,221 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import {
+  EVENT_PAGE_WORDS,
+  useEventPage,
+  type EventPage as EventPageData,
+} from "@repo/hooks/event-page";
+import {
+  EVENT_PAGE_COPY,
+  eventWebHref,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
+import { replaceAddress } from "@/lib/address/address";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { Button } from "../ui/button";
+import { Chip, EventDot, eventColorOf } from "../ui/chip";
+import { PaneHeader } from "../ui/pane-header";
+import { Pane, PaneBody } from "../ui/pane";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonLine,
+  SkeletonRow,
+} from "../ui/states";
+import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
+import { EventPeople } from "./event-people";
+
+/** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
+const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
+
+/**
+ * Today's editor (`?event=<id>&edit=1`), which stays on today's page until
+ * 3A9. A full load: it is the other app's page.
+ */
+function openEditor(eventId: string) {
+  window.location.assign(
+    `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`,
+  );
+}
+
+type Ready = Extract<EventPageData, { status: "ready" }>;
+
+/**
+ * An event's page in the new look (cutover 3A6, #7005; R3Event,
+ * R3EventPast, R15Calendar's "Ask to be excused"), at `/events?event=<id>`
+ * with the preview on. Everything about the event is here: its head, the
+ * live card while it is on, the excuses to decide or the member's own, and
+ * its people. What it says, and for whom, is `useEventPage`
+ * (`@repo/hooks/event-page`), which the phone's screen reads too.
+ *
+ * Take attendance comes with 3A7 (#7006); the minutes tabs on a past
+ * meeting are 3B's (#7280, #7286). Edit opens today's editor (`?edit=1`
+ * stays on today's page) until 3A9 builds the new form.
+ */
+export function EventPage({ eventId }: { eventId: string }) {
+  const router = useRouter();
+  const params = useSearchParams();
+  const page = useEventPage(eventId);
+  const hold = usePaidWriteHold();
+  const calendar = shellPage(PLACE_PATHS.calendar);
+  const [asking, setAsking] = useState(false);
+
+  // `?excuse=1` (a notification's or a chat card's Can't make it) opens the
+  // ask once it can be asked, then leaves the address.
+  const wantsAsk = params.get(EXCUSE_PARAM) !== null;
+  const offer = page.status === "ready" && page.myExcuse.kind === "offer";
+  const settled =
+    page.status === "gone" ||
+    page.status === "error" ||
+    (page.status === "ready" && page.myExcuse.kind !== "none");
+  // Opened while rendering (the address is the input), so the dialog is up
+  // in the same pass; the effect only takes the mark off the address.
+  if (wantsAsk && offer && !asking) setAsking(true);
+  useEffect(() => {
+    if (wantsAsk && (offer || settled)) {
+      replaceAddress({ [EXCUSE_PARAM]: null });
+    }
+  }, [wantsAsk, offer, settled]);
+
+  const title = page.status === "ready" ? page.event.name : calendar.title;
+  return (
+    <Pane>
+      <PaneHeader
+        title={title}
+        back={{
+          to: EVENT_PAGE_WORDS.back,
+          onBack: () => router.push(PLACE_PATHS.calendar),
+        }}
+        action={
+          page.status === "ready" && page.canEdit ? (
+            <Button unmet={hold.hold} onClick={() => openEditor(eventId)}>
+              {EVENT_PAGE_WORDS.edit}
+            </Button>
+          ) : undefined
+        }
+        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
+      />
+      <PaneBody>
+        <EventPageBody page={page} onAsk={() => setAsking(true)} />
+      </PaneBody>
+      {page.status === "ready" ? (
+        <AskExcuseDialog
+          eventId={eventId}
+          subtitle={page.askSubtitle}
+          editing={page.myExcuse.kind === "sent" ? page.myExcuse.reason : null}
+          open={asking}
+          onOpenChange={setAsking}
+        />
+      ) : null}
+    </Pane>
+  );
+}
+
+function EventPageBody({
+  page,
+  onAsk,
+}: {
+  page: EventPageData;
+  onAsk: () => void;
+}) {
+  switch (page.status) {
+    case "loading":
+      return <EventPageSkeleton />;
+    case "gone":
+      return <EmptyLine>{EVENT_PAGE_WORDS.gone}</EmptyLine>;
+    case "error":
+      return (
+        <ErrorCard
+          title={EVENT_PAGE_WORDS.cantLoad}
+          error={page.error}
+          retrying={page.retrying}
+          onRetry={page.retry}
+        />
+      );
+    default:
+      return (
+        <>
+          <EventHead page={page} />
+          {page.live ? <LiveCard live={page.live} /> : null}
+          {page.excuses && page.excuses.rows.length > 0 ? (
+            <EventExcuses eventId={page.event.id} excuses={page.excuses} />
+          ) : null}
+          <MyExcuse
+            eventId={page.event.id}
+            mine={page.myExcuse}
+            onAsk={onAsk}
+          />
+          <EventPeople page={page} />
+        </>
+      );
+  }
+}
+
+/**
+ * The type and Required, the name, when, and the quiet line (R3Event). The
+ * name is the header's `h1` too, read aloud there, so here it is drawn only.
+ */
+function EventHead({ page }: { page: Ready }) {
+  const color = eventColorOf(page.type?.color ?? null);
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-1">
+      {page.type || page.required ? (
+        <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
+          {page.type ? (
+            <span className="fr:flex fr:items-center fr:gap-2">
+              {color ? <EventDot type={color} /> : null}
+              {page.type.name}
+            </span>
+          ) : null}
+          {page.required ? <Chip>{EVENT_PAGE_COPY.required}</Chip> : null}
+        </div>
+      ) : null}
+      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
+        {page.event.name}
+      </p>
+      {page.when ? (
+        <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+          {page.when}
+        </p>
+      ) : null}
+      {page.meta ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">{page.meta}</p>
+      ) : null}
+    </div>
+  );
+}
+
+/** While it is on: Happening now, who is here, until when (R3Event). */
+function LiveCard({ live }: { live: NonNullable<Ready["live"]> }) {
+  return (
+    <section
+      aria-label={EVENT_PAGE_WORDS.happeningNow}
+      className="fr:flex fr:items-center fr:gap-4 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
+    >
+      <div className="fr:flex fr:min-w-0 fr:flex-1 fr:flex-col fr:items-start fr:gap-1.5">
+        <Chip tone="ok">{EVENT_PAGE_WORDS.happeningNow}</Chip>
+        <p className="fr:m-0 fr:text-title fr:text-text">{live.title}</p>
+        {live.detail ? (
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {live.detail}
+          </p>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+function EventPageSkeleton() {
+  return (
+    <Skeleton label={EVENT_PAGE_WORDS.loading}>
+      <SkeletonLine />
+      <SkeletonLine />
+      <SkeletonRow />
+      <SkeletonRow />
+    </Skeleton>
+  );
+}

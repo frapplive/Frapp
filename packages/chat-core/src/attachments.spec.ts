@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { isAllowedUploadMime } from "@repo/validation";
-import { isViewableImage, viewableImageExtension } from "./attachments";
+import {
+  isPlayableVideo,
+  isViewableImage,
+  viewableImageExtension,
+} from "./attachments";
 
 describe("isViewableImage", () => {
   it.each(["image/jpeg", "image/png", "image/gif", "image/webp", "image/bmp"])(
@@ -32,6 +36,30 @@ describe("isViewableImage", () => {
 
   it("keeps a null type a file row, since the column is nullable", () => {
     expect(isViewableImage(null)).toBe(false);
+  });
+});
+
+describe("isPlayableVideo", () => {
+  it.each(["video/mp4", "video/quicktime", "video/webm", "VIDEO/MP4"])(
+    "plays %s",
+    (type) => {
+      expect(isPlayableVideo(type)).toBe(true);
+    },
+  );
+
+  it.each([
+    // Imported Discord media no browser and neither phone plays.
+    "video/x-msvideo",
+    "video/x-matroska",
+    "image/gif",
+    "application/pdf",
+    "",
+  ])("keeps %s a file row", (type) => {
+    expect(isPlayableVideo(type)).toBe(false);
+  });
+
+  it("keeps a null type a file row", () => {
+    expect(isPlayableVideo(null)).toBe(false);
   });
 });
 

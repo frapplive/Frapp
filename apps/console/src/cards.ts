@@ -2,7 +2,7 @@
  * Decision cards: a question an agent has for a person, with two to four
  * answers to pick from, one of them recommended, and always the person's own
  * words as another answer ("Something else"). Every open card is in one
- * list, "Inbox" (http/card-pages.ts) and `list_cards`, so a person
+ * list, "Inbox" (web/pages/inbox.tsx) and `list_cards`, so a person
  * answers in one press instead of opening each issue's page.
  *
  * A plan is posted with a card (starts.ts writes the two in one step). An
@@ -20,10 +20,12 @@
  */
 
 import { audit, type Actor } from "./audit.js";
+import { jsonOf, pickedLabel } from "./card-answers.js";
 import type { Db } from "./db.js";
 import { clean as withoutControls, NotAllowed, NotValid } from "./github-act.js";
 import { buildInLine, NO_BUILD_REASON } from "./plan-standing.js";
 import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
+import { sessionIdIn } from "./session-key.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, notStartable, type PlanCard } from "./starts.js";
 import { item as readItem } from "./work.js";
@@ -60,22 +62,14 @@ interface CardAsk {
 const clean = (text: string) => withoutSecretShapes(withoutControls(text).replace(/\s+/g, " ").trim(), NOT_RECORDED);
 
 /**
- * The card a plan on `issue` is posted with: what its author sent, checked,
- * or the default pair when it named no options. Refused: fewer than two or
- * more than four options, anything but exactly one recommended, a label
- * over 40 characters, an option that says nothing of what it does, a
- * recommendation without its reason, and options none of which builds (a
- * plan's card that could start nothing would fold away on a press and leave
- * its plan waiting unseen). What is kept has anything shaped like
+ * The options and reason a card carries, checked, for a plan's card and an
+ * `ask` card alike. Refused: fewer than two or more than four options,
+ * anything but exactly one recommended, a label over 40 characters, an
+ * option that says nothing of what it does, two with one label, and a
+ * recommendation without its reason. What is kept has anything shaped like
  * a secret blanked, as the call log does.
  */
-export function planCard(issue: number, ask: CardAsk = {}, { mayBuildNothing = false } = {}): PlanCard {
-  const question = clean(ask.question ?? "") || `Build the plan for #${issue}?`;
-  if (question.length > QUESTION_MOST) throw new NotValid(`The question is too long: the most is ${QUESTION_MOST} characters. About twelve words reads best.`);
-  if (!ask.options?.length) {
-    if (ask.reason?.trim()) throw new NotValid('"recommended_because" is the reason for one of your own options. Name the options, or leave it out.');
-    return { question, ...PLAN_DEFAULT };
-  }
+function checkOptions(ask: CardAsk & { options: NonNullable<CardAsk["options"]> }): Pick<PlanCard, "options" | "reason"> & { options: CardOption[] } {
   if (ask.options.length < OPTIONS_FEWEST || ask.options.length > OPTIONS_MOST) throw new NotValid(`A card has ${OPTIONS_FEWEST} to ${OPTIONS_MOST} options. A person can always type something else, so that is not one of them.`);
   const options = ask.options.map((option, index): CardOption => {
     const label = clean(option.label);
@@ -88,17 +82,52 @@ export function planCard(issue: number, ask: CardAsk = {}, { mayBuildNothing = f
   });
   if (new Set(options.map((option) => option.label.toLowerCase())).size < options.length) throw new NotValid("Two options have the same label.");
   if (options.filter((option) => option.recommended).length !== 1) throw new NotValid("Mark exactly one option as recommended.");
-  // An investigation's finding (#7059) may rightly need no build at all: a re-run, a setting at the provider, a stale alert.
-  if (!mayBuildNothing && !options.some((option) => option.builds)) throw new NotValid('No option starts the build. Set "builds" to true on each option that is a yes to this plan; the others start nothing.');
   const reason = clean(ask.reason ?? "");
   if (!reason) throw new NotValid('Say in one line why that option is the one you recommend ("recommended_because").');
   if (reason.length > REASON_MOST) throw new NotValid(`The reason is too long: one line, ${REASON_MOST} characters at most.`);
+  return { options, reason };
+}
+
+const checkQuestion = (question: string) => {
+  if (question.length > QUESTION_MOST) throw new NotValid(`The question is too long: the most is ${QUESTION_MOST} characters. About twelve words reads best.`);
+  return question;
+};
+
+/**
+ * The card a plan on `issue` is posted with: what its author sent, checked
+ * (`checkOptions`), or the default pair when it named no options. Also
+ * refused: options none of which builds (a plan's card that could start
+ * nothing would fold away on a press and leave its plan waiting unseen).
+ */
+export function planCard(issue: number, ask: CardAsk = {}, { mayBuildNothing = false } = {}): PlanCard {
+  const question = checkQuestion(clean(ask.question ?? "") || `Build the plan for #${issue}?`);
+  if (!ask.options?.length) {
+    if (ask.reason?.trim()) throw new NotValid('"recommended_because" is the reason for one of your own options. Name the options, or leave it out.');
+    return { question, ...PLAN_DEFAULT };
+  }
+  const { options, reason } = checkOptions({ ...ask, options: ask.options });
+  // An investigation's finding (#7059) may rightly need no build at all: a re-run, a setting at the provider, a stale alert.
+  if (!mayBuildNothing && !options.some((option) => option.builds)) throw new NotValid('No option starts the build. Set "builds" to true on each option that is a yes to this plan; the others start nothing.');
   return { question, options, reason };
+}
+
+/**
+ * An `ask` card (#6887): any question an agent has for a person that is not
+ * a plan. Its question is the agent's own (there is no default), its options
+ * are checked as a plan's are, and none of them may build: an `ask` card
+ * starts nothing, and the migration refuses one that would (0037).
+ */
+export function askCard(ask: CardAsk): PlanCard {
+  const question = checkQuestion(clean(ask.question ?? ""));
+  if (!question) throw new NotValid("Say what you are asking, in about twelve words.");
+  if (!ask.options?.length) throw new NotValid(`Give ${OPTIONS_FEWEST} to ${OPTIONS_MOST} options, one of them recommended. A person can always type something else.`);
+  if (ask.options.some((option) => option.builds)) throw new NotValid('An ask card starts nothing, so no option "builds". A build is asked for with a plan (post_plan).');
+  return { question, ...checkOptions({ ...ask, options: ask.options }) };
 }
 
 // ── What a plan says will change (#7054) ─────────────────────────────────────
 
-/** The states a change's side is drawn with, each one of the console's status symbols (card-pages.ts). */
+/** The states a change's side is drawn with, each one of the console's status symbols (http/inbox-data.ts `CHANGE_SYMBOL`). */
 export const CHANGE_STATES = ["conflict", "failing", "running", "green", "queued", "merged", "none"] as const;
 export type ChangeState = (typeof CHANGE_STATES)[number];
 export const OUTCOME_MOST = 100;
@@ -248,12 +277,19 @@ export interface Card {
   pull: CardPull | null;
   /** The build that never checked in, when the card was opened again because of it (#7087, starts.ts `giveBack`). */
   returned: { start: number; account: string | null } | null;
+  /** An `ask` card's asker carries on with its recommended option until a person picks (#6887). */
+  carryOn: boolean;
+  /** The `session_…` id of the Claude session that asked, from the link it checked in with; null when it gave none. */
+  askedFrom: string | null;
+  /** When the session that asked was handed the answer; null until then, and on a plan's card, whose answer is its build. */
+  answerHandedAt: Date | null;
 }
 
 /** Who is answering: a person, whether they are the owner, and the session when it is an agent's. */
 export interface Answerer extends Actor {
   owner: boolean;
-  agent?: { connectionId: number; label: string; session: string | null };
+  /** `link`: the link the answering session checked in with, which tells the same Claude session apart across reconnects. */
+  agent?: { connectionId: number; label: string; session: string | null; link?: string | null };
 }
 
 /** The option picked, counted from 0, or the words typed under "Something else". */
@@ -281,7 +317,23 @@ export interface Cards {
   /** The card a plan was posted with. */
   forPlan(plan: number): Promise<Card | null>;
   answer(id: number, pick: CardPick, by: Answerer): Promise<Answered>;
+  /** Writes an `ask` card (#6887) for the session that asks; refused past `ASK_OPEN_MOST` open ones from that session. */
+  ask(issue: number, card: PlanCard, by: Asker, carryOn: boolean): Promise<Card>;
 }
+
+/** Who asks an `ask` card: the person, their Claude account's name, the console session and the link it checked in with. */
+export interface Asker {
+  githubId: number;
+  login: string;
+  label: string;
+  session: string;
+  link: string | null;
+}
+
+/** How many `ask` cards one session may have open at once, so an agent in a loop cannot fill the Inbox. */
+export const ASK_OPEN_MOST = 3;
+/** An unanswered `ask` card older than this no longer counts against its session's limit; a session that checks in "done" withdraws its own. */
+export const ASK_OPEN_HOURS = 24;
 
 /** Whether `person` may answer a card: it is their own account's, or they are the owner. */
 export const mayAnswer = (card: Pick<Card, "byGithubId">, person: Pick<Answerer, "githubId" | "owner">) => person.owner || person.githubId === card.byGithubId;
@@ -302,7 +354,7 @@ export const startedTheBuild = (card: Pick<Card, "answerOption" | "options" | "p
 
 /** What was answered, in words: the option's label, the words typed, or that the yes came from elsewhere. */
 export function answerOf(card: Card): { picked: string | null; text: string | null } {
-  return { picked: card.answerOption === null ? null : (card.options[card.answerOption]?.label ?? null), text: card.answerText };
+  return { picked: pickedLabel(card.options, card.answerOption), text: card.answerText };
 }
 
 type Stamp = Date | string;
@@ -338,13 +390,16 @@ interface CardRecord {
   pr_files: number | null;
   returned_start: string | number | null;
   returned_account: string | null;
+  carry_on: boolean | null;
+  asked_from: string | null;
+  answer_handed_at: Stamp | null;
 }
 
 const CARD_SELECT =
   "select c.id, c.issue, i.title, c.by_github_id, c.by_login, c.by_label, c.by_session, c.plan_id, p.body as plan_body, c.question, c.options, c.reason, c.state, " +
   "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
-  "c.returned_start, rs.account_label as returned_account " +
+  "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at " +
   "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id " +
   "left join console.agent_starts rs on rs.id = c.returned_start " +
   // The pull request: the one the plan named, else the newest open one whose body says it closes the issue.
@@ -352,8 +407,6 @@ const CARD_SELECT =
   "left join console.github_pulls g on g.number = q.number where q.is_pull and (q.number = c.pull or (c.pull is null and q.state = 'open' and q.closes @> jsonb_build_array(c.issue))) " +
   "order by q.number desc limit 1) pr on true ";
 
-// One driver hands jsonb back read, another as its text.
-const jsonOf = <T>(value: T | string | null): T | null => (typeof value === "string" ? (JSON.parse(value) as T) : value);
 
 const toCard = (row: CardRecord): Card => ({
   id: Number(row.id),
@@ -380,6 +433,9 @@ const toCard = (row: CardRecord): Card => ({
       ? null
       : { number: row.pr_number, state: row.pr_state ?? "open", merged: row.pr_merged === true, additions: row.pr_additions, deletions: row.pr_deletions, files: row.pr_files },
   returned: row.returned_start === null || row.returned_start === undefined ? null : { start: Number(row.returned_start), account: row.returned_account },
+  carryOn: row.carry_on === true,
+  askedFrom: row.asked_from ?? null,
+  answerHandedAt: row.answer_handed_at ? new Date(row.answer_handed_at) : null,
 });
 
 export function createCards({ db, queue, now = () => new Date() }: { db: Db; queue: Pick<Queue, "add">; now?: () => Date }): Cards {
@@ -413,7 +469,7 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
       if (!card) throw new NotValid(`There is no card ${id}.`);
       if (!mayAnswer(card, by)) throw new NotAllowed(`Card ${id} is answered by ${card.byLogin}, whose account asked, or by the owner.`);
       // Not a lock, since an agent can open another session: it keeps the session that asked from answering itself by habit.
-      if (by.agent?.session && by.agent.session === card.bySession) throw new NotAllowed("The session that asked does not answer its own card. A person, or the session they speak to, does.");
+      if (askedIt(card, by.agent ? { ...by.agent, githubId: by.githubId } : null)) throw new NotAllowed("The session that asked does not answer its own card. A person, or the session they speak to, does.");
 
       let option: number | null = null;
       let text: string | null = null;
@@ -483,5 +539,40 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
       await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
       return { done: true, card: (await get(id)) ?? card, started, queued };
     },
+    async ask(issue, card, by, carryOn) {
+      const from = by.link ? sessionIdIn(by.link) : null;
+      const at = now();
+      // Written only while the session has fewer than the most open, asked in the last day: under a lock per asker, so two asks
+      // at once cannot both pass the count. The same Claude session after a reconnect counts too, in the same person's account.
+      const rows = await db.transaction(async (tx) => {
+        await tx.query("select pg_advisory_xact_lock(hashtext('ask:' || $1::text))", [from ?? by.session]);
+        const { rows: written } = await tx.query<{ id: string | number }>(
+          "insert into console.agent_cards (issue, by_github_id, by_login, by_label, by_session, asked_from, plan_id, question, options, reason, carry_on, created_at) " +
+            "select $1, $2, $3, $4, $5, $6, null, $7, $8::jsonb, $9, $10, $11 " +
+            "where (select count(*) from console.agent_cards where plan_id is null and state = 'open' and created_at > $13 " +
+            "and (by_session = $5 or ($6::text is not null and asked_from = $6::text and by_github_id = $2))) < $12 returning id",
+          [issue, by.githubId, by.login, by.label, by.session, from, card.question, JSON.stringify(card.options), card.reason, carryOn, at, ASK_OPEN_MOST, new Date(at.getTime() - ASK_OPEN_HOURS * 3_600_000)],
+        );
+        return written;
+      });
+      const id = rows[0] ? Number(rows[0].id) : null;
+      if (id === null) throw new NotAllowed(`This session already has ${ASK_OPEN_MOST} questions waiting for a person. Wait for an answer (it comes on your next check_in), or carry on without asking.`);
+      await audit(db, "card_asked", { githubId: by.githubId, login: by.login }, { card: id, issue, carry_on: carryOn });
+      const written = await get(id);
+      if (!written) throw new Error(`Card ${id} was written and is not there.`);
+      return written;
+    },
   };
+}
+
+/**
+ * True when `agent` is the session that asked `card`: the same console session, or the same Claude session after a
+ * reconnect, which is told by the `session_…` id in its checked-in link and only in the same person's account, since a
+ * link is what a session says of itself.
+ */
+export function askedIt(card: Pick<Card, "bySession" | "askedFrom" | "byGithubId">, agent: { session: string | null; link?: string | null; githubId: number } | undefined | null): boolean {
+  if (!agent) return false;
+  if (agent.session && agent.session === card.bySession) return true;
+  const from = agent.link ? sessionIdIn(agent.link) : null;
+  return from !== null && from === card.askedFrom && agent.githubId === card.byGithubId;
 }

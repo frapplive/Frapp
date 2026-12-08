@@ -37,7 +37,7 @@ import {
 import { hrefOf } from "../work.js";
 import { standingWords } from "../plan-standing.js";
 import { kindTitle, rowAsker, type QueueRow } from "../queue.js";
-import { agentRow } from "./agent-view-pages.js";
+import { agentRow } from "./issue-agents.js";
 import { accountAnchor, copyPrompt, flagStatus } from "./prompt-pages.js";
 import { limitControl, usageBars, usageLines } from "./usage-pages.js";
 import { usageOf, type AccountUsage } from "../usage.js";
@@ -523,7 +523,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
       : "";
   const queued = (data.queued ?? []).filter(({ row }) => row.state !== "needs_yes");
   const total = agents.length + loose.length + (plan ? 1 : 0) + queued.length;
-  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}` })).join("") + plan + agents.map((agent) => agentRow(agent, now, true)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
+  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}` })).join("") + plan + agents.map((agent) => agentRow(agent, now)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
   // A guess from the issue's words, said as one, with each account linked to its row in Settings, where its connectors are listed.
   const linked = (line: WarningLine) =>
     warningParts(line, (account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`).join("; ");

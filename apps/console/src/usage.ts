@@ -276,17 +276,3 @@ export function usageForTool(usage: AccountUsage, now: Date) {
       : null,
   };
 }
-
-/** Every account with an open connection, with its usage, in the order Starting agents lists them. */
-export async function connectedUsage(db: Db, now: Date): Promise<{ githubId: number; login: string; label: string; usage: AccountUsage }[]> {
-  const [{ rows }, usage] = await Promise.all([
-    db.query<{ github_id: string | number; github_login: string; label: string }>(
-      "select distinct github_id, github_login, label from console.agent_connections where revoked_at is null order by github_login, label",
-    ),
-    accountUsage(db, now),
-  ]);
-  return rows.map((row) => {
-    const account = { githubId: Number(row.github_id), label: row.label };
-    return { ...account, login: row.github_login, usage: usageOf(usage, account, now) };
-  });
-}

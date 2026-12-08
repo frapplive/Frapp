@@ -58,6 +58,7 @@ import { postRefusalHint, selectPostCapability } from "@/lib/chat/channel-list";
 import { type StackRoute, screenBelowName } from "@/lib/back-target";
 import { useChatDensity } from "@/lib/chat/chat-density";
 import { useKeepLastChannel } from "@/lib/chat/last-channel";
+import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
@@ -85,6 +86,7 @@ import { useMessageActions } from "./message-actions";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
+import { useReactorsSheet } from "./reactors-sheet";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 import {
   ChannelMissing,
@@ -537,6 +539,14 @@ function Conversation({
   );
 
   const mentionTargets = useMentionTargets();
+  // Who reacted (#6627): a long-press on a reaction chip opens it.
+  const reactors = useReactorsSheet({
+    scope: channel.id,
+    messages: chat.messages,
+    blockState,
+    viewerId,
+    faceOf: people.faceOf,
+  });
 
   const { loadOlder: pageOlder, loadNewer } = chat;
   const loadOlder = useCallback(() => void pageOlder(), [pageOlder]);
@@ -683,29 +693,31 @@ function Conversation({
       )
     ) : (
       <MentionChipTargetsContext.Provider value={mentionTargets}>
-        <Timeline
-          channelId={channel.id}
-          name={title}
-          rows={rows}
-          heldCount={thread.heldCount}
-          kit={kit}
-          mark={mark}
-          onMarkRead={markRead}
-          // Whether the loaded window reaches the read cursor is read off every
-          // loaded message: a deleted one isn't drawn, but it still proves the
-          // window reaches back that far.
-          hasOlder={chat.hasOlder}
-          olderMayHoldCursor={
-            chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
-          }
-          isLoadingOlder={chat.isLoadingOlder}
-          olderError={chat.olderError}
-          loadOlder={loadOlder}
-          follow={follow}
-          landing={jumping.landing}
-          jumping={jumping.active}
-          resume={resume}
-        />
+        <SeeReactionsContext.Provider value={reactors.open}>
+          <Timeline
+            channelId={channel.id}
+            name={title}
+            rows={rows}
+            heldCount={thread.heldCount}
+            kit={kit}
+            mark={mark}
+            onMarkRead={markRead}
+            // Whether the loaded window reaches the read cursor is read off every
+            // loaded message: a deleted one isn't drawn, but it still proves the
+            // window reaches back that far.
+            hasOlder={chat.hasOlder}
+            olderMayHoldCursor={
+              chat.hasOlder && !loadedReachesCursor(chat.messages, mark)
+            }
+            isLoadingOlder={chat.isLoadingOlder}
+            olderError={chat.olderError}
+            loadOlder={loadOlder}
+            follow={follow}
+            landing={jumping.landing}
+            jumping={jumping.active}
+            resume={resume}
+          />
+        </SeeReactionsContext.Provider>
       </MentionChipTargetsContext.Provider>
     );
 
@@ -719,6 +731,7 @@ function Conversation({
         <JumpLine notice={jumping.notice} onDismiss={jumping.dismiss} />
       </View>
       {messageActions.node}
+      {reactors.sheet}
       <View style={{ paddingBottom: insets.bottom }}>
         {refusal ? (
           <Text style={styles.refusal}>{refusal}</Text>

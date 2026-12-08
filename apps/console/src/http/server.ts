@@ -13,8 +13,8 @@ import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, 
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
-import { announce, AREAS, onAnnounce, parseAreas, type Area } from "../changes.js";
-import { createFactCache, KEPT_MS, type KeptBy } from "../fact-cache.js";
+import { announce, AREAS, onAnnounce, parseFacts, type Area } from "../changes.js";
+import { createFactCache, KEPT_MS, keptByFacts, type KeptBy } from "../fact-cache.js";
 import { createSavedState, type SavedState } from "../item-now.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
@@ -367,14 +367,14 @@ export function createApp(options: AppOptions) {
   /** An answer in JSON: a React page's read, or its write. */
   const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
   /**
-   * A React page's read (web/routes.ts): kept until what it shows is announced as changed (`read.areas`), with an ETag
+   * A React page's read (web/routes.ts): kept until a fact it shows is announced as changed (`read.facts`), with an ETag
    * that names the one answer kept. A browser that sends it back while that answer still stands is told 304 before
    * anything is read. `private, no-cache`: the browser keeps it and asks again each time, never a shared cache.
    */
   async function keptJson(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>, kept?: KeptBy) {
     const key = `json:${person}:${read.url}`;
     // What the read says it shows, unless the server keeps it by a rule of its own (the sidebar's).
-    const by = kept ?? { areas: parseAreas(read.areas.join(",")) };
+    const by = kept ?? keptByFacts(parseFacts(read.facts));
     const headers = { "Cache-Control": "private, no-cache" };
     const held = cache.tagOf(key, by);
     if (held && request.headers["if-none-match"] === held) return send(response, 304, "", { ...headers, ETag: held }, "application/json");
@@ -779,7 +779,7 @@ export function createApp(options: AppOptions) {
   function healthJson(request: IncomingMessage, response: ServerResponse, session: Session, url: URL): Promise<void> | null {
     const path = url.pathname;
     const kept = { areas: [] as Area[], maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) };
-    const by = (read: Read) => ({ ...kept, areas: parseAreas(read.areas.join(",")) });
+    const by = (read: Read): KeptBy => ({ ...kept, ...keptByFacts(parseFacts(read.facts)) });
     const person = personFor(config, session);
     // The owner's lines carry the keys' presses, so the owner's answer is kept apart from everyone else's.
     if (path === HEALTH_READ.url) return keptJson(request, response, HEALTH_READ, String(person.owner), () => overviewData(session), by(HEALTH_READ));
@@ -964,8 +964,8 @@ export function createApp(options: AppOptions) {
       // Outside the page's meter: the page counts only what it waited (below), and the read may outlive it.
       reading = detached(() => commentsOf(number, total)).finally(() => {
         commentsReading.delete(number);
-        // A pull request's page listens to "pulls", not "talk" (changes.ts).
-        if (commentsOwed.delete(number)) announce(live, isPull ? ["pulls"] : ["talk"], number);
+        // A pull request's page listens to "pulls", not "talk" (changes.ts). Comments are on no list: the item's own fact alone.
+        if (commentsOwed.delete(number)) announce(live, isPull ? ["pulls"] : ["talk"], number, []);
       });
       commentsReading.set(number, reading);
     }
@@ -1126,6 +1126,7 @@ export function createApp(options: AppOptions) {
     starts,
     queue,
     cards,
+    keptJson,
   });
 
   const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
@@ -1228,7 +1229,6 @@ export function createApp(options: AppOptions) {
     json,
     keptJson,
     wantsJson,
-    showAgent: (response, session, id, status, problem) => door.showAgent(response, session, id, status, problem),
   });
 
   const roadmapRoutes = createRoadmapRoutes({

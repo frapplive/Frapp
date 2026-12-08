@@ -56,8 +56,8 @@ function dayParam(value: string | null): string | undefined {
  * and the phone (`@repo/hooks/calendar-view`).
  *
  * `?day=` lands on that day in Schedule (the Month's day numbers link
- * there). An event opens today's event page until the new one is built
- * (3A6, #7005), and New event today's form (3A9, #7008), drawn only for who
+ * there). An event opens its new page (`?event=`, 3A6 #7005), and New
+ * event today's form (3A9, #7008), drawn only for who
  * may make one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's
  * plan holds writes; Tasks is built in 3A5 (#7004).
  */

@@ -1,0 +1,201 @@
+/**
+ * `useEventPage` (3A6, #7005): who sees what on the event page is the event
+ * read's `can_take_attendance` and `can_decide_excuses` and the event's
+ * phase, never a client copy of the rule. An organizer gets the roster once
+ * check-in opens and Who's coming before; everyone else gets Who's coming
+ * and no excuse list; a list that can't be read says so.
+ */
+import { renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useEventPage } from "./event-page";
+
+const state = vi.hoisted(() => ({
+  event: undefined as Record<string, unknown> | undefined,
+  eventError: null as unknown,
+  roster: { data: undefined, isError: false } as Record<string, unknown>,
+  excuses: undefined as unknown,
+  members: { data: [] as unknown[], isError: false } as Record<string, unknown>,
+  invitees: [] as unknown[] | null,
+  permissions: [] as string[],
+  now: 0,
+  enabled: {} as Record<string, boolean>,
+}));
+
+const query = (data: unknown, extra: Record<string, unknown> = {}) => ({
+  data,
+  isError: false,
+  isFetching: false,
+  error: null,
+  refetch: vi.fn(),
+  ...extra,
+});
+
+vi.mock("./use-now", () => ({ useNow: () => state.now }));
+vi.mock("./use-events", () => ({
+  useEvent: () =>
+    query(state.event, {
+      error: state.eventError,
+      isError: state.eventError !== null,
+    }),
+  useEvents: () => query([]),
+}));
+vi.mock("./use-event-types", () => ({ useEventTypes: () => query([]) }));
+vi.mock("./use-user", () => ({
+  useMyPermissions: () => query({ permissions: state.permissions }),
+  useViewerUserId: () => "me",
+}));
+vi.mock("./use-members", () => ({
+  useMemberDisplayNames: () => ({ nameFor: (id: string) => id }),
+  useMembers: () => ({ ...query(undefined), ...state.members }),
+}));
+vi.mock("./use-event-invitees", () => ({
+  useEventInvitees: () => state.invitees,
+}));
+vi.mock("./use-take-attendance", () => ({
+  useAttendanceRoster: (_id: string, options: { enabled?: boolean }) => {
+    state.enabled.roster = !!options.enabled;
+    return { ...query(undefined), ...state.roster };
+  },
+}));
+vi.mock("./use-attendance", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-attendance")>()),
+  useMyAttendance: () => query({ attendance: null }),
+}));
+vi.mock("./use-event-excuses", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-event-excuses")>()),
+  useRequiredOfViewer: () => () => true,
+  useMyEventExcuse: () => query({ excuse: null, receiver: null }),
+  useEventExcuses: (_id: string, options: { enabled?: boolean }) => {
+    state.enabled.excuses = !!options.enabled;
+    return query(options.enabled ? state.excuses : undefined);
+  },
+}));
+
+const START = new Date("2026-12-06T23:48:00Z");
+const END = new Date("2026-12-07T00:48:00Z");
+const BEFORE = START.getTime() - 3 * 86_400_000;
+const DURING = START.getTime() + 10 * 60_000;
+
+function event(fields: Record<string, unknown> = {}) {
+  return {
+    id: "e1",
+    name: "Chapter",
+    timing: "timed",
+    start_time: START.toISOString(),
+    end_time: END.toISOString(),
+    check_in_opens_minutes: 15,
+    is_mandatory: true,
+    can_take_attendance: false,
+    can_decide_excuses: false,
+    ...fields,
+  };
+}
+
+const rosterRow = (id: string, status: string | null, required = true) => ({
+  user_id: id,
+  display_name: id,
+  avatar_url: null,
+  invited: true,
+  required,
+  status,
+});
+
+beforeEach(() => {
+  state.event = event();
+  state.eventError = null;
+  state.roster = { data: undefined, isError: false };
+  state.excuses = [];
+  state.members = { data: [], isError: false };
+  state.invitees = [
+    { user_id: "a", display_name: "Ann" },
+    { user_id: "b", display_name: "Ben" },
+  ];
+  state.permissions = [];
+  state.now = BEFORE;
+  state.enabled = {};
+});
+
+function ready() {
+  const { result } = renderHook(() => useEventPage("e1"));
+  if (result.current.status !== "ready") {
+    throw new Error(`expected ready, got ${result.current.status}`);
+  }
+  return result.current;
+}
+
+describe("useEventPage", () => {
+  it("gives a member Who's coming and no roster or excuses, live or not", () => {
+    state.now = DURING;
+    const page = ready();
+    expect(state.enabled).toEqual({ roster: false, excuses: false });
+    expect(page.people).toMatchObject({ kind: "invitees", count: "2 people" });
+    expect(page.excuses).toBeNull();
+    expect(page.canEdit).toBe(false);
+    expect(page.live?.title).toBe("You are not marked here yet");
+  });
+
+  it("gives the organizer Who's coming before check-in opens", () => {
+    state.event = event({ can_take_attendance: true });
+    const page = ready();
+    expect(state.enabled.roster).toBe(false);
+    expect(page.people?.kind).toBe("invitees");
+    expect(page.live).toBeNull();
+  });
+
+  it("gives the organizer the roster and its counts once check-in opens", () => {
+    state.now = DURING;
+    state.event = event({ can_take_attendance: true });
+    state.roster = {
+      data: {
+        rows: [
+          rosterRow("a", "PRESENT"),
+          rosterRow("b", "LATE"),
+          rosterRow("c", "EXCUSED"),
+          rosterRow("d", null),
+        ],
+      },
+      isError: false,
+    };
+    const page = ready();
+    expect(state.enabled.roster).toBe(true);
+    expect(page.people).toMatchObject({ kind: "roster", count: "4 required" });
+    expect(page.live?.title).toBe("2 of 4 here");
+    expect(page.live?.detail).toMatch(/· 1 excused$/);
+  });
+
+  it("reads the excuses only for whoever the server says decides them", () => {
+    state.event = event({ can_decide_excuses: true });
+    state.permissions = ["events:update"];
+    state.excuses = [
+      {
+        user_id: "x",
+        display_name: "Dev",
+        reason: "Family",
+        status: "PENDING",
+        created_at: START.toISOString(),
+        decided_by: null,
+        decided_at: null,
+      },
+    ];
+    const page = ready();
+    expect(state.enabled.excuses).toBe(true);
+    expect(page.excuses).toMatchObject({ toDecide: 1 });
+    expect(page.canEdit).toBe(true);
+  });
+
+  it("says the people couldn't be read rather than loading forever", () => {
+    state.now = DURING;
+    state.event = event({ can_take_attendance: true });
+    state.roster = { data: undefined, isError: true };
+    const page = ready();
+    expect(page.people).toBeNull();
+    expect(page.peopleFailed).not.toBeNull();
+  });
+
+  it("calls a 404 gone", () => {
+    state.event = undefined;
+    state.eventError = Object.assign(new Error("nope"), { status: 404 });
+    const { result } = renderHook(() => useEventPage("e1"));
+    expect(result.current.status).toBe("gone");
+  });
+});

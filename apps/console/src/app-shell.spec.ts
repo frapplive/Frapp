@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_AREAS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
-import { announce, AREAS } from "./changes.js";
+import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_FACTS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
+import { announce, parseFacts } from "./changes.js";
 import { createLive } from "./live.js";
 import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
 import { SIDEBAR_AREAS } from "./http/pages.js";
@@ -79,7 +79,7 @@ describe("a route that has moved to React", () => {
 
   it("leaves a route not moved yet to the server's own page", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/playbook", "/agents", "/settings"]) {
+    for (const path of ["/playbook", "/settings"]) {
       const html = await (await browser.get(path)).text();
       expect([path, html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([path, true, false]);
     }
@@ -113,11 +113,12 @@ describe("the sidebar's read", () => {
     }
   });
 
-  it("listens only to areas the console announces", () => {
+  it("listens only to facts the console announces", () => {
     // The React sidebar hears what the server pages' sidebar hears, and plans for the queue's count. A pull request's
     // checks are left out of both on purpose (pages.ts `SIDEBAR_AREAS`): the count catches up on the minute's read.
-    expect(SHELL_READ.areas).toEqual([...SIDEBAR_AREAS, "plans"]);
-    for (const area of [...LIVE_AREAS, ...SHELL_READ.areas, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).areas)]) expect(AREAS).toContain(area);
+    expect(SHELL_READ.facts).toEqual([...SIDEBAR_AREAS, "plans"]);
+    // Every read names lists the console announces, or one item in the form it announces them (src/changes.ts `Fact`).
+    for (const fact of [...LIVE_FACTS, ...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).facts)]) expect(parseFacts(fact)).toEqual([fact]);
   });
 });
 
@@ -152,6 +153,11 @@ describe("a React page's read (#7177)", () => {
     const tags = await Promise.all([SHELL_READ.url, QUEUE_READ.url].map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
     announce(live, ["playbook"]);
     for (const [index, path] of [SHELL_READ.url, QUEUE_READ.url].entries()) expect((await browser.get(path, { "If-None-Match": tags[index] ?? "" })).status, path).toBe(304);
+    // Comments read in from GitHub are on one item and no list (#7186): every list read is kept, though the server pages still hear "talk".
+    const lists = [SHELL_READ.url, QUEUE_READ.url, find, INBOX_READ.url];
+    const listTags = await Promise.all(lists.map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
+    announce(live, ["talk"], 7, []);
+    for (const [index, path] of lists.entries()) expect((await browser.get(path, { "If-None-Match": listTags[index] ?? "" })).status, path).toBe(304);
     // The Inbox is read again when what only its reader can do changes (#7180): a gap reported, an issue that is theirs by hand.
     for (const area of ["gaps", "issues", "cards", "agents"] as const) {
       const tag = (await browser.get(INBOX_READ.url)).headers.get("etag") ?? "";

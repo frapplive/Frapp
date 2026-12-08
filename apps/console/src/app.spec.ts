@@ -66,7 +66,8 @@ describe("GitHub sign-in", () => {
     expect([signedIn.status, signedIn.headers.get("location")]).toEqual([303, "/"]);
     expect(browser.cookies.has("console_pkce")).toBe(false);
     const expected: Record<string, string> = {
-      "/agents": "Nothing waits on a person.",
+      // Agents is a React page (#7402): its read says what waits on a person.
+      "/agents.json": "Nothing waits on a person.",
       // All issues is a tab of the Roadmap, a React page (#7181): its read says it.
       "/roadmap/issues.json": "Nothing has been copied from GitHub yet",
       // Pull requests is a React page (#7182): its read says nothing has been copied.

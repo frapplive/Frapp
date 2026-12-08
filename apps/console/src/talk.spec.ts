@@ -9,7 +9,8 @@ import { conversation, readText, sendMessage, sweepTalk } from "./agent-talk.js"
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { issue, type Stored } from "./testing/fake-github.js";
-import { csrfOf, OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import type { AgentData, AgentsAtWorkData } from "../web/routes.js";
 
 /**
  * How agents talk through the console, end to end with the official MCP
@@ -166,6 +167,32 @@ describe("notes", () => {
 });
 
 describe("messages and the inbox", () => {
+  it("hands the answer to an ask card back to the session that asked, on its next check_in, and the call log keeps none of the answer's words (#6887)", async () => {
+    const { db } = await console_();
+    const a = await agent(db, "Account A");
+    const hub = await session(a.token);
+    const asked = await call(a.client, "ask", {
+      issue: 12,
+      question: "Keep the old route?",
+      options: [
+        { label: "Keep it", effect: "Keeps the old route for a week.", recommended: true },
+        { label: "Drop it", effect: "Removes the old route now." },
+      ],
+      recommended_because: "Nothing links to it yet.",
+    });
+    expect(asked.value).toMatchObject({ card: expect.any(Number), number: 12, state: "open" });
+    expect((await call(hub.client, "answer_card", { card: asked.value?.card, text: "Drop it; the word quince marks this answer." })).value).toMatchObject({ changed: true });
+    // Any call is told an answer waits; check_in hands it, once.
+    expect((await call(a.client, "get_issue", { number: 11, comments: false })).inbox).toMatchObject({ answered_cards: 1 });
+    const checked = await call(a.client, "check_in", { issue: 12, state: "working" });
+    expect(checked.inbox).toMatchObject({ answered_cards: [{ card: asked.value?.card, text: "Drop it; the word quince marks this answer.", picked: null }] });
+    expect((await call(a.client, "check_in", { issue: 12, state: "working" })).inbox).toBeNull();
+    expect((await call(hub.client, "check_in", { issue: 12, state: "working" })).inbox).toBeNull();
+    // The answer handed on check_in rides outside the logged answer, so no other call's row holds its words.
+    const { rows } = await db.query<Record<string, unknown>>("select * from console.agent_calls where tool <> 'answer_card'");
+    expect(JSON.stringify(rows)).not.toContain("quince");
+  });
+
   it("hands a message to the agent on an issue with the answer to its next call, whatever it calls, until it is read", async () => {
     const { db } = await console_();
     const a = await agent(db, "Account A");
@@ -346,46 +373,47 @@ describe("the pages", () => {
     await call(b.client, "send_message", { to_issue: 11, text: "Which migration number?" });
 
     const browser = await signedIn();
+    const read = async <T>(path: string) => (await (await browser.get(path)).json()) as T;
     // First, what needs to happen: the blocked agent needs a person, the one on #11 is working.
-    const grouped = textOf(await (await browser.get("/agents")).text());
-    expect(grouped.indexOf("Waiting on you 1")).toBeGreaterThan(-1);
-    expect(grouped.indexOf("Waiting on you 1")).toBeLessThan(grouped.indexOf("Working 2"));
-    const list = await (await browser.get("/agents?view=epic")).text();
-    const text = textOf(list);
+    const grouped = await read<AgentsAtWorkData>("/agents.json");
+    expect(grouped.groups.map((group) => [group.title, group.rows.length])).toEqual([
+      ["Waiting on you", 1],
+      ["Working", 2],
+    ]);
+    const list = await read<AgentsAtWorkData>("/agents.json?view=epic");
     // By epic: the epic's group first, then what is under no epic, then what names no issue.
-    expect(text.indexOf("The console talks 1")).toBeGreaterThan(-1);
-    expect(text.indexOf("The console talks 1")).toBeLessThan(text.indexOf("Not under an epic 1"));
-    expect(text.indexOf("Not under an epic 1")).toBeLessThan(text.indexOf("No issue named 1"));
-    expect(list).toContain('<a href="/issues/10">Open the epic</a>');
-    expect(list).toContain(`<a class="r t ag" href="/agents/${a.id}">`);
-    expect(text).not.toContain("Open session");
-    expect(list).not.toContain("claude.ai/code");
+    expect(list.groups.map((group) => [group.title, group.rows.length, group.link])).toEqual([
+      ["The console talks", 1, { label: "Open the epic", href: "/issues/10" }],
+      ["Not under an epic", 1, null],
+      ["No issue named", 1, null],
+    ]);
+    expect(list.groups[0]?.rows[0]?.href).toBe(`/agents/${a.id}`);
+    // The session's link is not on the list: it opens only for the Claude account that owns it.
+    expect(JSON.stringify(list)).not.toContain("claude.ai/code");
 
-    const view = await (await browser.get(`/agents/${a.id}`)).text();
-    const seen = textOf(view);
-    expect(seen).toContain("Notes on an issue #11");
+    const view = await read<AgentData>(`/agents/${a.id}.json`);
+    expect([view.title, view.number, view.account]).toEqual(["Notes on an issue", 11, "Account A"]);
     // What is true of its work, not the word it checked in with: its pull request is open and its checks were not read yet.
-    expect(seen).toContain("Pull request #40 open, not read yet Last call just now");
-    expect(seen).toContain("Agent in Account A");
+    expect(view.state).toMatchObject({ words: "Pull request #40 open, not read yet", lastCall: "Last call just now" });
     // Its issue, the epic above it and its pull request, each a link to its page.
-    for (const href of ["/issues/11", "/issues/10", "/pulls/40"]) expect(view).toContain(`<a class="r d" href="${href}">`);
-    expect(seen).toContain("Branch claude/notes");
+    expect(view.work.map((one) => one.href)).toEqual(["/issues/11", "/issues/10", "/pulls/40"]);
+    expect(view.details).toContainEqual({ label: "Branch", value: "claude/notes", mono: true });
     // Its note, drawn as Markdown, and the message waiting for it.
-    expect(view).toContain("the page is <strong>not</strong> started.");
-    expect(seen).toContain("Account A Handoff");
-    expect(seen).toContain("Account B To the agent on #11");
-    expect(view).toContain('aria-label="Waits for its next call"');
+    expect(view.thread.map((entry) => [entry.by, entry.chip, entry.heard?.word ?? null])).toEqual([
+      ["Account A", "Handoff", null],
+      ["Account B", "To the agent on #11", "Waits for its next call"],
+    ]);
+    expect(view.thread[0]?.html).toContain("the page is <strong>not</strong> started.");
     // Its calls, read from the log, with the way to the rest of them.
-    expect(seen).toContain("Calls 2");
-    expect(view).toContain(`href="/settings/gateway?session=${a.id}#calls"`);
-    // The session's link is a small item that says whose account it opens for.
-    expect(view).toContain('<a class="mi" href="https://claude.ai/code/session_abc" rel="noreferrer">');
-    expect(seen).toContain("Open in Claude, as Account A");
-    expect(textOf(await (await browser.get(`/agents/${b.id}`)).text())).not.toContain("Open in Claude");
+    expect([view.calls.total, view.callsHref]).toEqual([2, `/settings/gateway?session=${a.id}#calls`]);
+    // The session's link, which the page offers as opening for its account only.
+    expect(view.sessionLink).toBe("https://claude.ai/code/session_abc");
+    expect((await read<AgentData>(`/agents/${b.id}.json`)).sessionLink).toBeNull();
 
-    expect((await browser.get(`/agents/${"x".repeat(43)}`)).status).toBe(404);
+    const missing = await browser.get(`/agents/${"x".repeat(43)}.json`);
+    expect([missing.status, await missing.json()]).toEqual([404, { problem: "No such agent." }]);
     // Signed out, nothing about an agent is shown.
-    expect((await (running as Running).browser().get(`/agents/${a.id}`)).status).toBe(303);
+    expect((await (running as Running).browser().get(`/agents/${a.id}.json`)).status).toBe(401);
   });
 
   it("lets a person write to an agent from its page, which the agent hears on its next call and can answer", async () => {
@@ -393,24 +421,19 @@ describe("the pages", () => {
     const a = await agent(db, "Account A");
     await call(a.client, "check_in", { issue: 11, state: "working" });
     const browser = await signedIn();
-    const page = await (await browser.get(`/agents/${a.id}`)).text();
-    expect(page).toContain('placeholder="Message Account A"');
-    const csrf = csrfOf(page);
+    const read = async () => (await (await browser.get(`/agents/${a.id}.json`)).json()) as AgentData;
+    expect((await read()).textMost).toBe(4_000);
+    const csrf = await browser.csrf();
+    const json = { Origin: (running as Running).origin, Accept: "application/json" };
 
     // Without the page's token, nothing is sent.
-    expect((await browser.post(`/agents/${a.id}/message`, { text: "hello" })).status).toBe(403);
-    const secret = await browser.post(`/agents/${a.id}/message`, { csrf, text: `use ghp_${"a".repeat(36)}` });
-    expect(secret.status).toBe(422);
-    const back = await secret.text();
-    expect(textOf(back)).toContain("That looks like it holds a token or a key. Nothing was saved.");
-    // What was typed is still in the box.
-    expect(back).toContain(`use ghp_${"a".repeat(36)}</textarea>`);
+    expect((await browser.post(`/agents/${a.id}/message`, { text: "hello" }, json)).status).toBe(403);
+    const secret = await browser.post(`/agents/${a.id}/message`, { csrf, text: `use ghp_${"a".repeat(36)}` }, json);
+    expect([secret.status, await secret.json()]).toEqual([422, { problem: expect.stringContaining("That looks like it holds a token or a key. Nothing was saved.") }]);
 
-    const sent = await browser.post(`/agents/${a.id}/message`, { csrf, text: "Hold until #12 merges." });
-    expect([sent.status, sent.headers.get("location")]).toEqual([303, `/agents/${a.id}?done=message_sent#talk`]);
-    const waiting = await (await browser.get(`/agents/${a.id}`)).text();
-    expect(textOf(waiting)).toContain("octo-owner To this agent");
-    expect(waiting).toContain('aria-label="Waits for its next call"');
+    const sent = await browser.post(`/agents/${a.id}/message`, { csrf, text: "Hold until #12 merges." }, json);
+    expect([sent.status, await sent.json()]).toEqual([201, { notice: "Message sent" }]);
+    expect((await read()).thread.map((entry) => [entry.by, entry.chip, entry.heard?.word ?? null])).toEqual([["octo-owner", "To this agent", "Waits for its next call"]]);
     // The audit log says who wrote to which agent, and never what.
     const { rows: audits } = await db.query("select action, actor_login, detail from console.audit_log where action = 'agent_message_sent'");
     expect(audits).toEqual([{ action: "agent_message_sent", actor_login: "octo-owner", detail: { to: "Account A", issue: 11 } }]);
@@ -421,10 +444,15 @@ describe("the pages", () => {
     await call(a.client, "read_inbox");
     const answered = await call(a.client, "send_message", { reply_to: id, text: "Holding." });
     expect(answered.value).toMatchObject({ sent: true, for: "octo-owner" });
-    const after = await (await browser.get(`/agents/${a.id}`)).text();
-    expect(after).toContain('aria-label="Handed over just now"');
-    expect(textOf(after)).toContain("Account A To octo-owner");
-    expect(textOf(after)).toContain("Holding.");
+    const after = await read();
+    // Both were written the same moment, so their order is not the point.
+    expect(after.thread.map((entry) => [entry.by, entry.chip, entry.heard?.word ?? null, entry.html.includes("Holding.")])).toEqual(
+      expect.arrayContaining([
+        ["octo-owner", "To this agent", "Handed over just now", false],
+        ["Account A", "To octo-owner", null, true],
+      ]),
+    );
+    expect(after.thread).toHaveLength(2);
   });
 
   it("shows on an issue's page the agents on it and their notes, and on an epic's page those of everything under it", async () => {

@@ -547,7 +547,8 @@ const MESSAGE_ACTIONS_ACTION = {
 
 /**
  * Who reacted, as an action on the row: the row is one element to a screen
- * reader, so the chips' long-press can't be reached on its own (#6635).
+ * reader, so the chips' long-press can't be reached on its own (#6635). A
+ * card's row isn't one element, so each chip under a card carries it too.
  */
 const SEE_REACTIONS_ACTION = {
   name: "see-reactions",
@@ -618,9 +619,27 @@ function ReactionChips({
             accessibilityRole="button"
             accessibilityLabel={MESSAGE_WORDS.reactedWith(users.length, emoji)}
             accessibilityState={{ selected: mine, disabled: !enabled }}
-            disabled={!enabled}
+            // Who reacted is open to anyone who can see the chip, so a chip
+            // that can't be toggled (a read-only channel, #6627) still takes
+            // its long-press; only the tap is held still.
+            disabled={!enabled && !seeReactions}
+            accessibilityActions={
+              seeReactions ? [SEE_REACTIONS_ACTION] : undefined
+            }
+            onAccessibilityAction={
+              seeReactions
+                ? (event: AccessibilityActionEvent) => {
+                    if (
+                      event.nativeEvent.actionName === SEE_REACTIONS_ACTION.name
+                    )
+                      seeReactions(message.id, action);
+                  }
+                : undefined
+            }
             hitSlop={CHIP_REACH}
-            onPress={() => kit.toggleReaction(message, emoji)}
+            onPress={
+              enabled ? () => kit.toggleReaction(message, emoji) : undefined
+            }
             onLongPress={
               seeReactions ? () => seeReactions(message.id, action) : undefined
             }
@@ -632,7 +651,7 @@ function ReactionChips({
                     backgroundColor: accent.subtleBg,
                   }
                 : styles.chipOff,
-              pressed && !mine && styles.chipDown,
+              pressed && enabled && !mine && styles.chipDown,
             ]}
           >
             <Text

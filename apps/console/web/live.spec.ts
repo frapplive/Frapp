@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { listen, RETRY_MS } from "./live.js";
 import { createClient, queryOf } from "./query.js";
-import { errorsRead, findRead, LIVE_AREAS, movedRoute, PULLS_READ, ROUTES, SHELL_READ, speedHref, speedRead } from "./routes.js";
+import { errorsRead, findRead, LIVE_FACTS, movedRoute, PULLS_READ, ROUTES, SHELL_READ, speedHref, speedRead } from "./routes.js";
 import { answer, liveStream } from "./testing/render.js";
 
 const FIND = findRead(new URLSearchParams("q=sign-in"));
@@ -16,28 +16,45 @@ async function loaded() {
 }
 
 describe("the live stream", () => {
-  it("asks for the areas the React pages read, and nothing else", () => {
+  it("asks for the lists the React pages read, and nothing else", () => {
     const stream = liveStream();
     listen(createClient(), stream.source);
-    expect(stream.url).toBe(`/live?areas=${LIVE_AREAS.join(",")}`);
-    expect([...LIVE_AREAS].sort()).toEqual(["agents", "cards", "errors", "gaps", "health", "issues", "journeys", "plans", "pulls", "stalls", "talk"]);
+    expect(stream.url).toBe(`/live?facts=${LIVE_FACTS.join(",")}`);
+    expect([...LIVE_FACTS].sort()).toEqual(["agents", "cards", "errors", "gaps", "health", "issues", "journeys", "plans", "pulls", "stalls", "talk"]);
   });
 
-  it("marks stale only the reads tagged with an area that changed", async () => {
+  it("marks stale only the reads that name a fact that changed", async () => {
     const { client, stale } = await loaded();
     const stream = liveStream();
     listen(client, stream.source);
-    stream.send("changed", { areas: ["pulls"] });
+    stream.send("changed", { facts: ["pulls"] });
     expect(stale()).toEqual({ shell: false, find: true });
-    stream.send("changed", { areas: ["cards"] });
+    stream.send("changed", { facts: ["cards"] });
     expect(stale()).toEqual({ shell: true, find: true });
+  });
+
+  it("refetches one item's reads for a change to that item alone, and no list (#7186)", async () => {
+    const { client, stale } = await loaded();
+    const ITEM = { key: ["item", "7"], url: "/item-7.json", facts: ["issue:7"] };
+    const OTHER = { key: ["item", "8"], url: "/item-8.json", facts: ["issue:8"] };
+    answer({ [SHELL_READ.url]: {}, [FIND.url]: { results: [] }, [ITEM.url]: {}, [OTHER.url]: {} });
+    await Promise.all([client.fetchQuery(queryOf(ITEM)), client.fetchQuery(queryOf(OTHER))]);
+    const items = () => ({ seven: client.getQueryState(ITEM.key)?.isInvalidated, eight: client.getQueryState(OTHER.key)?.isInvalidated });
+    const stream = liveStream();
+    listen(client, stream.source);
+    // What a comment on #7 sends.
+    stream.send("changed", { facts: ["issue:7"] });
+    expect({ ...stale(), ...items() }).toEqual({ shell: false, find: false, seven: true, eight: false });
+    // The old word is not heard: the stream names facts.
+    stream.send("changed", { areas: ["cards"] });
+    expect(stale()).toEqual({ shell: false, find: false });
   });
 
   it("ignores what it cannot read", async () => {
     const { client, stale } = await loaded();
     const stream = liveStream();
     listen(client, stream.source);
-    stream.send("changed", { areas: "pulls" });
+    stream.send("changed", { facts: "pulls" });
     stream.send("changed", "not an object");
     expect(stale()).toEqual({ shell: false, find: false });
   });
@@ -96,8 +113,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs, the Roadmap and Pull requests, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/pulls"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs, the Roadmap, Pull requests, Agents and each agent's page, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/pulls", "/agents", "/agents/:id"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -110,8 +127,12 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/health/deploys")?.id).toBe("health-deploys");
     expect(movedRoute("/roadmap")?.id).toBe("roadmap");
     expect(movedRoute("/pulls")?.id).toBe("pulls");
+    expect(movedRoute("/agents")?.id).toBe("agents");
+    expect(movedRoute(`/agents/${"a".repeat(43)}`)?.id).toBe("agent");
+    // An agent's read and the message written to it stay the server's (#7402).
+    for (const path of ["/agents.json", `/agents/${"a".repeat(43)}.json`, `/agents/${"a".repeat(43)}/message`]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // A press's chip moves when an agent or the line does, not only when a pull request changes (#7182).
-    expect(PULLS_READ.areas).toEqual(expect.arrayContaining(["pulls", "agents", "plans"]));
+    expect(PULLS_READ.facts).toEqual(expect.arrayContaining(["pulls", "agents", "plans"]));
     // A pull request's own page and the Fix press stay the server's (#7182).
     for (const path of ["/pulls.json", "/pulls/12", "/pulls/12/fix"]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // The old Stuck page's address (a redirect to the Roadmap's list), the reads and the writes, and Health's key dialogs stay the server's.
@@ -119,13 +140,13 @@ describe("the table of moved routes", () => {
   });
 
   it("reads Speed by its source and environment, and Errors by whether all are asked for", () => {
-    expect(speedRead(new URLSearchParams(""))).toEqual({ key: ["health", "speed", "console", ""], url: "/health/speed.json?source=console", areas: ["health"] });
+    expect(speedRead(new URLSearchParams(""))).toEqual({ key: ["health", "speed", "console", ""], url: "/health/speed.json?source=console", facts: ["health"] });
     expect(speedRead(new URLSearchParams("source=api&env=production"))).toMatchObject({ key: ["health", "speed", "api", "production"], url: "/health/speed.json?source=api&env=production" });
     // An unknown source is the console's pages; an unknown environment is Staging.
     expect(speedRead(new URLSearchParams("source=nope&env=nope")).url).toBe("/health/speed.json?source=console");
     expect(speedRead(new URLSearchParams("source=web&env=nope")).url).toBe("/health/speed.json?source=web&env=staging");
     expect([speedHref("console", "production"), speedHref("web"), speedHref("api", "production")]).toEqual(["/health/speed", "/health/speed?source=web", "/health/speed?source=api&env=production"]);
-    expect(errorsRead(new URLSearchParams("errors=all"))).toEqual({ key: ["health", "errors", "all"], url: "/health/errors.json?errors=all", areas: ["errors"] });
+    expect(errorsRead(new URLSearchParams("errors=all"))).toEqual({ key: ["health", "errors", "all"], url: "/health/errors.json?errors=all", facts: ["errors"] });
     expect(errorsRead(new URLSearchParams("")).url).toBe("/health/errors.json");
   });
 

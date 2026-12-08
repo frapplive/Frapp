@@ -19,9 +19,10 @@ import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 
 /**
- * An event or a task opens its page: today's, in the in-app browser, until
- * the new ones are built (3A6 #7005, 3A8 #7007), as the chat cards open
- * them (`event-card.tsx`, `task-card.tsx`).
+ * An event or a task opens its page as the chat cards open them
+ * (`event-card.tsx`, `task-card.tsx`): an event its new screen (3A6, #7005,
+ * `open-link.ts`), a task today's page in the in-app browser until the new
+ * one is built (3A8, #7007).
  */
 function openEvent(id: string) {
   openBodyLink(recordMentionToken("event", id));

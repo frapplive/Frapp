@@ -2,16 +2,16 @@
  * How much each Claude account has been used (src/usage.ts), as the lines
  * under an account's row: today and the last 7 days (starts, sessions, tool
  * calls, hours at work), when it last hit its usage limit, and a small bar
- * for each of the seven days' tool calls. The Agents page leads with one row
- * per account; Starting agents adds the same lines to each account's row,
- * with the control a person marks their own account "at its limit" with.
+ * for each of the seven days' tool calls. Starting agents adds these lines
+ * to each account's row, with the control a person marks their own account
+ * "at its limit" with.
  */
 
 import { clock } from "../day.js";
 import type { Session } from "../sessions.js";
 import { atLimit, recentNoReset, type AccountUsage, type UsageWindow } from "../usage.js";
 import { barsInline } from "./charts.js";
-import { agoInline, count, emptyRow, escapeHtml, face, post, section } from "./pages.js";
+import { agoInline, count, escapeHtml, post } from "./pages.js";
 import { plural } from "./text.js";
 
 export const LIMIT_PATH = "/settings/accounts/limit";
@@ -91,16 +91,4 @@ export function limitControl(session: Session, label: string, usage: AccountUsag
     `${hidden}<label class="ulim"><span class="mu">At its limit for</span><select name="hours" aria-label="How long ${escapeHtml(label)} is at its limit">${options}</select></label><button class="btn gh sm" type="submit">Mark</button>`,
     ' class="ulim" data-once',
   );
-}
-
-/** The Agents page's first section: one row per connected account with what it has done. */
-export function usageSection(accounts: readonly { login: string; label: string; usage: AccountUsage }[], now: Date): string {
-  const rows = accounts
-    .map(
-      (account) =>
-        `<div class="r t us">${face(account.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(account.label)} <span class="mu">for ${escapeHtml(account.login)}</span></div>` +
-        `${usageLines(account.usage, now)}</div>${usageBars(account.usage)}</div>`,
-    )
-    .join("");
-  return section("Claude accounts", rows || emptyRow("No Claude account is connected."), { count: accounts.length, link: `<a href="/settings/accounts">Starting agents</a>` });
 }
